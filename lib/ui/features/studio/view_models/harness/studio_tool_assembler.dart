@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -182,7 +183,7 @@ class StudioToolAssembler {
       }
       host.notifyHost();
       if (refreshAccount) {
-        host.refreshAccountInfo();
+        unawaited(host.refreshAccountInfo());
       }
     }
 

@@ -91,8 +91,8 @@ class LlmModelPricing {
 
   static double? _parseRate(dynamic raw, {double scale = 1.0}) {
     final double? parsed = switch (raw) {
-      num n => n.toDouble(),
-      String s => double.tryParse(s.trim()),
+      final num n => n.toDouble(),
+      final String s => double.tryParse(s.trim()),
       _ => null,
     };
     if (parsed == null || !parsed.isFinite || parsed < 0) return null;

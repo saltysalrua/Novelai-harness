@@ -1,30 +1,31 @@
 {
   "@@locale": "en",
   "settingsStreaming": "Streaming",
-  "settingsStreamingSubtitle": "Show text as it is generated. Turn off to wait for the full response when the API does not support streaming.",
   "settingsPromptToolUse": "Prompt-based tool calling",
-  "settingsPromptToolUseSubtitle": "Send tool definitions and results as chat text to bypass native tool protocol incompatibilities. Enable only when needed; reliability depends on the model following the format.",
   "chatStopOutput": "Stop output (Esc)",
   "chatStopOutputMobile": "Stop output",
   "chatContextTitle": "Context and usage",
   "chatContextEstimate": "Context ≈{tokens} / {window}",
   "@chatContextEstimate": {
     "placeholders": {
-      "tokens": {"type": "int"},
-      "window": {"type": "int"}
+      "tokens": {
+        "type": "int"
+      },
+      "window": {
+        "type": "int"
+      }
     }
-  },
-  "chatContextShort": "Context {percent}%",
-  "@chatContextShort": {
-    "placeholders": {"percent": {"type": "int"}}
   },
   "chatContextNotes": "Notes {count}",
   "@chatContextNotes": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "chatContextCompacting": "Compacting in background",
   "chatContextFailed": "Compaction failed",
-  "chatContextExplanation": "Estimated current request context, including system instructions, tools, summaries and notes; not cumulative session usage. Use /compact to compact manually.",
   "sessionManage": "Manage sessions",
   "sessionSelectAll": "Select search results",
   "sessionSelectedCount": "{count} selected",
@@ -43,17 +44,14 @@
       }
     }
   },
-  "appTitle": "NovelAI Harness",
   "generateImage": "Generate Image",
   "startInpaint": "Start Inpaint",
   "startAiEdit": "Start AI Edit",
   "abortGeneration": "Abort Generation",
   "opusFree": "Opus Free",
-  "needAnlas": "Costs Anlas",
   "v5Stamina": "V5 Stamina",
   "tabParameters": "Parameters",
   "tabPrompts": "Prompts",
-  "tabInpaint": "Inpaint",
   "tabLibrary": "Library",
   "history": "History",
   "settings": "Settings",
@@ -68,17 +66,14 @@
   "export": "Export",
   "settingsSectionAppearance": "Appearance",
   "settingsThemeMode": "Theme Mode",
-  "settingsThemeModeSubtitle": "Switch between light/dark workspace; dark uses a Notion-minimal palette",
   "themeModeSystem": "Follow System",
   "themeModeLight": "Light",
   "themeModeDark": "Dark",
   "settingsAccentSource": "Accent Color",
-  "settingsAccentSourceSubtitle": "Default Notion blue, or MD3 dynamic color from the current image",
   "accentModeDefault": "Default Blue",
   "accentModeAdaptive": "Follow Image",
   "accentModeManual": "Manual",
   "settingsAccentVariant": "Color Scheme",
-  "settingsAccentVariantSubtitle": "MD3 DynamicScheme style, applies when accent follows image or manual seed",
   "accentVariantTonalSpot": "Tonal Spot (Default)",
   "accentVariantVibrant": "Vibrant",
   "accentVariantExpressive": "Expressive",
@@ -88,9 +83,7 @@
   "accentVariantRainbow": "Rainbow",
   "accentVariantFruitSalad": "Fruit Salad",
   "settingsAccentSeed": "Seed Color",
-  "settingsAccentSeedSubtitle": "Applies in Manual mode: open the picker to choose any color",
   "settingsBackgroundMode": "Background",
-  "settingsBackgroundModeSubtitle": "Customize workspace canvas and surfaces: default, softly tinted by accent, or custom color",
   "backgroundModeDefault": "Default",
   "backgroundModeFollowAccent": "Follow Accent",
   "backgroundModeCustom": "Custom",
@@ -103,18 +96,13 @@
   "colorPickerSaturation": "Saturation",
   "colorPickerBrightness": "Brightness",
   "colorPickerPresets": "Presets",
-  "colorPickerHexLabel": "Hex value",
   "colorPickerHexInvalid": "Invalid color, expected #RRGGBB",
   "settingsLanguage": "Language",
-  "settingsLanguageSubtitle": "Change the interface language. Skills, prompts and your content keep their original text.",
   "localeSystem": "Follow System",
   "localeChinese": "中文",
   "localeEnglish": "English",
   "settingsUiZoom": "UI Zoom",
-  "settingsUiZoomSubtitle": "Scale the whole workspace; {modifier}+= / {modifier}+- to step, {modifier}+0 to reset",
   "settingsSectionNovelaiService": "NovelAI Service",
-  "settingsApiKeyTitle": "NovelAI API Key",
-  "settingsApiKeySubtitle": "Official API token (pst-...) for image generation and stamina sync",
   "settingsAddApiKey": "Add Key",
   "settingsApiKeyNameHint": "Label (optional)",
   "settingsApiKeyActiveBadge": "Active",
@@ -132,13 +120,8 @@
   "settingsApiKeyFetchFailed": "Fetch failed",
   "settingsSectionWebSearch": "Web Search",
   "settingsAnySearchKeyTitle": "AnySearch API Key",
-  "settingsAnySearchKeySubtitle": "Optional key for the agent web search tools; anonymous access works with lower rate limits",
   "settingsImageSaveTemplateTitle": "Image Naming Template",
-  "settingsImageSaveTemplateSubtitle": "Relative to the storage directory; shared by automatic and manual saves. Adds .png automatically.",
   "settingsImageSaveTemplatePreview": "Example path (relative to storage directory)",
-  "settingsImageSaveTemplateHelp": "Wrap macros in braces; / or backslash separates folders. Dates use image creation time. Duplicates receive a number; originals share the folder with a _raw suffix. Invalid characters and long names are sanitized or truncated. Leave blank for the default.",
-  "settingsImageSaveMacroHelp": "prefix: source prefix; type: generate / inpaint / ai_edit / upscale / comfyui; date / time / year / month / day: creation time; seed: seed; model: model ID (comfyui for ComfyUI); width / height / resolution: output size; steps / cfg / sampler / scheduler: generation parameters; prompt: base prompt (may contain private information). ComfyUI sampling parameters reflect the workbench, not unspecified workflow values.",
-  "settingsImageSaveMacros": "Macro Reference",
   "settingsImageSaveInsertMacro": "Insert Macro",
   "settingsImageSavePreset": "Use Example",
   "settingsImageSaveDefault": "Default Names",
@@ -148,16 +131,12 @@
   "settingsImageSaveInvalidPath": "Use a relative path without empty folders, .., absolute paths, invalid characters or cache / board_refs as the first folder.",
   "settingsImageSaveTooLong": "Use at most 512 characters and 7 levels of subfolders.",
   "settingsSaveDirTitle": "Local Storage Directory",
-  "settingsSaveDirSubtitle": "Generated images and metadata are saved to this path",
   "settingsAndroidSaveDirSubtitle": "Images and history use app-writable storage and survive restarts. Long-press an image and choose Save to folder to write into the public Pictures directory; with gallery export enabled, auto-saved images go there too. Uninstalling the app deletes its private images.",
   "settingsSaveDirHint": "Storage path...",
   "settingsChooseButton": "Choose",
   "settingsAutoSaveTitle": "Auto-save Generated Images",
-  "settingsAutoSaveSubtitleOn": "Images are written to the storage directory automatically (metadata & watermark follow export settings)",
-  "settingsAutoSaveSubtitleOff": "Images go to the cache directory (no watermark) first; save manually from the canvas, and cache beyond the history limit is pruned automatically",
   "settingsGalleryExportTitle": "Also Export to System Gallery",
   "settingsExportFolderTitle": "Export Folder",
-  "settingsExportFolderSubtitle": "Auto-saved and manually exported images are written here, visible to other apps",
   "settingsExportFolderNone": "Not selected; defaults to system gallery Pictures/NovelAI",
   "settingsExportFolderSelected": "Selected: {name}",
   "settingsExportFolderClear": "Clear",
@@ -166,51 +145,52 @@
       "name": {}
     }
   },
-  "settingsGalleryExportSubtitle": "Auto-saved images are also written to the public Pictures/NovelAI folder (registered in MediaStore, visible to gallery and other apps)",
   "settingsStreamPreviewTitle": "Live Generation Preview",
-  "settingsStreamPreviewSubtitle": "Receive and render intermediate denoising previews during generation (Stream Preview)",
   "settingsImagePersistenceTitle": "Image History Persistence",
-  "settingsImagePersistenceSubtitle": "Restore canvas history images after app restart",
   "settingsMaxImagesTitle": "Max Persisted Images",
-  "settingsMaxImagesSubtitle": "Cap the number of images kept in local canvas history",
   "settingsImageCount": "{count, plural, =1{1 image} other{{count} images}}",
   "@settingsImageCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsSectionTagAutocomplete": "Danbooru Tag Autocomplete",
   "settingsTagAutocompleteTitle": "Smart Tag Autocomplete",
-  "settingsTagAutocompleteSubtitle": "Pop up suggestions from the 320k+ Danbooru dictionary while typing prompts",
   "settingsDictUpdateTitle": "Online Dictionary Update",
   "settingsDictUpdateNowButton": "Update Now",
   "settingsDictAutoCheckTitle": "Check for Updates at Startup",
-  "settingsDictAutoCheckSubtitle": "Fetch the latest dictionary once daily in the background (ffdkj daily builds with new tags and Chinese translations)",
   "settingsTagTranslationsTitle": "Show Chinese Tag Meanings",
-  "settingsTagTranslationsSubtitle": "Show Chinese translations in the suggestion list and the tag browser",
   "settingsTagColorsTitle": "Tag Category Highlight",
-  "settingsTagColorsSubtitle": "Colorize artist, character, copyright and general tags in the prompt editor",
   "dictOnlineInfo": "Online dictionary, {count, plural, =1{1 entry} other{{count} entries}} · updated {date}",
   "@dictOnlineInfo": {
     "placeholders": {
-      "count": { "type": "int" },
-      "date": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
     }
   },
   "dictBuiltinInfo": "Built-in dictionary, {count, plural, =1{1 entry} other{{count} entries}}",
   "@dictBuiltinInfo": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "dictBuiltinLoading": "Built-in dictionary (loading)",
   "settingsSectionProtection": "Protection",
   "settingsOpusTitle": "Opus Free-Tier Protection",
-  "settingsOpusSubtitle": "Clamp default parameters into the free tier (pixels <= 1048576 and steps <= 28)",
   "dictUpdateFailed": "Update failed: {error}",
   "@dictUpdateFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "settingsModelSettings": "Model Settings",
@@ -221,7 +201,9 @@
   "settingsModelBadgeContext": "{tokens} Context",
   "@settingsModelBadgeContext": {
     "placeholders": {
-      "tokens": { "type": "String" }
+      "tokens": {
+        "type": "String"
+      }
     }
   },
   "settingsAddModel": "Add Model",
@@ -242,62 +224,64 @@
   "settingsNewProviderDefaultName": "New Provider {index}",
   "@settingsNewProviderDefaultName": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "settingsFetchModelsEnterBaseUrl": "Please enter a valid API Base URL first",
   "settingsFetchModelsSuccess": "Successfully fetched {count, plural, =1{1 model} other{{count} models}}",
   "@settingsFetchModelsSuccess": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsFetchModelsSuccessWithEnriched": "Successfully fetched {count, plural, =1{1 model} other{{count} models}}, {enrichedCount} matched with models.dev metadata",
   "@settingsFetchModelsSuccessWithEnriched": {
     "placeholders": {
-      "count": { "type": "int" },
-      "enrichedCount": { "type": "int" }
+      "count": {
+        "type": "int"
+      },
+      "enrichedCount": {
+        "type": "int"
+      }
     }
   },
   "settingsEndpointUrlNotConfigured": "URL not configured",
   "settingsFullEndpoint": "Full Endpoint: {endpoint}",
   "@settingsFullEndpoint": {
     "placeholders": {
-      "endpoint": { "type": "String" }
+      "endpoint": {
+        "type": "String"
+      }
     }
   },
   "settingsSectionProviderSelection": "Provider Selection",
   "settingsSectionProviderProfile": "Provider Profile & Endpoint",
   "settingsSectionModels": "Models",
   "settingsSectionImageEdit": "AI Image Edit",
-  "settingsCurrentProvider": "Current Provider",
-  "settingsCurrentProviderSubtitle": "Select an AI provider to configure, or add a custom provider",
   "settingsNewProviderButton": "New",
   "settingsDeleteCurrentProviderTooltip": "Delete current provider",
   "settingsProviderName": "Provider Name",
-  "settingsProviderNameSubtitle": "Custom label displayed in UI and dropdown menus",
   "settingsProviderNameHint": "e.g. DeepSeek / OpenAI / Local Ollama",
   "settingsApiEndpointAndProtocol": "API Endpoint & Protocol",
-  "settingsApiEndpointAndProtocolSubtitle": "Service base URL and communication protocol format",
   "settingsLlmApiKeyTitle": "LLM API Key",
-  "settingsLlmApiKeySubtitle": "Credentials required to access this provider",
   "settingsThinkingParamFormat": "Thinking Param Format",
-  "settingsThinkingParamFormatSubtitle": "Different providers use different fields to toggle reasoning. Reasoning will be silently discarded if the format does not match; configure according to the upstream format for relays.",
-  "settingsModelsListTitle": "Models",
-  "settingsModelsListSubtitle": "Click a card to switch current model; use settings to adjust parameters and capability profiles",
   "settingsFetchingModels": "Fetching...",
   "settingsFetchModelsOnline": "Fetch Models Online",
   "settingsImageEditModelTitle": "Drawing Model",
-  "settingsImageEditModelSubtitle": "Provider and model used by Inpaint 'AI Image Edit' (drawing models only), independent of chat LLM; select a model with image output capabilities (e.g. nano banana / gpt-image)",
   "settingsDropdownNotConfigured": "Not Configured",
   "settingsDropdownNoModelSelected": "No Model Selected",
   "settingsImageEditUnrecognizedModel": "{modelId} (not recognized as drawing model)",
   "@settingsImageEditUnrecognizedModel": {
     "placeholders": {
-      "modelId": { "type": "String" }
+      "modelId": {
+        "type": "String"
+      }
     }
   },
-  "settingsImageEditTip": "Image edit does not consume Anlas points, billing follows the drawing model provider; models without auto-detected capabilities can enable 'Image Output' manually in model settings",
   "settingsSearchModelHint": "Search model name or ID",
   "settingsModelSortDefault": "Original Order",
   "settingsModelSortNameAsc": "Name A-Z",
@@ -312,16 +296,21 @@
   "settingsModelCount": "{current} / {total} models",
   "@settingsModelCount": {
     "placeholders": {
-      "current": { "type": "int" },
-      "total": { "type": "int" }
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "settingsNoModelsInProvider": "No models in current provider",
-  "settingsNoModelsInProviderDesc": "Click \"Fetch Models Online\" or \"Add Model\" above",
   "settingsNoMatchingModels": "No models matching \"{query}\"",
   "@settingsNoMatchingModels": {
     "placeholders": {
-      "query": { "type": "String" }
+      "query": {
+        "type": "String"
+      }
     }
   },
   "settingsBadgeBuiltin": "Built-in",
@@ -331,8 +320,6 @@
   "settingsSectionAvailableSkills": "Available Skills",
   "settingsSectionEnabledTools": "Enabled Tools",
   "settingsSectionModifiableParams": "Modifiable Parameters",
-  "presetCurrentPreset": "Current Preset",
-  "presetCurrentPresetSubtitle": "Select an Agent preset to configure (system prompt, available skills, tool and parameter permissions)",
   "presetBadgeActiveDefault": "Default",
   "presetSetAsActiveDefault": "Set as Default",
   "presetNewButton": "New",
@@ -341,7 +328,9 @@
   "presetNewName": "New Preset {index}",
   "@presetNewName": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "presetNewDescription": "Custom Agent preset description",
@@ -349,13 +338,17 @@
   "presetDuplicateName": "{name} (Copy)",
   "@presetDuplicateName": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "presetExportSkillSuccess": "Exported skill package {name}",
   "@presetExportSkillSuccess": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "presetBuiltinNotice": "Built-in presets are factory defaults refreshed automatically from code on launch and cannot be edited directly. To customize, click \"Copy\" first to make a copy.",
@@ -390,7 +383,9 @@
   "skillDialogEditTitle": "Edit Skill ({name})",
   "@skillDialogEditTitle": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "skillEditorTabStructured": "Structured Edit",
@@ -407,12 +402,9 @@
   "skillFieldPrompt": "Skill Instructions",
   "skillFieldDisableInvocation": "Disable model auto-invocation",
   "skillFieldPromptHint": "Enter complete prompt and specifications applied when this skill is loaded...",
-  "skillRawEditorHelp": "Paste or edit standard SKILL.md (including YAML Frontmatter and Markdown Body):",
   "skillImportFile": "Choose file (.zip / .skill / .md)",
   "skillImportFolder": "Choose skill folder",
   "skillImportPaste": "Paste SKILL.md",
-  "skillPackageImportHelp": "Import one skill containing SKILL.md, preserving scripts, references, assets and other files. ZIP wrappers are supported. Scripts are not executed. Use an archive on mobile.",
-  "skillPackageResourceHelp": "Resources are retained when editing and read on demand. Scripts are read-only, never executed.",
   "skillPackageFiles": "Resources: {count, plural, =1{1 file} other{{count} files}}",
   "skillDuplicateId": "Skill ID {id} already exists. Choose a different ID before importing.",
   "skillOperationFailed": "Skill operation failed: {error}",
@@ -446,14 +438,18 @@
   "toolDialogSchemaTitle": "Tool Schema ({label})",
   "@toolDialogSchemaTitle": {
     "placeholders": {
-      "label": { "type": "String" }
+      "label": {
+        "type": "String"
+      }
     }
   },
   "toolDialogNewTitle": "New Custom Tool",
   "toolDialogEditTitle": "Edit Custom Tool ({label})",
   "@toolDialogEditTitle": {
     "placeholders": {
-      "label": { "type": "String" }
+      "label": {
+        "type": "String"
+      }
     }
   },
   "toolFieldId": "ID",
@@ -469,7 +465,9 @@
   "toolFieldOutputTemplateHint": "e.g. Successfully executed and built result: {placeholder}",
   "@toolFieldOutputTemplateHint": {
     "placeholders": {
-      "placeholder": { "type": "String" }
+      "placeholder": {
+        "type": "String"
+      }
     }
   },
   "toolSave": "Save Tool",
@@ -477,51 +475,29 @@
   "toolSchemaParseError": "Schema JSON parse failed: {error}",
   "@toolSchemaParseError": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "settingsSaveButton": "Save Settings",
-  "settingsSubtitleGeneral": "Configure NovelAI image generation credentials, local storage directory, and Opus free-tier protection.",
-  "settingsSubtitleModels": "Manage LLM services by provider, fetch model lists online, and automatically match models.dev capability metadata.",
-  "settingsSubtitlePresets": "Manage Agent presets, configure system prompts, on-demand Skill libraries, and image generation parameter permissions.",
-  "settingsSubtitleDefaults": "Configure startup default image generation model, sampling algorithm, and step guidance.",
-  "settingsSubtitleBill": "Track Token usage bills for each model by period, powered by the local incremental ledger.",
   "settingsSectionModelAndSampler": "Model & Sampler",
   "settingsDefaultModelTitle": "Default Model",
-  "settingsDefaultModelSubtitle": "Default factory model used at application startup or after parameter reset",
   "settingsDefaultSamplerTitle": "Default Sampler",
-  "settingsDefaultSamplerSubtitle": "Default denoising sampler used during image generation",
   "settingsDefaultNoiseScheduleTitle": "Default Noise Schedule",
-  "settingsDefaultNoiseScheduleSubtitle": "Time step schedule algorithm used during denoising",
   "settingsSectionDefaultStepsAndScale": "Default Steps & Scale",
   "settingsDefaultStepsTitle": "Default Steps (Steps)",
-  "settingsDefaultStepsSubtitle": "Initial sampling iteration steps",
   "settingsDefaultScaleTitle": "Default CFG Scale",
-  "settingsDefaultScaleSubtitle": "Prompt guidance scale (current: {scale})",
-  "@settingsDefaultScaleSubtitle": {
-    "placeholders": {
-      "scale": { "type": "String" }
-    }
-  },
   "settingsSectionAgentLoop": "Agent Loop",
   "settingsAgentMaxTurnsTitle": "Agent Max Turns",
-  "settingsAgentMaxTurnsSubtitle": "Maximum tool chain call turns allowed per single conversation before automatically wrapping up",
   "settingsSectionUsageBill": "Usage Bill",
   "billPeriodToday": "Today",
   "billPeriodLast7Days": "Last 7 Days",
   "billPeriodLast30Days": "Last 30 Days",
   "billPeriodAll": "All",
-  "billSummaryRequestsAndTokens": "{requests} requests · Total {tokens} tokens",
-  "@billSummaryRequestsAndTokens": {
-    "placeholders": {
-      "requests": { "type": "int" },
-      "tokens": { "type": "String" }
-    }
-  },
   "billEmptyRecords": "No usage records in this period",
   "billTableHeaderModel": "Model",
   "billTableHeaderRequests": "Requests",
-  "billTableHeaderInput": "Input",
   "billTableHeaderOutput": "Output",
   "billTableHeaderCacheRead": "Cache Read",
   "billTableHeaderHitRate": "Hit Rate",
@@ -538,7 +514,9 @@
   "billMetricUnpricedCount": "{count} unpriced",
   "@billMetricUnpricedCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "billMetricTotalTokens": "Total Tokens",
@@ -564,11 +542,12 @@
   "billImageCountUnit": "{count}",
   "@billImageCountUnit": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "paramsPageTitle": "Parameters",
-  "paramsPageSubtitle": "Adjust model, resolution, and sampling attributes",
   "paramsSectionModel": "Model",
   "paramsEffort": "Effort",
   "paramsEffortHigh": "High",
@@ -582,8 +561,12 @@
   "paramsSeedTooltip": "Seed Settings ({mode} · {timing})",
   "@paramsSeedTooltip": {
     "placeholders": {
-      "mode": { "type": "String" },
-      "timing": { "type": "String" }
+      "mode": {
+        "type": "String"
+      },
+      "timing": {
+        "type": "String"
+      }
     }
   },
   "paramsSeedModeRandomShort": "Random",
@@ -593,12 +576,6 @@
   "paramsSeedTimingAfter": "After",
   "paramsSectionSampler": "Sampler",
   "paramsSeedModeGroup": "Seed Mode",
-  "paramsSeedModeRandomTitle": "1. Random",
-  "paramsSeedModeRandomSubtitle": "Generate a new random seed on each image generation",
-  "paramsSeedModeIncreaseTitle": "2. Increase",
-  "paramsSeedModeIncreaseSubtitle": "Increment seed value by 1 on each image generation",
-  "paramsSeedModeFixedTitle": "3. Fixed",
-  "paramsSeedModeFixedSubtitle": "Keep current seed value unchanged",
   "paramsSeedTimingGroup": "Generation Timing",
   "paramsSeedRandomizeNow": "Randomize Seed Now",
   "paramsSeedResetRandom": "Reset to Random (-1)",
@@ -606,11 +583,8 @@
   "paramsPromptGuidanceRescale": "Prompt Guidance Rescale",
   "paramsSectionNoiseSchedule": "Noise Schedule",
   "paramsStripMetadata": "Strip Metadata",
-  "paramsStripMetadataSubtitle": "Remove all generation parameters and steganography when exporting and copying",
   "paramsAddWatermark": "Add Watermark",
-  "paramsAddWatermarkSubtitle": "Applies only on copy/download, not displayed on canvas",
   "paramsKeepOriginalImage": "Keep Original Image",
-  "paramsKeepOriginalImageSubtitle": "Save an additional clean raw image (_raw.png) when saving generated images",
   "resolutionTitle": "Resolution",
   "resolutionOrientationLandscape": "Landscape",
   "resolutionOrientationPortrait": "Portrait",
@@ -620,7 +594,9 @@
   "watermarkPickImageFailed": "Failed to select image: {error}",
   "@watermarkPickImageFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "watermarkPositionTopLeft": "Top Left",
@@ -636,13 +612,13 @@
   "watermarkPositionPillLabel": "Position: {position}",
   "@watermarkPositionPillLabel": {
     "placeholders": {
-      "position": { "type": "String" }
+      "position": {
+        "type": "String"
+      }
     }
   },
   "watermarkAutoPosition": "Auto Position",
-  "watermarkAutoPositionSubtitle": "Analyze image on each composition and automatically place in lowest-detail area",
   "watermarkAutoContrast": "Auto Contrast",
-  "watermarkAutoContrastSubtitle": "Automatically darken or brighten based on background luminance to ensure visibility",
   "watermarkScalePercent": "Watermark Scale (%)",
   "watermarkOpacityPercent": "Opacity (%)",
   "watermarkMarginPercent": "Margin (%)",
@@ -652,25 +628,29 @@
   "watermarkBlindTextHint": "Signature / copyright text",
   "watermarkBlindStrength": "Blind Watermark Strength",
   "watermarkLoadedImage": "Watermark image loaded",
-  "watermarkEffectiveOnExport": "Effective only upon copy/download",
   "watermarkChangeImageTooltip": "Change image",
   "watermarkClearImageTooltip": "Clear watermark image",
   "watermarkSelectLocalImage": "Click to select local watermark image (PNG/JPG)",
   "watermarkOverlayScale": "Scale: {scale}%",
   "@watermarkOverlayScale": {
     "placeholders": {
-      "scale": { "type": "String" }
+      "scale": {
+        "type": "String"
+      }
     }
   },
   "watermarkOverlayPosition": "Position: {x}%, {y}%",
   "@watermarkOverlayPosition": {
     "placeholders": {
-      "x": { "type": "int" },
-      "y": { "type": "int" }
+      "x": {
+        "type": "int"
+      },
+      "y": {
+        "type": "int"
+      }
     }
   },
   "promptsPageTitle": "Prompt Management",
-  "promptsPageSubtitle": "Positive prompts, negative undesired content, and global fixed affixes",
   "promptsCorePromptHint": "Enter core tags or natural language prose, e.g.: 1girl, solo, silver hair, masterpiece...",
   "promptsSwitchToTabbedMode": "Switch to tabbed mode",
   "promptsCustomUndesiredHint": "Enter custom negative tags, e.g.: bad hands, blurry, extra limbs...",
@@ -683,14 +663,12 @@
   "promptsToggleDisabledTooltip": "Toggle disabled state (Ctrl+/)",
   "promptsFormatTooltip": "Format and convert SD syntax (Ctrl+Shift+F)",
   "promptsTagBrowserTooltip": "Open Danbooru tag browser",
-  "promptsAffixesHint": "Global fixed prefix & suffix affixes",
   "charPromptDeckTabCharacter": "Character Prompts",
   "charPromptDeckTabAffixes": "Fixed Affixes",
   "charPromptEnabled": "Enabled",
   "charPromptDisabled": "Disabled",
   "charPromptPositionAi": "AI Auto",
   "charPromptPositionCustom": "Custom",
-  "charPromptIsolationHint": "Isolated character prompts",
   "charPromptUnsupportedModel": "Current model does not support character prompts (V4+ only). Settings below are kept but will not be used in generation.",
   "charPromptEmptyTitle": "No character prompts yet",
   "charPromptEmptyDescription": "Click Add Character above to choose a preset and start multi-character generation",
@@ -709,7 +687,9 @@
   "charPromptDefaultName": "Character {index}",
   "@charPromptDefaultName": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "charPromptNameHint": "Character name (optional)",
@@ -721,9 +701,7 @@
   "charPromptResizePromptTooltip": "Drag to resize prompt height (double-click to reset)",
   "charPromptNegativePromptHint": "Character negative prompt (optional), e.g.: bad hands, blurry...",
   "charPromptResizeNegativeTooltip": "Drag to resize negative prompt height (double-click to reset)",
-  "affixPrefixTitle": "Prefix (placed before main prompt)",
   "affixResizePrefixTooltip": "Drag to resize prefix height (double-click to reset)",
-  "affixSuffixTitle": "Suffix (placed after main prompt)",
   "affixResizeSuffixTooltip": "Drag to resize suffix height (double-click to reset)",
   "affixSaveStyleLabel": "Save Style",
   "affixSaveStyleTooltip": "Save current prefix, suffix, and negative prompt as a style preset",
@@ -734,7 +712,9 @@
   "affixAppliedStyleNotice": "Applied style preset: {title}",
   "@affixAppliedStyleNotice": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "bannedWordsTitle": "Strip banned words",
@@ -746,14 +726,10 @@
   "annotHistoryImportTooltip": "Import local image as reference",
   "annotHistoryImportImage": "Import Image",
   "inpaintPageTitle": "Inpaint Settings",
-  "inpaintPageSubtitle": "Inpainting & high-precision latent focus closeup",
   "inpaintSectionMode": "Inpaint Mode",
   "inpaintModeFocus": "Focus Closeup",
-  "inpaintModeFocusSubtitle": "Supersampled lossless blend",
   "inpaintModeStandard": "Standard Inpaint",
-  "inpaintModeStandardSubtitle": "Full canvas inpainting",
   "inpaintModeAiEdit": "AI Edit",
-  "inpaintModeAiEditSubtitle": "External image model repaint",
   "inpaintAiEditAspectRatio": "Aspect Ratio",
   "inpaintAiEditFollowSource": "Match Source",
   "inpaintAiEditResolution": "Resolution",
@@ -794,7 +770,6 @@
   "inpaintConsumeQuota": "Consumes model quota",
   "inpaintProvider": "Provider",
   "inpaintModel": "Model",
-  "inpaintNoModelConfigured": "No image model configured. Go to Settings -> Models -> AI Edit to select a model provider and model with image output capabilities (e.g. nano banana / gpt-image).",
   "inpaintLatentFocusGeometry": "Latent Focus Geometry",
   "inpaintRequiresPoints": "Requires Points",
   "inpaintTargetSelection": "Target Selection",
@@ -803,13 +778,17 @@
   "inpaintSupersample": "{scale}x supersampling",
   "@inpaintSupersample": {
     "placeholders": {
-      "scale": { "type": "String" }
+      "scale": {
+        "type": "String"
+      }
     }
   },
   "inpaintReusedLabel": "Reused {label}",
   "@inpaintReusedLabel": {
     "placeholders": {
-      "label": { "type": "String" }
+      "label": {
+        "type": "String"
+      }
     }
   },
   "inpaintReusedPromptEmpty": "(Empty, configure in Prompt tab)",
@@ -817,7 +796,9 @@
   "inpaintOverlayContextCrop": "Context extension +{padding}px",
   "@inpaintOverlayContextCrop": {
     "placeholders": {
-      "padding": { "type": "int" }
+      "padding": {
+        "type": "int"
+      }
     }
   },
   "inpaintOverlayInProgress": "Inpainting...",
@@ -843,7 +824,9 @@
   "canvasImportedReference": "Imported reference image: {fileName}",
   "@canvasImportedReference": {
     "placeholders": {
-      "fileName": { "type": "String" }
+      "fileName": {
+        "type": "String"
+      }
     }
   },
   "canvasDropTargetTitle": "Drop image to import (Metadata will be auto-detected)",
@@ -854,14 +837,15 @@
   "canvasActionViewAnnotation": "View Annotations ({count})",
   "@canvasActionViewAnnotation": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "canvasActionSendToInpaint": "Send to Inpaint",
   "canvasActionUpscale": "Upscale",
   "canvasActionRtxUpscale": "RTX Upscale",
   "settingsRtxScaleTitle": "Scale factor",
-  "settingsRtxScaleSubtitle": "Used by the image context menu. Requires an NVIDIA RTX GPU; quality is controlled by NVIDIA Video Super Resolution settings.",
   "canvasActionCopyImage": "Copy Image",
   "canvasActionCopyRawImage": "Copy Original Image",
   "canvasActionCopyPrompt": "Copy Prompt",
@@ -872,8 +856,6 @@
   "canvasActionViewPalette": "View Palette",
   "paletteDialogTitle": "Color Palette",
   "paletteExtractFailed": "Failed to extract colors from this image",
-  "paletteHintAdaptive": "Follow Image is on: the theme accent updates automatically when the image changes",
-  "paletteHintManual": "Click a swatch to set it as the theme accent; right-click to copy the hex value",
   "paletteCustomColor": "Custom Color",
   "paletteAppliedAccent": "Set as theme accent color",
   "paletteCopiedHex": "Hex value copied",
@@ -891,13 +873,17 @@
   "canvasClearHistoryAutoSaveMessage": "Are you sure you want to clear {count, plural, =1{1 image} other{{count} images}} from canvas history? Only UI records will be cleared, locally saved files are kept. This action cannot be undone.",
   "@canvasClearHistoryAutoSaveMessage": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "canvasClearHistoryManualSaveMessage": "Are you sure you want to clear {count, plural, =1{1 image} other{{count} images}} from history? Unsaved cached images will be deleted, manually saved files are kept. This action cannot be undone.",
   "@canvasClearHistoryManualSaveMessage": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "canvasHistoryEmpty": "No history",
@@ -908,20 +894,23 @@
   "canvasAnnotateWithCount": "Annotate ({count})",
   "@canvasAnnotateWithCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "canvasSaveButtonTooltip": "Save current image to local directory (apply metadata and watermark per export settings)",
   "canvasSavedImage": "Saved: {path}",
   "@canvasSavedImage": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "canvasSaveFailed": "Save failed, please check storage directory settings",
   "canvasSaveImage": "Save Image",
   "canvasSaveToFolder": "Save to Folder...",
-  "mobileTabStudio": "Studio",
   "mobileTabCanvas": "Canvas",
   "mobileTabChat": "Chat",
   "canvasUnseenLatestBanner": "New image generated · Click to view latest",
@@ -939,36 +928,29 @@
   "metadataDimensions": "Dimensions: {width} x {height}",
   "@metadataDimensions": {
     "placeholders": {
-      "width": { "type": "String" },
-      "height": { "type": "String" }
-    }
-  },
-  "metadataModelUnknown": "Unknown Model",
-  "metadataSamplerDefault": "Default",
-  "metadataModelAndSampler": "Model: {model}  ·  Sampler: {sampler}",
-  "@metadataModelAndSampler": {
-    "placeholders": {
-      "model": { "type": "String" },
-      "sampler": { "type": "String" }
-    }
-  },
-  "metadataSeedLabel": "Seed: {seed}",
-  "@metadataSeedLabel": {
-    "placeholders": {
-      "seed": { "type": "String" }
+      "width": {
+        "type": "String"
+      },
+      "height": {
+        "type": "String"
+      }
     }
   },
   "metadataCharacterPromptsTitle": "Character Prompts",
   "metadataCharacterIndex": "Character {index}",
   "@metadataCharacterIndex": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "metadataNegativePrefix": "Negative: {negative}",
   "@metadataNegativePrefix": {
     "placeholders": {
-      "negative": { "type": "String" }
+      "negative": {
+        "type": "String"
+      }
     }
   },
   "metadataParametersTitle": "Generation Parameters",
@@ -992,21 +974,26 @@
   "metadataImportedReference": "Imported reference image",
   "metadataApplyToWorkbench": "Apply Selected Parameters",
   "metadataImportSelection": "Choose What to Apply",
-  "metadataImportSelectionHint": "Unchecked or missing parameters stay unchanged.",
   "metadataImportSelectAll": "Select All",
   "metadataImportSelectNone": "Deselect All",
   "metadataImportQuality": "Quality Toggle and Preset",
   "dockAbortWithSteps": "Abort Generation ({current}/{total})",
   "@dockAbortWithSteps": {
     "placeholders": {
-      "current": { "type": "int" },
-      "total": { "type": "int" }
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "dockGenerateWithCost": "Generate Image ({cost} Anlas)",
   "@dockGenerateWithCost": {
     "placeholders": {
-      "cost": { "type": "int" }
+      "cost": {
+        "type": "int"
+      }
     }
   },
   "dockGenerateNeedPoints": "Generate Image (Costs Anlas)",
@@ -1027,12 +1014,13 @@
   "sidebarExpandTooltip": "Expand left sidebar",
   "promptResizeTooltip": "Drag to resize height (double-click to reset)",
   "studioClipboardImageDefaultName": "clipboard_image.png",
-  "studioImportedReference": "Imported reference image",
   "boardPastedImage": "Image pasted to board",
   "boardImportedReferenceNamed": "Imported reference image: {name}",
   "@boardImportedReferenceNamed": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "boardAddedHistoryImage": "History image added as board reference",
@@ -1052,8 +1040,12 @@
   "boardImageCardRefTitle": "Reference Image ({width}x{height})",
   "@boardImageCardRefTitle": {
     "placeholders": {
-      "width": { "type": "int" },
-      "height": { "type": "int" }
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
     }
   },
   "boardImageCardRemoveTooltip": "Remove reference image card",
@@ -1064,8 +1056,6 @@
   "boardAnnotationResizeRect": "Drag to resize selection",
   "boardAnnotationSelectTooltip": "Click to select annotation",
   "boardWireDragSourceTooltip": "Drag to connect to selection or pin",
-  "boardNoteConnected": "Connected",
-  "boardNoteTitle": "Note",
   "boardNoteDisconnectTooltip": "Disconnect wire",
   "boardNoteDeleteTooltip": "Delete note",
   "boardNoteHint": "Enter feedback or notes...",
@@ -1073,8 +1063,12 @@
   "charPosCanvasTempBoard": "Temporary Canvas · {width} × {height}",
   "@charPosCanvasTempBoard": {
     "placeholders": {
-      "width": { "type": "int" },
-      "height": { "type": "int" }
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
     }
   },
   "posControlsDoneEditing": "Done Editing",
@@ -1085,57 +1079,63 @@
   "libraryImportJson": "Import Library (JSON)",
   "libraryManageButton": "Manage",
   "libraryNewCombo": "New Prompt Combo",
-  "libraryCategorySidebarTitle": "Categories",
-  "libraryEntriesCount": "{count, plural, =1{1 item} other{{count} items}}",
-  "@libraryEntriesCount": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
   "libraryCategoryAll": "All",
   "libraryExportCopied": "Copied prompt library JSON to clipboard (local preview/reference image paths are omitted; use Cloud Sync for full image backup)",
   "libraryExportFailed": "Export failed: {error}",
   "@libraryExportFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryImportDialogTitle": "Import Library JSON",
-  "libraryImportPrompt": "Paste exported library JSON text:",
   "libraryImportSuccess": "Successfully imported {count, plural, =1{1 prompt combo entry} other{{count} prompt combo entries}}",
   "@libraryImportSuccess": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryImportFailed": "Import failed, please check JSON format: {error}",
   "@libraryImportFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryApplyAsCharacter": "Added character card: {title}",
   "@libraryApplyAsCharacter": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryApplyReplace": "Replaced workbench prompt: {title}",
   "@libraryApplyReplace": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryApplyAppendBoth": "Appended positive and negative prompts: {title}",
   "@libraryApplyAppendBoth": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryApplyAppendPrompt": "Appended main prompt: {title}",
   "@libraryApplyAppendPrompt": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryReturnToWorkbench": "Return to Workbench",
@@ -1143,13 +1143,17 @@
   "libraryDeleteDialogMessage": "Are you sure you want to delete prompt combo \"{title}\"? This action cannot be undone.",
   "@libraryDeleteDialogMessage": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryDeletedCombo": "Deleted prompt combo: {title}",
   "@libraryDeletedCombo": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryEmptyTitle": "No entries in prompt library",
@@ -1160,7 +1164,9 @@
   "libraryCardCopiedPrompt": "Copied prompt of \"{title}\" to clipboard",
   "@libraryCardCopiedPrompt": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryMenuAppendToPrompt": "Append to Workbench Prompt",
@@ -1174,26 +1180,23 @@
   "libraryCardApply": "Apply to Workbench",
   "libraryCardApplyStyle": "Apply Style",
   "libraryCardSendToAgentTooltip": "Send to assistant input",
-  "librarySentCharacterToAgent": "Sent character \"{title}\" to assistant input",
-  "@librarySentCharacterToAgent": {
-    "placeholders": {
-      "title": { "type": "String" }
-    }
-  },
   "libraryApplyStyleSuccess": "Applied style preset: {title}",
   "@libraryApplyStyleSuccess": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryCardAddAsCharacterTooltip": "Add as workbench character card",
   "libraryCardAddCharacter": "+ Character",
-  "libraryCardNoPreview": "No Preview",
   "libraryEditCustomCategoryOption": "Custom...",
   "libraryEditPickImageFailed": "Failed to select image: {error}",
   "@libraryEditPickImageFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryEditAdoptedCanvasImage": "Current canvas image set as preview",
@@ -1205,19 +1208,25 @@
   "libraryEditUpdatedSuccess": "Updated prompt combo: {title}",
   "@libraryEditUpdatedSuccess": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryEditCreatedSuccess": "Added prompt combo: {title}",
   "@libraryEditCreatedSuccess": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "libraryEditSaveFailed": "Save failed: {error}",
   "@libraryEditSaveFailed": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "libraryEditDialogTitleEdit": "Edit Prompt Combo",
@@ -1251,7 +1260,9 @@
   "tagAcAlias": "Alias: {alias}",
   "@tagAcAlias": {
     "placeholders": {
-      "alias": { "type": "String" }
+      "alias": {
+        "type": "String"
+      }
     }
   },
   "tagBrowserTitle": "Danbooru Tag Inspiration Library",
@@ -1259,34 +1270,38 @@
   "tagBrowserAddedTag": "Added tag: {tag}",
   "@tagBrowserAddedTag": {
     "placeholders": {
-      "tag": { "type": "String" }
+      "tag": {
+        "type": "String"
+      }
     }
   },
   "tagBrowserAddedTagWithZh": "Added tag: {tag} ({zh})",
   "@tagBrowserAddedTagWithZh": {
     "placeholders": {
-      "tag": { "type": "String" },
-      "zh": { "type": "String" }
+      "tag": {
+        "type": "String"
+      },
+      "zh": {
+        "type": "String"
+      }
     }
   },
   "tagBrowserNoMatchingTitle": "No matching tags found",
-  "tagBrowserNoMatchingDesc": "Try searching with different English or Chinese keywords",
   "chatSessionManagementTooltip": "Session Management",
   "chatModelNoVisionNotice": "Current model does not support image input, please switch to a multimodal model first",
   "chatMaxAttachmentsNotice": "{count, plural, =1{At most 1 image can be attached at a time} other{At most {count} images can be attached at a time}}",
   "@chatMaxAttachmentsNotice": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "chatImageParseFailedNotice": "Image parsing failed, please try another image",
   "chatModelNoVisionBeforeSendNotice": "Current model does not support image input, please switch to a multimodal model before sending",
   "chatInputHint": "Message...",
-  "chatCharacterMentionHeader": "Library Characters",
-  "chatLinkedCharacterRemoveTooltip": "Remove linked character",
   "chatSendTooltip": "Send (Enter)",
   "chatSendingTooltip": "Replying",
-  "chatThinkingLabel": "Thinking:",
   "chatThinkingEffortNone": "None",
   "chatThinkingEffortLow": "Low",
   "chatThinkingEffortMedium": "Medium",
@@ -1298,30 +1313,46 @@
   "chatSessionUsageDetail": "Input {input} · Output {output} · Total {total}",
   "@chatSessionUsageDetail": {
     "placeholders": {
-      "input": { "type": "String" },
-      "output": { "type": "String" },
-      "total": { "type": "String" }
+      "input": {
+        "type": "String"
+      },
+      "output": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
     }
   },
   "chatSessionUsageCacheRead": " · Cache read {cacheRead}",
   "@chatSessionUsageCacheRead": {
     "placeholders": {
-      "cacheRead": { "type": "String" }
+      "cacheRead": {
+        "type": "String"
+      }
     }
   },
   "chatSessionUsageCacheReadWithRate": " · Cache read {cacheRead} ({rate}%)",
   "@chatSessionUsageCacheReadWithRate": {
     "placeholders": {
-      "cacheRead": { "type": "String" },
-      "rate": { "type": "String" }
+      "cacheRead": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
     }
   },
   "chatToolNoOutput": "(No output)",
   "chatToolResultSummary": "{count, plural, =1{1 line · {firstLine}} other{{count} lines · {firstLine}}}",
   "@chatToolResultSummary": {
     "placeholders": {
-      "count": { "type": "int" },
-      "firstLine": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "firstLine": {
+        "type": "String"
+      }
     }
   },
   "chatThinkingProgress": "Thinking...",
@@ -1331,14 +1362,15 @@
   "rewindBackTooltip": "Back to Chat (ESC)",
   "rewindTitle": "Rewind Checkpoints",
   "rewindEscExit": "ESC to Exit",
-  "rewindDescription": "Select a turn to rewind. That message returns to the input for editing. This turn and everything after it are discarded. Nothing is sent until you send it.",
   "rewindEmptyTitle": "No chat checkpoints available to rewind in current session",
   "rewindBackAction": "Back to Chat",
   "rewindLatestBadge": "(Latest)",
   "rewindSelectedTurn": "Selected turn #{index}",
   "@rewindSelectedTurn": {
     "placeholders": {
-      "index": { "type": "int" }
+      "index": {
+        "type": "int"
+      }
     }
   },
   "rewindSelectPrompt": "Please select a turn to rewind above",
@@ -1347,20 +1379,26 @@
   "rewindDiscardSummary": "{count, plural, =1{Undoes 1 later turn; returns this message to input} other{Undoes {count} later turns; returns this message to input}}",
   "@rewindDiscardSummary": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "rewindRestoreOnlySummary": "Returns this message to input without sending",
   "rewindImageAttachments": "{count, plural, =1{1 image} other{{count} images}}",
   "@rewindImageAttachments": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "rewindToolCallsCount": "{count, plural, =1{1 tool} other{{count} tools}}",
   "@rewindToolCallsCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "sessionRenameTitle": "Rename Session",
@@ -1371,16 +1409,24 @@
   "sessionDeleteConfirm": "Are you sure you want to permanently delete session \"{title}\"? This action cannot be undone.",
   "@sessionDeleteConfirm": {
     "placeholders": {
-      "title": { "type": "String" }
+      "title": {
+        "type": "String"
+      }
     }
   },
   "sessionDeleteConfirmButton": "Delete",
   "sessionDateFormat": "{month}/{day} {time}",
   "@sessionDateFormat": {
     "placeholders": {
-      "month": { "type": "int" },
-      "day": { "type": "int" },
-      "time": { "type": "String" }
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
     }
   },
   "sessionBackTooltip": "Back to Chat",
@@ -1395,7 +1441,9 @@
   "sessionMessageCount": "{count, plural, =1{1 message} other{{count} messages}}",
   "@sessionMessageCount": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "sessionGroupToday": "Today",
@@ -1417,7 +1465,6 @@
   "askCardNoticeQuestionTitle": "AI Waiting for Reply",
   "askCardNoticePaymentTitle": "Anlas Approval Needed",
   "chatThinkingProcess": "Thinking Process",
-
   "canvasBadgeUnsaved": "Unsaved",
   "canvasBadgeUpscale": "Upscaled",
   "canvasBadgeInpaint": "Inpainted",
@@ -1448,45 +1495,146 @@
   "libraryCatEnvironment": "Environment",
   "libraryCatEffect": "Effects",
   "libraryCatOther": "Other",
-  "libraryCatCustom": "Custom...",
   "vmGenDoneUnsaved": "Generation complete (unsaved, click save at the canvas bottom-right)",
   "vmGenDoneSavedTo": "Generation complete, saved to {path}",
-  "@vmGenDoneSavedTo": {"placeholders": {"path": {"type": "String"}}},
+  "@vmGenDoneSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "vmGenLocalPath": "local storage",
   "vmGenNoSaveDir": "No local storage directory set. Configure the save path in Settings first.",
   "vmGenSaveFailedNoTarget": "Failed to save image: image not found or storage directory not writable.",
   "vmGenSavedTo": "Saved to {path}",
-  "@vmGenSavedTo": {"placeholders": {"path": {"type": "String"}}},
+  "@vmGenSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "vmGenSaveFailed": "Failed to save image: {error}",
-  "@vmGenSaveFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmGenSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmGenAborted": "Generation aborted",
   "vmGenEmptyPrompt": "Prompt cannot be empty. Enter a description on the left panel or in the chat first.",
   "vmGenNoApiKey": "NovelAI API Key not configured. Open Settings at the top-right.",
   "vmGenRequesting": "Requesting NovelAI generation ({width}x{height}, {steps} steps)...",
-  "@vmGenRequesting": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}, "steps": {"type": "int"}}},
+  "@vmGenRequesting": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "steps": {
+        "type": "int"
+      }
+    }
+  },
   "vmGenFailed": "Generation failed: {error}",
-  "@vmGenFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmGenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmUpscaleNoImage": "No image on the canvas to upscale.",
   "vmUpscaleNoApiKey": "NovelAI API Key not configured.",
   "vmUpscaleRunning": "Upscaling image...",
   "vmUpscaleDoneUnsaved": "Upscale complete ({width}x{height}, unsaved)",
-  "@vmUpscaleDoneUnsaved": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}}},
+  "@vmUpscaleDoneUnsaved": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
   "vmUpscaleDone": "Upscale complete ({width}x{height})",
-  "@vmUpscaleDone": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}}},
+  "@vmUpscaleDone": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
   "vmUpscaleFailed": "Upscale failed: {error}",
-  "@vmUpscaleFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmUpscaleFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmChatSlashNoImage": "Slash commands do not support attached images. Send a normal chat message instead.",
   "vmChatSlashFailed": "Command failed: {error}",
-  "@vmChatSlashFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmChatSlashFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmChatRetryNotice": "Transient failure, auto-retrying ({attempt}/{max}): {reason} · {retry}",
-  "@vmChatRetryNotice": {"placeholders": {"attempt": {"type": "int"}, "max": {"type": "int"}, "reason": {"type": "String"}, "retry": {"type": "String"}}},
+  "@vmChatRetryNotice": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "retry": {
+        "type": "String"
+      }
+    }
+  },
   "vmChatRetryDelayed": "retrying in {seconds}s",
-  "@vmChatRetryDelayed": {"placeholders": {"seconds": {"type": "int"}}},
+  "@vmChatRetryDelayed": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "vmChatRetrySoon": "retrying now",
   "vmChatCompacted": "Context auto-compacted ({before} → {after} tokens). Earlier messages were replaced with a summary.",
-  "@vmChatCompacted": {"placeholders": {"before": {"type": "int"}, "after": {"type": "int"}}},
+  "@vmChatCompacted": {
+    "placeholders": {
+      "before": {
+        "type": "int"
+      },
+      "after": {
+        "type": "int"
+      }
+    }
+  },
   "vmChatError": "Chat error: {error}",
-  "@vmChatError": {"placeholders": {"error": {"type": "String"}}},
+  "@vmChatError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmChatProviderNotConfigured": "No LLM provider is configured. Add a provider and API key in Settings.",
   "vmChatApiKeyMissing": "The current LLM provider has no API key. Add it in Settings.",
   "vmChatContextWindowInsufficient": "The context is still over the model's safe window after compaction. Release old replies, compact manually, or switch to a model with a larger context window.",
@@ -1494,48 +1642,126 @@
   "vmChatForceAborted": "Current generation force-terminated",
   "vmCostNoOpusQuota": "Current account has no Opus free quota",
   "vmCostEstimate": "Estimated cost: {cost} Anlas",
-  "@vmCostEstimate": {"placeholders": {"cost": {"type": "int"}}},
+  "@vmCostEstimate": {
+    "placeholders": {
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
   "vmCostWillCost": "Will consume Anlas",
   "vmCostTitle": "Anlas Cost Request",
   "vmCostGenQuestion": "Generation parameters ({reasons}) {cost}. Confirm generation?",
-  "@vmCostGenQuestion": {"placeholders": {"reasons": {"type": "String"}, "cost": {"type": "String"}}},
+  "@vmCostGenQuestion": {
+    "placeholders": {
+      "reasons": {
+        "type": "String"
+      },
+      "cost": {
+        "type": "String"
+      }
+    }
+  },
   "vmCostGenConfirm": "Confirm Generation",
   "vmCostGenConfirmDesc": "Generate with current parameters and deduct Anlas",
   "vmCostGenCancel": "Cancel Generation",
   "vmCostGenCancelDesc": "Cancel this generation and adjust parameters into the free range",
   "vmCostUpscaleQuestion": "Upscale the {width}x{height} input image via official upscaling. Estimated cost: {cost} Anlas. Confirm?",
-  "@vmCostUpscaleQuestion": {"placeholders": {"width": {"type": "int"}, "height": {"type": "int"}, "cost": {"type": "int"}}},
+  "@vmCostUpscaleQuestion": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "cost": {
+        "type": "int"
+      }
+    }
+  },
   "vmCostUpscaleConfirm": "Confirm Upscale",
   "vmCostUpscaleConfirmDesc": "Run official upscaling and deduct Anlas",
   "vmCostUpscaleCancel": "Cancel Upscale",
   "vmCostUpscaleCancelDesc": "Cancel this upscale operation",
   "vmInpaintConverted": "Annotation converted to inpaint selection",
   "vmInpaintSentToBoard": "Sent to inpaint canvas: {path}",
-  "@vmInpaintSentToBoard": {"placeholders": {"path": {"type": "String"}}},
+  "@vmInpaintSentToBoard": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "vmInpaintNoImage": "No base image to repair. Select or generate an image first.",
   "vmInpaintNoMask": "Select or paint the region to repair on the inpaint canvas first.",
   "vmInpaintNoApiKey": "NovelAI API Key not configured. Enter the token in Settings.",
   "vmInpaintRunning": "Running local inpaint...",
   "vmInpaintDone": "Local inpaint complete",
   "vmInpaintFailed": "Inpaint failed: {error}",
-  "@vmInpaintFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmInpaintFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmAiEditNoImage": "No base image to edit. Select or generate an image first.",
   "vmAiEditNoModel": "No image-editing model configured. Pick an image-model provider and model in Settings → Models.",
   "vmAiEditNoKey": "Image-model provider \"{provider}\" has no API Key configured. Fill it in Settings first.",
-  "@vmAiEditNoKey": {"placeholders": {"provider": {"type": "String"}}},
+  "@vmAiEditNoKey": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "vmAiEditEmptyPrompt": "Enter the AI full-image edit instruction first (inpaint page prompt, or turn off \"Reuse workbench prompt\" and fill it in).",
   "vmAiEditRunning": "Running AI full-image edit (image model processing, usually takes tens of seconds)...",
   "vmAiEditDone": "AI full-image edit complete",
   "vmAiEditDoneLayers": "AI edit complete: {count} layers generated",
-  "@vmAiEditDoneLayers": {"placeholders": {"count": {"type": "int"}}},
+  "@vmAiEditDoneLayers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vmAiEditDoneSvg": "AI edit complete: {count} SVG file(s) exported",
-  "@vmAiEditDoneSvg": {"placeholders": {"count": {"type": "int"}}},
+  "@vmAiEditDoneSvg": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "vmAiEditDoneLayersAndSvg": "AI edit complete: {layers} layer(s) and {svgs} SVG file(s) exported",
-  "@vmAiEditDoneLayersAndSvg": {"placeholders": {"layers": {"type": "int"}, "svgs": {"type": "int"}}},
+  "@vmAiEditDoneLayersAndSvg": {
+    "placeholders": {
+      "layers": {
+        "type": "int"
+      },
+      "svgs": {
+        "type": "int"
+      }
+    }
+  },
   "vmAiEditFailed": "AI full-image edit failed: {error}",
-  "@vmAiEditFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@vmAiEditFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmSessionSwitched": "Switched session: {title}",
-  "@vmSessionSwitched": {"placeholders": {"title": {"type": "String"}}},
+  "@vmSessionSwitched": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "vmSessionCreated": "New session created",
   "vmSessionDeleted": "Session deleted",
   "vmRewindChatAndParams": "Rewound to a past moment. Later chat and parameter changes were reverted.",
@@ -1545,10 +1771,14 @@
   "vmHistoryDeleted": "Image deleted from history",
   "vmHistoryCleared": "History cleared",
   "vmMetadataApplied": "Image metadata applied to workbench",
-  "vmPresetSwitched": "Switched preset: [{name}]\n{description}",
-  "@vmPresetSwitched": {"placeholders": {"name": {"type": "String"}, "description": {"type": "String"}}},
   "vmCharacterDefaultName": "Character {index}",
-  "@vmCharacterDefaultName": {"placeholders": {"index": {"type": "int"}}},
+  "@vmCharacterDefaultName": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "vmNewCharacterName": "New Character",
   "slashHelpHeader": "Slash command reference:",
   "slashDescHelp": "Show the command help list",
@@ -1577,58 +1807,183 @@
   "slashPresetListIntro": "Available presets:",
   "slashPresetUsage": "Usage: /preset <preset name or ID>",
   "slashPresetNotFound": "Preset \"{query}\" not found. Type /preset to list available presets.",
-  "@slashPresetNotFound": {"placeholders": {"query": {"type": "String"}}},
+  "@slashPresetNotFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "slashSkillListIntro": "Available skills:",
   "slashSkillUsage": "Usage: /skill <skill name or ID>",
   "slashSkillLoaded": "[Skill loaded] {name}\n{description}\n\n{systemPrompt}",
-  "@slashSkillLoaded": {"placeholders": {"name": {"type": "String"}, "description": {"type": "String"}, "systemPrompt": {"type": "String"}}},
+  "@slashSkillLoaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "description": {
+        "type": "String"
+      },
+      "systemPrompt": {
+        "type": "String"
+      }
+    }
+  },
   "slashSkillNotFound": "Skill \"{query}\" not found. Type /skill to list available skills.",
-  "@slashSkillNotFound": {"placeholders": {"query": {"type": "String"}}},
+  "@slashSkillNotFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "slashCompactNoProvider": "No LLM provider configured; cannot compact the context.",
   "slashCompactEmpty": "The conversation is empty; nothing to compact.",
   "slashCompactRunning": "Compacting conversation context...",
   "slashCompactNothing": "Nothing to compact (needs at least two chat turns), or summary generation failed.",
   "slashCompactDone": "Context compacted ({before} → {after} tokens). Earlier messages were replaced by the summary below; originals are kept in the chat stream and session log:\n\n{summary}",
-  "@slashCompactDone": {"placeholders": {"before": {"type": "int"}, "after": {"type": "int"}, "summary": {"type": "String"}}},
+  "@slashCompactDone": {
+    "placeholders": {
+      "before": {
+        "type": "int"
+      },
+      "after": {
+        "type": "int"
+      },
+      "summary": {
+        "type": "String"
+      }
+    }
+  },
   "slashNewNoTitle": "New session created. Start a fresh conversation!",
   "slashNewWithTitle": "New session created: {title}",
-  "@slashNewWithTitle": {"placeholders": {"title": {"type": "String"}}},
+  "@slashNewWithTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "slashUndoNothing": "No user message to undo.",
   "slashRenameUsage": "Usage: /rename <new title>",
   "slashRenameNoSession": "No active session to rename.",
   "slashRenamed": "Session renamed to \"{title}\"",
-  "@slashRenamed": {"placeholders": {"title": {"type": "String"}}},
+  "@slashRenamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "slashSessionsEmpty": "No saved sessions yet.",
   "slashSessionsHeader": "Saved sessions ({count} total, sorted by recent use):",
-  "@slashSessionsHeader": {"placeholders": {"count": {"type": "int"}}},
+  "@slashSessionsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "slashSessionMsgCount": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@slashSessionMsgCount": {"placeholders": {"count": {"type": "int"}}},
+  "@slashSessionMsgCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "slashSessionCurrentMarker": " [current]",
   "slashSessionsMore": "…… {count, plural, =1{1 more session} other{{count} more sessions}} in the session manager view.",
-  "@slashSessionsMore": {"placeholders": {"count": {"type": "int"}}},
+  "@slashSessionsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "slashAccountTitle": "NovelAI account status:",
   "slashAccountTier": "• Subscription tier: {tier}",
-  "@slashAccountTier": {"placeholders": {"tier": {"type": "String"}}},
+  "@slashAccountTier": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
   "slashAccountStamina": "• V5 stamina pool: {percent}%",
-  "@slashAccountStamina": {"placeholders": {"percent": {"type": "String"}}},
+  "@slashAccountStamina": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
   "slashAccountAnlas": "• Available Anlas: {total} (gifted: {fixed}, purchased: {purchased})",
-  "@slashAccountAnlas": {"placeholders": {"total": {"type": "int"}, "fixed": {"type": "int"}, "purchased": {"type": "int"}}},
+  "@slashAccountAnlas": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "fixed": {
+        "type": "int"
+      },
+      "purchased": {
+        "type": "int"
+      }
+    }
+  },
   "slashAccountQuotaExhausted": "• V5 stamina quota exhausted; generation will consume Anlas at full price",
   "slashAccountFailed": "Failed to query account info. Check the API Key settings.",
   "slashTagUsage": "Usage: /tag <keyword> (e.g. /tag silver)",
   "slashTagNotFound": "No tags found for \"{query}\".",
-  "@slashTagNotFound": {"placeholders": {"query": {"type": "String"}}},
+  "@slashTagNotFound": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "slashTagSuggestions": "Tag suggestions (\"{query}\"):\n{list}",
-  "@slashTagSuggestions": {"placeholders": {"query": {"type": "String"}, "list": {"type": "String"}}},
+  "@slashTagSuggestions": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
   "slashUpscaleDone": "Upscale executed",
   "slashNaiUsage": "Usage: /nai <prompt>",
   "slashNaiDone": "Illustration generated: {path}\nSize: {width}x{height}, seed: {seed}",
-  "@slashNaiDone": {"placeholders": {"path": {"type": "String"}, "width": {"type": "int"}, "height": {"type": "int"}, "seed": {"type": "int"}}},
+  "@slashNaiDone": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "seed": {
+        "type": "int"
+      }
+    }
+  },
   "slashNaiDoneFallback": "done",
   "slashUnknown": "Unknown command \"{cmd}\". Type /help for available commands.",
-  "@slashUnknown": {"placeholders": {"cmd": {"type": "String"}}},
+  "@slashUnknown": {
+    "placeholders": {
+      "cmd": {
+        "type": "String"
+      }
+    }
+  },
   "vmSlashParamsTitle": "Workbench generation parameters:",
-  "promptTokenLabel": "Token",
   "promptTokenEstimated": "~",
   "promptTokenEstimatedTooltip": "V3 uses a CLIP heuristic estimate, for reference only",
   "promptTokenBreakdownPrompt": "Prompt",
@@ -1640,21 +1995,43 @@
   "promptTokenBreakdownCharacterNegatives": "Character negatives",
   "promptTokenFeatureLimited": "Over the text rendering support limit; text rendering is limited",
   "promptTokenOverLimit": "Over the model token limit; excess tokens will be truncated",
-
   "vmComfyPushing": "Pushing parameters to ComfyUI...",
   "vmComfyBridgeUnreachable": "Cannot reach the ComfyUI Bridge: {error}",
-  "@vmComfyBridgeUnreachable": {"placeholders": {"error": {"type": "String"}}},
+  "@vmComfyBridgeUnreachable": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "vmComfyNoPromptPanel": "No Prompt Panel node found in the ComfyUI workflow; add one on the canvas first",
   "vmComfyQueued": "Queued, waiting for ComfyUI to finish...",
   "vmComfyWaitTimeout": "Timed out waiting for an image: keep the ComfyUI browser canvas open (queueing needs the frontend online) and make sure the workflow has an AI Image Output node",
   "vmComfyFailed": "ComfyUI generation failed: {error}",
-  "@vmComfyFailed": {"placeholders": {"error": {"type": "String"}}},
-
+  "@vmComfyFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "comfyStatusConnected": "ComfyUI connected",
   "comfyStatusConnecting": "Connecting to ComfyUI...",
   "comfyStatusDisconnected": "ComfyUI disconnected",
   "comfyBridgeNodeSummary": "Prompt panels {prompts} · Resolutions {resolutions} · Params panels {params}",
-  "@comfyBridgeNodeSummary": {"placeholders": {"prompts": {"type": "int"}, "resolutions": {"type": "int"}, "params": {"type": "int"}}},
+  "@comfyBridgeNodeSummary": {
+    "placeholders": {
+      "prompts": {
+        "type": "int"
+      },
+      "resolutions": {
+        "type": "int"
+      },
+      "params": {
+        "type": "int"
+      }
+    }
+  },
   "comfyBackendNovelAI": "NovelAI",
   "comfyBackendComfyUI": "ComfyUI",
   "comfyBridgeNoPanelHint": "The workflow has no Prompt Panel node; install the PromptToolkit plugin, add its nodes on the ComfyUI canvas, and keep the browser canvas open",
@@ -1662,28 +2039,17 @@
   "comfySchedulerLabel": "Scheduler",
   "comfyFollowWorkflow": "Follow workflow",
   "comfyOptionsPendingHint": "Connect to ComfyUI to fetch the available samplers and schedulers",
-
   "settingsSectionComfy": "ComfyUI Mode",
   "settingsComfyEnabledTitle": "Enable ComfyUI mode",
-  "settingsComfyEnabledDesc": "Drive a local or LAN ComfyUI via the PromptToolkit AI Bridge; quality/UC presets and token limit counting are disabled in this mode",
   "settingsComfyBaseUrlTitle": "Server address",
   "settingsComfyBaseUrlHint": "http://192.168.1.20:8188",
   "settingsComfyNodeIdsTitle": "Target node IDs (optional)",
-  "settingsComfyNodeIdsHint": "Leave empty to use the first registered node in the workflow",
   "settingsComfyPromptNodeHint": "Prompt Panel node ID",
   "settingsComfyResolutionNodeHint": "Resolution Master node ID",
   "settingsComfyParamsNodeHint": "Params Panel node ID",
-  "settingsCacheMode": "Prompt cache format",
   "settingsCacheModeAuto": "Automatic",
   "settingsCacheModeOff": "No cache hints",
-  "settingsCacheModeDesc": "Automatic recognizes direct OpenAI and Anthropic models on OpenRouter only. Confirm proxy compatibility first; omitting hints does not disable automatic upstream caching.",
-  "settingsCacheRetention": "Cache retention",
-  "settingsCacheRetentionShort": "Default",
-  "settingsCacheRetentionLong": "Extended",
-  "settingsCacheRetentionDesc": "Requires endpoint support: OpenAI 24h / Anthropic 1h. Pricing may change.",
   "settingsCacheAffinity": "Session affinity headers",
-  "settingsCacheAffinityOff": "Do not send",
-  "settingsCacheAffinityDesc": "Enable only when supported by the gateway. Helps route a session to the same cache; hits are not guaranteed.",
   "settingsCachePolicy": "Prompt cache",
   "settingsCacheTierOff": "Off",
   "settingsCacheTierStandard": "Standard (Default)",
@@ -1692,26 +2058,26 @@
   "settingsCacheFormatOverride": "Cache format override",
   "settingsCacheAffinityAuto": "Auto",
   "settingsCacheAffinityDisabled": "Off",
-  "chatQueueSteer": "Steer",
-  "chatQueueFollowUp": "Follow-up",
-  "chatQueueSteerTooltip": "Interrupt after current tool turn (Ctrl+Enter)",
   "chatQueueFollowUpTooltip": "Queue after current run finishes (Enter)",
-  "chatQueueSendTooltip": "Queue message",
   "chatQueuePromoteTooltip": "Send right after next tool call",
   "chatQueueSteerPendingBadge": "Next tool",
   "chatQueueRemoveTooltip": "Remove from queue",
   "chatQueueImageSummary": "{count} image(s)",
-  "@chatQueueImageSummary": {"placeholders": {"count": {"type": "int"}}},
+  "@chatQueueImageSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cacheUsageUnreported": "Not reported",
   "cacheUsagePartial": "Partially reported",
   "cacheUsageInputUncached": "Input (uncached)",
   "windowMinimize": "Minimize",
   "windowRestore": "Restore Down",
   "windowMaximize": "Maximize",
-  "settingsTabGeneral": "General",
   "settingsTabModels": "Models",
   "settingsTabPresets": "Presets",
-  "settingsTabDefaults": "Defaults",
   "settingsTabBill": "Bill",
   "bootLoadFailedTitle": "Failed to load startup configuration",
   "bootLoadFailedHint": "The image storage directory is unavailable. Check storage permissions and free space, then retry.",
@@ -1722,13 +2088,8 @@
   "bootStorageFallbackBanner": "Image storage directory unavailable; running in temporary memory mode. Check permissions or free space.",
   "settingsSectionContextManagement": "Context management",
   "settingsAutoCompaction": "Automatic compaction",
-  "settingsAutoCompactionHint": "Keep recent messages and summarize older content without deleting the original history.",
   "settingsBackgroundCompaction": "Background compaction",
-  "settingsBackgroundCompactionHint": "Start compaction at 70% of the safe context window; wait only when the limit is reached.",
-  "settingsAgentPersistentImages": "Persist image attachments",
-  "settingsAgentPersistentImagesHint": "Image attachments from earlier turns are re-sent to the vision model every turn instead of being collapsed; this noticeably increases token usage and may break prompt caching.",
   "settingsCompactionProvider": "Compaction provider",
-  "settingsCompactionProviderHint": "Use the main model if no separate model is selected or available. Compaction requests are billed separately.",
   "settingsCompactionModel": "Compaction model",
   "settingsFollowMainModel": "Use main model",
   "commonSearchHint": "Search…",
@@ -1741,7 +2102,6 @@
   "commonUnrecognizedOption": "Unrecognized",
   "commonNoMatchingOptions": "No matching options",
   "commonResizeWidth": "Drag to resize width (double-click to reset)",
-  "inpaintSelectionLabel": "Inpaint selection",
   "promptsTransparentBackground": "Transparent background",
   "promptsQualityTags": "Quality tags",
   "skillFileUnreadable": "Cannot read the selected file.",
@@ -1774,22 +2134,58 @@
   "presetExportButton": "Export preset",
   "presetImportInvalidJson": "Choose a valid JSON file containing a preset object or an array of presets.",
   "presetImportInvalidField": "Preset field {field} is missing or invalid. Permission lists must be explicit; empty arrays are allowed.",
-  "@presetImportInvalidField": {"placeholders": {"field": {"type": "String"}}},
+  "@presetImportInvalidField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "presetImportUnknownTool": "Unknown tool {field}. Import that tool first or check the file.",
-  "@presetImportUnknownTool": {"placeholders": {"field": {"type": "String"}}},
+  "@presetImportUnknownTool": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "presetImportUnknownParameter": "Unknown parameter permission {field}. Check the file.",
-  "@presetImportUnknownParameter": {"placeholders": {"field": {"type": "String"}}},
+  "@presetImportUnknownParameter": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
   "presetTransferFailed": "Could not import or export preset: {error}",
-  "@presetTransferFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@presetTransferFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "presetImportedDraft": "{count, plural, one{Added 1 preset} other{Added {count} presets}}. Save to keep them or Cancel to discard. The active preset has not changed.",
-  "@presetImportedDraft": {"placeholders": {"count": {"type": "int"}}},
+  "@presetImportedDraft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "skillErrorPackageTooLarge": "Skill packages must not exceed 32 MiB.",
   "skillErrorInstructionsTooLarge": "SKILL.md must not exceed 256 KiB.",
   "skillErrorFileType": "Choose a .zip, .skill or .md file.",
   "skillErrorTooManyEntries": "The skill package contains too many entries.",
   "skillErrorSpecialFile": "Links and special files are not allowed in skill packages.",
   "skillErrorDuplicatePath": "Duplicate path in skill package: {detail}",
-  "@skillErrorDuplicatePath": {"placeholders": {"detail": {"type": "String"}}},
+  "@skillErrorDuplicatePath": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "skillErrorSizeLimit": "Skill package limits: 8 MiB per file, 32 MiB total, 512 files.",
   "skillErrorEncrypted": "Encrypted or damaged skill packages are not supported.",
   "skillErrorMissingData": "File data is missing from the skill package.",
@@ -1805,13 +2201,25 @@
   "skillErrorInvalidId": "Skill IDs must contain 1–64 lowercase letters, digits or hyphens, without a leading or trailing hyphen.",
   "skillErrorDescription": "A skill description must contain 1–1024 characters.",
   "skillErrorDuplicateFile": "Duplicate skill file: {detail}",
-  "@skillErrorDuplicateFile": {"placeholders": {"detail": {"type": "String"}}},
+  "@skillErrorDuplicateFile": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "skillErrorFileLimit": "The skill package exceeds the file size or count limit.",
   "skillErrorTreeConflict": "File and folder paths conflict in the skill package.",
   "skillErrorRelativePath": "Invalid relative path in the skill package.",
   "skillErrorPathDepth": "The skill package has too many nested folders.",
   "skillErrorUnsafePath": "Unsafe skill package path: {detail}",
-  "@skillErrorUnsafePath": {"placeholders": {"detail": {"type": "String"}}},
+  "@skillErrorUnsafePath": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "skillErrorStorageId": "Invalid skill storage identifier.",
   "skillErrorMissingPackage": "Skill package files are missing. Import the package again.",
   "skillErrorMissingResource": "The resource was not found in this skill package.",
@@ -1821,36 +2229,51 @@
   "skillErrorUnpackedSize": "The extracted file exceeds the size limit.",
   "skillErrorYamlDelimiter": "The SKILL.md YAML header is missing its closing delimiter.",
   "skillErrorYamlInvalid": "Invalid SKILL.md YAML: {detail}",
-  "@skillErrorYamlInvalid": {"placeholders": {"detail": {"type": "String"}}},
+  "@skillErrorYamlInvalid": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "skillErrorYamlMapping": "The SKILL.md YAML header must be a mapping of fields.",
   "skillErrorYamlDepth": "The SKILL.md YAML has too much nesting or too many fields.",
   "skillErrorYamlKeys": "YAML field names must be strings.",
   "skillErrorYamlValue": "Unsupported YAML value.",
   "skillErrorYamlString": "The SKILL.md field {detail} must be a string.",
-  "@skillErrorYamlString": {"placeholders": {"detail": {"type": "String"}}},
+  "@skillErrorYamlString": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "skillErrorYamlBoolean": "disable-model-invocation must be a boolean.",
-  "@boardToolPasteImage": {"placeholders": {"shortcut": {"type": "String"}}},
+  "@boardToolPasteImage": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
   "promptsUcPreset": "UC preset",
   "referenceImageBadge": "REF",
   "toolFallbackName": "Tool",
-  "chatAssistantLabel": "AI Assistant",
   "chatCopyMessageTooltip": "Copy message",
   "chatCopiedTooltip": "Copied",
   "chatEditAndRewindTooltip": "Edit & rewind following messages",
   "chatRewindToHereTooltip": "Rewind to this reply",
   "chatScrollToBottomTooltip": "Scroll to bottom",
-  "chatEmptyWelcomeTitle": "What would you like to create?",
-  "chatEmptySuggestionDraw": "Design a scene and generate an image",
-  "chatEmptySuggestionRefine": "Refine current prompt tags & weights",
-  "chatEmptySuggestionAnalyze": "Analyze the canvas image and suggest edits",
-  "chatToolArgsLabel": "Arguments",
-  "chatToolOutputLabel": "Output",
-  "@settingsUiZoomSubtitle": {"placeholders": {"modifier": {"type": "String"}}},
   "settingsFrameRateLimit": "Frame Rate Limit",
-  "settingsFrameRateLimitSubtitle": "Cap the maximum render FPS on high-refresh displays to reduce GPU raster load and jank",
   "frameRateUnlimited": "Uncapped (Display)",
   "frameRateFpsOption": "{fps} FPS",
-  "@frameRateFpsOption": {"placeholders": {"fps": {"type": "int"}}},
+  "@frameRateFpsOption": {
+    "placeholders": {
+      "fps": {
+        "type": "int"
+      }
+    }
+  },
   "inpaintExit": "Exit Inpaint",
   "canvasQuickGenerate": "Generate",
   "canvasQuickAbort": "Stop",
@@ -1858,7 +2281,13 @@
   "canvasActionReadMetadata": "Read Image Metadata",
   "metadataNoParamsNotice": "No generation metadata detected. You can try extracting a blind watermark or importing as a reference.",
   "metadataPickImageFailed": "Failed to read image: {error}",
-  "@metadataPickImageFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@metadataPickImageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "settingsSectionProviderBehavior": "Request Behavior",
   "settingsModelSectionCapabilities": "Capabilities",
   "settingsModelSectionParameters": "Parameters & Limits",
@@ -1870,32 +2299,52 @@
   "settingsModelPriceCacheWrite": "Cache Write",
   "settingsConfirmDeleteProviderTitle": "Delete Provider",
   "settingsConfirmDeleteProviderMessage": "Delete provider \"{name}\" and its model configurations?",
-  "@settingsConfirmDeleteProviderMessage": {"placeholders": {"name": {"type": "String"}}},
+  "@settingsConfirmDeleteProviderMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "settingsEndpointCopied": "Endpoint URL copied",
   "presetDuplicateToEdit": "Duplicate to Edit",
   "presetCopyPrompt": "Copy Prompt",
   "presetCopiedPrompt": "System prompt copied",
   "presetConfirmDeleteTitle": "Delete Preset",
   "presetConfirmDeleteMessage": "Delete preset \"{name}\"?",
-  "@presetConfirmDeleteMessage": {"placeholders": {"name": {"type": "String"}}},
+  "@presetConfirmDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "presetEnableAll": "Enable all",
   "presetDisableAll": "Disable all",
   "skillSearchHint": "Search skill name, ID, or description",
   "skillNoMatching": "No matching skills",
   "skillConfirmDeleteTitle": "Delete Skill",
   "skillConfirmDeleteMessage": "Delete custom skill \"{name}\"? This takes effect immediately.",
-  "@skillConfirmDeleteMessage": {"placeholders": {"name": {"type": "String"}}},
-  "skillImportFileDesc": "Supports .zip, .skill packages, or a single SKILL.md file",
-  "skillImportFolderDesc": "Import a local folder containing SKILL.md and resources",
-  "skillImportPasteDesc": "Paste SKILL.md text directly and parse",
+  "@skillConfirmDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "toolSearchHint": "Search tool name, ID, or description",
   "toolNoMatching": "No matching tools",
   "toolConfirmDeleteTitle": "Delete Custom Tool",
   "toolConfirmDeleteMessage": "Delete custom tool \"{name}\"? This takes effect immediately.",
-  "@toolConfirmDeleteMessage": {"placeholders": {"name": {"type": "String"}}},
+  "@toolConfirmDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "toolFormatSchema": "Format JSON",
   "toolFormatSchemaInvalid": "Invalid JSON; cannot format",
-  "settingsSectionLibrarySync": "Library Cloud Sync",
   "settingsLibrarySyncEndpointTitle": "Sync Service URL",
   "settingsLibrarySyncEndpointHint": "https://your-worker.workers.dev",
   "settingsLibrarySyncTokenTitle": "Access Token",
@@ -1909,21 +2358,28 @@
   "librarySyncForcePushMenu": "Force Upload (Overwrite Cloud)",
   "librarySyncForcePullMenu": "Force Pull (Overwrite Local)",
   "librarySyncDialogTitle": "Library Cloud Sync",
-  "librarySyncDialogSubtitle": "Sync prompt combos and deduplicated preview images via Cloudflare Workers + D1.",
   "librarySyncTestConnection": "Test Connection",
   "librarySyncTesting": "Testing...",
   "librarySyncTestSuccess": "Connected: {entries} cloud entries · {images} images (rev r{revision})",
   "@librarySyncTestSuccess": {
     "placeholders": {
-      "entries": {"type": "int"},
-      "images": {"type": "int"},
-      "revision": {"type": "int"}
+      "entries": {
+        "type": "int"
+      },
+      "images": {
+        "type": "int"
+      },
+      "revision": {
+        "type": "int"
+      }
     }
   },
   "librarySyncTestFailed": "Connection failed: {error}",
   "@librarySyncTestFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "librarySyncSaveConfig": "Save Config",
@@ -1931,45 +2387,71 @@
   "librarySyncLastSynced": "Last synced: {time}",
   "@librarySyncLastSynced": {
     "placeholders": {
-      "time": {"type": "String"}
+      "time": {
+        "type": "String"
+      }
     }
   },
   "librarySyncNeverSynced": "Not synced yet",
   "librarySyncDoneUpToDate": "Sync complete; local and cloud are up to date (r{revision})",
   "@librarySyncDoneUpToDate": {
     "placeholders": {
-      "revision": {"type": "int"}
+      "revision": {
+        "type": "int"
+      }
     }
   },
   "librarySyncDoneSummary": "Synced: pushed {pushed} · pulled {pulled} · local del {deletedLocal} · cloud del {deletedRemote} · img ↑{uploadedImages}/↓{downloadedImages}",
   "@librarySyncDoneSummary": {
     "placeholders": {
-      "pushed": {"type": "int"},
-      "pulled": {"type": "int"},
-      "deletedLocal": {"type": "int"},
-      "deletedRemote": {"type": "int"},
-      "uploadedImages": {"type": "int"},
-      "downloadedImages": {"type": "int"}
+      "pushed": {
+        "type": "int"
+      },
+      "pulled": {
+        "type": "int"
+      },
+      "deletedLocal": {
+        "type": "int"
+      },
+      "deletedRemote": {
+        "type": "int"
+      },
+      "uploadedImages": {
+        "type": "int"
+      },
+      "downloadedImages": {
+        "type": "int"
+      }
     }
   },
   "librarySyncForcePushDone": "Force uploaded {count} entries to cloud ({images} images uploaded)",
   "@librarySyncForcePushDone": {
     "placeholders": {
-      "count": {"type": "int"},
-      "images": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "images": {
+        "type": "int"
+      }
     }
   },
   "librarySyncForcePullDone": "Force pulled {count} entries from cloud ({images} images downloaded)",
   "@librarySyncForcePullDone": {
     "placeholders": {
-      "count": {"type": "int"},
-      "images": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "images": {
+        "type": "int"
+      }
     }
   },
   "librarySyncFailed": "Cloud sync failed: {error}",
   "@librarySyncFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "librarySyncForcePushConfirmTitle": "Force Upload to Cloud",
@@ -1983,20 +2465,20 @@
   "librarySyncConfigSection": "Connection Settings",
   "librarySyncConfigCollapsedHint": "Expand to edit Worker URL, token, or namespace",
   "librarySyncOverwriteSection": "Force Overwrite & Recovery",
-  "librarySyncOverwriteSectionHint": "Use only when resolving conflicts or resetting a library",
   "librarySyncForcePushHint": "Overwrite cloud with local library (extra cloud items will be deleted)",
   "librarySyncForcePullHint": "Replace local library with cloud copy (unsynced local edits will be lost)",
   "librarySyncOverwriteConfirmButton": "Confirm Overwrite",
-  "librarySyncEndpointSubtitle": "Your deployed Cloudflare Worker URL",
-  "librarySyncTokenSubtitle": "Matches SYNC_TOKEN Secret configured on the Worker",
-  "librarySyncNamespaceSubtitle": "Isolate multiple libraries (defaults to default)",
   "canvasQuickPromptTooltip": "Open compact prompt panel",
   "quickPromptOpenFullTooltip": "Open full prompt panel",
   "quickPromptCharactersCount": "{enabled}/{total} active",
   "@quickPromptCharactersCount": {
     "placeholders": {
-      "enabled": {"type": "int"},
-      "total": {"type": "int"}
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "notifications": "Notifications",
@@ -2016,11 +2498,12 @@
   "vmAccountRefreshFailed": "Failed to refresh NovelAI account: {error}",
   "@vmAccountRefreshFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "settingsTabExtensions": "Skills & MCP",
-  "settingsSubtitleExtensions": "Manage skill packages (drag & drop ZIP import) and external MCP servers via CodeMode",
   "extensionsSegmentSkills": "Skills",
   "extensionsSegmentMcp": "MCP Servers",
   "skillFilterAll": "All",
@@ -2032,52 +2515,56 @@
   "skillResetDefaultSuccess": "Reset built-in skill \"{name}\" to default",
   "@skillResetDefaultSuccess": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
-  "skillBuiltinOverrideHint": "Editing a built-in skill saves a local override that can be reset at any time.",
   "skillDropHintTitle": "Drop .zip / .skill / .md or a skill folder here to import",
-  "skillDropHintSubtitle": "Supports standard Agent Skills archives (single or multi-skill bundles) as well as buttons below",
   "skillDropActiveTitle": "Release to parse and preview skill package",
   "skillImportArchive": "Import archive / file",
   "skillBatchImportTitle": "Batch Import Skills",
   "skillBatchImportSubtitle": "Found {count} skills in the archive. Select the ones to import:",
   "@skillBatchImportSubtitle": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "skillBatchImportButton": "Import selected ({count})",
   "@skillBatchImportButton": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "skillBatchImportConflict": "ID conflict (already exists)",
   "skillBatchImportSuccess": "Imported {count} skills",
   "@skillBatchImportSuccess": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "skillResourcePreviewEmpty": "Click a resource file above to preview its contents",
   "skillResourceBinaryHint": "Binary resource ({bytes} bytes), stored inside the managed skill package.",
   "@skillResourceBinaryHint": {
     "placeholders": {
-      "bytes": {"type": "int"}
+      "bytes": {
+        "type": "int"
+      }
     }
   },
   "skillManageLibraryButton": "Manage Skills",
   "skillDuplicateAndEnable": "Duplicate Preset & Enable",
   "presetAllowMcpTools": "Allow MCP Tools (CodeMode)",
-  "presetAllowMcpToolsHint": "Connected MCP server tools are indexed in CodeMode secondary tools and invoked via describe_tools & run_pipeline without bloating top-level schemas.",
-  "mcpCodeModeNotice": "Connected MCP tools are indexed lazily through CodeMode (describe_tools + run_pipeline), keeping top-level function schemas lean and prompt caches stable.",
   "mcpAddServer": "Add MCP Server",
   "mcpImportJson": "Import JSON",
   "mcpExportJson": "Copy JSON",
   "mcpReconnectAll": "Reconnect All",
   "mcpEmptyTitle": "No MCP servers configured",
-  "mcpEmptySubtitle": "Supports Streamable HTTP / SSE (all platforms) and local Stdio commands (desktop), or paste standard mcpServers JSON.",
   "mcpStatusConnected": "Connected",
   "mcpStatusConnecting": "Connecting",
   "mcpStatusDisconnected": "Disconnected",
@@ -2085,7 +2572,9 @@
   "mcpToolsCount": "{count} tools",
   "@mcpToolsCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "mcpReconnect": "Reconnect",
@@ -2093,7 +2582,9 @@
   "mcpDialogEditTitle": "Edit MCP Server · {name}",
   "@mcpDialogEditTitle": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "mcpFieldName": "Server Name",
@@ -2116,11 +2607,12 @@
   "mcpFieldTimeout": "Timeout (seconds)",
   "mcpStdioDesktopOnly": "Stdio commands are only supported on desktop (Windows / macOS / Linux).",
   "mcpImportJsonTitle": "Import mcpServers JSON",
-  "mcpImportJsonHelp": "Compatible with Claude Desktop / Cursor / Antigravity mcpServers JSON format. Existing IDs will be updated.",
   "mcpImportJsonSuccess": "Imported {count} MCP server(s)",
   "@mcpImportJsonSuccess": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "mcpExportJsonCopied": "Copied mcpServers JSON to clipboard",
@@ -2128,7 +2620,9 @@
   "mcpConfirmDeleteMessage": "Delete MCP server \"{name}\" and disconnect it?",
   "@mcpConfirmDeleteMessage": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "mcpValidationError": "Please enter a valid server name and endpoint URL (or command).",
@@ -2142,15 +2636,12 @@
   "inpaintZoomReset": "Fit to canvas (0)",
   "sidebarTabReference": "Ref",
   "tabReference": "Precise Reference",
-  "referencePageSubtitle": "Guide character appearance, art style, and outfit (+5 Anlas per ref)",
   "referencePickImage": "Pick Image",
   "referencePasteImage": "Paste",
   "referenceUseCanvasImage": "Canvas Image",
   "referenceDropTitle": "Drop images to add Precise Reference",
   "referenceDropSubtitle": "Supports PNG / JPG / WebP, multiple files allowed",
   "referenceEmptyTitle": "No Precise Reference images",
-  "referenceEmptyDescription": "Drop, pick, or paste images to guide generations. V5 supports Character, Style, and Outfit references with Strength up to 5.0.",
-  "referenceTypeLabel": "Reference Type",
   "referenceTypeCharacter": "Character",
   "referenceTypeCharacterAndStyle": "Character & Style",
   "referenceTypeStyle": "Style",
@@ -2161,30 +2652,31 @@
   "referenceCostPerGen": "+{cost} Anlas / gen",
   "@referenceCostPerGen": {
     "placeholders": {
-      "cost": {"type": "int"}
+      "cost": {
+        "type": "int"
+      }
     }
   },
   "referenceUnsupportedModelHint": "The current model does not support Precise Reference. Switch to V5 or V4.5.",
   "referenceComfyModeHint": "ComfyUI mode is active. Precise Reference only applies in NovelAI mode.",
-  "referenceV5InpaintHint": "Inpainting with Precise Reference is not yet supported on V5.",
   "referenceOutfitUnsupportedBadge": "Outfit Reference is not supported by this model and will be ignored",
   "referenceClipboardEmpty": "No image found in clipboard",
   "referenceImageItemTitle": "Reference #{index}",
   "@referenceImageItemTitle": {
     "placeholders": {
-      "index": {"type": "int"}
+      "index": {
+        "type": "int"
+      }
     }
   },
   "paramsEffortForcedByReferenceHint": "Precise Reference requires High effort. Remove or disable all references to use Medium effort.",
   "canvasActionSendToReference": "Add to Precise Reference",
   "canvasAddedToReference": "Added to Precise Reference",
   "vibeTabTitle": "Vibe Transfer",
-  "vibePageSubtitle": "Transfer visual vibe and aesthetics (first 4 slots free; V4/V4.5 encode +2 Anlas)",
   "vibePickFile": "Pick Image / Vibe",
   "vibeDropTitle": "Drop files to import Vibe Transfer",
   "vibeDropSubtitle": "Supports PNG / JPG / WebP / .naiv4vibe / .naiv4vibebundle",
   "vibeEmptyTitle": "No Vibe Transfer references",
-  "vibeEmptyDescription": "Drop images or official .naiv4vibe / .naiv4vibebundle files. Pre-encoded files reuse cached vectors with 0 encode cost.",
   "vibeNormalizeStrengths": "Normalize Strengths",
   "vibeInfoExtracted": "Information Extracted",
   "vibeUnsupportedModelHint": "Vibe Transfer is not available on V5. Use Precise Reference or switch to V4.5 / V4 / V3.",
@@ -2192,7 +2684,9 @@
   "vibeOverFourCostHint": "Using more than 4 vibes adds +2 Anlas per extra vibe per image (+{cost} Anlas).",
   "@vibeOverFourCostHint": {
     "placeholders": {
-      "cost": {"type": "int"}
+      "cost": {
+        "type": "int"
+      }
     }
   },
   "vibeStatusUnsupported": "Unsupported",
@@ -2208,31 +2702,30 @@
   "canvasActionSendToVibe": "Add to Vibe Transfer",
   "canvasAddedToVibe": "Added to Vibe Transfer",
   "pasteDialogTitle": "Paste Image",
-  "pasteDialogSubtitle": "Choose what to do with the clipboard image (press 1-4 for quick select)",
   "pasteMetadataDetected": "Generation metadata found",
   "pasteMetadataNone": "Plain image",
   "pasteActionReadMetadata": "Inspect Image Metadata",
-  "pasteActionReadMetadataSubtitle": "View prompts, seed, and sampling settings with one-click apply",
   "pasteActionPrecise": "Add to Precise Reference",
-  "pasteActionPreciseSubtitle": "Add to Precise Reference for character, style, or outfit guidance",
   "pasteActionPreciseUnsupportedSubtitle": "Unsupported by current model (requires V5 / V4.5)",
   "pasteActionVibe": "Add to Vibe Transfer",
-  "pasteActionVibeSubtitle": "Add to Vibe Transfer to transfer visual vibe and aesthetics",
   "pasteActionVibeUnsupportedSubtitle": "Not available on V5 (requires V4.5 / V4 / V3)",
   "pasteActionBoard": "Import to Canvas Board",
-  "pasteActionBoardSubtitle": "Place on the freeform annotation board for reference or review",
   "referenceSaveToLibrary": "Save to Library",
   "referencePreferSameOutfitShort": "Same outfit",
   "libraryCardPreciseRefBadge": "Ref ×{count}",
   "@libraryCardPreciseRefBadge": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryCardVibeBadge": "Vibe ×{count}",
   "@libraryCardVibeBadge": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryCardApplyReference": "Apply Ref",
@@ -2242,20 +2735,26 @@
   "librarySelectiveApplyTitle": "Selective Apply · {title}",
   "@librarySelectiveApplyTitle": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "librarySelectiveApplyPromptSection": "Prompts",
   "librarySelectiveApplyPreciseSection": "Precise Reference ({count})",
   "@librarySelectiveApplyPreciseSection": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySelectiveApplyVibeSection": "Vibe Transfer ({count})",
   "@librarySelectiveApplyVibeSection": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySelectiveApplySelectAll": "Select all",
@@ -2267,8 +2766,12 @@
   "librarySelectiveApplySuccess": "Applied \"{title}\" ({parts})",
   "@librarySelectiveApplySuccess": {
     "placeholders": {
-      "title": {"type": "String"},
-      "parts": {"type": "String"}
+      "title": {
+        "type": "String"
+      },
+      "parts": {
+        "type": "String"
+      }
     }
   },
   "libraryApplyRefMissingFiles": "Could not load reference images (local files missing)",
@@ -2280,22 +2783,30 @@
   "libraryEditImportedWorkspaceRefs": "Imported {precise} Precise Ref(s) and {vibe} Vibe(s)",
   "@libraryEditImportedWorkspaceRefs": {
     "placeholders": {
-      "precise": {"type": "int"},
-      "vibe": {"type": "int"}
+      "precise": {
+        "type": "int"
+      },
+      "vibe": {
+        "type": "int"
+      }
     }
   },
   "referenceClearConfirmTitle": "Clear Precise References",
   "referenceClearConfirmMessage": "Remove all {count} Precise Reference image(s)?",
   "@referenceClearConfirmMessage": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "vibeClearConfirmTitle": "Clear Vibe Transfer",
   "vibeClearConfirmMessage": "Remove all {count} Vibe Transfer item(s)? Unsaved encodings will be lost.",
   "@vibeClearConfirmMessage": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "canvasActionSaveToLibraryInbox": "Save to Library Inbox",
@@ -2312,7 +2823,9 @@
   "libraryInboxClearConfirmMessage": "Delete all {count} inbox item(s)? Staged images not used by library entries will also be removed.",
   "@libraryInboxClearConfirmMessage": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "libraryInboxCleared": "Inbox cleared",
@@ -2321,15 +2834,9 @@
   "libraryInboxCharacterCount": "{count} character(s)",
   "@libraryInboxCharacterCount": {
     "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "libraryInboxAgentBusy": "Agent is currently busy, please try again later",
-  "libraryInboxAgentPromptAll": "Please organize all items in the prompt library inbox: call prompt_library(action: \"list_inbox\") first, inspect each item via read_inbox (main prompt, character prompts, and image), extract and deduplicate reusable presets into the formal library (use preview_inbox_id to reuse staged images as previews), and clean up processed items via delete_inbox.",
-  "libraryInboxAgentPromptOne": "Please organize inbox item {id}: call prompt_library(action: \"read_inbox\", inbox_id: \"{id}\") to inspect its main prompt, character prompts, and image, extract reusable presets into the formal library (use preview_inbox_id: \"{id}\" for preview images), and delete the processed inbox item via delete_inbox.",
-  "@libraryInboxAgentPromptOne": {
-    "placeholders": {
-      "id": {"type": "String"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsLibrarySyncAutoTitle": "Auto Cloud Sync",
@@ -2339,7 +2846,9 @@
   "librarySyncIntervalMinutes": "Every {minutes} min",
   "@librarySyncIntervalMinutes": {
     "placeholders": {
-      "minutes": {"type": "int"}
+      "minutes": {
+        "type": "int"
+      }
     }
   },
   "librarySyncAutoBadge": "Auto",
@@ -2370,23 +2879,20 @@
   "libraryEditFieldLinkedEntries": "Linked Entries",
   "libraryEditAddLinkedEntry": "Link Entry",
   "libraryEditLinkedEntryEmpty": "No other library entries to link",
-  "libraryEditLinkedEntryHint": "Link to a character or matching preset",
   "libraryCardCharacterPromptBadge": "Chars ×{count}",
   "@libraryCardCharacterPromptBadge": {
     "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "libraryCardLinkedLabel": "Linked: {title}",
-  "@libraryCardLinkedLabel": {
-    "placeholders": {
-      "title": {"type": "String"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySentComboToAgent": "Sent \"{title}\" to Agent input",
   "@librarySentComboToAgent": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "settingsSectionInboxOrganizer": "Library Background Organizer",
@@ -2398,11 +2904,12 @@
   "libraryInboxOrganizerCustomInstructionsTitle": "Custom Instructions",
   "libraryInboxOrganizerCustomInstructionsHint": "Optional: add split preferences, naming rules, or tags to keep…",
   "settingsProviderDefaultCache": "Default cache policy",
-  "settingsProviderApplyCacheToAll": "Apply to all models",
   "settingsProviderApplyCacheDone": "Applied cache policy to {count} models",
   "@settingsProviderApplyCacheDone": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsAgentImageRetentionTitle": "History image policy",
@@ -2416,13 +2923,17 @@
   "chatSessionCacheActiveHitRate": "Active hit {rate}%",
   "@chatSessionCacheActiveHitRate": {
     "placeholders": {
-      "rate": {"type": "String"}
+      "rate": {
+        "type": "String"
+      }
     }
   },
   "chatSessionCacheDriftCount": "{count} mid-session resets",
   "@chatSessionCacheDriftCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "chatSessionCacheAffinityHint": "Mid-session cache resets detected; enable session affinity headers for this model/provider",
@@ -2435,14 +2946,18 @@
   "settingsProviderCacheDivergedHint": "{count} model(s) use a custom cache policy",
   "@settingsProviderCacheDivergedHint": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsProviderCacheSyncAll": "Sync all",
   "settingsProviderCacheAllSynced": "Synced to all {count} models",
   "@settingsProviderCacheAllSynced": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySeriesLabel": "Series",
@@ -2458,7 +2973,9 @@
   "librarySeriesCountBadge": "{count} items",
   "@librarySeriesCountBadge": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "librarySeriesManageTitle": "Assign to Series",
@@ -2469,21 +2986,27 @@
   "librarySeriesUpdatedToast": "Updated series \"{name}\"",
   "@librarySeriesUpdatedToast": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "librarySeriesRemovedToast": "Removed from series",
   "librarySeriesDissolvedToast": "Dissolved series \"{name}\"",
   "@librarySeriesDissolvedToast": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "librarySeriesDissolveConfirmTitle": "Dissolve Series",
   "librarySeriesDissolveConfirmMessage": "Dissolve series \"{name}\"? Entries will not be deleted.",
   "@librarySeriesDissolveConfirmMessage": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "librarySeriesAllBack": "All",
@@ -2491,7 +3014,9 @@
   "librarySentSeriesToAgent": "Sent series \"{name}\" to Agent input",
   "@librarySentSeriesToAgent": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "chatLibraryPickerTooltip": "Link Library (@)",
@@ -2499,19 +3024,19 @@
   "chatLibraryPickerAll": "All",
   "chatLibraryPickerSeriesTab": "Series",
   "chatLibraryPickerEmpty": "No library entries",
-  "chatLibraryPickerInsertSeries": "Link Series",
   "chatLibraryMentionSwitchForm": "Switch Series Form",
   "chatLibraryMentionWholeSeries": "Link entire series ({count})",
   "@chatLibraryMentionWholeSeries": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "chatLibraryMentionLinkedEntries": "Linked Entries",
   "chatLibraryAutoLinkedLabel": "Auto-linked",
   "chatLibraryAutoLinkDismissTooltip": "Dismiss for this message",
   "chatLibraryMentionRemoveTooltip": "Remove link",
-  "chatLibraryMentionExpandSeries": "View forms",
   "chatLibraryMentionBackToAll": "Back",
   "librarySortTooltip": "Sort by",
   "librarySortNewest": "Newest created",
@@ -2532,15 +3057,23 @@
   "img2imgSyncResolution": "Match Size ({width}×{height})",
   "@img2imgSyncResolution": {
     "placeholders": {
-      "width": {"type": "int"},
-      "height": {"type": "int"}
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
     }
   },
   "img2imgResolutionSynced": "Generation size set to {width}×{height}",
   "@img2imgResolutionSynced": {
     "placeholders": {
-      "width": {"type": "int"},
-      "height": {"type": "int"}
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
     }
   },
   "img2imgComfyModeHint": "ComfyUI mode is active. Img2Img only applies in NovelAI mode.",
@@ -2559,7 +3092,6 @@
   "metadataImportToCanvas": "Import to Canvas",
   "settingsSectionSemanticSearch": "Semantic Search & Rerank",
   "settingsSemanticPresetTitle": "Quick Preset",
-  "settingsSemanticPresetApply": "Apply Preset",
   "settingsSemanticEmbeddingEnable": "Enable Embedding Vector Search",
   "settingsSemanticProviderTitle": "Embedding Protocol",
   "settingsSemanticProviderOpenAi": "OpenAI Compatible",
@@ -2575,7 +3107,9 @@
   "settingsSemanticTestOk": "Connected ({dim}d)",
   "@settingsSemanticTestOk": {
     "placeholders": {
-      "dim": {"type": "int"}
+      "dim": {
+        "type": "int"
+      }
     }
   },
   "settingsSemanticRerankEnable": "Enable Rerank",
@@ -2586,15 +3120,21 @@
   "settingsSemanticRerankTestOk": "Connected (score {score})",
   "@settingsSemanticRerankTestOk": {
     "placeholders": {
-      "score": {"type": "String"}
+      "score": {
+        "type": "String"
+      }
     }
   },
   "settingsSemanticLibraryIndexTitle": "Library Vector Index",
   "settingsSemanticLibraryIndexStats": "Indexed {indexed} / {total}",
   "@settingsSemanticLibraryIndexStats": {
     "placeholders": {
-      "indexed": {"type": "int"},
-      "total": {"type": "int"}
+      "indexed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "settingsSemanticSyncNow": "Sync Now",
@@ -2602,8 +3142,12 @@
   "settingsSemanticSyncDone": "Synced: {updated} updated, {removed} removed",
   "@settingsSemanticSyncDone": {
     "placeholders": {
-      "updated": {"type": "int"},
-      "removed": {"type": "int"}
+      "updated": {
+        "type": "int"
+      },
+      "removed": {
+        "type": "int"
+      }
     }
   },
   "settingsDanbooruRemoteUrlTitle": "Danbooru Search URL",
@@ -2617,13 +3161,20 @@
   "settingsDanbooruVectorIndexInfo": "{count} tags · {dim}d · {quant} · {sizeMb} MB",
   "@settingsDanbooruVectorIndexInfo": {
     "placeholders": {
-      "count": {"type": "int"},
-      "dim": {"type": "int"},
-      "quant": {"type": "String"},
-      "sizeMb": {"type": "String"}
+      "count": {
+        "type": "int"
+      },
+      "dim": {
+        "type": "int"
+      },
+      "quant": {
+        "type": "String"
+      },
+      "sizeMb": {
+        "type": "String"
+      }
     }
   },
-  "settingsDanbooruVectorIndexUrlTitle": "Vector Pack URL",
   "settingsDanbooruVectorIndexImport": "Import",
   "settingsDanbooruVectorIndexDownload": "Download",
   "settingsDanbooruVectorIndexDownloading": "Downloading…",
@@ -2641,7 +3192,6 @@
   "cloudSyncSidebarTooltip": "Cloud Sync",
   "cloudSyncQuickSyncNow": "Sync Now",
   "cloudSyncOpenSettings": "Sync Settings",
-  "cloudSyncStatusSection": "Connection & Status",
   "cloudSyncConnectionSection": "Cloudflare Worker Connection",
   "cloudSyncScopesSection": "Sync Modules",
   "cloudSyncAutoAndQuotaSection": "Auto Sync & Free-Tier Guard",
@@ -2663,46 +3213,72 @@
   "cloudSyncDailyBudgetUsage": "Today {used} / {budget} reqs",
   "@cloudSyncDailyBudgetUsage": {
     "placeholders": {
-      "used": {"type": "int"},
-      "budget": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "budget": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncRunGc": "Clean Orphan Blobs",
   "cloudSyncGcDone": "Removed {count} unreferenced cloud blobs",
   "@cloudSyncGcDone": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncWorkerV2Ready": "Worker v{version} · {entries} entries · {blobs} blobs ({sizeMb} MB)",
   "@cloudSyncWorkerV2Ready": {
     "placeholders": {
-      "version": {"type": "String"},
-      "entries": {"type": "int"},
-      "blobs": {"type": "int"},
-      "sizeMb": {"type": "String"}
+      "version": {
+        "type": "String"
+      },
+      "entries": {
+        "type": "int"
+      },
+      "blobs": {
+        "type": "int"
+      },
+      "sizeMb": {
+        "type": "String"
+      }
     }
   },
   "cloudSyncWorkerLegacyWarning": "Remote Worker is v1; run npm run deploy to upgrade to v2",
   "cloudSyncSummaryDone": "Synced: {pushed} pushed · {pulled} pulled · {requests} reqs",
   "@cloudSyncSummaryDone": {
     "placeholders": {
-      "pushed": {"type": "int"},
-      "pulled": {"type": "int"},
-      "requests": {"type": "int"}
+      "pushed": {
+        "type": "int"
+      },
+      "pulled": {
+        "type": "int"
+      },
+      "requests": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncSummaryUpToDate": "Up to date ({requests} reqs)",
   "@cloudSyncSummaryUpToDate": {
     "placeholders": {
-      "requests": {"type": "int"}
+      "requests": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncBudgetSkipped": "Daily auto-sync budget reached ({used}/{budget})",
   "@cloudSyncBudgetSkipped": {
     "placeholders": {
-      "used": {"type": "int"},
-      "budget": {"type": "int"}
+      "used": {
+        "type": "int"
+      },
+      "budget": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncSelectAllScopes": "All",
@@ -2712,37 +3288,49 @@
   "cloudSyncDiffFilterAll": "All ({count})",
   "@cloudSyncDiffFilterAll": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffFilterConflict": "Conflicts ({count})",
   "@cloudSyncDiffFilterConflict": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffFilterUpload": "Upload ({count})",
   "@cloudSyncDiffFilterUpload": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffFilterDownload": "Download ({count})",
   "@cloudSyncDiffFilterDownload": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffFilterDelete": "Delete ({count})",
   "@cloudSyncDiffFilterDelete": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffFilterSkipped": "Skipped ({count})",
   "@cloudSyncDiffFilterSkipped": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffActionUpload": "Upload",
@@ -2758,15 +3346,6 @@
   "cloudSyncDiffBulkKeepRemote": "Conflicts: All Cloud",
   "cloudSyncDiffLocalSide": "Local",
   "cloudSyncDiffRemoteSide": "Cloud",
-  "cloudSyncDiffFooterSummary": "Upload {upload} · Download {download} · Delete {delete} · Skip {skip}",
-  "@cloudSyncDiffFooterSummary": {
-    "placeholders": {
-      "upload": {"type": "int"},
-      "download": {"type": "int"},
-      "delete": {"type": "int"},
-      "skip": {"type": "int"}
-    }
-  },
   "cloudSyncDiffNoMatchingItems": "No changes match this filter",
   "cloudSyncHistoryButton": "Sync History",
   "cloudSyncHistoryTitle": "Cloud Sync History",
@@ -2778,17 +3357,22 @@
   "cloudSyncPendingConflictsBanner": "{count} conflicts skipped during auto-sync; review and choose which side to keep",
   "@cloudSyncPendingConflictsBanner": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncResolveConflictsButton": "Resolve",
   "cloudSyncQuickConfigureNow": "Configure",
-  "cloudSyncRecentActivity": "Recent",
   "cloudSyncScopesEnabledCount": "{enabled} / {total} enabled",
   "@cloudSyncScopesEnabledCount": {
     "placeholders": {
-      "enabled": {"type": "int"},
-      "total": {"type": "int"}
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncAutoPausedBanner": "Auto-sync paused after repeated failures. Sync manually or check connection",
@@ -2801,26 +3385,36 @@
   "cloudSyncDiffConfirmWithCount": "Confirm Sync ({count})",
   "@cloudSyncDiffConfirmWithCount": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffSubtitle": "{total} changes",
   "@cloudSyncDiffSubtitle": {
     "placeholders": {
-      "total": {"type": "int"}
+      "total": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncDiffSubtitleWithConflicts": "{total} changes · {conflicts} conflicts",
   "@cloudSyncDiffSubtitleWithConflicts": {
     "placeholders": {
-      "total": {"type": "int"},
-      "conflicts": {"type": "int"}
+      "total": {
+        "type": "int"
+      },
+      "conflicts": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncHistoryRequestsLabel": "{count} reqs",
   "@cloudSyncHistoryRequestsLabel": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "cloudSyncErrorCopied": "Error copied",
@@ -2832,7 +3426,9 @@
   "chatModelErrorRetryHistory": "Retry history ({count})",
   "@chatModelErrorRetryHistory": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "settingsSectionMobileDock": "Mobile Bottom Dock",

@@ -478,11 +478,12 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             prefItem.autoMergedPayload != null &&
             prefItem.autoMergedNeedsLocalApply) {
           final mergedPayload = prefItem.autoMergedPayload!;
-          final mergedWmHash = mergedPayload['watermarkConfig'] is Map
-              ? (mergedPayload['watermarkConfig']['imageHash'] as String?)
+          final mergedWm = mergedPayload['watermarkConfig'];
+          final mergedWmHash = mergedWm is Map
+              ? (mergedWm['imageHash'] as String?)
               : null;
-          final mergedWmExt = mergedPayload['watermarkConfig'] is Map
-              ? (mergedPayload['watermarkConfig']['imageExt'] as String?)
+          final mergedWmExt = mergedWm is Map
+              ? (mergedWm['imageExt'] as String?)
               : null;
           if (mergedWmHash != null &&
               mergedWmHash.length == 64 &&
@@ -643,11 +644,12 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             pref.remoteDoc != null &&
             !pref.remoteDoc!.isDeleted) {
           final remoteDoc = pref.remoteDoc!;
-          final remoteWmHash = remoteDoc.payload['watermarkConfig'] is Map
-              ? (remoteDoc.payload['watermarkConfig']['imageHash'] as String?)
+          final watermarkConfig = remoteDoc.payload['watermarkConfig'];
+          final remoteWmHash = watermarkConfig is Map<Object?, Object?>
+              ? watermarkConfig['imageHash'] as String?
               : null;
-          final remoteWmExt = remoteDoc.payload['watermarkConfig'] is Map
-              ? (remoteDoc.payload['watermarkConfig']['imageExt'] as String?)
+          final remoteWmExt = watermarkConfig is Map<Object?, Object?>
+              ? watermarkConfig['imageExt'] as String?
               : null;
           if (remoteWmHash != null &&
               remoteWmHash.length == 64 &&

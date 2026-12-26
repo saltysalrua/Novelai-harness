@@ -98,7 +98,7 @@ class CharacterMentionChip extends StatelessWidget {
       );
     }
 
-    Widget content = Row(
+    final Widget content = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -578,8 +578,10 @@ class ChatMentionTextController extends TextEditingController {
     final buffer = StringBuffer();
     var lastEnd = 0;
     var changed = false;
-    var baseOffset = selection.isValid ? selection.baseOffset : raw.length;
-    var extentOffset = selection.isValid ? selection.extentOffset : raw.length;
+    final baseOffset = selection.isValid ? selection.baseOffset : raw.length;
+    final extentOffset = selection.isValid
+        ? selection.extentOffset
+        : raw.length;
     var deltaBeforeBase = 0;
     var deltaBeforeExtent = 0;
 

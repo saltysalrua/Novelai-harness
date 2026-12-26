@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
@@ -324,7 +326,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final accum = (_resizeAccumDelta ?? Offset.zero) + delta;
     _resizeAccumDelta = accum;
 
-    var newW = (start.width + accum.dx).clamp(
+    final newW = (start.width + accum.dx).clamp(
       kBoardImageCardMinWidth,
       kBoardCardMaxSize,
     );
@@ -588,7 +590,9 @@ class _BoardAnnotationDrawLayer extends StatelessWidget {
                 normalizedRect: rect,
                 colorIndex: nextIdx % kAnnotationPalette.length,
               );
-              viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn);
+              unawaited(
+                viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn),
+              );
             }
           }
           creatingSelection.value = null;
@@ -602,7 +606,9 @@ class _BoardAnnotationDrawLayer extends StatelessWidget {
             normalizedPoint: norm,
             colorIndex: nextIdx % kAnnotationPalette.length,
           );
-          viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn);
+          unawaited(
+            viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn),
+          );
         },
       ),
     );

@@ -2976,7 +2976,7 @@ void main() {
           httpClient: server.client,
           blobCacheRootProvider: () async => '${root.path}/cache',
         );
-        final cfg = const CloudSyncConfig(
+        const cfg = CloudSyncConfig(
           endpoint: 'https://sync.example.com',
           token: 'inc-token',
           namespace: 'default',
@@ -3168,7 +3168,7 @@ void main() {
 
         // 1. Sync with includeSessionImages: false -> zero attachment file reads
         SessionLogService.debugAttachmentReadCount = 0;
-        final cfgNoImg = const CloudSyncConfig(
+        const cfgNoImg = CloudSyncConfig(
           endpoint: 'https://sync.example.com',
           token: 'att-token',
           namespace: 'default',
@@ -3337,7 +3337,7 @@ void main() {
           syncState: const PromptLibrarySyncState(),
         );
 
-        final cfg = const CloudSyncConfig(
+        const cfg = CloudSyncConfig(
           endpoint: 'https://sync.example.com',
           token: 'conc-tok',
           namespace: 'default',
@@ -4767,7 +4767,7 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
           e2eePassphrase: 'origin-change-passphrase',
         );
 
-        final providerOld = const LlmProviderConfig(
+        const providerOld = LlmProviderConfig(
           id: 'p_origin',
           name: 'Migrated Provider',
           baseUrl: 'https://old.provider.example/v1',

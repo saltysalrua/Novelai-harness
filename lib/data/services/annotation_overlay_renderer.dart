@@ -117,7 +117,6 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
               );
             }
           }
-          break;
 
         case AnnotationType.point:
           if (ann.point != null) {
@@ -141,7 +140,6 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
               );
             }
           }
-          break;
 
         case AnnotationType.global:
           // 整图全局批注在右上角绘制醒目标签
@@ -149,7 +147,6 @@ Future<AnnotationOverlayRenderResult> renderImageWithAnnotationOverlay(
               ? ann.note.trim()
               : '整图批注';
           _drawGlobalBanner(canvas, canvasSize, indexNum, noteText, color, i);
-          break;
       }
     }
 

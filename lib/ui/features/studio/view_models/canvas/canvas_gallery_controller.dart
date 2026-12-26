@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_palette.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -218,7 +219,7 @@ class CanvasGalleryController extends ChangeNotifier {
     selectedImageIdNotifier.value = image.id;
     // 已落盘图片由 FileImage 直接流式解码，不再急切读完整 PNG 字节进 Dart 堆
     if (image.displayFilePath == null && image.bytes.isEmpty) {
-      ensureImageLoaded(image);
+      unawaited(ensureImageLoaded(image));
     }
     scheduleAdaptiveAccent(image);
     if (gallery.isNotEmpty && image.id == gallery.first.id) {
@@ -236,7 +237,7 @@ class CanvasGalleryController extends ChangeNotifier {
       selectedImageIdNotifier.value = _selectedImage?.id;
       if (_selectedImage!.displayFilePath == null &&
           _selectedImage!.bytes.isEmpty) {
-        ensureImageLoaded(gallery.first);
+        unawaited(ensureImageLoaded(gallery.first));
       }
       scheduleAdaptiveAccent(gallery.first);
       _hasUnseenLatest = false;
@@ -348,8 +349,14 @@ class CanvasGalleryController extends ChangeNotifier {
           if (palette == null) return;
           if (_disposed || _selectedImage?.id != image.id) return;
           AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
-        } catch (_) {
+        } catch (e, st) {
           // 取色失败静默降级：保持当前主题不变
+          DiagnosticLogger.logError(
+            scope: 'CanvasGalleryController',
+            operation: 'extractAdaptivePalette',
+            error: e,
+            stackTrace: st,
+          );
         }
       }());
     });

@@ -10,11 +10,11 @@ import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_ta
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FailingConfigService extends ConfigService {
-  @override
-  Future<void> saveConfig(AppConfig config) async =>
-      throw const FileSystemException('write denied');
-}
+import 'helpers/fake_config_service.dart';
+
+ConfigService _failingConfigService() => FakeConfigService(
+  onSaveConfig: (_) async => throw const FileSystemException('write denied'),
+);
 
 const _skill = Skill(
   id: 'bundle',
@@ -149,7 +149,7 @@ void main() {
     'failed persistence rolls back config and cleans only the new install',
     () async {
       final failing = StudioViewModel(
-        configService: _FailingConfigService(),
+        configService: _failingConfigService(),
         skillPackageService: service,
       );
       addTearDown(failing.dispose);

@@ -207,7 +207,14 @@ class CloudSyncService {
     DateTime? nowUtc,
   }) {
     final task = _localTrackWriteQueue
-        .catchError((Object _) {})
+        .catchError((Object error, StackTrace stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncService',
+            operation: 'recordLocalConfigChangeQueue',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        })
         .then((_) => _recordLocalConfigChangeImpl(localConfig, nowUtc: nowUtc));
     _localTrackWriteQueue = task;
     return task;

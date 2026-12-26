@@ -16,6 +16,9 @@ import 'package:novelai_harness/ui/features/studio/widgets/parameters_page.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/resolution_pad_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/fake_config_service.dart';
+import 'helpers/localized_test_app.dart';
+
 const _generation = NaiGenerationParams(
   prompt: '中文测试提示词',
   negativePrompt: 'blur',
@@ -71,40 +74,19 @@ const _inpaint = InpaintParams(
 );
 
 /// 不读取本机私有配置，不加载图片历史或调用线上端点。
-class _TestConfigService extends ConfigService {
-  AppConfig _config = const AppConfig(
+FakeConfigService _createTestConfigService() => FakeConfigService(
+  initialConfig: const AppConfig(
     enableImagePersistence: false,
     enableTagDictionaryAutoUpdate: false,
     defaultSteps: 23,
     defaultScale: 7,
-  );
-  final _saved = <NaiGenerationParams>[];
-  Completer<void>? _saveBlocker;
-
-  @override
-  Future<AppConfig> loadConfig() async => _config;
-
-  @override
-  Future<void> saveConfig(AppConfig config) async {
-    _config = config;
-    await super.saveConfig(config);
-  }
-
-  @override
-  Future<void> saveStudioParameters(
-    NaiGenerationParams generation,
-    InpaintParams inpaint,
-  ) async {
-    _saved.add(generation);
-    await _saveBlocker?.future;
-    await super.saveStudioParameters(generation, inpaint);
-  }
-}
+  ),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temp;
-  late _TestConfigService service;
+  late FakeConfigService service;
   final viewModels = <StudioViewModel>[];
 
   StudioViewModel createViewModel() {
@@ -120,7 +102,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     temp = Directory.systemTemp.createTempSync('studio_params_');
     PromptLibraryService.instance.setCustomStorageDirectory(temp.path);
-    service = _TestConfigService();
+    service = _createTestConfigService();
   });
 
   tearDown(() async {
@@ -223,27 +205,27 @@ void main() {
     vm.updateParams(_generation.copyWith(scale: 5));
     vm.updateParams(_generation.copyWith(scale: 6));
     vm.updateParams(_generation.copyWith(scale: 8));
-    expect(service._saved, isEmpty);
+    expect(service.savedStudioGenerations, isEmpty);
     await vm.flushPendingParameterSave();
-    expect(service._saved, hasLength(1));
-    expect(service._saved.single.scale, 8);
+    expect(service.savedStudioGenerations, hasLength(1));
+    expect(service.savedStudioGenerations.single.scale, 8);
     final restored = await service.loadStudioParameters(_generation);
     expect(restored.generation.scale, 8);
   });
 
   test('慢旧写入不能覆盖新快照，flush 等待全部排队写入', () async {
     final vm = createViewModel();
-    service._saveBlocker = Completer<void>();
+    service.saveStudioParametersBlocker = Completer<void>();
     vm.updateParams(_generation.copyWith(scale: 5));
     final first = vm.flushPendingParameterSave();
     await Future<void>.delayed(Duration.zero);
     vm.updateParams(_generation.copyWith(scale: 9));
     final second = vm.flushPendingParameterSave();
     await Future<void>.delayed(Duration.zero);
-    expect(service._saved, hasLength(1));
-    service._saveBlocker!.complete();
+    expect(service.savedStudioGenerations, hasLength(1));
+    service.saveStudioParametersBlocker!.complete();
     await Future.wait([first, second]);
-    expect(service._saved.map((p) => p.scale), [5, 9]);
+    expect(service.savedStudioGenerations.map((p) => p.scale), [5, 9]);
     expect(
       (await service.loadStudioParameters(_generation)).generation.scale,
       9,
@@ -292,7 +274,7 @@ void main() {
     final saved = await service.loadStudioParameters(vm.params);
     expect(saved.generation.toJson(), _generation.toJson());
     expect(saved.inpaint.toJson(), _inpaint.toJson());
-    expect(service._saved, hasLength(1));
+    expect(service.savedStudioGenerations, hasLength(1));
   });
 
   test('修复各设置入口与角色位置快捷入口都触发保存', () async {
@@ -327,10 +309,13 @@ void main() {
     final vm = createViewModel();
     vm.updateParams(_generation);
     await tester.pump(const Duration(milliseconds: 299));
-    expect(service._saved, isEmpty);
+    expect(service.savedStudioGenerations, isEmpty);
     await tester.pump(const Duration(milliseconds: 1));
-    expect(service._saved, hasLength(1));
-    expect(service._saved.single.toJson(), _generation.toJson());
+    expect(service.savedStudioGenerations, hasLength(1));
+    expect(
+      service.savedStudioGenerations.single.toJson(),
+      _generation.toJson(),
+    );
   });
 
   testWidgets('重启后分辨率与 Prompt Guidance 的实际表单显示恢复值', (tester) async {
@@ -349,11 +334,9 @@ void main() {
       return restored;
     }))!;
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedTestApp(
         theme: AppTheme.lightTheme,
         locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,

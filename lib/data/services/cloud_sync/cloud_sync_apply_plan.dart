@@ -236,7 +236,7 @@ class _ApplyPlanRunner {
     _inFlightUploadSpills[hash] = future;
     return future.whenComplete(() {
       if (identical(_inFlightUploadSpills[hash], future)) {
-        _inFlightUploadSpills.remove(hash);
+        unawaited(_inFlightUploadSpills.remove(hash));
       }
     });
   }

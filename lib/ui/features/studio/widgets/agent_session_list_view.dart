@@ -68,7 +68,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   @override
   void initState() {
     super.initState();
-    widget.controller.refreshSessions();
+    unawaited(widget.controller.refreshSessions());
   }
 
   @override
@@ -176,7 +176,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   void _enterBatchWith(String id) {
     if (_busy) return;
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     setState(() {
       _selecting = true;
       _selectedIds
@@ -235,12 +235,14 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       return;
     }
     final isCurrent = session.id == currentId;
-    _runAction(() async {
-      if (!isCurrent) {
-        await widget.controller.switchSession(session.id);
-      }
-      if (mounted) widget.onBack();
-    });
+    unawaited(
+      _runAction(() async {
+        if (!isCurrent) {
+          await widget.controller.switchSession(session.id);
+        }
+        if (mounted) widget.onBack();
+      }),
+    );
   }
 
   Future<void> _deleteSelected() async {

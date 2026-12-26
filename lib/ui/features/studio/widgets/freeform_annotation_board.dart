@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -164,7 +165,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
         (HardwareKeyboard.instance.isControlPressed ||
             HardwareKeyboard.instance.isMetaPressed) &&
         event.logicalKey == LogicalKeyboardKey.keyV) {
-      _handlePaste();
+      unawaited(_handlePaste());
       return true;
     }
     // Delete/Backspace 删除当前选中的选区/锚点
@@ -173,7 +174,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
             event.logicalKey == LogicalKeyboardKey.backspace)) {
       final activeId = widget.viewModel.board.activeAnnotationId;
       if (activeId != null) {
-        widget.viewModel.board.removeAnnotationById(activeId);
+        unawaited(widget.viewModel.board.removeAnnotationById(activeId));
         return true;
       }
     }
@@ -452,7 +453,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
                   return MouseRegion(
                     onHover: (e) => _lastPointerLocal = e.localPosition,
-                    child: Container(
+                    child: ColoredBox(
                       color: colors.canvasBackground,
                       child: Stack(
                         fit: StackFit.expand,

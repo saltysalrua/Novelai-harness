@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
@@ -21,14 +22,16 @@ void showImageLightbox(
   if (image.bytes.isNotEmpty) {
     showImageLightboxBytes(context, image.bytes);
   } else {
-    showAppModalDialog<void>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.9),
-      barrierDismissible: true,
-      builder: (ctx) => ImageLightboxDialog(
-        bytes: null,
-        placeholderBytes: image.thumbnailBytes,
-        loader: loader,
+    unawaited(
+      showAppModalDialog<void>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.9),
+        barrierDismissible: true,
+        builder: (ctx) => ImageLightboxDialog(
+          bytes: null,
+          placeholderBytes: image.thumbnailBytes,
+          loader: loader,
+        ),
       ),
     );
   }
@@ -36,11 +39,13 @@ void showImageLightbox(
 
 /// 裸字节版全屏大图查看器 (对话卡图片附件/工具结果图等无参数模型场景共用)
 void showImageLightboxBytes(BuildContext context, Uint8List bytes) {
-  showAppModalDialog<void>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.9),
-    barrierDismissible: true,
-    builder: (ctx) => ImageLightboxDialog(bytes: bytes),
+  unawaited(
+    showAppModalDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      barrierDismissible: true,
+      builder: (ctx) => ImageLightboxDialog(bytes: bytes),
+    ),
   );
 }
 
@@ -50,11 +55,13 @@ void showImageLightboxLoader(
   Uint8List? bytes,
   Future<Uint8List?> Function()? loader,
 }) {
-  showAppModalDialog<void>(
-    context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.9),
-    barrierDismissible: true,
-    builder: (ctx) => ImageLightboxDialog(bytes: bytes, loader: loader),
+  unawaited(
+    showAppModalDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      barrierDismissible: true,
+      builder: (ctx) => ImageLightboxDialog(bytes: bytes, loader: loader),
+    ),
   );
 }
 
@@ -105,16 +112,18 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     if ((_activeBytes == null || _activeBytes!.isEmpty) &&
         widget.loader != null) {
       _isLoading = true;
-      widget.loader!().then((loaded) {
-        if (mounted && loaded != null && loaded.isNotEmpty) {
-          setState(() {
-            _activeBytes = loaded;
-            _isLoading = false;
-          });
-        } else if (mounted) {
-          setState(() => _isLoading = false);
-        }
-      });
+      unawaited(
+        widget.loader!().then((loaded) {
+          if (mounted && loaded != null && loaded.isNotEmpty) {
+            setState(() {
+              _activeBytes = loaded;
+              _isLoading = false;
+            });
+          } else if (mounted) {
+            setState(() => _isLoading = false);
+          }
+        }),
+      );
     }
   }
 
@@ -355,8 +364,10 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                     if (!rawPx.isFinite || rawPx <= 0) {
                                       return 128;
                                     }
-                                    return (((rawPx / 128.0).ceil() * 128)
-                                        .clamp(128, maxDecodeSide));
+                                    return ((rawPx / 128.0).ceil() * 128).clamp(
+                                      128,
+                                      maxDecodeSide,
+                                    );
                                   }
 
                                   return AppBoundedImage(

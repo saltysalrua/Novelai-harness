@@ -9,9 +9,8 @@
 /// `DiagnosticLogger.logError(...)` 记录诊断信息。
 const Map<String, int> kEmptyCatchBaseline = {
   'lib/core/harness/mcp/mcp_client.dart': 2,
-  'lib/core/harness/mcp/mcp_manager.dart': 3,
+  'lib/core/harness/mcp/mcp_manager.dart': 2,
   'lib/core/harness/providers/provider_http_transport.dart': 1,
-  'lib/core/harness/tools/novelai_tools.dart': 2,
   'lib/core/harness/tools/pipeline_tool.dart': 1,
   'lib/data/repositories/board_layout_store.dart': 2,
   'lib/data/repositories/novelai_repository.dart': 1,
@@ -23,21 +22,37 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/comfyui_service.dart': 2,
   'lib/data/services/danbooru_search_service.dart': 1,
   'lib/data/services/danbooru_vector_index_service.dart': 3,
-  'lib/data/services/image_metadata_png_codec.dart': 1,
-  'lib/data/services/novelai_service.dart': 2,
+  'lib/data/services/novelai_service.dart': 1,
   'lib/data/services/prompt_library/prompt_library_preview_asset_store.dart': 7,
   'lib/data/services/rtx_upscale_service.dart': 1,
   'lib/data/services/skill_package_service.dart': 1,
   'lib/data/services/tag_dictionary_service.dart': 6,
-  'lib/data/services/tag_dictionary_update_service.dart': 6,
-  'lib/data/services/watermark_service.dart': 2,
-  'lib/data/services/window_state_service.dart': 2,
-  'lib/ui/core/widgets/window_controls.dart': 4,
-  'lib/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart': 1,
-  'lib/ui/features/studio/view_models/library/prompt_library_sync_vectors.dart':
-      1,
-  'lib/ui/features/studio/view_models/studio_view_model.dart': 1,
+  'lib/data/services/tag_dictionary_update_service.dart': 5,
   'lib/ui/features/studio/widgets/mobile_composer_dock_switcher.dart': 1,
+};
+
+/// 已审计的空类型 `on <Type> {}` 子句存量基线（精确棘轮）。
+const Map<String, int> kEmptyOnClauseBaseline = {
+  'lib/core/utils/http_protocol_helpers.dart': 1,
+  'lib/data/repositories/novelai_repository.dart': 1,
+  'lib/data/services/danbooru_vector_index_service.dart': 1,
+  'lib/data/services/image_file_store.dart': 1,
+  'lib/data/services/image_storage_directory_service.dart': 1,
+  'lib/data/services/image_thumbnail_service.dart': 5,
+  'lib/ui/features/settings/views/settings_dialog.dart': 2,
+  'lib/ui/features/studio/view_models/comfyui/comfyui_controller.dart': 1,
+  'lib/ui/features/studio/view_models/studio_view_model.dart': 1,
+};
+
+/// 已审计的空 `.catchError((...) {})` 回调存量基线（精确棘轮）。
+const Map<String, int> kEmptyCatchErrorBaseline = {
+  'lib/core/harness/agent_harness_context_helpers.dart': 1,
+  'lib/data/services/config_service.dart': 2,
+  'lib/data/services/session_log_service.dart': 1,
+  'lib/data/services/tag_dictionary_service.dart': 1,
+  'lib/data/services/tag_dictionary_update_service.dart': 1,
+  'lib/ui/features/studio/view_models/studio_view_model.dart': 1,
+  'lib/ui/features/studio/widgets/watermark_position_overlay.dart': 1,
 };
 
 /// 已审计的 `lib/core/harness/tools/` 依赖 `data/` 存量基线（精确棘轮）。

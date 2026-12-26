@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -93,7 +94,7 @@ class QwenPromptTokenEncoder implements PromptTokenEncoder {
     late final Future<QwenPromptTokenEncoder> future;
     future = _loadFromAsset(assetPath).catchError((Object e, StackTrace st) {
       if (identical(_instances[assetPath], future)) {
-        _instances.remove(assetPath);
+        unawaited(_instances.remove(assetPath));
       }
       Error.throwWithStackTrace(e, st);
     });

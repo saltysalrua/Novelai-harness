@@ -301,8 +301,8 @@ class VibeTransferService {
               .toDouble()
         : NaiVibeReference.defaultInfoExtracted;
 
-    Uint8List? rawImage = _decodeOptionalBase64Image(map['image']);
-    Uint8List? thumbnail =
+    final Uint8List? rawImage = _decodeOptionalBase64Image(map['image']);
+    final Uint8List? thumbnail =
         _decodeOptionalBase64Image(map['thumbnail']) ??
         rawImage ??
         fallbackThumbnail;

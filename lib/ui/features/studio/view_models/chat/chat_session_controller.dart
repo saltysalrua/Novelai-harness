@@ -73,7 +73,7 @@ class ChatSessionController extends ChangeNotifier
       chatCompletion.complete();
     }
     _chatDraftSaveTimer?.cancel();
-    _chatSubscription?.cancel();
+    unawaited(_chatSubscription?.cancel());
     _streamingText.dispose();
     super.dispose();
   }
@@ -440,7 +440,7 @@ mixin _ChatSessionCore on ChangeNotifier {
     _chatDraft = draft;
     _chatDraftSaveTimer?.cancel();
     _chatDraftSaveTimer = Timer(const Duration(milliseconds: 300), () {
-      _configService.saveChatDraft(_chatDraft);
+      unawaited(_configService.saveChatDraft(_chatDraft));
     });
   }
 

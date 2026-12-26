@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' as rendering show ScrollCacheExtent;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
@@ -213,46 +215,50 @@ class CanvasStreamController {
         pos.minScrollExtent,
         pos.maxScrollExtent,
       );
-      AppMotion.scrollTo(
-        scrollController,
-        clampedTarget,
-        duration: AppMotionDurations.medium,
-        curve: AppMotionCurves.smoothOut,
-      ).whenComplete(() {
-        if (_anchorEpoch != epoch) return;
-        final ctx = _itemKeys[imageId]?.currentContext;
-        if (ctx != null && ctx.mounted && scrollController.hasClients) {
-          final renderBox = ctx.findRenderObject() as RenderBox?;
-          final scrollRender =
-              scrollController.position.context.notificationContext
-                      ?.findRenderObject()
-                  as RenderBox?;
-          if (renderBox != null &&
-              renderBox.hasSize &&
-              scrollRender != null &&
-              scrollRender.hasSize) {
-            final itemCenter = renderBox
-                .localToGlobal(Offset(0, renderBox.size.height / 2))
-                .dy;
-            final viewportCenter = scrollRender
-                .localToGlobal(Offset(0, scrollRender.size.height / 2))
-                .dy;
-            if ((itemCenter - viewportCenter).abs() > 1.0) {
-              _ensureItemVisible(
-                ctx,
-                duration: Duration.zero,
-                alignment: 0.5,
-              ).whenComplete(() {
-                if (_anchorEpoch == epoch) {
-                  isAdjustingAnchor = false;
-                }
-              });
-              return;
+      unawaited(
+        AppMotion.scrollTo(
+          scrollController,
+          clampedTarget,
+          duration: AppMotionDurations.medium,
+          curve: AppMotionCurves.smoothOut,
+        ).whenComplete(() {
+          if (_anchorEpoch != epoch) return;
+          final ctx = _itemKeys[imageId]?.currentContext;
+          if (ctx != null && ctx.mounted && scrollController.hasClients) {
+            final renderBox = ctx.findRenderObject() as RenderBox?;
+            final scrollRender =
+                scrollController.position.context.notificationContext
+                        ?.findRenderObject()
+                    as RenderBox?;
+            if (renderBox != null &&
+                renderBox.hasSize &&
+                scrollRender != null &&
+                scrollRender.hasSize) {
+              final itemCenter = renderBox
+                  .localToGlobal(Offset(0, renderBox.size.height / 2))
+                  .dy;
+              final viewportCenter = scrollRender
+                  .localToGlobal(Offset(0, scrollRender.size.height / 2))
+                  .dy;
+              if ((itemCenter - viewportCenter).abs() > 1.0) {
+                unawaited(
+                  _ensureItemVisible(
+                    ctx,
+                    duration: Duration.zero,
+                    alignment: 0.5,
+                  ).whenComplete(() {
+                    if (_anchorEpoch == epoch) {
+                      isAdjustingAnchor = false;
+                    }
+                  }),
+                );
+                return;
+              }
             }
           }
-        }
-        isAdjustingAnchor = false;
-      });
+          isAdjustingAnchor = false;
+        }),
+      );
       return;
     }
 
@@ -275,29 +281,33 @@ class CanvasStreamController {
     );
     final epoch = ++_anchorEpoch;
     isAdjustingAnchor = true;
-    AppMotion.scrollTo(
-      scrollController,
-      fallbackOffset,
-      duration: AppMotionDurations.medium,
-      curve: AppMotionCurves.smoothOut,
-    ).whenComplete(() {
-      if (_anchorEpoch != epoch) return;
-      final ctx = _itemKeys[imageId]?.currentContext;
-      if (ctx == null || !ctx.mounted) {
-        isAdjustingAnchor = false;
-        return;
-      }
-      _ensureItemVisible(
-        ctx,
-        duration: AppMotionDurations.fast,
+    unawaited(
+      AppMotion.scrollTo(
+        scrollController,
+        fallbackOffset,
+        duration: AppMotionDurations.medium,
         curve: AppMotionCurves.smoothOut,
-        alignment: 0.5,
       ).whenComplete(() {
-        if (_anchorEpoch == epoch) {
+        if (_anchorEpoch != epoch) return;
+        final ctx = _itemKeys[imageId]?.currentContext;
+        if (ctx == null || !ctx.mounted) {
           isAdjustingAnchor = false;
+          return;
         }
-      });
-    });
+        unawaited(
+          _ensureItemVisible(
+            ctx,
+            duration: AppMotionDurations.fast,
+            curve: AppMotionCurves.smoothOut,
+            alignment: 0.5,
+          ).whenComplete(() {
+            if (_anchorEpoch == epoch) {
+              isAdjustingAnchor = false;
+            }
+          }),
+        );
+      }),
+    );
   }
 
   /// 无动画锚定到指定图 (保持用户正在浏览的历史图视野不动)
@@ -316,7 +326,9 @@ class CanvasStreamController {
     final itemContext = _itemKeys[imageId]?.currentContext;
     if (itemContext == null) return;
     isAdjustingAnchor = true;
-    _ensureItemVisible(itemContext, duration: Duration.zero, alignment: 0.5);
+    unawaited(
+      _ensureItemVisible(itemContext, duration: Duration.zero, alignment: 0.5),
+    );
     isAdjustingAnchor = false;
   }
 
@@ -343,11 +355,13 @@ class CanvasStreamController {
   void _animateAnchor(Future<void> future) {
     final epoch = ++_anchorEpoch;
     isAdjustingAnchor = true;
-    future.whenComplete(() {
-      if (_anchorEpoch == epoch) {
-        isAdjustingAnchor = false;
-      }
-    });
+    unawaited(
+      future.whenComplete(() {
+        if (_anchorEpoch == epoch) {
+          isAdjustingAnchor = false;
+        }
+      }),
+    );
   }
 
   void dispose() {

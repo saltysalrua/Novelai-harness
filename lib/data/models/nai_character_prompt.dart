@@ -6,7 +6,7 @@ library;
 abstract final class NaiCharacterPositionLayout {
   /// V4/V4.5 官方网格定位的量化步长 (5x5 网格 → 1/4 步长)
   static double gridQuantize(double value) {
-    return ((value.clamp(0.0, 1.0) * 4).round() / 4);
+    return (value.clamp(0.0, 1.0) * 4).round() / 4;
   }
 
   /// 按启用角色数量返回稳定的默认位置列表

@@ -88,7 +88,9 @@ class CanvasGeneratingCard extends StatelessWidget {
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: context.colors.textSecondary,
-                                        fontFamily: 'monospace',
+                                        fontFamily: AppTheme.monoFontFamily,
+                                        fontFamilyFallback:
+                                            AppTheme.monoFontFamilyFallback,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -165,10 +167,12 @@ class CanvasImageCard extends StatelessWidget {
               ? null
               : (position) {
                   if (compact) {
-                    showMobileImageActionSheet(
-                      context,
-                      viewModel: viewModel,
-                      image: item,
+                    unawaited(
+                      showMobileImageActionSheet(
+                        context,
+                        viewModel: viewModel,
+                        image: item,
+                      ),
                     );
                   } else {
                     showImageContextMenu(
@@ -263,7 +267,9 @@ class CanvasImageCard extends StatelessWidget {
                                 WidgetsBinding.instance.addPostFrameCallback((
                                   _,
                                 ) {
-                                  viewModel.canvas.ensureImageLoaded(item);
+                                  unawaited(
+                                    viewModel.canvas.ensureImageLoaded(item),
+                                  );
                                 });
                               }
 

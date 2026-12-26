@@ -10,17 +10,15 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 
 import 'helpers/fake_agent_harness.dart';
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
-Widget _buildTestApp(Widget child) => MaterialApp(
+Widget _buildTestApp(Widget child) => buildLocalizedTestApp(
   locale: const Locale('zh'),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
-  supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: child),
 );
 
@@ -75,7 +73,7 @@ void main() {
     });
 
     test('copyWith 透传 images', () {
-      final img = const AgentMessageImage(base64: 'AAAA');
+      const img = AgentMessageImage(base64: 'AAAA');
       final msg = AgentMessage(
         id: 'u4',
         role: AgentRole.user,

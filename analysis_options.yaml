@@ -21,6 +21,11 @@ analyzer:
     close_sinks: warning
     always_declare_return_types: warning
     unnecessary_await_in_return: warning
+    unnecessary_ignore: warning
+    empty_catches: warning
+    discarded_futures: warning
+    avoid_dynamic_calls: warning
+    only_throw_errors: warning
     # Keep deprecation notices at info so SDK deltas (e.g. CI 3.47.4 vs local
     # newer Flutter SDKs) stay visible without breaking builds.
     deprecated_member_use: info
@@ -48,14 +53,24 @@ linter:
   rules:
     always_declare_return_types: true
     always_use_package_imports: true
+    avoid_dynamic_calls: true
     avoid_void_async: true
     cancel_subscriptions: true
     close_sinks: true
     directives_ordering: true
+    discarded_futures: true
+    only_throw_errors: true
+    prefer_const_declarations: true
+    prefer_final_locals: true
     prefer_single_quotes: true
     unawaited_futures: true
     unnecessary_await_in_return: true
+    unnecessary_breaks: true
     unnecessary_lambdas: true
+    unnecessary_parenthesis: true
+    use_colored_box: true
+    use_decorated_box: true
+    use_super_parameters: true
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

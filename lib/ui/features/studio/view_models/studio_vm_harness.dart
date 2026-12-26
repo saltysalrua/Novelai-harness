@@ -56,7 +56,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     );
     _currentThinkingEffort = targetModel.defaultThinkingEffort;
 
-    _configService.saveConfig(_config);
+    unawaited(_configService.saveConfig(_config));
     _syncChangeBus.markDirty(SyncChangeSource.config);
     _sessionLog.recordModelChange(activeProvider.id, modelId);
     _setupHarnessAndTools();
@@ -71,7 +71,7 @@ mixin _StudioHarnessMixin on _StudioCore {
     _currentThinkingEffort =
         _config.activeLlmProvider.activeModel.defaultThinkingEffort;
 
-    _configService.saveConfig(_config);
+    unawaited(_configService.saveConfig(_config));
     _syncChangeBus.markDirty(SyncChangeSource.config);
     _sessionLog.recordModelChange(
       providerId,
@@ -108,7 +108,7 @@ mixin _StudioHarnessMixin on _StudioCore {
   void selectPreset(AgentPreset preset) {
     _harness.setPreset(preset);
     _config = _config.copyWith(activePresetId: preset.id);
-    _configService.saveConfig(_config);
+    unawaited(_configService.saveConfig(_config));
     _syncChangeBus.markDirty(SyncChangeSource.config);
     chat.notifyMessagesChanged();
     notifyListeners();

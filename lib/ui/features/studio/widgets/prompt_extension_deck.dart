@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -381,18 +382,20 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       return;
     }
     final now = DateTime.now();
-    PromptComboEditDialog.show(
-      context,
-      viewModel: viewModel,
-      initialEntry: PromptComboEntry(
-        id: '',
-        title: '',
-        category: PromptComboCategories.style,
-        prefixPrompt: prefix,
-        suffixPrompt: suffix,
-        negativePrompt: negative,
-        createdAt: now,
-        updatedAt: now,
+    unawaited(
+      PromptComboEditDialog.show(
+        context,
+        viewModel: viewModel,
+        initialEntry: PromptComboEntry(
+          id: '',
+          title: '',
+          category: PromptComboCategories.style,
+          prefixPrompt: prefix,
+          suffixPrompt: suffix,
+          negativePrompt: negative,
+          createdAt: now,
+          updatedAt: now,
+        ),
       ),
     );
   }
