@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -38,7 +40,7 @@ class PromptInboxCard extends StatelessWidget {
   void _copyToClipboard(BuildContext context) {
     final text = item.toCopyableText();
     if (text.isEmpty) return;
-    Clipboard.setData(ClipboardData(text: text));
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
     showAppToast(
       context,
       message: context.l10n.libraryInboxCopiedPrompt,

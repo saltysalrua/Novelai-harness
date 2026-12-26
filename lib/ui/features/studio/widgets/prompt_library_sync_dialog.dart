@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -484,10 +486,12 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 ? null
                 : () {
                     Navigator.of(context).pop();
-                    SettingsDialog.show(
-                      context,
-                      widget.viewModel,
-                      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                    unawaited(
+                      SettingsDialog.show(
+                        context,
+                        widget.viewModel,
+                        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+                      ),
                     );
                   },
           ),

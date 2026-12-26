@@ -113,7 +113,7 @@ _CachedEntryIndex _getOrBuildCachedIndex(PromptComboEntry entry) {
   }
 
   _debugBaseIndexBuildCount++;
-  final normalize = PromptLibrarySearchService.normalizeText;
+  const normalize = PromptLibrarySearchService.normalizeText;
   final baseIndex = _EntrySearchIndex(
     title: normalize(entry.title),
     series: normalize(entry.series),

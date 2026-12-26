@@ -81,7 +81,7 @@ class Skill {
         (json['resourcePaths'] as List?)?.whereType<String>().toList() ??
         const [],
     extraFrontmatter: switch (json['extraFrontmatter']) {
-      Map<String, dynamic> fields => Map<String, Object?>.from(fields),
+      final Map<String, dynamic> fields => Map<String, Object?>.from(fields),
       _ => const {},
     },
   );

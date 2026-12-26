@@ -6,11 +6,11 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
 Matrix4 _lightboxTransform(WidgetTester tester) => tester
@@ -547,10 +547,8 @@ void main() {
     (tester) async {
       // English
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ImageLightboxDialog(bytes: testImage.uint8Bytes),
           ),
@@ -561,10 +559,8 @@ void main() {
 
       // Chinese
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ImageLightboxDialog(bytes: testImage.uint8Bytes),
           ),

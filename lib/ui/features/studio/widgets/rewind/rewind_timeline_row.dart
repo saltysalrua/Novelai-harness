@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
@@ -221,7 +222,8 @@ class _RewindRowHeader extends StatelessWidget {
             formattedTime,
             style: TextStyle(
               fontSize: 11,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               fontFeatures: const [FontFeature.tabularFigures()],
               color: colors.textMuted,
             ),

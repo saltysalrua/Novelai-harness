@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -89,7 +90,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
   }
 
   void _copySchema() {
-    Clipboard.setData(ClipboardData(text: _schemaController.text));
+    unawaited(Clipboard.setData(ClipboardData(text: _schemaController.text)));
     _copyResetTimer?.cancel();
     setState(() => _copiedSchema = true);
     _copyResetTimer = Timer(const Duration(milliseconds: 1600), () {
@@ -208,7 +209,8 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                   tool.name,
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     fontWeight: FontWeight.w600,
                     color: colors.textSecondary,
                   ),
@@ -243,7 +245,8 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
             _schemaController.text,
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               height: 1.45,
               color: colors.textPrimary,
             ),
@@ -309,7 +312,8 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           maxLines: 8,
           style: const TextStyle(
             fontSize: 12,
-            fontFamily: 'monospace',
+            fontFamily: AppTheme.monoFontFamily,
+            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             height: 1.45,
           ),
           decoration: appSoftInputDecoration(
@@ -323,7 +327,11 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
         TextField(
           controller: _templateController,
           maxLines: 3,
-          style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
+          style: const TextStyle(
+            fontSize: 12,
+            fontFamily: AppTheme.monoFontFamily,
+            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+          ),
           decoration: appSoftInputDecoration(
             context,
             hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),

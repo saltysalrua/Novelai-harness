@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -21,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 词库画廊中的系列收纳堆叠卡片：
 /// - 展示 1~4 张成员拼贴预览图、系列名、成员数与分类构成
@@ -243,7 +242,7 @@ class _SeriesCollageHeader extends StatelessWidget {
     }
     return Image(
       image: ResizeImage(
-        FileImage(File(path)),
+        localFileImageProvider(path),
         width: 320,
         height: 320,
         policy: ResizeImagePolicy.fit,
@@ -746,7 +745,9 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                             height: 26,
                                             child: Image(
                                               image: ResizeImage(
-                                                FileImage(File(previewPath)),
+                                                localFileImageProvider(
+                                                  previewPath,
+                                                ),
                                                 width: 64,
                                                 height: 64,
                                                 policy: ResizeImagePolicy.fit,

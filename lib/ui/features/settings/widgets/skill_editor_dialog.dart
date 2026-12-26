@@ -6,6 +6,7 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/skill_error_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -157,7 +158,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
     if (_viewMode == _SkillEditorViewMode.structured) {
       _syncToRaw();
     }
-    Clipboard.setData(ClipboardData(text: _rawMdController.text));
+    unawaited(Clipboard.setData(ClipboardData(text: _rawMdController.text)));
     _copyResetTimer?.cancel();
     setState(() => _copiedSkillMd = true);
     _copyResetTimer = Timer(const Duration(milliseconds: 1600), () {
@@ -409,7 +410,9 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                                       path,
                                       style: TextStyle(
                                         fontSize: 11,
-                                        fontFamily: 'monospace',
+                                        fontFamily: AppTheme.monoFontFamily,
+                                        fontFamilyFallback:
+                                            AppTheme.monoFontFamilyFallback,
                                         color: isSelected
                                             ? colors.primary
                                             : colors.textSecondary,
@@ -469,7 +472,11 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontFamily: _previewResourceText != null
-                                          ? 'monospace'
+                                          ? AppTheme.monoFontFamily
+                                          : null,
+                                      fontFamilyFallback:
+                                          _previewResourceText != null
+                                          ? AppTheme.monoFontFamilyFallback
                                           : null,
                                       color: _previewResourceText != null
                                           ? colors.textPrimary
@@ -624,7 +631,8 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             maxLines: 12,
             style: const TextStyle(
               fontSize: 12,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               height: 1.48,
             ),
             decoration: appSoftInputDecoration(
@@ -646,7 +654,8 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       textAlignVertical: TextAlignVertical.top,
       style: const TextStyle(
         fontSize: 12,
-        fontFamily: 'monospace',
+        fontFamily: AppTheme.monoFontFamily,
+        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
         height: 1.48,
       ),
       decoration: appSoftInputDecoration(

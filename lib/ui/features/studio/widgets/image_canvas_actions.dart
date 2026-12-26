@@ -8,6 +8,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
@@ -730,7 +731,8 @@ Future<void> showMobileImageActionSheet(
           '${image.params.width} × ${image.params.height}',
           style: TextStyle(
             fontSize: 13,
-            fontFamily: 'monospace',
+            fontFamily: AppTheme.monoFontFamily,
+            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             fontWeight: FontWeight.w700,
             color: colors.textPrimary,
           ),
@@ -743,7 +745,8 @@ Future<void> showMobileImageActionSheet(
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 color: colors.textSecondary,
               ),
             ),

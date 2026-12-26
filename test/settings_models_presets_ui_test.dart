@@ -8,7 +8,6 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -22,6 +21,8 @@ import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_ta
 import 'package:novelai_harness/ui/features/settings/widgets/tool_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/localized_test_app.dart';
 
 class _FakeStudioViewModel implements StudioViewModel {
   final Map<BillPeriod, BillSummary> billSummaries;
@@ -98,11 +99,9 @@ class _FakeStudioViewModel implements StudioViewModel {
 }
 
 Widget _wrapApp(Widget home) {
-  return MaterialApp(
+  return buildLocalizedTestApp(
     theme: AppTheme.lightTheme,
     locale: const Locale('zh'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: home),
   );
 }
@@ -618,11 +617,9 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final vm = _FakeStudioViewModel();
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
           theme: AppTheme.darkTheme,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(

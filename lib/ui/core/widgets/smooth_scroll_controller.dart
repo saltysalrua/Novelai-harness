@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -168,11 +170,13 @@ class _SmoothWheelGlideActivity extends ScrollActivity {
     _suppressTick = false;
     // 与 Flutter 原生 DrivenScrollActivity 一致：在 TickerFuture 完成后再 goIdle，
     // 避免在 AnimationController.notifyStatusListeners() 同步回调栈内 dispose 自身。
-    _controller.forward().whenComplete(() {
-      if (_disposed || token != _runToken) return;
-      delegate.setPixels(_to);
-      delegate.goIdle();
-    });
+    unawaited(
+      _controller.forward().whenComplete(() {
+        if (_disposed || token != _runToken) return;
+        delegate.setPixels(_to);
+        delegate.goIdle();
+      }),
+    );
   }
 
   void _tick() {

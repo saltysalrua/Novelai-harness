@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -183,9 +185,11 @@ class _BoardRectAnnotationOverlayState
     final finalRect = _liveRect.value;
     _resizeCorner = null;
     if (finalRect != null && finalRect != widget.annotation.rect) {
-      widget.viewModel.board.updateAnnotationInImageNode(
-        widget.imageNode.id,
-        widget.annotation.copyWith(rect: finalRect),
+      unawaited(
+        widget.viewModel.board.updateAnnotationInImageNode(
+          widget.imageNode.id,
+          widget.annotation.copyWith(rect: finalRect),
+        ),
       );
     }
     _liveRect.value = null;
@@ -440,9 +444,11 @@ class _BoardPointAnnotationOverlayState
   void _finishDrag() {
     final finalPoint = _livePoint.value;
     if (finalPoint != null && finalPoint != widget.annotation.point) {
-      widget.viewModel.board.updateAnnotationInImageNode(
-        widget.imageNode.id,
-        widget.annotation.copyWith(point: finalPoint),
+      unawaited(
+        widget.viewModel.board.updateAnnotationInImageNode(
+          widget.imageNode.id,
+          widget.annotation.copyWith(point: finalPoint),
+        ),
       );
     }
     _livePoint.value = null;

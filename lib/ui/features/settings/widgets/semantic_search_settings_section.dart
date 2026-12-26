@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -217,8 +219,8 @@ class _SemanticSearchSettingsSectionState
     super.initState();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
-    _refreshVectorStats();
-    _refreshDanbooruIndexInfo();
+    unawaited(_refreshVectorStats());
+    unawaited(_refreshDanbooruIndexInfo());
   }
 
   @override
@@ -458,7 +460,7 @@ class _SemanticSearchSettingsSectionState
           value: _draft.embeddingEnabled,
           onChanged: (val) {
             mutateDraft(() => _draft.embeddingEnabled = val);
-            if (val) _refreshVectorStats();
+            if (val) unawaited(_refreshVectorStats());
           },
         ),
         AppPanelReveal(
@@ -486,7 +488,7 @@ class _SemanticSearchSettingsSectionState
                           borderColor: colors.borderDefault,
                           onTap: () {
                             mutateDraft(() => _draft.applyPreset(preset));
-                            _refreshVectorStats();
+                            unawaited(_refreshVectorStats());
                           },
                         ),
                     ],
@@ -502,7 +504,7 @@ class _SemanticSearchSettingsSectionState
                     height: AppFormMetrics.controlHeight,
                     onChanged: (val) {
                       mutateDraft(() => _draft.embeddingProvider = val);
-                      _refreshVectorStats();
+                      unawaited(_refreshVectorStats());
                     },
                   ),
                 ),

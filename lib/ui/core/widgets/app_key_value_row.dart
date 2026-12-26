@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -120,7 +121,10 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
 
     final valueStyle = TextStyle(
       fontSize: widget.fontSize,
-      fontFamily: widget.isMonospace ? 'monospace' : null,
+      fontFamily: widget.isMonospace ? AppTheme.monoFontFamily : null,
+      fontFamilyFallback: widget.isMonospace
+          ? AppTheme.monoFontFamilyFallback
+          : null,
       fontWeight: FontWeight.w600,
       color: _isCopied ? colors.success : resolvedValueColor,
     );
@@ -198,7 +202,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
         onTap: () {
           widget.onTap?.call();
           if (widget.copyable) {
-            _handleCopy();
+            unawaited(_handleCopy());
           }
         },
         borderRadius: BorderRadius.circular(AppRadius.sm),

@@ -99,16 +99,19 @@ class _CloudSyncScopesSection extends StatelessWidget {
             AppPanelReveal(
               visible: draft.secretsE2ee,
               enableBlur: false,
-              child: AppSettingTile(
-                title: l10n.cloudSyncE2eePassphraseTitle,
-                subtitle: draft.e2eePassphraseController.text.trim().isEmpty
-                    ? l10n.cloudSyncE2eePassphraseRequired
-                    : null,
-                control: AppKeyField(
-                  controller: draft.e2eePassphraseController,
-                  hintText: l10n.cloudSyncE2eePassphraseHint,
-                  width: AppFormMetrics.fieldWidth,
-                  fillColor: cardBackground,
+              child: ListenableBuilder(
+                listenable: draft.e2eePassphraseController,
+                builder: (context, _) => AppSettingTile(
+                  title: l10n.cloudSyncE2eePassphraseTitle,
+                  subtitle: draft.e2eePassphraseController.text.trim().isEmpty
+                      ? l10n.cloudSyncE2eePassphraseRequired
+                      : null,
+                  control: AppKeyField(
+                    controller: draft.e2eePassphraseController,
+                    hintText: l10n.cloudSyncE2eePassphraseHint,
+                    width: AppFormMetrics.fieldWidth,
+                    fillColor: cardBackground,
+                  ),
                 ),
               ),
             ),

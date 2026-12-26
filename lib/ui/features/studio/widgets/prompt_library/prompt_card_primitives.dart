@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -11,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 词库/待整理区共用的自然比例预览图：零留白、零裁切，缺失时静默收起。
 class PromptNaturalPreviewImage extends StatefulWidget {
@@ -94,10 +93,10 @@ class _PromptNaturalPreviewImageState extends State<PromptNaturalPreviewImage> {
     return AspectRatio(
       aspectRatio: ratio,
       child: Image(
-        image: ResizeImage(
-          FileImage(File(widget.path)),
-          width: widget.decodeMaxSide,
-          height: widget.decodeMaxSide,
+        image: localFileImageProvider(
+          widget.path,
+          cacheWidth: widget.decodeMaxSide,
+          cacheHeight: widget.decodeMaxSide,
           policy: ResizeImagePolicy.fit,
         ),
         fit: BoxFit.contain,

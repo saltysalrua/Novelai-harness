@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
@@ -487,8 +488,14 @@ Uint8List? _processExportPixels(_ExportPixelTask task) {
     try {
       rgba = WatermarkService._applyWatermarkPixels(visible, base: rgba);
       changed = true;
-    } catch (_) {
+    } catch (e, st) {
       /* 与原管线相同：可见水印失败不阻断后续处理 */
+      DiagnosticLogger.logError(
+        scope: 'WatermarkService',
+        operation: 'processExportPixels.visibleWatermark',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
   if (task.stripMetadata) {
@@ -508,8 +515,14 @@ Uint8List? _processExportPixels(_ExportPixelTask task) {
             task.strength,
           ) ||
           changed;
-    } catch (_) {
+    } catch (e, st) {
       /* 容量不足/处理失败不影响已有结果 */
+      DiagnosticLogger.logError(
+        scope: 'WatermarkService',
+        operation: 'processExportPixels.blindWatermark',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
   return changed ? rgba : null;

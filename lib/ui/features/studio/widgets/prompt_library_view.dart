@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -715,33 +716,37 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       return;
     }
     setState(() => _showOrganizerLogs = true);
-    vm.inboxOrganizer.start(inboxItemId: item?.id);
+    unawaited(vm.inboxOrganizer.start(inboxItemId: item?.id));
   }
 
   void _inspectInboxItem(PromptInboxItem item) {
-    PromptInboxDetailDialog.show(
-      context,
-      controller: widget.viewModel.library,
-      item: item,
-      onOrganizeWithAgent: () => _askAgentToOrganizeInbox(item: item),
-      onManualConvert: _manualConvertInboxItem,
+    unawaited(
+      PromptInboxDetailDialog.show(
+        context,
+        controller: widget.viewModel.library,
+        item: item,
+        onOrganizeWithAgent: () => _askAgentToOrganizeInbox(item: item),
+        onManualConvert: _manualConvertInboxItem,
+      ),
     );
   }
 
   void _manualConvertInboxItem(PromptInboxItem item) {
-    PromptComboEditDialog.show(
-      context,
-      viewModel: widget.viewModel,
-      initialEntry: PromptComboEntry(
-        id: '',
-        title: '',
-        category: PromptComboCategories.other,
-        prompt: item.prompt,
-        negativePrompt: item.negativePrompt,
-        characterPrompts: item.characterPrompts,
-        previewImagePath: item.imagePath,
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
+    unawaited(
+      PromptComboEditDialog.show(
+        context,
+        viewModel: widget.viewModel,
+        initialEntry: PromptComboEntry(
+          id: '',
+          title: '',
+          category: PromptComboCategories.other,
+          prompt: item.prompt,
+          negativePrompt: item.negativePrompt,
+          characterPrompts: item.characterPrompts,
+          previewImagePath: item.imagePath,
+          createdAt: item.createdAt,
+          updatedAt: item.updatedAt,
+        ),
       ),
     );
   }
@@ -995,7 +1000,8 @@ class _PromptLibraryImportDialogState
             maxLines: 10,
             style: TextStyle(
               fontSize: 12,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               height: 1.45,
               color: colors.textPrimary,
             ),
