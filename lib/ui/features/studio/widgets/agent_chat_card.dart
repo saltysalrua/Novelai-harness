@@ -11,7 +11,6 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
-import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -142,7 +141,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   bool _listDragActive = false;
   List<AgentMessage>? _frozenMessages;
   bool _frozenStreamingActive = false;
-  AgentQuestionPrompt? _frozenQuestion;
+  ActiveQuestionView? _frozenQuestion;
   ChatModelError? _frozenModelError;
   bool _frozenThinkingExpanded = false;
   Widget? _frozenStreamingBubble;
@@ -381,7 +380,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     if (_frozenMessages != null) return;
     _frozenMessages = List<AgentMessage>.of(widget.viewModel.chat.messages);
     _frozenStreamingActive = widget.viewModel.chat.isChatStreaming;
-    _frozenQuestion = widget.viewModel.chat.activeQuestionPrompt;
+    _frozenQuestion = widget.viewModel.chat.activeQuestionView;
     _frozenModelError = widget.viewModel.chat.lastModelError;
     _frozenThinkingExpanded = widget.viewModel.chat.isThinkingExpanded;
   }

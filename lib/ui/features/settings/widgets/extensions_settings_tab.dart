@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -298,16 +296,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final allPackages = <SkillPackage>[];
     for (final path in paths) {
       try {
-        final type = await FileSystemEntity.type(path, followLinks: false);
-        if (type == FileSystemEntityType.directory) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportDirectoryAll(path),
-          );
-        } else if (type == FileSystemEntityType.file) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportFileAll(path),
-          );
-        }
+        allPackages.addAll(await widget.viewModel.readSkillImportPathAll(path));
       } catch (error) {
         _showSkillError(error);
       }

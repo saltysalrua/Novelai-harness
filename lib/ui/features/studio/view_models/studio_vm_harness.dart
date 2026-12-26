@@ -174,6 +174,8 @@ mixin _StudioHarnessMixin on _StudioCore {
       _skillPackageService.readImportDirectory(path);
   Future<List<SkillPackage>> readSkillImportDirectoryAll(String path) =>
       _skillPackageService.readImportDirectoryAll(path);
+  Future<List<SkillPackage>> readSkillImportPathAll(String path) =>
+      _skillPackageService.readImportPathAll(path);
   Future<Uint8List> readSkillResource(Skill skill, String path) =>
       _skillPackageService.readResource(skill, path);
   Future<Uint8List> exportSkillPackage(Skill skill) =>

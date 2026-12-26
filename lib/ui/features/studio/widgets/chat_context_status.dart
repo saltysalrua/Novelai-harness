@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -11,11 +10,12 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 请求上下文用量环形胶囊；桌面悬停看摘要，桌面/手机点按均可弹出完整用量面板。
 /// 接收展示快照，不持有 ViewModel 或操作会话记忆。
 class ChatContextStatus extends StatelessWidget {
-  final ContextUsage usage;
+  final ChatContextUsageSnapshot usage;
   final String modelName;
   final String? sessionUsage;
   final String Function(AppLocalizations l10n)? sessionUsageBuilder;

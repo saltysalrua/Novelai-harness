@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -23,6 +22,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_mention_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
@@ -756,7 +756,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final currentEffort = widget.viewModel.currentThinkingEffort;
     final isStreaming = widget.viewModel.chat.isChatStreaming;
     final contextStatus = ChatContextStatus(
-      usage: widget.viewModel.chat.contextUsage,
+      usage: widget.viewModel.chat.contextUsageSnapshot,
       modelName: '${activeProvider.name} · ${activeModel.name}',
       sessionUsageBuilder: _buildSessionUsageTooltip,
       compact: widget.compact,

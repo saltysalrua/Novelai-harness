@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
@@ -8,6 +6,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
@@ -106,8 +105,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final path = image.displayFilePath;
     if (path != null && path.isNotEmpty) {
       // FileImage 的 key 不持有整张 PNG；引擎按显示档位解码，原图仍供审查/修复懒加载。
-      return Image.file(
-        File(path),
+      return LocalFileImage(
+        path: path,
         fit: BoxFit.contain,
         gaplessPlayback: true,
         cacheWidth: cacheWidth,

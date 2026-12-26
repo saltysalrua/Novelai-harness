@@ -51,7 +51,7 @@ const Map<String, int> kHarnessToolsToDataBaseline = {
   'lib/core/harness/tools/local_image_path_guard.dart': 4,
   'lib/core/harness/tools/novelai_inpaint_tool.dart': 5,
   'lib/core/harness/tools/novelai_tools.dart': 4,
-  'lib/core/harness/tools/prompt_library_tools.dart': 5,
+  'lib/core/harness/tools/prompt_library_tools.dart': 4,
   'lib/core/harness/tools/reference_guide_tools.dart': 3,
   'lib/core/harness/tools/studio_params_tool.dart': 2,
   'lib/core/harness/tools/tool_image_helpers.dart': 1,
@@ -62,7 +62,6 @@ const Map<String, int> kHarnessToolsToDataBaseline = {
 const Map<String, int> kHarnessToolsToDartUiBaseline = {
   'lib/core/harness/tools/annotation_tools.dart': 1,
   'lib/core/harness/tools/novelai_inpaint_tool.dart': 1,
-  'lib/core/harness/tools/prompt_library_tools.dart': 1,
 };
 
 /// 已审计的 `lib/data/` 依赖 Flutter UI / `dart:ui` 存量基线（精确棘轮）。
@@ -72,7 +71,6 @@ const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/image_palette.dart': 1,
   'lib/data/models/inpaint_models.dart': 1,
   'lib/data/repositories/novelai_repository.dart': 1,
-  'lib/data/services/anlas_calculator.dart': 1,
   'lib/data/services/annotation_overlay_renderer.dart': 2,
   'lib/data/services/image_thumbnail_service.dart': 1,
   'lib/data/services/inpaint_service.dart': 1,
@@ -92,20 +90,14 @@ const Map<String, int> kUiToCoreHarnessBaseline = {
   'lib/ui/features/settings/widgets/skill_settings_actions.dart': 1,
   'lib/ui/features/settings/widgets/tool_card.dart': 1,
   'lib/ui/features/settings/widgets/tool_editor_dialog.dart': 1,
-  'lib/ui/features/studio/views/studio_pending_prompt_coordinator.dart': 1,
   'lib/ui/features/studio/widgets/agent_chat_blocks.dart': 2,
-  'lib/ui/features/studio/widgets/agent_chat_card.dart': 3,
-  'lib/ui/features/studio/widgets/agent_chat_input_bar.dart': 2,
+  'lib/ui/features/studio/widgets/agent_chat_card.dart': 2,
+  'lib/ui/features/studio/widgets/agent_chat_input_bar.dart': 1,
   'lib/ui/features/studio/widgets/agent_chat_messages.dart': 2,
   'lib/ui/features/studio/widgets/agent_rewind_view.dart': 1,
-  'lib/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart':
-      1,
   'lib/ui/features/studio/widgets/chat/assistant_message_item.dart': 2,
   'lib/ui/features/studio/widgets/chat/tool_call_blocks.dart': 1,
   'lib/ui/features/studio/widgets/chat/user_message_row.dart': 1,
-  'lib/ui/features/studio/widgets/chat_context_status.dart': 1,
-  'lib/ui/features/studio/widgets/chat_image_attachment.dart': 2,
-  'lib/ui/features/studio/widgets/inline_agent_question_card.dart': 1,
   'lib/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart':
       1,
   'lib/ui/features/studio/widgets/slash_command_overlay.dart': 2,
@@ -125,22 +117,4 @@ const Map<String, int> kSettingsStudioCrossFeatureBaseline = {
   'lib/ui/features/studio/widgets/cloud_sync_popover.dart': 1,
   'lib/ui/features/studio/widgets/prompt_library_sync_dialog.dart': 1,
   'lib/ui/features/studio/widgets/studio_sidebar.dart': 1,
-};
-
-/// 已审计的非控制器 `lib/ui/features/` 依赖 `dart:io` 存量基线（精确棘轮）。
-/// 新增文件选择或磁盘 I/O 请走 `LocalFilePickerService` / `LocalFileImage` 或控制器注入。
-const Map<String, int> kUiFeaturesDartIoBaseline = {
-  'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 1,
-  'lib/ui/features/studio/widgets/board_image_card.dart': 1,
-  'lib/ui/features/studio/widgets/character_mention_overlay.dart': 1,
-  'lib/ui/features/studio/widgets/chat/tool_call_blocks.dart': 1,
-  'lib/ui/features/studio/widgets/chat_image_attachment.dart': 1,
-  'lib/ui/features/studio/widgets/chat_mention_text_controller.dart': 1,
-  'lib/ui/features/studio/widgets/image_stream_view.dart': 1,
-  'lib/ui/features/studio/widgets/prompt_combo_apply_dialog.dart': 1,
-  'lib/ui/features/studio/widgets/prompt_extension_deck.dart': 1,
-  'lib/ui/features/studio/widgets/prompt_inbox_detail_dialog.dart': 1,
-  'lib/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart':
-      1,
-  'lib/ui/features/studio/widgets/prompt_series_widgets.dart': 1,
 };

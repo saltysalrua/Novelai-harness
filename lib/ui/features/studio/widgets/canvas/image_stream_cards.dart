@@ -216,8 +216,8 @@ class CanvasImageCard extends StatelessWidget {
                       children: [
                         if (useDiskFirst)
                           SizedBox.expand(
-                            child: Image.file(
-                              File(diskPath),
+                            child: LocalFileImage(
+                              path: diskPath,
                               fit: BoxFit.contain,
                               gaplessPlayback: true,
                               cacheWidth: cacheWidth,

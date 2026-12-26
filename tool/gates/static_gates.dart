@@ -304,13 +304,14 @@ List<List<String>> _findImportCycles(
 ///    - `lib/data/` 不得依赖 `lib/ui/`；
 ///    - `view_models/` 与 `controllers/` 不得依赖 `widgets/`；
 ///    - 非控制器 `lib/ui/` 不得直接依赖 `lib/data/services/` 或 `lib/data/repositories/`；
+///    - 非控制器 `lib/ui/features/` 不得依赖 `dart:io`；
+///    - `lib/ui/core/` 不得依赖 `lib/ui/features/`；
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
 ///    - `core/harness/tools/` -> `data/`；
 ///    - `core/harness/tools/` -> `dart:ui`；
 ///    - `lib/data/` -> Flutter UI / `dart:ui`；
 ///    - 非控制器 `lib/ui/` -> `core/harness/`；
-///    - `settings` <-> `studio` 跨特性依赖；
-///    - 非控制器 `lib/ui/features/` -> `dart:io`。
+///    - `settings` <-> `studio` 跨特性依赖。
 bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final elapsed = Stopwatch()..start();
   stdout.writeln('');
@@ -350,7 +351,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final dataToUiHits = <String, List<String>>{};
   final uiToHarnessHits = <String, List<String>>{};
   final crossFeatureHits = <String, List<String>>{};
-  final uiFeaturesDartIoHits = <String, List<String>>{};
 
   for (final relPath in nonGeneratedPaths) {
     final rawSource = File(relPath).readAsStringSync();
@@ -429,8 +429,14 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
           uiToHarnessHits.putIfAbsent(relPath, () => <String>[]).add(loc);
         }
         if (relPath.startsWith('lib/ui/features/') && uri == 'dart:io') {
-          uiFeaturesDartIoHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+          hardViolations.add('[ui_features->dart_io] $loc');
         }
+      }
+
+      if (relPath.startsWith('lib/ui/core/') &&
+          target != null &&
+          target.startsWith('lib/ui/features/')) {
+        hardViolations.add('[ui_core->ui_features] $loc');
       }
 
       if (target != null &&
@@ -487,11 +493,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
     'settings<->studio',
     crossFeatureHits,
     kSettingsStudioCrossFeatureBaseline,
-  );
-  checkRatchet(
-    'ui_features->dart_io',
-    uiFeaturesDartIoHits,
-    kUiFeaturesDartIoBaseline,
   );
 
   final totalViolations =
