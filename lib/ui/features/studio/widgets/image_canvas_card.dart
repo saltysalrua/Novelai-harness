@@ -491,6 +491,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
             child: AppFloatingDockBlurScope(
               suspendBlur: _blurMotionController,
               controller: _blurMotionController,
+              blurPills: false,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
