@@ -1,31 +1,24 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
-import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
-import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
-import 'package:novelai_harness/data/services/prompt_library_search.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector/prompt_library_vector_doc_models.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector/prompt_library_vector_search.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector/prompt_library_vector_sync.dart';
+import 'package:novelai_harness/data/services/prompt_library_vector/prompt_library_vector_worker_client.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_sqlite_store.dart';
-import 'package:novelai_harness/data/services/readonly_sqlite_handle.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
-import 'package:novelai_harness/data/services/vector_quantizer.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 export 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
-
-part 'prompt_library_vector_worker.dart';
 
 /// 个人词组合预设库本地增量向量存储与三段式混合检索引擎
 ///
@@ -68,27 +61,46 @@ class PromptLibraryVectorService {
   String? _loadedModelKey;
   Map<String, StoredInt8Vector>? _memoryCache;
   Timer? _idleEvictTimer;
-  Future<PromptLibraryVectorSyncResult>? _activeSync;
 
-  final Map<String, _CachedSemanticDoc> _docCache =
-      <String, _CachedSemanticDoc>{};
+  final Map<String, CachedSemanticDoc> _docCache =
+      <String, CachedSemanticDoc>{};
 
-  _PromptLibraryVectorWorker? _worker;
-  Future<_PromptLibraryVectorWorker>? _workerStarting;
+  PromptLibraryVectorWorker? _worker;
+  Future<PromptLibraryVectorWorker>? _workerStarting;
   bool _dictReplaceHookRegistered = false;
+
+  late final PromptLibraryVectorSyncCoordinator _syncCoordinator =
+      PromptLibraryVectorSyncCoordinator(
+        embeddingService: _embeddingService,
+        useWorker: () => _useWorker,
+        resolveDbPath: _resolveDbPath,
+        ensureWorker: _ensureWorker,
+        prepareWorkerEntries: _prepareWorkerEntries,
+        openDb: _openDb,
+        loadModelVectors: _loadModelVectors,
+        resolveSemanticDoc: _resolveSemanticDoc,
+        removeDocCacheEntry: _docCache.remove,
+        updateLocalCache: _updateLocalCache,
+      );
+
+  late final PromptLibraryVectorSearchEngine _searchEngine =
+      PromptLibraryVectorSearchEngine(
+        embeddingService: _embeddingService,
+        rerankService: _rerankService,
+        useWorker: () => _useWorker,
+        resolveDbPath: _resolveDbPath,
+        ensureWorker: _ensureWorker,
+        loadModelVectors: _loadModelVectors,
+        resolveSemanticDoc: _resolveSemanticDoc,
+      );
 
   static const Duration _defaultIdleEvictDelay = Duration(minutes: 3);
 
-  /// 预编译静态正则，避免在高频文档构建与分词路径重复编译
-  static final RegExp _tokenSplitRegex = RegExp(r'[,，\n|]+');
-  static final RegExp _weightWrapRegex = RegExp(r'^-?\d+(?:\.\d+)?::|::$');
-
-  /// 向量召回最低余弦相似度门槛（过滤完全不相关的弱尾部噪声）
-  static const double _minVectorSimilarity = 0.22;
-
   /// 单测可观测计数：记录主线程 computeContentHash 调用次数（仅 assert 启用时递增）
   @visibleForTesting
-  static int debugHashComputeCount = 0;
+  static int get debugHashComputeCount => vectorHashComputeCount;
+  @visibleForTesting
+  static set debugHashComputeCount(int value) => vectorHashComputeCount = value;
 
   @visibleForTesting
   bool get debugIsWorkerRunning => _worker != null && !_worker!.isDisposed;
@@ -106,7 +118,7 @@ class PromptLibraryVectorService {
     final charPrompts = <String>[
       for (final c in entry.characterPrompts) c.prompt,
     ];
-    return _buildSemanticDocumentFromFields(
+    return buildSemanticDocumentFromFields(
       title: entry.title,
       category: entry.category,
       series: entry.series,
@@ -121,27 +133,9 @@ class PromptLibraryVectorService {
     );
   }
 
-  static String _cleanTagToken(String raw) {
-    var s = raw.trim();
-    if (s.isEmpty) return '';
-    // 去掉 NovelAI 权重包装 (如 1.2::tag:: / {tag} / [tag])
-    s = s.replaceAll(_weightWrapRegex, '').trim();
-    while (s.length >= 2 &&
-        ((s.startsWith('{') && s.endsWith('}')) ||
-            (s.startsWith('[') && s.endsWith(']')))) {
-      s = s.substring(1, s.length - 1).trim();
-    }
-    return s.replaceAll('_', ' ').toLowerCase();
-  }
-
   /// 计算语义文档内容摘要（用于增量跳过未改动词条）
-  static String computeContentHash(String documentText) {
-    assert(() {
-      debugHashComputeCount++;
-      return true;
-    }());
-    return sha1.convert(utf8.encode(documentText)).toString();
-  }
+  static String computeContentHash(String documentText) =>
+      computeVectorContentHash(documentText);
 
   ({String doc, String hash}) _resolveSemanticDoc(
     PromptComboEntry entry, {
@@ -158,7 +152,7 @@ class PromptLibraryVectorService {
     }
     final doc = buildSemanticDocument(entry);
     final hash = computeContentHash(doc);
-    _docCache[entry.id] = _CachedSemanticDoc(
+    _docCache[entry.id] = CachedSemanticDoc(
       dictRevision: revision,
       title: entry.title,
       category: entry.category,
@@ -199,7 +193,7 @@ class PromptLibraryVectorService {
     }
   }
 
-  Future<_PromptLibraryVectorWorker> _ensureWorker() async {
+  Future<PromptLibraryVectorWorker> _ensureWorker() async {
     if (!_dictReplaceHookRegistered) {
       _dictReplaceHookRegistered = true;
       TagDictionaryService.instance.addBeforeDbReplaceHook(
@@ -212,8 +206,8 @@ class PromptLibraryVectorService {
     if (starting != null) return starting;
 
     final future = () async {
-      late final _PromptLibraryVectorWorker spawned;
-      spawned = await _PromptLibraryVectorWorker.spawn(
+      late final PromptLibraryVectorWorker spawned;
+      spawned = await PromptLibraryVectorWorker.spawn(
         idleEvictDelay: _idleEvictDelay,
         onUnexpectedExit: () {
           if (identical(_worker, spawned)) {
@@ -234,13 +228,7 @@ class PromptLibraryVectorService {
     }
   }
 
-  ({
-    List<_WorkerEntryInput>? entries,
-    List<_PrecomputedEntryDoc>? precomputed,
-    String? dictDbPath,
-    int dictRevision,
-  })
-  _prepareWorkerEntries(
+  PreparedWorkerEntries _prepareWorkerEntries(
     List<PromptComboEntry> entries, {
     PromptTagTranslator? translateTag,
   }) {
@@ -251,14 +239,14 @@ class PromptLibraryVectorService {
         translateTag != null ||
         (dict.isLoaded && dictDbPath == null && dict.count > 0);
     if (needsMainPrecompute) {
-      final precomputed = <_PrecomputedEntryDoc>[
+      final precomputed = <PrecomputedEntryDoc>[
         for (final entry in entries)
           () {
             final resolved = _resolveSemanticDoc(
               entry,
               translateTag: translateTag,
             );
-            return _PrecomputedEntryDoc(
+            return PrecomputedEntryDoc(
               id: entry.id,
               hash: resolved.hash,
               doc: resolved.doc,
@@ -273,7 +261,7 @@ class PromptLibraryVectorService {
       );
     }
     return (
-      entries: [for (final e in entries) _WorkerEntryInput.fromEntry(e)],
+      entries: [for (final e in entries) WorkerEntryInput.fromEntry(e)],
       precomputed: null,
       dictDbPath: dictDbPath,
       dictRevision: dictRevision,
@@ -316,6 +304,15 @@ class PromptLibraryVectorService {
       _memoryCache = null;
       _loadedModelKey = null;
     });
+  }
+
+  void _updateLocalCache(
+    String modelKey,
+    Map<String, StoredInt8Vector> stored,
+  ) {
+    _loadedModelKey = modelKey;
+    _memoryCache = stored;
+    _touchIdleTimer();
   }
 
   Future<Map<String, StoredInt8Vector>> _loadModelVectors(
@@ -381,210 +378,15 @@ class PromptLibraryVectorService {
     bool forceRebuild = false,
     PromptTagTranslator? translateTag,
     void Function(int completed, int total)? onProgress,
-  }) {
-    final existing = _activeSync;
-    if (existing != null && !forceRebuild) return existing;
-    final task = _runSync(
-      entries,
-      config,
-      forceRebuild: forceRebuild,
-      translateTag: translateTag,
-      onProgress: onProgress,
-    );
-    _activeSync = task;
-    task.whenComplete(() {
-      if (identical(_activeSync, task)) _activeSync = null;
-    });
-    return task;
-  }
-
-  Future<PromptLibraryVectorSyncResult> _runSync(
-    List<PromptComboEntry> entries,
-    SemanticSearchConfig config, {
-    required bool forceRebuild,
-    PromptTagTranslator? translateTag,
-    void Function(int completed, int total)? onProgress,
-  }) async {
-    if (!config.isEmbeddingReady) {
-      throw const SemanticSearchException('Embedding 服务未启用或配置不完整');
-    }
-    final modelKey = config.embeddingModelKey;
-
-    if (_useWorker) {
-      final dbPath = await _resolveDbPath();
-      final worker = await _ensureWorker();
-      final prepared = _prepareWorkerEntries(
-        entries,
-        translateTag: translateTag,
-      );
-      final diff = await worker.prepareSync(
-        dbPath: dbPath,
-        modelKey: modelKey,
-        forceRebuild: forceRebuild,
-        entries: prepared.entries,
-        precomputed: prepared.precomputed,
-        dictDbPath: prepared.dictDbPath,
-        dictRevision: prepared.dictRevision,
-      );
-
-      if (!forceRebuild &&
-          diff.staleIds.isEmpty &&
-          diff.pendingEntries.isEmpty) {
-        return PromptLibraryVectorSyncResult(
-          totalEntries: entries.length,
-          indexedEntries: entries.length,
-          updatedCount: 0,
-          removedCount: 0,
-        );
-      }
-
-      final newVectors = diff.pendingEntries.isEmpty
-          ? const <Float32List>[]
-          : await _embeddingService.embedTexts(
-              [for (final item in diff.pendingEntries) item.doc],
-              config: config,
-              inputType: EmbeddingInputType.document,
-              onProgress: onProgress,
-            );
-
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
-      final indexedCount = await worker.commitSync(
-        dbPath: dbPath,
-        modelKey: modelKey,
-        forceRebuild: forceRebuild,
-        staleIds: diff.staleIds,
-        pendingIds: [for (final item in diff.pendingEntries) item.id],
-        pendingHashes: [for (final item in diff.pendingEntries) item.hash],
-        embeddings: newVectors,
-        nowMs: nowMs,
-      );
-
-      return PromptLibraryVectorSyncResult(
-        totalEntries: entries.length,
-        indexedEntries: indexedCount,
-        updatedCount: diff.pendingEntries.length,
-        removedCount: diff.staleIds.length,
-      );
-    }
-
-    final db = await _openDb();
-    final stored = forceRebuild
-        ? <String, StoredInt8Vector>{}
-        : Map<String, StoredInt8Vector>.of(await _loadModelVectors(modelKey));
-
-    final currentIds = <String>{for (final e in entries) e.id};
-    final staleIds = forceRebuild
-        ? const <String>[]
-        : stored.keys.where((id) => !currentIds.contains(id)).toList();
-
-    final pendingEntries = <({String id, String hash, String doc})>[];
-    for (final entry in entries) {
-      final resolved = _resolveSemanticDoc(entry, translateTag: translateTag);
-      final old = stored[entry.id];
-      if (forceRebuild || old == null || old.contentHash != resolved.hash) {
-        pendingEntries.add((
-          id: entry.id,
-          hash: resolved.hash,
-          doc: resolved.doc,
-        ));
-      }
-    }
-
-    if (!forceRebuild && staleIds.isEmpty && pendingEntries.isEmpty) {
-      return PromptLibraryVectorSyncResult(
-        totalEntries: entries.length,
-        indexedEntries: entries.length,
-        updatedCount: 0,
-        removedCount: 0,
-      );
-    }
-
-    final newVectors = pendingEntries.isEmpty
-        ? const <Float32List>[]
-        : await _embeddingService.embedTexts(
-            [for (final item in pendingEntries) item.doc],
-            config: config,
-            inputType: EmbeddingInputType.document,
-            onProgress: onProgress,
-          );
-
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
-    db.execute('BEGIN IMMEDIATE');
-    try {
-      if (forceRebuild) {
-        db.execute('DELETE FROM entry_vectors WHERE model_key = ?', [modelKey]);
-      } else if (staleIds.isNotEmpty) {
-        final delStmt = db.prepare(
-          'DELETE FROM entry_vectors WHERE entry_id = ? AND model_key = ?',
-        );
-        try {
-          for (final id in staleIds) {
-            delStmt.execute([id, modelKey]);
-            stored.remove(id);
-            _docCache.remove(id);
-          }
-        } finally {
-          delStmt.dispose();
-        }
-      }
-
-      if (pendingEntries.isNotEmpty) {
-        final upsertStmt = db.prepare(
-          'INSERT OR REPLACE INTO entry_vectors '
-          '(entry_id, model_key, content_hash, dim, scale, vec_int8, updated_at) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?)',
-        );
-        try {
-          for (var i = 0; i < pendingEntries.length; i++) {
-            final item = pendingEntries[i];
-            final q = VectorQuantizer.quantizeInt8(newVectors[i]);
-            final bytes = Uint8List.view(
-              q.data.buffer,
-              q.data.offsetInBytes,
-              q.data.lengthInBytes,
-            );
-            upsertStmt.execute([
-              item.id,
-              modelKey,
-              item.hash,
-              q.dimensions,
-              q.scale,
-              bytes,
-              nowMs,
-            ]);
-            stored[item.id] = StoredInt8Vector(
-              contentHash: item.hash,
-              dim: q.dimensions,
-              scale: q.scale,
-              data: q.data,
-            );
-          }
-        } finally {
-          upsertStmt.dispose();
-        }
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
-
-    _loadedModelKey = modelKey;
-    _memoryCache = stored;
-    _touchIdleTimer();
-
-    return PromptLibraryVectorSyncResult(
-      totalEntries: entries.length,
-      indexedEntries: stored.length,
-      updatedCount: pendingEntries.length,
-      removedCount: staleIds.length,
-    );
-  }
+  }) => _syncCoordinator.syncEntries(
+    entries,
+    config,
+    forceRebuild: forceRebuild,
+    translateTag: translateTag,
+    onProgress: onProgress,
+  );
 
   /// 三段式混合检索：本地词法 + 本地 Int8 向量 → RRF 融合 → 可选在线 Rerank 精排
-  ///
-  /// - [allowRerank] 控制是否允许调用在线 Rerank（UI 实时搜索与 Agent 工具可独立控流）
-  /// - 任一在线环节出错均自动降级，保证检索永不白屏或中断。
   Future<PromptLibraryHybridSearchResult> searchHybrid(
     List<PromptComboEntry> entries, {
     required String query,
@@ -594,226 +396,16 @@ class PromptLibraryVectorService {
     bool allowRerank = true,
     int maxVectorCandidates = 30,
     PromptTagTranslator? translateTag,
-  }) async {
-    final q = query.trim();
-    // 1. 通道一：现有本地词法/同义词检索（零网络耗时）
-    final lexicalHits = PromptLibrarySearchService.searchEntries(
-      entries,
-      query: q,
-      category: category,
-      series: series,
-      translateTag: translateTag,
-    );
-
-    if (q.isEmpty) {
-      return PromptLibraryHybridSearchResult(
-        hits: lexicalHits,
-        usedVector: false,
-        usedRerank: false,
-      );
-    }
-
-    // 预过滤分类/系列候选池
-    final catNorm = category.trim();
-    final seriesNorm = series.trim().toLowerCase();
-    final filteredPool = <PromptComboEntry>[
-      for (final e in entries)
-        if ((catNorm.isEmpty || e.category.trim() == catNorm) &&
-            (seriesNorm.isEmpty || e.series.trim().toLowerCase() == seriesNorm))
-          e,
-    ];
-    if (filteredPool.isEmpty) {
-      return const PromptLibraryHybridSearchResult(
-        hits: [],
-        usedVector: false,
-        usedRerank: false,
-      );
-    }
-
-    // 2. 通道二：本地 Int8 向量余弦召回
-    var usedVector = false;
-    final vectorHits = <PromptLibrarySearchHit>[];
-    if (config.isEmbeddingReady) {
-      try {
-        if (_useWorker) {
-          final dbPath = await _resolveDbPath();
-          final worker = await _ensureWorker();
-          final hasVectors = await worker.hasModelVectors(
-            dbPath: dbPath,
-            modelKey: config.embeddingModelKey,
-          );
-          if (hasVectors) {
-            final queryVec = await _embeddingService.embedQuery(
-              q,
-              config: config,
-            );
-            final scored = await worker.scoreVector(
-              dbPath: dbPath,
-              modelKey: config.embeddingModelKey,
-              queryVec: queryVec,
-              candidateIds: [for (final e in filteredPool) e.id],
-              maxVectorCandidates: maxVectorCandidates,
-              minSimilarity: _minVectorSimilarity,
-            );
-            final entryById = {for (final e in filteredPool) e.id: e};
-            for (final item in scored) {
-              final entry = entryById[item.id];
-              if (entry == null) continue;
-              final pct = (item.sim.clamp(0.0, 1.0) * 100).round();
-              vectorHits.add(
-                PromptLibrarySearchHit(
-                  entry: entry,
-                  score: item.sim,
-                  matchedTerms: ['语义 $pct%'],
-                ),
-              );
-            }
-            usedVector = true;
-          }
-        } else {
-          final stored = await _loadModelVectors(config.embeddingModelKey);
-          if (stored.isNotEmpty) {
-            final queryVec = await _embeddingService.embedQuery(
-              q,
-              config: config,
-            );
-            final scored = <({PromptComboEntry entry, double sim})>[];
-            for (final entry in filteredPool) {
-              final vec = stored[entry.id];
-              if (vec == null || vec.dim != queryVec.length) continue;
-              final sim = VectorQuantizer.dotFloat32Int8(
-                queryVec,
-                vec.data,
-                vec.scale,
-              );
-              if (sim >= _minVectorSimilarity) {
-                scored.add((entry: entry, sim: sim));
-              }
-            }
-            scored.sort((a, b) => b.sim.compareTo(a.sim));
-            for (final item in scored.take(maxVectorCandidates)) {
-              final pct = (item.sim.clamp(0.0, 1.0) * 100).round();
-              vectorHits.add(
-                PromptLibrarySearchHit(
-                  entry: item.entry,
-                  score: item.sim,
-                  matchedTerms: ['语义 $pct%'],
-                ),
-              );
-            }
-            usedVector = true;
-          }
-        }
-      } catch (e, st) {
-        // 向量召回失败时静默降级至本地词法
-        DiagnosticLogger.logError(
-          scope: 'PromptLibraryVectorService',
-          operation: 'hybridSearchVectorRecall',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-
-    // 3. RRF 倒数排名融合
-    List<PromptLibrarySearchHit> merged;
-    if (vectorHits.isEmpty) {
-      merged = lexicalHits;
-    } else if (lexicalHits.isEmpty) {
-      merged = vectorHits;
-    } else {
-      final lexicalById = {for (final h in lexicalHits) h.entry.id: h};
-      final vectorById = {for (final h in vectorHits) h.entry.id: h};
-      final fused = VectorQuantizer.rrfFuse<PromptLibrarySearchHit>(
-        [lexicalHits, vectorHits],
-        (h) => h.entry.id,
-        k: 60,
-        weights: const [1.0, 1.15],
-      );
-      merged = [
-        for (final item in fused)
-          PromptLibrarySearchHit(
-            entry: item.item.entry,
-            score: item.score * 1000.0,
-            matchedTerms: _mergeMatchedTerms(
-              lexicalById[item.item.entry.id]?.matchedTerms,
-              vectorById[item.item.entry.id]?.matchedTerms,
-            ),
-          ),
-      ];
-    }
-
-    // 4. 通道三：可选在线 Cross-Encoder Rerank 精排
-    var usedRerank = false;
-    if (allowRerank && config.isRerankReady && merged.length >= 2) {
-      final rerankCap = config.rerankTopK.clamp(5, 100);
-      final head = merged.take(rerankCap).toList(growable: false);
-      final tail = merged.length > rerankCap
-          ? merged.sublist(rerankCap)
-          : const <PromptLibrarySearchHit>[];
-      try {
-        final docs = [
-          for (final h in head)
-            _resolveSemanticDoc(h.entry, translateTag: translateTag).doc,
-        ];
-        final ranked = await _rerankService.rerank(
-          query: q,
-          documents: docs,
-          config: config,
-          topN: head.length,
-        );
-        if (ranked.isNotEmpty) {
-          final rerankedHead = <PromptLibrarySearchHit>[];
-          final seen = <int>{};
-          for (final item in ranked) {
-            if (!seen.add(item.index)) continue;
-            final orig = head[item.index];
-            final pct = (item.relevanceScore.clamp(0.0, 1.0) * 100).round();
-            rerankedHead.add(
-              PromptLibrarySearchHit(
-                entry: orig.entry,
-                score: item.relevanceScore * 1000.0,
-                matchedTerms: _mergeMatchedTerms(orig.matchedTerms, [
-                  '重排 $pct%',
-                ]),
-              ),
-            );
-          }
-          // 保留未被 Rerank 返回的尾部项，防止结果意外丢失
-          for (var i = 0; i < head.length; i++) {
-            if (seen.add(i)) rerankedHead.add(head[i]);
-          }
-          merged = [...rerankedHead, ...tail];
-          usedRerank = true;
-        }
-      } catch (e, st) {
-        // Rerank 超时/限流时静默回退 RRF 融合结果
-        DiagnosticLogger.logError(
-          scope: 'PromptLibraryVectorService',
-          operation: 'hybridSearchRerank',
-          error: e,
-          stackTrace: st,
-        );
-      }
-    }
-
-    return PromptLibraryHybridSearchResult(
-      hits: merged,
-      usedVector: usedVector,
-      usedRerank: usedRerank,
-    );
-  }
-
-  static List<String> _mergeMatchedTerms(List<String>? a, List<String>? b) {
-    final out = <String>[];
-    final seen = <String>{};
-    for (final list in [?a, ?b]) {
-      for (final term in list) {
-        if (seen.add(term)) out.add(term);
-      }
-    }
-    return out;
-  }
+  }) => _searchEngine.searchHybrid(
+    entries,
+    query: query,
+    config: config,
+    category: category,
+    series: series,
+    allowRerank: allowRerank,
+    maxVectorCandidates: maxVectorCandidates,
+    translateTag: translateTag,
+  );
 
   /// 单测可观测计数：记录单模型/全量向量导出次数（仅在启用 assert 的调试/测试环境下递增）
   @visibleForTesting

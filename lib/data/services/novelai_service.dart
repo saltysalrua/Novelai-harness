@@ -1,44 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
-import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/img2img_image_service.dart';
+import 'package:novelai_harness/data/services/novelai/async_lock.dart';
+import 'package:novelai_harness/data/services/novelai/novelai_msgpack_stream.dart';
+import 'package:novelai_harness/data/services/novelai/novelai_zip_extractor.dart';
 import 'package:novelai_harness/data/services/precise_reference_image_service.dart';
 import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 
-/// 异步并发互斥锁 (保证严格单并发，防止触发官方 429)
-class AsyncLock {
-  Completer<void>? _completer;
-
-  Future<void> acquire() async {
-    while (_completer != null) {
-      await _completer!.future;
-    }
-    _completer = Completer<void>();
-  }
-
-  void release() {
-    final c = _completer;
-    _completer = null;
-    c?.complete();
-  }
-
-  Future<T> runExclusive<T>(Future<T> Function() callback) async {
-    await acquire();
-    try {
-      return await callback();
-    } finally {
-      release();
-    }
-  }
-}
+export 'package:novelai_harness/data/services/novelai/async_lock.dart'
+    show AsyncLock;
+export 'package:novelai_harness/data/services/novelai/novelai_zip_extractor.dart'
+    show extractImagesFromNovelAiZipBytes;
 
 /// NovelAI 官方 API 服务
 class NovelAiService {
@@ -59,10 +36,6 @@ class NovelAiService {
   static const Duration defaultStreamIdleTimeout = Duration(seconds: 90);
   static const Duration defaultMetaTimeout = Duration(seconds: 25);
 
-  static const String _correlationChars =
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  static final Random _random = Random.secure();
-
   final AsyncLock _lock = AsyncLock();
   final http.Client _httpClient;
   final bool _ownsClient;
@@ -70,6 +43,7 @@ class NovelAiService {
   final Duration streamIdleTimeout;
   final Duration metaTimeout;
   final Duration retryDelay;
+  late final NovelAiMsgpackStreamExecutor _streamExecutor;
 
   NovelAiService({
     http.Client? httpClient,
@@ -78,7 +52,16 @@ class NovelAiService {
     this.metaTimeout = defaultMetaTimeout,
     this.retryDelay = const Duration(milliseconds: 2500),
   }) : _httpClient = httpClient ?? http.Client(),
-       _ownsClient = httpClient == null;
+       _ownsClient = httpClient == null {
+    _streamExecutor = NovelAiMsgpackStreamExecutor(
+      httpClient: _httpClient,
+      streamEndpoint: _generateStreamEndpoint,
+      requestTimeout: requestTimeout,
+      streamIdleTimeout: streamIdleTimeout,
+      metaTimeout: metaTimeout,
+      retryDelay: retryDelay,
+    );
+  }
 
   /// 关闭内部自建的 HTTP 客户端；若由外部注入客户端则交由调用方管理。
   void close() {
@@ -129,7 +112,7 @@ class NovelAiService {
         preparedImg2ImgImage: preparedImg2Img,
       );
       final body = await jsonEncodeIsolated(payload);
-      yield* _executeMsgpackStream(
+      yield* _streamExecutor.execute(
         apiKey: apiKey,
         body: body,
         totalSteps: params.effectiveSteps,
@@ -181,11 +164,10 @@ class NovelAiService {
       }
 
       if (response.statusCode != 200) {
-        throw _parseHttpError(response, '生图请求失败');
+        throw parseNovelAiHttpError(response, '生图请求失败');
       }
 
-      final zipBytes = response.bodyBytes;
-      return _extractImagesFromZip(zipBytes);
+      return extractImagesFromNovelAiZipIsolated(response.bodyBytes);
     });
   }
 
@@ -258,7 +240,7 @@ class NovelAiService {
     }
 
     if (response.statusCode != 200) {
-      throw _parseHttpError(response, 'Vibe 编码请求失败');
+      throw parseNovelAiHttpError(response, 'Vibe 编码请求失败');
     }
 
     if (response.bodyBytes.isEmpty) {
@@ -267,9 +249,6 @@ class NovelAiService {
     return base64EncodeIsolated(response.bodyBytes);
   }
 
-  /// 在并发互斥锁保护下为本次生成准备 Vibe Transfer 数据：
-  /// - V4 / V4.5：优先复用已缓存编码；缺失或信息提取度变化时自动调 `/ai/encode-vibe`；
-  /// - V3 / Furry V3：后台 Isolate 缩放为 448×448 黑底居中 PNG Base64。
   Future<List<String>?> _prepareVibeImagesLocked({
     required String apiKey,
     required NaiGenerationParams params,
@@ -356,7 +335,7 @@ class NovelAiService {
         streaming: true,
         preparedReferenceImages: preparedRefs,
       );
-      yield* _executeMsgpackStream(
+      yield* _streamExecutor.execute(
         apiKey: apiKey,
         body: body,
         totalSteps: params.effectiveSteps,
@@ -366,160 +345,6 @@ class NovelAiService {
       );
     } finally {
       _lock.release();
-    }
-  }
-
-  Stream<NaiStreamProgress> _executeMsgpackStream({
-    required String apiKey,
-    required String body,
-    required int totalSteps,
-    required String httpErrorPrefix,
-    required String streamErrorFallback,
-    required String emptyStreamMessage,
-  }) async* {
-    final requestHeaders = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/x-msgpack',
-      'Authorization': 'Bearer ${apiKey.trim()}',
-      'x-correlation-id': _generateCorrelationId(),
-      'x-initiated-at': DateTime.now().toUtc().toIso8601String(),
-    };
-
-    final uri = Uri.parse(_generateStreamEndpoint);
-
-    http.Request createRequest() {
-      final req = http.Request('POST', uri);
-      req.headers.addAll(requestHeaders);
-      req.body = body;
-      return req;
-    }
-
-    http.StreamedResponse streamedResponse = await _httpClient
-        .send(createRequest())
-        .timeout(requestTimeout);
-
-    // 429 智能重试：先消费/取消废弃响应流，防止泄漏底层 socket 连接
-    if (streamedResponse.statusCode == 429) {
-      await _discardResponseStream(streamedResponse);
-      await Future<void>.delayed(retryDelay);
-      streamedResponse = await _httpClient
-          .send(createRequest())
-          .timeout(requestTimeout);
-    }
-
-    if (streamedResponse.statusCode != 200) {
-      final errorBytes = await streamedResponse.stream.toBytes().timeout(
-        metaTimeout,
-      );
-      final errorBody = utf8.decode(errorBytes, allowMalformed: true);
-      throw _parseHttpError(
-        http.Response(errorBody, streamedResponse.statusCode),
-        httpErrorPrefix,
-      );
-    }
-
-    final buffer = _ByteFrameBuffer();
-    var messageCount = 0;
-    var hasYieldedFinal = false;
-    Uint8List? lastReceivedImage;
-
-    await for (final chunk in streamedResponse.stream.timeout(
-      streamIdleTimeout,
-    )) {
-      buffer.append(chunk);
-
-      while (buffer.available >= 4) {
-        final messageLength = buffer.peekUint32BE();
-        if (buffer.available < 4 + messageLength) {
-          // 当前包不完整，等待后续数据到达
-          break;
-        }
-
-        final messageBytes = buffer.takeFrame(messageLength);
-        messageCount += 1;
-
-        try {
-          final decoded = msgpack.deserialize(messageBytes);
-          if (decoded is! Map) continue;
-
-          final msgMap = decoded.map(
-            (key, value) => MapEntry(key.toString(), value),
-          );
-
-          final eventType = msgMap['event_type']?.toString();
-          if (eventType == 'error' || msgMap.containsKey('error')) {
-            final err =
-                msgMap['message'] ?? msgMap['error'] ?? streamErrorFallback;
-            yield NaiStreamProgress.error(err.toString());
-            return;
-          }
-
-          final imageBytes = _decodeStreamImage(
-            msgMap['image'] ?? msgMap['data'],
-          );
-          if (imageBytes == null || imageBytes.isEmpty) continue;
-
-          lastReceivedImage = imageBytes;
-
-          if (eventType == 'final') {
-            hasYieldedFinal = true;
-            yield NaiStreamProgress.finalResult(
-              finalImage: imageBytes,
-              totalSteps: totalSteps,
-            );
-          } else if (eventType == null ||
-              eventType.isEmpty ||
-              eventType == 'intermediate') {
-            final stepIx = _asInt(msgMap['step_ix']);
-            final currentStep = stepIx != null ? stepIx + 1 : messageCount;
-            yield NaiStreamProgress.intermediate(
-              previewImage: imageBytes,
-              currentStep: currentStep,
-              totalSteps: totalSteps,
-            );
-          }
-        } catch (error, stackTrace) {
-          // 容错忽略单帧解码失败
-          DiagnosticLogger.logError(
-            scope: 'NovelAiService',
-            operation: 'decodeStreamFrame',
-            error: error,
-            stackTrace: stackTrace,
-          );
-        }
-      }
-    }
-
-    // 检查是否有未处理的 final 事件或降级数据
-    if (!hasYieldedFinal) {
-      if (buffer.available > 0) {
-        final leftoverBytes = buffer.takeRemaining();
-        if (_isZip(leftoverBytes)) {
-          final images = await _extractImagesFromZip(leftoverBytes);
-          if (images.isNotEmpty) {
-            hasYieldedFinal = true;
-            yield NaiStreamProgress.finalResult(
-              finalImage: images.first,
-              totalSteps: totalSteps,
-            );
-            return;
-          }
-        }
-      }
-
-      // 如果流已完成但未显式收到 final 标记，将最后接收到的去噪帧作为最终成图
-      if (lastReceivedImage != null && lastReceivedImage.isNotEmpty) {
-        hasYieldedFinal = true;
-        yield NaiStreamProgress.finalResult(
-          finalImage: lastReceivedImage,
-          totalSteps: totalSteps,
-        );
-      }
-    }
-
-    // 流已结束但既无 final 成图也无任何中间帧：显式报错，避免静默失败
-    if (!hasYieldedFinal) {
-      yield NaiStreamProgress.error(emptyStreamMessage);
     }
   }
 
@@ -545,16 +370,6 @@ class NovelAiService {
       references: activeRefs,
       model: params.model,
     );
-  }
-
-  Future<void> _discardResponseStream(http.StreamedResponse response) async {
-    final sub = response.stream.listen((_) {}, onError: (_) {});
-    try {
-      await sub.asFuture<void>().timeout(const Duration(seconds: 2));
-    } catch (_) {
-    } finally {
-      await sub.cancel();
-    }
   }
 
   /// 执行局部重绘 (标准 ZIP 归档模式)
@@ -600,19 +415,14 @@ class NovelAiService {
       }
 
       if (response.statusCode != 200) {
-        throw _parseHttpError(response, '局部重绘请求失败');
+        throw parseNovelAiHttpError(response, '局部重绘请求失败');
       }
 
-      final zipBytes = response.bodyBytes;
-      return _extractImagesFromZip(zipBytes);
+      return extractImagesFromNovelAiZipIsolated(response.bodyBytes);
     });
   }
 
   /// 图像超分放大 (V5 换代后的官方新超分模型，固定倍率输出)
-  ///
-  /// 新协议为 multipart 表单：图片 PNG 文件 + request JSON 文件
-  /// (固定模型与 declared_blur_sigma，不再接受 scale 参数)；
-  /// 响应为 ZIP 归档，兼容非打包的裸图片字节。
   Future<Uint8List> upscaleImage({
     required String apiKey,
     required Uint8List imageBytes,
@@ -636,7 +446,7 @@ class NovelAiService {
       }
 
       if (response.statusCode != 200) {
-        throw _parseHttpError(response, '图片放大失败');
+        throw parseNovelAiHttpError(response, '图片放大失败');
       }
 
       final raw = response.bodyBytes;
@@ -645,9 +455,9 @@ class NovelAiService {
       }
 
       // 优先按 ZIP 归档解包；非打包响应则直接作为裸图片字节返回
-      if (_isZip(raw)) {
+      if (isNovelAiZipBytes(raw)) {
         try {
-          final extracted = await _extractImagesFromZip(raw);
+          final extracted = await extractImagesFromNovelAiZipIsolated(raw);
           if (extracted.isNotEmpty) return extracted.first;
         } catch (_) {
           // 非标准 ZIP，走裸字节回退
@@ -739,14 +549,12 @@ class NovelAiService {
         .timeout(metaTimeout);
 
     if (response.statusCode != 200) {
-      throw _parseHttpError(response, '查询账号信息失败');
+      throw parseNovelAiHttpError(response, '查询账号信息失败');
     }
 
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     return NaiAccountInfo.fromJson(data);
   }
-
-  // --- 内部辅助方法 ---
 
   Future<http.Response> _postWithAuth(
     String endpoint,
@@ -764,181 +572,4 @@ class NovelAiService {
         )
         .timeout(requestTimeout);
   }
-
-  Future<List<Uint8List>> _extractImagesFromZip(Uint8List zipBytes) async {
-    try {
-      return await runIsolated(
-        _extractImagesFromZipIsolate,
-        IsolateBytes(zipBytes),
-      );
-    } catch (e) {
-      throw Exception('解析图片数据流失败: $e');
-    }
-  }
-
-  Exception _parseHttpError(http.Response response, String defaultPrefix) {
-    final status = response.statusCode;
-    final body = response.body;
-
-    if (status == 401) {
-      return Exception('$defaultPrefix: API Key 无效或已过期 (HTTP 401)');
-    }
-    if (status == 402) {
-      return Exception('$defaultPrefix: Anlas 点数不足或需要激活订阅 (HTTP 402)');
-    }
-    if (status == 429) {
-      return Exception('$defaultPrefix: 官方并发超限，请稍后重试 (HTTP 429)');
-    }
-    if (status == 400) {
-      return Exception('$defaultPrefix: 参数校验失败 (HTTP 400): $body');
-    }
-    return Exception('$defaultPrefix (HTTP $status): $body');
-  }
-
-  static String _generateCorrelationId() {
-    return List.generate(
-      6,
-      (_) => _correlationChars[_random.nextInt(_correlationChars.length)],
-      growable: false,
-    ).join();
-  }
-
-  static bool _isZip(List<int> bytes) {
-    return bytes.length > 4 && bytes[0] == 0x50 && bytes[1] == 0x4B;
-  }
-
-  static int? _asInt(dynamic val) {
-    if (val is int) return val;
-    if (val is num) return val.toInt();
-    if (val is String) return int.tryParse(val);
-    return null;
-  }
-
-  static Uint8List? _decodeStreamImage(dynamic value) {
-    if (value is Uint8List) return value;
-    if (value is List<int>) return Uint8List.fromList(value);
-    if (value is String && value.isNotEmpty) {
-      try {
-        var str = value.trim();
-        if (str.startsWith('data:image')) {
-          final commaIdx = str.indexOf(',');
-          if (commaIdx >= 0) {
-            str = str.substring(commaIdx + 1);
-          }
-        }
-        return Uint8List.fromList(base64Decode(str));
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'NovelAiService',
-          operation: 'decodeStreamImageBase64',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-    return null;
-  }
-}
-
-class _ByteFrameBuffer {
-  Uint8List _buffer = Uint8List(4096);
-  int _readOffset = 0;
-  int _writeOffset = 0;
-
-  int get available => _writeOffset - _readOffset;
-
-  void append(List<int> chunk) {
-    if (chunk.isEmpty) return;
-    final rem = available;
-    final needed = rem + chunk.length;
-    if (_writeOffset + chunk.length > _buffer.length) {
-      if (needed <= _buffer.length) {
-        if (rem > 0) {
-          _buffer.setRange(0, rem, _buffer, _readOffset);
-        }
-        _readOffset = 0;
-        _writeOffset = rem;
-      } else {
-        var newCap = _buffer.length * 2;
-        while (newCap < needed) {
-          newCap *= 2;
-        }
-        final next = Uint8List(newCap);
-        if (rem > 0) {
-          next.setRange(0, rem, _buffer, _readOffset);
-        }
-        _buffer = next;
-        _readOffset = 0;
-        _writeOffset = rem;
-      }
-    }
-    _buffer.setRange(_writeOffset, _writeOffset + chunk.length, chunk);
-    _writeOffset += chunk.length;
-  }
-
-  int peekUint32BE() {
-    return (_buffer[_readOffset] << 24) |
-        (_buffer[_readOffset + 1] << 16) |
-        (_buffer[_readOffset + 2] << 8) |
-        _buffer[_readOffset + 3];
-  }
-
-  Uint8List takeFrame(int messageLength) {
-    final start = _readOffset + 4;
-    final end = start + messageLength;
-    final frame = _buffer.sublist(start, end);
-    _readOffset = end;
-    if (_readOffset == _writeOffset) {
-      _readOffset = 0;
-      _writeOffset = 0;
-    }
-    return frame;
-  }
-
-  Uint8List takeRemaining() {
-    if (available <= 0) return Uint8List(0);
-    final out = _buffer.sublist(_readOffset, _writeOffset);
-    _readOffset = 0;
-    _writeOffset = 0;
-    return out;
-  }
-}
-
-const int _maxNovelAiZipEntries = 32;
-const int _maxNovelAiZipEntryBytes = 64 * 1024 * 1024;
-const int _maxNovelAiZipTotalBytes = 128 * 1024 * 1024;
-
-List<Uint8List> extractImagesFromNovelAiZipBytes(
-  Uint8List zipBytes, {
-  int maxEntries = _maxNovelAiZipEntries,
-  int maxEntryBytes = _maxNovelAiZipEntryBytes,
-  int maxTotalBytes = _maxNovelAiZipTotalBytes,
-}) {
-  final entries = BoundedDecompression.extractZipEntries(
-    zipBytes,
-    maxEntries: maxEntries,
-    maxEntryBytes: maxEntryBytes,
-    maxTotalBytes: maxTotalBytes,
-  );
-  final images = <Uint8List>[];
-
-  for (final entry in entries) {
-    if (entry.name.toLowerCase().endsWith('.png')) {
-      images.add(entry.bytes);
-    }
-  }
-
-  if (images.isEmpty && entries.isNotEmpty) {
-    images.add(entries.first.bytes);
-  }
-
-  if (images.isEmpty) {
-    throw Exception('压缩包内未找到有效图像文件。');
-  }
-
-  return images;
-}
-
-List<Uint8List> _extractImagesFromZipIsolate(IsolateBytes packed) {
-  return extractImagesFromNovelAiZipBytes(packed.materialize());
 }
