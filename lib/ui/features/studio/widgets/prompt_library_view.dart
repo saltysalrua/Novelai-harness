@@ -72,13 +72,12 @@ class PromptLibraryView extends StatefulWidget {
 
 class _PromptLibraryViewState extends State<PromptLibraryView> {
   static final Listenable _emptyListenable = Listenable.merge(const []);
-  static const String _inboxCategorySentinel = '__inbox__';
 
   final TextEditingController _searchController = TextEditingController();
   late final SmoothWheelScrollController _gridScrollController;
   final ValueNotifier<int> _scrollBucket = ValueNotifier<int>(0);
 
-  String _selectedCategory = '全部';
+  String _selectedCategory = PromptComboCategories.allSentinel;
   String _searchQuery = '';
   bool _showOrganizerLogs = false;
   bool _groupBySeries = true;
@@ -86,7 +85,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   String? _lastSeriesBannerName;
   int _lastSeriesBannerCount = 0;
 
-  bool get _isInboxSelected => _selectedCategory == _inboxCategorySentinel;
+  bool get _isInboxSelected =>
+      _selectedCategory == PromptComboCategories.inboxSentinel;
 
   // 派生状态缓存：避免每次 build 对全量词库重复统计与过滤
   List<PromptComboEntry>? _cachedSourceEntries;
@@ -172,7 +172,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final cfg = widget.viewModel.config.semanticSearch;
     if (!cfg.isEmbeddingReady && !cfg.isRerankReady) return;
     final epoch = ++_semanticSearchEpoch;
-    final category = _selectedCategory == '全部' ? '' : _selectedCategory;
+    final category = _selectedCategory == PromptComboCategories.allSentinel
+        ? ''
+        : _selectedCategory;
     final series = _activeSeriesFilter?.trim() ?? '';
     _semanticDebounceTimer = Timer(const Duration(milliseconds: 450), () async {
       if (!mounted || epoch != _semanticSearchEpoch) return;
@@ -219,8 +221,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   void _ensureDerivedData(List<PromptComboEntry> entries) {
     final entriesChanged = !identical(_cachedSourceEntries, entries);
     if (entriesChanged) {
-      final counts = <String, int>{'全部': entries.length};
-      final catSet = <String>{'全部', ...PromptComboCategories.defaults};
+      final counts = <String, int>{
+        PromptComboCategories.allSentinel: entries.length,
+      };
+      final catSet = <String>{
+        PromptComboCategories.allSentinel,
+        ...PromptComboCategories.defaults,
+      };
       for (final entry in entries) {
         final cat = entry.category.trim();
         if (cat.isNotEmpty) {
@@ -244,7 +251,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         _cachedSeriesFilter != _activeSeriesFilter ||
         _cachedSortMode != sortMode) {
       final q = _searchQuery.trim();
-      final filterByCategory = _selectedCategory != '全部';
+      final filterByCategory =
+          _selectedCategory != PromptComboCategories.allSentinel;
       final filterByQuery = q.isNotEmpty;
       final filterBySeries =
           _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
@@ -523,7 +531,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     if (clean.isEmpty) return;
     setState(() {
       _activeSeriesFilter = clean;
-      if (_isInboxSelected) _selectedCategory = '全部';
+      if (_isInboxSelected) {
+        _selectedCategory = PromptComboCategories.allSentinel;
+      }
     });
     if (_gridScrollController.hasClients) {
       _gridScrollController.jumpTo(0);

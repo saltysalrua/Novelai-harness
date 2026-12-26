@@ -298,6 +298,8 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       late final String subtitle;
       String? localSummary;
       String? remoteSummary;
+      var isLocalDeleted = false;
+      var isRemoteDeleted = false;
       List<CloudSyncFieldDiff> fieldDiffs = const [];
 
       if (key.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
@@ -314,6 +316,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
           localSummary = '${local.payload['baseUrl'] ?? ''} · $models 个模型';
         } else if (localTomb != null) {
           localSummary = '本地已删除';
+          isLocalDeleted = true;
         }
         if (activeRemote != null) {
           final models = activeRemote.payload['models'] is List
@@ -323,6 +326,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
               '${activeRemote.payload['baseUrl'] ?? ''} · $models 个模型';
         } else if (remote?.isDeleted == true) {
           remoteSummary = '云端已删除';
+          isRemoteDeleted = true;
         }
         fieldDiffs = CloudSyncCodecs.diffLlmProvider(
           local?.payload,
@@ -338,9 +342,11 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
         localSummary = local != null
             ? (local.payload['url'] as String? ?? '')
             : (localTomb != null ? '本地已删除' : null);
+        isLocalDeleted = local == null && localTomb != null;
         remoteSummary = activeRemote != null
             ? (activeRemote.payload['url'] as String? ?? '')
             : (remote?.isDeleted == true ? '云端已删除' : null);
+        isRemoteDeleted = activeRemote == null && remote?.isDeleted == true;
         fieldDiffs = CloudSyncCodecs.diffHttpMcp(
           local?.payload,
           activeRemote?.payload,
@@ -396,6 +402,8 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
             localUpdatedAt: local?.updatedAt ?? localTomb,
             remoteUpdatedAt: remote?.effectiveTimestamp,
             defaultResolution: defRes,
+            isLocalDeleted: isLocalDeleted,
+            isRemoteDeleted: isRemoteDeleted,
           ),
         ),
       );

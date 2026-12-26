@@ -441,7 +441,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
   late final Set<String> _selectedIds;
   late final Set<String> _originalIds;
   String _searchQuery = '';
-  String _categoryFilter = '全部';
+  String _categoryFilter = PromptComboCategories.allSentinel;
 
   @override
   void initState() {
@@ -492,7 +492,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
     final currentName = _nameController.text.trim();
     final currentNameLower = currentName.toLowerCase();
 
-    final categories = <String>{'全部'};
+    final categories = <String>{PromptComboCategories.allSentinel};
     for (final e in widget.allEntries) {
       final cat = e.category.trim();
       if (cat.isNotEmpty) categories.add(cat);
@@ -501,7 +501,8 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
     final q = _searchQuery.trim().toLowerCase();
     final filtered = widget.allEntries
         .where((e) {
-          if (_categoryFilter != '全部' && e.category.trim() != _categoryFilter) {
+          if (_categoryFilter != PromptComboCategories.allSentinel &&
+              e.category.trim() != _categoryFilter) {
             return false;
           }
           if (q.isEmpty) return true;
@@ -655,7 +656,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                       for (final cat in categories)
                         AppSegmentedItem<String>(
                           value: cat,
-                          label: cat == '全部'
+                          label: cat == PromptComboCategories.allSentinel
                               ? l10n.chatLibraryPickerAll
                               : comboCategoryLabelOf(l10n, cat),
                           activeColor: PromptComboEntry.isCharacterCategory(cat)

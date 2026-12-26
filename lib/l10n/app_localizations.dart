@@ -11519,6 +11519,587 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'运行与上下文'**
   String get assistantSegmentRuntime;
+
+  /// No description provided for @chatToolNameGenerate.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成图片'**
+  String get chatToolNameGenerate;
+
+  /// No description provided for @chatToolNameUpscale.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大图片'**
+  String get chatToolNameUpscale;
+
+  /// No description provided for @chatToolNameInpaint.
+  ///
+  /// In zh, this message translates to:
+  /// **'局部修复'**
+  String get chatToolNameInpaint;
+
+  /// No description provided for @chatToolNameGetInpaintGeometry.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取修复区域'**
+  String get chatToolNameGetInpaintGeometry;
+
+  /// No description provided for @chatToolNameAiEditImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 编辑图片'**
+  String get chatToolNameAiEditImage;
+
+  /// No description provided for @chatToolNameSuggestTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'联想标签'**
+  String get chatToolNameSuggestTags;
+
+  /// No description provided for @chatToolNameAccountInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询账号额度'**
+  String get chatToolNameAccountInfo;
+
+  /// No description provided for @chatToolNameGetStudioParameters.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取工作台参数'**
+  String get chatToolNameGetStudioParameters;
+
+  /// No description provided for @chatToolNameUpdateStudioParameters.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改工作台参数'**
+  String get chatToolNameUpdateStudioParameters;
+
+  /// No description provided for @chatToolNameRunPipeline.
+  ///
+  /// In zh, this message translates to:
+  /// **'执行批处理流水线'**
+  String get chatToolNameRunPipeline;
+
+  /// No description provided for @chatToolNameViewCanvasImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看画布图片'**
+  String get chatToolNameViewCanvasImage;
+
+  /// No description provided for @chatToolNameViewAnnotations.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看画布批注'**
+  String get chatToolNameViewAnnotations;
+
+  /// No description provided for @chatToolNameAddAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加画布批注'**
+  String get chatToolNameAddAnnotation;
+
+  /// No description provided for @chatToolNameUpdateAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新画布批注'**
+  String get chatToolNameUpdateAnnotation;
+
+  /// No description provided for @chatToolNameRemoveAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除画布批注'**
+  String get chatToolNameRemoveAnnotation;
+
+  /// No description provided for @chatToolNameClearAnnotations.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空画布批注'**
+  String get chatToolNameClearAnnotations;
+
+  /// No description provided for @chatToolNameManageAnnotations.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理画布批注'**
+  String get chatToolNameManageAnnotations;
+
+  /// No description provided for @chatToolNameListCharacterPrompts.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取角色提示词'**
+  String get chatToolNameListCharacterPrompts;
+
+  /// No description provided for @chatToolNameAddCharacterPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加角色提示词'**
+  String get chatToolNameAddCharacterPrompt;
+
+  /// No description provided for @chatToolNameUpdateCharacterPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'修改角色提示词'**
+  String get chatToolNameUpdateCharacterPrompt;
+
+  /// No description provided for @chatToolNameRemoveCharacterPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除角色提示词'**
+  String get chatToolNameRemoveCharacterPrompt;
+
+  /// No description provided for @chatToolNameManageCharacterPrompts.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整角色提示词'**
+  String get chatToolNameManageCharacterPrompts;
+
+  /// No description provided for @chatToolNameReferenceGuides.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整参考图引导'**
+  String get chatToolNameReferenceGuides;
+
+  /// No description provided for @chatToolNameDanbooruSearchTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索标签词库'**
+  String get chatToolNameDanbooruSearchTags;
+
+  /// No description provided for @chatToolNameDanbooruRelatedTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'查询关联标签'**
+  String get chatToolNameDanbooruRelatedTags;
+
+  /// No description provided for @chatToolNameDanbooruRecommendArtists.
+  ///
+  /// In zh, this message translates to:
+  /// **'推荐画师标签'**
+  String get chatToolNameDanbooruRecommendArtists;
+
+  /// No description provided for @chatToolNameDanbooruTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'检索标签词库'**
+  String get chatToolNameDanbooruTags;
+
+  /// No description provided for @chatToolNameSearchPromptLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索本地词库'**
+  String get chatToolNameSearchPromptLibrary;
+
+  /// No description provided for @chatToolNameAddPromptLibraryEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增词库条目'**
+  String get chatToolNameAddPromptLibraryEntry;
+
+  /// No description provided for @chatToolNameUpdatePromptLibraryEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新词库条目'**
+  String get chatToolNameUpdatePromptLibraryEntry;
+
+  /// No description provided for @chatToolNameDeletePromptLibraryEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除词库条目'**
+  String get chatToolNameDeletePromptLibraryEntry;
+
+  /// No description provided for @chatToolNameSetPromptLibraryPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置词库预览图'**
+  String get chatToolNameSetPromptLibraryPreview;
+
+  /// No description provided for @chatToolNameGenerateLibraryPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成词库预览图'**
+  String get chatToolNameGenerateLibraryPreview;
+
+  /// No description provided for @chatToolNamePromptLibrary.
+  ///
+  /// In zh, this message translates to:
+  /// **'操作本地词库'**
+  String get chatToolNamePromptLibrary;
+
+  /// No description provided for @chatToolNameWebSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'联网搜索'**
+  String get chatToolNameWebSearch;
+
+  /// No description provided for @chatToolNameWebExtract.
+  ///
+  /// In zh, this message translates to:
+  /// **'提取网页内容'**
+  String get chatToolNameWebExtract;
+
+  /// No description provided for @chatToolNameWebResearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'联网调研'**
+  String get chatToolNameWebResearch;
+
+  /// No description provided for @chatToolNameGetSearchDomains.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看搜索来源'**
+  String get chatToolNameGetSearchDomains;
+
+  /// No description provided for @chatToolNameLoadSkill.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载技能'**
+  String get chatToolNameLoadSkill;
+
+  /// No description provided for @chatToolNameContextMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'更新会话记忆'**
+  String get chatToolNameContextMemory;
+
+  /// No description provided for @chatToolNameDescribeTools.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看工具说明'**
+  String get chatToolNameDescribeTools;
+
+  /// No description provided for @chatToolNameAskUser.
+  ///
+  /// In zh, this message translates to:
+  /// **'向用户确认'**
+  String get chatToolNameAskUser;
+
+  /// No description provided for @chatToolPipelineSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'批处理操作（{count} 步）'**
+  String chatToolPipelineSteps(int count);
+
+  /// No description provided for @chatTimelineRunningStep.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在{title}...'**
+  String chatTimelineRunningStep(String title);
+
+  /// No description provided for @chatTimelineActionsWithErrors.
+  ///
+  /// In zh, this message translates to:
+  /// **'已执行 {total} 项操作（{errorCount} 项异常）'**
+  String chatTimelineActionsWithErrors(int total, int errorCount);
+
+  /// No description provided for @chatTimelineCompletedSingle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成 · {title}'**
+  String chatTimelineCompletedSingle(String title);
+
+  /// No description provided for @chatTimelineCompletedMultiple.
+  ///
+  /// In zh, this message translates to:
+  /// **'已执行 {total} 项操作 · {title}'**
+  String chatTimelineCompletedMultiple(int total, String title);
+
+  /// No description provided for @chatTimelineShowFullReasoning.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开全部思考'**
+  String get chatTimelineShowFullReasoning;
+
+  /// No description provided for @chatTimelineFooterRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在执行...'**
+  String get chatTimelineFooterRunning;
+
+  /// No description provided for @chatTimelineFooterErrors.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {errorCount} 项执行异常'**
+  String chatTimelineFooterErrors(int errorCount);
+
+  /// No description provided for @chatTimelineFooterCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成'**
+  String get chatTimelineFooterCompleted;
+
+  /// No description provided for @organizerLogFallbackToolCall.
+  ///
+  /// In zh, this message translates to:
+  /// **'调用工具'**
+  String get organizerLogFallbackToolCall;
+
+  /// No description provided for @organizerLogFallbackToolResult.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具结果'**
+  String get organizerLogFallbackToolResult;
+
+  /// No description provided for @organizerLogFallbackError.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理出错'**
+  String get organizerLogFallbackError;
+
+  /// No description provided for @organizerLogThinkingLive.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在思考'**
+  String get organizerLogThinkingLive;
+
+  /// No description provided for @organizerLogSummarizingLive.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在汇总'**
+  String get organizerLogSummarizingLive;
+
+  /// No description provided for @organizerLogReportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理汇报'**
+  String get organizerLogReportTitle;
+
+  /// No description provided for @organizerStatusStopRequested.
+  ///
+  /// In zh, this message translates to:
+  /// **'已请求停止整理…'**
+  String get organizerStatusStopRequested;
+
+  /// No description provided for @organizerPreviewNoApiKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'未配置 NovelAI API Key，无法自动重跑预览图。'**
+  String get organizerPreviewNoApiKey;
+
+  /// No description provided for @organizerPreviewOpusProtected.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重跑并保留原预览图。'**
+  String organizerPreviewOpusProtected(int cost);
+
+  /// No description provided for @organizerPreviewWorkbenchClosed.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作台已关闭，取消预览图保存。'**
+  String get organizerPreviewWorkbenchClosed;
+
+  /// No description provided for @organizerPreviewEmptyBytes.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图生成返回空字节。'**
+  String get organizerPreviewEmptyBytes;
+
+  /// No description provided for @organizerPreviewSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览图落盘失败。'**
+  String get organizerPreviewSaveFailed;
+
+  /// No description provided for @organizerPreviewEntryNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'条目「{title}」已不存在。'**
+  String organizerPreviewEntryNotFound(String title);
+
+  /// No description provided for @organizerPreviewRegenerated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已为「{title}」({id}) 重新生成专属预览图 ({width}x{height})。'**
+  String organizerPreviewRegenerated(
+    String title,
+    String id,
+    int width,
+    int height,
+  );
+
+  /// No description provided for @organizerPreviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'重跑预览图失败：{error}'**
+  String organizerPreviewFailed(String error);
+
+  /// No description provided for @organizerStatusMissingApiKey.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理未启动：模型未配置 API Key'**
+  String get organizerStatusMissingApiKey;
+
+  /// No description provided for @organizerLogTitleMissingConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置缺失'**
+  String get organizerLogTitleMissingConfig;
+
+  /// No description provided for @organizerLogMissingApiKeyDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先在设置中为「{modelLabel}」填写 API Key，或切换为已配置的模型。'**
+  String organizerLogMissingApiKeyDetail(String modelLabel);
+
+  /// No description provided for @organizerStatusOrganizingOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在后台整理条目 {itemId}…'**
+  String organizerStatusOrganizingOne(String itemId);
+
+  /// No description provided for @organizerStatusOrganizingAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在后台整理全部 {count} 项…'**
+  String organizerStatusOrganizingAll(int count);
+
+  /// No description provided for @organizerLogTitleStarted.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台整理已启动'**
+  String get organizerLogTitleStarted;
+
+  /// No description provided for @organizerLogModelSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型: {modelLabel}{suffix}'**
+  String organizerLogModelSegment(String modelLabel, String suffix);
+
+  /// No description provided for @organizerLogFollowingMainSuffix.
+  ///
+  /// In zh, this message translates to:
+  /// **' (跟随主模型)'**
+  String get organizerLogFollowingMainSuffix;
+
+  /// No description provided for @organizerLogThinkingSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考: {effort}'**
+  String organizerLogThinkingSegment(String effort);
+
+  /// No description provided for @organizerLogVisionSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'视觉: {mode}'**
+  String organizerLogVisionSegment(String mode);
+
+  /// No description provided for @organizerLogVisionSupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持'**
+  String get organizerLogVisionSupported;
+
+  /// No description provided for @organizerLogVisionTextOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'纯文本'**
+  String get organizerLogVisionTextOnly;
+
+  /// No description provided for @organizerLogAutoRerunSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动重跑预览图: {state}'**
+  String organizerLogAutoRerunSegment(String state);
+
+  /// No description provided for @organizerLogEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get organizerLogEnabled;
+
+  /// No description provided for @organizerLogDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get organizerLogDisabled;
+
+  /// No description provided for @organizerLogPresetSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加预设: {name} (+内置规则)'**
+  String organizerLogPresetSegment(String name);
+
+  /// No description provided for @organizerLogRulesBuiltInOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'规则: 仅内置规则'**
+  String get organizerLogRulesBuiltInOnly;
+
+  /// No description provided for @organizerLogCustomInstructionsAttached.
+  ///
+  /// In zh, this message translates to:
+  /// **'已附自定义指令'**
+  String get organizerLogCustomInstructionsAttached;
+
+  /// No description provided for @organizerLogAllowedCategoriesSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许分类: {categories}'**
+  String organizerLogAllowedCategoriesSegment(String categories);
+
+  /// No description provided for @organizerStatusCallingTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'调用工具: {toolName}'**
+  String organizerStatusCallingTool(String toolName);
+
+  /// No description provided for @organizerLogVisualImageAttached.
+  ///
+  /// In zh, this message translates to:
+  /// **'[已附视觉图片]'**
+  String get organizerLogVisualImageAttached;
+
+  /// No description provided for @organizerLogToolResultError.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具返回错误'**
+  String get organizerLogToolResultError;
+
+  /// No description provided for @organizerLogToolResultDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'工具执行完成'**
+  String get organizerLogToolResultDone;
+
+  /// No description provided for @organizerLogRetryTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动重试 ({attempt}/{maxAttempts})'**
+  String organizerLogRetryTitle(int attempt, int maxAttempts);
+
+  /// No description provided for @organizerLogRuntimeErrorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行异常'**
+  String get organizerLogRuntimeErrorTitle;
+
+  /// No description provided for @organizerLogStartFailedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'启动失败'**
+  String get organizerLogStartFailedTitle;
+
+  /// No description provided for @organizerStatusStopped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已停止整理'**
+  String get organizerStatusStopped;
+
+  /// No description provided for @organizerStatusEndedWithError.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理异常结束'**
+  String get organizerStatusEndedWithError;
+
+  /// No description provided for @organizerStatusCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'后台整理已完成'**
+  String get organizerStatusCompleted;
+
+  /// No description provided for @organizerLogFinishSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余待整理 {remainingInbox} 项 · 词库共 {totalEntries} 条。'**
+  String organizerLogFinishSummary(int remainingInbox, int totalEntries);
 }
 
 class _AppLocalizationsDelegate

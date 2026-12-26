@@ -53,11 +53,7 @@ class StudioPendingPromptCoordinator {
         ? activePrompt.questions.first
         : null;
     final headerText = firstQuestion?.header ?? '';
-    final isPayment =
-        activePrompt.isPayment ||
-        headerText.contains('点数') ||
-        headerText.contains('付费') ||
-        headerText.toLowerCase().contains('anlas');
+    final isPayment = activePrompt.isPayment;
     final title = isPayment
         ? l10n.askCardNoticePaymentTitle
         : l10n.askCardNoticeQuestionTitle;

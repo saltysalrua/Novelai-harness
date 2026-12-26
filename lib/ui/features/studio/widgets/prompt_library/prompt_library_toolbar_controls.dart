@@ -302,7 +302,9 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     void openCreateDialog() => PromptComboEditDialog.show(
       context,
       viewModel: widget.viewModel,
-      initialCategory: _selectedCategory != '全部' && !_isInboxSelected
+      initialCategory:
+          _selectedCategory != PromptComboCategories.allSentinel &&
+              !_isInboxSelected
           ? _selectedCategory
           : null,
       initialSeries: _activeSeriesFilter,
@@ -361,7 +363,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
 
   IconData _getCategoryIcon(String cat) {
     return switch (cat.trim().toLowerCase()) {
-      '全部' || 'all' => Icons.apps_outlined,
+      PromptComboCategories.allSentinel || 'all' => Icons.apps_outlined,
       '角色' || 'character' => Icons.person_outline,
       '风格' || 'style' => Icons.palette_outlined,
       '服装' || 'attire' || 'clothing' => Icons.checkroom_outlined,

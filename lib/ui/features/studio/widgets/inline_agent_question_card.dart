@@ -241,11 +241,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         !activeQuestion.allowCustomInput;
 
     final headerText = activeQuestion.header ?? l10n.askCardDefaultHeader;
-    final isPayment =
-        widget.prompt.isPayment ||
-        headerText.contains('点数') ||
-        headerText.contains('付费') ||
-        headerText.toLowerCase().contains('anlas');
+    final isPayment = widget.prompt.isPayment;
     final accentColor = isPayment ? colors.warning : colors.primary;
 
     final isLastPage = activeIndex == questions.length - 1;

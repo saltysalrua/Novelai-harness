@@ -187,6 +187,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
             localUpdatedAt: localRec?.updatedAt.toUtc() ?? localTomb,
             remoteUpdatedAt: remote?.effectiveTimestamp,
             defaultResolution: defRes,
+            isLocalDeleted: localRec == null && localTomb != null,
+            isRemoteDeleted: remote?.isDeleted == true,
           ),
         ),
       );

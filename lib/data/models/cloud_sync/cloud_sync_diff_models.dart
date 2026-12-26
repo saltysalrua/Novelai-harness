@@ -111,6 +111,8 @@ class CloudSyncDiffItem {
   final CloudSyncResolution defaultResolution;
   final CloudSyncResolution? appliedResolution;
   final bool isSecret;
+  final bool isLocalDeleted;
+  final bool isRemoteDeleted;
 
   const CloudSyncDiffItem({
     required this.id,
@@ -127,6 +129,8 @@ class CloudSyncDiffItem {
     required this.defaultResolution,
     this.appliedResolution,
     this.isSecret = false,
+    this.isLocalDeleted = false,
+    this.isRemoteDeleted = false,
   });
 
   bool get isConflict => action == CloudSyncDiffAction.conflict;
@@ -138,6 +142,8 @@ class CloudSyncDiffItem {
     List<CloudSyncFieldDiff>? fieldDiffs,
     CloudSyncResolution? defaultResolution,
     CloudSyncResolution? appliedResolution,
+    bool? isLocalDeleted,
+    bool? isRemoteDeleted,
   }) {
     return CloudSyncDiffItem(
       id: id,
@@ -154,6 +160,8 @@ class CloudSyncDiffItem {
       defaultResolution: defaultResolution ?? this.defaultResolution,
       appliedResolution: appliedResolution ?? this.appliedResolution,
       isSecret: isSecret,
+      isLocalDeleted: isLocalDeleted ?? this.isLocalDeleted,
+      isRemoteDeleted: isRemoteDeleted ?? this.isRemoteDeleted,
     );
   }
 
@@ -175,6 +183,8 @@ class CloudSyncDiffItem {
     'defaultResolution': defaultResolution.id,
     if (appliedResolution != null) 'appliedResolution': appliedResolution!.id,
     if (isSecret) 'isSecret': true,
+    if (isLocalDeleted) 'isLocalDeleted': true,
+    if (isRemoteDeleted) 'isRemoteDeleted': true,
   };
 
   factory CloudSyncDiffItem.fromJson(Map<String, dynamic> json) {
@@ -211,6 +221,8 @@ class CloudSyncDiffItem {
           ? CloudSyncResolution.fromId(json['appliedResolution'] as String?)
           : null,
       isSecret: json['isSecret'] == true,
+      isLocalDeleted: json['isLocalDeleted'] == true,
+      isRemoteDeleted: json['isRemoteDeleted'] == true,
     );
   }
 }
