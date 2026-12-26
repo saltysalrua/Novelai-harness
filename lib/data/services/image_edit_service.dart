@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/inpaint_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
@@ -130,13 +131,8 @@ class ImageEditService {
   }
 
   /// 计算 /chat/completions 完整端点 (复用 LlmProviderConfig 的拼接语义)
-  static String chatCompletionsEndpoint(String baseUrl) {
-    var base = baseUrl.trim();
-    if (base.isEmpty) return '';
-    if (base.endsWith('/')) base = base.substring(0, base.length - 1);
-    if (base.endsWith('/chat/completions')) return base;
-    return '$base/chat/completions';
-  }
+  static String chatCompletionsEndpoint(String baseUrl) =>
+      normalizeChatCompletionsEndpoint(baseUrl);
 
   /// 计算 Google Interactions API `/interactions` 完整端点
   static String interactionsEndpoint(String baseUrl) =>
@@ -147,28 +143,8 @@ class ImageEditService {
       );
 
   /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
-  static String imagesGenerationsEndpoint(String baseUrl) {
-    var endpoint = baseUrl.trim();
-    if (endpoint.isEmpty) return '';
-    while (endpoint.endsWith('/')) {
-      endpoint = endpoint.substring(0, endpoint.length - 1);
-    }
-    for (final suffix in const [
-      '/chat/completions',
-      '/responses',
-      '/messages',
-      '/interactions',
-    ]) {
-      if (endpoint.endsWith(suffix)) {
-        endpoint = endpoint.substring(0, endpoint.length - suffix.length);
-        break;
-      }
-    }
-    if (endpoint.endsWith('/images/generations')) {
-      return endpoint;
-    }
-    return '$endpoint/images/generations';
-  }
+  static String imagesGenerationsEndpoint(String baseUrl) =>
+      normalizeImagesGenerationsEndpoint(baseUrl);
 
   /// 是否为火山方舟 Seedream 系列模型 ID
   static bool isSeedreamModel(String modelId) {

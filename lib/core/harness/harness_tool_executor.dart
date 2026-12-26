@@ -1,6 +1,6 @@
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 单轮工具调用调度与执行协作者（含截断熔断、串行/并行调度、取消与权限校验）
@@ -118,7 +118,7 @@ abstract final class HarnessToolExecutor {
     var effectiveArgs = call.arguments;
     var tool = tools.get(targetName);
     if (tool == null) {
-      final legacyAction = DanbooruTagsTool.legacyActionForToolName(targetName);
+      final legacyAction = legacyDanbooruActionForToolName(targetName);
       if (legacyAction != null && tools.get('danbooru_tags') != null) {
         targetName = 'danbooru_tags';
         tool = tools.get(targetName);

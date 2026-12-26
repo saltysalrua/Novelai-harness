@@ -26,6 +26,7 @@ class PromptLibraryTool extends AgentTool {
     required PromptLibraryImageBytesLoader loadImageBytes,
     PromptLibraryPreviewBytesSaver? savePreviewBytes,
     PromptLibraryPreviewPathCopier? copyPreviewFromPath,
+    PromptLibraryPreviewDownscaler? downscalePreview,
     FutureOr<List<String>> Function()? getAllowedImageDirs,
     PromptLibraryWorkspacePreciseSnapshot? snapshotWorkspacePrecise,
     PromptLibraryWorkspaceVibeSnapshot? snapshotWorkspaceVibe,
@@ -63,6 +64,7 @@ class PromptLibraryTool extends AgentTool {
          loadImageBytes: loadImageBytes,
          savePreviewBytes: savePreviewBytes,
          copyPreviewFromPath: copyPreviewFromPath,
+         downscalePreview: downscalePreview,
          getAllowedImageDirs: getAllowedImageDirs,
        ),
        super(

@@ -2,18 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
-import 'package:novelai_harness/core/harness/tools/ai_edit_image_tool.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_inpaint_tool.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
+import 'package:novelai_harness/data/tools/ai_edit_image_tool.dart';
+import 'package:novelai_harness/data/tools/novelai_inpaint_tool.dart';
+import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -12,12 +12,12 @@ import 'package:novelai_harness/core/harness/providers/google_interactions_provi
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
 import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
 
 import 'helpers/fake_agent_harness.dart' show MockLlmProvider;
 

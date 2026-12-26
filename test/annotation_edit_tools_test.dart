@@ -1,8 +1,9 @@
 import 'dart:ui' show Rect;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
-import 'package:novelai_harness/core/harness/tools/annotation_tools.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/tools/annotation_tools.dart';
 
 import 'helpers/test_png_fixtures.dart';
 

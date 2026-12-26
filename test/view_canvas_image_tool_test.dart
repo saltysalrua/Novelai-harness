@@ -3,9 +3,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
+import 'package:novelai_harness/data/tools/canvas_view_tool.dart';
 
 import 'helpers/test_png_fixtures.dart';
 

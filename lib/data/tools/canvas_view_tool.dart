@@ -2,16 +2,13 @@ import 'dart:typed_data';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
-import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
-
-export 'package:novelai_harness/data/models/overlay_render_result.dart'
-    show OverlayRenderResult;
+import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
 
 /// 历史图片列表获取器 (从新到旧排序，索引 0 为最新生成的一张)
 typedef CanvasHistoryGetter = List<NaiGeneratedImage> Function();

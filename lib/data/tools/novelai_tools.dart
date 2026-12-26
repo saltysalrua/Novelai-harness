@@ -1,12 +1,12 @@
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/tools/local_image_path_guard.dart';
 
 /// 回调类型，用于生图成功后通知 UI 刷新画板
 typedef OnImageGeneratedCallback = void Function(NaiGeneratedImage image);
@@ -144,49 +144,14 @@ class NovelAiGenerateTool extends AgentTool {
         );
       }
 
-      // 预计消耗闸门: 账号信息未加载且参数超出免费区间时先在线拉取，避免误判
-      var account = getAccountInfo?.call();
-      if (account == null && !params.isOpusFree) {
-        try {
-          account = await repository.fetchAccountInfo(
-            apiKey: config.novelAiKey,
-          );
-        } catch (_) {
-          // 拉取失败时按保守策略继续 (走参数区间判定)
-        }
-      }
-      final estimatedCost = account != null
-          ? AnlasCalculator.estimateGenerationCost(
-              params: params,
-              isOpus: account.isOpus,
-              opusQuotaExhausted: account.v5QuotaExhausted,
-            )
-          : (params.isOpusFree ? 0 : AnlasCalculator.invalidCost);
-
-      // 检查是否需要扣费: 预计消耗非零时向用户申请确认
-      if (estimatedCost != 0) {
-        if (onConfirmPaidGeneration != null) {
-          final confirmed = await onConfirmPaidGeneration!(
-            params: params,
-            estimatedCost: estimatedCost,
-          );
-          if (!confirmed) {
-            final reasons = buildPaidGenerationReasons(params);
-            final reasonText = estimatedCost > 0
-                ? (reasons.isEmpty ? '当前账号无 Opus 免费额度' : reasons.join('，'))
-                : '无法估算点数消耗';
-            return ToolResult.error(
-              toolCallId: toolCallId,
-              content:
-                  '已取消生成：本次生图（$reasonText）预计消耗 '
-                  '${estimatedCost > 0 ? '$estimatedCost Anlas 点数' : 'Anlas 点数'}，用户已拒绝扣费。'
-                  '请先调用 update_studio_parameters 将参数调整到免费区间（如尺寸 <= 832x1216 且 步数 <= 28）或征求用户进一步指示。',
-            );
-          }
-        }
-      }
-
-      NaiGeneratedImage? resultImage;
+      // 预计消耗闸门与付费确认
+      final costGate = await _estimateAndConfirmCost(
+        toolCallId: toolCallId,
+        config: config,
+        params: params,
+      );
+      if (costGate.error != null) return costGate.error!;
+      final estimatedCost = costGate.estimatedCost!;
 
       // V4/V4.5 含待编码 Vibe 时先完成预编码并写回缓存，再带入编码结果生图
       if (ensureVibesEncoded != null &&
@@ -213,48 +178,7 @@ class NovelAiGenerateTool extends AgentTool {
       // 保留已通过费用确认的模型/尺寸等请求快照，不重取整份参数。
       params = params.copyWith(seed: getCurrentParams().seed);
 
-      if (config.enableStreamPreview) {
-        final stream = repository.generateStream(
-          apiKey: config.novelAiKey,
-          params: params,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-        );
-
-        await for (final p in stream) {
-          onProgress?.call(p);
-          if (p.isFinal && p.generatedImage != null) {
-            resultImage = p.generatedImage;
-          }
-        }
-      } else {
-        final generatedList = await repository.generate(
-          apiKey: config.novelAiKey,
-          params: params,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-        );
-        if (generatedList.isNotEmpty) {
-          resultImage = generatedList.first;
-        }
-      }
-
+      final resultImage = await _executeGenerateRequest(config, params);
       if (resultImage == null) {
         return ToolResult.error(
           toolCallId: toolCallId,
@@ -262,39 +186,140 @@ class NovelAiGenerateTool extends AgentTool {
         );
       }
 
-      final image = resultImage;
-      onGenerated?.call(image);
-
-      final costText = estimatedCost > 0
-          ? '预计 $estimatedCost Anlas'
-          : (estimatedCost == 0 ? '0 Anlas (Opus 免费)' : '消耗点数 (未能获取账号信息)');
-
-      final resultBuffer = StringBuffer();
-      resultBuffer.writeln('生图完成：');
-      if (image.isUnsaved) {
-        resultBuffer.writeln('状态: 未保存 (已进入缓存，可在画板右下角手动保存)');
-      } else if (image.localFilePath != null) {
-        resultBuffer.writeln('保存路径: ${image.localFilePath}');
-      }
-      resultBuffer.writeln('模型: ${params.model.label}');
-      resultBuffer.writeln('尺寸: ${params.width}x${params.height}');
-      resultBuffer.writeln('步数: ${params.effectiveSteps} 步');
-      resultBuffer.writeln(
-        'CFG: ${params.scale} (Rescale: ${params.effectiveCfgRescale})',
-      );
-      if (params.supportsEffort) {
-        resultBuffer.writeln('算力: ${params.isMediumEffort ? '节约' : '通常'}');
-      }
-      resultBuffer.writeln('随机种子: ${image.seed}');
-      resultBuffer.writeln('点数状态: $costText');
-
+      onGenerated?.call(resultImage);
       return ToolResult(
         toolCallId: toolCallId,
-        content: resultBuffer.toString().trim(),
+        content: _formatGenerationSummary(params, resultImage, estimatedCost),
       );
     } catch (e) {
       return ToolResult.error(toolCallId: toolCallId, content: '生图失败: $e');
     }
+  }
+
+  Future<({int? estimatedCost, ToolResult? error})> _estimateAndConfirmCost({
+    required String toolCallId,
+    required AppConfig config,
+    required NaiGenerationParams params,
+  }) async {
+    // 预计消耗闸门: 账号信息未加载且参数超出免费区间时先在线拉取，避免误判
+    var account = getAccountInfo?.call();
+    if (account == null && !params.isOpusFree) {
+      try {
+        account = await repository.fetchAccountInfo(apiKey: config.novelAiKey);
+      } catch (_) {
+        // 拉取失败时按保守策略继续 (走参数区间判定)
+      }
+    }
+    final estimatedCost = account != null
+        ? AnlasCalculator.estimateGenerationCost(
+            params: params,
+            isOpus: account.isOpus,
+            opusQuotaExhausted: account.v5QuotaExhausted,
+          )
+        : (params.isOpusFree ? 0 : AnlasCalculator.invalidCost);
+
+    // 检查是否需要扣费: 预计消耗非零时向用户申请确认
+    if (estimatedCost != 0 && onConfirmPaidGeneration != null) {
+      final confirmed = await onConfirmPaidGeneration!(
+        params: params,
+        estimatedCost: estimatedCost,
+      );
+      if (!confirmed) {
+        final reasons = buildPaidGenerationReasons(params);
+        final reasonText = estimatedCost > 0
+            ? (reasons.isEmpty ? '当前账号无 Opus 免费额度' : reasons.join('，'))
+            : '无法估算点数消耗';
+        return (
+          estimatedCost: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content:
+                '已取消生成：本次生图（$reasonText）预计消耗 '
+                '${estimatedCost > 0 ? '$estimatedCost Anlas 点数' : 'Anlas 点数'}，用户已拒绝扣费。'
+                '请先调用 update_studio_parameters 将参数调整到免费区间（如尺寸 <= 832x1216 且 步数 <= 28）或征求用户进一步指示。',
+          ),
+        );
+      }
+    }
+
+    return (estimatedCost: estimatedCost, error: null);
+  }
+
+  Future<NaiGeneratedImage?> _executeGenerateRequest(
+    AppConfig config,
+    NaiGenerationParams params,
+  ) async {
+    if (config.enableStreamPreview) {
+      NaiGeneratedImage? resultImage;
+      final stream = repository.generateStream(
+        apiKey: config.novelAiKey,
+        params: params,
+        saveDir: config.saveDirectory,
+        enablePersistence: config.enableImagePersistence,
+        maxImages: config.maxPersistentImages,
+        autoSave: config.autoSaveImages,
+        imageSaveTemplate: config.imageSaveTemplate,
+        stripMetadata: config.stripMetadata,
+        enableWatermark: config.enableWatermark,
+        keepOriginalImage: config.keepOriginalImage,
+        watermarkConfig: config.watermarkConfig,
+        watermarkBytes: config.watermarkConfig.imageBytes,
+      );
+
+      await for (final p in stream) {
+        onProgress?.call(p);
+        if (p.isFinal && p.generatedImage != null) {
+          resultImage = p.generatedImage;
+        }
+      }
+      return resultImage;
+    }
+
+    final generatedList = await repository.generate(
+      apiKey: config.novelAiKey,
+      params: params,
+      saveDir: config.saveDirectory,
+      enablePersistence: config.enableImagePersistence,
+      maxImages: config.maxPersistentImages,
+      autoSave: config.autoSaveImages,
+      imageSaveTemplate: config.imageSaveTemplate,
+      stripMetadata: config.stripMetadata,
+      enableWatermark: config.enableWatermark,
+      keepOriginalImage: config.keepOriginalImage,
+      watermarkConfig: config.watermarkConfig,
+      watermarkBytes: config.watermarkConfig.imageBytes,
+    );
+    return generatedList.isNotEmpty ? generatedList.first : null;
+  }
+
+  String _formatGenerationSummary(
+    NaiGenerationParams params,
+    NaiGeneratedImage image,
+    int estimatedCost,
+  ) {
+    final costText = estimatedCost > 0
+        ? '预计 $estimatedCost Anlas'
+        : (estimatedCost == 0 ? '0 Anlas (Opus 免费)' : '消耗点数 (未能获取账号信息)');
+
+    final resultBuffer = StringBuffer();
+    resultBuffer.writeln('生图完成：');
+    if (image.isUnsaved) {
+      resultBuffer.writeln('状态: 未保存 (已进入缓存，可在画板右下角手动保存)');
+    } else if (image.localFilePath != null) {
+      resultBuffer.writeln('保存路径: ${image.localFilePath}');
+    }
+    resultBuffer.writeln('模型: ${params.model.label}');
+    resultBuffer.writeln('尺寸: ${params.width}x${params.height}');
+    resultBuffer.writeln('步数: ${params.effectiveSteps} 步');
+    resultBuffer.writeln(
+      'CFG: ${params.scale} (Rescale: ${params.effectiveCfgRescale})',
+    );
+    if (params.supportsEffort) {
+      resultBuffer.writeln('算力: ${params.isMediumEffort ? '节约' : '通常'}');
+    }
+    resultBuffer.writeln('随机种子: ${image.seed}');
+    resultBuffer.writeln('点数状态: $costText');
+    return resultBuffer.toString().trim();
   }
 }
 
@@ -344,45 +369,9 @@ class NovelAiUpscaleTool extends AgentTool {
         );
       }
 
-      final imagePath = parseOptionalStringArg(args['image_path']);
-
-      NaiGeneratedImage? targetImage;
-      if (imagePath != null && imagePath.trim().isNotEmpty) {
-        final loaded = await LocalImagePathGuard.loadValidatedImage(
-          rawPath: imagePath,
-          allowedRoots: [config.saveDirectory],
-        );
-        if (!loaded.isValid) {
-          return ToolResult.error(
-            toolCallId: toolCallId,
-            content: loaded.errorMessage!,
-          );
-        }
-        targetImage = NaiGeneratedImage(
-          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
-          bytes: loaded.bytes!,
-          localFilePath: loaded.canonicalPath!,
-          params: NaiGenerationParams(
-            prompt: 'Upscaled Image',
-            width: loaded.width!,
-            height: loaded.height!,
-          ),
-          createdAt: DateTime.now(),
-          seed: 0,
-          isOpusFree: false,
-        );
-      }
-
-      if (targetImage == null && _repository.history.isNotEmpty) {
-        targetImage = _repository.history.first;
-      }
-
-      if (targetImage == null) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：未找到可放大的图像，请先生成或提供图片路径。',
-        );
-      }
+      final resolved = await _resolveTargetImage(toolCallId, args, config);
+      if (resolved.error != null) return resolved.error!;
+      var targetImage = resolved.image!;
 
       // 懒加载原图后再计费，不能用空缓存或缩略图猜尺寸。
       final sourceBytes = await _repository.loadHistoryImageBytes(targetImage);
@@ -390,6 +379,7 @@ class NovelAiUpscaleTool extends AgentTool {
         throw StateError('待放大原图缺失或为空');
       }
       targetImage = targetImage.copyWith(bytes: sourceBytes);
+
       // 付费闸门: 按输入面积分档计费，预计消耗非零时先向用户确认
       final dims = await AnlasCalculator.decodeImageDimensions(
         targetImage.bytes,
@@ -400,36 +390,14 @@ class NovelAiUpscaleTool extends AgentTool {
           content: '错误：无法解析待放大图像的尺寸，目标数据不是有效的图片。',
         );
       }
-      var account = getAccountInfo?.call();
-      if (account == null) {
-        try {
-          account = await _repository.fetchAccountInfo(
-            apiKey: config.novelAiKey,
-          );
-        } catch (_) {
-          // 拉取失败时按非 Opus 保守估算
-        }
-      }
-      final upscaleCost = AnlasCalculator.estimateUpscaleCost(
+      final costGate = await _estimateAndConfirmUpscaleCost(
+        toolCallId: toolCallId,
+        config: config,
         inputWidth: dims.width,
         inputHeight: dims.height,
-        isOpus: account?.isOpus ?? false,
       );
-      if (upscaleCost > 0 && onConfirmPaidUpscale != null) {
-        final confirmed = await onConfirmPaidUpscale!(
-          estimatedCost: upscaleCost,
-          inputWidth: dims.width,
-          inputHeight: dims.height,
-        );
-        if (!confirmed) {
-          return ToolResult.error(
-            toolCallId: toolCallId,
-            content:
-                '已取消放大：将输入尺寸 ${dims.width}x${dims.height} 的图片执行官方超分，'
-                '预计消耗 $upscaleCost Anlas，用户已拒绝扣费。',
-          );
-        }
-      }
+      if (costGate.error != null) return costGate.error!;
+      final upscaleCost = costGate.cost!;
 
       final upscaled = await _repository.upscale(
         apiKey: config.novelAiKey,
@@ -463,6 +431,97 @@ class NovelAiUpscaleTool extends AgentTool {
     } catch (e) {
       return ToolResult.error(toolCallId: toolCallId, content: '图像放大失败: $e');
     }
+  }
+
+  Future<({NaiGeneratedImage? image, ToolResult? error})> _resolveTargetImage(
+    String toolCallId,
+    Map<String, dynamic> args,
+    AppConfig config,
+  ) async {
+    final imagePath = parseOptionalStringArg(args['image_path']);
+    if (imagePath != null && imagePath.trim().isNotEmpty) {
+      final loaded = await LocalImagePathGuard.loadValidatedImage(
+        rawPath: imagePath,
+        allowedRoots: [config.saveDirectory],
+      );
+      if (!loaded.isValid) {
+        return (
+          image: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content: loaded.errorMessage!,
+          ),
+        );
+      }
+      return (
+        image: NaiGeneratedImage(
+          id: 'file_${DateTime.now().millisecondsSinceEpoch}',
+          bytes: loaded.bytes!,
+          localFilePath: loaded.canonicalPath!,
+          params: NaiGenerationParams(
+            prompt: 'Upscaled Image',
+            width: loaded.width!,
+            height: loaded.height!,
+          ),
+          createdAt: DateTime.now(),
+          seed: 0,
+          isOpusFree: false,
+        ),
+        error: null,
+      );
+    }
+
+    if (_repository.history.isNotEmpty) {
+      return (image: _repository.history.first, error: null);
+    }
+
+    return (
+      image: null,
+      error: ToolResult.error(
+        toolCallId: toolCallId,
+        content: '错误：未找到可放大的图像，请先生成或提供图片路径。',
+      ),
+    );
+  }
+
+  Future<({int? cost, ToolResult? error})> _estimateAndConfirmUpscaleCost({
+    required String toolCallId,
+    required AppConfig config,
+    required int inputWidth,
+    required int inputHeight,
+  }) async {
+    var account = getAccountInfo?.call();
+    if (account == null) {
+      try {
+        account = await _repository.fetchAccountInfo(apiKey: config.novelAiKey);
+      } catch (_) {
+        // 拉取失败时按非 Opus 保守估算
+      }
+    }
+    final upscaleCost = AnlasCalculator.estimateUpscaleCost(
+      inputWidth: inputWidth,
+      inputHeight: inputHeight,
+      isOpus: account?.isOpus ?? false,
+    );
+    if (upscaleCost > 0 && onConfirmPaidUpscale != null) {
+      final confirmed = await onConfirmPaidUpscale!(
+        estimatedCost: upscaleCost,
+        inputWidth: inputWidth,
+        inputHeight: inputHeight,
+      );
+      if (!confirmed) {
+        return (
+          cost: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content:
+                '已取消放大：将输入尺寸 ${inputWidth}x$inputHeight 的图片执行官方超分，'
+                '预计消耗 $upscaleCost Anlas，用户已拒绝扣费。',
+          ),
+        );
+      }
+    }
+    return (cost: upscaleCost, error: null);
   }
 }
 

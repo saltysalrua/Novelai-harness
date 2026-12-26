@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
+import 'package:novelai_harness/data/tools/danbooru_search_tools.dart';
 
 DanbooruSearchService _svc({
   Map<String, String> routes = const {},

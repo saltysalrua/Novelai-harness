@@ -1,24 +1,29 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
+import 'package:novelai_harness/data/tools/local_image_path_guard.dart';
 
-part 'prompt_library/prompt_library_crud_tools.dart';
+part 'prompt_library/prompt_library_add_tool.dart';
+part 'prompt_library/prompt_library_delete_tool.dart';
 part 'prompt_library/prompt_library_preview_tools.dart';
+part 'prompt_library/prompt_library_search_tool.dart';
 part 'prompt_library/prompt_library_unified_tool.dart';
+part 'prompt_library/prompt_library_update_tool.dart';
+
+/// 预览图降采样回调（默认注入 `skia_image_codec.dart` 的 `downscalePreviewBytes`）。
+typedef PromptLibraryPreviewDownscaler =
+    Future<Uint8List> Function(Uint8List bytes, {int maxDimension});
 
 /// 词库条目列表读取器
 typedef PromptLibraryEntriesGetter = List<PromptComboEntry> Function();
@@ -190,90 +195,6 @@ String formatPromptInboxItem(PromptInboxItem item) {
       '  备注: ${item.note!.trim()}',
   ];
   return lines.join('\n');
-}
-
-/// 预览图最大长边 (超过则等比压缩，控制词库画廊的磁盘与内存占用)
-const int kPromptPreviewMaxDimension = 1024;
-
-/// 将图片字节等比压缩到最长边不超过 [maxDimension] 的 PNG。
-///
-/// 解码失败或尺寸本就不超限时原样返回原始字节。
-Future<Uint8List> downscalePreviewBytes(
-  Uint8List bytes, {
-  int maxDimension = kPromptPreviewMaxDimension,
-}) async {
-  if (bytes.isEmpty || maxDimension <= 0) return bytes;
-
-  final header = parseImageHeaderDimensions(bytes);
-  if (header != null && math.max(header.width, header.height) <= maxDimension) {
-    return bytes;
-  }
-
-  ui.Codec? codec;
-  ui.Image? source;
-  ui.Picture? picture;
-  ui.Image? rendered;
-  try {
-    int? nativeLongSide;
-    // instantiateImageCodecWithSize 内部接管并释放 ImmutableBuffer，不可重复 dispose。
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    codec = await ui.instantiateImageCodecWithSize(
-      buffer,
-      getTargetSize: (width, height) {
-        final longest = math.max(width, height);
-        nativeLongSide = longest;
-        if (longest <= maxDimension) {
-          return ui.TargetImageSize(width: width, height: height);
-        }
-        final scale = maxDimension / longest;
-        return ui.TargetImageSize(
-          width: (width * scale).round().clamp(1, maxDimension),
-          height: (height * scale).round().clamp(1, maxDimension),
-        );
-      },
-    );
-    if (nativeLongSide != null && nativeLongSide! <= maxDimension) {
-      return bytes;
-    }
-
-    final frame = await codec.getNextFrame();
-    source = frame.image;
-
-    final decodedLongSide = math.max(source.width, source.height);
-    if (decodedLongSide <= maxDimension) {
-      final data = await source.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null || data.lengthInBytes == 0) return bytes;
-      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    }
-
-    final scale = maxDimension / decodedLongSide;
-    final outW = math.max(1, (source.width * scale).round());
-    final outH = math.max(1, (source.height * scale).round());
-
-    final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(
-      recorder,
-      ui.Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
-    );
-    canvas.drawImageRect(
-      source,
-      ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
-      ui.Rect.fromLTWH(0, 0, outW.toDouble(), outH.toDouble()),
-      ui.Paint()..filterQuality = ui.FilterQuality.medium,
-    );
-    picture = recorder.endRecording();
-    rendered = await picture.toImage(outW, outH);
-    final data = await rendered.toByteData(format: ui.ImageByteFormat.png);
-    if (data == null || data.lengthInBytes == 0) return bytes;
-    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-  } catch (_) {
-    return bytes;
-  } finally {
-    rendered?.dispose();
-    picture?.dispose();
-    source?.dispose();
-    codec?.dispose();
-  }
 }
 
 /// 解析 tags 参数 (字符串数组或逗号分隔字符串)

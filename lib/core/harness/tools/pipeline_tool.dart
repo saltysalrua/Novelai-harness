@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 轻量纯 Dart CodeMode 编排工具：单轮内串联多步工具调用、变量拼装与中间结果过滤。
@@ -98,20 +98,7 @@ class RunPipelineTool extends AgentTool {
       );
     }
 
-    final env = <String, Object?>{};
-    final rawVars = args['vars'];
-    if (rawVars is Map) {
-      final varsScope = <String, Object?>{};
-      for (final entry in rawVars.entries) {
-        final key = '${entry.key}';
-        final resolved = _resolveValue(entry.value, env);
-        env[key] = resolved;
-        varsScope[key] = resolved;
-      }
-      env['vars'] = varsScope;
-    }
-
-    final stepOutputs = <String, _PipelineStepRecord>{};
+    final env = _initializeEnv(args['vars']);
     final orderedRecords = <_PipelineStepRecord>[];
     String? latestImageBase64;
     String latestImageMimeType = 'image/png';
@@ -125,130 +112,24 @@ class RunPipelineTool extends AgentTool {
         );
       }
 
-      final rawStep = rawSteps[i];
-      if (rawStep is! Map) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：第 ${i + 1} 步必须是对象。',
-        );
-      }
-
-      final step = Map<String, dynamic>.from(rawStep);
-      final stepId = (step['id'] as String?)?.trim().isNotEmpty == true
-          ? (step['id'] as String).trim()
-          : 'step_${i + 1}';
-      final toolName = (step['tool'] as String?)?.trim() ?? '';
-      if (toolName.isEmpty) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 缺少 tool 名称。',
-        );
-      }
-      if (toolName == name) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 不允许递归调用 $name。',
-        );
-      }
-
-      final whenValue = step['when'];
-      if (whenValue != null && !_evalCondition(whenValue, env)) {
-        final skipped = _PipelineStepRecord(
-          id: stepId,
-          toolName: toolName,
-          content: '(已跳过)',
-          isError: false,
-          silent: true,
-          skipped: true,
-        );
-        stepOutputs[stepId] = skipped;
-        orderedRecords.add(skipped);
-        continue;
-      }
-
-      var resolvedToolName = toolName;
-      String? legacyDanbooruAction;
-      var targetTool = registry.get(resolvedToolName);
-      if (targetTool == null) {
-        final mappedAction = DanbooruTagsTool.legacyActionForToolName(
-          resolvedToolName,
-        );
-        if (mappedAction != null && registry.get('danbooru_tags') != null) {
-          resolvedToolName = 'danbooru_tags';
-          legacyDanbooruAction = mappedAction;
-          targetTool = registry.get(resolvedToolName);
-        }
-      }
-      if (targetTool == null) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 引用了未知工具 "$toolName"。',
-        );
-      }
-      if (isToolAllowed != null && !isToolAllowed!(resolvedToolName)) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 的工具 "$toolName" 未在当前预设中启用。',
-        );
-      }
-
-      final rawArgs = step['args'];
-      if (rawArgs != null && rawArgs is! Map) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 的 args 必须是对象。',
-        );
-      }
-      final resolvedArgs = rawArgs is Map
-          ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
-          : <String, dynamic>{};
-      if (legacyDanbooruAction != null && !resolvedArgs.containsKey('action')) {
-        resolvedArgs['action'] = legacyDanbooruAction;
-      }
-
-      final ToolResult stepResult;
-      try {
-        stepResult = await targetTool.execute(
-          '${toolCallId}_$stepId',
-          resolvedArgs,
-        );
-      } catch (e) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: '步骤 [$stepId] 工具 "$toolName" 执行异常: $e',
-        );
-      }
-
-      if (stepResult.imageBase64 != null &&
-          stepResult.imageBase64!.isNotEmpty) {
-        latestImageBase64 = stepResult.imageBase64;
-        latestImageMimeType = stepResult.imageMimeType;
-      }
-
-      final filterMap = step['filter'] is Map
-          ? Map<String, dynamic>.from(step['filter'] as Map)
-          : null;
-      final filteredText = _applyFilter(stepResult.content, filterMap);
-      final silent = filterMap?['silent'] == true;
-
-      final record = _PipelineStepRecord(
-        id: stepId,
-        toolName: toolName,
-        content: filteredText,
-        rawLength: stepResult.content.length,
-        isError: stepResult.isError,
-        silent: silent,
+      final outcome = await _executeSingleStep(
+        toolCallId: toolCallId,
+        index: i,
+        rawStep: rawSteps[i],
+        env: env,
       );
-      stepOutputs[stepId] = record;
+      if (outcome.fatalError != null) return outcome.fatalError!;
+
+      final record = outcome.record!;
       orderedRecords.add(record);
+      if (outcome.imageBase64 != null) {
+        latestImageBase64 = outcome.imageBase64;
+        latestImageMimeType = outcome.imageMimeType!;
+      }
 
-      env[stepId] = filteredText;
-      env['last'] = filteredText;
-
-      if (stepResult.isError) {
+      if (record.isError) {
         hadAnyError = true;
-        final continueOnError = step['continue_on_error'] == true;
-        if (!continueOnError) {
+        if (!outcome.continueOnError) {
           return ToolResult(
             toolCallId: toolCallId,
             content: _formatReport(orderedRecords, args['return_steps']),
@@ -267,6 +148,224 @@ class RunPipelineTool extends AgentTool {
           hadAnyError && orderedRecords.every((r) => r.isError || r.skipped),
       imageBase64: latestImageBase64,
       imageMimeType: latestImageMimeType,
+    );
+  }
+
+  Map<String, Object?> _initializeEnv(Object? rawVars) {
+    final env = <String, Object?>{};
+    if (rawVars is Map) {
+      final varsScope = <String, Object?>{};
+      for (final entry in rawVars.entries) {
+        final key = '${entry.key}';
+        final resolved = _resolveValue(entry.value, env);
+        env[key] = resolved;
+        varsScope[key] = resolved;
+      }
+      env['vars'] = varsScope;
+    }
+    return env;
+  }
+
+  ({AgentTool? tool, String? legacyDanbooruAction, ToolResult? error})
+  _resolvePipelineTool({
+    required String toolCallId,
+    required String stepId,
+    required String toolName,
+  }) {
+    var resolvedToolName = toolName;
+    String? legacyDanbooruAction;
+    var targetTool = registry.get(resolvedToolName);
+    if (targetTool == null) {
+      final mappedAction = legacyDanbooruActionForToolName(resolvedToolName);
+      if (mappedAction != null && registry.get('danbooru_tags') != null) {
+        resolvedToolName = 'danbooru_tags';
+        legacyDanbooruAction = mappedAction;
+        targetTool = registry.get(resolvedToolName);
+      }
+    }
+    if (targetTool == null) {
+      return (
+        tool: null,
+        legacyDanbooruAction: null,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：步骤 [$stepId] 引用了未知工具 "$toolName"。',
+        ),
+      );
+    }
+    if (isToolAllowed != null && !isToolAllowed!(resolvedToolName)) {
+      return (
+        tool: null,
+        legacyDanbooruAction: null,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：步骤 [$stepId] 的工具 "$toolName" 未在当前预设中启用。',
+        ),
+      );
+    }
+    return (
+      tool: targetTool,
+      legacyDanbooruAction: legacyDanbooruAction,
+      error: null,
+    );
+  }
+
+  Future<
+    ({
+      _PipelineStepRecord? record,
+      bool continueOnError,
+      String? imageBase64,
+      String? imageMimeType,
+      ToolResult? fatalError,
+    })
+  >
+  _executeSingleStep({
+    required String toolCallId,
+    required int index,
+    required Object? rawStep,
+    required Map<String, Object?> env,
+  }) async {
+    if (rawStep is! Map) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：第 ${index + 1} 步必须是对象。',
+        ),
+      );
+    }
+
+    final step = Map<String, dynamic>.from(rawStep);
+    final stepId = (step['id'] as String?)?.trim().isNotEmpty == true
+        ? (step['id'] as String).trim()
+        : 'step_${index + 1}';
+    final toolName = (step['tool'] as String?)?.trim() ?? '';
+    if (toolName.isEmpty) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：步骤 [$stepId] 缺少 tool 名称。',
+        ),
+      );
+    }
+    if (toolName == name) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：步骤 [$stepId] 不允许递归调用 $name。',
+        ),
+      );
+    }
+
+    final whenValue = step['when'];
+    if (whenValue != null && !_evalCondition(whenValue, env)) {
+      return (
+        record: _PipelineStepRecord(
+          id: stepId,
+          toolName: toolName,
+          content: '(已跳过)',
+          isError: false,
+          silent: true,
+          skipped: true,
+        ),
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: null,
+      );
+    }
+
+    final resolvedTool = _resolvePipelineTool(
+      toolCallId: toolCallId,
+      stepId: stepId,
+      toolName: toolName,
+    );
+    if (resolvedTool.error != null) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: resolvedTool.error,
+      );
+    }
+
+    final rawArgs = step['args'];
+    if (rawArgs != null && rawArgs is! Map) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：步骤 [$stepId] 的 args 必须是对象。',
+        ),
+      );
+    }
+    final resolvedArgs = rawArgs is Map
+        ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
+        : <String, dynamic>{};
+    if (resolvedTool.legacyDanbooruAction != null &&
+        !resolvedArgs.containsKey('action')) {
+      resolvedArgs['action'] = resolvedTool.legacyDanbooruAction;
+    }
+
+    final ToolResult stepResult;
+    try {
+      stepResult = await resolvedTool.tool!.execute(
+        '${toolCallId}_$stepId',
+        resolvedArgs,
+      );
+    } catch (e) {
+      return (
+        record: null,
+        continueOnError: false,
+        imageBase64: null,
+        imageMimeType: null,
+        fatalError: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '步骤 [$stepId] 工具 "$toolName" 执行异常: $e',
+        ),
+      );
+    }
+
+    final filterMap = step['filter'] is Map
+        ? Map<String, dynamic>.from(step['filter'] as Map)
+        : null;
+    final filteredText = _applyFilter(stepResult.content, filterMap);
+    final silent = filterMap?['silent'] == true;
+
+    final record = _PipelineStepRecord(
+      id: stepId,
+      toolName: toolName,
+      content: filteredText,
+      rawLength: stepResult.content.length,
+      isError: stepResult.isError,
+      silent: silent,
+    );
+    env[stepId] = filteredText;
+    env['last'] = filteredText;
+
+    final hasImage =
+        stepResult.imageBase64 != null && stepResult.imageBase64!.isNotEmpty;
+    return (
+      record: record,
+      continueOnError: step['continue_on_error'] == true,
+      imageBase64: hasImage ? stepResult.imageBase64 : null,
+      imageMimeType: hasImage ? stepResult.imageMimeType : null,
+      fatalError: null,
     );
   }
 

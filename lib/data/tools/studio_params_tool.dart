@@ -1,13 +1,13 @@
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart'
-    show buildCharacterPromptsReport;
-import 'package:novelai_harness/core/harness/tools/reference_guide_tools.dart'
-    show buildReferenceGuidesReport;
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/tools/character_prompt_tools.dart'
+    show buildCharacterPromptsReport;
+import 'package:novelai_harness/data/tools/reference_guide_tools.dart'
+    show buildReferenceGuidesReport;
 
 /// 回调类型：更新生图参数
 typedef OnStudioParamsUpdate = void Function(NaiGenerationParams newParams);
@@ -255,8 +255,40 @@ class NovelAiGetStudioParamsTool extends AgentTool {
       );
     }
 
-    final lines = <String>[];
+    final lines = _collectRequestedParamLines(params, effective, requestedKeys);
 
+    if (lines.isEmpty) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content:
+            '未匹配到指定的参数名称: ${requestedKeys.join(', ')}。支持的键名: prompt, negative_prompt, effective_prompt, effective_negative_prompt, generation_backend, uc_preset, quality_preset, quality_toggle, character_ai_position, model, resolution, steps, scale, sampler, seed, opus_free_status 等。',
+      );
+    }
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      content: '工作台查询参数：\n${lines.join('\n')}',
+    );
+  }
+
+  List<String> _collectRequestedParamLines(
+    NaiGenerationParams params,
+    StudioEffectivePrompts effective,
+    List<String> requestedKeys,
+  ) {
+    final lines = <String>[];
+    _appendPromptParamLines(lines, params, effective, requestedKeys);
+    _appendSamplingParamLines(lines, params, requestedKeys);
+    _appendMetaParamLines(lines, params, requestedKeys);
+    return lines;
+  }
+
+  void _appendPromptParamLines(
+    List<String> lines,
+    NaiGenerationParams params,
+    StudioEffectivePrompts effective,
+    List<String> requestedKeys,
+  ) {
     if (requestedKeys.contains('prompt')) {
       lines.add('• 原始正向提示词: ${_agentVisibleParamText(params, params.prompt)}');
     }
@@ -278,6 +310,13 @@ class NovelAiGetStudioParamsTool extends AgentTool {
     if (requestedKeys.contains('generation_backend')) {
       lines.add('• 实际生图后端: ${effective.backend}');
     }
+  }
+
+  void _appendSamplingParamLines(
+    List<String> lines,
+    NaiGenerationParams params,
+    List<String> requestedKeys,
+  ) {
     if (requestedKeys.contains('model')) {
       lines.add('• 绘图模型: ${params.model.label} (${params.apiModelId})');
       if (params.supportsEffort) {
@@ -313,6 +352,13 @@ class NovelAiGetStudioParamsTool extends AgentTool {
         '• 噪声调度: ${params.noiseSchedule.label} (${params.noiseSchedule.id})',
       );
     }
+  }
+
+  void _appendMetaParamLines(
+    List<String> lines,
+    NaiGenerationParams params,
+    List<String> requestedKeys,
+  ) {
     if (requestedKeys.contains('quality_preset')) {
       lines.add(
         '• 质量标签: ${params.qualityToggle ? params.qualityPreset : 'Off'}',
@@ -347,19 +393,6 @@ class NovelAiGetStudioParamsTool extends AgentTool {
     if (requestedKeys.contains('references')) {
       lines.add('• 参考引导:\n${buildReferenceGuidesReport(params)}');
     }
-
-    if (lines.isEmpty) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content:
-            '未匹配到指定的参数名称: ${requestedKeys.join(', ')}。支持的键名: prompt, negative_prompt, effective_prompt, effective_negative_prompt, generation_backend, uc_preset, quality_preset, quality_toggle, character_ai_position, model, resolution, steps, scale, sampler, seed, opus_free_status 等。',
-      );
-    }
-
-    return ToolResult(
-      toolCallId: toolCallId,
-      content: '工作台查询参数：\n${lines.join('\n')}',
-    );
   }
 }
 
@@ -487,30 +520,32 @@ class NovelAiUpdateParamsTool extends AgentTool {
     List<String> blockedEntries,
   })
   _applyParamUpdates(NaiGenerationParams current, Map<String, dynamic> args) {
-    final updatedEntries = <String>[];
-    final blockedEntries = <String>[];
+    final draft = _StudioParamUpdateDraft.fromParams(current);
 
-    var prompt = current.prompt;
-    var negativePrompt = current.negativePrompt;
-    var model = current.model;
-    var width = current.width;
-    var height = current.height;
-    var steps = current.steps;
-    var scale = current.scale;
-    var cfgRescale = current.cfgRescale;
-    var sampler = current.sampler;
-    var noiseSchedule = current.noiseSchedule;
-    var qualityPreset = current.qualityPreset;
-    var qualityToggle = current.qualityToggle;
-    var characterAiPosition = current.characterAiPosition;
+    final mediumV5Locked = _applyPromptAndModelUpdates(draft, current, args);
+    _applyResolutionUpdates(draft, args);
+    _applySamplingUpdates(draft, args, mediumV5Locked: mediumV5Locked);
+    _applyQualityAndCharacterUpdates(draft, args);
 
+    return (
+      params: draft.toParams(current),
+      updatedEntries: draft.updatedEntries,
+      blockedEntries: draft.blockedEntries,
+    );
+  }
+
+  bool _applyPromptAndModelUpdates(
+    _StudioParamUpdateDraft draft,
+    NaiGenerationParams current,
+    Map<String, dynamic> args,
+  ) {
     // 1. 正向提示词
     if (args.containsKey('prompt')) {
       if (_isAllowed(PresetParamKeys.prompt)) {
-        prompt = parseOptionalStringArg(args['prompt']) ?? '';
-        updatedEntries.add('正向提示词: 已更新');
+        draft.prompt = parseOptionalStringArg(args['prompt']) ?? '';
+        draft.updatedEntries.add('正向提示词: 已更新');
       } else {
-        blockedEntries.add('正向提示词');
+        draft.blockedEntries.add('正向提示词');
       }
     }
 
@@ -519,80 +554,98 @@ class NovelAiUpdateParamsTool extends AgentTool {
       if (_isAllowed(PresetParamKeys.model)) {
         final modelStr = parseOptionalStringArg(args['model']);
         if (modelStr != null) {
-          model = NaiModel.values.firstWhere(
+          draft.model = NaiModel.values.firstWhere(
             (candidate) => candidate.id == modelStr,
           );
-          updatedEntries.add('模型: ${model.label}');
+          draft.updatedEntries.add('模型: ${draft.model.label}');
         }
       } else {
-        blockedEntries.add('生图模型');
+        draft.blockedEntries.add('生图模型');
       }
     }
 
-    final mediumV5Locked = current.isMediumEffort && model == NaiModel.v5Full;
+    final mediumV5Locked =
+        current.isMediumEffort && draft.model == NaiModel.v5Full;
 
     // 3. 负向提示词
     if (args.containsKey('negative_prompt')) {
       if (mediumV5Locked) {
-        blockedEntries.add('负向提示词（节约档锁定排除词）');
+        draft.blockedEntries.add('负向提示词（节约档锁定排除词）');
       } else if (_isAllowed(PresetParamKeys.negativePrompt)) {
-        negativePrompt = parseOptionalStringArg(args['negative_prompt']) ?? '';
-        updatedEntries.add('负向提示词: 已更新');
+        draft.negativePrompt =
+            parseOptionalStringArg(args['negative_prompt']) ?? '';
+        draft.updatedEntries.add('负向提示词: 已更新');
       } else {
-        blockedEntries.add('负向提示词');
+        draft.blockedEntries.add('负向提示词');
       }
     }
 
+    return mediumV5Locked;
+  }
+
+  void _applyResolutionUpdates(
+    _StudioParamUpdateDraft draft,
+    Map<String, dynamic> args,
+  ) {
     // 4. 分辨率 / 宽高
     if (args.containsKey('resolution_preset')) {
       if (_isAllowed(PresetParamKeys.resolution)) {
         final presetStr = parseOptionalStringArg(args['resolution_preset']);
         if (presetStr != null) {
           final preset = ResolutionPreset.fromKey(presetStr);
-          width = preset.width;
-          height = preset.height;
-          updatedEntries.add('分辨率预设: ${preset.label} (${width}x$height)');
+          draft.width = preset.width;
+          draft.height = preset.height;
+          draft.updatedEntries.add(
+            '分辨率预设: ${preset.label} (${draft.width}x${draft.height})',
+          );
         }
       } else {
-        blockedEntries.add('分辨率预设');
+        draft.blockedEntries.add('分辨率预设');
       }
-    } else {
-      if (args.containsKey('width')) {
-        if (_isAllowed(PresetParamKeys.width)) {
-          final w = parseNullableIntArg(args['width']);
-          if (w != null) {
-            width = ((w ~/ 64) * 64).clamp(64, 2048);
-            updatedEntries.add('宽度: $width');
-          }
-        } else {
-          blockedEntries.add('宽度');
-        }
-      }
-      if (args.containsKey('height')) {
-        if (_isAllowed(PresetParamKeys.height)) {
-          final h = parseNullableIntArg(args['height']);
-          if (h != null) {
-            height = ((h ~/ 64) * 64).clamp(64, 2048);
-            updatedEntries.add('高度: $height');
-          }
-        } else {
-          blockedEntries.add('高度');
-        }
-      }
+      return;
     }
 
+    if (args.containsKey('width')) {
+      if (_isAllowed(PresetParamKeys.width)) {
+        final w = parseNullableIntArg(args['width']);
+        if (w != null) {
+          draft.width = ((w ~/ 64) * 64).clamp(64, 2048);
+          draft.updatedEntries.add('宽度: ${draft.width}');
+        }
+      } else {
+        draft.blockedEntries.add('宽度');
+      }
+    }
+    if (args.containsKey('height')) {
+      if (_isAllowed(PresetParamKeys.height)) {
+        final h = parseNullableIntArg(args['height']);
+        if (h != null) {
+          draft.height = ((h ~/ 64) * 64).clamp(64, 2048);
+          draft.updatedEntries.add('高度: ${draft.height}');
+        }
+      } else {
+        draft.blockedEntries.add('高度');
+      }
+    }
+  }
+
+  void _applySamplingUpdates(
+    _StudioParamUpdateDraft draft,
+    Map<String, dynamic> args, {
+    required bool mediumV5Locked,
+  }) {
     // 5. 步数
     if (args.containsKey('steps')) {
       if (mediumV5Locked) {
-        blockedEntries.add('采样步数（节约档锁定为 14）');
+        draft.blockedEntries.add('采样步数（节约档锁定为 14）');
       } else if (_isAllowed(PresetParamKeys.steps)) {
         final s = parseNullableIntArg(args['steps']);
         if (s != null) {
-          steps = s.clamp(1, 50);
-          updatedEntries.add('步数: $steps');
+          draft.steps = s.clamp(1, 50);
+          draft.updatedEntries.add('步数: ${draft.steps}');
         }
       } else {
-        blockedEntries.add('采样步数');
+        draft.blockedEntries.add('采样步数');
       }
     }
 
@@ -601,41 +654,41 @@ class NovelAiUpdateParamsTool extends AgentTool {
       if (_isAllowed(PresetParamKeys.scale)) {
         final sc = parseNullableDoubleArg(args['scale']);
         if (sc != null) {
-          scale = sc.clamp(1.0, 20.0);
-          updatedEntries.add('CFG Scale: $scale');
+          draft.scale = sc.clamp(1.0, 20.0);
+          draft.updatedEntries.add('CFG Scale: ${draft.scale}');
         }
       } else {
-        blockedEntries.add('CFG Scale');
+        draft.blockedEntries.add('CFG Scale');
       }
     }
 
     // 7. CFG Rescale
     if (args.containsKey('cfg_rescale')) {
       if (mediumV5Locked) {
-        blockedEntries.add('CFG Rescale（节约档不可用）');
+        draft.blockedEntries.add('CFG Rescale（节约档不可用）');
       } else if (_isAllowed(PresetParamKeys.cfgRescale)) {
         final cr = parseNullableDoubleArg(args['cfg_rescale']);
         if (cr != null) {
-          cfgRescale = cr.clamp(0.0, 1.0);
-          updatedEntries.add('CFG Rescale: $cfgRescale');
+          draft.cfgRescale = cr.clamp(0.0, 1.0);
+          draft.updatedEntries.add('CFG Rescale: ${draft.cfgRescale}');
         }
       } else {
-        blockedEntries.add('CFG Rescale');
+        draft.blockedEntries.add('CFG Rescale');
       }
     }
 
     // 8. 采样器
     if (args.containsKey('sampler')) {
       if (mediumV5Locked) {
-        blockedEntries.add('采样器（节约档锁定为 Euler Ancestral）');
+        draft.blockedEntries.add('采样器（节约档锁定为 Euler Ancestral）');
       } else if (_isAllowed(PresetParamKeys.sampler)) {
         final samplerStr = parseOptionalStringArg(args['sampler']);
         if (samplerStr != null) {
-          sampler = NaiSampler.fromId(samplerStr);
-          updatedEntries.add('采样器: ${sampler.label}');
+          draft.sampler = NaiSampler.fromId(samplerStr);
+          draft.updatedEntries.add('采样器: ${draft.sampler.label}');
         }
       } else {
-        blockedEntries.add('采样器');
+        draft.blockedEntries.add('采样器');
       }
     }
 
@@ -644,29 +697,36 @@ class NovelAiUpdateParamsTool extends AgentTool {
       if (_isAllowed(PresetParamKeys.noiseSchedule)) {
         final nsStr = parseOptionalStringArg(args['noise_schedule']);
         if (nsStr != null) {
-          noiseSchedule = NoiseSchedule.fromId(nsStr);
-          updatedEntries.add('噪声调度: ${noiseSchedule.label}');
+          draft.noiseSchedule = NoiseSchedule.fromId(nsStr);
+          draft.updatedEntries.add('噪声调度: ${draft.noiseSchedule.label}');
         }
       } else {
-        blockedEntries.add('噪声调度');
+        draft.blockedEntries.add('噪声调度');
       }
     }
+  }
 
+  void _applyQualityAndCharacterUpdates(
+    _StudioParamUpdateDraft draft,
+    Map<String, dynamic> args,
+  ) {
     // 10. 质量预设
     if (args.containsKey('quality_preset')) {
       if (_isAllowed(PresetParamKeys.qualityPreset)) {
         final qpStr = parseOptionalStringArg(args['quality_preset']);
         if (qpStr != null) {
           // 关闭同时影响追加词串与请求元数据，不把 Off 当作未知档位。
-          qualityToggle = qpStr != 'Off' && qpStr != 'None';
-          if (qualityToggle) {
+          draft.qualityToggle = qpStr != 'Off' && qpStr != 'None';
+          if (draft.qualityToggle) {
             // 旧工具曾公开 Heavy；质量词中该值原本按 Standard 处理。
-            qualityPreset = qpStr == 'Heavy' ? 'Standard' : qpStr;
+            draft.qualityPreset = qpStr == 'Heavy' ? 'Standard' : qpStr;
           }
-          updatedEntries.add('质量预设: ${qualityToggle ? qualityPreset : 'Off'}');
+          draft.updatedEntries.add(
+            '质量预设: ${draft.qualityToggle ? draft.qualityPreset : 'Off'}',
+          );
         }
       } else {
-        blockedEntries.add('质量预设');
+        draft.blockedEntries.add('质量预设');
       }
     }
 
@@ -675,33 +735,13 @@ class NovelAiUpdateParamsTool extends AgentTool {
       if (_isAllowed(PresetParamKeys.characterAiPosition)) {
         final cap = parseNullableBoolArg(args['character_ai_position']);
         if (cap != null) {
-          characterAiPosition = cap;
-          updatedEntries.add('角色定位模式: ${cap ? 'AI 自动布局' : '自定义定位'}');
+          draft.characterAiPosition = cap;
+          draft.updatedEntries.add('角色定位模式: ${cap ? 'AI 自动布局' : '自定义定位'}');
         }
       } else {
-        blockedEntries.add('角色定位模式');
+        draft.blockedEntries.add('角色定位模式');
       }
     }
-
-    return (
-      params: current.copyWith(
-        prompt: prompt,
-        negativePrompt: negativePrompt,
-        model: model,
-        width: width,
-        height: height,
-        steps: steps,
-        scale: scale,
-        cfgRescale: cfgRescale,
-        sampler: sampler,
-        noiseSchedule: noiseSchedule,
-        qualityPreset: qualityPreset,
-        qualityToggle: qualityToggle,
-        characterAiPosition: characterAiPosition,
-      ),
-      updatedEntries: updatedEntries,
-      blockedEntries: blockedEntries,
-    );
   }
 
   ToolResult _formatUpdateSummary(
@@ -757,5 +797,75 @@ class NovelAiUpdateParamsTool extends AgentTool {
 
     onUpdateParams(outcome.params);
     return _formatUpdateSummary(toolCallId, updatedEntries, blockedEntries);
+  }
+}
+
+class _StudioParamUpdateDraft {
+  String prompt;
+  String negativePrompt;
+  NaiModel model;
+  int width;
+  int height;
+  int steps;
+  double scale;
+  double cfgRescale;
+  NaiSampler sampler;
+  NoiseSchedule noiseSchedule;
+  String qualityPreset;
+  bool qualityToggle;
+  bool characterAiPosition;
+  final List<String> updatedEntries = <String>[];
+  final List<String> blockedEntries = <String>[];
+
+  _StudioParamUpdateDraft({
+    required this.prompt,
+    required this.negativePrompt,
+    required this.model,
+    required this.width,
+    required this.height,
+    required this.steps,
+    required this.scale,
+    required this.cfgRescale,
+    required this.sampler,
+    required this.noiseSchedule,
+    required this.qualityPreset,
+    required this.qualityToggle,
+    required this.characterAiPosition,
+  });
+
+  factory _StudioParamUpdateDraft.fromParams(NaiGenerationParams params) {
+    return _StudioParamUpdateDraft(
+      prompt: params.prompt,
+      negativePrompt: params.negativePrompt,
+      model: params.model,
+      width: params.width,
+      height: params.height,
+      steps: params.steps,
+      scale: params.scale,
+      cfgRescale: params.cfgRescale,
+      sampler: params.sampler,
+      noiseSchedule: params.noiseSchedule,
+      qualityPreset: params.qualityPreset,
+      qualityToggle: params.qualityToggle,
+      characterAiPosition: params.characterAiPosition,
+    );
+  }
+
+  NaiGenerationParams toParams(NaiGenerationParams current) {
+    return current.copyWith(
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      model: model,
+      width: width,
+      height: height,
+      steps: steps,
+      scale: scale,
+      cfgRescale: cfgRescale,
+      sampler: sampler,
+      noiseSchedule: noiseSchedule,
+      qualityPreset: qualityPreset,
+      qualityToggle: qualityToggle,
+      characterAiPosition: characterAiPosition,
+    );
   }
 }

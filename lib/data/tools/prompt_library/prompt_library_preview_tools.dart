@@ -23,6 +23,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
   /// 允许通过 image_path 读取图片的根目录列表（未配置时默认拒绝 image_path）
   final FutureOr<List<String>> Function()? getAllowedImageDirs;
 
+  /// 预览图降采样回调（默认使用 `skia_image_codec.dart` 的 `downscalePreviewBytes`）
+  final PromptLibraryPreviewDownscaler downscalePreview;
+
   SetPromptLibraryPreviewTool({
     required this.getEntries,
     required this.updateEntry,
@@ -32,7 +35,9 @@ class SetPromptLibraryPreviewTool extends AgentTool {
     this.savePreviewBytes,
     this.copyPreviewFromPath,
     this.getAllowedImageDirs,
-  }) : super(
+    PromptLibraryPreviewDownscaler? downscalePreview,
+  }) : downscalePreview = downscalePreview ?? downscalePreviewBytes,
+       super(
          name: 'set_prompt_library_preview',
          label: '设置词库预览图',
          executionMode: ToolExecutionMode.sequential,
@@ -226,7 +231,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
       );
     }
 
-    final scaled = await downscalePreviewBytes(bytes);
+    final scaled = await downscalePreview(bytes);
     final savedPath = await saver(scaled);
     if (savedPath == null) {
       return ToolResult.error(
@@ -279,7 +284,7 @@ class SetPromptLibraryPreviewTool extends AgentTool {
 
     final String? savedPath;
     if (saver != null) {
-      final scaled = await downscalePreviewBytes(loaded.bytes!);
+      final scaled = await downscalePreview(loaded.bytes!);
       savedPath = await saver(scaled);
     } else {
       savedPath = await copier!(loaded.canonicalPath!);

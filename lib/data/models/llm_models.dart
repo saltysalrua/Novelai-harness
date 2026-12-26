@@ -1,10 +1,14 @@
 /// LLM 供应商与模型配置 (协议、思考强度、模型元数据与出厂目录)。
 library;
 
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/llm_cache_config.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 export 'package:novelai_harness/data/models/llm_cache_config.dart';
 export 'package:novelai_harness/data/models/llm_model_pricing.dart';
+
+part 'llm_provider_catalog.dart';
+part 'llm_provider_migrations.dart';
 
 /// LLM 接口协议类型 (纯结构化枚举，UI 展示名由 model_label_l10n 接管)
 enum LlmProtocol {
@@ -296,34 +300,12 @@ class LlmProviderConfig {
   }
 
   /// 动态计算最终完整的请求 API URL
-  String get fullEndpointUrl {
-    var base = baseUrl.trim();
-    if (base.isEmpty) return '';
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-    final path = protocol.defaultPath;
-    if (base.endsWith(path)) return base;
-    if (protocol == LlmProtocol.googleInteractions) {
-      if (base.endsWith('/openai')) {
-        base = base.substring(0, base.length - '/openai'.length);
-      }
-      final uri = Uri.tryParse(base);
-      if (uri != null &&
-          uri.host == 'generativelanguage.googleapis.com' &&
-          (uri.path.isEmpty || uri.path == '/')) {
-        return '$base/v1beta$path';
-      }
-    } else if (protocol == LlmProtocol.openAiChat) {
-      final uri = Uri.tryParse(base);
-      if (uri != null &&
-          uri.host == 'generativelanguage.googleapis.com' &&
-          (base.endsWith('/v1beta') || base.endsWith('/v1'))) {
-        return '$base/openai$path';
-      }
-    }
-    return '$base$path';
-  }
+  String get fullEndpointUrl => normalizeLlmProtocolEndpoint(
+    baseUrl,
+    defaultPath: protocol.defaultPath,
+    isGoogleInteractions: protocol == LlmProtocol.googleInteractions,
+    isOpenAiChat: protocol == LlmProtocol.openAiChat,
+  );
 
   LlmProviderConfig copyWith({
     String? id,
@@ -372,7 +354,6 @@ class LlmProviderConfig {
   factory LlmProviderConfig.fromJson(Map<String, dynamic> json) {
     final baseUrl =
         json['baseUrl'] as String? ?? defaultDeepSeekProvider.baseUrl;
-    final isOfficialDeepSeek = _isOfficialDeepSeekBaseUrl(baseUrl);
     final legacyModelValue = json['model'] as String?;
     final legacyModel = legacyModelValue == null || legacyModelValue.isEmpty
         ? null
@@ -386,36 +367,12 @@ class LlmProviderConfig {
           .toList();
     }
 
-    // 兼容旧版单模型字段：官方退役别名升级到当前目录，
-    // 中转站与用户自定义模型仍按原值构造。
     if (parsedModels.isEmpty) {
-      if (isOfficialDeepSeek &&
-          (legacyModel == null ||
-              _retiredDeepSeekAliases.contains(legacyModel))) {
-        parsedModels = defaultDeepSeekProvider.models
-            .map(
-              (model) => model.id == defaultDeepSeekProvider.activeModelId
-                  ? model.copyWith(temperature: legacyTemperature)
-                  : model,
-            )
-            .toList();
-      } else {
-        final modelId = legacyModel ?? 'deepseek-chat';
-        LlmModelConfig? defaultModel;
-        if (isOfficialDeepSeek) {
-          for (final candidate in defaultDeepSeekProvider.models) {
-            if (candidate.id == modelId) {
-              defaultModel = candidate;
-              break;
-            }
-          }
-        }
-        parsedModels = [
-          (defaultModel ?? LlmModelConfig(id: modelId, name: modelId)).copyWith(
-            temperature: legacyTemperature,
-          ),
-        ];
-      }
+      parsedModels = _buildLegacyFallbackModels(
+        baseUrl: baseUrl,
+        legacyModel: legacyModel,
+        legacyTemperature: legacyTemperature,
+      );
     }
 
     final savedActiveId = json['activeModelId'] as String?;
@@ -423,555 +380,35 @@ class LlmProviderConfig {
         ? (legacyModel ?? parsedModels.first.id)
         : savedActiveId;
 
-    return LlmProviderConfig(
-      id:
-          json['id'] as String? ??
-          'provider_${DateTime.now().millisecondsSinceEpoch}',
-      name: json['name'] as String? ?? 'Custom Provider',
-      baseUrl: baseUrl,
-      protocol: LlmProtocol.fromId(json['protocol'] as String? ?? 'openai'),
-      apiKey: json['apiKey'] as String? ?? '',
-      models: parsedModels,
-      activeModelId: activeId,
-      thinkingParamFormat: ThinkingParamFormat.fromId(
-        json['thinkingParamFormat'] as String?,
+    return _migrateLegacyLlmProvider(
+      LlmProviderConfig(
+        id:
+            json['id'] as String? ??
+            'provider_${DateTime.now().millisecondsSinceEpoch}',
+        name: json['name'] as String? ?? 'Custom Provider',
+        baseUrl: baseUrl,
+        protocol: LlmProtocol.fromId(json['protocol'] as String? ?? 'openai'),
+        apiKey: json['apiKey'] as String? ?? '',
+        models: parsedModels,
+        activeModelId: activeId,
+        thinkingParamFormat: ThinkingParamFormat.fromId(
+          json['thinkingParamFormat'] as String?,
+        ),
+        promptToolUse: json['promptToolUse'] == true,
+        // 旧配置没有该字段时保持流式，避免升级后请求行为变化。
+        streaming: json['streaming'] is bool ? json['streaming'] as bool : true,
+        defaultCacheConfig: LlmCacheConfig.fromJson(json['defaultCacheConfig']),
       ),
-      promptToolUse: json['promptToolUse'] == true,
-      // 旧配置没有该字段时保持流式，避免升级后请求行为变化。
-      streaming: json['streaming'] is bool ? json['streaming'] as bool : true,
-      defaultCacheConfig: LlmCacheConfig.fromJson(json['defaultCacheConfig']),
-    )._migrateOfficialDeepSeekAliases()._migrateCanonicalChatBuiltins();
+    );
   }
-
-  static const _retiredDeepSeekAliases = {
-    'deepseek-chat',
-    'deepseek-reasoner',
-    'deepseek-v4-flash',
-    'deepseek-v4-flash-vision-exp',
-  };
-
-  static bool _isOfficialDeepSeekBaseUrl(String baseUrl) =>
-      Uri.tryParse(baseUrl)?.host == 'api.deepseek.com';
 
   /// 将指向本供应商模型的已存引用收敛到迁移后的正式 ID。
-  String canonicalizeModelId(String modelId) {
-    if (_isOfficialDeepSeekBaseUrl(baseUrl) &&
-        _retiredDeepSeekAliases.contains(modelId) &&
-        models.any(
-          (model) => model.id == defaultDeepSeekProvider.activeModelId,
-        )) {
-      return defaultDeepSeekProvider.activeModelId;
-    }
-    if (id == 'anthropic' &&
-        baseUrl == 'https://api.anthropic.com/v1' &&
-        _legacyAnthropicModelIds.contains(modelId)) {
-      final target = modelId == 'claude-3-5-haiku-20241022'
-          ? 'claude-haiku-4-5-20251001'
-          : 'claude-sonnet-5';
-      if (models.any((model) => model.id == target)) return target;
-    }
-    return modelId;
-  }
+  String canonicalizeModelId(String modelId) =>
+      _canonicalizeLlmProviderModelId(this, modelId);
 
-  /// 仅对官方主机的退役别名做就地迁移。
-  ///
-  /// 已有的正式模型、自定义模型与有效选中项保持不变；仅在没有
-  /// deepseek-flash 时，用当前官方元数据替换别名并继承用户温度。
-  LlmProviderConfig _migrateOfficialDeepSeekAliases() {
-    if (!_isOfficialDeepSeekBaseUrl(baseUrl)) return this;
-
-    final firstAliasIndex = models.indexWhere(
-      (model) => _retiredDeepSeekAliases.contains(model.id),
-    );
-    if (firstAliasIndex < 0) {
-      final hasActiveModel = models.any((model) => model.id == activeModelId);
-      return hasActiveModel || models.isEmpty
-          ? this
-          : copyWith(activeModelId: models.first.id);
-    }
-
-    final hasCanonicalFlash = models.any(
-      (model) => model.id == defaultDeepSeekProvider.activeModelId,
-    );
-    final migratedModels = models
-        .where((model) => !_retiredDeepSeekAliases.contains(model.id))
-        .toList();
-
-    if (!hasCanonicalFlash) {
-      final selectedAlias = models.where(
-        (model) =>
-            model.id == activeModelId &&
-            _retiredDeepSeekAliases.contains(model.id),
-      );
-      final source = selectedAlias.isNotEmpty
-          ? selectedAlias.first
-          : models[firstAliasIndex];
-      final flash = defaultDeepSeekProvider.activeModel.copyWith(
-        temperature: source.temperature,
-      );
-      migratedModels.insert(firstAliasIndex, flash);
-    }
-
-    final migratedActiveId = _retiredDeepSeekAliases.contains(activeModelId)
-        ? defaultDeepSeekProvider.activeModelId
-        : activeModelId;
-    final hasActiveModel = migratedModels.any(
-      (model) => model.id == migratedActiveId,
-    );
-    return copyWith(
-      models: migratedModels,
-      activeModelId: hasActiveModel
-          ? migratedActiveId
-          : migratedModels.first.id,
-    );
-  }
-
-  static const _legacyAnthropicModelIds = {
-    'claude-3-7-sonnet-20250219',
-    'claude-3-5-sonnet-20241022',
-    'claude-3-5-haiku-20241022',
-  };
-
-  static const _currentAnthropicModels = [
-    LlmModelConfig(
-      id: 'claude-sonnet-5',
-      name: 'Claude Sonnet 5',
-      input: ['text', 'image'],
-      contextWindow: 1000000,
-      maxTokens: 128000,
-      temperature: 1.0,
-    ),
-    LlmModelConfig(
-      id: 'claude-haiku-4-5-20251001',
-      name: 'Claude Haiku 4.5',
-      input: ['text', 'image'],
-      contextWindow: 200000,
-      maxTokens: 64000,
-      temperature: 1.0,
-    ),
-  ];
-
-  /// 只迁移能精确识别的旧出厂预设；中转站与用户模型保持原样。
-  LlmProviderConfig _migrateCanonicalChatBuiltins() {
-    var migrated = this;
-    if (migrated.id == 'anthropic' &&
-        migrated.baseUrl == 'https://api.anthropic.com/v1' &&
-        migrated.protocol == LlmProtocol.anthropicMessages &&
-        _legacyAnthropicModelIds.every(
-          (id) => migrated.models.any((model) => model.id == id),
-        )) {
-      LlmModelConfig? modelWithId(String id) {
-        for (final model in migrated.models) {
-          if (model.id == id) return model;
-        }
-        return null;
-      }
-
-      final activeLegacy = modelWithId(migrated.activeModelId);
-      final sonnetSource =
-          activeLegacy != null && activeLegacy.id.contains('sonnet')
-          ? activeLegacy
-          : modelWithId('claude-3-7-sonnet-20250219')!;
-      final haikuSource = modelWithId('claude-3-5-haiku-20241022')!;
-      final existingSonnet = modelWithId(_currentAnthropicModels[0].id);
-      final existingHaiku = modelWithId(_currentAnthropicModels[1].id);
-      final sonnet =
-          existingSonnet ??
-          _currentAnthropicModels[0].copyWith(
-            temperature: sonnetSource.temperature,
-            cacheConfig: sonnetSource.cacheConfig,
-          );
-      final haiku =
-          existingHaiku ??
-          _currentAnthropicModels[1].copyWith(
-            temperature: haikuSource.temperature,
-            cacheConfig: haikuSource.cacheConfig,
-          );
-      final firstLegacy = migrated.models.indexWhere(
-        (model) => _legacyAnthropicModelIds.contains(model.id),
-      );
-      final replacementIds = {sonnet.id, haiku.id};
-      final nextModels = migrated.models
-          .where(
-            (model) =>
-                !_legacyAnthropicModelIds.contains(model.id) &&
-                !replacementIds.contains(model.id),
-          )
-          .toList();
-      final insertAt = firstLegacy > nextModels.length
-          ? nextModels.length
-          : firstLegacy;
-      nextModels.insertAll(insertAt, [sonnet, haiku]);
-      final nextActive = switch (migrated.activeModelId) {
-        'claude-3-5-haiku-20241022' => haiku.id,
-        final id when _legacyAnthropicModelIds.contains(id) => sonnet.id,
-        final id => id,
-      };
-      migrated = migrated.copyWith(
-        protocol: LlmProtocol.openAiChat,
-        models: nextModels,
-        activeModelId: nextModels.any((model) => model.id == nextActive)
-            ? nextActive
-            : sonnet.id,
-      );
-    }
-
-    if (migrated.id == 'google' &&
-        migrated.baseUrl ==
-            'https://generativelanguage.googleapis.com/v1beta/openai' &&
-        migrated.protocol == LlmProtocol.openAiChat) {
-      LlmModelConfig? flash;
-      LlmModelConfig? pro;
-      for (final model in migrated.models) {
-        if (model.id == 'gemini-2.5-flash') flash = model;
-        if (model.id == 'gemini-2.5-pro') pro = model;
-      }
-      if (flash?.contextWindow == 1000000 && pro?.contextWindow == 2000000) {
-        migrated = migrated.copyWith(
-          models: migrated.models.map((model) {
-            return switch (model.id) {
-              'gemini-2.5-flash' => model.copyWith(
-                contextWindow: 1048576,
-                supportsThinkingOff: true,
-              ),
-              'gemini-2.5-pro' => model.copyWith(
-                contextWindow: 1048576,
-                supportsThinkingOff: false,
-              ),
-              _ => model,
-            };
-          }).toList(),
-        );
-      }
-    }
-
-    if (migrated.models.any(_needsGeminiThinkingMigration)) {
-      migrated = migrated.copyWith(
-        models: migrated.models.map(_migrateGeminiThinkingModel).toList(),
-      );
-    }
-    return migrated;
-  }
-
-  static bool _needsGeminiThinkingMigration(LlmModelConfig model) {
-    final lower = model.id.toLowerCase().replaceFirst(RegExp(r'^models/'), '');
-    if (!lower.startsWith('gemini-4') && !lower.startsWith('gemini-3')) {
-      return false;
-    }
-    if (lower.contains('image') ||
-        lower.contains('tts') ||
-        lower.contains('embedding')) {
-      return false;
-    }
-    return !model.reasoning ||
-        model.supportsThinkingOff ||
-        model.supportedThinkingLevels.isEmpty;
-  }
-
-  static LlmModelConfig _migrateGeminiThinkingModel(LlmModelConfig model) {
-    if (!_needsGeminiThinkingMigration(model)) return model;
-    return model.copyWith(
-      reasoning: true,
-      supportsThinkingOff: false,
-      supportedThinkingLevels: model.supportedThinkingLevels.isNotEmpty
-          ? model.supportedThinkingLevels
-                .where(
-                  (e) =>
-                      e == ThinkingEffort.low ||
-                      e == ThinkingEffort.medium ||
-                      e == ThinkingEffort.high,
-                )
-                .toList()
-          : const [
-              ThinkingEffort.low,
-              ThinkingEffort.medium,
-              ThinkingEffort.high,
-            ],
-      preferredThinkingEffort:
-          model.preferredThinkingEffort ?? ThinkingEffort.medium,
-    );
-  }
-
-  // 官方文档核验于 2026-09-17：
-  // https://api-docs.deepseek.com/quick_start/pricing
-  // https://api-docs.deepseek.com/guides/thinking_mode/
-  // https://api-docs.deepseek.com/guides/vision/
-  static const defaultDeepSeekProvider = LlmProviderConfig(
-    id: 'deepseek',
-    name: 'DeepSeek',
-    baseUrl: 'https://api.deepseek.com',
-    protocol: LlmProtocol.openAiChat,
-    activeModelId: 'deepseek-flash',
-    models: [
-      LlmModelConfig(
-        id: 'deepseek-flash',
-        name: 'DeepSeek V4.1 Flash',
-        reasoning: true,
-        input: ['text', 'image'],
-        supportedThinkingLevels: [
-          ThinkingEffort.low,
-          ThinkingEffort.high,
-          ThinkingEffort.max,
-        ],
-        preferredThinkingEffort: ThinkingEffort.high,
-        contextWindow: 1000000,
-        maxTokens: 393216,
-        temperature: 1.0,
-      ),
-      LlmModelConfig(
-        id: 'deepseek-v4-pro',
-        name: 'DeepSeek V4 Pro',
-        reasoning: true,
-        input: ['text'],
-        supportedThinkingLevels: [
-          ThinkingEffort.low,
-          ThinkingEffort.high,
-          ThinkingEffort.max,
-        ],
-        preferredThinkingEffort: ThinkingEffort.high,
-        contextWindow: 1000000,
-        maxTokens: 393216,
-        temperature: 1.0,
-      ),
-    ],
-  );
+  static const defaultDeepSeekProvider = kDefaultDeepSeekProvider;
 
   /// 内置出厂预设供应商与模型目录。
-  static List<LlmProviderConfig> get defaultProviders => [
-    // 1. DeepSeek 官方
-    defaultDeepSeekProvider,
-
-    // 2. OpenAI 官方
-    const LlmProviderConfig(
-      id: 'openai',
-      name: 'OpenAI',
-      baseUrl: 'https://api.openai.com/v1',
-      protocol: LlmProtocol.openAiChat,
-      apiKey: '',
-      activeModelId: 'gpt-4o',
-      models: [
-        LlmModelConfig(
-          id: 'gpt-4o',
-          name: 'GPT-4o',
-          reasoning: false,
-          input: ['text', 'image'],
-          contextWindow: 128000,
-          maxTokens: 16384,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'gpt-4o-mini',
-          name: 'GPT-4o Mini',
-          reasoning: false,
-          input: ['text', 'image'],
-          contextWindow: 128000,
-          maxTokens: 16384,
-          temperature: 1.0,
-        ),
-      ],
-    ),
-
-    // 3. Anthropic 官方
-    const LlmProviderConfig(
-      id: 'anthropic',
-      name: 'Anthropic',
-      baseUrl: 'https://api.anthropic.com/v1',
-      protocol: LlmProtocol.openAiChat,
-      apiKey: '',
-      activeModelId: 'claude-sonnet-5',
-      models: _currentAnthropicModels,
-    ),
-
-    // 4. Google (Gemini)
-    const LlmProviderConfig(
-      id: 'google',
-      name: 'Google Gemini',
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      protocol: LlmProtocol.openAiChat,
-      apiKey: '',
-      activeModelId: 'gemini-2.5-flash',
-      models: [
-        LlmModelConfig(
-          id: 'gemini-2.5-flash',
-          name: 'Gemini 2.5 Flash',
-          reasoning: true,
-          input: ['text', 'image'],
-          supportedThinkingLevels: [
-            ThinkingEffort.low,
-            ThinkingEffort.medium,
-            ThinkingEffort.high,
-          ],
-          contextWindow: 1048576,
-          maxTokens: 65536,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'gemini-2.5-pro',
-          name: 'Gemini 2.5 Pro',
-          reasoning: true,
-          input: ['text', 'image'],
-          supportedThinkingLevels: [
-            ThinkingEffort.low,
-            ThinkingEffort.medium,
-            ThinkingEffort.high,
-          ],
-          supportsThinkingOff: false,
-          contextWindow: 1048576,
-          maxTokens: 65536,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'gemini-4-argon',
-          name: 'Gemini 4 Argon',
-          reasoning: true,
-          input: ['text', 'image'],
-          supportedThinkingLevels: [
-            ThinkingEffort.low,
-            ThinkingEffort.medium,
-            ThinkingEffort.high,
-          ],
-          preferredThinkingEffort: ThinkingEffort.medium,
-          supportsThinkingOff: false,
-          contextWindow: 1048576,
-          maxTokens: 65536,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'gemini-3.8-flash',
-          name: 'Gemini 3.8 Flash',
-          reasoning: true,
-          input: ['text', 'image'],
-          supportedThinkingLevels: [
-            ThinkingEffort.low,
-            ThinkingEffort.medium,
-            ThinkingEffort.high,
-          ],
-          preferredThinkingEffort: ThinkingEffort.medium,
-          supportsThinkingOff: false,
-          contextWindow: 1048576,
-          maxTokens: 65536,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'gemini-nano-banana-3',
-          name: 'Nano Banana 3',
-          reasoning: true,
-          input: ['text', 'image'],
-          supportedThinkingLevels: [
-            ThinkingEffort.low,
-            ThinkingEffort.medium,
-            ThinkingEffort.high,
-          ],
-          preferredThinkingEffort: ThinkingEffort.medium,
-          contextWindow: 1048576,
-          maxTokens: 65536,
-          temperature: 1.0,
-          imageOutput: true,
-        ),
-      ],
-    ),
-
-    // 5. SiliconFlow (硅基流动)
-    const LlmProviderConfig(
-      id: 'siliconflow',
-      name: 'SiliconFlow',
-      baseUrl: 'https://api.siliconflow.cn/v1',
-      protocol: LlmProtocol.openAiChat,
-      apiKey: '',
-      activeModelId: 'deepseek-ai/DeepSeek-V3',
-      models: [
-        LlmModelConfig(
-          id: 'deepseek-ai/DeepSeek-V3',
-          name: 'DeepSeek V3 (SiliconFlow)',
-          reasoning: false,
-          input: ['text'],
-          contextWindow: 64000,
-          maxTokens: 8192,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'deepseek-ai/DeepSeek-R1',
-          name: 'DeepSeek R1 (SiliconFlow)',
-          reasoning: true,
-          input: ['text'],
-          supportedThinkingLevels: [ThinkingEffort.high],
-          contextWindow: 64000,
-          maxTokens: 8192,
-          temperature: 0.6,
-        ),
-      ],
-    ),
-
-    // 6. Ollama 本地模型
-    const LlmProviderConfig(
-      id: 'ollama',
-      name: 'Ollama (Local)',
-      baseUrl: 'http://localhost:11434/v1',
-      protocol: LlmProtocol.openAiChat,
-      apiKey: '',
-      activeModelId: 'llama3.3',
-      models: [
-        LlmModelConfig(
-          id: 'llama3.3',
-          name: 'Llama 3.3 70B',
-          reasoning: false,
-          input: ['text'],
-          contextWindow: 128000,
-          maxTokens: 8192,
-          temperature: 1.0,
-        ),
-        LlmModelConfig(
-          id: 'deepseek-r1:14b',
-          name: 'DeepSeek R1 14B',
-          reasoning: true,
-          input: ['text'],
-          supportedThinkingLevels: [ThinkingEffort.high],
-          contextWindow: 64000,
-          maxTokens: 8192,
-          temperature: 0.6,
-        ),
-        LlmModelConfig(
-          id: 'qwen2.5:7b',
-          name: 'Qwen 2.5 7B',
-          reasoning: false,
-          input: ['text'],
-          contextWindow: 32000,
-          maxTokens: 8192,
-          temperature: 1.0,
-        ),
-      ],
-    ),
-
-    // 7. VolcEngine Seedream (AgentPlan 图像生成与编辑)
-    const LlmProviderConfig(
-      id: 'volcengine_seedream',
-      name: 'VolcEngine Seedream',
-      baseUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
-      protocol: LlmProtocol.openAiImages,
-      apiKey: '',
-      activeModelId: 'doubao-seedream-5-0-flash',
-      models: [
-        LlmModelConfig(
-          id: 'doubao-seedream-5-0-flash',
-          name: 'Seedream 5.0 Flash',
-          reasoning: false,
-          input: ['text', 'image'],
-          contextWindow: 32000,
-          maxTokens: 4096,
-          temperature: 1.0,
-          imageOutput: true,
-        ),
-        LlmModelConfig(
-          id: 'doubao-seedream-5.0-pro',
-          name: 'Seedream 5.0 Pro',
-          reasoning: false,
-          input: ['text', 'image'],
-          contextWindow: 32000,
-          maxTokens: 4096,
-          temperature: 1.0,
-          imageOutput: true,
-        ),
-      ],
-    ),
-  ];
+  static List<LlmProviderConfig> get defaultProviders =>
+      buildDefaultLlmProviders();
 }

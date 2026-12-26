@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
@@ -50,49 +51,11 @@ class LlmModelFetcher {
   }
 
   /// 计算用于获取模型列表的端点 URL
-  static String calculateModelsEndpoint(String baseUrl, LlmProtocol protocol) {
-    var base = baseUrl.trim();
-    if (base.isEmpty) return '';
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
-    }
-
-    // 移除尾部可能附带的特定对话或图像端点
-    if (base.endsWith('/chat/completions')) {
-      base = base.substring(0, base.length - '/chat/completions'.length);
-    } else if (base.endsWith('/responses')) {
-      base = base.substring(0, base.length - '/responses'.length);
-    } else if (base.endsWith('/messages')) {
-      base = base.substring(0, base.length - '/messages'.length);
-    } else if (base.endsWith('/interactions')) {
-      base = base.substring(0, base.length - '/interactions'.length);
-    } else if (base.endsWith('/images/generations')) {
-      base = base.substring(0, base.length - '/images/generations'.length);
-    }
-
-    if (protocol == LlmProtocol.googleInteractions) {
-      if (base.endsWith('/openai')) {
-        base = base.substring(0, base.length - '/openai'.length);
-      }
-      final uri = Uri.tryParse(base);
-      if (uri != null &&
-          uri.host == 'generativelanguage.googleapis.com' &&
-          (uri.path.isEmpty || uri.path == '/')) {
-        return '$base/v1beta/models';
-      }
-    }
-
-    if (base.endsWith('/models') || base.endsWith('/api/tags')) {
-      return base;
-    }
-
-    // Ollama 端口 11434 且无 /v1 时优先 /api/tags，或直接拼接 /models
-    if (base.contains(':11434') && !base.contains('/v1')) {
-      return '$base/api/tags';
-    }
-
-    return '$base/models';
-  }
+  static String calculateModelsEndpoint(String baseUrl, LlmProtocol protocol) =>
+      normalizeModelsListEndpoint(
+        baseUrl,
+        isGoogleInteractions: protocol == LlmProtocol.googleInteractions,
+      );
 
   static bool _isGeminiReasoningModelId(String lowerId) {
     final clean = lowerId.replaceFirst(RegExp(r'^models/'), '');

@@ -1,25 +1,21 @@
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart'
-    show
-        CanvasHistoryGetter,
-        CanvasImageBytesLoader,
-        ModelVisionChecker,
-        resolveCanvasImageBytes,
-        unavailableCanvasImageResult;
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
-import 'package:novelai_harness/core/harness/tools/tool_image_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/overlay_render_result.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
-
-export 'package:novelai_harness/data/models/overlay_render_result.dart'
-    show AnnotationOverlayRenderResult;
+import 'package:novelai_harness/data/tools/canvas_view_tool.dart'
+    show
+        CanvasHistoryGetter,
+        CanvasImageBytesLoader,
+        ModelVisionChecker,
+        resolveCanvasImageBytes,
+        unavailableCanvasImageResult;
+import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
 
 part 'annotation_write_tools.dart';
 
@@ -115,6 +111,44 @@ class ViewImageAnnotationsTool extends AgentTool {
     final width = dims?.width ?? params.width;
     final height = dims?.height ?? params.height;
 
+    final attachment = await _prepareAttachment(
+      imageBytes: imageBytes,
+      annotations: annotations,
+      attachImage: attachImage,
+      withOverlay: withOverlay,
+      fullResolution: fullResolution,
+    );
+
+    final content = _buildAnnotationsReport(
+      index: index,
+      historyCount: history.length,
+      targetImage: targetImage,
+      width: width,
+      height: height,
+      hasAttachment: attachment.bytes != null,
+      overlayApplied: attachment.overlayApplied,
+      fullResolution: fullResolution,
+    );
+
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: 'view_image_annotations',
+      content: content,
+      imageBase64: attachment.bytes != null
+          ? await base64EncodeIsolated(attachment.bytes!)
+          : null,
+      imageMimeType: attachment.mimeType,
+    );
+  }
+
+  Future<({Uint8List? bytes, String mimeType, bool overlayApplied})>
+  _prepareAttachment({
+    required Uint8List imageBytes,
+    required List<ImageAnnotation> annotations,
+    required bool attachImage,
+    required bool withOverlay,
+    required bool fullResolution,
+  }) async {
     Uint8List? finalImageBytes;
     var overlayApplied = false;
 
@@ -140,7 +174,7 @@ class ViewImageAnnotationsTool extends AgentTool {
 
     // 视觉附件压缩：默认压到最长边 1024px 控制视觉 Token；
     // 覆盖层已在非原图模式下一次性直出 ≤1024px 白底 PNG，无需二次编解码
-    String resultMime = (finalImageBytes == null || overlayApplied)
+    var resultMime = (finalImageBytes == null || overlayApplied)
         ? 'image/png'
         : sniffImageMimeType(finalImageBytes);
     if (finalImageBytes != null && !fullResolution && !overlayApplied) {
@@ -149,6 +183,25 @@ class ViewImageAnnotationsTool extends AgentTool {
       resultMime = compressed.mimeType;
     }
 
+    return (
+      bytes: finalImageBytes,
+      mimeType: resultMime,
+      overlayApplied: overlayApplied,
+    );
+  }
+
+  String _buildAnnotationsReport({
+    required int index,
+    required int historyCount,
+    required NaiGeneratedImage targetImage,
+    required int width,
+    required int height,
+    required bool hasAttachment,
+    required bool overlayApplied,
+    required bool fullResolution,
+  }) {
+    final annotations = targetImage.annotations;
+    final params = targetImage.params;
     final isLatest = index == 0;
     final timeStr = targetImage.createdAt
         .toIso8601String()
@@ -157,7 +210,7 @@ class ViewImageAnnotationsTool extends AgentTool {
         .first;
 
     final lines = <String>[
-      '已获取画板图片批注 (索引: $index, ${isLatest ? '当前最新图片' : '从新到旧第 ${index + 1} 张'}，共 ${history.length} 张)：',
+      '已获取画板图片批注 (索引: $index, ${isLatest ? '当前最新图片' : '从新到旧第 ${index + 1} 张'}，共 $historyCount 张)：',
       '• 图片尺寸: ${width}x$height px',
       '• 来源类型: ${targetImage.isImportedReference ? '导入参考图' : 'NovelAI 生成图'}',
       if (!targetImage.isImportedReference) ...[
@@ -173,50 +226,17 @@ class ViewImageAnnotationsTool extends AgentTool {
       lines.add('（该图片当前暂无用户批注）');
     } else {
       for (var i = 0; i < annotations.length; i++) {
-        final ann = annotations[i];
-        final num = i + 1;
-        final typeLabel = ann.type.label;
-        final note = ann.note.trim().isEmpty ? '（未填写文字描述）' : ann.note.trim();
-
-        lines.add('【批注 $num】[$typeLabel]');
-        lines.add('• 批注 ID: ${ann.id}');
-        lines.add('• 批注内容: "$note"');
-
-        if (ann.type == AnnotationType.rect && ann.rect != null) {
-          final r = ann.rect!;
-          final bbox = ann.toBBox();
-          final pxR = ann.toPixelRect(width, height);
-          lines.add(
-            '• 相对坐标 (归一化，可直接作为 novelai_inpaint 的 rect 参数): [${bbox?[0]}, ${bbox?[1]}, ${bbox?[2]}, ${bbox?[3]}] (ymin, xmin, ymax, xmax)',
-          );
-          lines.add(
-            '• 百分比坐标: x: ${(r.left * 100).toStringAsFixed(1)}%, y: ${(r.top * 100).toStringAsFixed(1)}%, w: ${(r.width * 100).toStringAsFixed(1)}%, h: ${(r.height * 100).toStringAsFixed(1)}%',
-          );
-          if (pxR != null) {
-            lines.add(
-              '• 像素位置: [left: ${pxR.left.round()}px, top: ${pxR.top.round()}px, right: ${pxR.right.round()}px, bottom: ${pxR.bottom.round()}px] (宽: ${pxR.width.round()}px, 高: ${pxR.height.round()}px)',
-            );
-          }
-        } else if (ann.type == AnnotationType.point && ann.point != null) {
-          final p = ann.point!;
-          final pxP = ann.toPixelPoint(width, height);
-          lines.add(
-            '• 相对坐标 (归一化): [x: ${p.dx.toStringAsFixed(4)}, y: ${p.dy.toStringAsFixed(4)}]',
-          );
-          lines.add(
-            '• 百分比坐标: x: ${(p.dx * 100).toStringAsFixed(1)}%, y: ${(p.dy * 100).toStringAsFixed(1)}%',
-          );
-          if (pxP != null) {
-            lines.add('• 像素位置: (${pxP.dx.round()}px, ${pxP.dy.round()}px)');
-          }
-        } else if (ann.type == AnnotationType.global) {
-          lines.add('• 作用范围: 全局整图修改意见');
-        }
-        lines.add('');
+        _appendAnnotationDetailLines(
+          lines,
+          annotations[i],
+          i + 1,
+          width,
+          height,
+        );
       }
     }
 
-    if (finalImageBytes != null) {
+    if (hasAttachment) {
       lines.add(
         overlayApplied
             ? '已随结果附带叠加了选区框与编号图钉的批注图像，请结合视觉图像与上述坐标信息进行分析。'
@@ -240,15 +260,54 @@ class ViewImageAnnotationsTool extends AgentTool {
       );
     }
 
-    return ToolResult(
-      toolCallId: toolCallId,
-      toolName: 'view_image_annotations',
-      content: lines.join('\n').trim(),
-      imageBase64: finalImageBytes != null
-          ? await base64EncodeIsolated(finalImageBytes)
-          : null,
-      imageMimeType: resultMime,
-    );
+    return lines.join('\n').trim();
+  }
+
+  void _appendAnnotationDetailLines(
+    List<String> lines,
+    ImageAnnotation ann,
+    int number,
+    int width,
+    int height,
+  ) {
+    final typeLabel = ann.type.label;
+    final note = ann.note.trim().isEmpty ? '（未填写文字描述）' : ann.note.trim();
+
+    lines.add('【批注 $number】[$typeLabel]');
+    lines.add('• 批注 ID: ${ann.id}');
+    lines.add('• 批注内容: "$note"');
+
+    if (ann.type == AnnotationType.rect && ann.rect != null) {
+      final r = ann.rect!;
+      final bbox = ann.toBBox();
+      final pxR = ann.toPixelRect(width, height);
+      lines.add(
+        '• 相对坐标 (归一化，可直接作为 novelai_inpaint 的 rect 参数): [${bbox?[0]}, ${bbox?[1]}, ${bbox?[2]}, ${bbox?[3]}] (ymin, xmin, ymax, xmax)',
+      );
+      lines.add(
+        '• 百分比坐标: x: ${(r.left * 100).toStringAsFixed(1)}%, y: ${(r.top * 100).toStringAsFixed(1)}%, w: ${(r.width * 100).toStringAsFixed(1)}%, h: ${(r.height * 100).toStringAsFixed(1)}%',
+      );
+      if (pxR != null) {
+        lines.add(
+          '• 像素位置: [left: ${pxR.left.round()}px, top: ${pxR.top.round()}px, right: ${pxR.right.round()}px, bottom: ${pxR.bottom.round()}px] (宽: ${pxR.width.round()}px, 高: ${pxR.height.round()}px)',
+        );
+      }
+    } else if (ann.type == AnnotationType.point && ann.point != null) {
+      final p = ann.point!;
+      final pxP = ann.toPixelPoint(width, height);
+      lines.add(
+        '• 相对坐标 (归一化): [x: ${p.dx.toStringAsFixed(4)}, y: ${p.dy.toStringAsFixed(4)}]',
+      );
+      lines.add(
+        '• 百分比坐标: x: ${(p.dx * 100).toStringAsFixed(1)}%, y: ${(p.dy * 100).toStringAsFixed(1)}%',
+      );
+      if (pxP != null) {
+        lines.add('• 像素位置: (${pxP.dx.round()}px, ${pxP.dy.round()}px)');
+      }
+    } else if (ann.type == AnnotationType.global) {
+      lines.add('• 作用范围: 全局整图修改意见');
+    }
+    lines.add('');
   }
 }
 
@@ -376,13 +435,11 @@ List<ImageAnnotation> _findAnnotations(
         return (annotation: null, error: '矩形选区批注需要提供 x/y/w/h 四个百分比坐标 (0~100)。');
       }
       return (
-        annotation: ImageAnnotation.rect(
-          normalizedRect: Rect.fromLTWH(
-            x / 100.0,
-            y / 100.0,
-            w / 100.0,
-            h / 100.0,
-          ),
+        annotation: ImageAnnotation.rectFromLTWH(
+          left: x / 100.0,
+          top: y / 100.0,
+          width: w / 100.0,
+          height: h / 100.0,
           note: note,
           colorIndex: colorIndex,
         ),
@@ -393,8 +450,9 @@ List<ImageAnnotation> _findAnnotations(
         return (annotation: null, error: '图钉锚点批注需要提供 x/y 两个百分比坐标 (0~100)。');
       }
       return (
-        annotation: ImageAnnotation.point(
-          normalizedPoint: Offset(x / 100.0, y / 100.0),
+        annotation: ImageAnnotation.pointFromXY(
+          x: x / 100.0,
+          y: y / 100.0,
           note: note,
           colorIndex: colorIndex,
         ),
@@ -435,12 +493,17 @@ ImageAnnotation _applyAnnotationUpdate(
     final newT = (y != null ? y / 100.0 : cur.top).clamp(0.0, 1.0);
     final newW = (w != null ? w / 100.0 : cur.width).clamp(0.0, 1.0);
     final newH = (h != null ? h / 100.0 : cur.height).clamp(0.0, 1.0);
-    updated = updated.copyWith(rect: Rect.fromLTWH(newL, newT, newW, newH));
+    updated = updated.copyWithGeometry(
+      rectLeft: newL,
+      rectTop: newT,
+      rectWidth: newW,
+      rectHeight: newH,
+    );
   } else if (updated.type == AnnotationType.point && updated.point != null) {
     final cur = updated.point!;
     final newX = (x != null ? x / 100.0 : cur.dx).clamp(0.0, 1.0);
     final newY = (y != null ? y / 100.0 : cur.dy).clamp(0.0, 1.0);
-    updated = updated.copyWith(point: Offset(newX, newY));
+    updated = updated.copyWithGeometry(pointX: newX, pointY: newY);
   }
   return updated;
 }

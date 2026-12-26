@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:novelai_harness/core/harness/tools/anysearch_tools.dart';
 import 'package:novelai_harness/data/services/anysearch_service.dart';
+import 'package:novelai_harness/data/tools/anysearch_tools.dart';
 
 /// 构造 Mock 服务: routes 键为 "METHOD /path" (可含 query)，值为响应 JSON
 AnySearchService _svc(

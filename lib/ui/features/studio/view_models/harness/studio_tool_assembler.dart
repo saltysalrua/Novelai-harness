@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -9,28 +8,29 @@ import 'package:novelai_harness/core/harness/providers/llm_provider_factory.dart
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
-import 'package:novelai_harness/core/harness/tools/ai_edit_image_tool.dart';
-import 'package:novelai_harness/core/harness/tools/annotation_tools.dart';
-import 'package:novelai_harness/core/harness/tools/anysearch_tools.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
-import 'package:novelai_harness/core/harness/tools/canvas_view_tool.dart';
-import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
 import 'package:novelai_harness/core/harness/tools/context_memory_tool.dart';
-import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/tools/load_skill_tool.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_inpaint_tool.dart';
-import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
-import 'package:novelai_harness/core/harness/tools/prompt_library_tools.dart';
-import 'package:novelai_harness/core/harness/tools/reference_guide_tools.dart';
-import 'package:novelai_harness/core/harness/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/tools/ai_edit_image_tool.dart';
+import 'package:novelai_harness/data/tools/annotation_tools.dart';
+import 'package:novelai_harness/data/tools/anysearch_tools.dart';
+import 'package:novelai_harness/data/tools/canvas_view_tool.dart';
+import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
+import 'package:novelai_harness/data/tools/danbooru_search_tools.dart';
+import 'package:novelai_harness/data/tools/novelai_inpaint_tool.dart';
+import 'package:novelai_harness/data/tools/novelai_tools.dart';
+import 'package:novelai_harness/data/tools/prompt_library_tools.dart';
+import 'package:novelai_harness/data/tools/reference_guide_tools.dart';
+import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
@@ -325,6 +325,7 @@ class StudioToolAssembler {
         loadImageBytes: host.ensureImageLoaded,
         savePreviewBytes: host.library.savePreviewFromBytes,
         copyPreviewFromPath: host.library.savePreviewFromPath,
+        downscalePreview: downscalePreviewBytes,
         getAllowedImageDirs: () => [host.config.saveDirectory],
         snapshotWorkspacePrecise:
             host.library.snapshotWorkspacePreciseReferences,

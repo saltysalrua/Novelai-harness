@@ -10,13 +10,13 @@ import 'package:novelai_harness/core/harness/providers/openai_chat_completions_e
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/protocol_stream_executors.dart';
-import 'package:novelai_harness/core/harness/providers/provider_endpoint_helpers.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
 import 'package:novelai_harness/core/harness/providers/think_tag_stream_splitter.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_delta_accumulator.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 
 part 'openai_provider_non_streaming.dart';
 
@@ -425,15 +425,7 @@ class OpenAiCompatibleProvider
 
     final effectiveTools = disableToolCalling ? const <AgentTool>[] : tools;
 
-    if (!endpoint.endsWith('/chat/completions') &&
-        !endpoint.endsWith('/responses') &&
-        !endpoint.endsWith('/messages')) {
-      if (endpoint.endsWith('/')) {
-        endpoint = '${endpoint}chat/completions';
-      } else {
-        endpoint = '$endpoint/chat/completions';
-      }
-    }
+    endpoint = ensureOpenAiCompatibleChatEndpoint(endpoint);
 
     if (apiKey.trim().isEmpty && !acceptsEmptyApiKey(endpoint)) {
       yield const ErrorEvent(
@@ -448,7 +440,7 @@ class OpenAiCompatibleProvider
     final promptParser = promptToolUse
         ? PromptToolStreamParser(effectiveTools)
         : null;
-    if (endpoint.endsWith('/responses')) {
+    if (endpoint.endsWith(kResponsesPath)) {
       yield* OpenAiResponsesExecutor(
         apiKey: apiKey,
         model: model,
@@ -477,7 +469,7 @@ class OpenAiCompatibleProvider
       );
       return;
     }
-    if (endpoint.endsWith('/messages')) {
+    if (endpoint.endsWith(kMessagesPath)) {
       yield* AnthropicMessagesExecutor(
         apiKey: apiKey,
         model: model,
