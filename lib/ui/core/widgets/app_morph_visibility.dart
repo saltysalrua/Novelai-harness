@@ -153,17 +153,24 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
             ? Alignment(widget.axisAlignment, 0.0)
             : Alignment(0.0, widget.axisAlignment);
 
-        return ClipRect(
-          child: Align(
-            alignment: alignment,
-            widthFactor: widget.axis == Axis.horizontal ? sizeT : null,
-            heightFactor: widget.axis == Axis.vertical ? sizeT : null,
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.scale(
-                scale: scale.clamp(0.0, 1.2),
-                alignment: Alignment.center,
-                child: child,
+        return IgnorePointer(
+          ignoring: !widget.visible,
+          child: ExcludeFocus(
+            excluding: !widget.visible,
+            child: ClipRect(
+              clipBehavior: sizeT >= 1.0 ? Clip.none : Clip.hardEdge,
+              child: Align(
+                alignment: alignment,
+                widthFactor: widget.axis == Axis.horizontal ? sizeT : null,
+                heightFactor: widget.axis == Axis.vertical ? sizeT : null,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: scale.clamp(0.0, 1.2),
+                    alignment: Alignment.center,
+                    child: child,
+                  ),
+                ),
               ),
             ),
           ),

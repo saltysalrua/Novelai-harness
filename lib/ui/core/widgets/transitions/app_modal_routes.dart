@@ -17,7 +17,6 @@ Future<T?> showAppModalDialog<T>({
   double startScale = AppMotionScales.modal,
   Curve curve = AppMotionCurves.smoothOut,
 }) {
-  final reduceMotion = AppMotion.shouldReduceMotion(context);
   final effectiveBarrierColor =
       barrierColor ?? Colors.black.withValues(alpha: 0.5);
   final effectiveBarrierLabel =
@@ -31,11 +30,10 @@ Future<T?> showAppModalDialog<T>({
       barrierColor: effectiveBarrierColor,
       barrierLabel: effectiveBarrierLabel,
       settings: routeSettings,
-      openDuration: reduceMotion ? Duration.zero : openDuration,
-      closeDuration: reduceMotion ? Duration.zero : closeDuration,
+      openDuration: openDuration,
+      closeDuration: closeDuration,
       startScale: startScale,
       curve: curve,
-      reduceMotion: reduceMotion,
     ),
   );
 }
@@ -46,7 +44,6 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
   final Duration closeDuration;
   final double startScale;
   final Curve curve;
-  final bool reduceMotion;
 
   @override
   final bool barrierDismissible;
@@ -68,15 +65,21 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
     required this.closeDuration,
     required this.startScale,
     required this.curve,
-    required this.reduceMotion,
     super.settings,
   });
 
-  @override
-  Duration get transitionDuration => openDuration;
+  bool get _reduceMotion {
+    final navContext = navigator?.context;
+    return navContext != null && MediaQuery.disableAnimationsOf(navContext);
+  }
 
   @override
-  Duration get reverseTransitionDuration => closeDuration;
+  Duration get transitionDuration =>
+      _reduceMotion ? Duration.zero : openDuration;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      _reduceMotion ? Duration.zero : closeDuration;
 
   @override
   Widget buildPage(
@@ -94,7 +97,7 @@ class _AppModalDialogRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (reduceMotion || AppMotion.shouldReduceMotion(context)) {
+    if (AppMotion.shouldReduceMotion(context)) {
       return child;
     }
     if (_curvedAnimation == null || _curvedAnimation!.parent != animation) {
