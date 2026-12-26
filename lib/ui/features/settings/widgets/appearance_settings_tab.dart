@@ -129,7 +129,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         AppSectionHeader(title: l10n.settingsSectionAppearance),
         AppSettingTile(
           title: l10n.settingsThemeMode,
-          control: SettingsSegmentedControl<AppThemeModePreference>(
+          control: AppFormSegmentedControl<AppThemeModePreference>(
             selectedValue: _draft.themeMode,
             items: [
               AppSegmentedItem(
@@ -151,7 +151,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         ),
         AppSettingTile(
           title: l10n.settingsAccentSource,
-          control: SettingsSegmentedControl<AppAccentMode>(
+          control: AppFormSegmentedControl<AppAccentMode>(
             selectedValue: _draft.accentMode,
             items: [
               AppSegmentedItem(
@@ -174,7 +174,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         AppPanelReveal(
           visible: _draft.accentMode != AppAccentMode.defaultBlue,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppPanelReveal(
@@ -222,8 +222,8 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       AppAccentVariant.fruitSalad =>
                         l10n.accentVariantFruitSalad,
                     },
-                    width: SettingsMetrics.dropdownWidth,
-                    height: SettingsMetrics.controlHeight,
+                    width: AppFormMetrics.dropdownWidth,
+                    height: AppFormMetrics.controlHeight,
                     onChanged: (variant) =>
                         mutateDraft(() => _draft.accentVariant = variant),
                   ),
@@ -234,7 +234,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         ),
         AppSettingTile(
           title: l10n.settingsBackgroundMode,
-          control: SettingsSegmentedControl<AppBackgroundMode>(
+          control: AppFormSegmentedControl<AppBackgroundMode>(
             selectedValue: _draft.backgroundMode,
             items: [
               AppSegmentedItem(
@@ -257,7 +257,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
         AppPanelReveal(
           visible: _draft.backgroundMode == AppBackgroundMode.custom,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppPanelReveal(
@@ -364,8 +364,8 @@ class _AppearanceSectionState extends State<_AppearanceSection>
               AppLocalePreference.zh => l10n.localeChinese,
               AppLocalePreference.en => l10n.localeEnglish,
             },
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (locale) =>
                 mutateDraft(() => _draft.localePreference = locale),
           ),
@@ -376,8 +376,8 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             value: _draft.uiZoom,
             items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
             labelOf: (zoom) => '${(zoom * 100).round()}%',
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
           ),
         ),
@@ -391,8 +391,8 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             labelOf: (fps) => fps <= 0
                 ? l10n.frameRateUnlimited
                 : l10n.frameRateFpsOption(fps),
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (fps) => mutateDraft(() => _draft.maxFrameRate = fps),
           ),
         ),
@@ -438,8 +438,8 @@ class _AccentSeedSwatch extends StatelessWidget {
               AppMotionDurations.quick,
             ),
             curve: AppMotionCurves.smoothOut,
-            width: SettingsMetrics.controlHeight,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.controlHeight,
+            height: AppFormMetrics.controlHeight,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -549,7 +549,7 @@ class _BackgroundColorRow extends StatelessWidget {
             currentColor.toARGB32() != defaultColor.toARGB32())
           AppIconButton(
             icon: Icons.refresh_rounded,
-            size: SettingsMetrics.controlHeight,
+            size: AppFormMetrics.controlHeight,
             iconSize: 16,
             radius: AppRadius.md,
             variant: AppIconButtonVariant.ghost,

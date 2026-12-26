@@ -573,7 +573,8 @@ List<List<String>> _findImportCycles(
 ///    - `view_models/` 与 `controllers/` 不得依赖 `widgets/`；
 ///    - 非控制器 `lib/ui/` 不得直接依赖 `lib/data/services/` 或 `lib/data/repositories/`；
 ///    - 非控制器 `lib/ui/features/` 不得依赖 `dart:io`；
-///    - `lib/ui/core/` 不得依赖 `lib/ui/features/`；
+///    - `lib/ui/core/` 不得依赖 `lib/ui/shared/` 或 `lib/ui/features/`；
+///    - `lib/ui/shared/` 不得依赖 `lib/ui/features/`；
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
 ///    - `core/harness/tools/` -> `data/`；
 ///    - `core/harness/tools/` -> `dart:ui`；
@@ -692,10 +693,18 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
         }
       }
 
-      if (relPath.startsWith('lib/ui/core/') &&
+      if (relPath.startsWith('lib/ui/core/') && target != null) {
+        if (target.startsWith('lib/ui/features/')) {
+          hardViolations.add('[ui_core->ui_features] $loc');
+        } else if (target.startsWith('lib/ui/shared/')) {
+          hardViolations.add('[ui_core->ui_shared] $loc');
+        }
+      }
+
+      if (relPath.startsWith('lib/ui/shared/') &&
           target != null &&
           target.startsWith('lib/ui/features/')) {
-        hardViolations.add('[ui_core->ui_features] $loc');
+        hardViolations.add('[ui_shared->ui_features] $loc');
       }
 
       if (target != null &&

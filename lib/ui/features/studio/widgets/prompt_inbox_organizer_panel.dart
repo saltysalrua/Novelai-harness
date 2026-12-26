@@ -10,7 +10,6 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_log_item.dart';
 
 export 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart';
-export 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_category_selector.dart';
 
 /// 待整理区后台整理实时日志面板（监听独立 inboxOrganizerNotifier，不引发全局重建）
 ///

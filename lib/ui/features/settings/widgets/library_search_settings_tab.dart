@@ -21,11 +21,11 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/prompt_organizer_category_selector.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/semantic_search_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/shared/widgets/prompt_organizer_category_selector.dart';
 
 /// 词库与检索页内子分段
 enum LibrarySearchSettingsSegment { tagsAndSemantic, organizer }
@@ -368,7 +368,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
         AppPanelReveal(
           visible: _draft.enableTagAutocomplete,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: ValueListenableBuilder<int>(
               valueListenable: _draft.semanticSearch.routeStateVersion,
               builder: (context, _, _) {
@@ -413,7 +413,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
           control: AppActionButton(
             icon: Icons.cloud_download_rounded,
             label: l10n.settingsDictUpdateNowButton,
-            height: SettingsMetrics.controlHeight,
+            height: AppFormMetrics.controlHeight,
             isLoading: _dictUpdating,
             onPressed: _dictUpdating ? null : _updateDictionary,
           ),
@@ -524,8 +524,8 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
           control: AppDropdown.simple(
             value: organizerProvider?.id ?? '',
             items: ['', ...providers.map((p) => p.id)],
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             labelOf: (id) => id.isEmpty
                 ? l10n.settingsFollowMainModel
                 : providers.firstWhere((p) => p.id == id).name,
@@ -539,7 +539,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
         AppPanelReveal(
           visible: organizerProvider != null,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: AppSettingTile(
               title: l10n.libraryInboxOrganizerModelTitle,
               control: AppDropdown.simple(
@@ -550,8 +550,8 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
                     ? _draft.inboxOrganizerModelId
                     : '',
                 items: ['', ...organizerModels.map((m) => m.id)],
-                width: SettingsMetrics.dropdownWidth,
-                height: SettingsMetrics.controlHeight,
+                width: AppFormMetrics.dropdownWidth,
+                height: AppFormMetrics.controlHeight,
                 labelOf: (id) => id.isEmpty
                     ? l10n.settingsFollowMainModel
                     : organizerModels.firstWhere((m) => m.id == id).name,
@@ -572,14 +572,14 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
         AppPanelReveal(
           visible: organizerThinkingLevels.isNotEmpty,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: AppSettingTile(
               title: l10n.libraryInboxOrganizerThinkingEffortTitle,
               control: AppDropdown<String>.simple(
                 value: validOrganizerEffortId,
                 items: ['', ...organizerThinkingLevels.map((e) => e.id)],
-                width: SettingsMetrics.dropdownWidth,
-                height: SettingsMetrics.controlHeight,
+                width: AppFormMetrics.dropdownWidth,
+                height: AppFormMetrics.controlHeight,
                 labelOf: (id) => id.isEmpty
                     ? defaultEffortLabel
                     : thinkingEffortLabelOf(l10n, ThinkingEffort.fromId(id)),
@@ -594,8 +594,8 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
           control: AppDropdown.simple(
             value: validOrganizerPresetId,
             items: ['', ...presets.map((p) => p.id)],
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             labelOf: (id) => id.isEmpty
                 ? l10n.libraryInboxOrganizerPresetDefault
                 : presets.firstWhere((p) => p.id == id).name,
@@ -644,7 +644,7 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
         AppSettingTile(
           title: l10n.libraryInboxOrganizerCustomInstructionsTitle,
           control: const SizedBox.shrink(),
-          bottomChild: SettingsTextField(
+          bottomChild: AppTextField(
             controller: _instructionsController,
             minLines: 2,
             maxLines: 5,

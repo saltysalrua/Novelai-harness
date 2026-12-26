@@ -243,7 +243,7 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         cursor: SystemMouseCursors.click,
         onEnter: (_) => _setHovered(true),
         onExit: (_) => _setHovered(false),
-        child: StudioContextMenuRegion(
+        child: AppContextMenuRegion(
           onShow: widget.onContextMenu,
           child: AppTactilePressable(
             tier: AppTactileTier.card,

@@ -16,28 +16,28 @@ class _CloudSyncConnectionSection extends StatelessWidget {
         AppSectionHeader(title: l10n.cloudSyncConnectionSection),
         AppSettingTile(
           title: l10n.settingsLibrarySyncEndpointTitle,
-          control: SettingsTextField(
+          control: AppTextField(
             controller: draft.endpointController,
             hintText: l10n.settingsLibrarySyncEndpointHint,
-            maxWidth: SettingsMetrics.fieldWidth,
+            maxWidth: AppFormMetrics.fieldWidth,
             fillColor: colors.cardBackground,
           ),
         ),
         AppSettingTile(
           title: l10n.settingsLibrarySyncTokenTitle,
-          control: SettingsKeyField(
+          control: AppKeyField(
             controller: draft.tokenController,
             hintText: l10n.settingsLibrarySyncTokenHint,
-            width: SettingsMetrics.fieldWidth,
+            width: AppFormMetrics.fieldWidth,
             fillColor: colors.cardBackground,
           ),
         ),
         AppSettingTile(
           title: l10n.settingsLibrarySyncNamespaceTitle,
-          control: SettingsTextField(
+          control: AppTextField(
             controller: draft.namespaceController,
             hintText: l10n.settingsLibrarySyncNamespaceHint,
-            width: SettingsMetrics.fieldWidthCompact,
+            width: AppFormMetrics.fieldWidthCompact,
             fillColor: colors.cardBackground,
           ),
         ),
@@ -75,7 +75,7 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
         AppPanelReveal(
           visible: draft.autoEnabled,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppSettingTile(
@@ -86,8 +86,8 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
                     labelOf: (minutes) => minutes <= 0
                         ? l10n.librarySyncIntervalChangeOnly
                         : l10n.librarySyncIntervalMinutes(minutes),
-                    width: SettingsMetrics.dropdownWidth,
-                    height: SettingsMetrics.controlHeight,
+                    width: AppFormMetrics.dropdownWidth,
+                    height: AppFormMetrics.controlHeight,
                     onChanged: (val) =>
                         mutateDraft(() => draft.autoIntervalMinutes = val),
                   ),
@@ -98,8 +98,8 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
                     value: draft.dailyRequestBudget,
                     items: budgetOptions,
                     labelOf: (v) => '$v',
-                    width: SettingsMetrics.fieldWidthCompact,
-                    height: SettingsMetrics.controlHeight,
+                    width: AppFormMetrics.fieldWidthCompact,
+                    height: AppFormMetrics.controlHeight,
                     onChanged: (val) =>
                         mutateDraft(() => draft.dailyRequestBudget = val),
                   ),

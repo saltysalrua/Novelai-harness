@@ -466,7 +466,7 @@ class _SemanticSearchSettingsSectionState
         AppPanelReveal(
           visible: _draft.embeddingEnabled,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppSettingTile(
@@ -481,7 +481,7 @@ class _SemanticSearchSettingsSectionState
                           label: preset.label,
                           isSelected: _matchesPreset(preset),
                           variant: AppToolChipVariant.tinted,
-                          height: SettingsMetrics.toolbarHeight,
+                          height: AppFormMetrics.toolbarHeight,
                           radius: AppRadius.md,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           unselectedBackgroundColor: colors.cardBackground,
@@ -500,8 +500,8 @@ class _SemanticSearchSettingsSectionState
                     value: _draft.embeddingProvider,
                     items: EmbeddingProviderType.values,
                     labelOf: (p) => _providerLabel(l10n, p),
-                    width: SettingsMetrics.dropdownWidth,
-                    height: SettingsMetrics.controlHeight,
+                    width: AppFormMetrics.dropdownWidth,
+                    height: AppFormMetrics.controlHeight,
                     onChanged: (val) {
                       mutateDraft(() => _draft.embeddingProvider = val);
                       unawaited(_refreshVectorStats());
@@ -510,25 +510,25 @@ class _SemanticSearchSettingsSectionState
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticBaseUrlTitle,
-                  control: SettingsTextField(
+                  control: AppTextField(
                     controller: _draft.embeddingBaseUrlController,
                     hintText: 'https://api.siliconflow.cn/v1',
-                    maxWidth: SettingsMetrics.fieldWidth,
+                    maxWidth: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticApiKeyTitle,
-                  control: SettingsKeyField(
+                  control: AppKeyField(
                     controller: _draft.embeddingApiKeyController,
                     hintText: 'sk-...',
-                    width: SettingsMetrics.fieldWidth,
+                    width: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticModelTitle,
-                  control: SettingsInputActionRow(
+                  control: AppInputActionRow(
                     controller: _draft.embeddingModelController,
                     hintText: 'BAAI/bge-m3',
                     fillColor: colors.cardBackground,
@@ -542,7 +542,7 @@ class _SemanticSearchSettingsSectionState
                     onActionPressed: _testingEmbed ? null : _testEmbedding,
                   ),
                   bottomChild: _embedTestMsg.isNotEmpty
-                      ? SettingsStatusBanner(
+                      ? AppStatusBanner(
                           isSuccess: _embedTestOk,
                           message: _embedTestMsg,
                         )
@@ -550,10 +550,10 @@ class _SemanticSearchSettingsSectionState
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticDimTitle,
-                  control: SettingsTextField(
+                  control: AppTextField(
                     controller: _draft.embeddingDimController,
                     hintText: l10n.settingsSemanticDimHint,
-                    width: SettingsMetrics.fieldWidthCompact,
+                    width: AppFormMetrics.fieldWidthCompact,
                     fillColor: colors.cardBackground,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -568,7 +568,7 @@ class _SemanticSearchSettingsSectionState
                       label: _syncingVectors
                           ? l10n.settingsSemanticSyncing
                           : l10n.settingsSemanticSyncNow,
-                      height: SettingsMetrics.controlHeight,
+                      height: AppFormMetrics.controlHeight,
                       isLoading: _syncingVectors,
                       onPressed: _syncingVectors ? null : _syncLibraryVectors,
                     ),
@@ -596,7 +596,7 @@ class _SemanticSearchSettingsSectionState
                         icon: Icons.cloud_download_rounded,
                         label: l10n.settingsDanbooruVectorPackSelectButton,
                         variant: AppActionButtonVariant.primary,
-                        height: SettingsMetrics.controlHeight,
+                        height: AppFormMetrics.controlHeight,
                         onPressed: _danbooruIndexBusy
                             ? null
                             : _openDanbooruVectorPackDialog,
@@ -604,7 +604,7 @@ class _SemanticSearchSettingsSectionState
                       AppActionButton(
                         icon: Icons.folder_open_rounded,
                         label: l10n.settingsDanbooruVectorIndexImport,
-                        height: SettingsMetrics.controlHeight,
+                        height: AppFormMetrics.controlHeight,
                         isLoading: _danbooruIndexBusy,
                         onPressed: _danbooruIndexBusy
                             ? null
@@ -613,7 +613,7 @@ class _SemanticSearchSettingsSectionState
                       if (_danbooruIndexInfo != null)
                         AppIconButton(
                           icon: Icons.delete_outline_rounded,
-                          size: SettingsMetrics.controlHeight,
+                          size: AppFormMetrics.controlHeight,
                           iconSize: 16,
                           radius: AppRadius.md,
                           variant: AppIconButtonVariant.outlined,
@@ -627,7 +627,7 @@ class _SemanticSearchSettingsSectionState
                   ),
                   bottomChild:
                       _danbooruIndexError && _danbooruIndexStatus.isNotEmpty
-                      ? SettingsStatusBanner(
+                      ? AppStatusBanner(
                           isSuccess: false,
                           message: _danbooruIndexStatus,
                         )
@@ -645,30 +645,30 @@ class _SemanticSearchSettingsSectionState
         AppPanelReveal(
           visible: _draft.rerankEnabled,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppSettingTile(
                   title: l10n.settingsSemanticRerankBaseUrlTitle,
-                  control: SettingsTextField(
+                  control: AppTextField(
                     controller: _draft.rerankBaseUrlController,
                     hintText: 'https://api.siliconflow.cn/v1/rerank',
-                    maxWidth: SettingsMetrics.fieldWidth,
+                    maxWidth: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticRerankApiKeyTitle,
-                  control: SettingsKeyField(
+                  control: AppKeyField(
                     controller: _draft.rerankApiKeyController,
                     hintText: l10n.settingsSemanticRerankApiKeyHint,
-                    width: SettingsMetrics.fieldWidth,
+                    width: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
                 ),
                 AppSettingTile(
                   title: l10n.settingsSemanticRerankModelTitle,
-                  control: SettingsInputActionRow(
+                  control: AppInputActionRow(
                     controller: _draft.rerankModelController,
                     hintText: 'BAAI/bge-reranker-v2-m3',
                     fillColor: colors.cardBackground,
@@ -682,7 +682,7 @@ class _SemanticSearchSettingsSectionState
                     onActionPressed: _testingRerank ? null : _testRerank,
                   ),
                   bottomChild: _rerankTestMsg.isNotEmpty
-                      ? SettingsStatusBanner(
+                      ? AppStatusBanner(
                           isSuccess: _rerankTestOk,
                           message: _rerankTestMsg,
                         )
@@ -701,10 +701,10 @@ class _SemanticSearchSettingsSectionState
               subtitle: localFirst
                   ? l10n.settingsDanbooruRemoteUrlSubtitleLocalFirst
                   : l10n.settingsDanbooruRemoteUrlSubtitleRemote,
-              control: SettingsTextField(
+              control: AppTextField(
                 controller: _draft.danbooruRemoteUrlController,
                 hintText: SemanticSearchConfig.defaultDanbooruRemoteUrl,
-                maxWidth: SettingsMetrics.fieldWidth,
+                maxWidth: AppFormMetrics.fieldWidth,
                 fillColor: colors.cardBackground,
               ),
             );

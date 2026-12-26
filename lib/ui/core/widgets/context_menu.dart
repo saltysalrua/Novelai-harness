@@ -10,11 +10,11 @@ import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
 /// 统一上下文手势入口：鼠标右键与触屏长按共用全局坐标回调。
 /// 仅注册菜单手势，不接管子组件的点击、双击或拖拽。
-class StudioContextMenuRegion extends StatelessWidget {
+class AppContextMenuRegion extends StatelessWidget {
   final Widget child;
   final ValueChanged<Offset>? onShow;
 
-  const StudioContextMenuRegion({super.key, required this.child, this.onShow});
+  const AppContextMenuRegion({super.key, required this.child, this.onShow});
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +61,7 @@ class ContextMenuDivider extends ContextMenuAction {
 /// 入参 [position] 传指针事件的 `globalPosition` 即可：内部会经
 /// [globalToOverlayPosition] 换算到根 Overlay 布局坐标系，UI 缩放 (Ctrl+=/-)
 /// 下依然精准落在点击处。样式沿用应用统一的 Notion 蓝白设计语言。
-void showStudioContextMenu(
+void showAppContextMenu(
   BuildContext context, {
   required Offset position,
   required List<ContextMenuAction> actions,
@@ -74,7 +74,7 @@ void showStudioContextMenu(
 
   final navigator = Navigator.of(context, rootNavigator: true);
   navigator.push(
-    _StudioContextMenuRoute(
+    _AppContextMenuRoute(
       position: overlayPosition,
       actions: actions,
       themes: InheritedTheme.capture(from: context, to: navigator.context),
@@ -85,12 +85,12 @@ void showStudioContextMenu(
 
 /// 菜单独立占一层路由：Android 返回先关闭菜单，不受工作台 PopScope
 /// 的 canPop=false 拦截，也不会触发其回退卡片/退出编辑动作。
-class _StudioContextMenuRoute extends PopupRoute<void> {
+class _AppContextMenuRoute extends PopupRoute<void> {
   final Offset position;
   final List<ContextMenuAction> actions;
   final CapturedThemes themes;
 
-  _StudioContextMenuRoute({
+  _AppContextMenuRoute({
     required this.position,
     required this.actions,
     required this.themes,

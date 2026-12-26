@@ -74,7 +74,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                 value: '',
                 variant: AppDropdownVariant.compact,
                 width: 170,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 menuWidth: 210,
                 items: [
                   AppDropdownItem(
@@ -103,7 +103,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                 value: '',
                 variant: AppDropdownVariant.compact,
                 width: 140,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 menuWidth: 230,
                 items: const [
                   '',
@@ -124,7 +124,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
           const SizedBox(height: 10),
           AppErrorShake(
             trigger: _errorShakeTrigger,
-            child: SettingsTextField(
+            child: AppTextField(
               fieldKey: const ValueKey('image-save-template'),
               controller: widget.controller,
               minLines: 1,

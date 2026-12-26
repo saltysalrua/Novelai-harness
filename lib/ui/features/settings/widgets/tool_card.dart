@@ -6,7 +6,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
-/// 预设配置中的单个 Tool 小卡片 (复用于 [SettingsSelectableItemCard])
+/// 预设配置中的单个 Tool 小卡片 (复用于 [AppSelectableItemCard])
 class ToolCard extends StatelessWidget {
   final AgentTool tool;
   final bool isEnabled;
@@ -32,7 +32,7 @@ class ToolCard extends StatelessWidget {
     final l10n = context.l10n;
     final isCustom = tool is CustomAgentTool;
 
-    return SettingsSelectableItemCard(
+    return AppSelectableItemCard(
       title: tool.label,
       subtitle: tool.name,
       description: tool.description.isNotEmpty

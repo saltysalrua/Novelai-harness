@@ -102,7 +102,7 @@ class _McpServerCard extends StatelessWidget {
               AppAsyncIconButton(
                 isLoading: isConnecting,
                 icon: Icons.refresh_rounded,
-                size: SettingsMetrics.toolbarHeight,
+                size: AppFormMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.mcpReconnect,
@@ -112,7 +112,7 @@ class _McpServerCard extends StatelessWidget {
               ),
               AppIconButton(
                 icon: Icons.edit_outlined,
-                size: SettingsMetrics.toolbarHeight,
+                size: AppFormMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 tooltip: l10n.mcpDialogEditTitle(server.name),
@@ -120,7 +120,7 @@ class _McpServerCard extends StatelessWidget {
               ),
               AppIconButton(
                 icon: Icons.delete_outline_rounded,
-                size: SettingsMetrics.toolbarHeight,
+                size: AppFormMetrics.toolbarHeight,
                 iconSize: 15,
                 variant: AppIconButtonVariant.ghost,
                 iconColor: colors.error,
@@ -136,7 +136,7 @@ class _McpServerCard extends StatelessWidget {
             enableBlur: false,
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: SettingsStatusBanner(
+              child: AppStatusBanner(
                 isSuccess: false,
                 message: state.errorMessage ?? '',
               ),
@@ -370,13 +370,13 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppActionButton(
           label: l10n.skillBatchImportButton(_selectedIndices.length),
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _selectedIndices.isEmpty
               ? null

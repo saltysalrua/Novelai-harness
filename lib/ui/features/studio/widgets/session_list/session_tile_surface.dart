@@ -269,7 +269,7 @@ class SessionTileSurface extends StatelessWidget {
     );
     final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
 
-    return StudioContextMenuRegion(
+    return AppContextMenuRegion(
       onShow: onContextMenu,
       child: AppTactileSurface(
         tier: AppTactileTier.card,

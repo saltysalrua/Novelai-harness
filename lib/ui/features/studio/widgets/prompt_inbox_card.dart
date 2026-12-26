@@ -51,7 +51,7 @@ class PromptInboxCard extends StatelessWidget {
 
   void _showContextMenu(BuildContext context, Offset position) {
     final l10n = context.l10n;
-    showStudioContextMenu(
+    showAppContextMenu(
       context,
       position: position,
       actions: [

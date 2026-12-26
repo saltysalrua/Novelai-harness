@@ -18,7 +18,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SettingsInlineLink(
+                    AppInlineLink(
                       label: l10n.presetEnableAll,
                       onTap: () => _mutateState(
                         () => _draft.setAllParams(
@@ -28,7 +28,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    SettingsInlineLink(
+                    AppInlineLink(
                       label: l10n.presetDisableAll,
                       onTap: () => _mutateState(
                         () => _draft.setAllParams(
@@ -41,7 +41,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
                 )
               : null,
         ),
-        SettingsSoftContainer(
+        AppSoftContainer(
           padding: const EdgeInsets.all(12),
           child: Wrap(
             spacing: 8,

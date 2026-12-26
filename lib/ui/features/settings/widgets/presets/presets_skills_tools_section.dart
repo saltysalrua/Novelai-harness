@@ -22,20 +22,20 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
                   icon: Icons.extension_outlined,
                   label: l10n.skillManageLibraryButton,
                   iconSize: 14,
-                  height: SettingsMetrics.toolbarHeight,
+                  height: AppFormMetrics.toolbarHeight,
                   onPressed: widget.onOpenExtensionsTab,
                 ),
               AppActionButton(
                 icon: Icons.file_upload_outlined,
                 label: l10n.presetImportSkill,
                 iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: _openImportSkillDialog,
               ),
               AppActionButton(
                 icon: Icons.add_rounded,
                 label: l10n.presetNewSkill,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: _openNewSkillDialog,
               ),
             ],
@@ -151,11 +151,11 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
           trailing: AppActionButton(
             icon: Icons.add_rounded,
             label: l10n.presetNewCustomTool,
-            height: SettingsMetrics.toolbarHeight,
+            height: AppFormMetrics.toolbarHeight,
             onPressed: _openNewToolDialog,
           ),
         ),
-        SettingsSoftContainer(
+        AppSoftContainer(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [

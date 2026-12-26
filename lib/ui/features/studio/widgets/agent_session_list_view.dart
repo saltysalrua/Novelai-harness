@@ -308,7 +308,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     Offset position,
   ) {
     final l10n = context.l10n;
-    showStudioContextMenu(
+    showAppContextMenu(
       anchorContext,
       position: position,
       actions: [

@@ -87,8 +87,8 @@ class _BoardRectAnnotationOverlayState
         clipBehavior: Clip.none,
         children: [
           // 选框本体：点击选中 + 拖拽移动选区 + 右键发送到修复
-          StudioContextMenuRegion(
-            onShow: (position) => showStudioContextMenu(
+          AppContextMenuRegion(
+            onShow: (position) => showAppContextMenu(
               context,
               position: position,
               actions: [

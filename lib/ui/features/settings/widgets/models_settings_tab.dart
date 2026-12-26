@@ -249,7 +249,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           trailing: AppActionButton(
             icon: Icons.add_rounded,
             label: l10n.settingsNewProviderButton,
-            height: SettingsMetrics.toolbarHeight,
+            height: AppFormMetrics.toolbarHeight,
             onPressed: () => setState(
               () => _draft.addNewProvider(
                 defaultName: l10n.settingsNewProviderDefaultName(
@@ -304,7 +304,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               ? AppIconButton(
                   icon: Icons.delete_outline_rounded,
                   iconSize: 17,
-                  size: SettingsMetrics.toolbarHeight,
+                  size: AppFormMetrics.toolbarHeight,
                   variant: AppIconButtonVariant.ghost,
                   iconColor: colors.error,
                   tooltip: l10n.settingsDeleteCurrentProviderTooltip,
@@ -322,9 +322,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final nameField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(label: l10n.settingsProviderName),
+                  AppFieldLabel(label: l10n.settingsProviderName),
                   const SizedBox(height: 6),
-                  SettingsTextField(
+                  AppTextField(
                     controller: _draft.nameController,
                     hintText: l10n.settingsProviderNameHint,
                   ),
@@ -334,9 +334,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final keyField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(label: l10n.settingsLlmApiKeyTitle),
+                  AppFieldLabel(label: l10n.settingsLlmApiKeyTitle),
                   const SizedBox(height: 6),
-                  SettingsKeyField(
+                  AppKeyField(
                     controller: _draft.apiKeyController,
                     hintText: 'sk-...',
                     width: null,
@@ -347,11 +347,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final urlField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(
-                    label: l10n.settingsApiEndpointAndProtocol,
-                  ),
+                  AppFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
                   const SizedBox(height: 6),
-                  SettingsTextField(
+                  AppTextField(
                     controller: _draft.baseUrlController,
                     hintText: 'https://api.deepseek.com/v1',
                     monospace: true,
@@ -362,11 +360,11 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               final protocolField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(label: l10n.settingsThinkingParamFormat),
+                  AppFieldLabel(label: l10n.settingsThinkingParamFormat),
                   const SizedBox(height: 6),
                   AppDropdown<ThinkingParamFormat>(
                     value: _draft.thinkingParamFormat,
-                    height: SettingsMetrics.controlHeight,
+                    height: AppFormMetrics.controlHeight,
                     isExpanded: true,
                     items: ThinkingParamFormat.values
                         .map(
@@ -386,7 +384,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
               final protocolSelect = AppDropdown<LlmProtocol>(
                 value: _draft.protocol,
-                height: SettingsMetrics.controlHeight,
+                height: AppFormMetrics.controlHeight,
                 isExpanded: true,
                 items: LlmProtocol.values
                     .map(
@@ -402,7 +400,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 }),
               );
 
-              final behaviorToggles = SettingsSoftContainer(
+              final behaviorToggles = AppSoftContainer(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 7,
@@ -504,7 +502,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                         _draft.protocol,
                         l10n.settingsEndpointUrlNotConfigured,
                       );
-                      return SettingsSoftContainer(
+                      return AppSoftContainer(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 6,
@@ -575,7 +573,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SettingsFieldLabel(
+                              AppFieldLabel(
                                 label: l10n.settingsSectionProviderBehavior,
                               ),
                               const SizedBox(height: 6),
@@ -588,9 +586,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   else ...[
                     protocolField,
                     const SizedBox(height: 10),
-                    SettingsFieldLabel(
-                      label: l10n.settingsSectionProviderBehavior,
-                    ),
+                    AppFieldLabel(label: l10n.settingsSectionProviderBehavior),
                     const SizedBox(height: 6),
                     behaviorToggles,
                   ],
@@ -602,7 +598,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SettingsFieldLabel(
+                          AppFieldLabel(
                             label: l10n.settingsProviderDefaultCache,
                             trailing: totalModels > 0 && divergentCount == 0
                                 ? Text(
@@ -672,7 +668,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                       label: l10n.settingsProviderCacheSyncAll,
                                       icon: Icons.done_all_rounded,
                                       iconSize: 14,
-                                      height: SettingsMetrics.toolbarHeight,
+                                      height: AppFormMetrics.toolbarHeight,
                                       variant: AppActionButtonVariant.primary,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -723,7 +719,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     ? l10n.settingsFetchingModels
                     : l10n.settingsFetchModelsOnline,
                 iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 isLoading: _draft.isFetchingModels,
                 onPressed: _draft.isFetchingModels
                     ? null
@@ -733,7 +729,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 icon: Icons.add_rounded,
                 label: l10n.settingsAddModel,
                 iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: _addModel,
               ),
             ],

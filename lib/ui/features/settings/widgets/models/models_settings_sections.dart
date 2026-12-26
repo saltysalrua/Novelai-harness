@@ -18,8 +18,8 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
             children: [
               AppDropdown<String>(
                 value: _draft.imageEditProviderId,
-                width: SettingsMetrics.dropdownWidth,
-                height: SettingsMetrics.controlHeight,
+                width: AppFormMetrics.dropdownWidth,
+                height: AppFormMetrics.controlHeight,
                 items: [
                   AppDropdownItem(
                     value: '',
@@ -34,8 +34,8 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
               ),
               AppDropdown<String>(
                 value: _draft.imageEditModelId,
-                width: SettingsMetrics.dropdownWidthWide,
-                height: SettingsMetrics.controlHeight,
+                width: AppFormMetrics.dropdownWidthWide,
+                height: AppFormMetrics.controlHeight,
                 items: [
                   AppDropdownItem(
                     value: '',
@@ -120,7 +120,7 @@ class _ProviderPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return SettingsSelectionPill(
+    return AppSelectionPill(
       label: name,
       isSelected: isSelected,
       leading: Container(
@@ -317,7 +317,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       child: AppSearchField(
         controller: _searchController,
         hintText: l10n.settingsSearchModelHint,
-        height: SettingsMetrics.toolbarHeight,
+        height: AppFormMetrics.toolbarHeight,
         fontSize: 12,
         debounceDuration: const Duration(milliseconds: 150),
         onChanged: _onSearchChanged,
@@ -328,7 +328,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       value: _sortMode,
       variant: AppDropdownVariant.compact,
       width: 164,
-      height: SettingsMetrics.toolbarHeight,
+      height: AppFormMetrics.toolbarHeight,
       menuWidth: 204,
       searchable: false,
       items: ModelSortMode.values
@@ -346,7 +346,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       icon: Icons.auto_awesome,
       iconSize: 13,
       fontSize: 12,
-      height: SettingsMetrics.toolbarHeight,
+      height: AppFormMetrics.toolbarHeight,
       radius: AppRadius.md,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       label: l10n.settingsFilterImageOnly,

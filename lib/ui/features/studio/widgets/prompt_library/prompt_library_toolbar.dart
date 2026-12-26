@@ -411,7 +411,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 final pos = renderObj.localToGlobal(
                   Offset(0, renderObj.size.height + 6),
                 );
-                showStudioContextMenu(
+                showAppContextMenu(
                   btnContext,
                   position: pos,
                   actions: [

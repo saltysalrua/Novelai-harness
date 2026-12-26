@@ -346,7 +346,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SettingsFieldLabel(
+                      AppFieldLabel(
                         label: l10n.settingsLibrarySyncEndpointTitle,
                       ),
                       const SizedBox(height: 5),
@@ -357,24 +357,22 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                           fontSize: 12.5,
                           color: colors.textPrimary,
                         ),
-                        decoration: settingsSoftInputDecoration(
+                        decoration: appSoftInputDecoration(
                           context,
                           hintText: l10n.settingsLibrarySyncEndpointHint,
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SettingsFieldLabel(
-                        label: l10n.settingsLibrarySyncTokenTitle,
-                      ),
+                      AppFieldLabel(label: l10n.settingsLibrarySyncTokenTitle),
                       const SizedBox(height: 5),
-                      SettingsKeyField(
+                      AppKeyField(
                         controller: _tokenController,
                         hintText: l10n.settingsLibrarySyncTokenHint,
                         width: null,
                         soft: true,
                       ),
                       const SizedBox(height: 10),
-                      SettingsFieldLabel(
+                      AppFieldLabel(
                         label: l10n.settingsLibrarySyncNamespaceTitle,
                       ),
                       const SizedBox(height: 5),
@@ -388,7 +386,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                                 fontSize: 12.5,
                                 color: colors.textPrimary,
                               ),
-                              decoration: settingsSoftInputDecoration(
+                              decoration: appSoftInputDecoration(
                                 context,
                                 hintText: l10n.settingsLibrarySyncNamespaceHint,
                               ),
@@ -551,7 +549,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
 
     final host = _displayHost(draft);
 
-    return SettingsSoftContainer(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -657,7 +655,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
         ? l10n.librarySyncIntervalChangeOnly
         : l10n.librarySyncIntervalMinutes(minutes);
 
-    return SettingsSoftContainer(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

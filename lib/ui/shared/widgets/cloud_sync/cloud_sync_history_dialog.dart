@@ -645,7 +645,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SettingsSoftContainer(
+              AppSoftContainer(
                 padding: EdgeInsets.symmetric(
                   horizontal: compactPadding ? 10 : 12,
                   vertical: compactPadding ? 8 : 10,

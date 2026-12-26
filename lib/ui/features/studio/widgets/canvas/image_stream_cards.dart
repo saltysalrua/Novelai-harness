@@ -195,7 +195,7 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
 
     return RepaintBoundary(
       child: Center(
-        child: StudioContextMenuRegion(
+        child: AppContextMenuRegion(
           key: controller.keyFor(item.id),
           onShow: isPositionOverlayActive
               ? null

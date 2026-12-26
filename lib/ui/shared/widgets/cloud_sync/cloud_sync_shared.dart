@@ -300,7 +300,7 @@ class CloudSyncStatusCard extends StatelessWidget {
           )
         : l10n.librarySyncNeverSynced;
 
-    return SettingsSoftContainer(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -508,7 +508,7 @@ class CloudSyncStatusCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     if (isSuccess) {
-      return SettingsStatusBanner(isSuccess: true, message: message);
+      return AppStatusBanner(isSuccess: true, message: message);
     }
     return _SemanticAlertBox(
       icon: Icons.error_outline_rounded,
