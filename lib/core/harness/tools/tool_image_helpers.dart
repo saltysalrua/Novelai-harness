@@ -30,9 +30,9 @@ class HistoryImageSelection {
 /// 将工具参数中的原始索引收敛为整数（支持 int / num / 数字字符串，其余回退 [defaultIndex]）。
 int coerceToolHistoryIndex(Object? rawIndex, {int defaultIndex = 0}) {
   return switch (rawIndex) {
-    int value => value,
-    num value => value.toInt(),
-    String value => int.tryParse(value) ?? defaultIndex,
+    final int value => value,
+    final num value => value.toInt(),
+    final String value => int.tryParse(value) ?? defaultIndex,
     _ => defaultIndex,
   };
 }

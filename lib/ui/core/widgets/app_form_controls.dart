@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -199,7 +200,8 @@ class SettingsTextField extends StatelessWidget {
         fontSize: 12,
         height: singleLine ? 1.5 : 1.45,
         leadingDistribution: TextLeadingDistribution.even,
-        fontFamily: monospace ? 'monospace' : null,
+        fontFamily: monospace ? AppTheme.monoFontFamily : null,
+        fontFamilyFallback: monospace ? AppTheme.monoFontFamilyFallback : null,
         color: enabled ? colors.textPrimary : colors.textMuted,
       ),
       decoration: settingsSoftInputDecoration(
@@ -646,7 +648,8 @@ class SettingsSelectableItemCard extends StatelessWidget {
                   subtitle,
                   style: TextStyle(
                     fontSize: 11,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: colors.textSecondary,
                   ),
                   maxLines: 1,

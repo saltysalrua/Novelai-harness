@@ -12,7 +12,7 @@ import 'package:novelai_harness/core/harness/types.dart';
 void main() {
   group('AgentMessageImage memoize cache', () {
     test('同一 AgentMessageImage 实例二次访问解码结果 identical 且字节数与输入一致', () {
-      final sampleString = 'Hello NovelAI Harness Performance Test';
+      const sampleString = 'Hello NovelAI Harness Performance Test';
       final rawBytes = Uint8List.fromList(utf8.encode(sampleString));
       final base64Str = base64Encode(rawBytes);
 

@@ -1092,7 +1092,7 @@ void main() {
   });
 
   test('同一轮工具循环和下一轮用户消息都保留推理记录', () async {
-    final record = const ReasoningRecord(
+    const record = ReasoningRecord(
       id: 'rs_harness',
       encryptedContent: 'enc_harness',
       content: [

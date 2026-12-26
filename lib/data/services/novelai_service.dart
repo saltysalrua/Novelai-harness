@@ -649,8 +649,14 @@ class NovelAiService {
         try {
           final extracted = await _extractImagesFromZip(raw);
           if (extracted.isNotEmpty) return extracted.first;
-        } catch (_) {
+        } catch (e, st) {
           // 非标准 ZIP，走裸字节回退
+          DiagnosticLogger.logError(
+            scope: 'NovelAiService',
+            operation: 'upscaleImage.extractZip',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       return raw;

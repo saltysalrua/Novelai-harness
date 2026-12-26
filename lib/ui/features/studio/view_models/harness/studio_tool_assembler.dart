@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -29,6 +29,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
@@ -182,7 +183,7 @@ class StudioToolAssembler {
       }
       host.notifyHost();
       if (refreshAccount) {
-        host.refreshAccountInfo();
+        unawaited(host.refreshAccountInfo());
       }
     }
 
@@ -324,6 +325,7 @@ class StudioToolAssembler {
         getHistory: () => host.repository.history,
         loadImageBytes: host.ensureImageLoaded,
         savePreviewBytes: host.library.savePreviewFromBytes,
+        downscalePreview: downscalePreviewBytes,
         copyPreviewFromPath: host.library.savePreviewFromPath,
         getAllowedImageDirs: () => [host.config.saveDirectory],
         snapshotWorkspacePrecise:

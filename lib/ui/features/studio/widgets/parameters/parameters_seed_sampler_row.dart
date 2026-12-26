@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -163,7 +164,8 @@ class _SeedInputFieldBox extends StatelessWidget {
               keyboardType: TextInputType.number,
               style: TextStyle(
                 fontSize: 13,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 fontWeight: FontWeight.w600,
                 color: colors.textPrimary,
               ),

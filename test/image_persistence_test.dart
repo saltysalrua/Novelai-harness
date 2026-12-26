@@ -435,7 +435,7 @@ void main() {
     testWidgets(
       'DrawingSettingsDraft and SettingsDialog save persistence settings',
       (tester) async {
-        final config = const AppConfig(
+        const config = AppConfig(
           enableImagePersistence: true,
           maxPersistentImages: 50,
         );

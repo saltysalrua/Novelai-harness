@@ -134,10 +134,12 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
     final rootContext = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop();
     if (!rootContext.mounted) return;
-    SettingsDialog.show(
-      rootContext,
-      widget.viewModel,
-      initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+    unawaited(
+      SettingsDialog.show(
+        rootContext,
+        widget.viewModel,
+        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+      ),
     );
   }
 
@@ -455,7 +457,9 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                       onPressed: () {
                         final errorText = ctrl.lastSyncError;
                         if (errorText == null || errorText.isEmpty) return;
-                        Clipboard.setData(ClipboardData(text: errorText));
+                        unawaited(
+                          Clipboard.setData(ClipboardData(text: errorText)),
+                        );
                         showAppToast(
                           context,
                           message: l10n.cloudSyncErrorCopied,
