@@ -7,7 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 设置页路由形变过渡主体：负责画布底幕透明度、窄屏滑入与宽屏侧栏/卡片同步形变。
-class SettingsDialogMorphBody extends StatelessWidget {
+class SettingsDialogMorphBody extends StatefulWidget {
   final Animation<double> routeAnimation;
   final Animation<double>? transitionAnimation;
   final bool reduceMotion;
@@ -34,6 +34,117 @@ class SettingsDialogMorphBody extends StatelessWidget {
   });
 
   @override
+  State<SettingsDialogMorphBody> createState() =>
+      _SettingsDialogMorphBodyState();
+}
+
+class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
+  static const Interval _narrowBackdropInterval = Interval(
+    0.0,
+    0.60,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _wideBackdropOpenInterval = Interval(
+    0.0,
+    0.28,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _wideBackdropCloseInterval = Interval(
+    0.0,
+    0.42,
+    curve: AppMotionCurves.inEase,
+  );
+  static const Interval _sidebarOpenInterval = Interval(
+    0.14,
+    0.78,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _sidebarCloseInterval = Interval(
+    0.28,
+    0.85,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _cardOpenInterval = Interval(
+    0.0,
+    0.24,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _cardCloseInterval = Interval(
+    0.0,
+    0.36,
+    curve: AppMotionCurves.inEase,
+  );
+  static const Interval _contentOpenInterval = Interval(
+    0.26,
+    0.88,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _contentCloseInterval = Interval(
+    0.52,
+    0.96,
+    curve: AppMotionCurves.out,
+  );
+
+  late Animation<double> _narrowOpacityAnimation;
+  late Animation<double> _sidebarOpacityAnimation;
+  late Animation<double> _contentOpacityAnimation;
+
+  bool get _isClosing =>
+      !widget.reduceMotion &&
+      widget.transitionAnimation?.status == AnimationStatus.reverse;
+
+  double _cardOpacity(double t, {required bool isClosing}) => isClosing
+      ? _cardCloseInterval.transform(t)
+      : _cardOpenInterval.transform(t);
+
+  void _rebuildDerivedAnimations() {
+    if (widget.reduceMotion) {
+      _narrowOpacityAnimation = kAlwaysCompleteAnimation;
+      _sidebarOpacityAnimation = kAlwaysCompleteAnimation;
+      _contentOpacityAnimation = kAlwaysCompleteAnimation;
+      return;
+    }
+
+    _narrowOpacityAnimation = _DerivedDoubleAnimation(
+      parent: widget.routeAnimation,
+      evaluate: (t) => t,
+    );
+    _sidebarOpacityAnimation = _DerivedDoubleAnimation(
+      parent: widget.routeAnimation,
+      evaluate: (t) => _isClosing
+          ? _sidebarCloseInterval.transform(t)
+          : _sidebarOpenInterval.transform(t),
+    );
+    _contentOpacityAnimation = _DerivedDoubleAnimation(
+      parent: widget.routeAnimation,
+      evaluate: (t) {
+        final isClosing = _isClosing;
+        final cardOpacity = _cardOpacity(t, isClosing: isClosing);
+        final contentOpacity = isClosing
+            ? _contentCloseInterval.transform(t)
+            : _contentOpenInterval.transform(t);
+        return cardOpacity * contentOpacity;
+      },
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildDerivedAnimations();
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsDialogMorphBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.routeAnimation, widget.routeAnimation) ||
+        !identical(oldWidget.transitionAnimation, widget.transitionAnimation) ||
+        oldWidget.reduceMotion != widget.reduceMotion) {
+      _rebuildDerivedAnimations();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
 
@@ -41,24 +152,37 @@ class SettingsDialogMorphBody extends StatelessWidget {
       builder: (context, constraints) {
         final finalCardInnerWidth = math.max(
           0.0,
-          constraints.maxWidth - desktopSidebarWidth - 8.0 - 2.0,
+          constraints.maxWidth - widget.desktopSidebarWidth - 8.0 - 2.0,
         );
 
+        final wideSidebarChild = widget.isNarrow
+            ? null
+            : FadeTransition(
+                opacity: _sidebarOpacityAnimation,
+                child: widget.wideSidebar!,
+              );
+        final wideCardContentChild = widget.isNarrow
+            ? null
+            : FadeTransition(
+                opacity: _contentOpacityAnimation,
+                child: widget.wideCardContent!,
+              );
+
         return AnimatedBuilder(
-          animation: routeAnimation,
+          animation: widget.routeAnimation,
           builder: (context, _) {
-            final t = reduceMotion ? 1.0 : routeAnimation.value.clamp(0.0, 1.0);
-            final isClosing =
-                !reduceMotion &&
-                transitionAnimation?.status == AnimationStatus.reverse;
+            final t = widget.reduceMotion
+                ? 1.0
+                : widget.routeAnimation.value.clamp(0.0, 1.0);
+            final isClosing = _isClosing;
             final backdropOpacity = _backdropOpacity(t, isClosing: isClosing);
 
-            final foreground = isNarrow
-                ? Opacity(
-                    opacity: t,
+            final foreground = widget.isNarrow
+                ? FadeTransition(
+                    opacity: _narrowOpacityAnimation,
                     child: Transform.translate(
                       offset: Offset(18.0 * (1.0 - t), 0),
-                      child: narrowBody!,
+                      child: widget.narrowBody!,
                     ),
                   )
                 : _buildWideMorph(
@@ -66,20 +190,23 @@ class SettingsDialogMorphBody extends StatelessWidget {
                     t: t,
                     isClosing: isClosing,
                     finalCardInnerWidth: finalCardInnerWidth,
+                    wideSidebarChild: wideSidebarChild!,
+                    wideCardContentChild: wideCardContentChild!,
                   );
 
             return Stack(
               fit: StackFit.expand,
               children: [
                 Positioned.fill(
-                  child: Opacity(
-                    opacity: backdropOpacity,
-                    child: ColoredBox(color: colors.canvasBackground),
+                  child: ColoredBox(
+                    color: colors.canvasBackground.withValues(
+                      alpha: colors.canvasBackground.a * backdropOpacity,
+                    ),
                   ),
                 ),
                 SafeArea(
-                  top: !showCustomTitleBar,
-                  bottom: isNarrow,
+                  top: !widget.showCustomTitleBar,
+                  bottom: widget.isNarrow,
                   child: foreground,
                 ),
               ],
@@ -91,12 +218,12 @@ class SettingsDialogMorphBody extends StatelessWidget {
   }
 
   double _backdropOpacity(double t, {required bool isClosing}) {
-    if (isNarrow) {
-      return const Interval(0.0, 0.60, curve: AppMotionCurves.out).transform(t);
+    if (widget.isNarrow) {
+      return _narrowBackdropInterval.transform(t);
     }
     return isClosing
-        ? const Interval(0.0, 0.42, curve: AppMotionCurves.inEase).transform(t)
-        : const Interval(0.0, 0.28, curve: AppMotionCurves.out).transform(t);
+        ? _wideBackdropCloseInterval.transform(t)
+        : _wideBackdropOpenInterval.transform(t);
   }
 
   Widget _buildWideMorph(
@@ -104,22 +231,16 @@ class SettingsDialogMorphBody extends StatelessWidget {
     required double t,
     required bool isClosing,
     required double finalCardInnerWidth,
+    required Widget wideSidebarChild,
+    required Widget wideCardContentChild,
   }) {
     final colors = context.colors;
     final sidebarSlotWidth = ui.lerpDouble(
-      startLeftInset,
-      desktopSidebarWidth,
+      widget.startLeftInset,
+      widget.desktopSidebarWidth,
       t,
     )!;
-    final sidebarOpacity = isClosing
-        ? const Interval(0.28, 0.85, curve: AppMotionCurves.out).transform(t)
-        : const Interval(0.14, 0.78, curve: AppMotionCurves.out).transform(t);
-    final cardOpacity = isClosing
-        ? const Interval(0.0, 0.36, curve: AppMotionCurves.inEase).transform(t)
-        : const Interval(0.0, 0.24, curve: AppMotionCurves.out).transform(t);
-    final contentOpacity = isClosing
-        ? const Interval(0.52, 0.96, curve: AppMotionCurves.out).transform(t)
-        : const Interval(0.26, 0.88, curve: AppMotionCurves.out).transform(t);
+    final cardOpacity = _cardOpacity(t, isClosing: isClosing);
     final cardRadius = ui.lerpDouble(AppRadius.lg, AppRadius.xl, t)!;
     final cardBorderColor = Color.lerp(
       colors.borderDefault,
@@ -134,42 +255,54 @@ class SettingsDialogMorphBody extends StatelessWidget {
           width: sidebarSlotWidth,
           child: ClipRect(
             child: OverflowBox(
-              minWidth: desktopSidebarWidth,
-              maxWidth: desktopSidebarWidth,
+              minWidth: widget.desktopSidebarWidth,
+              maxWidth: widget.desktopSidebarWidth,
               alignment: Alignment.centerRight,
-              child: Opacity(opacity: sidebarOpacity, child: wideSidebar!),
+              child: wideSidebarChild,
             ),
           ),
         ),
         Expanded(
-          child: Opacity(
-            opacity: cardOpacity,
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(
-                0,
-                AppSpacing.sm,
-                AppSpacing.sm,
-                AppSpacing.sm,
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(
+              0,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: colors.cardBackground.withValues(
+                alpha: colors.cardBackground.a * cardOpacity,
               ),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(cardRadius),
-                border: Border.all(color: cardBorderColor),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: OverflowBox(
-                minWidth: finalCardInnerWidth,
-                maxWidth: finalCardInnerWidth,
-                alignment: Alignment.topRight,
-                child: Opacity(
-                  opacity: contentOpacity,
-                  child: wideCardContent!,
+              borderRadius: BorderRadius.circular(cardRadius),
+              border: Border.all(
+                color: cardBorderColor.withValues(
+                  alpha: cardBorderColor.a * cardOpacity,
                 ),
               ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: OverflowBox(
+              minWidth: finalCardInnerWidth,
+              maxWidth: finalCardInnerWidth,
+              alignment: Alignment.topRight,
+              child: wideCardContentChild,
             ),
           ),
         ),
       ],
     );
   }
+}
+
+class _DerivedDoubleAnimation extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  @override
+  final Animation<double> parent;
+  final double Function(double t) evaluate;
+
+  _DerivedDoubleAnimation({required this.parent, required this.evaluate});
+
+  @override
+  double get value => evaluate(parent.value.clamp(0.0, 1.0));
 }

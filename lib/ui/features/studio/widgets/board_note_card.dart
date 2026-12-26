@@ -125,7 +125,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                     shadowColor: context.isDarkMode
                         ? Colors.black54
                         : Colors.black26,
-                    child: Container(
+                    child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(

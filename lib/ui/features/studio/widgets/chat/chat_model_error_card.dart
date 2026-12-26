@@ -195,8 +195,8 @@ class ChatModelErrorCard extends StatelessWidget {
                     maxHeight: 160,
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontFamily: 'monospace',
-                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                       color: colors.textSecondary,
                       height: 1.45,
                     ),

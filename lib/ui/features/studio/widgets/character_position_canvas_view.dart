@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
@@ -346,7 +347,8 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 11,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -519,7 +521,8 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
                       l10n.charPosCanvasTempBoard(params.width, params.height),
                       style: TextStyle(
                         fontSize: 12,
-                        fontFamily: 'monospace',
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         fontWeight: FontWeight.w600,
                         color: colors.textSecondary,
                       ),

@@ -68,7 +68,7 @@ String buildChatSessionUsageTooltip(
     buffer.write('\n${entry.key}\n${detail.toString()}');
   }
 
-  final health = SessionCacheHealth.analyze(viewModel.chat.messages);
+  final health = viewModel.chat.analyzeSessionCacheHealth();
   final activeHitRate = health.activeHitRate;
   if (health.activeTurns > 0 && activeHitRate != null) {
     final diag = StringBuffer(

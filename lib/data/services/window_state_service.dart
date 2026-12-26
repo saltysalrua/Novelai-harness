@@ -212,7 +212,14 @@ class WindowStateService with WindowListener {
       try {
         await windowManager.hide();
         hidden = true;
-      } catch (_) {}
+      } catch (e, st) {
+        DiagnosticLogger.logError(
+          scope: 'WindowStateService',
+          operation: 'flushAndClose.hide',
+          error: e,
+          stackTrace: st,
+        );
+      }
 
       await beforeCloseFuture;
       await _lastSaveFuture;
@@ -222,7 +229,14 @@ class WindowStateService with WindowListener {
       if (hidden) {
         try {
           await windowManager.show();
-        } catch (_) {}
+        } catch (e, st) {
+          DiagnosticLogger.logError(
+            scope: 'WindowStateService',
+            operation: 'flushAndClose.showOnFallback',
+            error: e,
+            stackTrace: st,
+          );
+        }
       }
       rethrow;
     }

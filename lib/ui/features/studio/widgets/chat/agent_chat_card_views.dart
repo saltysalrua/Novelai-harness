@@ -577,7 +577,7 @@ extension _AgentChatCardViews on AgentChatCardState {
         : widget.viewModel.chat.isChatStreaming;
     final activePrompt = frozen
         ? _frozenQuestion
-        : widget.viewModel.chat.activeQuestionPrompt;
+        : widget.viewModel.chat.activeQuestionView;
     final modelError = frozen
         ? _frozenModelError
         : widget.viewModel.chat.lastModelError;
@@ -682,6 +682,8 @@ extension _AgentChatCardViews on AgentChatCardState {
           return InlineAgentQuestionCard(
             key: ObjectKey(activePrompt),
             prompt: activePrompt,
+            onSubmit: widget.viewModel.chat.submitActiveQuestion,
+            onCancel: widget.viewModel.chat.cancelActiveQuestion,
           );
         }
         if (modelError != null &&

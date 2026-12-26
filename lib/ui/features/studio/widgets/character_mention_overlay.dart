@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -16,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
 
 const String _kAllFilterSentinel = '__all__';
@@ -611,10 +610,10 @@ class _MentionAvatar extends StatelessWidget {
           width: size,
           height: size,
           child: Image(
-            image: ResizeImage(
-              FileImage(File(path)),
-              width: 64,
-              height: 64,
+            image: localFileImageProvider(
+              path,
+              cacheWidth: 64,
+              cacheHeight: 64,
               policy: ResizeImagePolicy.fit,
             ),
             fit: BoxFit.cover,

@@ -122,7 +122,7 @@ void main() {
     test(
       'CanvasNoteNode and CanvasBoardData serialization and connections',
       () {
-        final note = const CanvasNoteNode(
+        const note = CanvasNoteNode(
           id: 'note-1',
           text: '修改背景为星空夜景',
           offset: Offset(500, 300),

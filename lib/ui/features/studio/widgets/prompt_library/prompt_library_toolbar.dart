@@ -386,7 +386,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
   }
 
   void _selectSortMode(PromptLibrarySortMode mode) {
-    widget.viewModel.library.setSortMode(mode);
+    unawaited(widget.viewModel.library.setSortMode(mode));
     if (_gridScrollController.hasClients) {
       _gridScrollController.jumpTo(0);
     }

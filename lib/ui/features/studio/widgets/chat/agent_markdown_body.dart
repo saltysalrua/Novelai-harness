@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-// markdown 只作为 flutter_markdown_plus 的传递依赖出现，这里只用它的元素类型。
-// ignore: depend_on_referenced_packages
 import 'package:markdown/markdown.dart' as md;
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -56,8 +54,8 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     del: const TextStyle(decoration: TextDecoration.lineThrough),
     code: TextStyle(
       fontSize: 13,
-      fontFamily: 'monospace',
-      fontFamilyFallback: const [AppTheme.fontFamily],
+      fontFamily: AppTheme.monoFontFamily,
+      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
       backgroundColor: colors.mutedBackground.withValues(alpha: 0.72),
       color: colors.textPrimary,
     ),
@@ -120,12 +118,12 @@ class _AgentCodeBlockBuilder extends MarkdownElementBuilder {
         (preferredStyle ??
                 const TextStyle(
                   fontSize: 13,
-                  fontFamily: 'monospace',
-                  fontFamilyFallback: [AppTheme.fontFamily],
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 ))
             .copyWith(
               backgroundColor: Colors.transparent,
-              fontFamilyFallback: const [AppTheme.fontFamily],
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             );
     return _AgentCodeBlock(text: text, style: codeStyle);
   }

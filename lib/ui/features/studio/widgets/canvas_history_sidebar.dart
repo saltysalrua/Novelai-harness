@@ -5,6 +5,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
@@ -689,7 +690,8 @@ class _GeneratingHistoryThumb extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 9.5,
                             color: context.colors.textSecondary,
-                            fontFamily: 'monospace',
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                             fontWeight: FontWeight.w600,
                           ),
                         ),

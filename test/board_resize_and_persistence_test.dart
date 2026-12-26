@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
 NaiGeneratedImage _makeImage(String id) {
@@ -39,10 +39,8 @@ Future<StudioViewModel> _pumpBoard(WidgetTester tester) async {
   vm.board.setAnnotatingImage(true);
 
   await tester.pumpWidget(
-    MaterialApp(
+    buildLocalizedTestApp(
       locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: ListenableBuilder(
           listenable: vm,

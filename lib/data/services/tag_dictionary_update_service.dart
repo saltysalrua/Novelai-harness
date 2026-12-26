@@ -299,7 +299,14 @@ class TagDictionaryUpdateService {
       try {
         final dir = await _baseDir();
         await _touchLastCheck(dir, await loadMeta());
-      } catch (_) {}
+      } catch (touchError, touchStack) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryUpdateService',
+          operation: 'maybeAutoUpdate.touchLastCheck',
+          error: touchError,
+          stackTrace: touchStack,
+        );
+      }
     }
   }
 

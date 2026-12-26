@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -101,7 +104,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   }
 
   void _copyText(String text, String successMsg) {
-    Clipboard.setData(ClipboardData(text: text));
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
     showAppToast(
       context,
       message: successMsg,
@@ -452,7 +455,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             l10n.metadataDimensions(widthStr, heightStr),
             style: TextStyle(
               fontSize: 11.5,
-              fontFamily: 'monospace',
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
               fontWeight: FontWeight.w600,
               color: colors.textSecondary,
             ),
@@ -694,7 +698,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
               rawJson,
               style: TextStyle(
                 fontSize: 11,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 color: colors.textPrimary,
               ),
             ),
@@ -751,7 +756,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
               _blindResult!,
               style: TextStyle(
                 fontSize: 12.5,
-                fontFamily: 'monospace',
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                 color: colors.textPrimary,
               ),
             ),
@@ -858,9 +864,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () {
-            widget.viewModel.board.importReferenceImageFromBytes(
-              widget.imageBytes!,
-              fileName: widget.fileName,
+            unawaited(
+              widget.viewModel.board.importReferenceImageFromBytes(
+                widget.imageBytes!,
+                fileName: widget.fileName,
+              ),
             );
             showAppToast(
               context,

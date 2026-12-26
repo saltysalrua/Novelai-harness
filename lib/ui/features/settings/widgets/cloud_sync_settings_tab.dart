@@ -57,11 +57,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
   int _subTabIndex = 0; // 0 = 配置, 1 = 同步记录（原地切页，零套娃弹窗）
-  late Listenable _mergedListenable;
+  late Listenable _statusListenable;
+  late Listenable _maintenanceListenable;
 
   CloudSyncSettingsDraft get _draft => widget.draft;
 
-  Listenable _buildMergedListenable() => Listenable.merge([
+  Listenable _buildStatusListenable() => Listenable.merge([
     widget.viewModel.cloudSyncNotifier,
     _draft.endpointController,
     _draft.tokenController,
@@ -69,10 +70,17 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     _draft.e2eePassphraseController,
   ]);
 
+  Listenable _buildMaintenanceListenable() => Listenable.merge([
+    widget.viewModel.cloudSyncNotifier,
+    _draft.endpointController,
+    _draft.tokenController,
+  ]);
+
   @override
   void initState() {
     super.initState();
-    _mergedListenable = _buildMergedListenable();
+    _statusListenable = _buildStatusListenable();
+    _maintenanceListenable = _buildMaintenanceListenable();
     if (widget.viewModel.cloudSync.history.isEmpty) {
       unawaited(widget.viewModel.cloudSync.loadHistory());
     }
@@ -83,7 +91,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.draft != widget.draft ||
         oldWidget.viewModel != widget.viewModel) {
-      _mergedListenable = _buildMergedListenable();
+      _statusListenable = _buildStatusListenable();
+      _maintenanceListenable = _buildMaintenanceListenable();
     }
   }
 
@@ -221,69 +230,63 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final budgetOptions = <int>{
+      ..._budgetPresets,
+      _draft.dailyRequestBudget,
+    }.toList()..sort();
 
-    return ListenableBuilder(
-      listenable: _mergedListenable,
-      builder: (context, _) {
-        final ctrl = widget.viewModel.cloudSync;
-        final syncing = ctrl.isSyncing;
-        final testing = ctrl.isTesting;
-        final cleaning = ctrl.isCleaningUp;
-        final busy = syncing || testing || cleaning;
-        final draftCfg = _draft.toConfig();
-        final isReady =
-            draftCfg.isConfigured &&
-            draftCfg.resolveApiUri('/api/health') != null;
-        final host = cloudSyncDisplayHost(draftCfg);
-        final hostLabel = host != null
-            ? '$host · ${draftCfg.normalizedNamespace}'
-            : null;
-        final budgetOptions = <int>{
-          ..._budgetPresets,
-          _draft.dailyRequestBudget,
-        }.toList()..sort();
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final hPad = constraints.maxWidth > 984
-                ? (constraints.maxWidth - 920) / 2
-                : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    hPad,
-                    AppSpacing.lg,
-                    hPad,
-                    AppSpacing.sm,
-                  ),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      AppSegmentedPillBar<int>(
-                        key: const Key('cloud_sync_history_button'),
-                        variant: AppPillVariant.soft,
-                        selectedValue: _subTabIndex,
-                        onValueChanged: _switchSubTab,
-                        items: [
-                          AppSegmentedItem<int>(
-                            value: 0,
-                            label: l10n.cloudSyncConfigTab,
-                            icon: Icons.tune_rounded,
-                          ),
-                          AppSegmentedItem<int>(
-                            value: 1,
-                            label: l10n.cloudSyncHistoryButton,
-                            icon: Icons.history_rounded,
-                          ),
-                        ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hPad = constraints.maxWidth > 984
+            ? (constraints.maxWidth - 920) / 2
+            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                AppSpacing.lg,
+                hPad,
+                AppSpacing.sm,
+              ),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  AppSegmentedPillBar<int>(
+                    key: const Key('cloud_sync_history_button'),
+                    variant: AppPillVariant.soft,
+                    selectedValue: _subTabIndex,
+                    onValueChanged: _switchSubTab,
+                    items: [
+                      AppSegmentedItem<int>(
+                        value: 0,
+                        label: l10n.cloudSyncConfigTab,
+                        icon: Icons.tune_rounded,
                       ),
-                      Wrap(
+                      AppSegmentedItem<int>(
+                        value: 1,
+                        label: l10n.cloudSyncHistoryButton,
+                        icon: Icons.history_rounded,
+                      ),
+                    ],
+                  ),
+                  ListenableBuilder(
+                    listenable: _statusListenable,
+                    builder: (context, _) {
+                      final ctrl = widget.viewModel.cloudSync;
+                      final syncing = ctrl.isSyncing;
+                      final testing = ctrl.isTesting;
+                      final busy = syncing || testing || ctrl.isCleaningUp;
+                      final draftCfg = _draft.toConfig();
+                      final isReady =
+                          draftCfg.isConfigured &&
+                          draftCfg.resolveApiUri('/api/health') != null;
+                      return Wrap(
                         spacing: 8,
                         runSpacing: 6,
                         children: [
@@ -317,41 +320,57 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                       _handleSync(PromptLibrarySyncMode.merge),
                           ),
                         ],
-                      ),
-                    ],
+                      );
+                    },
                   ),
-                ),
-                Expanded(
-                  child: AppPageStack(
-                    index: _subTabIndex,
-                    itemCount: 2,
-                    itemBuilder: (context, pageIndex) {
-                      if (pageIndex == 1) {
-                        return Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            (hPad - 14).clamp(0.0, double.infinity),
-                            AppSpacing.xs,
-                            (hPad - 16).clamp(0.0, double.infinity),
-                            AppSpacing.md,
-                          ),
-                          child: CloudSyncHistoryView(
-                            history: ctrl.history,
-                            compact: false,
-                          ),
-                        );
-                      }
-                      return SingleChildScrollView(
-                        controller: _scrollController,
+                ],
+              ),
+            ),
+            Expanded(
+              child: AppPageStack(
+                index: _subTabIndex,
+                itemCount: 2,
+                itemBuilder: (context, pageIndex) {
+                  if (pageIndex == 1) {
+                    return ListenableBuilder(
+                      listenable: widget.viewModel.cloudSyncNotifier,
+                      builder: (context, _) => Padding(
                         padding: EdgeInsets.fromLTRB(
-                          hPad,
+                          (hPad - 14).clamp(0.0, double.infinity),
                           AppSpacing.xs,
-                          hPad,
-                          84,
+                          (hPad - 16).clamp(0.0, double.infinity),
+                          AppSpacing.md,
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CloudSyncStatusCard(
+                        child: CloudSyncHistoryView(
+                          history: widget.viewModel.cloudSync.history,
+                          compact: false,
+                        ),
+                      ),
+                    );
+                  }
+                  return SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 84),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListenableBuilder(
+                          listenable: _statusListenable,
+                          builder: (context, _) {
+                            final ctrl = widget.viewModel.cloudSync;
+                            final syncing = ctrl.isSyncing;
+                            final testing = ctrl.isTesting;
+                            final cleaning = ctrl.isCleaningUp;
+                            final busy = syncing || testing || cleaning;
+                            final draftCfg = _draft.toConfig();
+                            final isReady =
+                                draftCfg.isConfigured &&
+                                draftCfg.resolveApiUri('/api/health') != null;
+                            final host = cloudSyncDisplayHost(draftCfg);
+                            final hostLabel = host != null
+                                ? '$host · ${draftCfg.normalizedNamespace}'
+                                : null;
+                            return CloudSyncStatusCard(
                               isReady: isReady,
                               isSyncing: syncing,
                               isTesting: testing,
@@ -377,22 +396,35 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                   : () => _handleSync(
                                       PromptLibrarySyncMode.merge,
                                     ),
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncConnectionSection(draft: _draft),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncScopesSection(
-                              draft: _draft,
-                              mutateDraft: mutateDraft,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncAutoQuotaSection(
-                              draft: _draft,
-                              budgetOptions: budgetOptions,
-                              mutateDraft: mutateDraft,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncMaintenanceSection(
+                            );
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncConnectionSection(draft: _draft),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncScopesSection(
+                          draft: _draft,
+                          mutateDraft: mutateDraft,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncAutoQuotaSection(
+                          draft: _draft,
+                          budgetOptions: budgetOptions,
+                          mutateDraft: mutateDraft,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        ListenableBuilder(
+                          listenable: _maintenanceListenable,
+                          builder: (context, _) {
+                            final ctrl = widget.viewModel.cloudSync;
+                            final cleaning = ctrl.isCleaningUp;
+                            final busy =
+                                ctrl.isSyncing || ctrl.isTesting || cleaning;
+                            final draftCfg = _draft.toConfig();
+                            final isReady =
+                                draftCfg.isConfigured &&
+                                draftCfg.resolveApiUri('/api/health') != null;
+                            return _CloudSyncMaintenanceSection(
                               isExpanded: _maintenanceExpanded,
                               isReady: isReady,
                               busy: busy,
@@ -407,16 +439,16 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                               onPendingOverwriteChanged: (mode) =>
                                   setState(() => _pendingOverwriteMode = mode),
                               onConfirmOverwrite: _handleSync,
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       },
     );

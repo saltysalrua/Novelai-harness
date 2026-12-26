@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -216,11 +218,13 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       _previewAspectRatio = cached;
       return;
     }
-    PromptImageProbe.probeFile(path).then((ratio) {
-      if (mounted && ratio != null) {
-        setState(() => _previewAspectRatio = ratio);
-      }
-    });
+    unawaited(
+      PromptImageProbe.probeFile(path).then((ratio) {
+        if (mounted && ratio != null) {
+          setState(() => _previewAspectRatio = ratio);
+        }
+      }),
+    );
   }
 
   @override

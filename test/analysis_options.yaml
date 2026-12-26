@@ -1,0 +1,7 @@
+include: ../analysis_options.yaml
+
+linter:
+  rules:
+    # Defer test-only raw JSON fixture dynamic calls to a dedicated cleanup pass
+    # while keeping production code under lib/ strictly checked.
+    avoid_dynamic_calls: false

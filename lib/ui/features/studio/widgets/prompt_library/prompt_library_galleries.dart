@@ -546,10 +546,12 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
             combo: entry,
             linkedEntries: linkedEntriesById[entry.id] ?? const [],
             onTapLinkedEntry: (linked) {
-              PromptComboEditDialog.show(
-                context,
-                viewModel: widget.viewModel,
-                initialEntry: linked,
+              unawaited(
+                PromptComboEditDialog.show(
+                  context,
+                  viewModel: widget.viewModel,
+                  initialEntry: linked,
+                ),
               );
             },
             onTapSeries: entry.hasSeries
@@ -578,10 +580,12 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
                 : null,
             onSendToAgent: () => _sendComboToAgent(entry),
             onEdit: () {
-              PromptComboEditDialog.show(
-                context,
-                viewModel: widget.viewModel,
-                initialEntry: entry,
+              unawaited(
+                PromptComboEditDialog.show(
+                  context,
+                  viewModel: widget.viewModel,
+                  initialEntry: entry,
+                ),
               );
             },
             onDelete: () => _confirmDelete(entry),
@@ -721,7 +725,9 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       actionIcon: isCompletelyEmpty ? Icons.add : Icons.refresh,
       onActionPressed: () {
         if (isCompletelyEmpty) {
-          PromptComboEditDialog.show(context, viewModel: widget.viewModel);
+          unawaited(
+            PromptComboEditDialog.show(context, viewModel: widget.viewModel),
+          );
         } else {
           _mutateState(() {
             _searchController.clear();

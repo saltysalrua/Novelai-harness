@@ -11,7 +11,6 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
-import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -142,7 +141,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   bool _listDragActive = false;
   List<AgentMessage>? _frozenMessages;
   bool _frozenStreamingActive = false;
-  AgentQuestionPrompt? _frozenQuestion;
+  ActiveQuestionView? _frozenQuestion;
   ChatModelError? _frozenModelError;
   bool _frozenThinkingExpanded = false;
   Widget? _frozenStreamingBubble;
@@ -381,7 +380,7 @@ class AgentChatCardState extends State<AgentChatCard> {
     if (_frozenMessages != null) return;
     _frozenMessages = List<AgentMessage>.of(widget.viewModel.chat.messages);
     _frozenStreamingActive = widget.viewModel.chat.isChatStreaming;
-    _frozenQuestion = widget.viewModel.chat.activeQuestionPrompt;
+    _frozenQuestion = widget.viewModel.chat.activeQuestionView;
     _frozenModelError = widget.viewModel.chat.lastModelError;
     _frozenThinkingExpanded = widget.viewModel.chat.isThinkingExpanded;
   }
@@ -615,7 +614,7 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 切换至历史时刻回溯视图 (流式中则先中断)
   void openRewindView() {
     if (widget.viewModel.chat.isChatStreaming) {
-      widget.viewModel.chat.abortChat();
+      unawaited(widget.viewModel.chat.abortChat());
     }
     _switchView(_AgentCardView.rewind);
   }
@@ -669,7 +668,7 @@ class AgentChatCardState extends State<AgentChatCard> {
       return;
     }
     if (widget.viewModel.chat.isChatStreaming) {
-      widget.viewModel.chat.abortChat();
+      unawaited(widget.viewModel.chat.abortChat());
     }
   }
 
@@ -814,6 +813,6 @@ class AgentChatCardState extends State<AgentChatCard> {
   }
 
   void _handleRewindMessage(String messageId) {
-    widget.viewModel.chat.rewindToMessage(messageId);
+    unawaited(widget.viewModel.chat.rewindToMessage(messageId));
   }
 }

@@ -462,7 +462,7 @@ class PromptTokenCounterService {
   /// 剥离单段权重语法：`1.5::text::` → `text`、结尾残留 `::`、
   /// 外层成对 `{}`/`[]` 层数。
   static String _stripWeightSyntax(String segment) {
-    var text = segment;
+    final text = segment;
 
     // 1. NAI 数值权重: num::text:: (或缺失右侧 ::)
     final naiWeightMatch = _naiWeightRegex.firstMatch(text);

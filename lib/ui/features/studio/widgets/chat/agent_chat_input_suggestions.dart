@@ -70,32 +70,34 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                           final token = match.isSeries
                               ? formatSeriesMentionToken(match.series!.name)
                               : match.entry!.title;
-                          showAnchoredPopover<void>(
-                            context: chipCtx,
-                            preferAbove: true,
-                            maxWidth: 320,
-                            maxHeight: 380,
-                            builder: (_) => MentionChipPopoverSheet(
-                              rawToken: token,
-                              allEntries: widget.viewModel.library.entries,
-                              onSwapToken: (selectedToken) {
-                                _inputController.appendMentionAtCursor(
-                                  selectedToken,
-                                );
-                                _inputFocusNode.requestFocus();
-                              },
-                              onAppendToken: (extraToken) {
-                                _inputController.appendMentionAtCursor(
-                                  extraToken,
-                                );
-                                _inputFocusNode.requestFocus();
-                              },
-                              onRemove: () {
-                                _mutateState(() {
-                                  _suppressedImplicitKeys.add(match.key);
-                                });
-                                _refreshImplicitMatches();
-                              },
+                          unawaited(
+                            showAnchoredPopover<void>(
+                              context: chipCtx,
+                              preferAbove: true,
+                              maxWidth: 320,
+                              maxHeight: 380,
+                              builder: (_) => MentionChipPopoverSheet(
+                                rawToken: token,
+                                allEntries: widget.viewModel.library.entries,
+                                onSwapToken: (selectedToken) {
+                                  _inputController.appendMentionAtCursor(
+                                    selectedToken,
+                                  );
+                                  _inputFocusNode.requestFocus();
+                                },
+                                onAppendToken: (extraToken) {
+                                  _inputController.appendMentionAtCursor(
+                                    extraToken,
+                                  );
+                                  _inputFocusNode.requestFocus();
+                                },
+                                onRemove: () {
+                                  _mutateState(() {
+                                    _suppressedImplicitKeys.add(match.key);
+                                  });
+                                  _refreshImplicitMatches();
+                                },
+                              ),
                             ),
                           );
                         },

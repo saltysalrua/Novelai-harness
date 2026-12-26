@@ -748,7 +748,7 @@ class _AppDropdownPopoverSheetState<T>
                               onTap: () => Navigator.of(
                                 context,
                               ).pop<({T value})>((value: item.value)),
-                              child: Container(
+                              child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? colors.primaryTint

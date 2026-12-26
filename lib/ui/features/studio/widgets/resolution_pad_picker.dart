@@ -7,6 +7,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
@@ -387,7 +388,8 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: colors.textSecondary,
-                        fontFamily: 'monospace',
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                       );
                       if (preview.isDragging) {
                         return Text(label, style: style);
@@ -641,7 +643,8 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  fontFamily: 'monospace',
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   color: colors.textPrimary,
                 ),
                 decoration: const InputDecoration(
@@ -766,7 +769,8 @@ class _ResolutionPadSelectionPainter extends CustomPainter {
         color: colors.primary,
         fontSize: 10,
         fontWeight: FontWeight.w700,
-        fontFamily: 'monospace',
+        fontFamily: AppTheme.monoFontFamily,
+        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
       ),
     );
     final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr);

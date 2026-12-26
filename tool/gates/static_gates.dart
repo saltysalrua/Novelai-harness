@@ -2,14 +2,33 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'baselines.dart';
+import 'gate_utils.dart';
 
 final RegExp _emptyCatchPattern = RegExp(
   r'catch\s*\([^)]*\)\s*\{\s*(?:(?://[^\n]*|/\*[\s\S]*?\*/)\s*)*\}',
   multiLine: true,
 );
 
+final RegExp _emptyOnClausePattern = RegExp(
+  r'\}\s*on\s+[A-Za-z_][A-Za-z0-9_.<>,\s\?]*\{\s*\}',
+  multiLine: true,
+);
+
+final RegExp _emptyCatchErrorPattern = RegExp(
+  r'\.catchError\s*\(\s*\([^)]*\)\s*(?:async\s*)?\{\s*\}\s*(?:,|\))',
+  multiLine: true,
+);
+
 final RegExp _rawRadiusPattern = RegExp(
   r'(?:BorderRadius|(?<![a-zA-Z0-9_])Radius)\.circular\(\s*\d',
+);
+
+final RegExp _rawMonospacePattern = RegExp(r'''['"]monospace['"]''');
+
+final RegExp _dartIdentifierPattern = RegExp(r'\b[A-Za-z_][A-Za-z0-9_]*\b');
+
+final RegExp _arbPlaceholderPattern = RegExp(
+  r'\{([A-Za-z_][A-Za-z0-9_]*)(?:\s*,|\})',
 );
 
 final RegExp _directivePattern = RegExp(
@@ -156,30 +175,20 @@ String stripDartCommentsPreservingLines(String source) {
 /// `BorderRadius.circular(<number>)` 或 `Radius.circular(<number>)`，统一使用
 /// `AppRadius` 令牌。
 bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+  final reporter = GateReporter(title, scriptStart);
 
   final uiDir = Directory('lib/ui');
   if (!uiDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ui/ 目录，无法执行 AppRadius 令牌检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppRadius 令牌检查。');
+    return reporter.fail();
   }
 
-  final dartFiles =
-      uiDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
+  final dartFiles = listDartFilesSorted(uiDir);
   final violations = <String>[];
   var scannedFiles = 0;
 
   for (final file in dartFiles) {
-    final normalizedPath = file.path.replaceAll('\\', '/');
+    final normalizedPath = normalizeRelPath(file.path);
     if (normalizedPath.startsWith('lib/ui/core/theme/') ||
         isGeneratedDartFile(normalizedPath)) {
       continue;
@@ -201,23 +210,282 @@ bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
     }
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
   if (violations.isNotEmpty) {
-    stderr.writeln(
+    reporter.error(
       '[gates] 检测到 ${violations.length} 处裸数字 BorderRadius.circular / Radius.circular 调用（请统一使用 AppRadius 令牌）：',
     );
     for (final v in violations) {
-      stderr.writeln('  - $v');
+      reporter.error('  - $v');
     }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
-    return false;
+    return reporter.fail('${violations.length} 处违规');
   }
 
-  stdout.writeln('[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸数字圆角违规。');
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
+  reporter.info('[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸数字圆角违规。');
+  return reporter.pass();
+}
+
+/// 静态等宽字体 Token 门禁：
+/// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接写裸字面量
+/// `'monospace'` 或 `"monospace"`，统一使用 `AppTheme.monoStyle(...)` 或
+/// `AppTheme.monoFontFamily` / `AppTheme.monoFontFamilyFallback`。
+bool runMonospaceTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行等宽字体令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final violations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final normalizedPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (normalizedPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(normalizedPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final strippedLines = const LineSplitter().convert(
+      stripDartCommentsPreservingLines(rawSource),
+    );
+    for (var i = 0; i < strippedLines.length; i++) {
+      if (_rawMonospacePattern.hasMatch(strippedLines[i])) {
+        final displayLine = i < rawLines.length
+            ? rawLines[i].trim()
+            : strippedLines[i].trim();
+        violations.add('$normalizedPath:${i + 1}: $displayLine');
+      }
+    }
+  }
+
+  if (violations.isNotEmpty) {
+    reporter.error(
+      '[gates] 检测到 ${violations.length} 处裸 monospace 字体字面量（请统一使用 AppTheme.monoStyle 或 AppTheme.monoFontFamily / AppTheme.monoFontFamilyFallback）：',
+    );
+    for (final v in violations) {
+      reporter.error('  - $v');
+    }
+    return reporter.fail('${violations.length} 处违规');
+  }
+
+  reporter.info('[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸 monospace 字体违规。');
+  return reporter.pass();
+}
+
+Set<String> _extractArbPlaceholders(String message) {
+  final placeholders = <String>{};
+  for (final match in _arbPlaceholderPattern.allMatches(message)) {
+    final name = match.group(1);
+    if (name != null) {
+      placeholders.add(name);
+    }
+  }
+  return placeholders;
+}
+
+Set<String> _extractMetadataPlaceholderNames(Object? metaValue) {
+  if (metaValue is! Map<Object?, Object?>) return const <String>{};
+  final rawPlaceholders = metaValue['placeholders'];
+  if (rawPlaceholders is! Map<Object?, Object?>) return const <String>{};
+  return rawPlaceholders.keys.whereType<String>().toSet();
+}
+
+/// 静态本地化（ARB）卫生门禁：
+/// 1. 校验 `lib/l10n/app_en.arb` 与 `lib/l10n/app_zh.arb` 的消息键集合完全一致；
+/// 2. 校验每个 `@key` 元数据块均对应同一 ARB 文件中存在的消息键；
+/// 3. 校验 EN/ZH 之间的 `{placeholder}` 占位符与 `@key.placeholders` 定义完全一致；
+/// 4. 扫描 `lib/` 与 `test/` 下非生成 Dart 文件（去注释 + 词边界匹配），零容忍未使用 ARB 键。
+bool runL10nHygieneGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  String resolvePath(String rel) =>
+      normalizedRoot == '.' ? rel : '$normalizedRoot/$rel';
+
+  final enFile = File(resolvePath('lib/l10n/app_en.arb'));
+  final zhFile = File(resolvePath('lib/l10n/app_zh.arb'));
+  if (!enFile.existsSync() || !zhFile.existsSync()) {
+    reporter.error(
+      '[gates] 未找到 lib/l10n/app_en.arb 或 lib/l10n/app_zh.arb，无法执行本地化卫生检查。',
+    );
+    return reporter.fail();
+  }
+
+  final Map<String, Object?> enMap;
+  final Map<String, Object?> zhMap;
+  try {
+    final enDecoded = jsonDecode(enFile.readAsStringSync());
+    final zhDecoded = jsonDecode(zhFile.readAsStringSync());
+    if (enDecoded is! Map<Object?, Object?> ||
+        zhDecoded is! Map<Object?, Object?>) {
+      reporter.error('[gates] ARB 文件根节点必须是 JSON 对象。');
+      return reporter.fail('ARB 格式无效');
+    }
+    enMap = {
+      for (final entry in enDecoded.entries)
+        if (entry.key is String) entry.key as String: entry.value,
+    };
+    zhMap = {
+      for (final entry in zhDecoded.entries)
+        if (entry.key is String) entry.key as String: entry.value,
+    };
+  } catch (e) {
+    reporter.error('[gates] 解析 ARB JSON 失败: $e');
+    return reporter.fail('ARB 解析失败');
+  }
+
+  final enKeys = enMap.keys.where((k) => !k.startsWith('@')).toSet();
+  final zhKeys = zhMap.keys.where((k) => !k.startsWith('@')).toSet();
+
+  final keyMismatchErrors = <String>[];
+  final onlyInEn = enKeys.difference(zhKeys).toList()..sort();
+  final onlyInZh = zhKeys.difference(enKeys).toList()..sort();
+  for (final key in onlyInEn) {
+    keyMismatchErrors.add('$key (存在于 app_en.arb，缺失于 app_zh.arb)');
+  }
+  for (final key in onlyInZh) {
+    keyMismatchErrors.add('$key (存在于 app_zh.arb，缺失于 app_en.arb)');
+  }
+
+  final orphanMetaErrors = <String>[];
+  void checkOrphanMeta(
+    String label,
+    Map<String, Object?> map,
+    Set<String> keys,
+  ) {
+    final metaKeys =
+        map.keys.where((k) => k.startsWith('@') && !k.startsWith('@@')).toList()
+          ..sort();
+    for (final metaKey in metaKeys) {
+      final baseKey = metaKey.substring(1);
+      if (!keys.contains(baseKey)) {
+        orphanMetaErrors.add('$label: $metaKey（缺少对应的消息键 $baseKey）');
+      }
+    }
+  }
+
+  checkOrphanMeta('app_en.arb', enMap, enKeys);
+  checkOrphanMeta('app_zh.arb', zhMap, zhKeys);
+
+  final placeholderErrors = <String>[];
+  final commonKeys = enKeys.intersection(zhKeys).toList()..sort();
+  for (final key in commonKeys) {
+    final enVal = enMap[key];
+    final zhVal = zhMap[key];
+    final enPlaceholders = enVal is String
+        ? _extractArbPlaceholders(enVal)
+        : const <String>{};
+    final zhPlaceholders = zhVal is String
+        ? _extractArbPlaceholders(zhVal)
+        : const <String>{};
+    if (enPlaceholders.length != zhPlaceholders.length ||
+        !enPlaceholders.containsAll(zhPlaceholders)) {
+      final enSorted = enPlaceholders.toList()..sort();
+      final zhSorted = zhPlaceholders.toList()..sort();
+      placeholderErrors.add('$key (消息占位符不一致: en=$enSorted vs zh=$zhSorted)');
+    }
+
+    final enMetaPlaceholders = _extractMetadataPlaceholderNames(enMap['@$key']);
+    final zhMetaPlaceholders = _extractMetadataPlaceholderNames(zhMap['@$key']);
+    if (enMetaPlaceholders.length != zhMetaPlaceholders.length ||
+        !enMetaPlaceholders.containsAll(zhMetaPlaceholders)) {
+      final enSorted = enMetaPlaceholders.toList()..sort();
+      final zhSorted = zhMetaPlaceholders.toList()..sort();
+      placeholderErrors.add(
+        '@$key (元数据 placeholders 不一致: en=$enSorted vs zh=$zhSorted)',
+      );
+    }
+  }
+
+  final usedIdentifiers = <String>{};
+  var scannedFiles = 0;
+  for (final dirRel in const ['lib', 'test']) {
+    final dir = Directory(resolvePath(dirRel));
+    if (!dir.existsSync()) continue;
+    for (final file in listDartFilesSorted(dir)) {
+      final relPath = normalizeRelPath(file.path);
+      if (isGeneratedDartFile(relPath)) continue;
+      scannedFiles++;
+      final stripped = stripDartCommentsPreservingLines(
+        file.readAsStringSync(),
+      );
+      for (final match in _dartIdentifierPattern.allMatches(stripped)) {
+        usedIdentifiers.add(match.group(0)!);
+      }
+    }
+  }
+
+  final allKeys = enKeys.union(zhKeys).toList()..sort();
+  final unusedKeys = <String>[
+    for (final key in allKeys)
+      if (!usedIdentifiers.contains(key)) key,
+  ];
+
+  final totalViolations =
+      keyMismatchErrors.length +
+      orphanMetaErrors.length +
+      placeholderErrors.length +
+      unusedKeys.length;
+
+  if (totalViolations > 0) {
+    if (keyMismatchErrors.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${keyMismatchErrors.length} 处 EN/ZH 本地化键不一致：',
+      );
+      for (final err in keyMismatchErrors) {
+        reporter.error('  - $err');
+      }
+    }
+    if (orphanMetaErrors.isNotEmpty) {
+      reporter.error('[gates] 检测到 ${orphanMetaErrors.length} 处孤立的 @-元数据块：');
+      for (final err in orphanMetaErrors) {
+        reporter.error('  - $err');
+      }
+    }
+    if (placeholderErrors.isNotEmpty) {
+      reporter.error('[gates] 检测到 ${placeholderErrors.length} 处本地化占位符不一致：');
+      for (final err in placeholderErrors) {
+        reporter.error('  - $err');
+      }
+    }
+    if (unusedKeys.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${unusedKeys.length} 个未被引用的 ARB 键（请清理并运行 flutter gen-l10n）：',
+      );
+      for (final key in unusedKeys) {
+        reporter.error('  - $key');
+      }
+    }
+    return reporter.fail('$totalViolations 处本地化违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非生成文件，校验 ${commonKeys.length} 个 ARB 键：0 键差异，0 孤立元数据，0 占位符差异，0 未使用键。',
   );
-  return true;
+  return reporter.pass();
 }
 
 String? _resolveLibDirectivePath(String fromRelPath, String uri) {
@@ -304,37 +572,29 @@ List<List<String>> _findImportCycles(
 ///    - `lib/data/` 不得依赖 `lib/ui/`；
 ///    - `view_models/` 与 `controllers/` 不得依赖 `widgets/`；
 ///    - 非控制器 `lib/ui/` 不得直接依赖 `lib/data/services/` 或 `lib/data/repositories/`；
+///    - 非控制器 `lib/ui/features/` 不得依赖 `dart:io`；
+///    - `lib/ui/core/` 不得依赖 `lib/ui/features/`；
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
 ///    - `core/harness/tools/` -> `data/`；
 ///    - `core/harness/tools/` -> `dart:ui`；
 ///    - `lib/data/` -> Flutter UI / `dart:ui`；
 ///    - 非控制器 `lib/ui/` -> `core/harness/`；
-///    - `settings` <-> `studio` 跨特性依赖；
-///    - 非控制器 `lib/ui/features/` -> `dart:io`。
+///    - `settings` <-> `studio` 跨特性依赖。
 bool runLayerBoundaryGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+  final reporter = GateReporter(title, scriptStart);
 
   final libDir = Directory('lib');
   if (!libDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行架构边界检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
+    reporter.error('[gates] 未找到 lib/ 目录，无法执行架构边界检查。');
+    return reporter.fail();
   }
 
-  final dartFiles =
-      libDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+  final dartFiles = listDartFilesSorted(libDir);
 
   final nonGeneratedPaths = <String>[];
   final existingFiles = <String>{};
   for (final file in dartFiles) {
-    final relPath = file.path.replaceAll('\\', '/');
+    final relPath = normalizeRelPath(file.path);
     existingFiles.add(relPath);
     if (!isGeneratedDartFile(relPath)) {
       nonGeneratedPaths.add(relPath);
@@ -350,7 +610,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final dataToUiHits = <String, List<String>>{};
   final uiToHarnessHits = <String, List<String>>{};
   final crossFeatureHits = <String, List<String>>{};
-  final uiFeaturesDartIoHits = <String, List<String>>{};
 
   for (final relPath in nonGeneratedPaths) {
     final rawSource = File(relPath).readAsStringSync();
@@ -429,8 +688,14 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
           uiToHarnessHits.putIfAbsent(relPath, () => <String>[]).add(loc);
         }
         if (relPath.startsWith('lib/ui/features/') && uri == 'dart:io') {
-          uiFeaturesDartIoHits.putIfAbsent(relPath, () => <String>[]).add(loc);
+          hardViolations.add('[ui_features->dart_io] $loc');
         }
+      }
+
+      if (relPath.startsWith('lib/ui/core/') &&
+          target != null &&
+          target.startsWith('lib/ui/features/')) {
+        hardViolations.add('[ui_core->ui_features] $loc');
       }
 
       if (target != null &&
@@ -452,27 +717,20 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
     Map<String, List<String>> hits,
     Map<String, int> baseline,
   ) {
-    final sortedHitPaths = hits.keys.toList()..sort();
-    for (final path in sortedHitPaths) {
-      final locs = hits[path]!;
-      final allowed = baseline[path] ?? 0;
-      if (locs.length > allowed) {
-        ratchetViolations.add(
-          '[$label] $path (found ${locs.length}, baseline allows $allowed):\n'
-          '${locs.map((l) => '      $l').join('\n')}',
-        );
-      }
-    }
-    final sortedBaselinePaths = baseline.keys.toList()..sort();
-    for (final path in sortedBaselinePaths) {
-      final allowed = baseline[path]!;
-      final actual = hits[path]?.length ?? 0;
-      if (actual < allowed) {
-        staleBaselineViolations.add(
+    final actualCounts = <String, int>{
+      for (final entry in hits.entries) entry.key: entry.value.length,
+    };
+    final result = evaluateSymmetricRatchet(
+      actualCounts: actualCounts,
+      baseline: baseline,
+      formatRegression: (path, actual, allowed) =>
+          '[$label] $path (found $actual, baseline allows $allowed):\n'
+          '${hits[path]!.map((l) => '      $l').join('\n')}',
+      formatStale: (path, actual, allowed) =>
           '[$label] $path (found $actual, baseline allows $allowed — tighten or remove stale baseline entry)',
-        );
-      }
-    }
+    );
+    ratchetViolations.addAll(result.regressions);
+    staleBaselineViolations.addAll(result.staleEntries);
   }
 
   checkRatchet('tools->data', toolsToDataHits, kHarnessToolsToDataBaseline);
@@ -488,11 +746,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
     crossFeatureHits,
     kSettingsStudioCrossFeatureBaseline,
   );
-  checkRatchet(
-    'ui_features->dart_io',
-    uiFeaturesDartIoHits,
-    kUiFeaturesDartIoBaseline,
-  );
 
   final totalViolations =
       cycles.length +
@@ -500,142 +753,175 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
       hardViolations.length +
       ratchetViolations.length +
       staleBaselineViolations.length;
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
 
   if (totalViolations > 0) {
     if (cycles.isNotEmpty) {
-      stderr.writeln('[gates] 检测到 ${cycles.length} 处循环依赖 (SCC)：');
+      reporter.error('[gates] 检测到 ${cycles.length} 处循环依赖 (SCC)：');
       for (final cycle in cycles) {
-        stderr.writeln('  - ${[...cycle, cycle.first].join(' -> ')}');
+        reporter.error('  - ${[...cycle, cycle.first].join(' -> ')}');
       }
     }
     if (relativeExports.isNotEmpty) {
-      stderr.writeln(
+      reporter.error(
         '[gates] 检测到 ${relativeExports.length} 处禁止使用的相对路径 export：',
       );
       for (final v in relativeExports) {
-        stderr.writeln('  - $v');
+        reporter.error('  - $v');
       }
     }
     if (hardViolations.isNotEmpty) {
-      stderr.writeln('[gates] 检测到 ${hardViolations.length} 处零容忍分层边界违规：');
+      reporter.error('[gates] 检测到 ${hardViolations.length} 处零容忍分层边界违规：');
       for (final v in hardViolations) {
-        stderr.writeln('  - $v');
+        reporter.error('  - $v');
       }
     }
     if (ratchetViolations.isNotEmpty) {
-      stderr.writeln('[gates] 检测到 ${ratchetViolations.length} 处超出存量基线的跨层依赖：');
+      reporter.error('[gates] 检测到 ${ratchetViolations.length} 处超出存量基线的跨层依赖：');
       for (final v in ratchetViolations) {
-        stderr.writeln('  - $v');
+        reporter.error('  - $v');
       }
     }
     if (staleBaselineViolations.isNotEmpty) {
-      stderr.writeln(
+      reporter.error(
         '[gates] 检测到 ${staleBaselineViolations.length} 处陈旧或过宽的分层基线条目（棘轮要求同步收紧或删除）：',
       );
       for (final v in staleBaselineViolations) {
-        stderr.writeln('  - $v');
+        reporter.error('  - $v');
       }
     }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · $totalViolations 处架构违规');
-    return false;
+    return reporter.fail('$totalViolations 处架构违规');
   }
 
-  stdout.writeln(
+  reporter.info(
     '[gates] 已扫描 ${nonGeneratedPaths.length} 个非生成文件：0 循环依赖，0 相对 export，0 硬边界违规，0 基线回归，0 陈旧基线。',
   );
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-  );
-  return true;
+  return reporter.pass();
 }
 
-bool runEmptyCatchGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+bool runEmptyCatchGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  Map<String, int> catchBaseline = kEmptyCatchBaseline,
+  Map<String, int> onClauseBaseline = kEmptyOnClauseBaseline,
+  Map<String, int> catchErrorBaseline = kEmptyCatchErrorBaseline,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final libDir = Directory('lib');
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final libDir = Directory(libPath);
   if (!libDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行空 catch 检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
+    reporter.error('[gates] 未找到 lib/ 目录，无法执行空 catch 检查。');
+    return reporter.fail();
   }
 
-  final files =
-      libDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+  final files = listDartFilesSorted(libDir);
 
-  final violations = <String>[];
-  final actualCounts = <String, int>{};
+  final catchCounts = <String, int>{};
+  final catchLines = <String, List<int>>{};
+  final onClauseCounts = <String, int>{};
+  final onClauseLines = <String, List<int>>{};
+  final catchErrorCounts = <String, int>{};
+  final catchErrorLines = <String, List<int>>{};
   var scannedFiles = 0;
   var totalEmptyCatches = 0;
+  var totalEmptyOnClauses = 0;
+  var totalEmptyCatchErrors = 0;
+
+  List<int> matchLines(String content, List<RegExpMatch> matches) => [
+    for (final m in matches)
+      '\n'.allMatches(content.substring(0, m.start)).length + 1,
+  ];
 
   for (final file in files) {
-    final relPath = file.path.replaceAll('\\', '/');
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
     if (isGeneratedDartFile(relPath)) continue;
     scannedFiles++;
 
     final content = stripDartCommentsPreservingLines(file.readAsStringSync());
-    final matches = _emptyCatchPattern.allMatches(content).toList();
-    if (matches.isEmpty) continue;
 
-    actualCounts[relPath] = matches.length;
-    totalEmptyCatches += matches.length;
-    final allowed = kEmptyCatchBaseline[relPath] ?? 0;
-    if (matches.length > allowed) {
-      final lineNumbers = [
-        for (final m in matches)
-          '\n'.allMatches(content.substring(0, m.start)).length + 1,
-      ];
-      violations.add(
-        '$relPath (found ${matches.length}, baseline allows $allowed) at line(s): ${lineNumbers.join(', ')}',
-      );
+    final catchMatches = _emptyCatchPattern.allMatches(content).toList();
+    if (catchMatches.isNotEmpty) {
+      catchCounts[relPath] = catchMatches.length;
+      totalEmptyCatches += catchMatches.length;
+      catchLines[relPath] = matchLines(content, catchMatches);
+    }
+
+    final onMatches = _emptyOnClausePattern.allMatches(content).toList();
+    if (onMatches.isNotEmpty) {
+      onClauseCounts[relPath] = onMatches.length;
+      totalEmptyOnClauses += onMatches.length;
+      onClauseLines[relPath] = matchLines(content, onMatches);
+    }
+
+    final catchErrorMatches = _emptyCatchErrorPattern
+        .allMatches(content)
+        .toList();
+    if (catchErrorMatches.isNotEmpty) {
+      catchErrorCounts[relPath] = catchErrorMatches.length;
+      totalEmptyCatchErrors += catchErrorMatches.length;
+      catchErrorLines[relPath] = matchLines(content, catchErrorMatches);
     }
   }
 
-  final ratchetViolations = <String>[];
-  for (final entry in kEmptyCatchBaseline.entries) {
-    final actual = actualCounts[entry.key] ?? 0;
-    if (actual < entry.value) {
-      ratchetViolations.add(
-        '${entry.key} (found $actual, baseline allows ${entry.value} — tighten or remove stale baseline entry)',
-      );
-    }
+  final regressions = <String>[];
+  final staleEntries = <String>[];
+
+  void collectRatchet(
+    String label,
+    Map<String, int> actualCounts,
+    Map<String, List<int>> lineMap,
+    Map<String, int> baseline,
+  ) {
+    final result = evaluateSymmetricRatchet(
+      actualCounts: actualCounts,
+      baseline: baseline,
+      formatRegression: (path, actual, allowed) =>
+          '[$label] $path (found $actual, baseline allows $allowed) at line(s): ${lineMap[path]!.join(', ')}',
+      formatStale: (path, actual, allowed) =>
+          '[$label] $path (found $actual, baseline allows $allowed — tighten or remove stale baseline entry)',
+    );
+    regressions.addAll(result.regressions);
+    staleEntries.addAll(result.staleEntries);
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-  if (violations.isNotEmpty || ratchetViolations.isNotEmpty) {
-    if (violations.isNotEmpty) {
-      stderr.writeln(
-        '[gates] 检测到超出基线的空 catch 块（请改用 DiagnosticLogger.logError 记录诊断信息）：',
+  collectRatchet('catch', catchCounts, catchLines, catchBaseline);
+  collectRatchet('on-clause', onClauseCounts, onClauseLines, onClauseBaseline);
+  collectRatchet(
+    'catchError',
+    catchErrorCounts,
+    catchErrorLines,
+    catchErrorBaseline,
+  );
+
+  if (regressions.isNotEmpty || staleEntries.isNotEmpty) {
+    if (regressions.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到超出基线的空错误处理块（请改用 DiagnosticLogger.logError 记录诊断信息）：',
       );
-      for (final v in violations) {
-        stderr.writeln('  - $v');
+      for (final v in regressions) {
+        reporter.error('  - $v');
       }
     }
-    if (ratchetViolations.isNotEmpty) {
-      stderr.writeln('[gates] 检测到陈旧或过宽的空 catch 基线条目（棘轮要求同步收紧或删除）：');
-      for (final v in ratchetViolations) {
-        stderr.writeln('  - $v');
+    if (staleEntries.isNotEmpty) {
+      reporter.error('[gates] 检测到陈旧或过宽的空错误处理基线条目（棘轮要求同步收紧或删除）：');
+      for (final v in staleEntries) {
+        reporter.error('  - $v');
       }
     }
-    final totalFailures = violations.length + ratchetViolations.length;
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · $totalFailures 处违规');
-    return false;
+    final totalFailures = regressions.length + staleEntries.length;
+    return reporter.fail('$totalFailures 处违规');
   }
 
-  stdout.writeln(
-    '[gates] 已扫描 $scannedFiles 个非生成文件，共 $totalEmptyCatches 处基线内空 catch，0 处新增违规，0 处陈旧基线。',
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非生成文件，共 $totalEmptyCatches 处基线内空 catch、$totalEmptyOnClauses 处空 on 子句、$totalEmptyCatchErrors 处空 catchError，0 处新增违规，0 处陈旧基线。',
   );
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-  );
-  return true;
+  return reporter.pass();
 }
 
 final RegExp _debugPrintPattern = RegExp(r'(?<![a-zA-Z0-9_])debugPrint\s*\(');

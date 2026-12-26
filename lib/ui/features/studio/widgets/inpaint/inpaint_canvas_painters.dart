@@ -489,7 +489,7 @@ class _CompareSplitOverlay extends StatelessWidget {
                 top: handleY - 16,
                 width: 32,
                 height: 32,
-                child: Container(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: colors.cardBackground,
                     shape: BoxShape.circle,

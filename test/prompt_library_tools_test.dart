@@ -9,6 +9,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 import 'helpers/symlink_test_helper.dart';
 import 'helpers/test_png_fixtures.dart';

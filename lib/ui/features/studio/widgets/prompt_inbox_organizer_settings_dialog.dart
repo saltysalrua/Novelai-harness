@@ -131,7 +131,7 @@ class _PromptInboxOrganizerSettingsDialogState
       next.add(category);
     }
     setState(() => _excludedCategories = next);
-    _persist();
+    unawaited(_persist());
   }
 
   Widget _buildResponsiveDropdownRow({
@@ -230,7 +230,7 @@ class _PromptInboxOrganizerSettingsDialogState
                           _modelId = '';
                           _thinkingEffort = '';
                         });
-                        _persist();
+                        unawaited(_persist());
                       },
                     ),
                   ),
@@ -265,7 +265,7 @@ class _PromptInboxOrganizerSettingsDialogState
                               _thinkingEffort = '';
                             }
                           });
-                          _persist();
+                          unawaited(_persist());
                         },
                       ),
                     ),
@@ -296,7 +296,7 @@ class _PromptInboxOrganizerSettingsDialogState
                         isExpanded: isNarrow,
                         onChanged: (id) {
                           setState(() => _thinkingEffort = id);
-                          _persist();
+                          unawaited(_persist());
                         },
                       ),
                     ),
@@ -339,7 +339,7 @@ class _PromptInboxOrganizerSettingsDialogState
                     value: _autoRerunPreview,
                     onChanged: (v) {
                       setState(() => _autoRerunPreview = v);
-                      _persist();
+                      unawaited(_persist());
                     },
                   ),
                 ],
@@ -410,7 +410,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       isExpanded: isNarrow,
                       onChanged: (id) {
                         setState(() => _presetId = id);
-                        _persist();
+                        unawaited(_persist());
                       },
                     ),
                   ),

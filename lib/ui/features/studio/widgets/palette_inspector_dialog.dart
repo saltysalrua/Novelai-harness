@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -64,7 +66,7 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   @override
   void initState() {
     super.initState();
-    _extract();
+    unawaited(_extract());
   }
 
   @override
@@ -107,7 +109,9 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
   }
 
   void _copyHex(int argb) {
-    Clipboard.setData(ClipboardData(text: seedColorText(argb) ?? ''));
+    unawaited(
+      Clipboard.setData(ClipboardData(text: seedColorText(argb) ?? '')),
+    );
     if (mounted) {
       showCanvasSnackBar(context, context.l10n.paletteCopiedHex);
     }

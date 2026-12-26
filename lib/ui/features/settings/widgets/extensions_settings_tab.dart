@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -9,9 +9,11 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
@@ -27,6 +29,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mcp_server_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
@@ -298,16 +301,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final allPackages = <SkillPackage>[];
     for (final path in paths) {
       try {
-        final type = await FileSystemEntity.type(path, followLinks: false);
-        if (type == FileSystemEntityType.directory) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportDirectoryAll(path),
-          );
-        } else if (type == FileSystemEntityType.file) {
-          allPackages.addAll(
-            await widget.viewModel.readSkillImportFileAll(path),
-          );
-        }
+        allPackages.addAll(await widget.viewModel.readSkillImportPathAll(path));
       } catch (error) {
         _showSkillError(error);
       }
@@ -402,7 +396,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
     final json = McpServerConfig.encodeMcpServersJson(
       widget.viewModel.mcpServers,
     );
-    Clipboard.setData(ClipboardData(text: json));
+    unawaited(Clipboard.setData(ClipboardData(text: json)));
     showAppToast(
       context,
       message: context.l10n.mcpExportJsonCopied,
@@ -604,7 +598,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                 onDragDone: (detail) {
                   _isDraggingFileNotifier.value = false;
                   if (!canAcceptDrop) return;
-                  _handleDroppedPaths(detail.files.map((f) => f.path).toList());
+                  unawaited(
+                    _handleDroppedPaths(
+                      detail.files.map((f) => f.path).toList(),
+                    ),
+                  );
                 },
                 child: dropArea,
               );
@@ -744,6 +742,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
       builder: (context, _, _) {
         final servers = widget.viewModel.mcpServers;
         final totalTools = widget.viewModel.discoveredMcpTools.length;
+        final isAnyConnecting = servers.any(
+          (server) =>
+              widget.viewModel.mcpServerState(server.id).status ==
+              McpConnectionStatus.connecting,
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -778,8 +781,10 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                       icon: Icons.refresh_rounded,
                       label: l10n.mcpReconnectAll,
                       height: SettingsMetrics.toolbarHeight,
-                      onPressed: () =>
-                          widget.viewModel.reconnectAllMcpServers(),
+                      isLoading: isAnyConnecting,
+                      onPressed: isAnyConnecting
+                          ? null
+                          : () => widget.viewModel.reconnectAllMcpServers(),
                     ),
                   ],
                 ],

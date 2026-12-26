@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+
+import 'helpers/localized_test_app.dart';
 
 void main() {
   testWidgets(
@@ -15,10 +18,8 @@ void main() {
             size: Size(400, 800),
             padding: EdgeInsets.only(top: 48, bottom: 24),
           ),
-          child: MaterialApp(
+          child: buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: Padding(
@@ -26,22 +27,24 @@ void main() {
                 child: Builder(
                   builder: (context) => ElevatedButton(
                     onPressed: () {
-                      showAnchoredPopover<void>(
-                        context: context,
-                        preferAbove: false,
-                        minWidth: 200,
-                        maxWidth: 240,
-                        builder: (_) => Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: const [
-                              SizedBox(
-                                key: ValueKey('first_popover_item'),
-                                height: 32,
-                                child: Text('第一项'),
-                              ),
-                            ],
+                      unawaited(
+                        showAnchoredPopover<void>(
+                          context: context,
+                          preferAbove: false,
+                          minWidth: 200,
+                          maxWidth: 240,
+                          builder: (_) => Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: ListView(
+                              shrinkWrap: true,
+                              children: const [
+                                SizedBox(
+                                  key: ValueKey('first_popover_item'),
+                                  height: 32,
+                                  child: Text('第一项'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       );
@@ -76,10 +79,8 @@ void main() {
             size: Size(400, 800),
             padding: EdgeInsets.only(top: 48, bottom: 24),
           ),
-          child: MaterialApp(
+          child: buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: Padding(

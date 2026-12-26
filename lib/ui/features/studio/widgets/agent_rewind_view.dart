@@ -117,7 +117,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       return;
     }
     if (widget.compact && _selectedCheckpointIndex != index) {
-      HapticFeedback.selectionClick();
+      unawaited(HapticFeedback.selectionClick());
     }
     setState(() => _selectedCheckpointIndex = index);
   }

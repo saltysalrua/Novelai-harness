@@ -171,7 +171,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
 
           return Opacity(
             opacity: t,
-            child: Container(
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 color: effectiveBg,
                 border: Border.all(

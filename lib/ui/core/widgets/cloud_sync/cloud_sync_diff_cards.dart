@@ -7,6 +7,7 @@ class _ScopeGroupHeader extends StatelessWidget {
   final int count;
 
   const _ScopeGroupHeader({
+    super.key,
     required this.title,
     this.icon,
     this.accentColor,
@@ -58,6 +59,7 @@ class _DiffItemCard extends StatelessWidget {
   final ValueChanged<CloudSyncResolution> onResolutionChanged;
 
   const _DiffItemCard({
+    super.key,
     required this.item,
     required this.resolution,
     required this.expanded,
@@ -261,27 +263,23 @@ class _DiffItemCard extends StatelessWidget {
               },
             ),
           ),
-          AppPanelReveal(
-            visible: expanded && hasDetails,
-            enableBlur: false,
-            child: !hasDetails
-                ? const SizedBox.shrink()
-                : Container(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                      AppSpacing.md,
-                      10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      border: Border(
-                        top: BorderSide(color: colors.borderSubtle),
-                      ),
-                    ),
-                    child: _buildFieldDiffTable(context),
-                  ),
-          ),
+          if (hasDetails)
+            _DeferredDiffDetailsPanel(
+              expanded: expanded,
+              builder: (context) => Container(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  10,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  border: Border(top: BorderSide(color: colors.borderSubtle)),
+                ),
+                child: _buildFieldDiffTable(context),
+              ),
+            ),
         ],
       ),
     );
@@ -596,6 +594,93 @@ class _DiffValueBox extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 延迟挂载明细面板：折叠态不构建字段 Diff 表也不分配 [AppPanelReveal] 动画控制器；
+/// 初始即展开的冲突卡直接呈展开态，不重复播放开启动画；收起动画结束后卸载释放控制器。
+class _DeferredDiffDetailsPanel extends StatefulWidget {
+  final bool expanded;
+  final WidgetBuilder builder;
+
+  const _DeferredDiffDetailsPanel({
+    required this.expanded,
+    required this.builder,
+  });
+
+  @override
+  State<_DeferredDiffDetailsPanel> createState() =>
+      _DeferredDiffDetailsPanelState();
+}
+
+class _DeferredDiffDetailsPanelState extends State<_DeferredDiffDetailsPanel> {
+  late bool _mounted;
+  late bool _revealVisible;
+  Timer? _unmountTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _mounted = widget.expanded;
+    _revealVisible = widget.expanded;
+  }
+
+  @override
+  void didUpdateWidget(covariant _DeferredDiffDetailsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.expanded == widget.expanded) return;
+    _unmountTimer?.cancel();
+    _unmountTimer = null;
+
+    if (widget.expanded) {
+      if (!_mounted) {
+        _mounted = true;
+        if (AppMotion.shouldReduceMotion(context)) {
+          _revealVisible = true;
+        } else {
+          _revealVisible = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || !widget.expanded) return;
+            setState(() => _revealVisible = true);
+          });
+        }
+      } else {
+        _revealVisible = true;
+      }
+    } else {
+      _revealVisible = false;
+      if (AppMotion.shouldReduceMotion(context)) {
+        _mounted = false;
+      } else {
+        final closeDuration = AppMotion.resolveDuration(
+          context,
+          AppMotionDurations.panelClose,
+        );
+        _unmountTimer = Timer(
+          closeDuration + const Duration(milliseconds: 24),
+          () {
+            if (!mounted || widget.expanded) return;
+            setState(() => _mounted = false);
+          },
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _unmountTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_mounted) return const SizedBox.shrink();
+    return AppPanelReveal(
+      visible: _revealVisible,
+      enableBlur: false,
+      child: widget.builder(context),
     );
   }
 }

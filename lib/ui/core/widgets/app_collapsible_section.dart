@@ -178,7 +178,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    Widget header =
+    final Widget header =
         widget.headerWidget ??
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,7 +207,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
         ? Duration.zero
         : AppMotionDurations.quick;
 
-    Widget headerRow = MouseRegion(
+    final Widget headerRow = MouseRegion(
       onEnter: (_) {
         if (!_isHeaderHovered) setState(() => _isHeaderHovered = true);
       },
@@ -262,7 +262,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       ),
     );
 
-    Widget body = ClipRect(
+    final Widget body = ClipRect(
       child: AnimatedBuilder(
         animation: _bodyCurved,
         builder: (context, child) {

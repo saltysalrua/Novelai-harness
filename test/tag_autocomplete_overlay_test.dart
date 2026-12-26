@@ -1,19 +1,18 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_library_seeds.dart';
 
 Widget buildTestApp(Widget child, [Locale locale = const Locale('zh')]) {
-  return MaterialApp(
+  return buildLocalizedTestApp(
     locale: locale,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: child),
   );
 }

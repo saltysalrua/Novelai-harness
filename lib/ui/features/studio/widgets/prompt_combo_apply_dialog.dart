@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
@@ -16,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 
 /// 词库条目选择性应用结果
@@ -606,10 +605,10 @@ class _SelectableAssetTile extends StatelessWidget {
               color: colors.mutedBackground,
               child: hasPath
                   ? Image(
-                      image: ResizeImage(
-                        FileImage(File(path)),
-                        width: 96,
-                        height: 96,
+                      image: localFileImageProvider(
+                        path,
+                        cacheWidth: 96,
+                        cacheHeight: 96,
                         policy: ResizeImagePolicy.fit,
                       ),
                       fit: BoxFit.cover,

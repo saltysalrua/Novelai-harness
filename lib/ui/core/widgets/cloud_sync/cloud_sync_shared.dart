@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -524,7 +526,9 @@ class CloudSyncStatusCard extends StatelessWidget {
         variant: AppIconButtonVariant.ghost,
         tooltip: l10n.chatCopyMessageTooltip,
         onPressed: () {
-          Clipboard.setData(ClipboardData(text: copyText ?? message));
+          unawaited(
+            Clipboard.setData(ClipboardData(text: copyText ?? message)),
+          );
           showAppToast(
             context,
             message: l10n.cloudSyncErrorCopied,

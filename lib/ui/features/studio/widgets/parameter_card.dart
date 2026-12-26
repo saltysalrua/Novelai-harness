@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -291,7 +293,9 @@ class MobileUnifiedInpaintWorkspaceState
                               variant: AppIconButtonVariant.glass,
                               onPressed: () {
                                 _closeParams();
-                                pickAndImportImageForInpaint(context, vm);
+                                unawaited(
+                                  pickAndImportImageForInpaint(context, vm),
+                                );
                               },
                             ),
                           ],

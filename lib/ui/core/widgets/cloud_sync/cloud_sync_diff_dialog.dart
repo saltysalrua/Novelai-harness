@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
@@ -74,6 +76,32 @@ Future<CloudSyncResult?> runInteractiveCloudSync(
 
 enum _DiffFilter { all, conflict, upload, download, delete, skipped }
 
+sealed class _DiffListRow {
+  final String rowKey;
+  const _DiffListRow(this.rowKey);
+}
+
+final class _DiffConflictHeaderRow extends _DiffListRow {
+  final int count;
+  const _DiffConflictHeaderRow(this.count) : super('header:conflict');
+}
+
+final class _DiffScopeHeaderRow extends _DiffListRow {
+  final CloudSyncScope scope;
+  final int count;
+  _DiffScopeHeaderRow(this.scope, this.count)
+    : super('header:scope:${scope.id}');
+}
+
+final class _DiffItemRow extends _DiffListRow {
+  final CloudSyncDiffItem item;
+  const _DiffItemRow(super.rowKey, this.item);
+}
+
+final class _DiffSpacerRow extends _DiffListRow {
+  const _DiffSpacerRow(super.rowKey);
+}
+
 bool _itemHasDetails(CloudSyncDiffItem item) =>
     item.fieldDiffs.isNotEmpty ||
     (item.localSummary != null && item.remoteSummary != null);
@@ -118,17 +146,31 @@ class CloudSyncDiffDialog extends StatefulWidget {
 }
 
 class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
-  late final Map<String, CloudSyncResolution> _resolutions;
-  late final Set<String> _expandedIds;
+  late Map<String, CloudSyncResolution> _resolutions;
+  late Set<String> _expandedIds;
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
   final TextEditingController _searchController = TextEditingController();
   _DiffFilter _filter = _DiffFilter.all;
   String _searchQuery = '';
 
+  ({int upload, int download, int delete, int skip}) _cachedEffectiveCounts = (
+    upload: 0,
+    download: 0,
+    delete: 0,
+    skip: 0,
+  );
+  List<CloudSyncDiffItem> _cachedVisible = const [];
+  List<CloudSyncDiffItem> _cachedExpandableVisible = const [];
+  List<_DiffListRow> _cachedRows = const [];
+
   @override
   void initState() {
     super.initState();
+    _initPlanState();
+  }
+
+  void _initPlanState() {
     _resolutions = {
       for (final item in widget.plan.items) item.id: item.defaultResolution,
     };
@@ -137,6 +179,16 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
       for (final item in widget.plan.items)
         if (item.isConflict && _itemHasDetails(item)) item.id,
     };
+    _recomputeEffectiveCounts();
+    _recomputeRows();
+  }
+
+  @override
+  void didUpdateWidget(covariant CloudSyncDiffDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plan != widget.plan) {
+      _initPlanState();
+    }
   }
 
   @override
@@ -152,6 +204,21 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         if (item.isConflict) {
           _resolutions[item.id] = choice;
         }
+      }
+      _recomputeEffectiveCounts();
+      if (_filter == _DiffFilter.skipped) {
+        _recomputeRows();
+      }
+    });
+  }
+
+  void _setResolution(String itemId, CloudSyncResolution next) {
+    if (_resolutions[itemId] == next) return;
+    setState(() {
+      _resolutions[itemId] = next;
+      _recomputeEffectiveCounts();
+      if (_filter == _DiffFilter.skipped) {
+        _recomputeRows();
       }
     });
   }
@@ -170,7 +237,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
     });
   }
 
-  ({int upload, int download, int delete, int skip}) _computeEffectiveCounts() {
+  void _recomputeEffectiveCounts() {
     var upload = 0;
     var download = 0;
     var delete = 0;
@@ -195,11 +262,16 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         }
       }
     }
-    return (upload: upload, download: download, delete: delete, skip: skip);
+    _cachedEffectiveCounts = (
+      upload: upload,
+      download: download,
+      delete: delete,
+      skip: skip,
+    );
   }
 
-  List<CloudSyncDiffItem> _filteredItems() {
-    return widget.plan.items
+  void _recomputeRows() {
+    final visible = widget.plan.items
         .where((item) {
           if (!_itemMatchesQuery(item, _searchQuery)) return false;
           return switch (_filter) {
@@ -215,29 +287,11 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           };
         })
         .toList(growable: false);
-  }
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-    final items = widget.plan.items;
-    final conflictCount = widget.plan.conflictCount;
-    final uploadCount = widget.plan.uploadCount;
-    final downloadCount = widget.plan.downloadCount;
-    final deleteCount =
-        widget.plan.deleteLocalCount + widget.plan.deleteRemoteCount;
-    final effective = _computeEffectiveCounts();
-    final activeCount =
-        effective.upload + effective.download + effective.delete;
-    final visible = _filteredItems();
     final expandableVisible = [
       for (final item in visible)
         if (_itemHasDetails(item)) item,
     ];
-    final allExpanded =
-        expandableVisible.isNotEmpty &&
-        expandableVisible.every((i) => _expandedIds.contains(i.id));
 
     // 「全部」视图下冲突项置顶单独展示，其余按作用域分组，避免冲突被淹没
     final pinnedConflicts = _filter == _DiffFilter.all
@@ -257,6 +311,48 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
     for (final item in regularItems) {
       grouped.putIfAbsent(item.scope, () => []).add(item);
     }
+
+    final rows = <_DiffListRow>[];
+    if (pinnedConflicts.isNotEmpty) {
+      rows.add(_DiffConflictHeaderRow(pinnedConflicts.length));
+      for (final item in pinnedConflicts) {
+        rows.add(_DiffItemRow('item:${item.id}', item));
+      }
+      rows.add(const _DiffSpacerRow('spacer:conflict'));
+    }
+    for (final scope in CloudSyncScope.orderedAll) {
+      final scopeItems = grouped[scope];
+      if (scopeItems == null || scopeItems.isEmpty) continue;
+      rows.add(_DiffScopeHeaderRow(scope, scopeItems.length));
+      for (final item in scopeItems) {
+        rows.add(_DiffItemRow('item:${item.id}', item));
+      }
+      rows.add(_DiffSpacerRow('spacer:scope:${scope.id}'));
+    }
+
+    _cachedVisible = visible;
+    _cachedExpandableVisible = expandableVisible;
+    _cachedRows = rows;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final items = widget.plan.items;
+    final conflictCount = widget.plan.conflictCount;
+    final uploadCount = widget.plan.uploadCount;
+    final downloadCount = widget.plan.downloadCount;
+    final deleteCount =
+        widget.plan.deleteLocalCount + widget.plan.deleteRemoteCount;
+    final effective = _cachedEffectiveCounts;
+    final activeCount =
+        effective.upload + effective.download + effective.delete;
+    final visible = _cachedVisible;
+    final expandableVisible = _cachedExpandableVisible;
+    final allExpanded =
+        expandableVisible.isNotEmpty &&
+        expandableVisible.every((i) => _expandedIds.contains(i.id));
 
     final subtitle = conflictCount > 0
         ? l10n.cloudSyncDiffSubtitleWithConflicts(items.length, conflictCount)
@@ -289,8 +385,21 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     hintText: l10n.cloudSyncDiffSearchHint,
                     height: 32,
                     fontSize: 12,
-                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                    onClear: () => setState(() => _searchQuery = ''),
+                    onChanged: (v) {
+                      final trimmed = v.trim();
+                      if (trimmed == _searchQuery) return;
+                      setState(() {
+                        _searchQuery = trimmed;
+                        _recomputeRows();
+                      });
+                    },
+                    onClear: () {
+                      if (_searchQuery.isEmpty) return;
+                      setState(() {
+                        _searchQuery = '';
+                        _recomputeRows();
+                      });
+                    },
                   ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
@@ -302,7 +411,13 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                   children: [
                     CloudSyncDiffFilterBar<_DiffFilter>(
                       selectedValue: _filter,
-                      onValueChanged: (v) => setState(() => _filter = v),
+                      onValueChanged: (v) {
+                        if (v == _filter) return;
+                        setState(() {
+                          _filter = v;
+                          _recomputeRows();
+                        });
+                      },
                       allValue: _DiffFilter.all,
                       totalCount: items.length,
                       conflictValue: _DiffFilter.conflict,
@@ -387,7 +502,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                         title: l10n.cloudSyncDiffNoMatchingItems,
                       ),
                     )
-                  : ListView(
+                  : ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.lg,
@@ -395,59 +510,46 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                         AppSpacing.lg,
                         14,
                       ),
-                      children: [
-                        if (pinnedConflicts.isNotEmpty) ...[
-                          _ScopeGroupHeader(
-                            title: l10n.cloudSyncDiffActionConflict,
-                            icon: Icons.warning_amber_rounded,
-                            accentColor: colors.warning,
-                            count: pinnedConflicts.length,
-                          ),
-                          for (final item in pinnedConflicts)
-                            _DiffItemCard(
-                              item: item,
-                              resolution:
-                                  _resolutions[item.id] ??
-                                  item.defaultResolution,
-                              expanded: _expandedIds.contains(item.id),
-                              interactive: true,
-                              onToggleExpand: () => setState(() {
-                                if (!_expandedIds.remove(item.id)) {
-                                  _expandedIds.add(item.id);
-                                }
-                              }),
-                              onResolutionChanged: (next) =>
-                                  setState(() => _resolutions[item.id] = next),
-                            ),
-                          const SizedBox(height: 10),
-                        ],
-                        for (final scope in CloudSyncScope.orderedAll)
-                          if (grouped.containsKey(scope)) ...[
+                      itemCount: _cachedRows.length,
+                      itemBuilder: (context, index) {
+                        final row = _cachedRows[index];
+                        return switch (row) {
+                          _DiffConflictHeaderRow(:final count) =>
                             _ScopeGroupHeader(
+                              key: ValueKey<String>(row.rowKey),
+                              title: l10n.cloudSyncDiffActionConflict,
+                              icon: Icons.warning_amber_rounded,
+                              accentColor: colors.warning,
+                              count: count,
+                            ),
+                          _DiffScopeHeaderRow(:final scope, :final count) =>
+                            _ScopeGroupHeader(
+                              key: ValueKey<String>(row.rowKey),
                               title: cloudSyncScopeLabel(l10n, scope),
                               icon: cloudSyncScopeIcon(scope),
-                              count: grouped[scope]!.length,
+                              count: count,
                             ),
-                            for (final item in grouped[scope]!)
-                              _DiffItemCard(
-                                item: item,
-                                resolution:
-                                    _resolutions[item.id] ??
-                                    item.defaultResolution,
-                                expanded: _expandedIds.contains(item.id),
-                                interactive: true,
-                                onToggleExpand: () => setState(() {
-                                  if (!_expandedIds.remove(item.id)) {
-                                    _expandedIds.add(item.id);
-                                  }
-                                }),
-                                onResolutionChanged: (next) => setState(
-                                  () => _resolutions[item.id] = next,
-                                ),
-                              ),
-                            const SizedBox(height: 10),
-                          ],
-                      ],
+                          _DiffItemRow(:final item) => _DiffItemCard(
+                            key: ValueKey<String>(row.rowKey),
+                            item: item,
+                            resolution:
+                                _resolutions[item.id] ?? item.defaultResolution,
+                            expanded: _expandedIds.contains(item.id),
+                            interactive: true,
+                            onToggleExpand: () => setState(() {
+                              if (!_expandedIds.remove(item.id)) {
+                                _expandedIds.add(item.id);
+                              }
+                            }),
+                            onResolutionChanged: (next) =>
+                                _setResolution(item.id, next),
+                          ),
+                          _DiffSpacerRow() => SizedBox(
+                            key: ValueKey<String>(row.rowKey),
+                            height: 10,
+                          ),
+                        };
+                      },
                     ),
             ),
           ),

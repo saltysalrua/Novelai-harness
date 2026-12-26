@@ -6,6 +6,7 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -229,6 +230,13 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AppConfirmDialog),
+            matching: find.text('放弃更改'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(
           binding.recorder.violations,
