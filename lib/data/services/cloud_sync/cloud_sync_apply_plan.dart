@@ -99,7 +99,7 @@ class _ApplyPlanRunner {
   Map<String, VectorSyncFingerprint> nextVectorFingerprints;
   Map<String, SkillResourceFingerprint> nextSkillResourceFingerprints;
 
-  final Map<String, CloudPendingBlob> pendingUploadBlobs = {};
+  final Map<String, _PendingUploadBlobDescriptor> pendingUploadBlobs = {};
   final Map<String, List<CloudSyncDocumentRecord>> pendingPushDocs = {};
   List<RemotePromptEntryRecord>? pendingPromptPushEntries;
   bool promptPushRequested = false;
@@ -108,9 +108,9 @@ class _ApplyPlanRunner {
   final Map<CloudSyncScope, List<String>> scopeWarnings = {};
 
   final Map<String, String> neededDownloadBlobs = {};
-  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  final Map<CloudSyncScope, Future<void> Function(_SyncBlobReader)>
   nonConfigPostDownloadApplies = {};
-  final Map<CloudSyncScope, Future<void> Function(Map<String, Uint8List>)>
+  final Map<CloudSyncScope, Future<void> Function(_SyncBlobReader)>
   configPostDownloadApplies = {};
   AppConfig workingConfig;
   bool configChanged = false;
@@ -119,6 +119,171 @@ class _ApplyPlanRunner {
   bool sessionsChanged = false;
   bool ledgerChanged = false;
   bool vectorsChanged = false;
+
+  static int _stagingSeq = 0;
+  Directory? _stagingDir;
+  String? _stagingRootCanonical;
+  Future<Directory>? _stagingInitFuture;
+  Future<Directory>? _uploadStagingDirFuture;
+  final Map<String, Future<void>> _inFlightUploadSpills = {};
+
+  Future<Directory> _ensureStagingDir() =>
+      _stagingInitFuture ??= _initStagingDir();
+
+  Future<Directory> _ensureUploadStagingDir() =>
+      _uploadStagingDirFuture ??= _initUploadStagingDir();
+
+  Future<Directory> _initUploadStagingDir() async {
+    final dir = await _ensureStagingDir();
+    final uploadDir = Directory(p.join(dir.path, 'upload'));
+    if (!await uploadDir.exists()) {
+      await uploadDir.create(recursive: true);
+    }
+    return uploadDir;
+  }
+
+  Future<Directory> _initStagingDir() async {
+    final cacheRoot = await service._resolveSyncCacheRoot();
+    final stagingParent = Directory(p.join(cacheRoot, 'staging'));
+    if (!await stagingParent.exists()) {
+      await stagingParent.create(recursive: true);
+    }
+    await _pruneStaleStagingDirs(stagingParent);
+    final runName =
+        'run_${DateTime.now().toUtc().millisecondsSinceEpoch}_${++_stagingSeq}';
+    final runDir = Directory(p.join(stagingParent.path, runName));
+    await runDir.create(recursive: true);
+    _stagingDir = runDir;
+    _stagingRootCanonical = PathConfinement.canonicalizeExistingDir(
+      runDir.path,
+    );
+    return runDir;
+  }
+
+  Future<void> _pruneStaleStagingDirs(Directory stagingParent) async {
+    final cutoff = nowUtc.subtract(const Duration(hours: 1));
+    try {
+      await for (final entity in stagingParent.list(followLinks: false)) {
+        if (entity is! Directory) continue;
+        final name = p.basename(entity.path);
+        if (!name.startsWith('run_')) continue;
+        try {
+          final stat = await entity.stat();
+          if (stat.modified.toUtc().isBefore(cutoff)) {
+            await entity.delete(recursive: true);
+          }
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncApplyPlan',
+            operation: 'pruneStaleStagingDir',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncApplyPlan',
+        operation: 'listStagingParent',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> _cleanupStagingDir() async {
+    final dir = _stagingDir;
+    _stagingDir = null;
+    _stagingRootCanonical = null;
+    _stagingInitFuture = null;
+    _uploadStagingDirFuture = null;
+    _inFlightUploadSpills.clear();
+    if (dir == null) return;
+    try {
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncApplyPlan',
+        operation: 'cleanupStagingDir',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// 将新生成的上传二进制（gzip 归档/内联图提取物等）落盘到本次运行暂存目录并登记延迟描述符
+  Future<void> _spillUploadBlob({
+    required String hash,
+    required Uint8List bytes,
+    required String ext,
+    required String mimeType,
+  }) {
+    if (pendingUploadBlobs.containsKey(hash) ||
+        bytes.isEmpty ||
+        bytes.length > CloudSyncService._maxBlobBytes) {
+      return Future<void>.value();
+    }
+    final inFlight = _inFlightUploadSpills[hash];
+    if (inFlight != null) return inFlight;
+    final future = _spillUploadBlobInternal(
+      hash: hash,
+      bytes: bytes,
+      ext: ext,
+      mimeType: mimeType,
+    );
+    _inFlightUploadSpills[hash] = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightUploadSpills[hash], future)) {
+        unawaited(_inFlightUploadSpills.remove(hash));
+      }
+    });
+  }
+
+  Future<void> _spillUploadBlobInternal({
+    required String hash,
+    required Uint8List bytes,
+    required String ext,
+    required String mimeType,
+  }) async {
+    if (pendingUploadBlobs.containsKey(hash)) return;
+    final uploadDir = await _ensureUploadStagingDir();
+    final canonicalRoot = _stagingRootCanonical;
+    if (canonicalRoot == null) return;
+    final safeExt = ext.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    final fileExt = safeExt.isEmpty ? 'bin' : safeExt;
+    final targetPath = p.join(uploadDir.path, '$hash.$fileExt');
+    final targetFile = File(targetPath);
+    await AtomicFileWriter.writeBytes(targetFile, bytes);
+    pendingUploadBlobs[hash] = _PendingUploadBlobDescriptor(
+      hash: hash,
+      ext: fileExt,
+      mimeType: mimeType,
+      loadBytes: () async {
+        final confined = PathConfinement.resolveConfinedFile(targetPath, [
+          canonicalRoot,
+        ]);
+        if (confined == null) return null;
+        try {
+          final loaded = await confined.readAsBytes();
+          if (loaded.isEmpty ||
+              loaded.length > CloudSyncService._maxBlobBytes) {
+            return null;
+          }
+          return loaded;
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncApplyPlan',
+            operation: 'readSpilledUploadBlob',
+            error: error,
+            stackTrace: stackTrace,
+          );
+          return null;
+        }
+      },
+    );
+  }
 
   List<CloudSyncDiffItem> _recordedItemsFor(CloudSyncScope scope) =>
       scopeRecordedItems.putIfAbsent(scope, () => <CloudSyncDiffItem>[]);
@@ -141,100 +306,126 @@ class _ApplyPlanRunner {
   }
 
   Future<CloudSyncResult> execute() async {
-    await CloudSyncTransport.runBounded<CloudSyncScope, void>(
-      CloudSyncScope.orderedAll,
-      (scope, _) async {
-        switch (scope) {
-          case CloudSyncScope.promptLibrary:
-            await _applyPromptLibraryScope();
-          case CloudSyncScope.promptInbox:
-            await _applyInboxScope();
-          case CloudSyncScope.agentBundle:
-            await _applyAgentBundleScope();
-          case CloudSyncScope.preferences:
-            _applyPreferencesScope();
-          case CloudSyncScope.usageLedger:
-            await _applyUsageLedgerScope();
-          case CloudSyncScope.providerProfiles:
-            await _applyProviderProfilesScope();
-          case CloudSyncScope.sessions:
-            await _applySessionsScope();
-          case CloudSyncScope.libraryVectors:
-            await _applyVectorsScope();
-        }
-      },
-      concurrency: CloudSyncTransport.defaultFileIoConcurrency,
-    );
-    for (final scope in CloudSyncScope.orderedAll) {
-      final items = scopeRecordedItems[scope];
-      if (items != null) recordedItems.addAll(items);
-      final w = scopeWarnings[scope];
-      if (w != null) warnings.addAll(w);
+    try {
+      await CloudSyncTransport.runBounded<CloudSyncScope, void>(
+        CloudSyncScope.orderedAll,
+        (scope, _) async {
+          switch (scope) {
+            case CloudSyncScope.promptLibrary:
+              await _applyPromptLibraryScope();
+            case CloudSyncScope.promptInbox:
+              await _applyInboxScope();
+            case CloudSyncScope.agentBundle:
+              await _applyAgentBundleScope();
+            case CloudSyncScope.preferences:
+              _applyPreferencesScope();
+            case CloudSyncScope.usageLedger:
+              await _applyUsageLedgerScope();
+            case CloudSyncScope.providerProfiles:
+              await _applyProviderProfilesScope();
+            case CloudSyncScope.sessions:
+              await _applySessionsScope();
+            case CloudSyncScope.libraryVectors:
+              await _applyVectorsScope();
+          }
+        },
+        concurrency: CloudSyncTransport.defaultFileIoConcurrency,
+      );
+      for (final scope in CloudSyncScope.orderedAll) {
+        final items = scopeRecordedItems[scope];
+        if (items != null) recordedItems.addAll(items);
+        final w = scopeWarnings[scope];
+        if (w != null) warnings.addAll(w);
+      }
+      // 各作用域并发收集结束后统一剔除本轮即将上传的哈希，避免竞态重复下载
+      neededDownloadBlobs.removeWhere(
+        (h, _) => pendingUploadBlobs.containsKey(h),
+      );
+      return await _commitAndFinish();
+    } finally {
+      await _cleanupStagingDir();
     }
-    // 各作用域并发收集结束后统一剔除本轮即将上传的哈希，避免竞态重复下载
-    neededDownloadBlobs.removeWhere(
-      (h, _) => pendingUploadBlobs.containsKey(h),
-    );
-    return _commitAndFinish();
   }
 
   Future<CloudSyncResult> _commitAndFinish() async {
-    // -------------------- 2. 全模块统一 Blob 查重 & 有界并发增量上传 --------------------
-    var uploadedBlobs = 0;
-    if (pendingUploadBlobs.isNotEmpty) {
-      status('正在校验 ${pendingUploadBlobs.length} 个文件哈希...');
-      final missingHashes = await service._checkMissingBlobs(
-        client,
-        config,
-        pendingUploadBlobs.keys.toList(growable: false),
-      );
-      final toUpload = <CloudPendingBlob>[
-        for (final h in missingHashes)
-          if (pendingUploadBlobs[h] != null) pendingUploadBlobs[h]!,
-      ];
-      if (toUpload.isNotEmpty) {
-        var completed = 0;
-        status('正在上传文件 (0/${toUpload.length})...');
-        await CloudSyncTransport.runBounded<CloudPendingBlob, void>(toUpload, (
-          blob,
-          _,
-        ) async {
-          await service._uploadBlob(client, config, blob);
-          uploadedBlobs++;
-          completed++;
-          status('正在上传文件 ($completed/${toUpload.length})...');
-        }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
-      }
-    }
+    final uploadedBlobs = await _uploadMissingBlobs();
+    await _pushPendingBatches();
+    final downloaded = await _downloadNeededBlobs();
+    await _applyPostDownloadScopes(downloaded.paths);
+    return _persistSyncStateAndHistory(
+      uploadedBlobs: uploadedBlobs,
+      downloadedBlobs: downloaded.count,
+    );
+  }
 
-    // -------------------- 3. 全模块合并批量 Push（多批次有界并发） --------------------
-    final hasAnyPush = promptPushRequested || pendingPushDocs.isNotEmpty;
-    if (hasAnyPush) {
-      status('正在批量推送本地变更...');
-      final modeStr = mode == PromptLibrarySyncMode.forcePush
-          ? 'replace'
-          : 'merge';
-      final promptList = pendingPromptPushEntries;
-      if (promptList != null &&
-          modeStr != 'replace' &&
-          promptList.length > CloudSyncService._pushPromptBatchSize) {
-        final chunks = <List<RemotePromptEntryRecord>>[
-          for (
-            var i = 0;
-            i < promptList.length;
-            i += CloudSyncService._pushPromptBatchSize
-          )
-            promptList.sublist(
-              i,
-              (i + CloudSyncService._pushPromptBatchSize < promptList.length)
-                  ? i + CloudSyncService._pushPromptBatchSize
-                  : promptList.length,
+  Future<int> _uploadMissingBlobs() async {
+    if (pendingUploadBlobs.isEmpty) return 0;
+    status('正在校验 ${pendingUploadBlobs.length} 个文件哈希...');
+    final missingHashes = await service._checkMissingBlobs(
+      client,
+      config,
+      pendingUploadBlobs.keys.toList(growable: false),
+    );
+    final toUpload = <_PendingUploadBlobDescriptor>[
+      for (final h in missingHashes)
+        if (pendingUploadBlobs[h] != null) pendingUploadBlobs[h]!,
+    ];
+    if (toUpload.isEmpty) return 0;
+    var uploadedBlobs = 0;
+    var completed = 0;
+    status('正在上传文件 (0/${toUpload.length})...');
+    await CloudSyncTransport.runBounded<_PendingUploadBlobDescriptor, void>(
+      toUpload,
+      (desc, _) async {
+        final bytes = await desc.loadBytes();
+        if (bytes != null && bytes.isNotEmpty) {
+          await service._uploadBlob(
+            client,
+            config,
+            CloudPendingBlob(
+              hash: desc.hash,
+              bytes: bytes,
+              ext: desc.ext,
+              mimeType: desc.mimeType,
             ),
-        ];
-        await CloudSyncTransport.runBounded<
-          List<RemotePromptEntryRecord>,
-          void
-        >(chunks, (chunk, index) async {
+          );
+          uploadedBlobs++;
+        }
+        completed++;
+        status('正在上传文件 ($completed/${toUpload.length})...');
+      },
+      concurrency: CloudSyncTransport.defaultBlobConcurrency,
+    );
+    return uploadedBlobs;
+  }
+
+  Future<void> _pushPendingBatches() async {
+    final hasAnyPush = promptPushRequested || pendingPushDocs.isNotEmpty;
+    if (!hasAnyPush) return;
+    status('正在批量推送本地变更...');
+    final modeStr = mode == PromptLibrarySyncMode.forcePush
+        ? 'replace'
+        : 'merge';
+    final promptList = pendingPromptPushEntries;
+    if (promptList != null &&
+        modeStr != 'replace' &&
+        promptList.length > CloudSyncService._pushPromptBatchSize) {
+      final chunks = <List<RemotePromptEntryRecord>>[
+        for (
+          var i = 0;
+          i < promptList.length;
+          i += CloudSyncService._pushPromptBatchSize
+        )
+          promptList.sublist(
+            i,
+            (i + CloudSyncService._pushPromptBatchSize < promptList.length)
+                ? i + CloudSyncService._pushPromptBatchSize
+                : promptList.length,
+          ),
+      ];
+      await CloudSyncTransport.runBounded<List<RemotePromptEntryRecord>, void>(
+        chunks,
+        (chunk, index) async {
           final isLast = index == chunks.length - 1;
           final pushedRevs = await service._pushV2Batch(
             client,
@@ -252,50 +443,66 @@ class _ApplyPlanRunner {
               }
             }
           }
-        }, concurrency: CloudSyncTransport.defaultPushBatchConcurrency);
-      } else {
-        final pushedRevs = await service._pushV2Batch(
-          client,
-          config,
-          mode: modeStr,
-          promptEntries: promptPushRequested ? (promptList ?? const []) : null,
-          documentsByScope: pendingPushDocs,
-        );
-        for (final e in pushedRevs.entries) {
-          if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
-            nextRevisions[e.key] = e.value;
-          }
-        }
+        },
+        concurrency: CloudSyncTransport.defaultPushBatchConcurrency,
+      );
+      return;
+    }
+    final pushedRevs = await service._pushV2Batch(
+      client,
+      config,
+      mode: modeStr,
+      promptEntries: promptPushRequested ? (promptList ?? const []) : null,
+      documentsByScope: pendingPushDocs,
+    );
+    for (final e in pushedRevs.entries) {
+      if (!service._scopeHadSkippedConflict(e.key, recordedItems)) {
+        nextRevisions[e.key] = e.value;
       }
     }
+  }
 
-    // -------------------- 4. 全模块有界并发去重下载缺失远端 Blob --------------------
-    var downloadedBlobs = 0;
-    final downloadedBytesMap = <String, Uint8List>{};
-    if (neededDownloadBlobs.isNotEmpty) {
-      final hashList = neededDownloadBlobs.keys.toList(growable: false);
-      var completed = 0;
-      status('正在下载文件 (0/${hashList.length})...');
-      await CloudSyncTransport.runBounded<String, void>(hashList, (h, _) async {
-        final bytes = await service._downloadBlob(client, config, h);
-        if (bytes != null) {
-          downloadedBytesMap[h] = bytes;
-          downloadedBlobs++;
-        }
-        completed++;
-        status('正在下载文件 ($completed/${hashList.length})...');
-      }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
+  Future<({int count, Map<String, String> paths})>
+  _downloadNeededBlobs() async {
+    if (neededDownloadBlobs.isEmpty) {
+      return (count: 0, paths: const <String, String>{});
     }
+    final dir = await _ensureStagingDir();
+    final dlDir = Directory(p.join(dir.path, 'download'));
+    if (!await dlDir.exists()) {
+      await dlDir.create(recursive: true);
+    }
+    final downloadedBlobPaths = <String, String>{};
+    var downloadedBlobs = 0;
+    final hashList = neededDownloadBlobs.keys.toList(growable: false);
+    var completed = 0;
+    status('正在下载文件 (0/${hashList.length})...');
+    await CloudSyncTransport.runBounded<String, void>(hashList, (h, _) async {
+      final bytes = await service._downloadBlob(client, config, h);
+      if (bytes != null) {
+        final targetFile = File(p.join(dlDir.path, '$h.bin'));
+        await AtomicFileWriter.writeBytes(targetFile, bytes);
+        downloadedBlobPaths[h] = targetFile.path;
+        downloadedBlobs++;
+      }
+      completed++;
+      status('正在下载文件 ($completed/${hashList.length})...');
+    }, concurrency: CloudSyncTransport.defaultBlobConcurrency);
+    return (count: downloadedBlobs, paths: downloadedBlobPaths);
+  }
 
-    // -------------------- 5. 统一落盘并回调刷新宿主状态 --------------------
+  Future<void> _applyPostDownloadScopes(
+    Map<String, String> downloadedBlobPaths,
+  ) async {
     if (nonConfigPostDownloadApplies.isNotEmpty ||
         configPostDownloadApplies.isNotEmpty) {
       status('正在应用云端同步数据...');
-      final availableBlobBytes = <String, Uint8List>{
-        for (final e in pendingUploadBlobs.entries) e.key: e.value.bytes,
-        ...downloadedBytesMap,
-      };
-      final nonConfigTasks = <Future<void> Function(Map<String, Uint8List>)>[];
+      final blobReader = _SyncBlobReader(
+        downloadedBlobPaths: downloadedBlobPaths,
+        stagingRootCanonical: _stagingRootCanonical,
+        pendingUploadBlobs: pendingUploadBlobs,
+      );
+      final nonConfigTasks = <Future<void> Function(_SyncBlobReader)>[];
       final promptLibApply =
           nonConfigPostDownloadApplies[CloudSyncScope.promptLibrary];
       final promptInboxApply =
@@ -303,9 +510,9 @@ class _ApplyPlanRunner {
       if (promptLibApply != null || promptInboxApply != null) {
         // promptLibrary 与 promptInbox 共用 prompt_previews/ 目录且各自落盘后均会清理孤儿图，
         // 必须合并为同一串行任务，避免并发互相误删刚写入磁盘的托管图片
-        nonConfigTasks.add((blobBytes) async {
-          if (promptLibApply != null) await promptLibApply(blobBytes);
-          if (promptInboxApply != null) await promptInboxApply(blobBytes);
+        nonConfigTasks.add((reader) async {
+          if (promptLibApply != null) await promptLibApply(reader);
+          if (promptInboxApply != null) await promptInboxApply(reader);
         });
       }
       for (final scope in CloudSyncScope.orderedAll) {
@@ -320,11 +527,11 @@ class _ApplyPlanRunner {
       }
       if (nonConfigTasks.isNotEmpty) {
         await CloudSyncTransport.runBounded<
-          Future<void> Function(Map<String, Uint8List>),
+          Future<void> Function(_SyncBlobReader),
           void
         >(
           nonConfigTasks,
-          (apply, _) => apply(availableBlobBytes),
+          (apply, _) => apply(blobReader),
           concurrency: CloudSyncTransport.defaultFileIoConcurrency,
         );
       }
@@ -338,7 +545,7 @@ class _ApplyPlanRunner {
       for (final scope in configApplyOrder) {
         final apply = configPostDownloadApplies[scope];
         if (apply != null) {
-          await apply(availableBlobBytes);
+          await apply(blobReader);
         }
       }
     }
@@ -357,7 +564,12 @@ class _ApplyPlanRunner {
     if (vectorsChanged) {
       await adapter.onVectorsApplied();
     }
+  }
 
+  Future<CloudSyncResult> _persistSyncStateAndHistory({
+    required int uploadedBlobs,
+    required int downloadedBlobs,
+  }) async {
     // 同步完成后对齐已落盘配置作用域的本地追踪基线，避免已同步项残留旧脏时间戳
     final skippedCompositeKeys = <String>{
       for (final item in recordedItems)
@@ -396,8 +608,6 @@ class _ApplyPlanRunner {
         nextLocalDocModifiedAt.remove(k);
       }
     }
-
-    // 6. 更新本地持久化状态与当日请求计数（preview 阶段的请求已计入 state）
     final today = CloudSyncState.todayUtcDateKey(nowUtc);
     final nextDailyCount =
         (state.dailyRequestDate == today ? state.dailyRequestCount : 0) +
@@ -435,7 +645,7 @@ class _ApplyPlanRunner {
       syncedAt: nowUtc,
     );
 
-    // 7. 持久化本次同步明细记录（仅记录有变动、有警告或手动触发的同步，避免无变动自动轮询刷屏）
+    // 持久化本次同步明细记录（仅记录有变动、有警告或手动触发的同步，避免无变动自动轮询刷屏）
     if (!ctx.isAuto ||
         result.hasChanges ||
         recordedItems.isNotEmpty ||

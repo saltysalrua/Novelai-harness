@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -89,17 +91,19 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
     final title = character.name.trim().isNotEmpty
         ? character.name.trim()
         : context.l10n.charPromptDefaultName(widget.index + 1);
-    PromptComboEditDialog.show(
-      context,
-      viewModel: widget.viewModel,
-      initialEntry: PromptComboEntry(
-        id: '',
-        title: title,
-        category: PromptComboCategories.character,
-        prompt: character.prompt.trim(),
-        negativePrompt: character.negativePrompt.trim(),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
+    unawaited(
+      PromptComboEditDialog.show(
+        context,
+        viewModel: widget.viewModel,
+        initialEntry: PromptComboEntry(
+          id: '',
+          title: title,
+          category: PromptComboCategories.character,
+          prompt: character.prompt.trim(),
+          negativePrompt: character.negativePrompt.trim(),
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
       ),
     );
   }

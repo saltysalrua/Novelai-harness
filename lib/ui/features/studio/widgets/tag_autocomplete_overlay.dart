@@ -201,7 +201,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
     final epoch = ++_searchEpoch;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 80), () {
-      _searchAndShow(q, epoch);
+      unawaited(_searchAndShow(q, epoch));
     });
   }
 

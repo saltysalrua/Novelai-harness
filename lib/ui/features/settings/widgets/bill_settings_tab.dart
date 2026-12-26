@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -183,10 +185,12 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
         _controller.isModelsDevCatalogLoaded) {
       return;
     }
-    _controller.ensureModelsDevCatalogLoaded().then((loaded) {
-      if (!loaded || !mounted) return;
-      setState(_refreshSummaries);
-    });
+    unawaited(
+      _controller.ensureModelsDevCatalogLoaded().then((loaded) {
+        if (!loaded || !mounted) return;
+        setState(_refreshSummaries);
+      }),
+    );
   }
 
   void _selectPeriod(BillPeriod period) {

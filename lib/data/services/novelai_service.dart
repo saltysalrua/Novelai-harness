@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/img2img_image_service.dart';
@@ -459,8 +460,14 @@ class NovelAiService {
         try {
           final extracted = await extractImagesFromNovelAiZipIsolated(raw);
           if (extracted.isNotEmpty) return extracted.first;
-        } catch (_) {
+        } catch (e, st) {
           // 非标准 ZIP，走裸字节回退
+          DiagnosticLogger.logError(
+            scope: 'NovelAiService',
+            operation: 'upscaleImage.extractZip',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       return raw;

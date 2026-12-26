@@ -15,7 +15,7 @@
      --output danbooru_bge_m3_bin.nhvec.gz \
      --backend local --model BAAI/bge-m3 --quant binary --max-tags 50000
 
-3. 通过硅基流动免费 API / Ollama 构建（支持断点续传 --cache-dir）:
+3. 通过硅基流动免费 API / Ollama 构建（支持断点续传 --cache-file）:
    python tool/build_danbooru_vector_index.py \
      --input assets/danbooru.tsv.gz \
      --output danbooru_bge_m3_int4.nhvec.gz \
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -47,7 +48,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable, List, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 MAGIC = b"NHVEC1"
 QUANT_CODES = {"int8": 0, "int4": 1, "binary": 2}
@@ -537,7 +538,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_base = Path(args.output)
     export_tiers = tier_specs if tier_specs else [("", len(rows))]
     manifest_items = []
-    import hashlib
 
     for tier_label, tier_lim in export_tiers:
         take_n = len(rows) if tier_lim <= 0 else min(len(rows), tier_lim)

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -104,17 +106,19 @@ class PromptEditorCard extends StatelessWidget {
       (minLines * 24.0 + 20.0).clamp(minHeight, maxHeight);
 
   void _openTagBrowser(BuildContext context) {
-    TagBrowserDialog.show(
-      context,
-      showTranslation: showTranslation,
-      onTagSelected: (tag) {
-        final newText = appendTagToPromptText(controller.text, tag);
-        controller.value = TextEditingValue(
-          text: newText,
-          selection: TextSelection.collapsed(offset: newText.length),
-        );
-        onChanged(newText);
-      },
+    unawaited(
+      TagBrowserDialog.show(
+        context,
+        showTranslation: showTranslation,
+        onTagSelected: (tag) {
+          final newText = appendTagToPromptText(controller.text, tag);
+          controller.value = TextEditingValue(
+            text: newText,
+            selection: TextSelection.collapsed(offset: newText.length),
+          );
+          onChanged(newText);
+        },
+      ),
     );
   }
 

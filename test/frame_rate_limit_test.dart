@@ -89,7 +89,7 @@ void main() {
   group('FrameRatePacer 节拍器', () {
     test('不限制或上限 >= 显示器刷新率时直接调度，不推迟帧', () {
       var nowUs = 0;
-      var refreshHz = 60.0;
+      const refreshHz = 60.0;
       final timers = <_FakeTimer>[];
       var platformScheduled = 0;
 

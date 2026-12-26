@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -72,9 +73,11 @@ class PromptLibraryVectorSyncCoordinator {
       onProgress: onProgress,
     );
     _activeSync = task;
-    task.whenComplete(() {
-      if (identical(_activeSync, task)) _activeSync = null;
-    });
+    unawaited(
+      task.whenComplete(() {
+        if (identical(_activeSync, task)) _activeSync = null;
+      }),
+    );
     return task;
   }
 

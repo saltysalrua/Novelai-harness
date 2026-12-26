@@ -104,8 +104,14 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
     }
     try {
       await sync(mode: PromptLibrarySyncMode.merge);
-    } catch (_) {
+    } catch (e, st) {
       // 后台自动同步失败静默记录到 lastSyncError，不弹阻塞提示打断创作
+      DiagnosticLogger.logError(
+        scope: 'PromptLibraryController',
+        operation: 'runAutoSync',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 

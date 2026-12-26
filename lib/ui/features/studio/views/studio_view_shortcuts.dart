@@ -74,7 +74,7 @@ extension _StudioViewShortcuts on _StudioViewState {
           !_viewModel.canvas.isEditingWatermarkPosition &&
           !_viewModel.board.isAnnotatingImage) {
         if (event is KeyDownEvent) {
-          _handleGlobalPaste();
+          unawaited(_handleGlobalPaste());
         }
         return true;
       }
@@ -211,14 +211,14 @@ extension _StudioViewShortcuts on _StudioViewState {
     if (isDoublePress) {
       _lastRootEscTime = null;
       if (_viewModel.chat.isChatStreaming) {
-        _viewModel.chat.abortChat();
+        unawaited(_viewModel.chat.abortChat());
       }
       _chatCardKey.currentState?.openRewindView();
       return;
     }
 
     if (_viewModel.chat.isChatStreaming) {
-      _viewModel.chat.abortChat();
+      unawaited(_viewModel.chat.abortChat());
       return;
     }
 
@@ -246,9 +246,9 @@ extension _StudioViewShortcuts on _StudioViewState {
     }
 
     if (_viewModel.isGenerating) {
-      _viewModel.abortGeneration();
+      unawaited(_viewModel.abortGeneration());
     } else if (_viewModel.chat.isChatStreaming) {
-      _viewModel.chat.abortChat();
+      unawaited(_viewModel.chat.abortChat());
     }
   }
 }

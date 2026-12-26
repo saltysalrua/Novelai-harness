@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/mobile_dock_config.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -335,7 +337,9 @@ class _MobileDockSlotWidget extends StatelessWidget {
                     if (viewModel.canvas.selectedImage?.id != img.id) {
                       viewModel.canvas.selectImage(img);
                     }
-                    saveOrExportSelectedCanvasImage(context, viewModel);
+                    unawaited(
+                      saveOrExportSelectedCanvasImage(context, viewModel),
+                    );
                   }
                 : null,
           ),
