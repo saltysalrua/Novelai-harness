@@ -66,11 +66,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
   late CloudSyncSettingsSegment _segment;
-  late Listenable _mergedListenable;
+  late Listenable _statusListenable;
+  late Listenable _maintenanceListenable;
 
   CloudSyncSettingsDraft get _draft => widget.draft;
 
-  Listenable _buildMergedListenable() => Listenable.merge([
+  Listenable _buildStatusListenable() => Listenable.merge([
     widget.viewModel.cloudSyncNotifier,
     _draft.endpointController,
     _draft.tokenController,
@@ -78,12 +79,19 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     _draft.e2eePassphraseController,
   ]);
 
+  Listenable _buildMaintenanceListenable() => Listenable.merge([
+    widget.viewModel.cloudSyncNotifier,
+    _draft.endpointController,
+    _draft.tokenController,
+  ]);
+
   @override
   void initState() {
     super.initState();
     _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
     widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-    _mergedListenable = _buildMergedListenable();
+    _statusListenable = _buildStatusListenable();
+    _maintenanceListenable = _buildMaintenanceListenable();
     if (widget.viewModel.cloudSync.history.isEmpty) {
       unawaited(widget.viewModel.cloudSync.loadHistory());
     }
@@ -94,7 +102,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.draft != widget.draft ||
         oldWidget.viewModel != widget.viewModel) {
-      _mergedListenable = _buildMergedListenable();
+      _statusListenable = _buildStatusListenable();
+      _maintenanceListenable = _buildMaintenanceListenable();
     }
     if (oldWidget.segmentNotifier != widget.segmentNotifier) {
       oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
@@ -254,169 +263,190 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final budgetOptions = <int>{
+      ..._budgetPresets,
+      _draft.dailyRequestBudget,
+    }.toList()..sort();
 
-    return ListenableBuilder(
-      listenable: _mergedListenable,
-      builder: (context, _) {
-        final ctrl = widget.viewModel.cloudSync;
-        final syncing = ctrl.isSyncing;
-        final testing = ctrl.isTesting;
-        final cleaning = ctrl.isCleaningUp;
-        final busy = syncing || testing || cleaning;
-        final draftCfg = _draft.toConfig();
-        final isReady =
-            draftCfg.isConfigured &&
-            draftCfg.resolveApiUri('/api/health') != null;
-        final host = cloudSyncDisplayHost(draftCfg);
-        final hostLabel = host != null
-            ? '$host · ${draftCfg.normalizedNamespace}'
-            : null;
-        final budgetOptions = <int>{
-          ..._budgetPresets,
-          _draft.dailyRequestBudget,
-        }.toList()..sort();
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final hPad = constraints.maxWidth > 984
-                ? (constraints.maxWidth - 920) / 2
-                : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-            final topPad = widget.showSegmentBar ? 2.0 : 16.0;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.showSegmentBar)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: AppSegmentedCardBar<CloudSyncSettingsSegment>(
-                        key: const Key('cloud_sync_history_button'),
-                        highlightSelectedIcon: true,
-                        scrollable: true,
-                        items: [
-                          AppSegmentedItem(
-                            value: CloudSyncSettingsSegment.config,
-                            icon: Icons.tune_rounded,
-                            label: l10n.cloudSyncConfigTab,
-                          ),
-                          AppSegmentedItem(
-                            value: CloudSyncSettingsSegment.history,
-                            icon: Icons.history_rounded,
-                            label: l10n.cloudSyncHistoryButton,
-                          ),
-                        ],
-                        selectedValue: _segment,
-                        onValueChanged: _selectSegment,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hPad = constraints.maxWidth > 984
+            ? (constraints.maxWidth - 920) / 2
+            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppSegmentedCardBar<CloudSyncSettingsSegment>(
+                    key: const Key('cloud_sync_history_button'),
+                    highlightSelectedIcon: true,
+                    scrollable: true,
+                    items: [
+                      AppSegmentedItem(
+                        value: CloudSyncSettingsSegment.config,
+                        icon: Icons.tune_rounded,
+                        label: l10n.cloudSyncConfigTab,
                       ),
-                    ),
+                      AppSegmentedItem(
+                        value: CloudSyncSettingsSegment.history,
+                        icon: Icons.history_rounded,
+                        label: l10n.cloudSyncHistoryButton,
+                      ),
+                    ],
+                    selectedValue: _segment,
+                    onValueChanged: _selectSegment,
                   ),
-                Expanded(
-                  child: AppPageStack(
-                    index: _segment.index,
-                    itemCount: CloudSyncSettingsSegment.values.length,
-                    itemBuilder: (context, pageIndex) {
-                      if (CloudSyncSettingsSegment.values[pageIndex] ==
-                          CloudSyncSettingsSegment.history) {
-                        return Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            (hPad - 14).clamp(0.0, double.infinity),
-                            topPad,
-                            (hPad - 16).clamp(0.0, double.infinity),
-                            12,
-                          ),
-                          child: CloudSyncHistoryView(
-                            history: ctrl.history,
-                            compact: false,
-                          ),
-                        );
-                      }
-                      return SingleChildScrollView(
-                        controller: _scrollController,
-                        padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 84),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
+                ),
+              ),
+            Expanded(
+              child: AppPageStack(
+                index: _segment.index,
+                itemCount: CloudSyncSettingsSegment.values.length,
+                itemBuilder: (context, pageIndex) {
+                  if (CloudSyncSettingsSegment.values[pageIndex] ==
+                      CloudSyncSettingsSegment.history) {
+                    return ListenableBuilder(
+                      listenable: widget.viewModel.cloudSyncNotifier,
+                      builder: (context, _) => Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          (hPad - 14).clamp(0.0, double.infinity),
+                          topPad,
+                          (hPad - 16).clamp(0.0, double.infinity),
+                          12,
+                        ),
+                        child: CloudSyncHistoryView(
+                          history: widget.viewModel.cloudSync.history,
+                          compact: false,
+                        ),
+                      ),
+                    );
+                  }
+                  return SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 84),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListenableBuilder(
+                          listenable: _statusListenable,
+                          builder: (context, _) {
+                            final ctrl = widget.viewModel.cloudSync;
+                            final syncing = ctrl.isSyncing;
+                            final testing = ctrl.isTesting;
+                            final cleaning = ctrl.isCleaningUp;
+                            final busy = syncing || testing || cleaning;
+                            final draftCfg = _draft.toConfig();
+                            final isReady =
+                                draftCfg.isConfigured &&
+                                draftCfg.resolveApiUri('/api/health') != null;
+                            final host = cloudSyncDisplayHost(draftCfg);
+                            final hostLabel = host != null
+                                ? '$host · ${draftCfg.normalizedNamespace}'
+                                : null;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                AppActionButton(
-                                  key: const Key('cloud_sync_test_button'),
-                                  icon: Icons.network_check_rounded,
-                                  label: testing
-                                      ? l10n.librarySyncTesting
-                                      : l10n.librarySyncTestConnection,
-                                  height: SettingsMetrics.toolbarHeight,
-                                  isLoading: testing,
-                                  onPressed: (!isReady || busy)
-                                      ? null
-                                      : _handleTestConnection,
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    AppActionButton(
+                                      key: const Key('cloud_sync_test_button'),
+                                      icon: Icons.network_check_rounded,
+                                      label: testing
+                                          ? l10n.librarySyncTesting
+                                          : l10n.librarySyncTestConnection,
+                                      height: SettingsMetrics.toolbarHeight,
+                                      isLoading: testing,
+                                      onPressed: (!isReady || busy)
+                                          ? null
+                                          : _handleTestConnection,
+                                    ),
+                                    AppActionButton(
+                                      key: const Key('cloud_sync_now_button'),
+                                      icon: Icons.cloud_sync_outlined,
+                                      label: syncing
+                                          ? (ctrl.syncStage ??
+                                                l10n.librarySyncingLabel)
+                                          : l10n.cloudSyncQuickSyncNow,
+                                      variant: AppActionButtonVariant.primary,
+                                      height: SettingsMetrics.toolbarHeight,
+                                      isLoading: syncing,
+                                      onPressed:
+                                          (!isReady ||
+                                              busy ||
+                                              !draftCfg.hasAnyEnabledScope)
+                                          ? null
+                                          : () => _handleSync(
+                                              PromptLibrarySyncMode.merge,
+                                            ),
+                                    ),
+                                  ],
                                 ),
-                                AppActionButton(
-                                  key: const Key('cloud_sync_now_button'),
-                                  icon: Icons.cloud_sync_outlined,
-                                  label: syncing
-                                      ? (ctrl.syncStage ??
-                                            l10n.librarySyncingLabel)
-                                      : l10n.cloudSyncQuickSyncNow,
-                                  variant: AppActionButtonVariant.primary,
-                                  height: SettingsMetrics.toolbarHeight,
-                                  isLoading: syncing,
-                                  onPressed:
-                                      (!isReady ||
-                                          busy ||
-                                          !draftCfg.hasAnyEnabledScope)
+                                const SizedBox(height: AppSpacing.md),
+                                CloudSyncStatusCard(
+                                  isReady: isReady,
+                                  isSyncing: syncing,
+                                  isTesting: testing,
+                                  isCleaningUp: cleaning,
+                                  legacyWorkerDetected:
+                                      _legacyWorkerDetected ||
+                                      ctrl.lastWorkerProtocolVersion == 1,
+                                  syncStage: ctrl.syncStage,
+                                  hostLabel: hostLabel,
+                                  lastSyncAt: ctrl.lastSyncAt,
+                                  lastResult: ctrl.lastSyncResult,
+                                  dailyRequestsUsed: ctrl.dailyRequestsUsed,
+                                  dailyRequestBudget: _draft.dailyRequestBudget,
+                                  pendingConflictCount:
+                                      ctrl.pendingConflictCount,
+                                  isAutoPausedByFailures:
+                                      ctrl.isAutoPausedByFailures,
+                                  e2eeActive: draftCfg.canSyncSecretsE2ee,
+                                  statusMessage: _statusMessage,
+                                  statusIsSuccess: _statusIsSuccess,
+                                  lastSyncError: ctrl.lastSyncError,
+                                  onResolveConflicts: (!isReady || busy)
                                       ? null
                                       : () => _handleSync(
                                           PromptLibrarySyncMode.merge,
                                         ),
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            CloudSyncStatusCard(
-                              isReady: isReady,
-                              isSyncing: syncing,
-                              isTesting: testing,
-                              isCleaningUp: cleaning,
-                              legacyWorkerDetected:
-                                  _legacyWorkerDetected ||
-                                  ctrl.lastWorkerProtocolVersion == 1,
-                              syncStage: ctrl.syncStage,
-                              hostLabel: hostLabel,
-                              lastSyncAt: ctrl.lastSyncAt,
-                              lastResult: ctrl.lastSyncResult,
-                              dailyRequestsUsed: ctrl.dailyRequestsUsed,
-                              dailyRequestBudget: _draft.dailyRequestBudget,
-                              pendingConflictCount: ctrl.pendingConflictCount,
-                              isAutoPausedByFailures:
-                                  ctrl.isAutoPausedByFailures,
-                              e2eeActive: draftCfg.canSyncSecretsE2ee,
-                              statusMessage: _statusMessage,
-                              statusIsSuccess: _statusIsSuccess,
-                              lastSyncError: ctrl.lastSyncError,
-                              onResolveConflicts: (!isReady || busy)
-                                  ? null
-                                  : () => _handleSync(
-                                      PromptLibrarySyncMode.merge,
-                                    ),
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncConnectionSection(draft: _draft),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncScopesSection(
-                              draft: _draft,
-                              mutateDraft: mutateDraft,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncAutoQuotaSection(
-                              draft: _draft,
-                              budgetOptions: budgetOptions,
-                              mutateDraft: mutateDraft,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _CloudSyncMaintenanceSection(
+                            );
+                          },
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncConnectionSection(draft: _draft),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncScopesSection(
+                          draft: _draft,
+                          mutateDraft: mutateDraft,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        _CloudSyncAutoQuotaSection(
+                          draft: _draft,
+                          budgetOptions: budgetOptions,
+                          mutateDraft: mutateDraft,
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        ListenableBuilder(
+                          listenable: _maintenanceListenable,
+                          builder: (context, _) {
+                            final ctrl = widget.viewModel.cloudSync;
+                            final cleaning = ctrl.isCleaningUp;
+                            final busy =
+                                ctrl.isSyncing || ctrl.isTesting || cleaning;
+                            final draftCfg = _draft.toConfig();
+                            final isReady =
+                                draftCfg.isConfigured &&
+                                draftCfg.resolveApiUri('/api/health') != null;
+                            return _CloudSyncMaintenanceSection(
                               isExpanded: _maintenanceExpanded,
                               isReady: isReady,
                               busy: busy,
@@ -431,16 +461,16 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                               onPendingOverwriteChanged: (mode) =>
                                   setState(() => _pendingOverwriteMode = mode),
                               onConfirmOverwrite: _handleSync,
-                            ),
-                          ],
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       },
     );

@@ -402,9 +402,8 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
           ),
           Text(
             '${info.totalAnlas} Anlas',
-            style: TextStyle(
+            style: AppTheme.monoStyle(
               fontSize: 11.5,
-              fontFamily: 'monospace',
               fontWeight: FontWeight.w600,
               color: colors.textPrimary,
             ),
@@ -429,9 +428,8 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 '${info.staminaPercent.toStringAsFixed(0)}%',
-                style: TextStyle(
+                style: AppTheme.monoStyle(
                   fontSize: 11.5,
-                  fontFamily: 'monospace',
                   fontWeight: FontWeight.w600,
                   color: staminaColor,
                 ),
@@ -713,7 +711,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
   @override
   void initState() {
     super.initState();
-    _refreshExportFolderName();
+    unawaited(_refreshExportFolderName());
   }
 
   Future<void> _refreshExportFolderName() async {

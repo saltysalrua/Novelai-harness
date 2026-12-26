@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
@@ -70,7 +72,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
     _customUrlController = TextEditingController(text: widget.initialCustomUrl);
-    _refreshManifest();
+    unawaited(_refreshManifest());
   }
 
   @override

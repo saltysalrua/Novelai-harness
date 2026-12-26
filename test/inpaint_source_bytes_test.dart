@@ -6,11 +6,12 @@ import 'dart:ui' show Rect;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_novelai_repository.dart';
 
 import 'helpers/test_png_fixtures.dart';
 
@@ -90,30 +91,6 @@ class _InfillService extends NovelAiService {
   }
 }
 
-class _CountingRepository extends NovelAiRepository {
-  _CountingRepository({required NovelAiService service})
-    : super(service: service);
-
-  int diskLoads = 0;
-
-  @override
-  Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) {
-    diskLoads++;
-    return super.loadHistoryImageBytes(image);
-  }
-}
-
-class _DelayRepository extends NovelAiRepository {
-  _DelayRepository({required NovelAiService service}) : super(service: service);
-
-  final pending = <String, Completer<Uint8List?>>{};
-
-  @override
-  Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) {
-    return pending.putIfAbsent(image.id, Completer<Uint8List?>.new).future;
-  }
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -134,7 +111,7 @@ void main() {
     final file = File(p.join(temp.path, 'cached.png'));
     await file.writeAsBytes(bytes);
     final service = _InfillService(_png(1, 2, 3));
-    final repo = _CountingRepository(service: service);
+    final repo = FakeNovelAiRepository(service: service);
     repo.addImageForTesting(
       _image(id: 'cached', bytes: bytes, path: file.path),
     );
@@ -171,7 +148,7 @@ void main() {
         _expectColor(service.received!, red, green, blue);
       }
     }
-    expect(repo.diskLoads, 0);
+    expect(repo.historyImageLoadCalls, 0);
   });
 
   test('缓存没有原图时，从文件载入后再修复，不把空 bytes 送出去', () async {
@@ -180,7 +157,7 @@ void main() {
     final file = File(p.join(temp.path, 'disk.png'));
     await file.writeAsBytes(bytes);
     final service = _InfillService(_png(4, 5, 6));
-    final repo = _CountingRepository(service: service);
+    final repo = FakeNovelAiRepository(service: service);
     repo.addImageForTesting(
       _image(id: 'disk', bytes: Uint8List(0), path: file.path),
     );
@@ -205,14 +182,14 @@ void main() {
 
     expect(vm.errorMessage, isNull);
     expect(service.calls, 1);
-    expect(repo.diskLoads, 1);
+    expect(repo.historyImageLoadCalls, 1);
     expect(history.bytes, isEmpty);
     _expectColor(service.received!, red, green, blue);
   });
 
   test('原图字节和文件都缺失时，请求发出前结束', () async {
     final service = _InfillService(_png(1, 1, 1));
-    final repo = _CountingRepository(service: service);
+    final repo = FakeNovelAiRepository(service: service);
     repo.addImageForTesting(_image(id: 'missing', bytes: Uint8List(0)));
     final history = repo.history.first;
     expect(history.bytes, isEmpty);
@@ -233,7 +210,7 @@ void main() {
     await vm.inpaint.executeInpaint();
 
     expect(service.calls, 0);
-    expect(repo.diskLoads, 1);
+    expect(repo.historyImageLoadCalls, 1);
     expect(vm.inpaint.isExecutingInpaint, isFalse);
     expect(vm.errorMessage, vm.vmL10n.vmInpaintNoImage);
     expect(vm.errorMessage, isNot(contains('无法解码')));
@@ -243,7 +220,12 @@ void main() {
     const red = 180, green = 30, blue = 70;
     final bytesA = _png(red, green, blue);
     final service = _InfillService(_png(8, 8, 8));
-    final repo = _DelayRepository(service: service);
+    final pending = <String, Completer<Uint8List?>>{};
+    final repo = FakeNovelAiRepository(
+      service: service,
+      onLoadHistoryImageBytes: (image) =>
+          pending.putIfAbsent(image.id, Completer<Uint8List?>.new).future,
+    );
     repo.addImageForTesting(
       _image(id: 'b', bytes: Uint8List(0), path: p.join(temp.path, 'b.png')),
     );
@@ -270,17 +252,17 @@ void main() {
     vm.inpaint.sendImage(sentA);
 
     final operation = vm.inpaint.executeInpaint();
-    expect(repo.pending.containsKey('a'), isTrue);
+    expect(pending.containsKey('a'), isTrue);
     vm.inpaint.sendImage(sentB);
     expect(vm.inpaint.sourceImage!.id, 'b');
     expect(vm.inpaint.sourceImage!.bytes, isEmpty);
 
-    repo.pending['a']!.complete(bytesA);
+    pending['a']!.complete(bytesA);
     await operation;
 
     expect(vm.errorMessage, isNull);
     expect(service.calls, 1);
-    expect(repo.pending.containsKey('b'), isFalse);
+    expect(pending.containsKey('b'), isFalse);
     _expectColor(service.received!, red, green, blue);
     expect(sentA.bytes, isEmpty);
     expect(sentB.bytes, isEmpty);
@@ -291,7 +273,7 @@ void main() {
     final file = File(p.join(temp.path, 'ref_source.png'));
     await file.writeAsBytes(bytes);
     final service = _InfillService(_png(1, 1, 1));
-    final repo = _CountingRepository(service: service);
+    final repo = FakeNovelAiRepository(service: service);
     repo.addImageForTesting(
       _image(id: 'hist-ref', bytes: Uint8List(0), path: file.path),
     );
@@ -326,7 +308,7 @@ void main() {
       res1Bytes,
       results: [res1Bytes, res2Bytes, res3Bytes],
     );
-    final repo = _CountingRepository(service: service);
+    final repo = FakeNovelAiRepository(service: service);
     repo.addImageForTesting(_image(id: 'orig', bytes: origBytes));
     final orig = repo.history.first;
 

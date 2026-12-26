@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
@@ -19,11 +18,11 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_vi
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/localized_test_app.dart';
+
 Widget buildTestApp(Widget child) {
-  return MaterialApp(
+  return buildLocalizedTestApp(
     locale: const Locale('zh'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: child),
   );
 }
@@ -385,22 +384,31 @@ Paragraph two''',
     addTearDown(tester.view.resetPhysicalSize);
 
     final completer = Completer<List<String>?>();
-    final prompt = AgentQuestionPrompt(
-      questions: const [
-        AgentQuestion(
+    const prompt = ActiveQuestionView(
+      questions: [
+        ActiveQuestionItemView(
           header: '向用户提问',
           question: '请选择生图风格',
           options: [
-            AgentQuestionOption(label: '二次元动漫', description: '日系赛璐珞风格'),
-            AgentQuestionOption(label: '写实厚涂', description: '半厚涂光影质感'),
+            ActiveQuestionOptionView(label: '二次元动漫', description: '日系赛璐珞风格'),
+            ActiveQuestionOptionView(label: '写实厚涂', description: '半厚涂光影质感'),
           ],
         ),
       ],
-      completer: completer,
     );
 
     await tester.pumpWidget(
-      buildTestApp(InlineAgentQuestionCard(prompt: prompt)),
+      buildTestApp(
+        InlineAgentQuestionCard(
+          prompt: prompt,
+          onSubmit: (answers) {
+            if (!completer.isCompleted) completer.complete(answers);
+          },
+          onCancel: () {
+            if (!completer.isCompleted) completer.complete(null);
+          },
+        ),
+      ),
     );
     await tester.pump();
 
@@ -431,23 +439,32 @@ Paragraph two''',
     addTearDown(tester.view.resetPhysicalSize);
 
     final completer = Completer<List<String>?>();
-    final prompt = AgentQuestionPrompt(
-      questions: const [
-        AgentQuestion(
+    const prompt = ActiveQuestionView(
+      questions: [
+        ActiveQuestionItemView(
           header: '付费确认 (消耗点数)',
           question: '是否确认消耗 15 点数生成？',
           allowCustomInput: false,
           options: [
-            AgentQuestionOption(label: '确认生成'),
-            AgentQuestionOption(label: '取消生图'),
+            ActiveQuestionOptionView(label: '确认生成'),
+            ActiveQuestionOptionView(label: '取消生图'),
           ],
         ),
       ],
-      completer: completer,
     );
 
     await tester.pumpWidget(
-      buildTestApp(InlineAgentQuestionCard(prompt: prompt)),
+      buildTestApp(
+        InlineAgentQuestionCard(
+          prompt: prompt,
+          onSubmit: (answers) {
+            if (!completer.isCompleted) completer.complete(answers);
+          },
+          onCancel: () {
+            if (!completer.isCompleted) completer.complete(null);
+          },
+        ),
+      ),
     );
     await tester.pump();
 
@@ -519,4 +536,71 @@ Paragraph two''',
       expect(identical(tester.state(badgeFinder), initialState), isTrue);
     },
   );
+
+  group('ChatSessionController snapshot and question API', () {
+    test(
+      'exposes contextUsageSnapshot, queuedInputViews, and cache health',
+      () {
+        final chat = viewModel.chat;
+        final usage = chat.contextUsageSnapshot;
+        expect(usage.tokens, chat.contextUsage.tokens);
+        expect(usage.window, chat.contextUsage.window);
+        expect(usage.noteCount, chat.contextUsage.noteCount);
+        expect(usage.compacting, chat.contextUsage.compacting);
+        expect(usage.error, chat.contextUsage.error);
+        expect(chat.queuedInputViews, isEmpty);
+
+        final health = chat.analyzeSessionCacheHealth();
+        expect(health.activeTurns, 0);
+        expect(health.missCount, 0);
+        expect(health.missedTokens, 0);
+      },
+    );
+
+    test(
+      'activeQuestionView round-trips submitActiveQuestion and cancelActiveQuestion',
+      () async {
+        final chat = viewModel.chat;
+        expect(chat.activeQuestionView, isNull);
+        // Safe no-ops when no question is active.
+        chat.submitActiveQuestion(const ['ignored']);
+        chat.cancelActiveQuestion();
+
+        final submitFuture = chat.presentQuestionsToUser(const [
+          AgentQuestion(
+            question: '选择风格',
+            header: '风格确认',
+            options: [
+              AgentQuestionOption(label: '赛璐璐', description: '明快上色'),
+              AgentQuestionOption(label: '厚涂', description: '层次丰富'),
+            ],
+          ),
+        ]);
+
+        final view = chat.activeQuestionView;
+        expect(view, isNotNull);
+        expect(view!.isPayment, isFalse);
+        expect(view.questions, hasLength(1));
+        expect(view.questions.first.header, '风格确认');
+        expect(view.questions.first.options.map((o) => o.label), ['赛璐璐', '厚涂']);
+
+        chat.submitActiveQuestion(const ['赛璐璐']);
+        expect(await submitFuture, equals(['赛璐璐']));
+        expect(chat.activeQuestionView, isNull);
+
+        final cancelFuture = chat.presentQuestionsToUser(const [
+          AgentQuestion(
+            question: '是否继续？',
+            header: '确认',
+            options: [AgentQuestionOption(label: '继续')],
+          ),
+        ], isPayment: true);
+
+        expect(chat.activeQuestionView?.isPayment, isTrue);
+        chat.cancelActiveQuestion();
+        expect(await cancelFuture, isNull);
+        expect(chat.activeQuestionView, isNull);
+      },
+    );
+  });
 }

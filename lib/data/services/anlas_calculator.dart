@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:novelai_harness/data/models/anlas_pricing.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 export 'package:novelai_harness/data/models/anlas_pricing.dart';
 
@@ -218,18 +218,6 @@ class AnlasCalculator {
     if (probed != null) {
       return (width: probed.$1, height: probed.$2);
     }
-    ui.Codec? codec;
-    ui.Image? image;
-    try {
-      codec = await ui.instantiateImageCodec(data);
-      final frame = await codec.getNextFrame();
-      image = frame.image;
-      return (width: image.width, height: image.height);
-    } catch (_) {
-      return null;
-    } finally {
-      image?.dispose();
-      codec?.dispose();
-    }
+    return decodeImageDimensionsWithSkia(data);
   }
 }

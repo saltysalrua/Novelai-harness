@@ -4,12 +4,13 @@ import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_extension_deck.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
+
+import 'helpers/localized_test_app.dart';
 
 void main() {
   group('PromptResizeHandle Widget Tests', () {
@@ -61,10 +62,8 @@ void main() {
       addTearDown(controller.dispose);
 
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.lightTheme,
           home: Scaffold(
             body: SingleChildScrollView(
@@ -113,10 +112,8 @@ void main() {
         double? changedHeight;
 
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: SingleChildScrollView(
@@ -166,10 +163,8 @@ void main() {
         addTearDown(controller.dispose);
 
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: PromptEditorCard(
@@ -250,10 +245,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
 
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: SingleChildScrollView(
@@ -346,10 +339,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
 
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.lightTheme,
             home: Scaffold(
               body: SingleChildScrollView(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_panel.dart';
@@ -153,7 +154,8 @@ class SlashSuggestionPanel extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: isSelected ? colors.primary : colors.textPrimary,
                   ),
                 ),

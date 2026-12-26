@@ -267,7 +267,7 @@ Widget? buildNegativePromptToolbar(
 ) {
   final params = viewModel.params;
   if (viewModel.isComfyUiMode || params.isMediumEffort) return null;
-  final presets = NovelAiUndesiredContentHelper.availablePresets;
+  const presets = NovelAiUndesiredContentHelper.availablePresets;
   return Align(
     alignment: Alignment.centerRight,
     child: AppDropdown<String>.simple(

@@ -42,7 +42,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         ? localFileImageProvider(rawPath)
         : null;
 
-    Widget emptyStage = Center(
+    final Widget emptyStage = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 260, maxHeight: 200),
         child: AppTactileSurface(

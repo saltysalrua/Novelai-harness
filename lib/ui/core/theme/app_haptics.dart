@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -38,13 +40,13 @@ abstract final class AppHaptics {
       case AppHapticTier.none:
         return;
       case AppHapticTier.selection:
-        HapticFeedback.selectionClick();
+        unawaited(HapticFeedback.selectionClick());
       case AppHapticTier.light:
-        HapticFeedback.lightImpact();
+        unawaited(HapticFeedback.lightImpact());
       case AppHapticTier.medium:
-        HapticFeedback.mediumImpact();
+        unawaited(HapticFeedback.mediumImpact());
       case AppHapticTier.heavy:
-        HapticFeedback.heavyImpact();
+        unawaited(HapticFeedback.heavyImpact());
     }
   }
 

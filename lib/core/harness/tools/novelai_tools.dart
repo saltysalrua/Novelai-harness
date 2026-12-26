@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/local_image_path_guard.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
@@ -151,8 +152,14 @@ class NovelAiGenerateTool extends AgentTool {
           account = await repository.fetchAccountInfo(
             apiKey: config.novelAiKey,
           );
-        } catch (_) {
+        } catch (e, st) {
           // 拉取失败时按保守策略继续 (走参数区间判定)
+          DiagnosticLogger.logError(
+            scope: 'NovelAiTools',
+            operation: 'generateImage.fetchAccountInfo',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       final estimatedCost = account != null
@@ -406,8 +413,14 @@ class NovelAiUpscaleTool extends AgentTool {
           account = await _repository.fetchAccountInfo(
             apiKey: config.novelAiKey,
           );
-        } catch (_) {
+        } catch (e, st) {
           // 拉取失败时按非 Opus 保守估算
+          DiagnosticLogger.logError(
+            scope: 'NovelAiTools',
+            operation: 'upscaleImage.fetchAccountInfo',
+            error: e,
+            stackTrace: st,
+          );
         }
       }
       final upscaleCost = AnlasCalculator.estimateUpscaleCost(
@@ -499,8 +512,8 @@ class NovelAiSuggestTagsTool extends AgentTool {
       final config = await _configService.loadConfig();
       final rawQuery = args['query'] ?? args['keyword'] ?? args['q'];
       final query = switch (rawQuery) {
-        String s => s.trim(),
-        List<Object?> l =>
+        final String s => s.trim(),
+        final List<Object?> l =>
           l
               .map((e) => e.toString().trim())
               .where((e) => e.isNotEmpty)
@@ -520,8 +533,8 @@ class NovelAiSuggestTagsTool extends AgentTool {
 
       final rawLimit = args['limit'];
       final limit = (switch (rawLimit) {
-        num n => n.toInt(),
-        String s => int.tryParse(s.trim()) ?? 10,
+        final num n => n.toInt(),
+        final String s => int.tryParse(s.trim()) ?? 10,
         _ => 10,
       }).clamp(1, 30);
 

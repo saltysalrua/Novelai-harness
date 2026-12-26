@@ -17,7 +17,7 @@ void main() {
       30,
       (i) => 'line ${i.toString().padLeft(2, '0')} chat draft',
     ).join('\n');
-    final tail = 'TAIL_TOKEN_END';
+    const tail = 'TAIL_TOKEN_END';
     final full = '$text\n$tail';
     final controller = TextEditingController(text: full);
     final scroll = ScrollController();
@@ -124,7 +124,7 @@ void main() {
       40,
       (i) => 'tool line $i ${'x' * 12}',
     ).join('\n');
-    final tail = 'TOOL_TAIL';
+    const tail = 'TOOL_TAIL';
     final full = '$text\n$tail';
     final parent = ScrollController();
     final deltas = <double>[];

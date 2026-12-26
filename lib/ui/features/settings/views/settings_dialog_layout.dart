@@ -44,7 +44,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
               tooltip: l10n.close,
               onTap: () {
                 Tooltip.dismissAllToolTips();
-                Navigator.of(context).pop();
+                unawaited(_handleExitRequest());
               },
             ),
           ),
@@ -295,7 +295,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   ),
                   onTap: () {
                     Tooltip.dismissAllToolTips();
-                    Navigator.of(context).pop();
+                    unawaited(_handleExitRequest());
                   },
                 ),
               )

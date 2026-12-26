@@ -504,15 +504,17 @@ class _HarnessRun {
       return Future<T?>.value(null);
     }
     final completer = Completer<T?>();
-    work.then(
-      (value) {
-        if (!completer.isCompleted) completer.complete(value);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (!completer.isCompleted && !isCancelled) {
-          completer.completeError(error, stackTrace);
-        }
-      },
+    unawaited(
+      work.then(
+        (value) {
+          if (!completer.isCompleted) completer.complete(value);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (!completer.isCompleted && !isCancelled) {
+            completer.completeError(error, stackTrace);
+          }
+        },
+      ),
     );
     unawaited(
       _cancelled.future.then((_) {

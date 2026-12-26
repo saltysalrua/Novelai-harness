@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/localized_test_app.dart';
 
 const _currentDeepSeekIds = ['deepseek-flash', 'deepseek-v4-pro'];
 const _retiredFlashAliases = [
@@ -24,11 +25,9 @@ Future<LlmModelConfig> _saveModelProfile(
 }) async {
   ModelProfileResult? result;
   await tester.pumpWidget(
-    MaterialApp(
+    buildLocalizedTestApp(
       theme: AppTheme.lightTheme,
       locale: const Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
       home: Builder(
         builder: (context) => Scaffold(
           body: TextButton(

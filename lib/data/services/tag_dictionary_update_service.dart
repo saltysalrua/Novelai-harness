@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/tag_dictionary_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_installed_storage.dart';
@@ -281,7 +282,14 @@ class TagDictionaryUpdateService {
       try {
         final dir = await _baseDir();
         await _touchLastCheck(dir, await loadMeta());
-      } catch (_) {}
+      } catch (touchError, touchStack) {
+        DiagnosticLogger.logError(
+          scope: 'TagDictionaryUpdateService',
+          operation: 'maybeAutoUpdate.touchLastCheck',
+          error: touchError,
+          stackTrace: touchStack,
+        );
+      }
     }
   }
 
