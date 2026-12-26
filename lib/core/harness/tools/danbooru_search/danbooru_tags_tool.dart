@@ -27,7 +27,7 @@ class DanbooruTagsTool extends AgentTool {
          label: 'Danbooru 搜词与画师推荐',
          description:
              '统一执行本地离线词典查词、Danbooru 语义搜词、共现关联推荐、画师推荐与 NovelAI 官方标签联想。通过 action 选择：\n'
-             '- local: 毫秒级查询本地离线 Danbooru + NovelAI 官方标签词典（query 或 queries，支持中英文、别名、批量多词与 category 过滤，零网络耗时，查常规标签首选）；\n'
+             '- local: 毫秒级查询本地离线 Danbooru + NovelAI 官方标签词典（query / queries，也兼容直接传 tags 数组批量核验，单次最多 $_kMaxLocalBatchQueries 条，支持中英文、别名与 category 过滤，零网络耗时，查常规标签首选）；\n'
              '- search: 在线中英文语义向量检索标准 Danbooru 标签（query，适合复杂画面描述，耗时约 10~30 秒；在线不可用时自动降级本地离线词典）；\n'
              '- related: 基于已有标签推荐高频共现标签（tags，支持数组或逗号分隔字符串，中文种子词会自动经本地词典转英文）；\n'
              '- artists: 基于题材/画风标签推荐擅长画师（tags，支持数组或逗号分隔字符串，可用 min_cooc 调门槛）；\n'
@@ -48,13 +48,13 @@ class DanbooruTagsTool extends AgentTool {
              'queries': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量离线查词列表，最多 8 条 (local)',
+               'description': '批量离线查词列表，最多 $_kMaxLocalBatchQueries 条 (local)',
              },
              'tags': {
                'type': 'array',
                'items': {'type': 'string'},
                'description':
-                   '参考种子标签列表，如 ["maid", "twintails"] (related / artists)',
+                   '参考种子标签列表，如 ["maid", "twintails"] (related / artists；用于 local 时等价于 queries 批量查词)',
              },
              'category': {
                'type': 'string',
@@ -130,7 +130,13 @@ class DanbooruTagsTool extends AgentTool {
       'find' ||
       'query' ||
       'tag' ||
-      'tags' => 'local',
+      'tags' ||
+      'check' ||
+      'verify' ||
+      'validate' ||
+      'batch' ||
+      'local_search' ||
+      'exact' => 'local',
       'search' ||
       'semantic' ||
       'semantic_search' ||
@@ -317,15 +323,18 @@ class DanbooruTagsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final queries = _extractBatchQueries(args);
+    final extracted = _extractBatchQueries(args);
+    final queries = extracted.queries;
+    final truncated = extracted.truncated;
     if (queries.isEmpty) {
       return ToolResult.error(
         toolCallId: toolCallId,
-        content: '错误：查询词不能为空（请传入 query 或 queries）。',
+        content: '错误：查询词不能为空（请传入 query、queries 或 tags）。',
       );
     }
 
-    final limit = _parseIntArg(args['limit'], 15).clamp(1, 30);
+    final explicitLimit = parseNullableIntArg(args['limit']);
+    final limit = (explicitLimit ?? 15).clamp(1, 30);
     final categories = _parseTagCategories(args);
     final category = categories?.length == 1 ? categories!.first : null;
 
@@ -354,8 +363,10 @@ class DanbooruTagsTool extends AgentTool {
         );
       }
 
-      // 批量多词查询：并行查本地离线词典，避免逗号拼接串查空
-      final perQueryLimit = limit.clamp(1, 10);
+      // 批量多词查询：并行查本地离线词典，避免逗号拼接串查空；未显式传 limit 时按词数收敛单条上限防上下文膨胀
+      final perQueryLimit = explicitLimit != null
+          ? explicitLimit.clamp(1, 15)
+          : (queries.length > 6 ? 3 : 5);
       final batchResults = await Future.wait([
         for (final q in queries)
           _localSearcher(q, limit: perQueryLimit, category: category),
@@ -376,12 +387,18 @@ class DanbooruTagsTool extends AgentTool {
           }
         }
       }
+      if (truncated.isNotEmpty) {
+        buffer.writeln(
+          '（单次批量上限 $_kMaxLocalBatchQueries 条，以下 ${truncated.length} 项未查：${truncated.join('、')}，可分批继续查询）',
+        );
+      }
       if (totalHits == 0) {
         return ToolResult(
           toolCallId: toolCallId,
           content:
               '本地离线词典未找到与 ${queries.map((q) => '"$q"').join('、')} 匹配的标签，'
-              '可尝试换更短的关键词或改用 action: "search" 语义搜词。',
+              '可尝试换更短的关键词或改用 action: "search" 语义搜词。'
+              '${truncated.isNotEmpty ? '\n（单次批量上限 $_kMaxLocalBatchQueries 条，以下 ${truncated.length} 项未查：${truncated.join('、')}）' : ''}',
         );
       }
       return ToolResult(

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -69,8 +70,15 @@ class DescribeToolsTool extends AgentTool {
           if (addedNames.add(direct.name)) matched.add(direct);
           continue;
         }
-        final legacyAction = DanbooruTagsTool.legacyActionForToolName(req);
-        final unified = legacyAction != null ? byName['danbooru_tags'] : null;
+        final danbooruAction = DanbooruTagsTool.legacyActionForToolName(req);
+        final characterAction = CharacterPromptsTool.legacyActionForToolName(
+          req,
+        );
+        final unified = danbooruAction != null
+            ? byName['danbooru_tags']
+            : characterAction != null
+            ? byName['character_prompts']
+            : null;
         if (unified != null) {
           if (addedNames.add(unified.name)) matched.add(unified);
         } else {

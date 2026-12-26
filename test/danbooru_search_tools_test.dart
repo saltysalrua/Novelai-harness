@@ -423,5 +423,78 @@ void main() {
       expect(res.isError, isFalse);
       expect(res.content, contains('silver_hair'));
     });
+
+    test('local 兼容 tags 数组批量核验（12 词全量查询不截断）且超 24 词显式提示', () async {
+      final queried = <String>[];
+      final tool = DanbooruTagsTool(
+        service: _svc(),
+        localTagSearcher: (query, {limit = 15, category}) async {
+          queried.add(query);
+          return [
+            TagSuggestion(
+              tag: query,
+              category: DanbooruTagCategory.general,
+              postCount: 1000,
+            ),
+          ];
+        },
+      );
+      final registry = ToolRegistry()..register(tool);
+      final pipeline = RunPipelineTool(
+        registry: registry,
+        isToolAllowed: (name) => name == 'danbooru_tags',
+      );
+      registry.register(pipeline);
+
+      const twelveTags = [
+        'heart-shaped ahoge',
+        'crossed bangs',
+        'cross bangs',
+        'hair tubes',
+        'hair flaps',
+        'gradient hair',
+        'fur-trimmed dress',
+        'christmas dress',
+        'santa dress',
+        'birthday cake',
+        'christmas tree',
+        'candlelight',
+      ];
+      final res = await pipeline.execute('p_batch_12', {
+        'steps': [
+          {
+            'id': 'check_tags',
+            'tool': 'danbooru_tags',
+            'args': {'action': 'local', 'tags': twelveTags},
+          },
+        ],
+      });
+      expect(res.isError, isFalse);
+      expect(queried, equals(twelveTags));
+      expect(res.content, contains('heart-shaped ahoge'));
+      expect(res.content, contains('candlelight'));
+
+      // check/verify 别名与权重壳清洗同样走 local
+      queried.clear();
+      final aliasRes = await tool.execute('alias_check', {
+        'action': 'check',
+        'tags': ['1.2::christmas dress::', '{candlelight}'],
+      });
+      expect(aliasRes.isError, isFalse);
+      expect(queried, equals(['christmas dress', 'candlelight']));
+
+      // 超过 24 词上限时显式汇报截断尾部，不静默丢弃
+      queried.clear();
+      final twentySix = [for (var i = 1; i <= 26; i++) 'tag_$i'];
+      final overRes = await tool.execute('over_24', {
+        'action': 'local',
+        'tags': twentySix,
+      });
+      expect(overRes.isError, isFalse);
+      expect(queried, hasLength(24));
+      expect(overRes.content, contains('tag_25'));
+      expect(overRes.content, contains('tag_26'));
+      expect(overRes.content, contains('未查'));
+    });
   });
 }
