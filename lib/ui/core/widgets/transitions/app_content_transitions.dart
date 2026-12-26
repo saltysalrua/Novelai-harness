@@ -469,8 +469,8 @@ class AppPanelReveal extends StatefulWidget {
   /// 面板是否可见
   final bool visible;
 
-  /// 面板内容
-  final Widget child;
+  /// 面板内容（可为 null；收起过渡期间自动缓存最后一次非空子树直至收起完成）
+  final Widget? child;
 
   /// 展开时长，默认 [AppMotionDurations.panelOpen] (400ms)
   final Duration openDuration;
@@ -509,7 +509,7 @@ class AppPanelReveal extends StatefulWidget {
   const AppPanelReveal({
     super.key,
     required this.visible,
-    required this.child,
+    this.child,
     this.openDuration = AppMotionDurations.panelOpen,
     this.closeDuration = AppMotionDurations.panelClose,
     this.curve = AppMotionCurves.smoothOut,
@@ -532,12 +532,28 @@ class _AppPanelRevealState extends State<AppPanelReveal>
   late final AnimationController _controller;
   late CurvedAnimation _curved;
   bool _reduceMotion = false;
+  Widget? _cachedChild;
+
+  static bool _isEmptyChild(Widget? child) =>
+      child == null ||
+      (child is SizedBox &&
+          child.child == null &&
+          child.width == 0.0 &&
+          child.height == 0.0);
 
   CurvedAnimation _createCurved() => CurvedAnimation(
     parent: _controller,
     curve: widget.curve,
     reverseCurve: widget.reverseCurve ?? widget.curve.flipped,
   );
+
+  void _handleStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed &&
+        !widget.visible &&
+        !widget.maintainState) {
+      _cachedChild = null;
+    }
+  }
 
   @override
   void initState() {
@@ -548,7 +564,12 @@ class _AppPanelRevealState extends State<AppPanelReveal>
       reverseDuration: widget.closeDuration,
       value: widget.visible ? 1.0 : 0.0,
     );
+    _controller.addStatusListener(_handleStatusChanged);
     _curved = _createCurved();
+    if (!_isEmptyChild(widget.child) &&
+        (widget.visible || widget.maintainState)) {
+      _cachedChild = widget.child;
+    }
   }
 
   @override
@@ -557,6 +578,9 @@ class _AppPanelRevealState extends State<AppPanelReveal>
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion) {
       _controller.value = widget.visible ? 1.0 : 0.0;
+      if (!widget.visible && !widget.maintainState) {
+        _cachedChild = null;
+      }
     }
   }
 
@@ -570,9 +594,19 @@ class _AppPanelRevealState extends State<AppPanelReveal>
       _curved.dispose();
       _curved = _createCurved();
     }
+    if (!_isEmptyChild(widget.child)) {
+      _cachedChild = widget.child;
+    } else if (!widget.visible &&
+        (_reduceMotion || _controller.isDismissed) &&
+        !widget.maintainState) {
+      _cachedChild = null;
+    }
     if (oldWidget.visible != widget.visible) {
       if (_reduceMotion) {
         _controller.value = widget.visible ? 1.0 : 0.0;
+        if (!widget.visible && !widget.maintainState) {
+          _cachedChild = null;
+        }
       } else if (widget.visible) {
         _controller.forward();
       } else {
@@ -583,8 +617,10 @@ class _AppPanelRevealState extends State<AppPanelReveal>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_handleStatusChanged);
     _curved.dispose();
     _controller.dispose();
+    _cachedChild = null;
     super.dispose();
   }
 
@@ -597,15 +633,20 @@ class _AppPanelRevealState extends State<AppPanelReveal>
       return Visibility(
         visible: widget.visible,
         maintainState: widget.maintainState,
-        child: widget.child,
+        child: widget.child ?? const SizedBox.shrink(),
       );
     }
+
+    final effectiveChild = !_isEmptyChild(widget.child)
+        ? widget.child
+        : _cachedChild;
 
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, innerChild) {
         final isDismissedHidden = _controller.isDismissed && !widget.visible;
-        if (isDismissedHidden && !widget.maintainState) {
+        if ((isDismissedHidden && !widget.maintainState) ||
+            innerChild == null) {
           return const SizedBox.shrink();
         }
 
@@ -623,7 +664,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
             child: _maybeBlur(
               enableBlur: widget.enableBlur,
               sigma: sigma,
-              child: innerChild!,
+              child: innerChild,
             ),
           ),
         );
@@ -641,8 +682,12 @@ class _AppPanelRevealState extends State<AppPanelReveal>
           );
         }
 
-        // 固定保留 IgnorePointer 节点，避免 visible 切换时树形变化导致子树卸载重建
-        result = IgnorePointer(ignoring: !widget.visible, child: result);
+        // 固定保留 ExcludeFocus + IgnorePointer 节点，避免 visible 切换时树形变化导致子树卸载重建，
+        // 同时在收起过渡期间阻断键盘焦点与点击交互
+        result = ExcludeFocus(
+          excluding: !widget.visible,
+          child: IgnorePointer(ignoring: !widget.visible, child: result),
+        );
 
         if (widget.maintainState) {
           // 始终保持 Offstage + TickerMode 在外层，避免收起/展开切换节点类型导致子树卸载重建
@@ -654,7 +699,7 @@ class _AppPanelRevealState extends State<AppPanelReveal>
 
         return result;
       },
-      child: widget.child,
+      child: effectiveChild,
     );
   }
 }

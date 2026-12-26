@@ -29,15 +29,24 @@ part 'cloud_sync/cloud_sync_maintenance_section.dart';
 part 'cloud_sync/cloud_sync_scopes_section.dart';
 part 'cloud_sync/cloud_sync_settings_draft.dart';
 
+/// 云同步设置页内子分段
+enum CloudSyncSettingsSegment { config, history }
+
 /// 设置 → 云同步 独立页面 (Cloudflare Workers + D1 全域批量同步中心)
 class CloudSyncSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final CloudSyncSettingsDraft draft;
+  final CloudSyncSettingsSegment initialSegment;
+  final ValueNotifier<CloudSyncSettingsSegment>? segmentNotifier;
+  final bool showSegmentBar;
 
   const CloudSyncSettingsTab({
     super.key,
     required this.viewModel,
     required this.draft,
+    this.initialSegment = CloudSyncSettingsSegment.config,
+    this.segmentNotifier,
+    this.showSegmentBar = true,
   });
 
   @override
@@ -56,7 +65,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   String _statusMessage = '';
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
-  int _subTabIndex = 0; // 0 = 配置, 1 = 同步记录（原地切页，零套娃弹窗）
+  late CloudSyncSettingsSegment _segment;
   late Listenable _statusListenable;
   late Listenable _maintenanceListenable;
 
@@ -79,6 +88,8 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   @override
   void initState() {
     super.initState();
+    _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
+    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
     _statusListenable = _buildStatusListenable();
     _maintenanceListenable = _buildMaintenanceListenable();
     if (widget.viewModel.cloudSync.history.isEmpty) {
@@ -94,6 +105,22 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
       _statusListenable = _buildStatusListenable();
       _maintenanceListenable = _buildMaintenanceListenable();
     }
+    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
+      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
+      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
+      if (widget.segmentNotifier != null) {
+        _segment = widget.segmentNotifier!.value;
+      }
+    }
+  }
+
+  void _onExternalSegmentChanged() {
+    final next = widget.segmentNotifier?.value;
+    if (next == null || next == _segment || !mounted) return;
+    if (next == CloudSyncSettingsSegment.history) {
+      unawaited(widget.viewModel.cloudSync.loadHistory());
+    }
+    setState(() => _segment = next);
   }
 
   @override
@@ -101,6 +128,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
 
   @override
   void dispose() {
+    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _scrollController.dispose();
     super.dispose();
   }
@@ -192,11 +220,16 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     }
   }
 
-  void _switchSubTab(int nextIndex) {
-    if (nextIndex == 1) {
+  void _selectSegment(CloudSyncSettingsSegment nextSegment) {
+    if (_segment == nextSegment) return;
+    if (nextSegment == CloudSyncSettingsSegment.history) {
       unawaited(widget.viewModel.cloudSync.loadHistory());
     }
-    setState(() => _subTabIndex = nextIndex);
+    setState(() => _segment = nextSegment);
+    if (widget.segmentNotifier != null &&
+        widget.segmentNotifier!.value != nextSegment) {
+      widget.segmentNotifier!.value = nextSegment;
+    }
   }
 
   Future<void> _handleRunGc() async {
@@ -240,99 +273,49 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
         final hPad = constraints.maxWidth > 984
             ? (constraints.maxWidth - 920) / 2
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  AppSegmentedPillBar<int>(
+            if (widget.showSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: AppSegmentedCardBar<CloudSyncSettingsSegment>(
                     key: const Key('cloud_sync_history_button'),
-                    variant: AppPillVariant.soft,
-                    selectedValue: _subTabIndex,
-                    onValueChanged: _switchSubTab,
+                    highlightSelectedIcon: true,
+                    scrollable: true,
                     items: [
-                      AppSegmentedItem<int>(
-                        value: 0,
-                        label: l10n.cloudSyncConfigTab,
+                      AppSegmentedItem(
+                        value: CloudSyncSettingsSegment.config,
                         icon: Icons.tune_rounded,
+                        label: l10n.cloudSyncConfigTab,
                       ),
-                      AppSegmentedItem<int>(
-                        value: 1,
-                        label: l10n.cloudSyncHistoryButton,
+                      AppSegmentedItem(
+                        value: CloudSyncSettingsSegment.history,
                         icon: Icons.history_rounded,
+                        label: l10n.cloudSyncHistoryButton,
                       ),
                     ],
+                    selectedValue: _segment,
+                    onValueChanged: _selectSegment,
                   ),
-                  ListenableBuilder(
-                    listenable: _statusListenable,
-                    builder: (context, _) {
-                      final ctrl = widget.viewModel.cloudSync;
-                      final syncing = ctrl.isSyncing;
-                      final testing = ctrl.isTesting;
-                      final busy = syncing || testing || ctrl.isCleaningUp;
-                      final draftCfg = _draft.toConfig();
-                      final isReady =
-                          draftCfg.isConfigured &&
-                          draftCfg.resolveApiUri('/api/health') != null;
-                      return Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          AppActionButton(
-                            key: const Key('cloud_sync_test_button'),
-                            icon: Icons.network_check_rounded,
-                            label: testing
-                                ? l10n.librarySyncTesting
-                                : l10n.librarySyncTestConnection,
-                            height: SettingsMetrics.toolbarHeight,
-                            isLoading: testing,
-                            onPressed: (!isReady || busy)
-                                ? null
-                                : _handleTestConnection,
-                          ),
-                          AppActionButton(
-                            key: const Key('cloud_sync_now_button'),
-                            icon: Icons.cloud_sync_outlined,
-                            label: syncing
-                                ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
-                                : l10n.cloudSyncQuickSyncNow,
-                            variant: AppActionButtonVariant.primary,
-                            height: SettingsMetrics.toolbarHeight,
-                            isLoading: syncing,
-                            onPressed:
-                                (!isReady ||
-                                    busy ||
-                                    !draftCfg.hasAnyEnabledScope)
-                                ? null
-                                : () =>
-                                      _handleSync(PromptLibrarySyncMode.merge),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
-            ),
             Expanded(
               child: AppPageStack(
-                index: _subTabIndex,
-                itemCount: 2,
+                index: _segment.index,
+                itemCount: CloudSyncSettingsSegment.values.length,
                 itemBuilder: (context, pageIndex) {
-                  if (pageIndex == 1) {
+                  if (CloudSyncSettingsSegment.values[pageIndex] ==
+                      CloudSyncSettingsSegment.history) {
                     return ListenableBuilder(
                       listenable: widget.viewModel.cloudSyncNotifier,
                       builder: (context, _) => Padding(
                         padding: EdgeInsets.fromLTRB(
                           (hPad - 14).clamp(0.0, double.infinity),
-                          4,
+                          topPad,
                           (hPad - 16).clamp(0.0, double.infinity),
                           12,
                         ),
@@ -345,7 +328,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                   }
                   return SingleChildScrollView(
                     controller: _scrollController,
-                    padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 84),
+                    padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 84),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -365,32 +348,76 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                             final hostLabel = host != null
                                 ? '$host · ${draftCfg.normalizedNamespace}'
                                 : null;
-                            return CloudSyncStatusCard(
-                              isReady: isReady,
-                              isSyncing: syncing,
-                              isTesting: testing,
-                              isCleaningUp: cleaning,
-                              legacyWorkerDetected:
-                                  _legacyWorkerDetected ||
-                                  ctrl.lastWorkerProtocolVersion == 1,
-                              syncStage: ctrl.syncStage,
-                              hostLabel: hostLabel,
-                              lastSyncAt: ctrl.lastSyncAt,
-                              lastResult: ctrl.lastSyncResult,
-                              dailyRequestsUsed: ctrl.dailyRequestsUsed,
-                              dailyRequestBudget: _draft.dailyRequestBudget,
-                              pendingConflictCount: ctrl.pendingConflictCount,
-                              isAutoPausedByFailures:
-                                  ctrl.isAutoPausedByFailures,
-                              e2eeActive: draftCfg.canSyncSecretsE2ee,
-                              statusMessage: _statusMessage,
-                              statusIsSuccess: _statusIsSuccess,
-                              lastSyncError: ctrl.lastSyncError,
-                              onResolveConflicts: (!isReady || busy)
-                                  ? null
-                                  : () => _handleSync(
-                                      PromptLibrarySyncMode.merge,
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    AppActionButton(
+                                      key: const Key('cloud_sync_test_button'),
+                                      icon: Icons.network_check_rounded,
+                                      label: testing
+                                          ? l10n.librarySyncTesting
+                                          : l10n.librarySyncTestConnection,
+                                      height: SettingsMetrics.toolbarHeight,
+                                      isLoading: testing,
+                                      onPressed: (!isReady || busy)
+                                          ? null
+                                          : _handleTestConnection,
                                     ),
+                                    AppActionButton(
+                                      key: const Key('cloud_sync_now_button'),
+                                      icon: Icons.cloud_sync_outlined,
+                                      label: syncing
+                                          ? (ctrl.syncStage ??
+                                                l10n.librarySyncingLabel)
+                                          : l10n.cloudSyncQuickSyncNow,
+                                      variant: AppActionButtonVariant.primary,
+                                      height: SettingsMetrics.toolbarHeight,
+                                      isLoading: syncing,
+                                      onPressed:
+                                          (!isReady ||
+                                              busy ||
+                                              !draftCfg.hasAnyEnabledScope)
+                                          ? null
+                                          : () => _handleSync(
+                                              PromptLibrarySyncMode.merge,
+                                            ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                CloudSyncStatusCard(
+                                  isReady: isReady,
+                                  isSyncing: syncing,
+                                  isTesting: testing,
+                                  isCleaningUp: cleaning,
+                                  legacyWorkerDetected:
+                                      _legacyWorkerDetected ||
+                                      ctrl.lastWorkerProtocolVersion == 1,
+                                  syncStage: ctrl.syncStage,
+                                  hostLabel: hostLabel,
+                                  lastSyncAt: ctrl.lastSyncAt,
+                                  lastResult: ctrl.lastSyncResult,
+                                  dailyRequestsUsed: ctrl.dailyRequestsUsed,
+                                  dailyRequestBudget: _draft.dailyRequestBudget,
+                                  pendingConflictCount:
+                                      ctrl.pendingConflictCount,
+                                  isAutoPausedByFailures:
+                                      ctrl.isAutoPausedByFailures,
+                                  e2eeActive: draftCfg.canSyncSecretsE2ee,
+                                  statusMessage: _statusMessage,
+                                  statusIsSuccess: _statusIsSuccess,
+                                  lastSyncError: ctrl.lastSyncError,
+                                  onResolveConflicts: (!isReady || busy)
+                                      ? null
+                                      : () => _handleSync(
+                                          PromptLibrarySyncMode.merge,
+                                        ),
+                                ),
+                              ],
                             );
                           },
                         ),

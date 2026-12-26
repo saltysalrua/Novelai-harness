@@ -148,70 +148,73 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final finalCardInnerWidth = math.max(
-          0.0,
-          constraints.maxWidth - widget.desktopSidebarWidth - 8.0 - 2.0,
-        );
+    final wideSidebarChild = widget.isNarrow
+        ? null
+        : FadeTransition(
+            opacity: _sidebarOpacityAnimation,
+            child: widget.wideSidebar!,
+          );
+    final wideCardContentChild = widget.isNarrow
+        ? null
+        : FadeTransition(
+            opacity: _contentOpacityAnimation,
+            child: widget.wideCardContent!,
+          );
 
-        final wideSidebarChild = widget.isNarrow
-            ? null
-            : FadeTransition(
-                opacity: _sidebarOpacityAnimation,
-                child: widget.wideSidebar!,
-              );
-        final wideCardContentChild = widget.isNarrow
-            ? null
-            : FadeTransition(
-                opacity: _contentOpacityAnimation,
-                child: widget.wideCardContent!,
-              );
+    return AnimatedBuilder(
+      animation: widget.routeAnimation,
+      builder: (context, _) {
+        final t = widget.reduceMotion
+            ? 1.0
+            : widget.routeAnimation.value.clamp(0.0, 1.0);
+        final isClosing = _isClosing;
+        final backdropOpacity = _backdropOpacity(t, isClosing: isClosing);
 
-        return AnimatedBuilder(
-          animation: widget.routeAnimation,
-          builder: (context, _) {
-            final t = widget.reduceMotion
-                ? 1.0
-                : widget.routeAnimation.value.clamp(0.0, 1.0);
-            final isClosing = _isClosing;
-            final backdropOpacity = _backdropOpacity(t, isClosing: isClosing);
-
-            final foreground = widget.isNarrow
-                ? FadeTransition(
-                    opacity: _narrowOpacityAnimation,
-                    child: Transform.translate(
-                      offset: Offset(18.0 * (1.0 - t), 0),
-                      child: widget.narrowBody!,
-                    ),
-                  )
-                : _buildWideMorph(
-                    context,
-                    t: t,
-                    isClosing: isClosing,
-                    finalCardInnerWidth: finalCardInnerWidth,
-                    wideSidebarChild: wideSidebarChild!,
-                    wideCardContentChild: wideCardContentChild!,
-                  );
-
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: ColoredBox(
-                    color: colors.canvasBackground.withValues(
-                      alpha: colors.canvasBackground.a * backdropOpacity,
-                    ),
-                  ),
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: colors.canvasBackground.withValues(
+                  alpha: colors.canvasBackground.a * backdropOpacity,
                 ),
-                SafeArea(
-                  top: !widget.showCustomTitleBar,
-                  bottom: widget.isNarrow,
-                  child: foreground,
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+            SafeArea(
+              top: !widget.showCustomTitleBar,
+              bottom: widget.isNarrow,
+              child: widget.isNarrow
+                  ? FadeTransition(
+                      opacity: _narrowOpacityAnimation,
+                      child: Transform.translate(
+                        offset: Offset(
+                          AppMotionDistances.narrowSlide * (1.0 - t),
+                          0,
+                        ),
+                        child: widget.narrowBody!,
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final finalCardInnerWidth = math.max(
+                          0.0,
+                          constraints.maxWidth -
+                              widget.desktopSidebarWidth -
+                              8.0 -
+                              2.0,
+                        );
+                        return _buildWideMorph(
+                          context,
+                          t: t,
+                          isClosing: isClosing,
+                          finalCardInnerWidth: finalCardInnerWidth,
+                          wideSidebarChild: wideSidebarChild!,
+                          wideCardContentChild: wideCardContentChild!,
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );
@@ -235,6 +238,7 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
     required Widget wideCardContentChild,
   }) {
     final colors = context.colors;
+    final isAtRest = t >= 1.0;
     final sidebarSlotWidth = ui.lerpDouble(
       widget.startLeftInset,
       widget.desktopSidebarWidth,
@@ -278,8 +282,8 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
             ),
             clipBehavior: Clip.antiAlias,
             child: OverflowBox(
-              minWidth: finalCardInnerWidth,
-              maxWidth: finalCardInnerWidth,
+              minWidth: isAtRest ? null : finalCardInnerWidth,
+              maxWidth: isAtRest ? null : finalCardInnerWidth,
               alignment: Alignment.topRight,
               child: wideCardContentChild,
             ),
