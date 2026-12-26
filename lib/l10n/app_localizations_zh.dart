@@ -3786,6 +3786,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatRewindToHereTooltip => '回退到此回复';
 
   @override
+  String get vmBranchSwitched => '已切换到该版本';
+
+  @override
+  String get vmSessionForked => '已分叉为新会话';
+
+  @override
+  String chatBranchVersionLabel(int index, int count) {
+    return '$index/$count';
+  }
+
+  @override
+  String get chatBranchVersionsTooltip => '其他版本';
+
+  @override
+  String get chatBranchPrevTooltip => '上一个版本';
+
+  @override
+  String get chatBranchNextTooltip => '下一个版本';
+
+  @override
+  String get chatForkSessionTooltip => '从此分叉为新会话';
+
+  @override
   String get chatScrollToBottomTooltip => '回到底部';
 
   @override

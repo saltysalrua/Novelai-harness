@@ -30,7 +30,9 @@ part 'session_log_codec.dart';
 /// - assistant 消息 content 为内容块数组：thinking / toolCall / text
 /// - tool 消息映射为 role=toolResult，携带 toolCallId / toolName / isError
 /// - 另支持 model_change / thinking_level_change / session_info 条目
-/// - 条目通过 id/parentId 形成树链 (本应用为线性链与回溯截断)
+/// - 条目通过 id/parentId 形成树链：回溯/编辑不再截断文件，而是移动「叶子」指针，
+///   之后追加的条目挂到新叶子下形成兄弟分支，同一父节点下的多个版本可随时切换；
+///   当前叶子持久化在 `<会话>.context.json` 的保留键 [kSessionLeafEntryIdKey] 中
 class SessionLogService implements SessionRecorder {
   static const int _sessionVersion = 3;
   static const String kAttachmentsDirName =
@@ -57,6 +59,9 @@ class SessionLogService implements SessionRecorder {
   Directory? _baseDir;
   File? _currentFile;
   String? _lastEntryId;
+
+  /// 当前会话文件内全部条目的树形元信息（与 [_lastEntryId] 叶子共同描述活跃路径）
+  List<SessionEntryMeta> _entries = const [];
   String? _lastRecordedProvider;
   String? _lastRecordedModelId;
   String? _lastRecordedThinkingLevel;
@@ -103,17 +108,41 @@ class SessionLogService implements SessionRecorder {
 
   bool get isInitialized => _baseDir != null;
 
-  /// 请求上下文检查点与会话同目录存储，不改写原始 JSONL 历史。
+  /// 请求上下文检查点与会话同目录存储，不改写原始 JSONL 历史；
+  /// 同时合并写入当前叶子指针，使分支位置随检查点一起持久化与云同步。
   void saveContextState(Map<String, Object?> state) {
     final file = _currentFile;
     if (file == null) return;
     final target = File('${file.path}.context.json');
-    final encoded = jsonEncode(state);
+    final merged = Map<String, Object?>.from(
+      SessionLogStore.stripLeafEntryId(state),
+    );
+    final leaf = _persistedLeafValue();
+    if (leaf != null) {
+      merged[kSessionLeafEntryIdKey] = leaf;
+    }
+    final encoded = jsonEncode(merged);
     _enqueueFireAndForget(() => AtomicFileWriter.writeString(target, encoded));
   }
 
-  Map<String, Object?> loadContextState() =>
-      SessionLogStore.readContextStateSync(_currentFile);
+  /// 读取上下文检查点本体（剥离 Harness 不可见的叶子指针键）
+  Map<String, Object?> loadContextState() => SessionLogStore.stripLeafEntryId(
+    SessionLogStore.readContextStateSync(_currentFile),
+  );
+
+  /// 仅把当前叶子指针写回检查点文件（保留 Harness 已写入的其他状态）
+  void _persistLeafPointer() {
+    final file = _currentFile;
+    if (file == null) return;
+    final leaf = _persistedLeafValue();
+    _enqueueFireAndForget(
+      () async => SessionLogStore.writeContextStateWithLeaf(
+        file,
+        SessionLogStore.readContextStateSync(file),
+        leaf,
+      ),
+    );
+  }
 
   /// 会话根目录 (供账本等其他服务复用同一目录)
   String? get baseDirPath => _baseDir?.path;
@@ -141,12 +170,14 @@ class SessionLogService implements SessionRecorder {
     String? provider,
     String? modelId,
     String? thinkingLevel,
+    List<SessionEntryMeta> entries = const [],
   ]) {
     _currentFile = file;
     _lastEntryId = lastEntryId;
     _lastRecordedProvider = provider;
     _lastRecordedModelId = modelId;
     _lastRecordedThinkingLevel = thinkingLevel;
+    _entries = entries;
   }
 
   /// 初始化：解析会话根目录并接管最新会话文件 (续接模式，类似 pi --continue)。
@@ -189,6 +220,7 @@ class SessionLogService implements SessionRecorder {
       loaded.provider,
       loaded.modelId,
       loaded.thinkingLevel,
+      loaded.metas,
     );
     return (snapshot: loaded.snapshot, contextState: loaded.contextState);
   }
@@ -260,22 +292,164 @@ class SessionLogService implements SessionRecorder {
     _ensureSession();
   }
 
+  /// 非破坏性回溯：不删除任何条目，只把叶子指针移到活跃路径上第 [keepCount] 条消息，
+  /// 之后的追加会挂到该叶子下形成兄弟分支（见 [SessionLogService] 类注释）。
   @override
   void rewindToMessageCount(int keepCount) {
-    final file = _currentFile;
-    if (file == null) return;
-    final path = file.path;
+    final path = activePathEntries;
+    if (path.isEmpty) return;
+    if (keepCount <= 0) {
+      // 保留 0 条消息：叶子显式移到根之前（新条目将成为新的根）
+      _applyLeaf(null);
+      return;
+    }
+    final leaf = _leafForMessageCount(keepCount);
+    if (leaf == null) return;
+    _applyLeaf(leaf);
+  }
+
+  /// 活跃路径上第 [count] 条消息（1-based；0 表示首条消息之前）对应的叶子条目 ID。
+  String? _leafForMessageCount(int count) {
+    final path = activePathEntries;
+    if (count <= 0) {
+      // 保留 0 条消息：叶子落在根消息的父条目上（通常为 null，即新条目成为新的根）
+      return path.isEmpty ? null : path.first.parentId;
+    }
+    var seen = 0;
+    for (final meta in path) {
+      if (meta.isMessage) {
+        seen++;
+        if (seen == count) return meta.id;
+      }
+    }
+    return path.isEmpty ? null : path.last.id;
+  }
+
+  /// 当前活跃路径（根 → 叶子）上的全部条目元信息
+  List<SessionEntryMeta> get activePathEntries {
+    final byId = <String, SessionEntryMeta>{
+      for (final e in _entries)
+        if (e.id.isNotEmpty) e.id: e,
+    };
+    // 叶子为 null 表示显式位于根之前（或文件尚无条目），活跃路径为空
+    final leaf = _lastEntryId;
+    final reversed = <SessionEntryMeta>[];
+    final seen = <String>{};
+    String? cursor = leaf;
+    while (cursor != null && seen.add(cursor)) {
+      final meta = byId[cursor];
+      if (meta == null) break;
+      reversed.add(meta);
+      cursor = meta.parentId;
+    }
+    return reversed.reversed.toList(growable: false);
+  }
+
+  /// 叶子的持久化值：null 表示文件内尚无条目（无需记录）；
+  /// 空串表示叶子被显式移到根之前（编辑首条消息后尚未发送），重启后不得回退到文件末尾。
+  String? _persistedLeafValue() {
+    final leaf = _lastEntryId;
+    if (leaf != null && leaf.isNotEmpty) return leaf;
+    return _entries.any((e) => e.id.isNotEmpty) ? '' : null;
+  }
+
+  void _applyLeaf(String? leafEntryId) {
+    _lastEntryId = leafEntryId;
     _lastRecordedProvider = null;
     _lastRecordedModelId = null;
     _lastRecordedThinkingLevel = null;
-    _enqueueFireAndForget(() async {
-      final lastId = await runIsolated(_SessionLogCodec._truncateSessionFile, (
-        path: path,
-        keepCount: keepCount,
-      ));
-      _directoryIndex.remove(path);
-      if (_currentFile?.path == path) _lastEntryId = lastId;
-    });
+    _persistLeafPointer();
+  }
+
+  /// 第 [messageIndex] 条活跃消息（与 Harness 消息列表下标对齐）的分支信息；
+  /// 下标越界时返回 null。
+  SessionBranchInfo? branchInfoForMessage(int messageIndex) {
+    final path = activePathEntries;
+    SessionEntryMeta? target;
+    var seen = -1;
+    for (final meta in path) {
+      if (!meta.isMessage) continue;
+      seen++;
+      if (seen == messageIndex) {
+        target = meta;
+        break;
+      }
+    }
+    final targetEntry = target;
+    if (targetEntry == null) return null;
+    final parentId = targetEntry.parentId;
+    final siblings = _entries
+        .where((e) => e.isMessage && e.parentId == parentId)
+        .toList(growable: false);
+    return SessionBranchInfo(
+      entryId: targetEntry.id,
+      siblingEntryIds: [for (final s in siblings) s.id],
+      siblingPreviews: [for (final s in siblings) s.preview],
+      index: siblings.indexWhere((s) => s.id == targetEntry.id),
+    );
+  }
+
+  /// 第 [messageIndex] 条活跃消息对应的 JSONL 条目 ID（供分叉使用）
+  String? entryIdForMessage(int messageIndex) =>
+      branchInfoForMessage(messageIndex)?.entryId;
+
+  /// 切换到 [entryId] 所在的分支：叶子移动到该条目子树中最靠后的一条路径末端
+  /// （每一层取文件中最后出现的子条目，即最近一次使用的那条路径）。
+  /// 返回新叶子 ID；条目不存在时返回 null。
+  String? switchLeafToEntry(String entryId) {
+    final byId = <String, SessionEntryMeta>{
+      for (final e in _entries)
+        if (e.id.isNotEmpty) e.id: e,
+    };
+    if (!byId.containsKey(entryId)) return null;
+    final childrenByParent = <String, List<SessionEntryMeta>>{};
+    for (final e in _entries) {
+      final parent = e.parentId;
+      if (parent != null && e.id.isNotEmpty) {
+        childrenByParent.putIfAbsent(parent, () => []).add(e);
+      }
+    }
+    var leaf = entryId;
+    final visited = <String>{};
+    while (visited.add(leaf)) {
+      final children = childrenByParent[leaf];
+      if (children == null || children.isEmpty) break;
+      leaf = children.last.id;
+    }
+    _applyLeaf(leaf);
+    return leaf;
+  }
+
+  /// 以当前会话活跃路径上第 [messageIndex] 条消息为终点分叉出一个独立新会话
+  /// （Pi `/fork` 语义：复制根到该条目的全部条目，新文件头 `parentSession` 指向来源会话），
+  /// 并把新会话设为当前活跃会话。返回新会话 ID；条目不存在时返回 null。
+  Future<String?> forkSessionFromMessage(
+    int messageIndex, {
+    String? title,
+  }) async {
+    final entryId = entryIdForMessage(messageIndex);
+    final source = _currentFile;
+    final directory = _baseDir?.path;
+    if (entryId == null || source == null || directory == null) return null;
+    await _flushWrites();
+    final created = await runIsolated(_SessionLogCodec._forkSessionTask, (
+      directory: directory,
+      sourcePath: source.path,
+      leafEntryId: entryId,
+      title: title,
+    ));
+    if (created == null) return null;
+    _sessionLoadEpoch++;
+    _setActiveSession(
+      File(created.path),
+      entryId,
+      _lastRecordedProvider,
+      _lastRecordedModelId,
+      _lastRecordedThinkingLevel,
+      created.metas,
+    );
+    _persistLeafPointer();
+    return created.sessionId;
   }
 
   /// 等待所有排队的写入及后台附件清理落盘 (测试与退出前调用)
@@ -308,9 +482,12 @@ class SessionLogService implements SessionRecorder {
     final file = _findSessionFileById(sessionId);
     if (file == null) return null;
 
-    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
-    _adoptLoadedFile(file, snapshot);
-    return snapshot;
+    final loaded = _SessionLogCodec._loadSessionFile(
+      file,
+      preferredLeafEntryId: _lastEntryId,
+    );
+    _adoptLoadedFile(file, loaded.snapshot, loaded.metas);
+    return loaded.snapshot;
   }
 
   /// 加载最新会话文件的快照 (消息列表 + 最终模型/思考强度状态)。
@@ -321,12 +498,21 @@ class SessionLogService implements SessionRecorder {
     final file = _latestSessionFile();
     if (file == null) return null;
 
-    final snapshot = _SessionLogCodec._loadSnapshotFromFile(file);
-    _adoptLoadedFile(file, snapshot);
-    return snapshot;
+    final loaded = _SessionLogCodec._loadSessionFile(
+      file,
+      preferredLeafEntryId: file.path == _currentFile?.path
+          ? _lastEntryId
+          : null,
+    );
+    _adoptLoadedFile(file, loaded.snapshot, loaded.metas);
+    return loaded.snapshot;
   }
 
-  void _adoptLoadedFile(File file, SessionSnapshot? snapshot) {
+  void _adoptLoadedFile(
+    File file,
+    SessionSnapshot? snapshot,
+    List<SessionEntryMeta> metas,
+  ) {
     if (snapshot != null) {
       _setActiveSession(
         file,
@@ -334,6 +520,7 @@ class SessionLogService implements SessionRecorder {
         snapshot.provider,
         snapshot.modelId,
         snapshot.thinkingLevel,
+        metas,
       );
       return;
     }
@@ -344,6 +531,7 @@ class SessionLogService implements SessionRecorder {
       tail.provider,
       tail.modelId,
       tail.thinkingLevel,
+      metas,
     );
   }
 
@@ -369,6 +557,7 @@ class SessionLogService implements SessionRecorder {
         loaded.provider,
         loaded.modelId,
         loaded.thinkingLevel,
+        loaded.metas,
       );
     }
     return loaded.snapshot;
@@ -565,6 +754,12 @@ class SessionLogService implements SessionRecorder {
     entry['parentId'] = _lastEntryId;
     entry['timestamp'] = DateTime.now().toUtc().toIso8601String();
     _lastEntryId = id;
+    _entries = List<SessionEntryMeta>.unmodifiable([
+      ..._entries,
+      _entryMetaOf(id, entry),
+    ]);
+    // 新条目成为叶子：同步刷一次叶子指针，避免回溯后新发的消息在下次上下文检查点之前因重启丢失分支位置
+    _persistLeafPointer();
 
     if (pendingAttachments.isEmpty) {
       final line = jsonEncode(entry);
@@ -585,6 +780,22 @@ class SessionLogService implements SessionRecorder {
         onAttachmentsExternalized(externalized);
       }
     });
+  }
+
+  static SessionEntryMeta _entryMetaOf(String id, Map<String, dynamic> entry) {
+    final message = entry['message'];
+    final msgMap = message is Map<String, dynamic> ? message : null;
+    return SessionEntryMeta(
+      id: id,
+      parentId: entry['parentId'] as String?,
+      type: entry['type'] as String? ?? '',
+      role: msgMap?['role'] as String?,
+      preview: msgMap == null
+          ? ''
+          : _SessionLogCodec._previewOf(
+              _SessionLogCodec._joinContentText(msgMap['content']),
+            ),
+    );
   }
 
   File? _latestSessionFile() => _latestSessionInDirectory(_baseDir?.path);

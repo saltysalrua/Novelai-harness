@@ -2263,6 +2263,23 @@
   "chatCopiedTooltip": "Copied",
   "chatEditAndRewindTooltip": "Edit & rewind following messages",
   "chatRewindToHereTooltip": "Rewind to this reply",
+  "vmBranchSwitched": "Switched to this version",
+  "vmSessionForked": "Forked into a new session",
+  "chatBranchVersionLabel": "{index}/{count}",
+  "@chatBranchVersionLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatBranchVersionsTooltip": "Other versions",
+  "chatBranchPrevTooltip": "Previous version",
+  "chatBranchNextTooltip": "Next version",
+  "chatForkSessionTooltip": "Fork into a new session from here",
   "chatScrollToBottomTooltip": "Scroll to bottom",
   "settingsFrameRateLimit": "Frame Rate Limit",
   "frameRateUnlimited": "Uncapped (Display)",

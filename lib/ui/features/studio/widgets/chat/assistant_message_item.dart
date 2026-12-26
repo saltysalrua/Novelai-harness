@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart'
     show AgentMarkdownBody;
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_process_timeline.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/message_branch_switcher.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_call_blocks.dart';
 
 /// 助手回复单元 (Gemini 极简过程时间线 + 直出附图 + 舒展正文 + 底部操作栏)
@@ -26,6 +28,15 @@ class AssistantMessageItem extends StatelessWidget {
   /// 回退到此回复的回调
   final ValueChanged<String>? onRewind;
 
+  /// 同一位置的其他版本（编辑 / 重发产生）；为 null 时该消息只有一个版本
+  final SessionBranchInfo? branch;
+
+  /// 切换到指定兄弟版本（条目 ID）
+  final ValueChanged<String>? onSwitchBranch;
+
+  /// 从此条消息分叉出独立会话
+  final VoidCallback? onFork;
+
   /// 本轮是否处于实时工具执行中
   final bool isActiveTool;
 
@@ -37,6 +48,9 @@ class AssistantMessageItem extends StatelessWidget {
     this.processSteps = const [],
     this.onRewind,
     this.isActiveTool = false,
+    this.branch,
+    this.onSwitchBranch,
+    this.onFork,
   });
 
   List<AgentProcessStep> _resolveEffectiveSteps() {
@@ -120,18 +134,33 @@ class AssistantMessageItem extends StatelessWidget {
               ),
             if (!isProcessOnly && (hasBody || onRewind != null)) ...[
               const SizedBox(height: 6),
-              MessageActionBar(
-                hoveredListenable: hoveredListenable,
-                copyText: hasBody ? content : null,
-                copyKey: ValueKey('assistant_msg_copy_${message.id}'),
-                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
-                rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
-                rewindIcon: Icons.history_rounded,
-                rewindIconSize: 16.5,
-                rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
-                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
-                restAlpha: 0.85,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (branch != null && onSwitchBranch != null)
+                    MessageBranchSwitcher(
+                      branch: branch!,
+                      onSwitchTo: onSwitchBranch!,
+                    ),
+                  MessageActionBar(
+                    hoveredListenable: hoveredListenable,
+                    copyText: hasBody ? content : null,
+                    copyKey: ValueKey('assistant_msg_copy_${message.id}'),
+                    copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                    copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
+                    rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
+                    rewindIcon: Icons.history_rounded,
+                    rewindIconSize: 16.5,
+                    rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
+                    onRewind: onRewind != null
+                        ? () => onRewind!(message.id)
+                        : null,
+                    forkKey: ValueKey('assistant_msg_fork_${message.id}'),
+                    forkTooltip: l10n?.chatForkSessionTooltip,
+                    onFork: onFork,
+                    restAlpha: 0.85,
+                  ),
+                ],
               ),
             ],
           ],

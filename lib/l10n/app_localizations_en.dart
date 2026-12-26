@@ -4062,6 +4062,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatRewindToHereTooltip => 'Rewind to this reply';
 
   @override
+  String get vmBranchSwitched => 'Switched to this version';
+
+  @override
+  String get vmSessionForked => 'Forked into a new session';
+
+  @override
+  String chatBranchVersionLabel(int index, int count) {
+    return '$index/$count';
+  }
+
+  @override
+  String get chatBranchVersionsTooltip => 'Other versions';
+
+  @override
+  String get chatBranchPrevTooltip => 'Previous version';
+
+  @override
+  String get chatBranchNextTooltip => 'Next version';
+
+  @override
+  String get chatForkSessionTooltip => 'Fork into a new session from here';
+
+  @override
   String get chatScrollToBottomTooltip => 'Scroll to bottom';
 
   @override

@@ -52,6 +52,9 @@ abstract class SessionRecorder {
   /// 结束当前会话文件，开启新的空会话 (/clear 时调用)。
   void startNewSession();
 
-  /// 将会话记录回溯截断至指定索引处 (保留前 [keepCount] 条消息)。
+  /// 将会话记录的活跃位置回溯到第 [keepCount] 条消息处 (保留前 [keepCount] 条消息)。
+  ///
+  /// 非破坏性：已落盘的条目不会被删除，之后记录的消息挂到该位置形成兄弟分支，
+  /// 旧版本仍可切换回来 (Pi 会话树的 id/parentId 分支语义)。
   void rewindToMessageCount(int keepCount);
 }

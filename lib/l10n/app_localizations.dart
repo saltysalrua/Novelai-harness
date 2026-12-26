@@ -7028,6 +7028,48 @@ abstract class AppLocalizations {
   /// **'回退到此回复'**
   String get chatRewindToHereTooltip;
 
+  /// No description provided for @vmBranchSwitched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换到该版本'**
+  String get vmBranchSwitched;
+
+  /// No description provided for @vmSessionForked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已分叉为新会话'**
+  String get vmSessionForked;
+
+  /// No description provided for @chatBranchVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{index}/{count}'**
+  String chatBranchVersionLabel(int index, int count);
+
+  /// No description provided for @chatBranchVersionsTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他版本'**
+  String get chatBranchVersionsTooltip;
+
+  /// No description provided for @chatBranchPrevTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一个版本'**
+  String get chatBranchPrevTooltip;
+
+  /// No description provided for @chatBranchNextTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一个版本'**
+  String get chatBranchNextTooltip;
+
+  /// No description provided for @chatForkSessionTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'从此分叉为新会话'**
+  String get chatForkSessionTooltip;
+
   /// No description provided for @chatScrollToBottomTooltip.
   ///
   /// In zh, this message translates to:

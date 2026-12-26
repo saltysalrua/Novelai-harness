@@ -711,6 +711,8 @@ extension _AgentChatCardViews on AgentChatCardState {
         final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
         final mentionIndex = widget.viewModel.library.mentionIndex;
+        final chat = widget.viewModel.chat;
+        final branch = chat.messageBranchAt(index);
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
@@ -718,6 +720,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             cached.thinkingExpanded == thinkingExpanded &&
             cached.isMergedToolResult == isHidden &&
             cached.isActiveTool == isActiveTurn &&
+            identical(cached.branch, branch) &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
                 (identical(cached.libraryEntries, libraryEntries) &&
@@ -738,6 +741,10 @@ extension _AgentChatCardViews on AgentChatCardState {
           libraryEntries: libraryEntries,
           mentionIndex: mentionIndex,
           onRewind: _handleRewindMessage,
+          branch: chat.messageBranchAt(index),
+          onSwitchBranch: (entryId) =>
+              unawaited(chat.switchMessageBranch(index, entryId)),
+          onFork: () => unawaited(chat.forkSessionFromMessage(message.id)),
         );
         if (_messageWidgetCache.length >= _maxCachedMessages &&
             !_messageWidgetCache.containsKey(message.id)) {

@@ -41,7 +41,8 @@ class ChatSessionController extends ChangeNotifier
         _ChatSessionCore,
         _ChatSessionStreamingMixin,
         _ChatSessionPromptsMixin,
-        _ChatSessionHistoryMixin {
+        _ChatSessionHistoryMixin,
+        _ChatSessionBranchMixin {
   ChatSessionController({
     required ChatSessionHost host,
     required AgentHarness harness,

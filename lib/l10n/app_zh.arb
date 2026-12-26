@@ -2263,6 +2263,23 @@
   "chatCopiedTooltip": "已复制",
   "chatEditAndRewindTooltip": "编辑并撤回后续对话",
   "chatRewindToHereTooltip": "回退到此回复",
+  "vmBranchSwitched": "已切换到该版本",
+  "vmSessionForked": "已分叉为新会话",
+  "chatBranchVersionLabel": "{index}/{count}",
+  "chatBranchVersionsTooltip": "其他版本",
+  "chatBranchPrevTooltip": "上一个版本",
+  "chatBranchNextTooltip": "下一个版本",
+  "chatForkSessionTooltip": "从此分叉为新会话",
+  "@chatBranchVersionLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatScrollToBottomTooltip": "回到底部",
   "settingsFrameRateLimit": "帧率上限",
   "frameRateUnlimited": "不限制（随显示器）",

@@ -190,3 +190,53 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     unawaited(_configService.saveChatDraft(text));
   }
 }
+
+mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
+  /// 活跃路径上第 [messageIndex] 条消息（与 [messages] 下标对齐）的版本分支信息；
+  /// 该位置只有一个版本或下标越界时返回 null。
+  SessionBranchInfo? messageBranchAt(int messageIndex) {
+    final branch = _sessionLog.branchInfoForMessage(messageIndex);
+    return branch != null && branch.hasSiblings ? branch : null;
+  }
+
+  /// 把第 [messageIndex] 条消息切换到兄弟版本 [siblingEntryId]，其后续记录一并切换到该版本所在的路径。
+  Future<void> switchMessageBranch(
+    int messageIndex,
+    String siblingEntryId,
+  ) async {
+    if (_isChatStreaming) await abortChat();
+    final sessionId = currentSessionId;
+    if (_sessionLog.switchLeafToEntry(siblingEntryId) == null ||
+        sessionId == null) {
+      return;
+    }
+    final epoch = ++_sessionNavigationEpoch;
+    final snapshot = await _sessionLog.loadSessionAsync(sessionId);
+    if (epoch != _sessionNavigationEpoch || snapshot == null) return;
+    _harness.setMessages(snapshot.messages);
+    _harness.restoreContextState(_sessionLog.loadContextState());
+    _sessionModelUsage = {
+      for (final e in snapshot.sessionUsage.entries)
+        _host.displayNameForModelKey(e.key): e.value,
+    };
+    _paramJournal.reset(_host.params);
+    _composerRestore = null;
+    _lastModelError = null;
+    _host.setStatusMessage(_host.l10n.vmBranchSwitched);
+    _broadcastLocal();
+  }
+
+  /// 以 [messageId] 为终点分叉出一个独立新会话并切换过去（原会话保持不变）。
+  Future<void> forkSessionFromMessage(String messageId) async {
+    if (_isChatStreaming) await abortChat();
+    final index = _harness.messages.indexWhere((m) => m.id == messageId);
+    if (index < 0) return;
+    _harness.memoryChanged();
+    await _sessionLog.flushWrites();
+    final forkedId = await _sessionLog.forkSessionFromMessage(index);
+    if (forkedId == null) return;
+    await switchSession(forkedId);
+    _host.setStatusMessage(_host.l10n.vmSessionForked);
+    _broadcastLocal();
+  }
+}

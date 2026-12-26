@@ -90,3 +90,53 @@ class SessionSnapshot {
     this.lastEntryId,
   });
 }
+
+/// 会话 JSONL 中单条条目的树形元信息（仅 id / parentId / 类型与正文摘要，不含完整消息）。
+///
+/// Pi 会话格式的条目通过 `id` / `parentId` 构成一棵树，当前叶子到根的路径即活跃对话；
+/// 同一父节点下的多条消息条目互为可切换的版本分支。
+class SessionEntryMeta {
+  final String id;
+  final String? parentId;
+  final String type;
+  final String? role;
+  final int seq;
+
+  /// 消息正文摘要（最多 60 个字符），供分支切换提示展示其他版本内容
+  final String preview;
+
+  const SessionEntryMeta({
+    required this.id,
+    required this.parentId,
+    required this.type,
+    this.seq = 0,
+    this.role,
+    this.preview = '',
+  });
+
+  bool get isMessage => type == 'message';
+}
+
+/// 活跃路径上某条消息的分支信息（同父兄弟版本列表，含自身）。
+class SessionBranchInfo {
+  final String entryId;
+
+  /// 同一父节点下全部消息条目 ID（按文件顺序），第一个元素对应当前活跃版本所在的位置由 [index] 给出
+  final List<String> siblingEntryIds;
+  final List<String> siblingPreviews;
+  final int index;
+
+  const SessionBranchInfo({
+    required this.entryId,
+    required this.siblingEntryIds,
+    required this.siblingPreviews,
+    required this.index,
+  });
+
+  int get count => siblingEntryIds.length;
+  bool get hasSiblings => count > 1;
+}
+
+/// `.context.json` 中保留的叶子指针键：记录当前活跃分支的末端条目 ID，
+/// 使分支切换在重启后仍然生效（由 `SessionLogService` 独占维护，不暴露给 Harness）。
+const String kSessionLeafEntryIdKey = r'harness$leafEntryId';

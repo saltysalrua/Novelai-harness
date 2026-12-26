@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';
@@ -213,6 +214,28 @@ abstract final class SessionLogStore {
     } catch (_) {
       return const {};
     }
+  }
+
+  /// 去掉 Harness 不可见的叶子指针键，只返回上下文状态本体
+  static Map<String, Object?> stripLeafEntryId(Map<String, Object?> state) {
+    if (!state.containsKey(kSessionLeafEntryIdKey)) return state;
+    return Map<String, Object?>.from(state)..remove(kSessionLeafEntryIdKey);
+  }
+
+  /// 把叶子指针合并进上下文检查点并原子写回（保留 Harness 已写入的其他状态）
+  static void writeContextStateWithLeaf(
+    File sessionFile,
+    Map<String, Object?> state,
+    String? leafEntryId,
+  ) {
+    final merged = Map<String, Object?>.from(stripLeafEntryId(state));
+    if (leafEntryId != null) {
+      merged[kSessionLeafEntryIdKey] = leafEntryId;
+    }
+    AtomicFileWriter.writeStringSync(
+      File('${sessionFile.path}.context.json'),
+      jsonEncode(merged),
+    );
   }
 
   static ({File file, String headerJson}) prepareNewSessionHeader({

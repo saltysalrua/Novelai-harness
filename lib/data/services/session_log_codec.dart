@@ -46,6 +46,8 @@ abstract final class _SessionLogCodec {
         if (trimmed.isEmpty) continue;
         try {
           final entry = jsonDecode(trimmed) as Map<String, dynamic>;
+          // 首行 session 头不是树节点，其 id 不得被当作叶子，否则下一条追加的条目会挂到头 id 下
+          if (entry['type'] == 'session') continue;
           lastEntryId ??= entry['id'] as String?;
           final type = entry['type'] as String?;
           if (type == 'model_change' && provider == null && modelId == null) {
@@ -79,75 +81,280 @@ abstract final class _SessionLogCodec {
     );
   }
 
-  static SessionSnapshot? _loadSnapshotFromFile(File file) {
+  /// 解析整个会话文件：按 Pi 树形语义从当前叶子回溯到根得到活跃路径，
+  /// 同时返回全部条目的轻量元信息（供分支切换 / 分叉 / 列表统计复用）。
+  ///
+  /// [hasExplicitLeaf] 为 true 时 [leafEntryId] 来自检查点中的显式指针（null 表示「根之前」），
+  /// 调用方不得再用文件末尾条目兜底。
+  static ({
+    SessionSnapshot? snapshot,
+    List<SessionEntryMeta> metas,
+    String? leafEntryId,
+    bool hasExplicitLeaf,
+  })
+  _loadSessionFile(File file, {String? preferredLeafEntryId}) {
+    final parsed = _parseSessionLines(file);
+    if (parsed == null) {
+      return (
+        snapshot: null,
+        metas: const [],
+        leafEntryId: null,
+        hasExplicitLeaf: false,
+      );
+    }
+    final metas = parsed.metas;
+    final byId = <String, _ParsedSessionEntry>{
+      for (final e in parsed.entries)
+        if (e.meta.id.isNotEmpty) e.meta.id: e,
+    };
+
+    // 叶子优先级：显式指定（空串表示「根之前」的显式空路径）> 文件最后一条带 id 的条目
+    var leafId = preferredLeafEntryId;
+    if (leafId != null && leafId.isEmpty) {
+      final title = _resolveSessionTitle(parsed);
+      return (
+        leafEntryId: null,
+        hasExplicitLeaf: true,
+        snapshot: title == null
+            ? null
+            : SessionSnapshot(
+                sessionId: parsed.sessionId ?? _extractSessionIdFromFile(file),
+                sessionTitle: title,
+                messages: const [],
+                lastEntryId: null,
+              ),
+        metas: metas,
+      );
+    }
+    if (leafId == null || !byId.containsKey(leafId)) {
+      leafId = null;
+      for (final meta in metas.reversed) {
+        if (meta.id.isNotEmpty) {
+          leafId = meta.id;
+          break;
+        }
+      }
+    }
+    final path = _activePathEntries(byId, leafId, parsed.entries);
+
     final messages = <AgentMessage>[];
     final sessionUsage = <String, TokenUsage>{};
-    String? sessionId = _extractSessionIdFromFile(file);
-    String? sessionTitle;
+    final sessionId = parsed.sessionId ?? _extractSessionIdFromFile(file);
+    final sessionTitle = _resolveSessionTitle(parsed);
     String? provider;
     String? modelId;
     String? thinkingLevel;
-    String? lastEntryId;
 
+    for (final e in path) {
+      switch (e.meta.type) {
+        case 'message':
+          final msg = _parseMessageEntry(e.json, baseDirPath: file.parent.path);
+          if (msg == null) continue;
+          messages.add(msg);
+          if (msg.role == AgentRole.assistant &&
+              msg.providerModelKey != null &&
+              (msg.usage?.total ?? 0) > 0) {
+            final key = msg.providerModelKey!;
+            sessionUsage[key] = (sessionUsage[key] ?? const TokenUsage()).add(
+              msg.usage!,
+            );
+          }
+        case 'model_change':
+          provider = e.json['provider'] as String?;
+          modelId = e.json['modelId'] as String?;
+        case 'thinking_level_change':
+          thinkingLevel = e.json['thinkingLevel'] as String?;
+      }
+    }
+
+    if (messages.isEmpty && sessionTitle == null) {
+      return (
+        snapshot: null,
+        metas: metas,
+        leafEntryId: leafId,
+        hasExplicitLeaf: preferredLeafEntryId != null,
+      );
+    }
+    return (
+      leafEntryId: leafId,
+      hasExplicitLeaf: preferredLeafEntryId != null,
+      snapshot: SessionSnapshot(
+        sessionId: sessionId,
+        sessionTitle: sessionTitle,
+        messages: messages,
+        provider: provider,
+        modelId: modelId,
+        thinkingLevel: thinkingLevel,
+        sessionUsage: sessionUsage,
+        lastEntryId: leafId,
+      ),
+      metas: metas,
+    );
+  }
+
+  /// 从叶子沿 parentId 回溯到根，得到活跃路径（按对话顺序）。
+  ///
+  /// 旧版线性文件或被外部工具改写导致父链断裂时，退化为「文件顺序到叶子为止」的线性前缀，
+  /// 保证历史会话永远可读。
+  static List<_ParsedSessionEntry> _activePathEntries(
+    Map<String, _ParsedSessionEntry> byId,
+    String? leafId,
+    List<_ParsedSessionEntry> entries,
+  ) {
+    if (leafId == null) return const [];
+    final reversed = <_ParsedSessionEntry>[];
+    final seen = <String>{};
+    String? cursor = leafId;
+    var broken = false;
+    final firstEntry = entries.firstWhere(
+      (e) => e.meta.id.isNotEmpty,
+      orElse: () => entries.first,
+    );
+    while (cursor != null && seen.add(cursor)) {
+      final entry = byId[cursor];
+      if (entry == null) {
+        // 旧版文件把首条目挂在 session 头 id 下（头不是树节点），视为根而非断链
+        final isRoot =
+            reversed.isNotEmpty &&
+            identical(reversed.last, firstEntry) &&
+            reversed.last.meta.parentId == cursor;
+        if (!isRoot) broken = true;
+        break;
+      }
+      reversed.add(entry);
+      cursor = entry.meta.parentId;
+    }
+    if (!broken) {
+      return reversed.reversed.toList(growable: false);
+    }
+
+    // 父链断裂：退化为线性前缀（从文件开头到叶子所在位置）
+    final leafSeq = byId[leafId]?.meta.seq;
+    if (leafSeq == null) return reversed.reversed.toList(growable: false);
+    return entries.where((e) => e.meta.seq <= leafSeq).toList(growable: false);
+  }
+
+  static _SessionLines? _parseSessionLines(File file) {
     List<String> lines;
     try {
       lines = file.readAsLinesSync();
     } catch (_) {
       return null;
     }
-
+    final entries = <_ParsedSessionEntry>[];
+    final metas = <SessionEntryMeta>[];
+    String? sessionId;
+    String? sessionTitle;
     for (var i = 0; i < lines.length; i++) {
       final trimmed = lines[i].trim();
       if (trimmed.isEmpty) continue;
-      Map<String, dynamic> entry;
+      Map<String, dynamic> json;
       try {
-        entry = jsonDecode(trimmed) as Map<String, dynamic>;
+        json = jsonDecode(trimmed) as Map<String, dynamic>;
       } catch (_) {
         continue;
       }
-
-      final type = entry['type'] as String?;
+      final type = json['type'] as String? ?? '';
       if (i == 0 && type == 'session') {
-        sessionId = entry['id'] as String? ?? sessionId;
-        sessionTitle = entry['title'] as String?;
+        sessionId = json['id'] as String?;
+        sessionTitle = json['title'] as String?;
         continue;
       }
-
-      lastEntryId = entry['id'] as String? ?? lastEntryId;
-      switch (type) {
-        case 'message':
-          final msg = _parseMessageEntry(entry, baseDirPath: file.parent.path);
-          if (msg != null) {
-            messages.add(msg);
-            if (msg.role == AgentRole.assistant &&
-                msg.providerModelKey != null &&
-                (msg.usage?.total ?? 0) > 0) {
-              final key = msg.providerModelKey!;
-              sessionUsage[key] = (sessionUsage[key] ?? const TokenUsage()).add(
-                msg.usage!,
-              );
-            }
-          }
-        case 'model_change':
-          provider = entry['provider'] as String?;
-          modelId = entry['modelId'] as String?;
-        case 'thinking_level_change':
-          thinkingLevel = entry['thinkingLevel'] as String?;
-        case 'session_info':
-          sessionTitle = entry['title'] as String? ?? sessionTitle;
-      }
+      final meta = _entryMetaOf(json, type, seq: entries.length);
+      entries.add(_ParsedSessionEntry(json: json, meta: meta));
+      metas.add(meta);
     }
-
-    if (messages.isEmpty && sessionTitle == null) return null;
-    return SessionSnapshot(
+    return (
+      entries: entries,
+      metas: metas,
       sessionId: sessionId,
       sessionTitle: sessionTitle,
-      messages: messages,
-      provider: provider,
-      modelId: modelId,
-      thinkingLevel: thinkingLevel,
-      sessionUsage: sessionUsage,
-      lastEntryId: lastEntryId,
+    );
+  }
+
+  /// 会话标题是文件级元数据而非分支状态：无论落在哪条分支 (含旧版无 id 的 session_info)
+  /// 均按文件顺序取最后一次改名
+  static String? _resolveSessionTitle(_SessionLines parsed) {
+    var title = parsed.sessionTitle;
+    for (final e in parsed.entries) {
+      if (e.meta.type == 'session_info') {
+        title = e.json['title'] as String? ?? title;
+      }
+    }
+    return title;
+  }
+
+  /// 从一条 JSONL 条目提取树形元信息（无 id 的旧条目如早期 session_info 以空 id 标记，不参与树链）
+  static SessionEntryMeta _entryMetaOf(
+    Map<String, dynamic> json,
+    String type, {
+    required int seq,
+  }) {
+    final msg = json['message'];
+    final msgMap = msg is Map<String, dynamic> ? msg : null;
+    return SessionEntryMeta(
+      id: json['id'] as String? ?? '',
+      parentId: json['parentId'] as String?,
+      type: type,
+      role: msgMap?['role'] as String?,
+      preview: msgMap == null
+          ? ''
+          : _previewOf(_joinContentText(msgMap['content'])),
+      seq: seq,
+    );
+  }
+
+  static String _previewOf(String text) {
+    final clean = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    const max = 60;
+    return clean.length > max ? '${clean.substring(0, max)}…' : clean;
+  }
+
+  /// 从 [sourcePath] 会话中复制根到 [leafEntryId] 的活跃路径条目，写入一个全新的会话文件
+  /// （Pi `/fork` 语义：新文件头携带 `parentSession` 指向来源会话）。
+  static ({String path, String sessionId, List<SessionEntryMeta> metas})?
+  _forkSessionTask(
+    ({String directory, String sourcePath, String leafEntryId, String? title})
+    task,
+  ) {
+    final source = File(task.sourcePath);
+    final parsed = _parseSessionLines(source);
+    if (parsed == null) return null;
+    final byId = <String, _ParsedSessionEntry>{
+      for (final e in parsed.entries)
+        if (e.meta.id.isNotEmpty) e.meta.id: e,
+    };
+    final leafEntryId = task.leafEntryId;
+    if (!byId.containsKey(leafEntryId)) return null;
+    final path = _activePathEntries(byId, leafEntryId, parsed.entries);
+
+    final baseDir = Directory(task.directory);
+    final now = DateTime.now().toUtc();
+    final sessionId = SessionLogStore.uuidV4();
+    final fileName =
+        '${SessionTransferHelper.formatFileTimestamp(now)}_$sessionId.jsonl';
+    final target = File(p.join(baseDir.path, fileName));
+    final trimmedTitle = task.title?.trim();
+    final header = <String, dynamic>{
+      'type': 'session',
+      'version': SessionLogService._sessionVersion,
+      'id': sessionId,
+      'timestamp': now.toIso8601String(),
+      'cwd': Directory.current.path,
+      'parentSession': source.path,
+      if (trimmedTitle != null && trimmedTitle.isNotEmpty)
+        'title': trimmedTitle,
+    };
+
+    final buffer = StringBuffer()..writeln(jsonEncode(header));
+    for (final e in path) {
+      buffer.writeln(jsonEncode(e.json));
+    }
+    AtomicFileWriter.writeStringSync(target, buffer.toString());
+    return (
+      path: target.path,
+      sessionId: sessionId,
+      metas: List<SessionEntryMeta>.unmodifiable(path.map((e) => e.meta)),
     );
   }
 
@@ -379,6 +586,7 @@ abstract final class _SessionLogCodec {
     String? modelId,
     String? thinkingLevel,
     SessionSnapshot? snapshot,
+    List<SessionEntryMeta> metas,
     Map<String, Object?> contextState,
   })?
   _initAndLoadLatestTask(
@@ -393,19 +601,6 @@ abstract final class _SessionLogCodec {
               SessionLogService._latestSessionInDirectory(task.directory))
         : SessionLogService._latestSessionInDirectory(task.directory);
     if (file == null) return null;
-
-    final snapshot = _loadSnapshotFromFile(file);
-    String? lastEntryId = snapshot?.lastEntryId;
-    String? provider = snapshot?.provider;
-    String? modelId = snapshot?.modelId;
-    String? thinkingLevel = snapshot?.thinkingLevel;
-    if (snapshot == null) {
-      final tail = _tailMetaOfFile(file);
-      lastEntryId = tail.lastEntryId;
-      provider = tail.provider;
-      modelId = tail.modelId;
-      thinkingLevel = tail.thinkingLevel;
-    }
 
     var contextState = const <String, Object?>{};
     try {
@@ -425,20 +620,38 @@ abstract final class _SessionLogCodec {
       );
     }
 
+    final loaded = _loadSessionFile(
+      file,
+      preferredLeafEntryId: contextState[kSessionLeafEntryIdKey] as String?,
+    );
+    var lastEntryId = loaded.leafEntryId;
+    String? provider = loaded.snapshot?.provider;
+    String? modelId = loaded.snapshot?.modelId;
+    String? thinkingLevel = loaded.snapshot?.thinkingLevel;
+    if (loaded.snapshot == null && !loaded.hasExplicitLeaf) {
+      final tail = _tailMetaOfFile(file);
+      lastEntryId ??= tail.lastEntryId;
+      provider = tail.provider;
+      modelId = tail.modelId;
+      thinkingLevel = tail.thinkingLevel;
+    }
+
     return (
       path: file.path,
       lastEntryId: lastEntryId,
       provider: provider,
       modelId: modelId,
       thinkingLevel: thinkingLevel,
-      snapshot: snapshot,
-      contextState: contextState,
+      snapshot: loaded.snapshot,
+      metas: loaded.metas,
+      contextState: SessionLogStore.stripLeafEntryId(contextState),
     );
   }
 
   static ({
     String? path,
     SessionSnapshot? snapshot,
+    List<SessionEntryMeta> metas,
     String? lastEntryId,
     String? provider,
     String? modelId,
@@ -453,17 +666,25 @@ abstract final class _SessionLogCodec {
       return (
         path: null,
         snapshot: null,
+        metas: const [],
         lastEntryId: null,
         provider: null,
         modelId: null,
         thinkingLevel: null,
       );
     }
-    final snapshot = _loadSnapshotFromFile(file);
+    final loaded = _loadSessionFile(
+      file,
+      preferredLeafEntryId:
+          SessionLogStore.readContextStateSync(file)[kSessionLeafEntryIdKey]
+              as String?,
+    );
+    final snapshot = loaded.snapshot;
     if (snapshot != null) {
       return (
         path: file.path,
         snapshot: snapshot,
+        metas: loaded.metas,
         lastEntryId: snapshot.lastEntryId,
         provider: snapshot.provider,
         modelId: snapshot.modelId,
@@ -474,48 +695,14 @@ abstract final class _SessionLogCodec {
     return (
       path: file.path,
       snapshot: null,
-      lastEntryId: tail.lastEntryId,
+      metas: loaded.metas,
+      lastEntryId: loaded.hasExplicitLeaf
+          ? loaded.leafEntryId
+          : (loaded.leafEntryId ?? tail.lastEntryId),
       provider: tail.provider,
       modelId: tail.modelId,
       thinkingLevel: tail.thinkingLevel,
     );
-  }
-
-  static String? _truncateSessionFile(({String path, int keepCount}) task) {
-    final file = File(task.path);
-    final keepCount = task.keepCount;
-    List<String> lines;
-    try {
-      lines = file.readAsLinesSync();
-    } catch (_) {
-      return null;
-    }
-    if (lines.isEmpty) return null;
-
-    final keptLines = <String>[lines.first];
-    int msgCount = 0;
-    String? lastKeptId;
-
-    for (var i = 1; i < lines.length; i++) {
-      final line = lines[i].trim();
-      if (line.isEmpty) continue;
-      Map<String, dynamic> entry;
-      try {
-        entry = jsonDecode(line) as Map<String, dynamic>;
-      } catch (_) {
-        continue;
-      }
-
-      if (entry['type'] == 'message') {
-        if (msgCount >= keepCount) break;
-        msgCount++;
-      }
-      keptLines.add(line);
-      lastKeptId = entry['id'] as String? ?? lastKeptId;
-    }
-
-    AtomicFileWriter.writeStringSync(file, '${keptLines.join('\n')}\n');
-    return lastKeptId;
   }
 
   static void _renameSessionFile(({String path, String title}) task) {
@@ -739,3 +926,19 @@ abstract final class _SessionLogCodec {
     return '';
   }
 }
+
+/// 解析期临时持有的会话条目：原始 JSON + 树形元信息
+class _ParsedSessionEntry {
+  final Map<String, dynamic> json;
+  final SessionEntryMeta meta;
+
+  const _ParsedSessionEntry({required this.json, required this.meta});
+}
+
+/// `_parseSessionLines` 的解析结果
+typedef _SessionLines = ({
+  List<_ParsedSessionEntry> entries,
+  List<SessionEntryMeta> metas,
+  String? sessionId,
+  String? sessionTitle,
+});
