@@ -349,11 +349,11 @@ class _DiffItemCard extends StatelessWidget {
     final isLocalDestructive =
         isLocalWinning &&
         (item.action == CloudSyncDiffAction.deleteRemote ||
-            item.localSummary == '本地已删除');
+            item.isLocalDeleted);
     final isRemoteDestructive =
         isRemoteWinning &&
         (item.action == CloudSyncDiffAction.deleteLocal ||
-            item.remoteSummary == '云端已删除');
+            item.isRemoteDeleted);
 
     final canQuickPickConflict = interactive && item.isConflict;
 

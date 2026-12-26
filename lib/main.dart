@@ -39,6 +39,14 @@ Future<void> main() async {
       debugPrint(message);
     }
   });
+  DiagnosticLogger.setInfoSink((
+    message, {
+    required scope,
+    required operation,
+    required sanitizedMessage,
+  }) {
+    debugPrint(message);
+  });
 
   final isDesktop =
       !kIsWeb &&
@@ -138,7 +146,12 @@ Future<({AppConfig? config, Object? error})> _loadAndSyncBootConfig({
     AppFrameRateController.instance.syncFromConfig(bootConfig);
     return (config: bootConfig, error: null);
   } catch (error, stackTrace) {
-    debugPrint('Boot config load failed: $error\n$stackTrace');
+    DiagnosticLogger.logError(
+      scope: 'Boot',
+      operation: 'loadAndSyncBootConfig',
+      error: error,
+      stackTrace: stackTrace,
+    );
     return (config: null, error: error);
   }
 }
@@ -222,7 +235,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
         builder: (context) {
           final l10n = context.l10n;
           return Scaffold(
-            backgroundColor: const Color(0xFF191919),
+            backgroundColor: AppChromeColors.bootFailureBackground,
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -234,7 +247,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                       const Icon(
                         Icons.error_outline_rounded,
                         size: 44,
-                        color: Color(0xFFE2B714),
+                        color: AppChromeColors.bootFailureWarningIcon,
                       ),
                       const SizedBox(height: 20),
                       Text(
@@ -243,7 +256,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFFE9E9E7),
+                          color: AppChromeColors.bootFailureTitleText,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -252,7 +265,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 13,
-                          color: Color(0xFF9B9B97),
+                          color: AppChromeColors.bootFailureHintText,
                         ),
                       ),
                       if (_error != null) ...[
@@ -261,16 +274,18 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF232323),
+                            color: AppChromeColors.bootFailureCardBackground,
                             borderRadius: BorderRadius.circular(AppRadius.md),
-                            border: Border.all(color: const Color(0xFF333333)),
+                            border: Border.all(
+                              color: AppChromeColors.bootFailureCardBorder,
+                            ),
                           ),
                           child: SelectableText(
                             _error.toString(),
                             maxLines: 4,
                             style: const TextStyle(
                               fontSize: 11,
-                              color: Color(0xFFB5B5B0),
+                              color: AppChromeColors.bootFailureErrorText,
                             ),
                           ),
                         ),

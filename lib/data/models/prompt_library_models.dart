@@ -6,6 +6,9 @@ import 'package:novelai_harness/data/models/prompt_library_codec_helpers.dart';
 
 /// 词组合预设分类常量
 class PromptComboCategories {
+  static const String allSentinel = '__all__';
+  static const String inboxSentinel = '__inbox__';
+
   static const String character = '角色';
   static const String style = '风格';
   static const String attire = '服装';

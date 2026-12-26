@@ -15,7 +15,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 浅色模式下参考图顶栏与缩放手柄的深炭色标识铬
-const Color _lightReferenceChromeColor = Color(0xFF37352F);
+const Color _lightReferenceChromeColor =
+    AppChromeColors.boardLightReferenceChrome;
 
 /// 自由大画布上的图片节点卡片：
 /// 顶栏拖拽移动 + 连线端口 + 图片主体圈选批注 + 选区/图钉本地拖拽

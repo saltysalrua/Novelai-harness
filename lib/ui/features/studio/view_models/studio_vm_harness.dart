@@ -287,9 +287,14 @@ mixin _StudioHarnessMixin on _StudioCore {
   Future<void> _discardSkillPackage(Skill skill) async {
     try {
       await _skillPackageService.deletePackage(skill);
-    } catch (error) {
+    } catch (error, stackTrace) {
       // 已提交的配置不回滚；清理失败最多遗留不可寻址的托管资源。
-      debugPrint('Skill package cleanup failed: $error');
+      DiagnosticLogger.logError(
+        scope: 'StudioViewModel',
+        operation: 'cleanupSkillPackage',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 

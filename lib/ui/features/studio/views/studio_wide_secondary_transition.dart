@@ -81,49 +81,51 @@ class StudioWideLayout extends StatelessWidget {
                 ),
               ),
             ),
-            workspace: AppPageStack(
-              index: isLibraryTab ? 1 : 0,
-              itemCount: 2,
-              itemBuilder: (context, index) => index == 1
-                  ? PromptLibraryView(
-                      viewModel: viewModel,
-                      onExpandSidebar: isLeftCollapsed
-                          ? viewModel.layout.toggleLeftSidebarCollapsed
-                          : null,
-                      onSentToChat: onExitLibrary,
-                      onClose: onExitLibrary,
-                    )
-                  : ResizableThreeSplitView(
-                      initialLeftWidth: viewModel.layout.splitLeftWidth,
-                      initialRightWidth: viewModel.board.isAnnotatingImage
-                          ? 110.0
-                          : viewModel.layout.splitRightWidth,
-                      minRightWidth: viewModel.board.isAnnotatingImage
-                          ? 90.0
-                          : 280.0,
-                      maxRightWidth: viewModel.board.isAnnotatingImage
-                          ? 160.0
-                          : 560.0,
-                      leftCollapsed: isLeftCollapsed,
-                      onWidthsChanged: (left, right) {
-                        if (!viewModel.board.isAnnotatingImage) {
-                          viewModel.layout.updateSplitWidths(left, right);
-                        }
-                      },
-                      leftChild: ParameterCard(
+            workspace: RepaintBoundary(
+              child: AppPageStack(
+                index: isLibraryTab ? 1 : 0,
+                itemCount: 2,
+                itemBuilder: (context, index) => index == 1
+                    ? PromptLibraryView(
                         viewModel: viewModel,
-                        activeTab: viewModel.layout.activeSidebarTab,
+                        onExpandSidebar: isLeftCollapsed
+                            ? viewModel.layout.toggleLeftSidebarCollapsed
+                            : null,
+                        onSentToChat: onExitLibrary,
+                        onClose: onExitLibrary,
+                      )
+                    : ResizableThreeSplitView(
+                        initialLeftWidth: viewModel.layout.splitLeftWidth,
+                        initialRightWidth: viewModel.board.isAnnotatingImage
+                            ? 110.0
+                            : viewModel.layout.splitRightWidth,
+                        minRightWidth: viewModel.board.isAnnotatingImage
+                            ? 90.0
+                            : 280.0,
+                        maxRightWidth: viewModel.board.isAnnotatingImage
+                            ? 160.0
+                            : 560.0,
+                        leftCollapsed: isLeftCollapsed,
+                        onWidthsChanged: (left, right) {
+                          if (!viewModel.board.isAnnotatingImage) {
+                            viewModel.layout.updateSplitWidths(left, right);
+                          }
+                        },
+                        leftChild: ParameterCard(
+                          viewModel: viewModel,
+                          activeTab: viewModel.layout.activeSidebarTab,
+                        ),
+                        centerChild: ImageCanvasCard(viewModel: viewModel),
+                        rightChild: viewModel.board.isAnnotatingImage
+                            ? AnnotationHistoryStrip(viewModel: viewModel)
+                            : AgentChatCard(
+                                key: chatCardKey,
+                                viewModel: viewModel,
+                                onEscape: onEscape,
+                                onOverlayViewChanged: onChatOverlayViewChanged,
+                              ),
                       ),
-                      centerChild: ImageCanvasCard(viewModel: viewModel),
-                      rightChild: viewModel.board.isAnnotatingImage
-                          ? AnnotationHistoryStrip(viewModel: viewModel)
-                          : AgentChatCard(
-                              key: chatCardKey,
-                              viewModel: viewModel,
-                              onEscape: onEscape,
-                              onOverlayViewChanged: onChatOverlayViewChanged,
-                            ),
-                    ),
+              ),
             ),
           ),
         ),
@@ -152,7 +154,6 @@ class StudioWideSecondaryTransition extends StatefulWidget {
 
 class _StudioWideSecondaryTransitionState
     extends State<StudioWideSecondaryTransition> {
-  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
   static const Interval _sidebarOpacityInterval = Interval(
     0.0,
     0.36,
@@ -173,7 +174,6 @@ class _StudioWideSecondaryTransitionState
     0.50,
     curve: AppMotionCurves.out,
   );
-
   Animation<double>? _sourceAnimation;
   CurvedAnimation? _curvedAnimation;
   Animation<double> _sidebarOpacityAnimation = kAlwaysCompleteAnimation;
@@ -207,8 +207,8 @@ class _StudioWideSecondaryTransitionState
           ? null
           : CurvedAnimation(
               parent: next,
-              curve: _morphCurve,
-              reverseCurve: _morphCurve.flipped,
+              curve: AppMotionCurves.routeMorph,
+              reverseCurve: AppMotionCurves.routeMorphReverse,
             );
       _rebuildDerivedAnimations();
     }
@@ -222,44 +222,51 @@ class _StudioWideSecondaryTransitionState
 
   @override
   Widget build(BuildContext context) {
-    final animation = _curvedAnimation ?? kAlwaysDismissedAnimation;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final animation = _curvedAnimation;
+    final useStatic =
+        AppMotion.shouldReduceMotion(context) || animation == null;
+    final effectiveAnimation = useStatic
+        ? kAlwaysDismissedAnimation
+        : animation;
+    final sidebarOpacity = useStatic
+        ? kAlwaysCompleteAnimation
+        : _sidebarOpacityAnimation;
+    final workspaceOpacity = useStatic
+        ? kAlwaysCompleteAnimation
+        : _workspaceOpacityAnimation;
 
     return Row(
       children: [
         AnimatedBuilder(
-          animation: animation,
+          animation: effectiveAnimation,
           builder: (context, child) {
-            final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
-            final sidebarDx = -14.0 * _sidebarDxInterval.transform(s);
+            final s = effectiveAnimation.value.clamp(0.0, 1.0);
+            final sidebarDx = s == 0.0
+                ? 0.0
+                : -14.0 * _sidebarDxInterval.transform(s);
             return Transform.translate(
               offset: Offset(sidebarDx, 0),
               child: child,
             );
           },
-          child: FadeTransition(
-            opacity: reduceMotion
-                ? kAlwaysCompleteAnimation
-                : _sidebarOpacityAnimation,
-            child: widget.sidebar,
-          ),
+          child: FadeTransition(opacity: sidebarOpacity, child: widget.sidebar),
         ),
         Expanded(
           child: AnimatedBuilder(
-            animation: animation,
+            animation: effectiveAnimation,
             builder: (context, child) {
-              final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
-              final workspaceDx = 24.0 * _workspaceDxInterval.transform(s);
+              final s = effectiveAnimation.value.clamp(0.0, 1.0);
+              final workspaceDx = s == 0.0
+                  ? 0.0
+                  : 24.0 * _workspaceDxInterval.transform(s);
               return Transform.translate(
                 offset: Offset(workspaceDx, 0),
                 child: child,
               );
             },
             child: FadeTransition(
-              opacity: reduceMotion
-                  ? kAlwaysCompleteAnimation
-                  : _workspaceOpacityAnimation,
-              child: RepaintBoundary(child: widget.workspace),
+              opacity: workspaceOpacity,
+              child: widget.workspace,
             ),
           ),
         ),

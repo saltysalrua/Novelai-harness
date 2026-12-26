@@ -5675,4 +5675,341 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get assistantSegmentRuntime => '运行与上下文';
+
+  @override
+  String get chatToolNameGenerate => '生成图片';
+
+  @override
+  String get chatToolNameUpscale => '放大图片';
+
+  @override
+  String get chatToolNameInpaint => '局部修复';
+
+  @override
+  String get chatToolNameGetInpaintGeometry => '读取修复区域';
+
+  @override
+  String get chatToolNameAiEditImage => 'AI 编辑图片';
+
+  @override
+  String get chatToolNameSuggestTags => '联想标签';
+
+  @override
+  String get chatToolNameAccountInfo => '查询账号额度';
+
+  @override
+  String get chatToolNameGetStudioParameters => '读取工作台参数';
+
+  @override
+  String get chatToolNameUpdateStudioParameters => '修改工作台参数';
+
+  @override
+  String get chatToolNameRunPipeline => '执行批处理流水线';
+
+  @override
+  String get chatToolNameViewCanvasImage => '查看画布图片';
+
+  @override
+  String get chatToolNameViewAnnotations => '查看画布批注';
+
+  @override
+  String get chatToolNameAddAnnotation => '添加画布批注';
+
+  @override
+  String get chatToolNameUpdateAnnotation => '更新画布批注';
+
+  @override
+  String get chatToolNameRemoveAnnotation => '删除画布批注';
+
+  @override
+  String get chatToolNameClearAnnotations => '清空画布批注';
+
+  @override
+  String get chatToolNameManageAnnotations => '管理画布批注';
+
+  @override
+  String get chatToolNameListCharacterPrompts => '读取角色提示词';
+
+  @override
+  String get chatToolNameAddCharacterPrompt => '添加角色提示词';
+
+  @override
+  String get chatToolNameUpdateCharacterPrompt => '修改角色提示词';
+
+  @override
+  String get chatToolNameRemoveCharacterPrompt => '删除角色提示词';
+
+  @override
+  String get chatToolNameManageCharacterPrompts => '调整角色提示词';
+
+  @override
+  String get chatToolNameReferenceGuides => '调整参考图引导';
+
+  @override
+  String get chatToolNameDanbooruSearchTags => '搜索标签词库';
+
+  @override
+  String get chatToolNameDanbooruRelatedTags => '查询关联标签';
+
+  @override
+  String get chatToolNameDanbooruRecommendArtists => '推荐画师标签';
+
+  @override
+  String get chatToolNameDanbooruTags => '检索标签词库';
+
+  @override
+  String get chatToolNameSearchPromptLibrary => '搜索本地词库';
+
+  @override
+  String get chatToolNameAddPromptLibraryEntry => '新增词库条目';
+
+  @override
+  String get chatToolNameUpdatePromptLibraryEntry => '更新词库条目';
+
+  @override
+  String get chatToolNameDeletePromptLibraryEntry => '删除词库条目';
+
+  @override
+  String get chatToolNameSetPromptLibraryPreview => '设置词库预览图';
+
+  @override
+  String get chatToolNameGenerateLibraryPreview => '生成词库预览图';
+
+  @override
+  String get chatToolNamePromptLibrary => '操作本地词库';
+
+  @override
+  String get chatToolNameWebSearch => '联网搜索';
+
+  @override
+  String get chatToolNameWebExtract => '提取网页内容';
+
+  @override
+  String get chatToolNameWebResearch => '联网调研';
+
+  @override
+  String get chatToolNameGetSearchDomains => '查看搜索来源';
+
+  @override
+  String get chatToolNameLoadSkill => '加载技能';
+
+  @override
+  String get chatToolNameContextMemory => '更新会话记忆';
+
+  @override
+  String get chatToolNameDescribeTools => '查看工具说明';
+
+  @override
+  String get chatToolNameAskUser => '向用户确认';
+
+  @override
+  String chatToolPipelineSteps(int count) {
+    return '批处理操作（$count 步）';
+  }
+
+  @override
+  String chatTimelineRunningStep(String title) {
+    return '正在$title...';
+  }
+
+  @override
+  String chatTimelineActionsWithErrors(int total, int errorCount) {
+    return '已执行 $total 项操作（$errorCount 项异常）';
+  }
+
+  @override
+  String chatTimelineCompletedSingle(String title) {
+    return '已完成 · $title';
+  }
+
+  @override
+  String chatTimelineCompletedMultiple(int total, String title) {
+    return '已执行 $total 项操作 · $title';
+  }
+
+  @override
+  String get chatTimelineShowFullReasoning => '展开全部思考';
+
+  @override
+  String get chatTimelineFooterRunning => '正在执行...';
+
+  @override
+  String chatTimelineFooterErrors(int errorCount) {
+    return '有 $errorCount 项执行异常';
+  }
+
+  @override
+  String get chatTimelineFooterCompleted => '已完成';
+
+  @override
+  String get organizerLogFallbackToolCall => '调用工具';
+
+  @override
+  String get organizerLogFallbackToolResult => '工具结果';
+
+  @override
+  String get organizerLogFallbackError => '整理出错';
+
+  @override
+  String get organizerLogThinkingLive => '正在思考';
+
+  @override
+  String get organizerLogSummarizingLive => '正在汇总';
+
+  @override
+  String get organizerLogReportTitle => '整理汇报';
+
+  @override
+  String get organizerStatusStopRequested => '已请求停止整理…';
+
+  @override
+  String get organizerPreviewNoApiKey => '未配置 NovelAI API Key，无法自动重跑预览图。';
+
+  @override
+  String organizerPreviewOpusProtected(int cost) {
+    return '当前账号无法免点生成该预览图（预计消耗 $cost Anlas，已开启免点保护），已跳过重跑并保留原预览图。';
+  }
+
+  @override
+  String get organizerPreviewWorkbenchClosed => '工作台已关闭，取消预览图保存。';
+
+  @override
+  String get organizerPreviewEmptyBytes => '预览图生成返回空字节。';
+
+  @override
+  String get organizerPreviewSaveFailed => '预览图落盘失败。';
+
+  @override
+  String organizerPreviewEntryNotFound(String title) {
+    return '条目「$title」已不存在。';
+  }
+
+  @override
+  String organizerPreviewRegenerated(
+    String title,
+    String id,
+    int width,
+    int height,
+  ) {
+    return '已为「$title」($id) 重新生成专属预览图 (${width}x$height)。';
+  }
+
+  @override
+  String organizerPreviewFailed(String error) {
+    return '重跑预览图失败：$error';
+  }
+
+  @override
+  String get organizerStatusMissingApiKey => '整理未启动：模型未配置 API Key';
+
+  @override
+  String get organizerLogTitleMissingConfig => '配置缺失';
+
+  @override
+  String organizerLogMissingApiKeyDetail(String modelLabel) {
+    return '请先在设置中为「$modelLabel」填写 API Key，或切换为已配置的模型。';
+  }
+
+  @override
+  String organizerStatusOrganizingOne(String itemId) {
+    return '正在后台整理条目 $itemId…';
+  }
+
+  @override
+  String organizerStatusOrganizingAll(int count) {
+    return '正在后台整理全部 $count 项…';
+  }
+
+  @override
+  String get organizerLogTitleStarted => '后台整理已启动';
+
+  @override
+  String organizerLogModelSegment(String modelLabel, String suffix) {
+    return '模型: $modelLabel$suffix';
+  }
+
+  @override
+  String get organizerLogFollowingMainSuffix => ' (跟随主模型)';
+
+  @override
+  String organizerLogThinkingSegment(String effort) {
+    return '思考: $effort';
+  }
+
+  @override
+  String organizerLogVisionSegment(String mode) {
+    return '视觉: $mode';
+  }
+
+  @override
+  String get organizerLogVisionSupported => '支持';
+
+  @override
+  String get organizerLogVisionTextOnly => '纯文本';
+
+  @override
+  String organizerLogAutoRerunSegment(String state) {
+    return '自动重跑预览图: $state';
+  }
+
+  @override
+  String get organizerLogEnabled => '开启';
+
+  @override
+  String get organizerLogDisabled => '关闭';
+
+  @override
+  String organizerLogPresetSegment(String name) {
+    return '附加预设: $name (+内置规则)';
+  }
+
+  @override
+  String get organizerLogRulesBuiltInOnly => '规则: 仅内置规则';
+
+  @override
+  String get organizerLogCustomInstructionsAttached => '已附自定义指令';
+
+  @override
+  String organizerLogAllowedCategoriesSegment(String categories) {
+    return '允许分类: $categories';
+  }
+
+  @override
+  String organizerStatusCallingTool(String toolName) {
+    return '调用工具: $toolName';
+  }
+
+  @override
+  String get organizerLogVisualImageAttached => '[已附视觉图片]';
+
+  @override
+  String get organizerLogToolResultError => '工具返回错误';
+
+  @override
+  String get organizerLogToolResultDone => '工具执行完成';
+
+  @override
+  String organizerLogRetryTitle(int attempt, int maxAttempts) {
+    return '自动重试 ($attempt/$maxAttempts)';
+  }
+
+  @override
+  String get organizerLogRuntimeErrorTitle => '运行异常';
+
+  @override
+  String get organizerLogStartFailedTitle => '启动失败';
+
+  @override
+  String get organizerStatusStopped => '已停止整理';
+
+  @override
+  String get organizerStatusEndedWithError => '整理异常结束';
+
+  @override
+  String get organizerStatusCompleted => '后台整理已完成';
+
+  @override
+  String organizerLogFinishSummary(int remainingInbox, int totalEntries) {
+    return '剩余待整理 $remainingInbox 项 · 词库共 $totalEntries 条。';
+  }
 }

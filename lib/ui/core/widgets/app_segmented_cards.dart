@@ -246,7 +246,8 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
         constraints: BoxConstraints(minHeight: widget.minHeight),
         padding: widget.itemPadding,
         decoration: BoxDecoration(
-          color: showHover ? hoverBg : Colors.transparent,
+          // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
+          color: showHover ? hoverBg : hoverBg.withValues(alpha: 0),
           borderRadius: BorderRadius.circular(widget.innerRadius),
         ),
         child: TweenAnimationBuilder<double>(

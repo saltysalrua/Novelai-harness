@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 class AppSettingTile extends StatefulWidget {
   final String title;
   final String? subtitle;
+  final Color? subtitleColor;
   final Widget control;
   final Widget? bottomChild;
   final EdgeInsets? padding;
@@ -34,6 +35,7 @@ class AppSettingTile extends StatefulWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleColor,
     required this.control,
     this.bottomChild,
     this.padding,
@@ -48,6 +50,7 @@ class AppSettingTile extends StatefulWidget {
     Key? key,
     required String title,
     String? subtitle,
+    Color? subtitleColor,
     required bool value,
     required ValueChanged<bool>? onChanged,
     Widget? bottomChild,
@@ -57,6 +60,7 @@ class AppSettingTile extends StatefulWidget {
       key: key,
       title: title,
       subtitle: subtitle,
+      subtitleColor: subtitleColor,
       bottomChild: bottomChild,
       margin: margin,
       isSwitch: true,
@@ -78,6 +82,7 @@ class AppSettingTile extends StatefulWidget {
     Key? key,
     required String title,
     String? subtitle,
+    Color? subtitleColor,
     required String buttonLabel,
     required VoidCallback onPressed,
     IconData? buttonIcon,
@@ -87,6 +92,7 @@ class AppSettingTile extends StatefulWidget {
       key: key,
       title: title,
       subtitle: subtitle,
+      subtitleColor: subtitleColor,
       bottomChild: bottomChild,
       control: AppActionButton(
         icon: buttonIcon,
@@ -163,7 +169,10 @@ class _AppSettingTileState extends State<AppSettingTile> {
                 const SizedBox(height: 2),
                 Text(
                   widget.subtitle!,
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: widget.subtitleColor ?? colors.textSecondary,
+                  ),
                 ),
               ],
             ],

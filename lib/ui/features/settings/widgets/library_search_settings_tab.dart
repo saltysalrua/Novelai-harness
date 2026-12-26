@@ -286,6 +286,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
   TagDictMeta? _dictMeta;
   bool _dictUpdating = false;
   String _dictStatus = '';
+  bool _dictStatusIsError = false;
 
   @override
   NotifiableSettingsDraft get settingsDraft => _draft;
@@ -307,23 +308,33 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
     setState(() {
       _dictUpdating = true;
       _dictStatus = '';
+      _dictStatusIsError = false;
     });
     try {
       final result = await widget.controller.updateTagDictionaryNow(
         onStatus: (stage) {
-          if (mounted) setState(() => _dictStatus = stage);
+          if (mounted) {
+            setState(() {
+              _dictStatus = stage;
+              _dictStatusIsError = false;
+            });
+          }
         },
       );
       if (!mounted) return;
-      setState(() => _dictStatus = result.message);
+      setState(() {
+        _dictStatus = result.message;
+        _dictStatusIsError = false;
+      });
       await _refreshDictInfo();
     } catch (e) {
       if (mounted) {
-        setState(
-          () => _dictStatus = AppLocalizations.of(
+        setState(() {
+          _dictStatus = AppLocalizations.of(
             context,
-          ).dictUpdateFailed(e.toString()),
-        );
+          ).dictUpdateFailed(e.toString());
+          _dictStatusIsError = true;
+        });
       }
     } finally {
       if (mounted) setState(() => _dictUpdating = false);
@@ -397,9 +408,8 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
         ),
         AppSettingTile(
           title: l10n.settingsDictUpdateTitle,
-          subtitle: _dictUpdating
-              ? (_dictStatus.isNotEmpty ? _dictStatus : _dictInfoText(l10n))
-              : (_dictStatus.isNotEmpty ? _dictStatus : _dictInfoText(l10n)),
+          subtitle: _dictStatus.isNotEmpty ? _dictStatus : _dictInfoText(l10n),
+          subtitleColor: _dictStatusIsError ? context.colors.error : null,
           control: AppActionButton(
             icon: Icons.cloud_download_rounded,
             label: l10n.settingsDictUpdateNowButton,

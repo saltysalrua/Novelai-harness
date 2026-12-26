@@ -77,3 +77,9 @@ bool? parseNullableBoolArg(Object? raw) {
 /// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）。
 bool parseBoolArg(Object? raw, bool fallback) =>
     parseNullableBoolArg(raw) ?? fallback;
+
+/// 安全读取对象映射参数（非 Map 时返回 `null`）。
+Map<String, dynamic>? parseMapArg(Object? raw) {
+  if (raw is! Map) return null;
+  return {for (final entry in raw.entries) entry.key.toString(): entry.value};
+}

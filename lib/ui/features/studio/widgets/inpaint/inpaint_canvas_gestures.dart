@@ -11,7 +11,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
   }) {
     if (points.isEmpty || radiusPx <= 0) return;
     final ui.Color color = isEraser
-        ? const ui.Color(0xFF000000)
+        ? Colors.black
         : maskColor.withValues(alpha: 0.42);
     final ui.BlendMode blend = isEraser
         ? ui.BlendMode.clear

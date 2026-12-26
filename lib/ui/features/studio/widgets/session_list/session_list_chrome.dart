@@ -202,196 +202,208 @@ class SessionListCompactLayout extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final mediaPadding = MediaQuery.paddingOf(context);
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final hasFilters = filterOptions.isNotEmpty;
-    final topReserve =
+    final targetTopReserve =
         mediaPadding.top +
         106.0 +
         (hasFilters ? 38.0 : 0.0) +
         (selecting ? 48.0 : 0.0) +
         (showBusyVisual ? 6.0 : 0.0);
-    final bottomReserve = mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
+
+    final headerColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Row(
+            children: [
+              AppIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: l10n.sessionBackTooltip,
+                size: 36,
+                iconSize: 18,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.glass,
+                onPressed: showBusyVisual ? null : onBack,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l10n.sessionTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (sessions.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      AppBadge.pill(
+                        label: '${sessions.length}',
+                        variant: AppBadgeVariant.neutral,
+                        fontSize: 10.5,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (sessions.isNotEmpty) ...[
+                AppIconButton(
+                  icon: selecting
+                      ? Icons.close_rounded
+                      : Icons.checklist_rounded,
+                  tooltip: selecting ? l10n.sessionCancel : l10n.sessionManage,
+                  size: 36,
+                  iconSize: 18,
+                  radius: AppRadius.pill,
+                  iconColor: selecting ? colors.primary : null,
+                  variant: AppIconButtonVariant.glass,
+                  onPressed: showBusyVisual ? null : onToggleSelecting,
+                ),
+                const SizedBox(width: 6),
+              ],
+              AppActionButton(
+                icon: Icons.add_rounded,
+                label: l10n.sessionNew,
+                variant: AppActionButtonVariant.primary,
+                iconSize: 15,
+                height: 36,
+                radius: AppRadius.pill,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onPressed: showBusyVisual ? null : onCreateNewSession,
+              ),
+            ],
+          ),
+        ),
+
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: AppSearchField(
+            controller: searchController,
+            hintText: l10n.sessionSearchHint,
+            height: 38,
+            fontSize: 13,
+            radius: AppRadius.pill,
+            onChanged: onSearchChanged,
+            onClear: onSearchClear,
+          ),
+        ),
+
+        if (hasFilters)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SessionFilterChipsBar(
+              options: filterOptions,
+              activeFilter: activeFilter,
+              horizontalPadding: 12,
+              disabled: busy,
+              onSelectFilter: onSelectFilter,
+            ),
+          ),
+
+        // 批量选择条：采用与搜索栏一致的无外阴影柔底药丸，避免展开裁剪时阴影被硬切
+        AppPanelReveal(
+          visible: selecting,
+          openDuration: AppMotionDurations.fast,
+          closeDuration: AppMotionDurations.quick,
+          enableBlur: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: colors.borderDefault),
+              ),
+              child: SessionBatchControlsRow(
+                filtered: filtered,
+                selectedIds: selectedIds,
+                checkboxSize: 18,
+                busy: busy,
+                onToggleSelectAll: onToggleSelectAll,
+                onInvertSelection: onInvertSelection,
+                onDeleteSelected: onDeleteSelected,
+              ),
+            ),
+          ),
+        ),
+
+        if (showBusyVisual)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: AppProgressBar(value: null, height: 2),
+          ),
+      ],
+    );
 
     return ColoredBox(
       color: colors.cardBackground,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: SessionListBody(
-              scrollController: scrollController,
-              filtered: filtered,
-              currentId: currentId,
-              todayStart: todayStart,
-              listPadding: EdgeInsets.fromLTRB(
-                14,
-                topReserve,
-                14,
-                bottomReserve,
-              ),
-              emptyTopInset: topReserve,
-              hasActiveFilter: hasActiveFilter,
-              compact: true,
-              selecting: selecting,
-              busy: busy,
-              selectedIds: selectedIds,
-              onTapSession: onTapSession,
-              onEnterBatchWith: onEnterBatchWith,
-              onToggleSelected: onToggleSelected,
-              onShowSessionContextMenu: onShowSessionContextMenu,
-            ),
-          ),
-
-          // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
-          Positioned.fill(
-            child: AppFloatingHeaderScrim(
-              scrimHeight: topReserve + 8,
-              stops: const [0.0, 0.84, 1.0],
-              midStopAlpha: 0.94,
-              header: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Row(
-                      children: [
-                        AppIconButton(
-                          icon: Icons.arrow_back_rounded,
-                          tooltip: l10n.sessionBackTooltip,
-                          size: 36,
-                          iconSize: 18,
-                          radius: AppRadius.pill,
-                          variant: AppIconButtonVariant.glass,
-                          onPressed: showBusyVisual ? null : onBack,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  l10n.sessionTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                              if (sessions.isNotEmpty) ...[
-                                const SizedBox(width: 6),
-                                AppBadge.pill(
-                                  label: '${sessions.length}',
-                                  variant: AppBadgeVariant.neutral,
-                                  fontSize: 10.5,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (sessions.isNotEmpty) ...[
-                          AppIconButton(
-                            icon: selecting
-                                ? Icons.close_rounded
-                                : Icons.checklist_rounded,
-                            tooltip: selecting
-                                ? l10n.sessionCancel
-                                : l10n.sessionManage,
-                            size: 36,
-                            iconSize: 18,
-                            radius: AppRadius.pill,
-                            iconColor: selecting ? colors.primary : null,
-                            variant: AppIconButtonVariant.glass,
-                            onPressed: showBusyVisual
-                                ? null
-                                : onToggleSelecting,
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        AppActionButton(
-                          icon: Icons.add_rounded,
-                          label: l10n.sessionNew,
-                          variant: AppActionButtonVariant.primary,
-                          iconSize: 15,
-                          height: 36,
-                          radius: AppRadius.pill,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          onPressed: showBusyVisual ? null : onCreateNewSession,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: AppSearchField(
-                      controller: searchController,
-                      hintText: l10n.sessionSearchHint,
-                      height: 38,
-                      fontSize: 13,
-                      radius: AppRadius.pill,
-                      onChanged: onSearchChanged,
-                      onClear: onSearchClear,
-                    ),
-                  ),
-
-                  if (hasFilters)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: SessionFilterChipsBar(
-                        options: filterOptions,
-                        activeFilter: activeFilter,
-                        horizontalPadding: 12,
-                        disabled: busy,
-                        onSelectFilter: onSelectFilter,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: targetTopReserve),
+        duration: AppMotion.resolveDuration(
+          context,
+          selecting ? AppMotionDurations.fast : AppMotionDurations.quick,
+        ),
+        curve: AppMotionCurves.smoothOut,
+        child: headerColumn,
+        builder: (context, animatedTopReserve, header) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: Builder(
+                  builder: (insetsContext) {
+                    final keyboardVisible =
+                        MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
+                    final bottomReserve =
+                        mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
+                    return SessionListBody(
+                      scrollController: scrollController,
+                      filtered: filtered,
+                      currentId: currentId,
+                      todayStart: todayStart,
+                      listPadding: EdgeInsets.fromLTRB(
+                        14,
+                        animatedTopReserve,
+                        14,
+                        bottomReserve,
                       ),
-                    ),
-
-                  // 批量选择条：采用与搜索栏一致的无外阴影柔底药丸，避免展开裁剪时阴影被硬切
-                  AppPanelReveal(
-                    visible: selecting,
-                    openDuration: AppMotionDurations.fast,
-                    closeDuration: AppMotionDurations.quick,
-                    enableBlur: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.elevatedBackground,
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(color: colors.borderDefault),
-                        ),
-                        child: SessionBatchControlsRow(
-                          filtered: filtered,
-                          selectedIds: selectedIds,
-                          checkboxSize: 18,
-                          busy: busy,
-                          onToggleSelectAll: onToggleSelectAll,
-                          onInvertSelection: onInvertSelection,
-                          onDeleteSelected: onDeleteSelected,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  if (showBusyVisual)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6),
-                      child: AppProgressBar(value: null, height: 2),
-                    ),
-                ],
+                      emptyTopInset: animatedTopReserve,
+                      hasActiveFilter: hasActiveFilter,
+                      compact: true,
+                      selecting: selecting,
+                      busy: busy,
+                      selectedIds: selectedIds,
+                      onTapSession: onTapSession,
+                      onEnterBatchWith: onEnterBatchWith,
+                      onToggleSelected: onToggleSelected,
+                      onShowSessionContextMenu: onShowSessionContextMenu,
+                    );
+                  },
+                ),
               ),
-            ),
-          ),
-        ],
+
+              // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
+              Positioned.fill(
+                child: AppFloatingHeaderScrim(
+                  scrimHeight: animatedTopReserve + 8,
+                  stops: const [0.0, 0.84, 1.0],
+                  midStopAlpha: 0.94,
+                  header: header!,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -644,7 +656,10 @@ class SessionListDesktopLayout extends StatelessWidget {
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: AppEdgeScrim(side: AppEdgeScrimSide.top, height: 18),
+                  child: AppEdgeScrim(
+                    side: AppEdgeScrimSide.top,
+                    height: AppEdgeScrim.heightSm,
+                  ),
                 ),
               ],
             ),

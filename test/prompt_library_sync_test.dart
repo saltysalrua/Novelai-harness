@@ -5317,5 +5317,54 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         );
       },
     );
+
+    test(
+      'CloudSyncDiffItem.fromJson falls back to legacy deletion summary strings',
+      () {
+        final legacyLocalDeleted = CloudSyncDiffItem.fromJson({
+          'id': 'legacy-1',
+          'scope': 'prompt_library',
+          'itemKey': 'combo-1',
+          'title': 'Combo 1',
+          'subtitle': 'subtitle',
+          'action': 'conflict',
+          'localSummary': '本地已删除',
+          'remoteSummary': '云端更新',
+          'defaultResolution': 'keep_remote',
+        });
+        expect(legacyLocalDeleted.isLocalDeleted, isTrue);
+        expect(legacyLocalDeleted.isRemoteDeleted, isFalse);
+
+        final legacyRemoteDeleted = CloudSyncDiffItem.fromJson({
+          'id': 'legacy-2',
+          'scope': 'prompt_library',
+          'itemKey': 'combo-2',
+          'title': 'Combo 2',
+          'subtitle': 'subtitle',
+          'action': 'conflict',
+          'localSummary': '本地更新',
+          'remoteSummary': '云端已删除',
+          'defaultResolution': 'keep_local',
+        });
+        expect(legacyRemoteDeleted.isLocalDeleted, isFalse);
+        expect(legacyRemoteDeleted.isRemoteDeleted, isTrue);
+
+        final explicitFlags = CloudSyncDiffItem.fromJson({
+          'id': 'new-1',
+          'scope': 'prompt_library',
+          'itemKey': 'combo-3',
+          'title': 'Combo 3',
+          'subtitle': 'subtitle',
+          'action': 'conflict',
+          'localSummary': '本地已删除',
+          'remoteSummary': '云端已删除',
+          'defaultResolution': 'skip',
+          'isLocalDeleted': false,
+          'isRemoteDeleted': true,
+        });
+        expect(explicitFlags.isLocalDeleted, isFalse);
+        expect(explicitFlags.isRemoteDeleted, isTrue);
+      },
+    );
   });
 }

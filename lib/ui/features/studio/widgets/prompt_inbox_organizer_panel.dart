@@ -35,6 +35,7 @@ class _PromptInboxOrganizerLogPanelState
   final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
   bool _followBottom = true;
+  bool _scrollScheduled = false;
 
   @override
   void initState() {
@@ -91,8 +92,10 @@ class _PromptInboxOrganizerLogPanelState
   }
 
   void _scrollToBottomIfNeeded() {
-    if (!_followBottom) return;
+    if (!_followBottom || _scrollScheduled) return;
+    _scrollScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
       if (!mounted || !_followBottom || !_scrollController.hasClients) return;
       final maxExtent = _scrollController.position.maxScrollExtent;
       if (maxExtent > 0) {

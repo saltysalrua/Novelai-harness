@@ -248,14 +248,14 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         skip++;
       } else if (res == CloudSyncResolution.keepLocal) {
         if (item.action == CloudSyncDiffAction.deleteRemote ||
-            item.localSummary == '本地已删除') {
+            item.isLocalDeleted) {
           delete++;
         } else {
           upload++;
         }
       } else {
         if (item.action == CloudSyncDiffAction.deleteLocal ||
-            item.remoteSummary == '云端已删除') {
+            item.isRemoteDeleted) {
           delete++;
         } else {
           download++;

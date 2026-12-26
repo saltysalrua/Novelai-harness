@@ -56,17 +56,24 @@ class RewindCompactFloatingDock extends StatelessWidget {
               color: hasSelection ? colors.primary : colors.textMuted,
             ),
           ),
-          if (hasSelection) ...[
-            const SizedBox(height: 2),
-            Text(
-              discardedAfter > 0
-                  ? l10n.rewindDiscardSummary(discardedAfter)
-                  : l10n.rewindRestoreOnlySummary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+          AppPanelReveal(
+            visible: hasSelection,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                discardedAfter > 0
+                    ? l10n.rewindDiscardSummary(discardedAfter)
+                    : l10n.rewindRestoreOnlySummary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
+              ),
             ),
-          ],
+          ),
           const SizedBox(height: 10),
           Row(
             children: [

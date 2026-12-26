@@ -523,7 +523,9 @@ class HistorySidebarHeader extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: showBottomDivider ? colors.borderSubtle : Colors.transparent,
+            color: showBottomDivider
+                ? colors.borderSubtle
+                : colors.borderSubtle.withValues(alpha: 0),
           ),
         ),
       ),

@@ -3464,5 +3464,219 @@
   "librarySegmentTagsAndSemantic": "标签与语义",
   "librarySegmentOrganizer": "词库整理",
   "assistantSegmentPresets": "预设",
-  "assistantSegmentRuntime": "运行与上下文"
+  "assistantSegmentRuntime": "运行与上下文",
+  "chatToolNameGenerate": "生成图片",
+  "chatToolNameUpscale": "放大图片",
+  "chatToolNameInpaint": "局部修复",
+  "chatToolNameGetInpaintGeometry": "读取修复区域",
+  "chatToolNameAiEditImage": "AI 编辑图片",
+  "chatToolNameSuggestTags": "联想标签",
+  "chatToolNameAccountInfo": "查询账号额度",
+  "chatToolNameGetStudioParameters": "读取工作台参数",
+  "chatToolNameUpdateStudioParameters": "修改工作台参数",
+  "chatToolNameRunPipeline": "执行批处理流水线",
+  "chatToolNameViewCanvasImage": "查看画布图片",
+  "chatToolNameViewAnnotations": "查看画布批注",
+  "chatToolNameAddAnnotation": "添加画布批注",
+  "chatToolNameUpdateAnnotation": "更新画布批注",
+  "chatToolNameRemoveAnnotation": "删除画布批注",
+  "chatToolNameClearAnnotations": "清空画布批注",
+  "chatToolNameManageAnnotations": "管理画布批注",
+  "chatToolNameListCharacterPrompts": "读取角色提示词",
+  "chatToolNameAddCharacterPrompt": "添加角色提示词",
+  "chatToolNameUpdateCharacterPrompt": "修改角色提示词",
+  "chatToolNameRemoveCharacterPrompt": "删除角色提示词",
+  "chatToolNameManageCharacterPrompts": "调整角色提示词",
+  "chatToolNameReferenceGuides": "调整参考图引导",
+  "chatToolNameDanbooruSearchTags": "搜索标签词库",
+  "chatToolNameDanbooruRelatedTags": "查询关联标签",
+  "chatToolNameDanbooruRecommendArtists": "推荐画师标签",
+  "chatToolNameDanbooruTags": "检索标签词库",
+  "chatToolNameSearchPromptLibrary": "搜索本地词库",
+  "chatToolNameAddPromptLibraryEntry": "新增词库条目",
+  "chatToolNameUpdatePromptLibraryEntry": "更新词库条目",
+  "chatToolNameDeletePromptLibraryEntry": "删除词库条目",
+  "chatToolNameSetPromptLibraryPreview": "设置词库预览图",
+  "chatToolNameGenerateLibraryPreview": "生成词库预览图",
+  "chatToolNamePromptLibrary": "操作本地词库",
+  "chatToolNameWebSearch": "联网搜索",
+  "chatToolNameWebExtract": "提取网页内容",
+  "chatToolNameWebResearch": "联网调研",
+  "chatToolNameGetSearchDomains": "查看搜索来源",
+  "chatToolNameLoadSkill": "加载技能",
+  "chatToolNameContextMemory": "更新会话记忆",
+  "chatToolNameDescribeTools": "查看工具说明",
+  "chatToolNameAskUser": "向用户确认",
+  "chatToolPipelineSteps": "批处理操作（{count} 步）",
+  "@chatToolPipelineSteps": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chatTimelineRunningStep": "正在{title}...",
+  "@chatTimelineRunningStep": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineActionsWithErrors": "已执行 {total} 项操作（{errorCount} 项异常）",
+  "@chatTimelineActionsWithErrors": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "errorCount": {"type": "int"}
+    }
+  },
+  "chatTimelineCompletedSingle": "已完成 · {title}",
+  "@chatTimelineCompletedSingle": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineCompletedMultiple": "已执行 {total} 项操作 · {title}",
+  "@chatTimelineCompletedMultiple": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineShowFullReasoning": "展开全部思考",
+  "chatTimelineFooterRunning": "正在执行...",
+  "chatTimelineFooterErrors": "有 {errorCount} 项执行异常",
+  "@chatTimelineFooterErrors": {
+    "placeholders": {
+      "errorCount": {"type": "int"}
+    }
+  },
+  "chatTimelineFooterCompleted": "已完成",
+  "organizerLogFallbackToolCall": "调用工具",
+  "organizerLogFallbackToolResult": "工具结果",
+  "organizerLogFallbackError": "整理出错",
+  "organizerLogThinkingLive": "正在思考",
+  "organizerLogSummarizingLive": "正在汇总",
+  "organizerLogReportTitle": "整理汇报",
+  "organizerStatusStopRequested": "已请求停止整理…",
+  "organizerPreviewNoApiKey": "未配置 NovelAI API Key，无法自动重跑预览图。",
+  "organizerPreviewOpusProtected": "当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重跑并保留原预览图。",
+  "@organizerPreviewOpusProtected": {
+    "placeholders": {
+      "cost": {"type": "int"}
+    }
+  },
+  "organizerPreviewWorkbenchClosed": "工作台已关闭，取消预览图保存。",
+  "organizerPreviewEmptyBytes": "预览图生成返回空字节。",
+  "organizerPreviewSaveFailed": "预览图落盘失败。",
+  "organizerPreviewEntryNotFound": "条目「{title}」已不存在。",
+  "@organizerPreviewEntryNotFound": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "organizerPreviewRegenerated": "已为「{title}」({id}) 重新生成专属预览图 ({width}x{height})。",
+  "@organizerPreviewRegenerated": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "id": {"type": "String"},
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "organizerPreviewFailed": "重跑预览图失败：{error}",
+  "@organizerPreviewFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "organizerStatusMissingApiKey": "整理未启动：模型未配置 API Key",
+  "organizerLogTitleMissingConfig": "配置缺失",
+  "organizerLogMissingApiKeyDetail": "请先在设置中为「{modelLabel}」填写 API Key，或切换为已配置的模型。",
+  "@organizerLogMissingApiKeyDetail": {
+    "placeholders": {
+      "modelLabel": {"type": "String"}
+    }
+  },
+  "organizerStatusOrganizingOne": "正在后台整理条目 {itemId}…",
+  "@organizerStatusOrganizingOne": {
+    "placeholders": {
+      "itemId": {"type": "String"}
+    }
+  },
+  "organizerStatusOrganizingAll": "正在后台整理全部 {count} 项…",
+  "@organizerStatusOrganizingAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "organizerLogTitleStarted": "后台整理已启动",
+  "organizerLogModelSegment": "模型: {modelLabel}{suffix}",
+  "@organizerLogModelSegment": {
+    "placeholders": {
+      "modelLabel": {"type": "String"},
+      "suffix": {"type": "String"}
+    }
+  },
+  "organizerLogFollowingMainSuffix": " (跟随主模型)",
+  "organizerLogThinkingSegment": "思考: {effort}",
+  "@organizerLogThinkingSegment": {
+    "placeholders": {
+      "effort": {"type": "String"}
+    }
+  },
+  "organizerLogVisionSegment": "视觉: {mode}",
+  "@organizerLogVisionSegment": {
+    "placeholders": {
+      "mode": {"type": "String"}
+    }
+  },
+  "organizerLogVisionSupported": "支持",
+  "organizerLogVisionTextOnly": "纯文本",
+  "organizerLogAutoRerunSegment": "自动重跑预览图: {state}",
+  "@organizerLogAutoRerunSegment": {
+    "placeholders": {
+      "state": {"type": "String"}
+    }
+  },
+  "organizerLogEnabled": "开启",
+  "organizerLogDisabled": "关闭",
+  "organizerLogPresetSegment": "附加预设: {name} (+内置规则)",
+  "@organizerLogPresetSegment": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "organizerLogRulesBuiltInOnly": "规则: 仅内置规则",
+  "organizerLogCustomInstructionsAttached": "已附自定义指令",
+  "organizerLogAllowedCategoriesSegment": "允许分类: {categories}",
+  "@organizerLogAllowedCategoriesSegment": {
+    "placeholders": {
+      "categories": {"type": "String"}
+    }
+  },
+  "organizerStatusCallingTool": "调用工具: {toolName}",
+  "@organizerStatusCallingTool": {
+    "placeholders": {
+      "toolName": {"type": "String"}
+    }
+  },
+  "organizerLogVisualImageAttached": "[已附视觉图片]",
+  "organizerLogToolResultError": "工具返回错误",
+  "organizerLogToolResultDone": "工具执行完成",
+  "organizerLogRetryTitle": "自动重试 ({attempt}/{maxAttempts})",
+  "@organizerLogRetryTitle": {
+    "placeholders": {
+      "attempt": {"type": "int"},
+      "maxAttempts": {"type": "int"}
+    }
+  },
+  "organizerLogRuntimeErrorTitle": "运行异常",
+  "organizerLogStartFailedTitle": "启动失败",
+  "organizerStatusStopped": "已停止整理",
+  "organizerStatusEndedWithError": "整理异常结束",
+  "organizerStatusCompleted": "后台整理已完成",
+  "organizerLogFinishSummary": "剩余待整理 {remainingInbox} 项 · 词库共 {totalEntries} 条。",
+  "@organizerLogFinishSummary": {
+    "placeholders": {
+      "remainingInbox": {"type": "int"},
+      "totalEntries": {"type": "int"}
+    }
+  }
 }

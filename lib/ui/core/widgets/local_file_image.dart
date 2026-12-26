@@ -25,7 +25,12 @@ ImageProvider localFileImageProvider(
 }
 
 /// Shared local file [Image] widget wrapper isolating `dart:io` in `ui/core/`.
-class LocalFileImage extends StatelessWidget {
+///
+/// 当启用 [gaplessPlayback] 且提供 [frameBuilder] 时，组件会记住当前 [path]
+/// 是否已完成首帧渲染；后续仅因 [cacheWidth]/[cacheHeight] 换档或父级
+/// `TickerMode` 切换触发流重新解析时，避免 `frame == null` 把仍保留旧纹理的
+/// `child` 替换回骨架屏或缩略图占位，彻底消除重排与切页闪烁。
+class LocalFileImage extends StatefulWidget {
   final String path;
   final BoxFit? fit;
   final AlignmentGeometry alignment;
@@ -54,21 +59,67 @@ class LocalFileImage extends StatelessWidget {
   });
 
   @override
+  State<LocalFileImage> createState() => _LocalFileImageState();
+}
+
+class _LocalFileImageState extends State<LocalFileImage> {
+  late ImageProvider _provider;
+  bool _hasRenderedCurrentPath = false;
+
+  ImageProvider _createProvider() => localFileImageProvider(
+    widget.path,
+    cacheWidth: widget.cacheWidth,
+    cacheHeight: widget.cacheHeight,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = _createProvider();
+  }
+
+  @override
+  void didUpdateWidget(covariant LocalFileImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.path != widget.path) {
+      _hasRenderedCurrentPath = false;
+      _provider = _createProvider();
+    } else if (oldWidget.cacheWidth != widget.cacheWidth ||
+        oldWidget.cacheHeight != widget.cacheHeight) {
+      _provider = _createProvider();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final externalFrameBuilder = widget.frameBuilder;
     return Image(
-      image: localFileImageProvider(
-        path,
-        cacheWidth: cacheWidth,
-        cacheHeight: cacheHeight,
-      ),
-      fit: fit,
-      alignment: alignment,
-      width: width,
-      height: height,
-      filterQuality: filterQuality,
-      gaplessPlayback: gaplessPlayback,
-      frameBuilder: frameBuilder,
-      errorBuilder: errorBuilder,
+      image: _provider,
+      fit: widget.fit,
+      alignment: widget.alignment,
+      width: widget.width,
+      height: widget.height,
+      filterQuality: widget.filterQuality,
+      gaplessPlayback: widget.gaplessPlayback,
+      frameBuilder: externalFrameBuilder == null
+          ? null
+          : (context, child, frame, wasSynchronouslyLoaded) {
+              final hasNewFrame = wasSynchronouslyLoaded || frame != null;
+              if (hasNewFrame) {
+                _hasRenderedCurrentPath = true;
+              }
+              final holdGaplessFrame =
+                  widget.gaplessPlayback &&
+                  !hasNewFrame &&
+                  _hasRenderedCurrentPath;
+              return externalFrameBuilder(
+                context,
+                child,
+                holdGaplessFrame ? 0 : frame,
+                wasSynchronouslyLoaded || holdGaplessFrame,
+              );
+            },
+      errorBuilder: widget.errorBuilder,
     );
   }
 }

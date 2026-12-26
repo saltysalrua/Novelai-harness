@@ -68,6 +68,61 @@ ToolResult _toolError(String toolCallId, String message) =>
   String key,
 ) => resolveToolBatchSpecs(args, key: key);
 
+/// 解析坐标值：兼容 `position_x`/`x`/`center.x` 及数字字符串
+({double? x, double? y}) _extractPositionCoords(Map<String, dynamic> spec) {
+  double? x = parseNullableDoubleArg(spec['position_x'] ?? spec['x']);
+  double? y = parseNullableDoubleArg(spec['position_y'] ?? spec['y']);
+  final center = parseMapArg(spec['center']);
+  if (center != null) {
+    x ??= parseNullableDoubleArg(center['x']);
+    y ??= parseNullableDoubleArg(center['y']);
+  }
+  return (x: x, y: y);
+}
+
+/// 读取正向提示词：兼容 `prompt` / `positive_prompt` / `caption` 与标签数组
+String? _extractOptionalPrompt(Map<String, dynamic> spec) {
+  for (final key in const ['prompt', 'positive_prompt', 'caption']) {
+    if (spec.containsKey(key) && spec[key] != null) {
+      return parseOptionalStringArg(spec[key]);
+    }
+  }
+  return null;
+}
+
+/// 读取负向提示词：兼容 `negative_prompt` / `uc` / `negative` 与标签数组
+String? _extractOptionalNegativePrompt(Map<String, dynamic> spec) {
+  for (final key in const ['negative_prompt', 'uc', 'negative']) {
+    if (spec.containsKey(key) && spec[key] != null) {
+      return parseOptionalStringArg(spec[key]);
+    }
+  }
+  return null;
+}
+
+/// 解析单个或逗号/数组形式的 ID 列表
+List<String> _parseIdList(Object? raw) {
+  final out = <String>[];
+  void collect(Object? item) {
+    if (item == null) return;
+    if (item is List) {
+      for (final child in item) {
+        collect(child);
+      }
+      return;
+    }
+    final text = parseTextArg(item);
+    if (text.isEmpty) return;
+    for (final part in text.split(RegExp(r'[,，、;；\s]+'))) {
+      final clean = part.trim();
+      if (clean.isNotEmpty) out.add(clean);
+    }
+  }
+
+  collect(raw);
+  return out;
+}
+
 /// 角色提示词列表查询工具
 class NovelAiListCharacterPromptsTool extends AgentTool {
   final CharacterPromptsGetter getCharacterPrompts;
@@ -198,7 +253,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
 
     final prompts = <String>[];
     for (final spec in specs) {
-      final prompt = (spec['prompt'] as String?)?.trim() ?? '';
+      final prompt = (_extractOptionalPrompt(spec) ?? '').trim();
       if (prompt.isEmpty) {
         return _toolError(toolCallId, '错误：prompt (角色正向提示词) 不能为空。');
       }
@@ -212,7 +267,7 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
           : '当前 $limit 个上限下仅剩 $available 个名额，本次要添加 ${specs.length} 个';
       return _toolError(
         toolCallId,
-        '错误：$detail，请先用 remove_character_prompt 删除后再添加。',
+        '错误：$detail，请先用 character_prompts(action: "remove") 删除后再添加。',
       );
     }
 
@@ -220,25 +275,19 @@ class NovelAiAddCharacterPromptTool extends AgentTool {
     final created = <NaiCharacterPrompt>[];
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
-      final positionX = ((spec['position_x'] as num?)?.toDouble() ?? 0.5).clamp(
-        0.0,
-        1.0,
-      );
-      final positionY = ((spec['position_y'] as num?)?.toDouble() ?? 0.5).clamp(
-        0.0,
-        1.0,
-      );
-      final rawName = (spec['name'] as String?)?.trim();
+      final coords = _extractPositionCoords(spec);
+      final positionX = (coords.x ?? 0.5).clamp(0.0, 1.0);
+      final positionY = (coords.y ?? 0.5).clamp(0.0, 1.0);
+      final rawName = parseTextArg(spec['name']);
+      final enabled = parseNullableBoolArg(spec['enabled']) ?? true;
       created.add(
         NaiCharacterPrompt.create(
-          name: (rawName == null || rawName.isEmpty)
-              ? '角色 ${characters.length + i + 1}'
-              : rawName,
+          name: rawName.isEmpty ? '角色 ${characters.length + i + 1}' : rawName,
           prompt: prompts[i],
-          negativePrompt: (spec['negative_prompt'] as String?) ?? '',
+          negativePrompt: _extractOptionalNegativePrompt(spec) ?? '',
         ).copyWith(
-          useCustomPosition:
-              spec['position_x'] != null || spec['position_y'] != null,
+          enabled: enabled,
+          useCustomPosition: coords.x != null || coords.y != null,
           positionX: positionX,
           positionY: positionY,
         ),
@@ -377,7 +426,7 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
     final failed = <String>[];
     var usedCustomCoords = false;
     for (final spec in specs) {
-      final id = (spec['id'] as String?)?.trim() ?? '';
+      final id = parseTextArg(spec['id']);
       if (id.isEmpty) {
         failed.add('缺少角色 id');
         continue;
@@ -387,12 +436,13 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
         failed.add('未找到 ID 为 $id 的角色');
         continue;
       }
+      final coords = _extractPositionCoords(spec);
       final result = _applyCharacterUpdate(newList[index], spec);
       if (result.changes.isEmpty) {
         failed.add('ID $id 未传入有效修改字段');
         continue;
       }
-      if ((spec['position_x'] != null || spec['position_y'] != null) &&
+      if ((coords.x != null || coords.y != null) &&
           result.character.useCustomPosition) {
         usedCustomCoords = true;
       }
@@ -435,42 +485,43 @@ class NovelAiUpdateCharacterPromptTool extends AgentTool {
 ) {
   var updated = original;
   final changes = <String>[];
-  if (spec.containsKey('name') && (spec['name'] as String?) != null) {
-    final name = (spec['name'] as String).trim();
+  if (spec.containsKey('name') && spec['name'] != null) {
+    final name = parseTextArg(spec['name']);
     if (name.isNotEmpty) {
       updated = updated.copyWith(name: name);
       changes.add('名称: $name');
     }
   }
-  if (spec.containsKey('prompt') && (spec['prompt'] as String?) != null) {
-    updated = updated.copyWith(prompt: spec['prompt'] as String);
+  final prompt = _extractOptionalPrompt(spec);
+  if (prompt != null) {
+    updated = updated.copyWith(prompt: prompt);
     changes.add('正向提示词: 已更新');
   }
-  if (spec.containsKey('negative_prompt') &&
-      (spec['negative_prompt'] as String?) != null) {
-    updated = updated.copyWith(
-      negativePrompt: spec['negative_prompt'] as String,
-    );
+  final negativePrompt = _extractOptionalNegativePrompt(spec);
+  if (negativePrompt != null) {
+    updated = updated.copyWith(negativePrompt: negativePrompt);
     changes.add('负面提示词: 已更新');
   }
-  if (spec.containsKey('enabled') && spec['enabled'] is bool) {
-    updated = updated.copyWith(enabled: spec['enabled'] as bool);
+  final enabled = parseNullableBoolArg(spec['enabled']);
+  if (enabled != null) {
+    updated = updated.copyWith(enabled: enabled);
     changes.add('启用状态: ${updated.enabled ? '启用' : '停用'}');
   }
-  if (spec['use_auto_position'] == true) {
+  if (parseNullableBoolArg(spec['use_auto_position']) == true) {
     updated = updated.copyWith(useCustomPosition: false);
     changes.add('定位: 恢复自动布局');
   }
-  if (spec.containsKey('position_x') && spec['position_x'] is num) {
+  final coords = _extractPositionCoords(spec);
+  if (coords.x != null) {
     updated = updated.copyWith(
-      positionX: (spec['position_x'] as num).toDouble().clamp(0.0, 1.0),
+      positionX: coords.x!.clamp(0.0, 1.0),
       useCustomPosition: true,
     );
     changes.add('坐标 X: ${updated.positionX}');
   }
-  if (spec.containsKey('position_y') && spec['position_y'] is num) {
+  if (coords.y != null) {
     updated = updated.copyWith(
-      positionY: (spec['position_y'] as num).toDouble().clamp(0.0, 1.0),
+      positionY: coords.y!.clamp(0.0, 1.0),
       useCustomPosition: true,
     );
     changes.add('坐标 Y: ${updated.positionY}');
@@ -512,18 +563,14 @@ class NovelAiRemoveCharacterPromptTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final characters = getCharacterPrompts();
-    final ids = <String>{};
-    final single = parseTextArg(args['id']);
-    if (single.isNotEmpty) ids.add(single);
-    final many = args['ids'];
-    if (many != null) {
-      if (many is! List || many.isEmpty) {
-        return _toolError(toolCallId, '错误：ids 必须是非空字符串数组。');
-      }
-      for (final item in many) {
-        final id = '$item'.trim();
-        if (id.isNotEmpty) ids.add(id);
-      }
+    final ids = <String>{
+      ..._parseIdList(args['id']),
+      ..._parseIdList(args['ids']),
+    };
+    if (args.containsKey('ids') &&
+        args['ids'] != null &&
+        _parseIdList(args['ids']).isEmpty) {
+      return _toolError(toolCallId, '错误：ids 必须是非空字符串数组。');
     }
     if (ids.isEmpty) {
       return _toolError(toolCallId, '错误：必须传入要删除的角色 id (或 ids 数组)。');
@@ -594,10 +641,10 @@ class CharacterPromptsTool extends AgentTool {
          description:
              '统一管理多主体/角色提示词槽位。默认使用 AI 自动布局 (AI\'s Choice)：'
              '除非用户明确要求固定站位、漫画分镜占格或固定角落文字，否则 add/update 一律不要传 position_x/position_y（传坐标会强制切为自定义定位并限制自然构图）。\n'
-             '通过 action 选择操作：\n'
-             '- list: 查看当前全部角色槽位与定位模式；\n'
+             '通过 action 选择操作（省略 action 且无写参时默认 list）：\n'
+             '- list: 查看当前全部角色槽位与定位模式（可直接空参调用）；\n'
              '- add: 新增单个或批量角色槽位（支持 name/prompt/negative_prompt 或 characters 数组；坐标仅在确需手动定位时传）；\n'
-             '- update: 按 id 或 updates 数组批量修改角色槽位；\n'
+             '- update: 按 id 或 updates 数组批量修改角色槽位（支持 use_auto_position: true 恢复自动布局）；\n'
              '- remove: 按 id 或 ids 数组批量删除角色槽位。',
          parameters: const {
            'type': 'object',
@@ -605,7 +652,7 @@ class CharacterPromptsTool extends AgentTool {
              'action': {
                'type': 'string',
                'enum': ['list', 'add', 'update', 'remove'],
-               'description': '操作类型：list / add / update / remove',
+               'description': '操作类型：list（默认）/ add / update / remove',
              },
              'id': {
                'type': 'string',
@@ -629,6 +676,10 @@ class CharacterPromptsTool extends AgentTool {
                'description': '角色负向提示词 (add / update)',
              },
              'enabled': {'type': 'boolean', 'description': '是否启用该槽位'},
+             'use_auto_position': {
+               'type': 'boolean',
+               'description': 'true 时清除手动定位，恢复按启用顺序自动布局 (update)',
+             },
              'position_x': {
                'type': 'number',
                'description':
@@ -641,37 +692,155 @@ class CharacterPromptsTool extends AgentTool {
              },
              'characters': {
                'type': 'array',
-               'items': {'type': 'object'},
                'description': '批量新增的角色数组 (add；每项含 prompt，position_x/y 默认留空不传)',
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'name': {'type': 'string', 'description': '角色名称 (留空自动命名)'},
+                   'prompt': {'type': 'string', 'description': '角色正向提示词'},
+                   'negative_prompt': {
+                     'type': 'string',
+                     'description': '角色负向提示词',
+                   },
+                   'enabled': {'type': 'boolean'},
+                   'position_x': {'type': 'number'},
+                   'position_y': {'type': 'number'},
+                 },
+                 'required': ['prompt'],
+               },
              },
              'updates': {
                'type': 'array',
-               'items': {'type': 'object'},
                'description': '批量修改的角色数组，每项需含 id (update)',
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'id': {'type': 'string', 'description': '目标角色 ID'},
+                   'name': {'type': 'string'},
+                   'prompt': {'type': 'string'},
+                   'negative_prompt': {'type': 'string'},
+                   'enabled': {'type': 'boolean'},
+                   'use_auto_position': {'type': 'boolean'},
+                   'position_x': {'type': 'number'},
+                   'position_y': {'type': 'number'},
+                 },
+                 'required': ['id'],
+               },
              },
            },
-           'required': ['action'],
          },
        );
+
+  /// 旧拆分角色工具名 -> 统一工具 action 映射（供 Harness / Pipeline 透明兼容）
+  static const Map<String, String> legacyToolActions = {
+    'list_character_prompts': 'list',
+    'add_character_prompt': 'add',
+    'update_character_prompt': 'update',
+    'remove_character_prompt': 'remove',
+  };
+
+  /// 根据旧工具名解析对应 action；非旧工具名返回 null
+  static String? legacyActionForToolName(String toolName) =>
+      legacyToolActions[toolName.trim().toLowerCase()];
+
+  static bool _hasUpdateFields(Map<String, dynamic> args) {
+    const keys = [
+      'name',
+      'prompt',
+      'positive_prompt',
+      'caption',
+      'negative_prompt',
+      'uc',
+      'negative',
+      'enabled',
+      'position_x',
+      'position_y',
+      'x',
+      'y',
+      'center',
+      'use_auto_position',
+    ];
+    return keys.any((k) => args.containsKey(k) && args[k] != null);
+  }
+
+  /// 规范化 action 别名；漏传 action 时结合入参形态安全推断（空参默认 list）
+  static String _resolveAction(Map<String, dynamic> args) {
+    final raw = parseTextArg(args['action']).toLowerCase();
+    if (raw.isEmpty) {
+      if (args['updates'] != null) return 'update';
+      if (args['characters'] != null) return 'add';
+      final hasId = parseTextArg(args['id']).isNotEmpty;
+      final hasIds = _parseIdList(args['ids']).isNotEmpty;
+      final hasUpdates = _hasUpdateFields(args);
+      if (hasIds && !hasUpdates) return 'remove';
+      if (hasId) {
+        return hasUpdates ? 'update' : '__ambiguous_id__';
+      }
+      if (_extractOptionalPrompt(args) != null) return 'add';
+      return 'list';
+    }
+    return switch (raw) {
+      'list' ||
+      'get' ||
+      'view' ||
+      'read' ||
+      'show' ||
+      'ls' ||
+      'all' ||
+      'inspect' ||
+      'list_character_prompts' => 'list',
+      'add' ||
+      'create' ||
+      'new' ||
+      'insert' ||
+      'append' ||
+      'push' ||
+      'add_character_prompt' => 'add',
+      'update' ||
+      'edit' ||
+      'modify' ||
+      'patch' ||
+      'change' ||
+      'update_character_prompt' => 'update',
+      'set' =>
+        (args['updates'] != null || parseTextArg(args['id']).isNotEmpty)
+            ? 'update'
+            : (args['characters'] != null ||
+                  _extractOptionalPrompt(args) != null)
+            ? 'add'
+            : 'update',
+      'remove' ||
+      'delete' ||
+      'del' ||
+      'rm' ||
+      'drop' ||
+      'remove_character_prompt' => 'remove',
+      _ => raw,
+    };
+  }
 
   @override
   Future<ToolResult> execute(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final action = parseTextArg(args['action']).toLowerCase();
+    final action = _resolveAction(args);
     return switch (action) {
-      'list' ||
-      'get' ||
-      'view' ||
-      'read' => _listTool.execute(toolCallId, args),
+      'list' => _listTool.execute(toolCallId, args),
       'add' => _addTool.execute(toolCallId, args),
       'update' => _updateTool.execute(toolCallId, args),
-      'remove' || 'delete' => _removeTool.execute(toolCallId, args),
+      'remove' => _removeTool.execute(toolCallId, args),
+      '__ambiguous_id__' => ToolResult.error(
+        toolCallId: toolCallId,
+        content:
+            '错误：仅传了角色 id 但未指定 action，请明确传 action: "update"（附修改字段）或 action: "remove"。',
+      ),
       _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
-            '错误：character_prompts 的 action 必须是 list / add / update / remove。',
+            '错误：character_prompts 的 action 必须是 list / add / update / remove'
+            '（收到 "${parseTextArg(args['action'])}"）。'
+            '示例：{"action": "list"} 或 {"action": "add", "prompt": "girl, ..."}。',
       ),
     };
   }

@@ -187,7 +187,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
             onValueChanged: (cat) {
               _mutateState(() {
                 _selectedCategory = cat;
-                if (cat == _PromptLibraryViewState._inboxCategorySentinel) {
+                if (cat == PromptComboCategories.inboxSentinel) {
                   _activeSeriesFilter = null;
                 }
               });
@@ -205,7 +205,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   badgeLabel: '${counts[categories.first] ?? 0}',
                 ),
               AppSegmentedItem<String>(
-                value: _PromptLibraryViewState._inboxCategorySentinel,
+                value: PromptComboCategories.inboxSentinel,
                 label: l10n.libraryCategoryInbox,
                 tooltip: l10n.libraryCategoryInbox,
                 icon: Icons.inbox_outlined,

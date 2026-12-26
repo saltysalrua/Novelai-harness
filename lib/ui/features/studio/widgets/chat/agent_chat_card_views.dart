@@ -36,7 +36,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           Positioned.fill(
             child: AppFloatingHeaderScrim(
               scrimHeight: topReserve + 8,
-              stops: const [0.0, 0.72, 1.0],
+              stops: AppEdgeScrim.compactStops,
               midStopAlpha: 0.90,
               header: _buildCompactFloatingHeaderBar(),
             ),
@@ -53,7 +53,12 @@ extension _AgentChatCardViews on AgentChatCardState {
                 builder: (insetsContext) {
                   final keyboardVisible =
                       MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
-                  return Padding(
+                  return AnimatedPadding(
+                    duration: AppMotion.resolveDuration(
+                      insetsContext,
+                      AppMotionDurations.quick,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
                     padding: EdgeInsets.only(bottom: keyboardVisible ? 0 : 20),
                     child: inputBar,
                   );
@@ -290,7 +295,12 @@ extension _AgentChatCardViews on AgentChatCardState {
               final effectiveBottom = keyboardVisible
                   ? (scrollButtonBottom - 20.0).clamp(0.0, double.infinity)
                   : scrollButtonBottom;
-              return Padding(
+              return AnimatedPadding(
+                duration: AppMotion.resolveDuration(
+                  btnContext,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
                 padding: EdgeInsets.only(bottom: effectiveBottom),
                 child: ValueListenableBuilder<bool>(
                   valueListenable: _showScrollToBottom,
@@ -790,11 +800,13 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
   _AgentCardView? _mountedOverlay;
+  bool _overlayCompleted = false;
 
   @override
   void initState() {
     super.initState();
     _mountedOverlay = widget.overlayView;
+    _overlayCompleted = widget.overlayView != null;
     _controller = AnimationController(
       vsync: this,
       duration: AppMotionDurations.fast,
@@ -810,8 +822,14 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
 
   void _onAnimationStatus(AnimationStatus status) {
     if (!mounted) return;
+    final isCompleted = status == AnimationStatus.completed;
     if (status == AnimationStatus.dismissed && widget.overlayView == null) {
-      setState(() => _mountedOverlay = null);
+      setState(() {
+        _mountedOverlay = null;
+        _overlayCompleted = false;
+      });
+    } else if (_overlayCompleted != isCompleted) {
+      setState(() => _overlayCompleted = isCompleted);
     }
   }
 
@@ -821,9 +839,11 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
     if (!TickerMode.valuesOf(context).enabled) {
       if (widget.overlayView != null) {
         _controller.value = 1.0;
+        _overlayCompleted = true;
       } else {
         _controller.value = 0.0;
         _mountedOverlay = null;
+        _overlayCompleted = false;
       }
     }
   }
@@ -842,14 +862,18 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
       _mountedOverlay = next;
       if (skipAnimation) {
         _controller.value = 1.0;
+        _overlayCompleted = true;
       } else {
         _controller.forward(from: prev == null ? 0.0 : _controller.value);
+        _overlayCompleted = _controller.isCompleted;
       }
     } else {
       if (skipAnimation) {
         _controller.value = 0.0;
         _mountedOverlay = null;
+        _overlayCompleted = false;
       } else {
+        _overlayCompleted = false;
         _controller.reverse();
       }
     }
@@ -869,11 +893,10 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
     final hasActiveOverlay = activeOverlay != null;
     final mountedView = activeOverlay ?? _mountedOverlay;
 
-    // 底层对话舞台始终保持在 Stack 槽位 1，通过 Offstage 维持 Element、滚动位置与布局有效
-    // （避免卸载重建导致的跳顶闪烁，同时避免遮挡期间干扰语义/文本查找）；
-    // 槽位 0 垫与对话同色的 cardBackground，杜绝淡入淡出时透出外层 canvasBackground 闪烁。
+    // 底层对话舞台始终保持在 Stack 槽位 1，入场淡入期间保持可见（避免首帧露底闪烁），
+    // 同时立即拦截焦点与指针事件；待覆盖层完全不透明后再 Offstage 隐藏。
     final baseLayer = Offstage(
-      offstage: hasActiveOverlay,
+      offstage: hasActiveOverlay && _controller.isCompleted,
       child: ExcludeFocus(
         excluding: hasActiveOverlay,
         child: IgnorePointer(
