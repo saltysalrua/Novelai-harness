@@ -19,6 +19,8 @@ import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 
@@ -27,6 +29,7 @@ abstract interface class InboxOrganizerHost {
   AppConfig get config;
   NaiGenerationParams get params;
   NaiAccountInfo? get accountInfo;
+  AppLocalizations get l10n;
 
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
   Future<void> updateConfig(AppConfig newConfig);
@@ -47,7 +50,8 @@ abstract interface class InboxOrganizerHost {
 /// 词库待整理区后台整理 Agent 独立领域控制器：
 /// 持有独立后台 [AgentHarness]、流订阅、60ms 节流日志缓冲与隔离预览图重跑管线，
 /// 仅触发整理日志面板局部刷新，彻底剥离出 StudioViewModel 主体。
-class InboxOrganizerController extends ChangeNotifier {
+class InboxOrganizerController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   InboxOrganizerController({
     required this._host,
     required this._library,
@@ -80,7 +84,6 @@ class InboxOrganizerController extends ChangeNotifier {
   StreamSubscription<HarnessEvent>? _sub;
   Timer? _logFlushTimer;
   bool _aborted = false;
-  bool _alive = true;
 
   /// 粗粒度状态通知器（仅在运行态、状态文案、模型名、有无日志或设置变化时通知）
   Listenable get statusListenable => _statusVersion;
@@ -169,7 +172,7 @@ class InboxOrganizerController extends ChangeNotifier {
         inboxOrganizerCustomInstructions: customInstructions,
       ),
     );
-    if (!_alive) return;
+    if (!isAlive) return;
     _library.notifyExternalChange();
     _notifyState(forceStatus: true);
   }
@@ -192,14 +195,14 @@ class InboxOrganizerController extends ChangeNotifier {
   }
 
   void _notifyLiveStreamThrottled() {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (!_lastStatusHasLogs && hasLogs) {
       _syncStatusNotifier();
     }
     if (_logFlushTimer != null) return;
     _logFlushTimer = Timer(const Duration(milliseconds: 60), () {
       _logFlushTimer = null;
-      if (!_alive) return;
+      if (!isAlive) return;
       _liveStreamVersion.value++;
       if (hasListeners) {
         super.notifyListeners();
@@ -212,7 +215,7 @@ class InboxOrganizerController extends ChangeNotifier {
     bool liveChanged = false,
     bool forceStatus = false,
   }) {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (liveChanged) {
       _logFlushTimer?.cancel();
       _logFlushTimer = null;
@@ -295,7 +298,7 @@ class InboxOrganizerController extends ChangeNotifier {
     if (!_isOrganizing) return;
     _aborted = true;
     _harness?.abort();
-    _status = '已请求停止整理…';
+    _status = _host.l10n.organizerStatusStopRequested;
     _notifyState();
   }
 
@@ -309,9 +312,10 @@ class InboxOrganizerController extends ChangeNotifier {
     int height = 1216,
   }) async {
     final cfg = _host.config;
+    final l10n = _host.l10n;
     final apiKey = cfg.novelAiKey.trim();
     if (apiKey.isEmpty) {
-      return (ok: false, message: '未配置 NovelAI API Key，无法自动重跑预览图。');
+      return (ok: false, message: l10n.organizerPreviewNoApiKey);
     }
 
     final params = _host.params;
@@ -363,8 +367,7 @@ class InboxOrganizerController extends ChangeNotifier {
     if (estimatedCost != 0 && cfg.opusFreeMode) {
       return (
         ok: false,
-        message:
-            '当前账号无法免点生成该预览图（预计消耗 $estimatedCost Anlas，已开启免点保护），已跳过重跑并保留原预览图。',
+        message: l10n.organizerPreviewOpusProtected(estimatedCost),
       );
     }
 
@@ -373,9 +376,11 @@ class InboxOrganizerController extends ChangeNotifier {
         apiKey: apiKey,
         params: genParams,
       );
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) {
+        return (ok: false, message: l10n.organizerPreviewWorkbenchClosed);
+      }
       if (rawBytes == null || rawBytes.isEmpty) {
-        return (ok: false, message: '预览图生成返回空字节。');
+        return (ok: false, message: l10n.organizerPreviewEmptyBytes);
       }
       _host.recordImageGeneration(
         key: 'preview_${entry.id}_${DateTime.now().millisecondsSinceEpoch}',
@@ -384,20 +389,27 @@ class InboxOrganizerController extends ChangeNotifier {
         opusFree: estimatedCost == 0,
       );
       final scaled = await downscalePreviewBytes(rawBytes);
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) {
+        return (ok: false, message: l10n.organizerPreviewWorkbenchClosed);
+      }
       final savedPath = await _library.savePreviewFromBytes(
         scaled,
         prefix: 'preview',
       );
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) {
+        return (ok: false, message: l10n.organizerPreviewWorkbenchClosed);
+      }
       if (savedPath == null || savedPath.isEmpty) {
-        return (ok: false, message: '预览图落盘失败。');
+        return (ok: false, message: l10n.organizerPreviewSaveFailed);
       }
       final latestEntry = _library.entries
           .where((e) => e.id == entry.id)
           .firstOrNull;
       if (latestEntry == null) {
-        return (ok: false, message: '条目「${entry.title}」已不存在。');
+        return (
+          ok: false,
+          message: l10n.organizerPreviewEntryNotFound(entry.title),
+        );
       }
       await _library.updateEntry(
         latestEntry.copyWith(
@@ -407,11 +419,15 @@ class InboxOrganizerController extends ChangeNotifier {
       );
       return (
         ok: true,
-        message:
-            '已为「${latestEntry.title}」(${latestEntry.id}) 重新生成专属预览图 (${width}x$height)。',
+        message: l10n.organizerPreviewRegenerated(
+          latestEntry.title,
+          latestEntry.id,
+          width,
+          height,
+        ),
       );
     } catch (e) {
-      return (ok: false, message: '重跑预览图失败：$e');
+      return (ok: false, message: l10n.organizerPreviewFailed('$e'));
     }
   }
 
@@ -421,7 +437,7 @@ class InboxOrganizerController extends ChangeNotifier {
     LlmProvider? overrideProviderForTest,
     bool? overrideMultimodalForTest,
   }) async {
-    if (!_alive || _isOrganizing) return;
+    if (!isAlive || _isOrganizing) return;
     if (_library.inboxItems.isEmpty) return;
 
     final resolved = resolveModel();
@@ -450,14 +466,15 @@ class InboxOrganizerController extends ChangeNotifier {
         : providerCfg.id;
     _modelLabel = '$providerDisplayName / ${modelCfg.name}';
 
+    final l10n = _host.l10n;
     if (!canRun) {
-      _status = '整理未启动：模型未配置 API Key';
+      _status = l10n.organizerStatusMissingApiKey;
       _appendLog(
         InboxOrganizerLogEntry(
           timestamp: DateTime.now(),
           kind: InboxOrganizerLogKind.error,
-          title: '配置缺失',
-          text: '请先在设置中为「$_modelLabel」填写 API Key，或切换为已配置的模型。',
+          title: l10n.organizerLogTitleMissingConfig,
+          text: l10n.organizerLogMissingApiKeyDetail(_modelLabel!),
           isError: true,
         ),
         liveChanged: hadLiveBeforeClear,
@@ -468,8 +485,8 @@ class InboxOrganizerController extends ChangeNotifier {
     _isOrganizing = true;
     _library.beginAutoSyncSuppression();
     _status = inboxItemId != null
-        ? '正在后台整理条目 $inboxItemId…'
-        : '正在后台整理全部 ${_library.inboxItems.length} 项…';
+        ? l10n.organizerStatusOrganizingOne(inboxItemId)
+        : l10n.organizerStatusOrganizingAll(_library.inboxItems.length);
     _library.notifyExternalChange();
     _notifyState(
       logsChanged: hadLogsBeforeClear,
@@ -493,19 +510,37 @@ class InboxOrganizerController extends ChangeNotifier {
     final customInstructions = cfg.inboxOrganizerCustomInstructions.trim();
     final resolvedThinkingEffort = resolveThinkingEffort(modelCfg);
 
+    final startSegments = <String>[
+      l10n.organizerLogModelSegment(
+        _modelLabel!,
+        resolved.isFollowingMain ? l10n.organizerLogFollowingMainSuffix : '',
+      ),
+      if (resolvedThinkingEffort != null)
+        l10n.organizerLogThinkingSegment(resolvedThinkingEffort.id),
+      l10n.organizerLogVisionSegment(
+        multimodal
+            ? l10n.organizerLogVisionSupported
+            : l10n.organizerLogVisionTextOnly,
+      ),
+      l10n.organizerLogAutoRerunSegment(
+        autoRerun ? l10n.organizerLogEnabled : l10n.organizerLogDisabled,
+      ),
+      if (selectedPreset != null)
+        l10n.organizerLogPresetSegment(selectedPreset.name)
+      else
+        l10n.organizerLogRulesBuiltInOnly,
+      if (customInstructions.isNotEmpty)
+        l10n.organizerLogCustomInstructionsAttached,
+      if (excludedSet.isNotEmpty)
+        l10n.organizerLogAllowedCategoriesSegment(allowedCategories.join('/')),
+    ];
+
     _appendLog(
       InboxOrganizerLogEntry(
         timestamp: DateTime.now(),
         kind: InboxOrganizerLogKind.system,
-        title: '后台整理已启动',
-        text:
-            '模型: $_modelLabel${resolved.isFollowingMain ? ' (跟随主模型)' : ''} · '
-            '${resolvedThinkingEffort != null ? '思考: ${resolvedThinkingEffort.id} · ' : ''}'
-            '视觉: ${multimodal ? '支持' : '纯文本'} · '
-            '自动重跑预览图: ${autoRerun ? '开启' : '关闭'}'
-            '${selectedPreset != null ? ' · 附加预设: ${selectedPreset.name} (+内置规则)' : ' · 规则: 仅内置规则'}'
-            '${customInstructions.isNotEmpty ? ' · 已附自定义指令' : ''}'
-            '${excludedSet.isNotEmpty ? ' · 允许分类: ${allowedCategories.join('/')}' : ''}',
+        title: l10n.organizerLogTitleStarted,
+        text: startSegments.join(' · '),
       ),
     );
 
@@ -603,7 +638,7 @@ class InboxOrganizerController extends ChangeNotifier {
       final stream = harness.send(taskPrompt, temperature: cfg.llmTemperature);
       _sub = stream.listen(
         (event) {
-          if (!_alive) return;
+          if (!isAlive) return;
           switch (event) {
             case ThoughtDeltaEvent(:final delta):
               _liveThoughts.write(delta);
@@ -629,7 +664,7 @@ class InboxOrganizerController extends ChangeNotifier {
               if (argsPreview.length > 360) {
                 argsPreview = '${argsPreview.substring(0, 360)}…';
               }
-              _status = '调用工具: ${toolCall.name}';
+              _status = _host.l10n.organizerStatusCallingTool(toolCall.name);
               _appendLog(
                 InboxOrganizerLogEntry(
                   timestamp: DateTime.now(),
@@ -646,13 +681,15 @@ class InboxOrganizerController extends ChangeNotifier {
               }
               if (result.imageBase64 != null &&
                   result.imageBase64!.isNotEmpty) {
-                text = '$text\n[已附视觉图片]';
+                text = '$text\n${_host.l10n.organizerLogVisualImageAttached}';
               }
               _appendLog(
                 InboxOrganizerLogEntry(
                   timestamp: DateTime.now(),
                   kind: InboxOrganizerLogKind.toolResult,
-                  title: result.isError ? '工具返回错误' : '工具执行完成',
+                  title: result.isError
+                      ? _host.l10n.organizerLogToolResultError
+                      : _host.l10n.organizerLogToolResultDone,
                   text: text,
                   isError: result.isError,
                 ),
@@ -669,7 +706,10 @@ class InboxOrganizerController extends ChangeNotifier {
                 InboxOrganizerLogEntry(
                   timestamp: DateTime.now(),
                   kind: InboxOrganizerLogKind.system,
-                  title: '自动重试 ($attempt/$maxAttempts)',
+                  title: _host.l10n.organizerLogRetryTitle(
+                    attempt,
+                    maxAttempts,
+                  ),
                   text: reason,
                 ),
               );
@@ -680,7 +720,7 @@ class InboxOrganizerController extends ChangeNotifier {
                 InboxOrganizerLogEntry(
                   timestamp: DateTime.now(),
                   kind: InboxOrganizerLogKind.error,
-                  title: '整理出错',
+                  title: _host.l10n.organizerLogFallbackError,
                   text: error,
                   isError: true,
                 ),
@@ -701,7 +741,7 @@ class InboxOrganizerController extends ChangeNotifier {
             InboxOrganizerLogEntry(
               timestamp: DateTime.now(),
               kind: InboxOrganizerLogKind.error,
-              title: '运行异常',
+              title: _host.l10n.organizerLogRuntimeErrorTitle,
               text: '$e',
               isError: true,
             ),
@@ -723,7 +763,7 @@ class InboxOrganizerController extends ChangeNotifier {
         InboxOrganizerLogEntry(
           timestamp: DateTime.now(),
           kind: InboxOrganizerLogKind.error,
-          title: '启动失败',
+          title: _host.l10n.organizerLogStartFailedTitle,
           text: '$e',
           isError: true,
         ),
@@ -739,18 +779,25 @@ class InboxOrganizerController extends ChangeNotifier {
         _harness = null;
       }
       _isOrganizing = false;
-      _status = _aborted ? '已停止整理' : (hadError ? '整理异常结束' : '后台整理已完成');
+      final endL10n = _host.l10n;
+      _status = _aborted
+          ? endL10n.organizerStatusStopped
+          : (hadError
+                ? endL10n.organizerStatusEndedWithError
+                : endL10n.organizerStatusCompleted);
       _appendLog(
         InboxOrganizerLogEntry(
           timestamp: DateTime.now(),
           kind: InboxOrganizerLogKind.system,
           title: _status,
-          text:
-              '剩余待整理 ${_library.inboxItems.length} 项 · 词库共 ${_library.entries.length} 条。',
+          text: endL10n.organizerLogFinishSummary(
+            _library.inboxItems.length,
+            _library.entries.length,
+          ),
         ),
         liveChanged: flushed,
       );
-      if (_alive) {
+      if (isAlive) {
         _library.notifyExternalChange();
       }
       // 后台整理期间暂缓的自动云同步：无论是否已销毁都配对释放抑制计数，存活时合并上传一次
@@ -839,7 +886,7 @@ class InboxOrganizerController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _harness?.abort();
     _harness?.dispose();
     _harness = null;

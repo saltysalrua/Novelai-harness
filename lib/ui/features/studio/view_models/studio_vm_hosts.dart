@@ -285,6 +285,9 @@ class _StudioInboxOrganizerHost implements InboxOrganizerHost {
   NaiAccountInfo? get accountInfo => _vm._accountInfo;
 
   @override
+  AppLocalizations get l10n => _vm.vmL10n;
+
+  @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
       _vm.canvas.ensureImageLoaded(image);
 

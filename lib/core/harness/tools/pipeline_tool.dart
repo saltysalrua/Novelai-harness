@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
@@ -167,15 +168,23 @@ class RunPipelineTool extends AgentTool {
       }
 
       var resolvedToolName = toolName;
-      String? legacyDanbooruAction;
+      String? legacyAction;
       var targetTool = registry.get(resolvedToolName);
       if (targetTool == null) {
-        final mappedAction = DanbooruTagsTool.legacyActionForToolName(
+        final danbooruAction = DanbooruTagsTool.legacyActionForToolName(
           resolvedToolName,
         );
-        if (mappedAction != null && registry.get('danbooru_tags') != null) {
+        final characterAction = CharacterPromptsTool.legacyActionForToolName(
+          resolvedToolName,
+        );
+        if (danbooruAction != null && registry.get('danbooru_tags') != null) {
           resolvedToolName = 'danbooru_tags';
-          legacyDanbooruAction = mappedAction;
+          legacyAction = danbooruAction;
+          targetTool = registry.get(resolvedToolName);
+        } else if (characterAction != null &&
+            registry.get('character_prompts') != null) {
+          resolvedToolName = 'character_prompts';
+          legacyAction = characterAction;
           targetTool = registry.get(resolvedToolName);
         }
       }
@@ -202,8 +211,8 @@ class RunPipelineTool extends AgentTool {
       final resolvedArgs = rawArgs is Map
           ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
           : <String, dynamic>{};
-      if (legacyDanbooruAction != null && !resolvedArgs.containsKey('action')) {
-        resolvedArgs['action'] = legacyDanbooruAction;
+      if (legacyAction != null && !resolvedArgs.containsKey('action')) {
+        resolvedArgs['action'] = legacyAction;
       }
 
       final ToolResult stepResult;

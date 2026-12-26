@@ -1,5 +1,6 @@
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/character_prompt_tools.dart';
 import 'package:novelai_harness/core/harness/tools/danbooru_search_tools.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
@@ -118,11 +119,21 @@ abstract final class HarnessToolExecutor {
     var effectiveArgs = call.arguments;
     var tool = tools.get(targetName);
     if (tool == null) {
-      final legacyAction = DanbooruTagsTool.legacyActionForToolName(targetName);
-      if (legacyAction != null && tools.get('danbooru_tags') != null) {
+      final danbooruAction = DanbooruTagsTool.legacyActionForToolName(
+        targetName,
+      );
+      final characterAction = CharacterPromptsTool.legacyActionForToolName(
+        targetName,
+      );
+      if (danbooruAction != null && tools.get('danbooru_tags') != null) {
         targetName = 'danbooru_tags';
         tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': legacyAction};
+        effectiveArgs = {...call.arguments, 'action': danbooruAction};
+      } else if (characterAction != null &&
+          tools.get('character_prompts') != null) {
+        targetName = 'character_prompts';
+        tool = tools.get(targetName);
+        effectiveArgs = {...call.arguments, 'action': characterAction};
       }
     }
     if (isCancelled()) {

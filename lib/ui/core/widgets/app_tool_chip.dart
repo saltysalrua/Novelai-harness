@@ -123,7 +123,8 @@ class _AppToolChipState extends State<AppToolChip> {
     final isEnabled = widget.onTap != null;
 
     final Color baseUnselectedBg =
-        widget.unselectedBackgroundColor ?? Colors.transparent;
+        widget.unselectedBackgroundColor ??
+        colors.borderSubtle.withValues(alpha: 0);
     final Color hoveredUnselectedBg = widget.unselectedBackgroundColor == null
         ? colors.borderSubtle
         : Color.alphaBlend(colors.borderSubtle, baseUnselectedBg);

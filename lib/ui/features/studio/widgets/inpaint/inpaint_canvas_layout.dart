@@ -813,22 +813,40 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
     return ValueListenableBuilder<double>(
       valueListenable: _imageLodNotifier,
       builder: (context, lod, _) {
+        int upperFor(int nativePx) =>
+            nativePx > 0 ? math.min(nativePx, maxDecodeSide) : maxDecodeSide;
+
         int computeBoundedSide(double logicalExtent, int nativePx) {
-          final upper = nativePx > 0
-              ? math.min(nativePx, maxDecodeSide)
-              : maxDecodeSide;
+          final upper = upperFor(nativePx);
           final rawPx = logicalExtent * effectiveDpr * lod;
           if (!rawPx.isFinite || rawPx <= 0) {
-            return math.min(128, upper).clamp(1, maxDecodeSide);
+            return math.min(256, upper).clamp(1, maxDecodeSide);
           }
-          final quantized = (rawPx / 128.0).ceil() * 128;
+          final quantized = (rawPx / 256.0).ceil() * 256;
           return math
-              .min(math.max(128, quantized), upper)
+              .min(math.max(256, quantized), upper)
               .clamp(1, maxDecodeSide);
         }
 
-        final cacheW = computeBoundedSide(imageRect.width, nativeW);
-        final cacheH = computeBoundedSide(imageRect.height, nativeH);
+        var cacheW = computeBoundedSide(imageRect.width, nativeW);
+        var cacheH = computeBoundedSide(imageRect.height, nativeH);
+        if (lod <= 1.0) {
+          final activeIds = <String>{
+            if (vm.inpaint.sourceImage != null) vm.inpaint.sourceImage!.id,
+            if (vm.inpaint.activeResult != null) vm.inpaint.activeResult!.id,
+          };
+          _baseDecodeSizeByImageId.removeWhere(
+            (id, _) => !activeIds.contains(id),
+          );
+          final upperW = upperFor(nativeW);
+          final upperH = upperFor(nativeH);
+          final prev = _baseDecodeSizeByImageId[image.id];
+          if (prev != null) {
+            cacheW = math.max(cacheW, math.min(prev.w, upperW));
+            cacheH = math.max(cacheH, math.min(prev.h, upperH));
+          }
+          _baseDecodeSizeByImageId[image.id] = (w: cacheW, h: cacheH);
+        }
         final filterQuality = lod > 1.0
             ? FilterQuality.medium
             : FilterQuality.low;

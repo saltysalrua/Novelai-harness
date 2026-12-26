@@ -83,6 +83,8 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   bool _isMotionHoldActive = false;
   bool _suppressMotionPulse = false;
   final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
+  // 1x 浏览态高水位解码尺寸缓存 (仅记录当前底图/候选结果，防止侧栏收展与拖拽分页来回降档重解码)
+  final Map<String, ({int w, int h})> _baseDecodeSizeByImageId = {};
 
   // 交互模式与光标/显隐局部状态 (全用 ValueNotifier，高频交互零 setState)
   final ValueNotifier<bool> _isSpacePressedNotifier = ValueNotifier<bool>(
@@ -264,6 +266,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _livePaintRevision.dispose();
     _committedPicture?.dispose();
     _committedPicture = null;
+    _baseDecodeSizeByImageId.clear();
     super.dispose();
   }
 

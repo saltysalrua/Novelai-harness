@@ -120,7 +120,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           ? l10n.tagBrowserAddedTag(shownTag)
           : l10n.tagBrowserAddedTagWithZh(shownTag, zh),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppToastDurations.brief,
     );
   }
 

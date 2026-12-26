@@ -248,10 +248,15 @@ abstract final class AppMotionCurves {
   /// 宽缩收起与手风琴高度平滑过渡 (`cubic-bezier(0.20, 0.90, 0.30, 1.0)`)
   static const Curve morphOut = Cubic(0.20, 0.90, 0.30, 1.0);
 
+  /// 桌面端大面积空间形变曲线 (`cubic-bezier(0.32, 0.72, 0.0, 1.0)`)
+  ///
+  /// 对齐 macOS / iPadOS 原生导航形变节奏，用于设置页宽屏侧栏/卡片同步形变。
+  static const Curve desktopMorph = Cubic(0.32, 0.72, 0.0, 1.0);
+
   /// 次级路由同构退让/归位缓动曲线 (`cubic-bezier(0.32, 0.72, 0.0, 1.0)`)
   ///
   /// 无过冲，可安全用于透明度与空间平移联动。
-  static const Curve routeMorph = Cubic(0.32, 0.72, 0.0, 1.0);
+  static const Curve routeMorph = desktopMorph;
 
   // --- 反向退场翻转曲线令牌 (Compile-time FlippedCurve Tokens) ---
 
@@ -264,8 +269,11 @@ abstract final class AppMotionCurves {
   /// [morphOut] 的翻转退场曲线；用于宽缩与手风琴收起过渡。
   static const Curve morphOutReverse = FlippedCurve(morphOut);
 
+  /// [desktopMorph] 的翻转退场曲线；用于设置页宽屏关闭回弹。
+  static const Curve desktopMorphReverse = FlippedCurve(desktopMorph);
+
   /// [routeMorph] 的翻转退场曲线；用于次级路由返回归位。
-  static const Curve routeMorphReverse = FlippedCurve(routeMorph);
+  static const Curve routeMorphReverse = desktopMorphReverse;
 }
 
 /// 全局动效位移动距令牌 (Motion Distance Tokens, 逻辑像素 dp)
@@ -284,6 +292,9 @@ abstract final class AppMotionDistances {
 
   /// 16.0 - Toast 升起位移 (`--toast-distance`)
   static const double toast = 16.0;
+
+  /// 18.0 - 窄屏路由水平滑入位移 (设置页等窄屏整页过渡)
+  static const double narrowSlide = 18.0;
 
   /// 30.0 - 强调大位移 (`--distance-large`)
   static const double large = 30.0;

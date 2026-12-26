@@ -721,7 +721,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         } else {
           _mutateState(() {
             _searchController.clear();
-            _selectedCategory = '全部';
+            _selectedCategory = PromptComboCategories.allSentinel;
             _activeSeriesFilter = null;
           });
         }

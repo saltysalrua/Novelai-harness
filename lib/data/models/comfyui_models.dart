@@ -8,8 +8,6 @@
 /// - AIImageOutput 节点发布生成图片 (`/pt/ai/image/latest` / `raw`)。
 library;
 
-import 'dart:typed_data';
-
 /// ComfyUI Bridge 连接状态 (供生成坞 / 参数页状态卡展示)
 enum ComfyUiConnectionStatus { disconnected, connecting, connected }
 
@@ -164,14 +162,6 @@ class ComfyUiBridgeImage {
       time: (json['time'] as num?)?.toDouble() ?? 0,
     );
   }
-}
-
-/// ComfyUI 拉回的成品图 (全分辨率字节 + 来源信息)。
-class ComfyUiGeneratedImage {
-  final Uint8List bytes;
-  final ComfyUiBridgeImage entry;
-
-  const ComfyUiGeneratedImage({required this.bytes, required this.entry});
 }
 
 /// AI Bridge 通信异常 (连接失败 / HTTP 非 2xx / 响应结构异常)。

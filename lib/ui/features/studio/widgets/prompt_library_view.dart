@@ -73,13 +73,12 @@ class PromptLibraryView extends StatefulWidget {
 
 class _PromptLibraryViewState extends State<PromptLibraryView> {
   static final Listenable _emptyListenable = Listenable.merge(const []);
-  static const String _inboxCategorySentinel = '__inbox__';
 
   final TextEditingController _searchController = TextEditingController();
   late final SmoothWheelScrollController _gridScrollController;
   final ValueNotifier<int> _scrollBucket = ValueNotifier<int>(0);
 
-  String _selectedCategory = '全部';
+  String _selectedCategory = PromptComboCategories.allSentinel;
   String _searchQuery = '';
   bool _showOrganizerLogs = false;
   bool _groupBySeries = true;
@@ -87,7 +86,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   String? _lastSeriesBannerName;
   int _lastSeriesBannerCount = 0;
 
-  bool get _isInboxSelected => _selectedCategory == _inboxCategorySentinel;
+  bool get _isInboxSelected =>
+      _selectedCategory == PromptComboCategories.inboxSentinel;
 
   // 派生状态缓存：避免每次 build 对全量词库重复统计与过滤
   List<PromptComboEntry>? _cachedSourceEntries;
@@ -173,7 +173,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final cfg = widget.viewModel.config.semanticSearch;
     if (!cfg.isEmbeddingReady && !cfg.isRerankReady) return;
     final epoch = ++_semanticSearchEpoch;
-    final category = _selectedCategory == '全部' ? '' : _selectedCategory;
+    final category = _selectedCategory == PromptComboCategories.allSentinel
+        ? ''
+        : _selectedCategory;
     final series = _activeSeriesFilter?.trim() ?? '';
     _semanticDebounceTimer = Timer(const Duration(milliseconds: 450), () async {
       if (!mounted || epoch != _semanticSearchEpoch) return;
@@ -220,8 +222,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
   void _ensureDerivedData(List<PromptComboEntry> entries) {
     final entriesChanged = !identical(_cachedSourceEntries, entries);
     if (entriesChanged) {
-      final counts = <String, int>{'全部': entries.length};
-      final catSet = <String>{'全部', ...PromptComboCategories.defaults};
+      final counts = <String, int>{
+        PromptComboCategories.allSentinel: entries.length,
+      };
+      final catSet = <String>{
+        PromptComboCategories.allSentinel,
+        ...PromptComboCategories.defaults,
+      };
       for (final entry in entries) {
         final cat = entry.category.trim();
         if (cat.isNotEmpty) {
@@ -245,7 +252,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         _cachedSeriesFilter != _activeSeriesFilter ||
         _cachedSortMode != sortMode) {
       final q = _searchQuery.trim();
-      final filterByCategory = _selectedCategory != '全部';
+      final filterByCategory =
+          _selectedCategory != PromptComboCategories.allSentinel;
       final filterByQuery = q.isNotEmpty;
       final filterBySeries =
           _activeSeriesFilter != null && _activeSeriesFilter!.trim().isNotEmpty;
@@ -305,7 +313,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryExportCopied,
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     } catch (e) {
       if (!mounted) return;
@@ -313,7 +321,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryExportFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }
@@ -331,7 +339,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryImportSuccess(count),
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }
@@ -363,7 +371,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: message,
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -378,7 +386,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.libraryApplyStyleSuccess(combo.title),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -442,7 +450,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         parts.join(' + '),
       ),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1600),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -474,7 +482,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryApplyRefMissingFiles,
         tone: AppToastTone.warning,
-        duration: const Duration(milliseconds: 1600),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -485,7 +493,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         parts.join(' + '),
       ),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1600),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -500,7 +508,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySentComboToAgent(combo.title),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
     (widget.onSentToChat ?? widget.onClose)?.call();
   }
@@ -514,7 +522,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySentSeriesToAgent(clean),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
     (widget.onSentToChat ?? widget.onClose)?.call();
   }
@@ -524,7 +532,9 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     if (clean.isEmpty) return;
     setState(() {
       _activeSeriesFilter = clean;
-      if (_isInboxSelected) _selectedCategory = '全部';
+      if (_isInboxSelected) {
+        _selectedCategory = PromptComboCategories.allSentinel;
+      }
     });
     if (_gridScrollController.hasClients) {
       _gridScrollController.jumpTo(0);
@@ -548,7 +558,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySeriesRemovedToast,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -560,7 +570,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(result.seriesName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -601,7 +611,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(result.seriesName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -625,7 +635,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(nextName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -649,7 +659,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySeriesDissolvedToast(seriesName),
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }
@@ -673,7 +683,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: formatPromptLibrarySyncSummary(l10n, result),
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     } catch (e) {
       if (!mounted) return;
@@ -681,7 +691,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySyncFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     }
   }
@@ -704,7 +714,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryDeletedCombo(combo.title),
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1200),
+        duration: AppToastDurations.brief,
       );
     }
   }
@@ -758,7 +768,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: context.l10n.libraryInboxDeleted,
       tone: AppToastTone.info,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -779,7 +789,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryInboxCleared,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }
