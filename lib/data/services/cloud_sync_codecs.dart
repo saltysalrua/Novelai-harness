@@ -9,6 +9,7 @@ import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
@@ -85,13 +86,43 @@ class CloudSyncCodecs {
     return sha256.convert(utf8.encode(canonical)).toString();
   }
 
-  /// 批量在后台 Isolate 计算稳定内容 SHA-256 摘要，低于阈值时直接同步执行以避免 Isolate 启动开销
+  /// 按估算 JSON 字节阈值决定同步或在后台 Isolate 计算单个稳定内容 SHA-256 摘要
+  static Future<String> stableJsonDigestAsync(
+    Object? value, {
+    int thresholdBytes = kIsolateJsonThresholdBytes,
+  }) {
+    if (thresholdBytes > 0 &&
+        estimateJsonEncodedSize(value, limit: thresholdBytes) <
+            thresholdBytes) {
+      return Future<String>.value(stableJsonDigest(value));
+    }
+    return runIsolated(stableJsonDigest, value);
+  }
+
+  /// 批量在后台 Isolate 计算稳定内容 SHA-256 摘要，当条目数或累计估算字节达到阈值时卸载到后台线程
   static Future<Map<String, String>> stableJsonDigestBatchAsync(
     Map<String, Object?> valuesByKey, {
     int isolateThresholdCount = 32,
+    int isolateThresholdBytes = kIsolateJsonThresholdBytes,
   }) async {
     if (valuesByKey.isEmpty) return const <String, String>{};
-    if (valuesByKey.length < isolateThresholdCount) {
+    var shouldIsolate = valuesByKey.length >= isolateThresholdCount;
+    if (!shouldIsolate && isolateThresholdBytes > 0) {
+      var estimatedTotal = 0;
+      for (final value in valuesByKey.values) {
+        final remaining = isolateThresholdBytes - estimatedTotal;
+        if (remaining <= 0) {
+          shouldIsolate = true;
+          break;
+        }
+        estimatedTotal += estimateJsonEncodedSize(value, limit: remaining);
+        if (estimatedTotal >= isolateThresholdBytes) {
+          shouldIsolate = true;
+          break;
+        }
+      }
+    }
+    if (!shouldIsolate) {
       return <String, String>{
         for (final entry in valuesByKey.entries)
           entry.key: stableJsonDigest(entry.value),
@@ -120,6 +151,11 @@ class CloudSyncCodecs {
 
   static String sha256Bytes(Uint8List bytes) =>
       sha256.convert(bytes).toString();
+
+  static Future<String> sha256BytesAsync(
+    Uint8List bytes, {
+    int thresholdBytes = kIsolateSha256ThresholdBytes,
+  }) => sha256BytesIsolated(bytes, thresholdBytes: thresholdBytes);
 
   static String modelKeyDocKey(String modelKey) {
     final digest = sha256.convert(utf8.encode(modelKey)).toString();
@@ -444,6 +480,12 @@ class CloudSyncCodecs {
   static String normalizeBaseUrl(String raw) =>
       _CloudSyncProviderCodecs.normalizeBaseUrl(raw);
 
+  static String? normalizeEndpointOrigin(String? raw) =>
+      _CloudSyncProviderCodecs.normalizeEndpointOrigin(raw);
+
+  static bool hasSameEndpointOrigin(String? a, String? b) =>
+      _CloudSyncProviderCodecs.hasSameEndpointOrigin(a, b);
+
   static String providerEndpointSignature(String baseUrl, String protocolId) =>
       _CloudSyncProviderCodecs.providerEndpointSignature(baseUrl, protocolId);
 
@@ -475,8 +517,15 @@ class CloudSyncCodecs {
 
   static AppConfig applyRedactedProviderProfiles(
     AppConfig base,
-    Map<String, dynamic> payload,
-  ) => _CloudSyncProviderCodecs.applyRedactedProviderProfiles(base, payload);
+    Map<String, dynamic> payload, {
+    bool keepUnmatchedLocalProviders = false,
+    List<String>? originMismatchWarnings,
+  }) => _CloudSyncProviderCodecs.applyRedactedProviderProfiles(
+    base,
+    payload,
+    keepUnmatchedLocalProviders: keepUnmatchedLocalProviders,
+    originMismatchWarnings: originMismatchWarnings,
+  );
 
   static AppConfig applyGranularProviderProfiles(
     AppConfig base, {
@@ -487,6 +536,7 @@ class CloudSyncCodecs {
     Map<String, dynamic>? pulledSemanticSearch,
     Map<String, dynamic>? pulledSelection,
     bool replaceAll = false,
+    List<String>? originMismatchWarnings,
   }) => _CloudSyncProviderCodecs.applyGranularProviderProfiles(
     base,
     pulledProviders: pulledProviders,
@@ -496,7 +546,15 @@ class CloudSyncCodecs {
     pulledSemanticSearch: pulledSemanticSearch,
     pulledSelection: pulledSelection,
     replaceAll: replaceAll,
+    originMismatchWarnings: originMismatchWarnings,
   );
+
+  static Map<String, String> extractSecretSlotOrigins(AppConfig config) =>
+      _CloudSyncProviderCodecs.extractSecretSlotOrigins(config);
+
+  static Map<String, String> extractSecretSlotOriginsFromBundle(
+    Map<String, dynamic> bundle,
+  ) => _CloudSyncProviderCodecs.extractSecretSlotOriginsFromBundle(bundle);
 
   static Map<String, String> extractSecretSlots(AppConfig config) =>
       _CloudSyncProviderCodecs.extractSecretSlots(config);
@@ -506,16 +564,25 @@ class CloudSyncCodecs {
   ) => _CloudSyncProviderCodecs.extractSecretSlotsFromBundle(bundle);
 
   static Map<String, dynamic> buildSecretsBundleFromSlots(
-    Map<String, String> slots,
-  ) => _CloudSyncProviderCodecs.buildSecretsBundleFromSlots(slots);
+    Map<String, String> slots, {
+    Map<String, String> slotOrigins = const {},
+  }) => _CloudSyncProviderCodecs.buildSecretsBundleFromSlots(
+    slots,
+    slotOrigins: slotOrigins,
+  );
 
   static Map<String, dynamic> extractSecretsBundle(AppConfig config) =>
       _CloudSyncProviderCodecs.extractSecretsBundle(config);
 
   static AppConfig applySecretsBundle(
     AppConfig base,
-    Map<String, dynamic> bundle,
-  ) => _CloudSyncProviderCodecs.applySecretsBundle(base, bundle);
+    Map<String, dynamic> bundle, {
+    List<String>? originMismatchWarnings,
+  }) => _CloudSyncProviderCodecs.applySecretsBundle(
+    base,
+    bundle,
+    originMismatchWarnings: originMismatchWarnings,
+  );
 
   // ------------------------- 4/5. Agent 预设/技能与会话图片 (委托分部) -------------------------
 

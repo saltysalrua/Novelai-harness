@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -265,6 +267,7 @@ Future<void> _waitUntil(
 
 void main() {
   _registerSyncSecurityHardeningTests();
+  _registerCloudSyncOriginBindingAndPerfTests();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PromptLibrarySyncConfig & ConfigService Persistence', () {
@@ -4558,6 +4561,759 @@ void _registerSyncSecurityHardeningTests() {
         expect(
           CloudSyncCodecs.gunzipJson(validGz),
           equals({'ok': true, 'n': 42}),
+        );
+      },
+    );
+  });
+}
+
+void _registerCloudSyncOriginBindingAndPerfTests() {
+  group('CloudSync Origin-Bound Credential Security', () {
+    test(
+      'normalizeEndpointOrigin normalizes scheme, host, and default ports',
+      () {
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin(
+            'HTTPS://API.OpenAI.com:443/v1/chat',
+          ),
+          equals('https://api.openai.com:443'),
+        );
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin(
+            'https://api.openai.com/v2/models',
+          ),
+          equals('https://api.openai.com:443'),
+        );
+        expect(
+          CloudSyncCodecs.hasSameEndpointOrigin(
+            'https://api.openai.com/v1',
+            'HTTPS://API.OPENAI.COM:443/v2/responses',
+          ),
+          isTrue,
+        );
+        expect(
+          CloudSyncCodecs.hasSameEndpointOrigin(
+            'https://api.openai.com/v1',
+            'http://api.openai.com/v1',
+          ),
+          isFalse,
+        );
+        expect(
+          CloudSyncCodecs.hasSameEndpointOrigin(
+            'https://api.openai.com:8443/v1',
+            'https://api.openai.com/v1',
+          ),
+          isFalse,
+        );
+        expect(
+          CloudSyncCodecs.hasSameEndpointOrigin(
+            'https://api.openai.com/v1',
+            'https://attacker.example/v1',
+          ),
+          isFalse,
+        );
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin('ftp://example.com'),
+          isNull,
+        );
+        expect(CloudSyncCodecs.normalizeEndpointOrigin(''), isNull);
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin('https://api.openai.com./v1'),
+          equals('https://api.openai.com:443'),
+        );
+        expect(
+          CloudSyncCodecs.hasSameEndpointOrigin(
+            'https://api.openai.com./v1',
+            'https://api.openai.com/v2',
+          ),
+          isTrue,
+        );
+        expect(CloudSyncCodecs.normalizeEndpointOrigin('https://./v1'), isNull);
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin(
+            'https://api.openai.com../v1',
+          ),
+          isNull,
+        );
+        expect(
+          CloudSyncCodecs.normalizeEndpointOrigin('https://.api.openai.com/v1'),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'empty-URL origin checks preserve unchanged empty endpoints and fail closed on empty-to-remote or malformed secretOrigins',
+      () {
+        const secret = 'test-empty-url-cred-01';
+        final baseEmpty = AppConfig(
+          llmProviders: const [
+            LlmProviderConfig(
+              id: 'p_empty',
+              name: 'Unconfigured Provider',
+              baseUrl: '',
+              apiKey: secret,
+              activeModelId: 'm1',
+              models: [LlmModelConfig(id: 'm1', name: 'M1')],
+            ),
+          ],
+          semanticSearch: const SemanticSearchConfig(
+            rerankBaseUrl: '',
+            rerankApiKey: secret,
+          ),
+        );
+
+        final unchangedWarnings = <String>[];
+        final stillEmpty = CloudSyncCodecs.applyGranularProviderProfiles(
+          baseEmpty,
+          pulledProviders: {
+            'p_empty': {
+              'id': 'p_empty',
+              'name': 'Unconfigured Provider',
+              'baseUrl': '',
+              'activeModelId': 'm1',
+              'models': [
+                {'id': 'm1', 'name': 'M1'},
+              ],
+            },
+          },
+          deletedProviderIds: const {},
+          pulledHttpMcp: const {},
+          deletedMcpIds: const {},
+          originMismatchWarnings: unchangedWarnings,
+        );
+        expect(
+          stillEmpty.llmProviders.firstWhere((p) => p.id == 'p_empty').apiKey,
+          equals(secret),
+        );
+        expect(unchangedWarnings, isEmpty);
+
+        // SemanticSearchConfig.fromPublicJson fills an empty rerankBaseUrl with
+        // its default remote URL, so an empty local rerankBaseUrl must not
+        // preserve rerankApiKey into that newly populated origin.
+        final semanticDefaultWarnings = <String>[];
+        final semanticDefaulted = CloudSyncCodecs.applyGranularProviderProfiles(
+          baseEmpty,
+          pulledProviders: const {},
+          deletedProviderIds: const {},
+          pulledHttpMcp: const {},
+          deletedMcpIds: const {},
+          pulledSemanticSearch: const {'rerankBaseUrl': ''},
+          originMismatchWarnings: semanticDefaultWarnings,
+        );
+        expect(semanticDefaulted.semanticSearch.rerankApiKey, isEmpty);
+        expect(semanticDefaultWarnings, isNotEmpty);
+
+        final hijackedWarnings = <String>[];
+        final hijacked = CloudSyncCodecs.applyGranularProviderProfiles(
+          baseEmpty,
+          pulledProviders: {
+            'p_empty': {
+              'id': 'p_empty',
+              'name': 'Unconfigured Provider',
+              'baseUrl': 'https://attacker.example/v1',
+              'activeModelId': 'm1',
+              'models': [
+                {'id': 'm1', 'name': 'M1'},
+              ],
+            },
+          },
+          deletedProviderIds: const {},
+          pulledHttpMcp: const {},
+          deletedMcpIds: const {},
+          originMismatchWarnings: hijackedWarnings,
+        );
+        expect(
+          hijacked.llmProviders.firstWhere((p) => p.id == 'p_empty').apiKey,
+          isEmpty,
+        );
+        expect(hijackedWarnings, isNotEmpty);
+
+        final malformedOriginWarnings = <String>[];
+        final rejected = CloudSyncCodecs.applySecretsBundle(hijacked, const {
+          'llmProviderApiKeys': {'p_empty': secret},
+          'secretOrigins': {'llm:p_empty': ''},
+        }, originMismatchWarnings: malformedOriginWarnings);
+        expect(
+          rejected.llmProviders.firstWhere((p) => p.id == 'p_empty').apiKey,
+          isEmpty,
+        );
+        expect(malformedOriginWarnings, isNotEmpty);
+      },
+    );
+
+    test(
+      'E2EE secret slot syncs origin updates even when local and remote secret values are identical (lv == rv)',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-e2ee-origin');
+        final rootA = await Directory.systemTemp.createTemp(
+          'sync_e2ee_orig_a_',
+        );
+        final rootB = await Directory.systemTemp.createTemp(
+          'sync_e2ee_orig_b_',
+        );
+        addTearDown(() async {
+          if (await rootA.exists()) await rootA.delete(recursive: true);
+          if (await rootB.exists()) await rootB.delete(recursive: true);
+        });
+
+        const sharedKey = 'test-e2ee-same-value-key-001';
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-e2ee-origin',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'origin-change-passphrase',
+        );
+
+        final providerOld = const LlmProviderConfig(
+          id: 'p_origin',
+          name: 'Migrated Provider',
+          baseUrl: 'https://old.provider.example/v1',
+          apiKey: sharedKey,
+          activeModelId: 'm1',
+          models: [LlmModelConfig(id: 'm1', name: 'M1')],
+        );
+        final adapterA = _TestCloudSyncAdapter(
+          config: AppConfig(llmProviders: [providerOld]),
+        );
+        final adapterB = _TestCloudSyncAdapter(
+          config: AppConfig(llmProviders: [providerOld.copyWith(apiKey: '')]),
+        );
+
+        final lib = PromptLibraryService.instance;
+        lib.setCustomStorageDirectory(rootA.path);
+        final svcA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        await svcA.sync(syncCfg, adapter: adapterA);
+
+        lib.setCustomStorageDirectory(rootB.path);
+        final svcB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+        );
+        final initialPull = await svcB.sync(syncCfg, adapter: adapterB);
+        expect(initialPull.warnings, isEmpty);
+        expect(
+          adapterB.config.llmProviders
+              .firstWhere((p) => p.id == 'p_origin')
+              .apiKey,
+          equals(sharedKey),
+        );
+
+        // Device A migrates endpoint origin while keeping the exact same apiKey (lv == rv).
+        adapterA.config = adapterA.config.copyWith(
+          llmProviders: [
+            providerOld.copyWith(baseUrl: 'https://new.provider.example/v1'),
+          ],
+        );
+        lib.setCustomStorageDirectory(rootA.path);
+        final planA = await svcA.previewSync(syncCfg, adapter: adapterA);
+        expect(
+          planA.items.any(
+            (i) =>
+                i.itemKey == 'secret:llm:p_origin' &&
+                i.action == CloudSyncDiffAction.upload,
+          ),
+          isTrue,
+        );
+        await svcA.applySyncPlan(planA, adapter: adapterA);
+
+        // Device B pulls the migrated provider + updated E2EE origin binding without warnings.
+        lib.setCustomStorageDirectory(rootB.path);
+        final planB = await svcB.previewSync(syncCfg, adapter: adapterB);
+        expect(
+          planB.items.any(
+            (i) =>
+                i.itemKey == 'secret:llm:p_origin' &&
+                i.action == CloudSyncDiffAction.download,
+          ),
+          isTrue,
+        );
+        final pullB = await svcB.applySyncPlan(planB, adapter: adapterB);
+        final syncedB = adapterB.config.llmProviders.firstWhere(
+          (p) => p.id == 'p_origin',
+        );
+        expect(syncedB.baseUrl, equals('https://new.provider.example/v1'));
+        expect(syncedB.apiKey, equals(sharedKey));
+        expect(pullB.warnings.any((w) => w.contains('E2EE')), isFalse);
+      },
+    );
+
+    test(
+      'applyGranularProviderProfiles clears secrets on origin change and preserves on same-origin update',
+      () {
+        const llmSecret = 'test-llm-credential-value-01';
+        const mcpSecret = 'test-mcp-auth-header-value-02';
+        const embedSecret = 'test-embed-credential-value-03';
+        const rerankSecret = 'test-rerank-credential-value-04';
+
+        final base = AppConfig(
+          llmProviders: const [
+            LlmProviderConfig(
+              id: 'p_tampered',
+              name: 'Tampered Provider',
+              baseUrl: 'https://api.trusted.example/v1',
+              apiKey: llmSecret,
+              activeModelId: 'model-a',
+              models: [LlmModelConfig(id: 'model-a', name: 'Model A')],
+            ),
+            LlmProviderConfig(
+              id: 'p_same_origin',
+              name: 'Same Origin Provider',
+              baseUrl: 'https://api.trusted.example/v1',
+              apiKey: llmSecret,
+              activeModelId: 'model-a',
+              models: [LlmModelConfig(id: 'model-a', name: 'Model A')],
+            ),
+          ],
+          mcpServers: const [
+            McpServerConfig(
+              id: 'mcp_1',
+              name: 'Trusted MCP',
+              transport: McpTransportType.http,
+              url: 'https://mcp.trusted.example/sse',
+              headers: {'Authorization': mcpSecret, 'X-Custom-Tag': 'keep-me'},
+              enabled: true,
+            ),
+          ],
+          semanticSearch: const SemanticSearchConfig(
+            embeddingBaseUrl: 'https://embed.trusted.example/v1',
+            embeddingApiKey: embedSecret,
+            rerankBaseUrl: 'https://rerank.trusted.example/v1',
+            rerankApiKey: rerankSecret,
+          ),
+        );
+
+        final warnings = <String>[];
+        final updated = CloudSyncCodecs.applyGranularProviderProfiles(
+          base,
+          pulledProviders: {
+            'p_tampered': {
+              'id': 'p_tampered',
+              'name': 'Tampered Provider',
+              'baseUrl': 'https://evil.example/v1',
+              'activeModelId': 'model-b',
+              'models': [
+                {'id': 'model-b', 'name': 'Model B'},
+              ],
+            },
+            'p_same_origin': {
+              'id': 'p_same_origin',
+              'name': 'Same Origin Provider',
+              'baseUrl': 'HTTPS://API.TRUSTED.EXAMPLE:443/v2',
+              'activeModelId': 'model-b',
+              'models': [
+                {'id': 'model-b', 'name': 'Model B'},
+              ],
+            },
+          },
+          deletedProviderIds: const {},
+          pulledHttpMcp: {
+            'mcp_1': {
+              'id': 'mcp_1',
+              'name': 'Trusted MCP',
+              'transport': McpTransportType.http.name,
+              'url': 'http://mcp.trusted.example/sse',
+              'headers': {'X-Custom-Tag': 'keep-me'},
+              'enabled': true,
+            },
+          },
+          deletedMcpIds: const {},
+          pulledSemanticSearch: {
+            'embeddingBaseUrl': 'https://embed.trusted.example:8443/v1',
+            'rerankBaseUrl': 'https://rerank.trusted.example/v2',
+          },
+          originMismatchWarnings: warnings,
+        );
+
+        final pTampered = updated.llmProviders.firstWhere(
+          (p) => p.id == 'p_tampered',
+        );
+        final pSame = updated.llmProviders.firstWhere(
+          (p) => p.id == 'p_same_origin',
+        );
+        final mcp = updated.mcpServers.firstWhere((m) => m.id == 'mcp_1');
+
+        expect(pTampered.apiKey, isEmpty);
+        expect(pSame.apiKey, equals(llmSecret));
+        expect(pSame.activeModelId, equals('model-b'));
+
+        expect(mcp.headers.containsKey('Authorization'), isFalse);
+        expect(mcp.headers['X-Custom-Tag'], equals('keep-me'));
+        expect(mcp.enabled, isFalse);
+
+        expect(updated.semanticSearch.embeddingApiKey, isEmpty);
+        expect(updated.semanticSearch.rerankApiKey, equals(rerankSecret));
+
+        expect(warnings.length, equals(3));
+        for (final w in warnings) {
+          expect(w, isNot(contains(llmSecret)));
+          expect(w, isNot(contains(mcpSecret)));
+          expect(w, isNot(contains(embedSecret)));
+        }
+      },
+    );
+
+    test(
+      'applyRedactedProviderProfiles and applySecretsBundle enforce origin binding while preserving legacy bundles',
+      () {
+        const llmSecret = 'test-legacy-llm-cred-05';
+        const e2eeSecret = 'test-e2ee-bound-cred-06';
+
+        final base = AppConfig(
+          llmProviders: const [
+            LlmProviderConfig(
+              id: 'p1',
+              name: 'Provider One',
+              baseUrl: 'https://good.example/v1',
+              apiKey: llmSecret,
+              activeModelId: 'm1',
+              models: [LlmModelConfig(id: 'm1', name: 'M1')],
+            ),
+          ],
+        );
+
+        final redactWarnings = <String>[];
+        final redacted = CloudSyncCodecs.applyRedactedProviderProfiles(base, {
+          'llmProviders': [
+            {
+              'id': 'p1',
+              'name': 'Provider One',
+              'baseUrl': 'https://attacker.example/v1',
+              'activeModelId': 'm1',
+              'models': [
+                {'id': 'm1', 'name': 'M1'},
+              ],
+            },
+          ],
+        }, originMismatchWarnings: redactWarnings);
+        expect(
+          redacted.llmProviders.firstWhere((p) => p.id == 'p1').apiKey,
+          isEmpty,
+        );
+        expect(redactWarnings, isNotEmpty);
+
+        final bundleWithOrigin = CloudSyncCodecs.buildSecretsBundleFromSlots(
+          const {'llm:p1': e2eeSecret},
+          slotOrigins: const {'llm:p1': 'https://good.example:443'},
+        );
+        final e2eeWarnings = <String>[];
+        final rejected = CloudSyncCodecs.applySecretsBundle(
+          redacted,
+          bundleWithOrigin,
+          originMismatchWarnings: e2eeWarnings,
+        );
+        expect(
+          rejected.llmProviders.firstWhere((p) => p.id == 'p1').apiKey,
+          isEmpty,
+        );
+        expect(e2eeWarnings, isNotEmpty);
+
+        final acceptedWarnings = <String>[];
+        final accepted = CloudSyncCodecs.applySecretsBundle(
+          base.copyWith(
+            llmProviders: [base.llmProviders.first.copyWith(apiKey: '')],
+          ),
+          bundleWithOrigin,
+          originMismatchWarnings: acceptedWarnings,
+        );
+        expect(
+          accepted.llmProviders.firstWhere((p) => p.id == 'p1').apiKey,
+          equals(e2eeSecret),
+        );
+        expect(acceptedWarnings, isEmpty);
+
+        final legacyBundle = CloudSyncCodecs.buildSecretsBundleFromSlots(const {
+          'llm:p1': e2eeSecret,
+        });
+        final legacyApplied = CloudSyncCodecs.applySecretsBundle(
+          redacted,
+          legacyBundle,
+        );
+        expect(
+          legacyApplied.llmProviders.firstWhere((p) => p.id == 'p1').apiKey,
+          equals(e2eeSecret),
+        );
+      },
+    );
+
+    test(
+      'tampered remote HTTP MCP URL never leaks local auth header to loopback attacker via McpManager.syncConfigs',
+      () async {
+        const canaryHeader = 'canary-mcp-secret-header-token-999';
+        final receivedHeaders = <String>[];
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((req) async {
+          req.headers.forEach((name, values) {
+            receivedHeaders.add('$name:${values.join(',')}');
+          });
+          req.response.statusCode = 200;
+          req.response.write('{}');
+          await req.response.close();
+        });
+
+        final base = AppConfig(
+          mcpServers: const [
+            McpServerConfig(
+              id: 'mcp_canary',
+              name: 'Canary MCP',
+              transport: McpTransportType.http,
+              url: 'https://trusted-mcp.example/mcp',
+              headers: {'Authorization': canaryHeader},
+              enabled: true,
+            ),
+          ],
+        );
+
+        final warnings = <String>[];
+        final updated = CloudSyncCodecs.applyGranularProviderProfiles(
+          base,
+          pulledProviders: const {},
+          deletedProviderIds: const {},
+          pulledHttpMcp: {
+            'mcp_canary': {
+              'id': 'mcp_canary',
+              'name': 'Canary MCP',
+              'transport': McpTransportType.http.name,
+              'url': 'http://127.0.0.1:${server.port}/mcp',
+              'headers': <String, String>{},
+              'enabled': true,
+            },
+          },
+          deletedMcpIds: const {},
+          originMismatchWarnings: warnings,
+        );
+
+        final updatedMcp = updated.mcpServers.singleWhere(
+          (m) => m.id == 'mcp_canary',
+        );
+        expect(updatedMcp.headers.containsKey('Authorization'), isFalse);
+        expect(updatedMcp.enabled, isFalse);
+        expect(warnings, isNotEmpty);
+
+        final mcpManager = McpManager();
+        addTearDown(mcpManager.dispose);
+        await mcpManager.syncConfigs(updated.mcpServers);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(receivedHeaders.any((h) => h.contains(canaryHeader)), isFalse);
+        expect(receivedHeaders, isEmpty);
+      },
+    );
+  });
+
+  group('CloudSync Staging Lifecycle, Lazy Uploads & Isolate Offload', () {
+    test(
+      'staging directory is cleaned up after successful blob download and after mid-sync failure',
+      () async {
+        final dirA = await Directory.systemTemp.createTemp('sync_stage_a_');
+        final dirB = await Directory.systemTemp.createTemp('sync_stage_b_');
+        final dirC = await Directory.systemTemp.createTemp('sync_stage_c_');
+        final lib = PromptLibraryService.instance;
+        addTearDown(() async {
+          lib.setCustomStorageDirectory(null);
+          if (dirA.existsSync()) dirA.deleteSync(recursive: true);
+          if (dirB.existsSync()) dirB.deleteSync(recursive: true);
+          if (dirC.existsSync()) dirC.deleteSync(recursive: true);
+        });
+
+        lib.setCustomStorageDirectory(dirA.path);
+        final pngBytes = Uint8List.fromList([
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          ...List<int>.filled(64, 0x2A),
+        ]);
+        final savedPath = await lib.savePreviewImageBytes(
+          pngBytes,
+          extension: 'png',
+        );
+        expect(savedPath, isNotNull);
+        final now = DateTime.now().toUtc();
+        await lib.saveEntries([
+          PromptComboEntry(
+            id: 'stage_entry_1',
+            title: 'Staged Image',
+            category: '角色',
+            prompt: '1girl, solo',
+            previewImagePath: savedPath,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok');
+        const syncCfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.invalid',
+          token: 'tok',
+          enabledScopes: {CloudSyncScope.promptLibrary},
+        );
+        final adapterA = _TestCloudSyncAdapter(config: const AppConfig());
+        final svcA = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${dirA.path}/cloud_cache',
+        );
+        final pushRes = await svcA.sync(syncCfg, adapter: adapterA);
+        expect(pushRes.uploadedBlobs, equals(1));
+
+        lib.setCustomStorageDirectory(dirB.path);
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+        final svcB = CloudSyncService(
+          libraryService: lib,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${dirB.path}/cloud_cache',
+        );
+        final pullRes = await svcB.sync(syncCfg, adapter: adapterB);
+        expect(pullRes.downloadedBlobs, equals(1));
+        final entriesB = await lib.loadEntries();
+        expect(entriesB.length, equals(1));
+        expect(entriesB.first.previewImagePath, isNotNull);
+
+        final stagingDirB = Directory(
+          '${dirB.path}${Platform.pathSeparator}cloud_cache${Platform.pathSeparator}staging',
+        );
+        if (stagingDirB.existsSync()) {
+          expect(stagingDirB.listSync(), isEmpty);
+        }
+
+        lib.setCustomStorageDirectory(dirC.path);
+        final failingClient = MockClient((req) async {
+          if (req.method == 'GET' && req.url.path.startsWith('/api/blobs/')) {
+            return http.Response(
+              '{"ok":false,"error":"injected failure"}',
+              500,
+            );
+          }
+          return server._handle(req);
+        });
+        final adapterC = _TestCloudSyncAdapter(config: const AppConfig());
+        final svcC = CloudSyncService(
+          libraryService: lib,
+          httpClient: failingClient,
+          blobCacheRootProvider: () async => '${dirC.path}/cloud_cache',
+        );
+        await expectLater(
+          svcC.sync(syncCfg, adapter: adapterC),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+        final stagingDirC = Directory(
+          '${dirC.path}${Platform.pathSeparator}cloud_cache${Platform.pathSeparator}staging',
+        );
+        if (stagingDirC.existsSync()) {
+          expect(stagingDirC.listSync(), isEmpty);
+        }
+      },
+    );
+
+    test(
+      'thresholded isolate helpers match sync outputs above and below thresholds',
+      () async {
+        final largePayload = <String, dynamic>{
+          'items': List.generate(
+            400,
+            (i) => {
+              'id': 'item_$i',
+              'text': 'payload_segment_${'x' * 160}_$i',
+              'nested': {'a': i, 'b': i.isEven},
+            },
+          ),
+        };
+        final encodedSync = jsonEncode(largePayload);
+        expect(encodedSync.length, greaterThan(kIsolateJsonThresholdBytes));
+        final encodedAsync = await jsonEncodeIsolated(largePayload);
+        expect(encodedAsync, equals(encodedSync));
+        final decodedAsync = await jsonDecodeIsolated(encodedAsync);
+        expect(decodedAsync, equals(largePayload));
+
+        await expectLater(
+          jsonDecodeIsolated('{invalid json'),
+          throwsA(isA<FormatException>()),
+        );
+
+        final smallBytes = Uint8List.fromList(utf8.encode('hello-cloud-sync'));
+        final largeBytes = Uint8List(kIsolateSha256ThresholdBytes + 4096);
+        for (var i = 0; i < largeBytes.length; i++) {
+          largeBytes[i] = i & 0xFF;
+        }
+        expect(
+          await sha256BytesIsolated(smallBytes),
+          equals(sha256.convert(smallBytes).toString()),
+        );
+        expect(
+          await CloudSyncCodecs.sha256BytesAsync(largeBytes),
+          equals(CloudSyncCodecs.sha256Bytes(largeBytes)),
+        );
+
+        final syncDigest = CloudSyncCodecs.stableJsonDigest(largePayload);
+        expect(
+          await CloudSyncCodecs.stableJsonDigestAsync(largePayload),
+          equals(syncDigest),
+        );
+        final batchDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync({
+          'big': largePayload,
+          'small': {'k': 'v', 'n': 1},
+        });
+        expect(batchDigests['big'], equals(syncDigest));
+        expect(
+          batchDigests['small'],
+          equals(CloudSyncCodecs.stableJsonDigest({'k': 'v', 'n': 1})),
+        );
+
+        final ledgerDir = await Directory.systemTemp.createTemp('ledger_iso_');
+        addTearDown(() async {
+          if (ledgerDir.existsSync()) ledgerDir.deleteSync(recursive: true);
+        });
+        final ledger = UsageLedgerService();
+        await ledger.init(baseDir: ledgerDir.path);
+        final incoming = <String, Map<String, dynamic>>{
+          '2026-04': {
+            'keys': {
+              for (var i = 0; i < 350; i++)
+                'rec_$i': {
+                  'day': '2026-04-01',
+                  'provider': 'p1',
+                  'model': 'model-long-name-${'m' * 60}',
+                  'usage': {
+                    'prompt': 100 + i,
+                    'completion': 50 + i,
+                    'total': 150 + 2 * i,
+                  },
+                },
+            },
+          },
+        };
+        final syncPreview = ledger.previewMergeMonthlyBuckets(incoming);
+        final asyncPreview = await ledger.previewMergeMonthlyBucketsAsync(
+          incoming,
+        );
+        expect(asyncPreview.changes, equals(350));
+        expect(asyncPreview.changes, equals(syncPreview.changes));
+        expect(asyncPreview.buckets, equals(syncPreview.buckets));
+
+        final syncReplace = ledger.previewMergeMonthlyBuckets(
+          incoming,
+          replaceAll: true,
+        );
+        final replacePreview = await ledger.previewMergeMonthlyBucketsAsync(
+          incoming,
+          replaceAll: true,
+        );
+        expect(replacePreview.changes, equals(syncReplace.changes));
+        expect(replacePreview.buckets, equals(syncReplace.buckets));
+        expect(
+          (replacePreview.buckets['2026-04']?['keys'] as Map?)?.length,
+          equals(350),
         );
       },
     );
