@@ -208,7 +208,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
                     WidgetSpan(
                       alignment: PlaceholderAlignment.middle,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.only(left: AppSpacing.sm),
                         child: SizedBox(
                           width: 14,
                           height: 14,
@@ -335,7 +335,9 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
               ),
               curve: AppMotionCurves.smoothOut,
               height: isMacOs ? 26 : 30,
-              padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7),
+              padding: EdgeInsets.symmetric(
+                horizontal: showLabel ? AppSpacing.sm : 7,
+              ),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: _isHovered
@@ -353,7 +355,7 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
                           size: 14,
                           color: fgColor,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 92),
                           child: Text(
@@ -751,7 +753,7 @@ class _DockEmptyAccountRow extends StatelessWidget {
             overflow: compact ? null : TextOverflow.ellipsis,
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xs),
         _DockKeySwitchButton(
           viewModel: viewModel,
           compact: compact,
@@ -904,7 +906,7 @@ class _DockAccountStatusRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xs),
         _DockKeySwitchButton(
           viewModel: viewModel,
           compact: compact,
@@ -1008,7 +1010,7 @@ class _DockComfyStatusRow extends StatelessWidget {
           height: 7,
           decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Wrap(
             spacing: AppSpacing.sm,

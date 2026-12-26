@@ -123,9 +123,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
     final colors = context.colors;
     final title = entry.title?.isNotEmpty == true ? entry.title! : '整理出错';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+        padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, 10, 9),
         decoration: BoxDecoration(
           color: colors.error.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -163,7 +163,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             BoundedSelectableText(
               text: entry.text,
               maxHeight: 160,
@@ -191,7 +191,12 @@ class PromptOrganizerLogItem extends StatelessWidget {
         rotateChevronRightToDown: true,
         isExpanded: isLive ? true : null,
         headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
-        bodyPadding: const EdgeInsets.fromLTRB(_contentIndent, 4, 4, 2),
+        bodyPadding: const EdgeInsets.fromLTRB(
+          _contentIndent,
+          AppSpacing.xs,
+          AppSpacing.xs,
+          2,
+        ),
         header: Row(
           children: [
             SizedBox(
@@ -215,7 +220,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
               ),
             ),
             if (!isLive && preview.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   preview,
@@ -226,7 +231,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
               ),
             ] else
               const Spacer(),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               timeStr,
               style: TextStyle(
@@ -273,14 +278,19 @@ class PromptOrganizerLogItem extends StatelessWidget {
   }) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: CollapsibleTile(
         margin: EdgeInsets.zero,
         borderRadius: AppRadius.sm,
         inlineChevron: true,
         rotateChevronRightToDown: true,
         headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
-        bodyPadding: const EdgeInsets.fromLTRB(_contentIndent, 4, 4, 4),
+        bodyPadding: const EdgeInsets.fromLTRB(
+          _contentIndent,
+          AppSpacing.xs,
+          AppSpacing.xs,
+          AppSpacing.xs,
+        ),
         header: Row(
           children: [
             SizedBox(
@@ -302,7 +312,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
               ),
             ),
             if (summary.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 flex: 2,
                 child: Text(
@@ -314,7 +324,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
               ),
             ] else
               const Spacer(),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               timeStr,
               style: TextStyle(
@@ -327,7 +337,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
         ),
         bodyBuilder: (context) => Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(AppSpacing.sm),
           decoration: BoxDecoration(
             color: colors.elevatedBackground.withValues(alpha: 0.75),
             borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -351,9 +361,14 @@ class PromptOrganizerLogItem extends StatelessWidget {
   Widget _buildContentBlock(BuildContext context, String timeStr) {
     final colors = context.colors;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 8),
+      padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        padding: const EdgeInsets.fromLTRB(
+          10,
+          AppSpacing.sm,
+          10,
+          AppSpacing.sm,
+        ),
         decoration: BoxDecoration(
           color: colors.elevatedBackground.withValues(alpha: 0.65),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -391,7 +406,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               entry.text.trim(),
               style: TextStyle(
@@ -454,7 +469,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Text(
             timeStr,
             style: TextStyle(

@@ -90,7 +90,10 @@ class RewindTimelineRow extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: EdgeInsets.only(left: 24, bottom: isLast ? 0 : 8),
+          padding: EdgeInsets.only(
+            left: AppSpacing.xxl,
+            bottom: isLast ? 0 : AppSpacing.sm,
+          ),
           child: AnimatedOpacity(
             duration: duration,
             curve: AppMotionCurves.smoothOut,
@@ -100,7 +103,7 @@ class RewindTimelineRow extends StatelessWidget {
               onTap: onTap,
               borderRadius: radius,
               focusBorderRadius: radius,
-              padding: EdgeInsets.all(compact ? 12 : 10),
+              padding: EdgeInsets.all(compact ? AppSpacing.md : 10),
               backgroundColor: isSelected
                   ? colors.primaryTint.withValues(alpha: 0.45)
                   : colors.elevatedBackground,
@@ -275,7 +278,7 @@ class _RewindAssistantQuote extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.only(left: AppSpacing.sm),
       decoration: BoxDecoration(
         border: Border(
           left: BorderSide(

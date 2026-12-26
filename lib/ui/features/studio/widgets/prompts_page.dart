@@ -4,6 +4,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -245,10 +246,10 @@ class _PromptsPageState extends State<PromptsPage> {
         }
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
             PageHeader(title: l10n.promptsPageTitle),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             if (_isTabbedMode)
               _buildTabbedSection(l10n, isVisible: isVisible)
             else
@@ -308,7 +309,7 @@ class _PromptsPageState extends State<PromptsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         PromptEditorCard(
           controller: _promptController,
           onChanged: _updatePrompt,
@@ -326,7 +327,7 @@ class _PromptsPageState extends State<PromptsPage> {
           tokenUsageBuilder: () => _resolvePositiveTokenUsage(viewModel.params),
         ),
 
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
 
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -373,7 +374,7 @@ class _PromptsPageState extends State<PromptsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         PromptEditorCard(
           controller: _negativeController,
           onChanged: _updateNegative,
@@ -462,7 +463,7 @@ class _PromptsPageState extends State<PromptsPage> {
                     );
                   },
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 AppIconButton(
                   icon: Icons.view_agenda_outlined,
                   tooltip: l10n.promptsSwitchToStackedMode,

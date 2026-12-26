@@ -35,7 +35,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(8),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       child: ListenableBuilder(
         listenable: viewModel.workbench,
         builder: (context, _) {
@@ -86,7 +86,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 selectedValue: params.seedTiming,
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
-                  horizontal: 8,
+                  horizontal: AppSpacing.sm,
                   vertical: 5,
                 ),
                 onValueChanged: viewModel.setSeedTiming,
@@ -121,7 +121,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
 
   Widget _overlayGroupLabel(BuildContext context, String text) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      padding: const EdgeInsets.fromLTRB(6, AppSpacing.xs, 6, 6),
       child: Text(
         text,
         style: TextStyle(
@@ -153,12 +153,15 @@ class _SeedSettingsOverlay extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
       semanticButton: true,
       child: Row(
         children: [
           Icon(icon, size: 15, color: colors.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               title,

@@ -702,7 +702,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   _buildHorizontalTabs(context),
                   Expanded(
                     child: Container(
-                      margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                      margin: const EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                      ),
                       decoration: BoxDecoration(
                         color: colors.cardBackground,
                         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -714,7 +719,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         children: [
                           if (narrowSegmentBar != null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                10,
+                                AppSpacing.lg,
+                                AppSpacing.xs,
+                              ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: narrowSegmentBar,

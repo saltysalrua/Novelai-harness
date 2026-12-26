@@ -145,7 +145,12 @@ class SettingsDialogMorphBody extends StatelessWidget {
           child: Opacity(
             opacity: cardOpacity,
             child: Container(
-              margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
+              margin: const EdgeInsets.fromLTRB(
+                0,
+                AppSpacing.sm,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: colors.cardBackground,
                 borderRadius: BorderRadius.circular(cardRadius),

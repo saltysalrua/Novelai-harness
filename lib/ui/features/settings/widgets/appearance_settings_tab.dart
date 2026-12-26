@@ -83,7 +83,7 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab> {
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
+          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

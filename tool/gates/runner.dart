@@ -58,14 +58,14 @@ Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
 Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/4 · dart analyze',
+    _ => '门禁 1/7 · dart analyze',
   };
   final okAnalyze = await runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/4 · empty catch gate',
+    _ => '门禁 2/7 · empty catch gate',
   };
   final okEmptyCatch = runEmptyCatchGate(emptyCatchTitle, scriptStart);
   if (!okEmptyCatch) return false;
@@ -73,7 +73,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}c/$total · MVVM layer boundary',
-    _ => '门禁 3/4 · MVVM layer boundary',
+    _ => '门禁 3/7 · MVVM layer boundary',
   };
   final okBoundary = runLayerBoundaryGate(boundaryTitle, scriptStart);
   if (!okBoundary) return false;
@@ -81,9 +81,32 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final radiusTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}d/$total · AppRadius token guard',
-    _ => '门禁 4/4 · AppRadius token guard',
+    _ => '门禁 4/7 · AppRadius token guard',
   };
-  return runAppRadiusTokenGate(radiusTitle, scriptStart);
+  final okRadius = runAppRadiusTokenGate(radiusTitle, scriptStart);
+  if (!okRadius) return false;
+
+  final debugPrintTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) => '门禁 ${idx}e/$total · debugPrint guard',
+    _ => '门禁 5/7 · debugPrint guard',
+  };
+  final okDebugPrint = runDebugPrintGate(debugPrintTitle, scriptStart);
+  if (!okDebugPrint) return false;
+
+  final rawColorTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}f/$total · raw Color literal guard',
+    _ => '门禁 6/7 · raw Color literal guard',
+  };
+  final okRawColor = runRawColorLiteralGate(rawColorTitle, scriptStart);
+  if (!okRawColor) return false;
+
+  final spacingShadowTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}g/$total · AppSpacing & AppShadows token guard',
+    _ => '门禁 7/7 · AppSpacing & AppShadows token guard',
+  };
+  return runAppSpacingAndShadowTokenGate(spacingShadowTitle, scriptStart);
 }
 
 /// 运行 `dart analyze --format=machine`，阻断所有 ERROR / WARNING 以及除

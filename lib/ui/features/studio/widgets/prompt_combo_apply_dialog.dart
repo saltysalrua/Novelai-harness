@@ -180,7 +180,12 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
         minimalChrome: true,
         body: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            6,
+            AppSpacing.xl,
+            14,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -252,7 +257,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                   ),
                   const SizedBox(height: 6),
                 ],
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
               ],
 
               // 3. Vibe Transfer 勾选区块
@@ -307,7 +312,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 8,
+                    vertical: AppSpacing.sm,
                   ),
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
@@ -336,7 +341,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                               setState(() => _replaceReferences = v),
                           itemPadding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 4,
+                            vertical: AppSpacing.xs,
                           ),
                           items: [
                             AppSegmentedItem<bool>(
@@ -408,13 +413,16 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
           ];
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: AppSegmentedPillBar<_PromptApplyMode>(
         scrollable: true,
         variant: AppPillVariant.soft,
         selectedValue: _promptMode,
         onValueChanged: (v) => setState(() => _promptMode = v),
-        itemPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        itemPadding: const EdgeInsets.symmetric(
+          horizontal: 9,
+          vertical: AppSpacing.xs,
+        ),
         items: items,
       ),
     );
@@ -448,7 +456,10 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
               ? l10n.librarySelectiveApplyUnselectAll
               : l10n.librarySelectiveApplySelectAll,
           variant: AppActionButtonVariant.ghost,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           onPressed: onToggleAll,
         ),
       ],
@@ -507,7 +518,7 @@ class _SectionCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -586,7 +597,7 @@ class _SelectableAssetTile extends StatelessWidget {
               child: AppCheckbox(value: checked, onChanged: (_) {}),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.sm),
             child: Container(

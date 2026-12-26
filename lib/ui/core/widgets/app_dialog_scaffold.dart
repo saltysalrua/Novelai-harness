@@ -234,7 +234,12 @@ class AppDialogScaffold extends StatelessWidget {
                           // 顶部标题栏
                           Container(
                             padding: minimalChrome
-                                ? const EdgeInsets.fromLTRB(22, 18, 16, 8)
+                                ? const EdgeInsets.fromLTRB(
+                                    22,
+                                    18,
+                                    AppSpacing.lg,
+                                    AppSpacing.sm,
+                                  )
                                 : const EdgeInsets.fromLTRB(
                                     AppSpacing.xl,
                                     AppSpacing.lg,
@@ -290,7 +295,7 @@ class AppDialogScaffold extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.sm),
                                 AppIconButton(
                                   icon: Icons.close_rounded,
                                   size: 28,
@@ -359,9 +364,9 @@ class AppDialogScaffold extends StatelessWidget {
                             Container(
                               padding: minimalChrome
                                   ? EdgeInsets.fromLTRB(
-                                      availWidth < 400 ? 16 : 22,
+                                      availWidth < 400 ? AppSpacing.lg : 22,
                                       10,
-                                      availWidth < 400 ? 16 : 22,
+                                      availWidth < 400 ? AppSpacing.lg : 22,
                                       18,
                                     )
                                   : const EdgeInsets.symmetric(

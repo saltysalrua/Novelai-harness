@@ -138,7 +138,12 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
                   : SingleChildScrollView(
                       controller: _scrollController,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+                        padding: const EdgeInsets.fromLTRB(
+                          22,
+                          AppSpacing.sm,
+                          22,
+                          AppSpacing.xl,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

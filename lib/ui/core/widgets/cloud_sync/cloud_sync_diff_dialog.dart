@@ -274,14 +274,14 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 4, 22, 10),
+            padding: const EdgeInsets.fromLTRB(22, AppSpacing.xs, 22, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.plan.warnings.isNotEmpty)
                   CloudSyncWarningBanner(
                     warnings: widget.plan.warnings,
-                    margin: const EdgeInsets.only(bottom: 8),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                   ),
                 if (items.length >= 6) ...[
                   AppSearchField(
@@ -292,7 +292,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     onChanged: (v) => setState(() => _searchQuery = v.trim()),
                     onClear: () => setState(() => _searchQuery = ''),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
                 Wrap(
                   spacing: 8,
@@ -332,7 +332,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             variant: AppActionButtonVariant.ghost,
                             height: 28,
                             iconSize: 14,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                            ),
                             onPressed: () => _toggleExpandAll(
                               expandableVisible,
                               allExpanded,
@@ -366,7 +368,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           ),
           Expanded(
             child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              margin: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 color: colors.cardBackground,
                 borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -382,7 +389,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     )
                   : ListView(
                       controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        10,
+                        AppSpacing.lg,
+                        14,
+                      ),
                       children: [
                         if (pinnedConflicts.isNotEmpty) ...[
                           _ScopeGroupHeader(

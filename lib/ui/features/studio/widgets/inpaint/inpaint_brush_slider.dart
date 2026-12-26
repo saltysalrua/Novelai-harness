@@ -51,7 +51,7 @@ class InpaintBrushSizePill extends StatelessWidget {
             size: isEraser ? 12 : 9,
             color: isEraser ? colors.textSecondary : colors.coral,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           InpaintBrushSizeSlider(
             value: brushRadius,
             min: minRadius,
@@ -59,7 +59,7 @@ class InpaintBrushSizePill extends StatelessWidget {
             onPreviewChanged: onPreviewChanged,
             onCommit: onCommit,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           ValueListenableBuilder<double?>(
             valueListenable: previewListenable,
             builder: (context, preview, _) {

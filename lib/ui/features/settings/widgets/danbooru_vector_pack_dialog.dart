@@ -158,8 +158,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     final isDownloadingThis = _downloadingKey == pack.file;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: installed ? colors.primaryTint : colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -191,7 +194,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                           ),
                         ),
                         if (installed) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -246,7 +249,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
             ],
           ),
           if (isDownloadingThis) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             AppProgressBar(value: _progressRatio, height: 4),
           ],
         ],
@@ -269,7 +272,12 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       body: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 460),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xs,
+            AppSpacing.xl,
+            AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -294,7 +302,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                       ),
               ),
               if (isCustomDownloading) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 AppProgressBar(value: _progressRatio, height: 4),
               ],
               if (_errorText.isNotEmpty) ...[

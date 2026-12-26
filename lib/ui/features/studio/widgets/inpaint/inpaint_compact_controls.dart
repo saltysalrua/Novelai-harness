@@ -179,7 +179,7 @@ class InpaintCompactTopBar extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
 
           // 右：合并毛玻璃动作胶囊 (全 3px 同心内边距，与左胶囊 38px 严格等高齐平)
           if (hasImage && !isAiEdit && !isReviewingResult)
@@ -325,7 +325,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                         size: 13.5,
                         color: colors.primary,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         '${(scale * 100).round()}%',
                         style: TextStyle(
@@ -431,7 +431,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
           // 1. 条件浮现二级胶囊 (修复对比应用 / 笔刷尺寸，二者互斥永不堆叠；执行中由底部主按钮承载进度，不重复显示状态条)
           if (!isExecuting && hasImage && resultReviewPill != null) ...[
             resultReviewPill!,
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ] else if (showBrushSize)
             ValueListenableBuilder<bool>(
               valueListenable: isPanModeListenable,
@@ -442,7 +442,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                 slideOffset: AppMotionDistances.micro,
                 enableBlur: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: InpaintBrushSizePill(
                     isEraser: activeTool == InpaintTool.eraser,
                     brushRadius: brushRadius,
@@ -545,7 +545,9 @@ class InpaintCompactBottomStack extends StatelessWidget {
                           ),
                         ],
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                          ),
                           child: Container(
                             width: 1,
                             height: 18,

@@ -408,7 +408,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
               key: _popupKey,
               surface: AppFloatingDockSurface.glassDock,
               radius: AppRadius.pill,
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(AppSpacing.xs),
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(

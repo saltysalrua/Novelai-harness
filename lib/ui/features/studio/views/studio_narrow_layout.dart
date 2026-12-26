@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_keep_alive_page.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -223,7 +224,7 @@ class StudioNarrowLayout extends StatelessWidget {
                       return SafeArea(
                         top: false,
                         child: Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                           child: Center(child: stageIndicator),
                         ),
                       );

@@ -188,7 +188,10 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
 
     return ListView.separated(
       controller: _searchScrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: 10,
+      ),
       itemCount: _searchResults.length,
       separatorBuilder: (context, index) =>
           Divider(height: 1, color: colors.borderDefault),
@@ -203,7 +206,10 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           ),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           hoverColor: colors.primaryTint.withValues(alpha: 0.5),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.sm,
+            horizontal: 6,
+          ),
           semanticLabel: item.tag,
           child: Row(
             children: [
@@ -240,7 +246,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                 ),
               ),
               TagCountText(formattedCount: item.formattedCount, fontSize: 11),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Icon(Icons.add_circle_outline, size: 16, color: colors.primary),
             ],
           ),
@@ -254,7 +260,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
     final l10n = context.l10n;
     final tagList = ListView(
       controller: _presetScrollController,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         Wrap(
           spacing: 8,
@@ -286,7 +292,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: AppSpacing.md,
                   vertical: 6,
                 ),
                 child: AppSegmentedPillBar<int>(
@@ -321,7 +327,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                 border: Border(right: BorderSide(color: colors.borderSubtle)),
               ),
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 8),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 itemCount: kTagInspirationGroups.length,
                 itemBuilder: (context, index) {
                   final group = kTagInspirationGroups[index];
@@ -329,7 +335,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
 
                   return Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: AppSpacing.sm,
                       vertical: 2,
                     ),
                     child: AppNavTile(

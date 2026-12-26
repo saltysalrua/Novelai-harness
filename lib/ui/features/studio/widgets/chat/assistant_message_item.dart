@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart'
     show AgentMarkdownBody;
@@ -96,7 +97,7 @@ class AssistantMessageItem extends StatelessWidget {
               ),
             if (toolImages.isNotEmpty)
               Padding(
-                padding: EdgeInsets.only(top: hasProcess ? 8 : 0),
+                padding: EdgeInsets.only(top: hasProcess ? AppSpacing.sm : 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -114,7 +115,9 @@ class AssistantMessageItem extends StatelessWidget {
             if (hasBody)
               Padding(
                 padding: EdgeInsets.only(
-                  top: (hasProcess || toolImages.isNotEmpty) ? 12 : 0,
+                  top: (hasProcess || toolImages.isNotEmpty)
+                      ? AppSpacing.md
+                      : 0,
                 ),
                 child: AgentMarkdownBody(data: content),
               ),

@@ -59,12 +59,14 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
               hintText: l10n.chatLibraryPickerSearchHint,
               onChanged: (v) => setState(() => _query = v),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ],
           Flexible(
             child: filtered.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xl,
+                    ),
                     child: Center(
                       heightFactor: 1.0,
                       child: Icon(
@@ -90,7 +92,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                             : colors.mutedBackground.withValues(alpha: 0.6),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 8,
+                          vertical: AppSpacing.sm,
                         ),
                         semanticSelected: isSelected,
                         onTap: () => Navigator.of(
@@ -105,7 +107,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                                   ? colors.primary
                                   : colors.textMuted,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
                                 group.name,
@@ -122,7 +124,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Text(
                               l10n.librarySeriesCountBadge(group.count),
                               style: TextStyle(
@@ -131,7 +133,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                               ),
                             ),
                             if (isSelected) ...[
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpacing.sm),
                               Icon(
                                 Icons.check_rounded,
                                 size: 16,
@@ -198,7 +200,7 @@ class _LinkedEntriesMultiPickerSheetState
         .toList(growable: false);
 
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,7 +232,7 @@ class _LinkedEntriesMultiPickerSheetState
               spacing: 4,
               itemPadding: const EdgeInsets.symmetric(
                 horizontal: 9,
-                vertical: 4,
+                vertical: AppSpacing.xs,
               ),
               selectedValue: _category,
               onValueChanged: (v) => setState(() => _category = v),
@@ -254,7 +256,9 @@ class _LinkedEntriesMultiPickerSheetState
           Flexible(
             child: filtered.isEmpty
                 ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xxl,
+                    ),
                     child: Center(
                       heightFactor: 1.0,
                       child: Icon(
@@ -284,7 +288,7 @@ class _LinkedEntriesMultiPickerSheetState
                             : colors.mutedBackground.withValues(alpha: 0.6),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 8,
+                          vertical: AppSpacing.sm,
                         ),
                         semanticSelected: selected,
                         onTap: () {
@@ -334,7 +338,7 @@ class _LinkedEntriesMultiPickerSheetState
                                       : colors.primary,
                                 ),
                               ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
                               child: Text(
                                 entry.title,
@@ -351,7 +355,7 @@ class _LinkedEntriesMultiPickerSheetState
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Text(
                               comboCategoryLabelOf(l10n, entry.category),
                               style: TextStyle(
@@ -362,7 +366,7 @@ class _LinkedEntriesMultiPickerSheetState
                               ),
                             ),
                             if (selected) ...[
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpacing.sm),
                               Icon(
                                 Icons.check_rounded,
                                 size: 16,

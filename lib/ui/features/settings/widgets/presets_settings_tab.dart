@@ -147,7 +147,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
                 currentPreset,
                 isSelectedActive,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               _buildSkillsSection(
                 context,
                 currentPreset: currentPreset,

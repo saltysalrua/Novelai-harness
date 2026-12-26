@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -61,7 +62,10 @@ class InpaintToolDock extends StatelessWidget {
     if (mode == InpaintMode.aiEdit) {
       return AppFloatingDock(
         radius: dockRadius,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 7,
+        ),
         enableBlur: false,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -83,7 +87,7 @@ class InpaintToolDock extends StatelessWidget {
         activeTool == InpaintTool.brush || activeTool == InpaintTool.eraser;
 
     Widget divider() => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       child: Container(width: 1, height: 15, color: colors.borderDefault),
     );
 
@@ -112,7 +116,10 @@ class InpaintToolDock extends StatelessWidget {
           children: [
             AppFloatingDock(
               radius: dockRadius,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: 3,
+              ),
               enableBlur: false,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,

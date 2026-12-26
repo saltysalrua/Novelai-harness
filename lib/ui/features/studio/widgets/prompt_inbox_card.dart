@@ -111,8 +111,8 @@ class PromptInboxCard extends StatelessWidget {
             ),
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
-                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -124,7 +124,7 @@ class PromptInboxCard extends StatelessWidget {
                       size: compact ? 11 : 12,
                       color: colors.textMuted,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         timeText,
@@ -163,7 +163,7 @@ class PromptInboxCard extends StatelessWidget {
                   ],
                 ),
                 if (summary.isNotEmpty) ...[
-                  SizedBox(height: compact ? 4 : 6),
+                  SizedBox(height: compact ? AppSpacing.xs : 6),
                   Tooltip(
                     message: fullText.isNotEmpty ? fullText : summary,
                     child: Text(
@@ -227,7 +227,7 @@ class PromptInboxCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                SizedBox(height: compact ? 6 : 8),
+                SizedBox(height: compact ? 6 : AppSpacing.sm),
                 Row(
                   children: [
                     Expanded(
@@ -240,7 +240,7 @@ class PromptInboxCard extends StatelessWidget {
                         onTap: onOrganizeWithAgent,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     AppIconButton(
                       icon: Icons.library_add_outlined,
                       tooltip: l10n.libraryInboxManualConvert,

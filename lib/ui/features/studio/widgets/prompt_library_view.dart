@@ -840,8 +840,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           margin: widget.compact
               ? EdgeInsets.zero
               : (widget.connectedLeft
-                    ? const EdgeInsets.fromLTRB(0, 8, 8, 8)
-                    : const EdgeInsets.all(8)),
+                    ? const EdgeInsets.fromLTRB(
+                        0,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                      )
+                    : const EdgeInsets.all(AppSpacing.sm)),
           decoration: widget.compact
               ? BoxDecoration(color: colors.canvasBackground)
               : ShapeDecoration(
@@ -985,7 +990,7 @@ class _PromptLibraryImportDialogState
       barrierDismissible: !_importing,
       onClose: _importing ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 14),
+        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 14),
         child: AppErrorShake(
           controller: _shakeController,
           child: TextField(
@@ -1004,7 +1009,7 @@ class _PromptLibraryImportDialogState
               hintText: '[{"title": "...", "prompt": "..."}]',
               errorText: _errorText,
               errorMaxLines: 3,
-              contentPadding: const EdgeInsets.all(12),
+              contentPadding: const EdgeInsets.all(AppSpacing.md),
             ),
             onChanged: (_) {
               if (_errorText != null) setState(() => _errorText = null);

@@ -751,9 +751,9 @@ class AgentChatCardState extends State<AgentChatCard> {
                               child: _buildChatMessageStage(
                                 floatingChrome: true,
                                 listPadding: const EdgeInsets.fromLTRB(
-                                  12,
+                                  AppSpacing.md,
                                   50,
-                                  12,
+                                  AppSpacing.md,
                                   14,
                                 ),
                               ),

@@ -454,8 +454,11 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
         _ => const Duration(minutes: 10),
       };
       _autoBackoffUntil = DateTime.now().add(backoff);
-      debugPrint(
-        '[CloudSync] 自动同步失败 (第 $_consecutiveAutoFailures 次，退避 ${backoff.inSeconds}s): $e',
+      DiagnosticLogger.logError(
+        scope: 'CloudSync',
+        operation:
+            'autoSync(attempt=$_consecutiveAutoFailures,backoff=${backoff.inSeconds}s)',
+        error: e,
       );
     }
   }

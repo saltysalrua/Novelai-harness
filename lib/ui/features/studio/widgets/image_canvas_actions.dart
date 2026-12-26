@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
@@ -404,9 +406,14 @@ Future<void> exportImageToCustomDirectory(
           if (!context.mounted) return;
           showCanvasSnackBar(context, context.l10n.canvasSavedImage(location));
           return;
-        } on MediaStoreException catch (error) {
+        } on MediaStoreException catch (error, stackTrace) {
           // 自选目录授权失效或写入失败：继续走默认图库与 SAF 兑底链。
-          debugPrint('自选目录导出失败，回退默认链: $error');
+          DiagnosticLogger.logError(
+            scope: 'ImageCanvasActions',
+            operation: 'saveImageToCustomDirectory',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
       if (viewModel.canvas.isMediaStoreSupported) {
@@ -419,9 +426,14 @@ Future<void> exportImageToCustomDirectory(
           if (!context.mounted) return;
           showCanvasSnackBar(context, context.l10n.canvasSavedImage(location));
           return;
-        } on MediaStoreException catch (error) {
+        } on MediaStoreException catch (error, stackTrace) {
           // Android 9 及以下无存储权限或媒体库写入失败：回退 SAF 单文件导出。
-          debugPrint('MediaStore 导出失败，回退 SAF: $error');
+          DiagnosticLogger.logError(
+            scope: 'ImageCanvasActions',
+            operation: 'saveImageToAndroidGallery',
+            error: error,
+            stackTrace: stackTrace,
+          );
         }
       }
       final savedPath = await viewModel.saveLocalFileBytes(
@@ -753,7 +765,7 @@ Future<void> showMobileImageActionSheet(
     ),
     builder: (sheetContext) {
       return SingleChildScrollView(
-        padding: const EdgeInsets.only(top: 2, bottom: 8),
+        padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -762,7 +774,7 @@ Future<void> showMobileImageActionSheet(
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
-                    vertical: 4,
+                    vertical: AppSpacing.xs,
                   ),
                   child: Divider(height: 1, color: colors.borderSubtle),
                 )
@@ -791,7 +803,7 @@ Future<void> showMobileImageActionSheet(
                                       ? colors.coral
                                       : colors.textSecondary),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
                               action.label,

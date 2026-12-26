@@ -66,7 +66,7 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
       borderRadius: BorderRadius.circular(AppRadius.sm),
       border: Border.all(color: colors.borderDefault),
     ),
-    codeblockPadding: const EdgeInsets.all(8),
+    codeblockPadding: const EdgeInsets.all(AppSpacing.sm),
     blockquote: TextStyle(
       fontSize: 13,
       color: colors.textSecondary,
@@ -77,7 +77,10 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
       border: Border(left: BorderSide(color: colors.primary, width: 3)),
       borderRadius: BorderRadius.circular(AppRadius.xxs),
     ),
-    blockquotePadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    blockquotePadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: AppSpacing.xs,
+    ),
     listBullet: TextStyle(fontSize: 14, color: baseColor),
     tableBody: TextStyle(fontSize: 13, color: baseColor),
     tableHead: TextStyle(
@@ -86,11 +89,14 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
       color: baseColor,
     ),
     tableBorder: TableBorder.all(color: colors.borderDefault, width: 1),
-    tableCellsPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    tableCellsPadding: const EdgeInsets.symmetric(
+      horizontal: 6,
+      vertical: AppSpacing.xs,
+    ),
     listIndent: 16,
-    pPadding: const EdgeInsets.only(bottom: 8),
-    h1Padding: const EdgeInsets.only(top: 8, bottom: 4),
-    h2Padding: const EdgeInsets.only(top: 8, bottom: 4),
+    pPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    h1Padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
+    h2Padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
     h3Padding: const EdgeInsets.only(top: 6, bottom: 2),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: colors.borderDefault, width: 1)),
@@ -153,7 +159,7 @@ class _AgentCodeBlockState extends State<_AgentCodeBlock> {
         controller: _controller,
         scrollDirection: Axis.horizontal,
         physics: const StableSelectionScrollPhysics(),
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpacing.sm),
         child: SelectableText(
           widget.text,
           style: widget.style,
@@ -413,11 +419,13 @@ class _AgentMarkdownBodyState extends State<AgentMarkdownBody> {
   List<Widget> _buildBlockColumnChildren({required Widget? tailWidget}) {
     final children = <Widget>[];
     for (var i = 0; i < _committedWidgets.length; i++) {
-      if (i > 0) children.add(const SizedBox(height: 8));
+      if (i > 0) children.add(const SizedBox(height: AppSpacing.sm));
       children.add(_committedWidgets[i]);
     }
     if (tailWidget != null) {
-      if (children.isNotEmpty) children.add(const SizedBox(height: 8));
+      if (children.isNotEmpty) {
+        children.add(const SizedBox(height: AppSpacing.sm));
+      }
       children.add(tailWidget);
     }
     return children;

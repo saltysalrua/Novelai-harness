@@ -37,7 +37,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
       radius: AppRadius.xl,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, AppSpacing.md, 14, AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,7 +78,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 onPressed: confirming ? null : onCancel,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: AppActionButton(
                   icon: Icons.history_rounded,
@@ -126,7 +126,7 @@ class RewindDesktopFooter extends StatelessWidget {
         : 0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 10),
       decoration: BoxDecoration(
         color: colors.cardBackground,
         border: Border(top: BorderSide(color: colors.borderSubtle)),
@@ -137,7 +137,7 @@ class RewindDesktopFooter extends StatelessWidget {
         children: [
           if (hasSelection || checkpoints.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -188,7 +188,7 @@ class RewindDesktopFooter extends StatelessWidget {
                 variant: AppActionButtonVariant.ghost,
                 height: 32,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 onPressed: confirming ? null : onCancel,
               ),
               AppActionButton(

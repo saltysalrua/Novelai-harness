@@ -245,7 +245,12 @@ class MobileUnifiedInpaintWorkspaceState
                     children: [
                       // 顶部无底悬浮返回栏：毛玻璃正圆返回键 + 修复设置标题 + 账号/体力胶囊 + 导入键
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.sm,
+                          AppSpacing.md,
+                          6,
+                        ),
                         child: Row(
                           children: [
                             AppIconButton(
@@ -384,7 +389,12 @@ class _CompactInpaintSheetActionBarState
         final hasImage = vm.inpaint.sourceImage != null;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            6,
+            AppSpacing.lg,
+            10,
+          ),
           color: colors.cardBackground,
           child: AppActionButton(
             key: const Key('mobile_inpaint_sheet_start_button'),

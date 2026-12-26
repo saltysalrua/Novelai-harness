@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_resize_divider.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
@@ -99,7 +100,10 @@ class ResizableTextField extends StatefulWidget {
     this.resizeTooltip,
     this.style,
     this.hintStyle,
-    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: 14,
+      vertical: AppSpacing.sm,
+    ),
     this.focusNode,
     this.enableAutocomplete = true,
     this.showTranslation = true,

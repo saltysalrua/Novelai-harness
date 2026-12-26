@@ -345,7 +345,12 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           );
           return SingleChildScrollView(
             controller: _gridScrollController,
-            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              2,
+              hPad,
+              isNarrow ? 14 : AppSpacing.xl,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -463,7 +468,12 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
 
         return SingleChildScrollView(
           controller: _gridScrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            2,
+            hPad,
+            isNarrow ? 14 : AppSpacing.xl,
+          ),
           child: ListenableBuilder(
             listenable: _virtualizedGridListenable,
             builder: (context, _) {

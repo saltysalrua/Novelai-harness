@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -245,7 +246,7 @@ Widget? buildPositivePromptToolbar(
     icon: params.transparentBg ? Icons.check_rounded : Icons.close_rounded,
     label: l10n.promptsTransparentBackground,
     height: 28,
-    padding: const EdgeInsets.symmetric(horizontal: 8),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
     unselectedBackgroundColor: colors.canvasBackground,
     borderColor: colors.borderDefault,
     onTap: () => togglePromptTransparentBg(viewModel, promptController),

@@ -76,7 +76,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   .toList();
 
         return Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,7 +87,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   onSectionChanged: (next) => setState(() => _section = next),
                   onClose: () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
               ],
               Row(
                 children: [
@@ -234,7 +234,10 @@ class _ModelPickerThinkingBar extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       key: const ValueKey('chat_thinking_selector'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -243,7 +246,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
       child: Row(
         children: [
           Icon(Icons.psychology_outlined, size: 15, color: colors.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: AppSegmentedCardBar<ThinkingEffort>(
               items: [

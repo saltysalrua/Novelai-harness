@@ -765,8 +765,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     return Padding(
       padding: widget.compact
-          ? const EdgeInsets.fromLTRB(12, 4, 12, 8)
-          : const EdgeInsets.fromLTRB(10, 4, 10, 10),
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.sm,
+            )
+          : const EdgeInsets.fromLTRB(10, AppSpacing.xs, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

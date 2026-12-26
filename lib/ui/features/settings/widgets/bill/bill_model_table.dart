@@ -51,7 +51,10 @@ class BillModelTable extends StatelessWidget {
     TextStyle? style,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.sm,
+      ),
       child: Text(
         text,
         textAlign: align,
@@ -96,7 +99,10 @@ class BillModelTable extends StatelessWidget {
       ),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: AppSpacing.sm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -131,7 +137,10 @@ class BillModelTable extends StatelessWidget {
               : '-',
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: AppSpacing.sm,
+          ),
           child: Align(
             alignment: Alignment.center,
             child: BillCacheHitValue(
@@ -185,7 +194,10 @@ class BillModelTable extends StatelessWidget {
           style: bold,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: AppSpacing.sm,
+          ),
           child: Align(
             alignment: Alignment.center,
             child: BillCacheHitValue(

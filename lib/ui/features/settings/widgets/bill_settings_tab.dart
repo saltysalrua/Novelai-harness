@@ -249,7 +249,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 10),
+              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -497,7 +497,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
     return SingleChildScrollView(
       controller: _modelScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -613,7 +613,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
     return SingleChildScrollView(
       controller: _imageScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

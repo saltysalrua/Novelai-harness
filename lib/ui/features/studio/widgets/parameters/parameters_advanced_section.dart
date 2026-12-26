@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -30,7 +31,10 @@ class ParametersAdvancedSection extends StatelessWidget {
       title: l10n.paramsSectionAdvanced,
       isCard: false,
       headerPadding: const EdgeInsets.symmetric(vertical: 10),
-      contentPadding: const EdgeInsets.only(top: 8, bottom: 8),
+      contentPadding: const EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -44,9 +48,9 @@ class ParametersAdvancedSection extends StatelessWidget {
             onChanged: (v) =>
                 viewModel.updateParams(params.copyWith(cfgRescale: v)),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           SectionHeader(l10n.paramsSectionNoiseSchedule),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           AppDropdown<NoiseSchedule>.simple(
             value: params.noiseSchedule,
             items: NoiseSchedule.values,
@@ -57,7 +61,7 @@ class ParametersAdvancedSection extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Divider(height: 1, color: colors.borderSubtle),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           ListenableBuilder(
             listenable: TickerMode.valuesOf(context).enabled
                 ? viewModel.canvas

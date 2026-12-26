@@ -159,7 +159,12 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
 
           const double topHeaderReserve = 46.0;
           final header = Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
+            padding: const EdgeInsets.fromLTRB(
+              10,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              6,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -209,7 +214,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                         );
                       },
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     AppIconButton(
                       key: const Key('compact_prompt_open_full_button'),
                       icon: Icons.view_sidebar_outlined,
@@ -296,7 +301,12 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
 
                     if (params.characterPrompts.isNotEmpty) ...[
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                        padding: const EdgeInsets.fromLTRB(
+                          10,
+                          AppSpacing.xs,
+                          10,
+                          10,
+                        ),
                         child: _CompactCharacterSection(viewModel: viewModel),
                       ),
                     ],
@@ -348,7 +358,7 @@ class _CompactCharacterSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < characters.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
+            if (i > 0) const SizedBox(height: AppSpacing.sm),
             _CompactCharacterItem(
               key: ValueKey<String>(characters[i].id),
               character: characters[i],
@@ -431,7 +441,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 5, 6, 5),
               child: Row(
                 children: [
                   AppBadge(

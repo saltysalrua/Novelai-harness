@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
@@ -136,7 +137,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
             ),
           ),
           if (widget.error == null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               l10n.settingsImageSaveTemplatePreview,
               style: TextStyle(fontSize: 11, color: context.colors.textMuted),

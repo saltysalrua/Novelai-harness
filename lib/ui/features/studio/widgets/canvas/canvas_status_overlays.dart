@@ -85,10 +85,10 @@ class CanvasParamBadges extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           if (!image.isImportedReference) ...[
             _SeedCopyBadge(seed: image.seed, compact: false),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           if (viewModel != null)
             Tooltip(
@@ -203,7 +203,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
                   color: colors.primary,
                 ),
         ),
-        SizedBox(width: widget.compact ? 4 : 6),
+        SizedBox(width: widget.compact ? AppSpacing.xs : 6),
         Text(
           '${widget.seed}',
           style: TextStyle(
@@ -358,7 +358,7 @@ class UnseenLatestBanner extends StatelessWidget {
                 color: colors.primary,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               context.l10n.canvasUnseenLatestBanner,
               style: TextStyle(

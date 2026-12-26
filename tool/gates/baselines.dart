@@ -144,3 +144,24 @@ const Map<String, int> kUiFeaturesDartIoBaseline = {
       1,
   'lib/ui/features/studio/widgets/prompt_series_widgets.dart': 1,
 };
+
+/// 已审计的自定义内联 `BoxShadow(...)` 存量基线（精确棘轮）。
+/// 与 `AppShadows.subtle` / `elevated` / `dialog` 匹配的投影应统一走 `AppShadows`
+/// 或 `context.shadow*`；仅保留具有独立模糊半径/偏移/不透明度的自定义微投影。
+const Map<String, int> kRawBoxShadowBaseline = {
+  'lib/ui/core/widgets/app_color_picker_dialog.dart': 1,
+  'lib/ui/core/widgets/app_segmented_cards.dart': 1,
+  'lib/ui/core/widgets/app_thumbnail_card.dart': 1,
+  'lib/ui/core/widgets/app_toggle_controls.dart': 1,
+  'lib/ui/features/studio/widgets/board/board_annotation_overlays.dart': 4,
+  'lib/ui/features/studio/widgets/board_image_card.dart': 2,
+  'lib/ui/features/studio/widgets/board_wire_painter.dart': 1,
+  'lib/ui/features/studio/widgets/canvas/canvas_status_overlays.dart': 1,
+  'lib/ui/features/studio/widgets/canvas/image_stream_cards.dart': 2,
+  'lib/ui/features/studio/widgets/character_position_canvas_view.dart': 1,
+  'lib/ui/features/studio/widgets/inpaint/inpaint_canvas_layout.dart': 1,
+  'lib/ui/features/studio/widgets/inpaint/inpaint_canvas_painters.dart': 2,
+  'lib/ui/features/studio/widgets/mobile_composer_dock_switcher.dart': 1,
+  'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 1,
+  'lib/ui/features/studio/widgets/watermark_position_overlay.dart': 3,
+};

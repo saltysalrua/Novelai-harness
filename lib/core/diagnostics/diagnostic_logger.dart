@@ -1,7 +1,8 @@
 import 'dart:developer' as developer;
 
-/// Optional sink callback invoked by [DiagnosticLogger.logError] when bound
-/// (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
+/// Optional sink callback invoked by [DiagnosticLogger.logError] and
+/// [DiagnosticLogger.logInfo] when bound (for example, wired to Flutter's
+/// `debugPrint` in `lib/main.dart`).
 typedef DiagnosticLogSink =
     void Function(
       String message, {
@@ -68,6 +69,38 @@ abstract final class DiagnosticLogger {
           '${sanitized.substring(0, _maxSanitizedLength)}...[truncated]';
     }
     return sanitized;
+  }
+
+  /// Logs an informational diagnostic notice with structured scope, operation,
+  /// and sanitized detail message while never throwing back to callers.
+  static void logInfo({
+    required String scope,
+    required String operation,
+    required String message,
+  }) {
+    final safeDetail = sanitize(message);
+    final formatted = '[$scope] $operation: $safeDetail';
+    final sink = _sink;
+    if (sink != null) {
+      try {
+        sink(
+          formatted,
+          scope: scope,
+          operation: operation,
+          sanitizedError: safeDetail,
+        );
+        return;
+      } catch (sinkError, sinkStack) {
+        developer.log(
+          '[$scope] diagnostic sink failed for $operation: ${sanitize('$sinkError')}',
+          name: 'DiagnosticLogger',
+          error: sanitize('$sinkError'),
+          stackTrace: sinkStack,
+          level: 900,
+        );
+      }
+    }
+    developer.log(formatted, name: scope, level: 800);
   }
 
   /// Logs a caught error with structured scope, operation, sanitized error text,

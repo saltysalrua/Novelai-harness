@@ -247,7 +247,7 @@ Rect? boardAnnotationRectBounds(
 }
 
 /// 参考图连线颜色 (Notion 绿，与便签连线区分)
-const Color kImageLinkColor = Color(0xFF448361);
+const Color kImageLinkColor = AppChromeColors.boardImageLink;
 
 /// 图钉徽章半径 (连线端点回缩量，避免遮挡编号数字)
 const double kPinBadgeRadius = 15.0;

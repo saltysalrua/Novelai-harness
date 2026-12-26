@@ -56,7 +56,7 @@ class _BillImageMobileCard extends StatelessWidget {
     final share = totalCount > 0 ? row.count / totalCount : 0.0;
     final pct = '${(share * 100).toStringAsFixed(1)}%';
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -123,7 +123,7 @@ class _BillImageMobileCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(
@@ -138,7 +138,7 @@ class _BillImageMobileCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 pct,
                 style: TextStyle(

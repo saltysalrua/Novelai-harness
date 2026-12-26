@@ -182,7 +182,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
             ],
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
 
           // 2. 二级操作栏 + 内容区合并为同一侧滑入场容器，避免上下动画脱节与工具栏交叉叠影
           AppPageSideBySide(
@@ -265,8 +265,8 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               fontSize: 12,
               iconSize: 13,
               itemPadding: const EdgeInsets.symmetric(
-                horizontal: 8,
-                vertical: 4,
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
               ),
               onValueChanged: (isAi) =>
                   viewModel.workbench.setCharacterAiPosition(isAi),
@@ -336,7 +336,9 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                   tooltip: l10n.affixSaveStyleTooltip,
                   height: 28,
                   radius: 6,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
                   unselectedBackgroundColor: colors.cardBackground,
                   borderColor: colors.borderDefault,
                   onTap: () => _openSaveStyleDialog(viewModel),
@@ -352,7 +354,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               isSelected: isAffixesEnabled,
               height: 28,
               radius: 6,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               unselectedBackgroundColor: colors.cardBackground,
               borderColor: colors.borderDefault,
               onTap: () => viewModel.updateParams(
@@ -410,7 +412,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
 
     if (!supported) {
       return AppCard(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Text(
           l10n.charPromptUnsupportedModel,
           style: TextStyle(
@@ -423,7 +425,10 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
 
     if (characters.isEmpty) {
       return AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: AppSpacing.lg,
+        ),
         child: AppEmptyState(
           icon: Icons.people_outline_rounded,
           title: l10n.charPromptEmptyTitle,
@@ -483,7 +488,7 @@ class _CanvasEditDeckButton extends StatelessWidget {
       isSelected: isCanvasEditing,
       height: 28,
       radius: 6,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       unselectedBackgroundColor: colors.cardBackground,
       borderColor: colors.borderDefault,
       tooltip: isCanvasEditing
@@ -561,7 +566,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
                       focusBorderRadius: BorderRadius.circular(AppRadius.md),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
-                        vertical: 8,
+                        vertical: AppSpacing.sm,
                       ),
                       semanticButton: true,
                       onTap: () => Navigator.of(popoverContext).pop(gender),
@@ -572,7 +577,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
                             size: 15,
                             color: _genderColor(gender),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Text(
                               _genderLabel(l10n, gender),
@@ -616,7 +621,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
         tier: AppTactileTier.button,
         onTap: () => _openMenu(triggerContext),
         height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
         borderRadius: BorderRadius.circular(AppRadius.smMd),
         focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
         backgroundColor: colors.cardBackground,
@@ -632,7 +637,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
               size: 14,
               color: colors.textMuted,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Text(
               l10n.charPromptAddCharacter,
               style: TextStyle(
@@ -676,7 +681,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.smMd),
@@ -686,7 +691,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.person_add_alt_rounded, size: 14, color: colors.textMuted),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             l10n.charPromptLimitReached,
             style: TextStyle(
@@ -776,7 +781,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
             tooltip: l10n.affixStylePresetsTooltip,
             height: 28,
             radius: 6,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
             unselectedBackgroundColor: colors.cardBackground,
             borderColor: colors.borderDefault,
             onTap: () => _openPopover(triggerContext),
@@ -808,7 +813,10 @@ class _StylePresetPopoverItem extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 7,
+      ),
       semanticButton: true,
       child: Row(
         children: [
@@ -835,10 +843,10 @@ class _StylePresetPopoverItem extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ] else ...[
             Icon(Icons.palette_outlined, size: 15, color: colors.primary),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           Expanded(
             child: Column(

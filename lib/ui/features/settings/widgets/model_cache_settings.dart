@@ -149,7 +149,12 @@ class ModelCacheSettings extends StatelessWidget {
                 horizontal: 10,
                 vertical: 6,
               ),
-              contentPadding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              contentPadding: const EdgeInsets.fromLTRB(
+                10,
+                AppSpacing.xs,
+                10,
+                AppSpacing.sm,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

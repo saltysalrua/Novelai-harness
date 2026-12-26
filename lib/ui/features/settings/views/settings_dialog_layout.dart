@@ -6,7 +6,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     final l10n = context.l10n;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 6),
       child: AppSegmentedPillBar<int>(
         scrollable: true,
         variant: AppPillVariant.soft,
@@ -38,7 +38,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, 8),
+            padding: const EdgeInsets.fromLTRB(10, 14, 10, AppSpacing.sm),
             child: _SettingsBackBar(
               title: l10n.settings,
               tooltip: l10n.close,
@@ -52,7 +52,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           // 分组导航选项卡 (与窄屏顶部胶囊栏共用同一份分类索引源)
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: AppSpacing.lg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -65,8 +65,8 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                       padding: EdgeInsets.fromLTRB(
                         22,
                         groupIndex == 0 ? 6 : 14,
-                        16,
-                        4,
+                        AppSpacing.lg,
+                        AppSpacing.xs,
                       ),
                       child: Text(
                         _SettingsDialogState._desktopNavGroups[groupIndex]
@@ -113,7 +113,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
         radius: AppRadius.lg,
         activeBackgroundColor: colors.primaryTint,
         activeBorderColor: Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 9,
+        ),
         onTap: () => _mutateState(() => _activeTabIndex = index),
       ),
     );
@@ -246,10 +249,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        isNarrow ? 12 : 32,
-        isNarrow ? 10 : 16,
-        isNarrow ? 12 : 32,
-        isNarrow ? 8 : 8,
+        isNarrow ? AppSpacing.md : 32,
+        isNarrow ? 10 : AppSpacing.lg,
+        isNarrow ? AppSpacing.md : 32,
+        isNarrow ? AppSpacing.sm : AppSpacing.sm,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: isNarrow ? 0 : 36),
@@ -287,7 +290,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 ),
               ),
               if (trailingSegment != null) ...[
-                const SizedBox(width: 16),
+                const SizedBox(width: AppSpacing.lg),
                 Flexible(flex: 0, child: trailingSegment),
               ],
             ],
@@ -325,7 +328,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                 child: Container(
                   key: const ValueKey('settings_floating_save_bar'),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: AppSpacing.sm,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
@@ -381,7 +384,10 @@ class _SettingsBackBar extends StatefulWidget {
     required this.onTap,
     this.fontSize = 15,
     this.iconSize = 17,
-    this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 9,
+    ),
   });
 
   @override

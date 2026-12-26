@@ -43,7 +43,7 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
           constraints: const BoxConstraints(maxHeight: 132),
           child: SingleChildScrollView(
             padding: EdgeInsets.symmetric(
-              horizontal: compact ? 10 : 8,
+              horizontal: compact ? 10 : AppSpacing.sm,
               vertical: compact ? 6 : 5,
             ),
             child: Column(
@@ -172,7 +172,7 @@ class _QueuedMessageRow extends StatelessWidget {
               onPressed: () =>
                   viewModel.chat.promoteQueuedMessageToSteering(item.id),
             ),
-          SizedBox(width: compact ? 4 : 2),
+          SizedBox(width: compact ? AppSpacing.xs : 2),
           AppIconButton(
             key: ValueKey('chat_queue_remove_${item.id}'),
             icon: Icons.close_rounded,

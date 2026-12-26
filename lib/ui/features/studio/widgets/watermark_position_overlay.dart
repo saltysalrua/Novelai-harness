@@ -136,7 +136,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
               fit: StackFit.expand,
               children: [
                 // 1. 半透明暗化背景层
-                const ColoredBox(color: Color(0x38000000)),
+                const ColoredBox(color: AppChromeColors.overlayScrim),
 
                 // 2. 九宫格辅助参考线
                 CustomPaint(painter: _WatermarkGridGuidePainter()),
@@ -390,7 +390,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                   ),
                                   boxShadow: const [
                                     BoxShadow(
-                                      color: Color(0x33000000),
+                                      color:
+                                          AppChromeColors.overlayHandleShadow,
                                       blurRadius: 4,
                                       offset: Offset(0, 1),
                                     ),
@@ -431,16 +432,16 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                     child: IgnorePointer(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xEE1A1A1A),
+                          color: AppChromeColors.overlayHudBackground,
                           borderRadius: BorderRadius.circular(AppRadius.smMd),
                           border: Border.all(color: Colors.white24),
                           boxShadow: const [
                             BoxShadow(
-                              color: Color(0x33000000),
+                              color: AppChromeColors.overlayHandleShadow,
                               blurRadius: 6,
                               offset: Offset(0, 2),
                             ),

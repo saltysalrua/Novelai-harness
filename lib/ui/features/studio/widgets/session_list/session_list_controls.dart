@@ -83,7 +83,7 @@ class SessionFilterChipsBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Text(
                   '${opt.count}',
                   style: TextStyle(
@@ -143,7 +143,7 @@ class SessionBatchControlsRow extends StatelessWidget {
             onChanged: busy || filtered.isEmpty ? null : onToggleSelectAll,
             semanticLabel: l10n.sessionSelectAll,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               l10n.sessionSelectedCount(selectedIds.length),
@@ -163,7 +163,10 @@ class SessionBatchControlsRow extends StatelessWidget {
               onTap: busy ? null : onInvertSelection,
               borderRadius: BorderRadius.circular(AppRadius.pill),
               focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               semanticButton: true,
               child: Text(
                 l10n.sessionInvertSelection,

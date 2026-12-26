@@ -104,8 +104,8 @@ class MobileDockSettingsSection extends StatelessWidget {
                   label: l10n.settingsMobileDockReset,
                   variant: AppActionButtonVariant.ghost,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   onPressed: () => onChanged(const MobileDockConfig()),
                 ),
@@ -129,11 +129,11 @@ class MobileDockSettingsSection extends StatelessWidget {
             onValueChanged: (mode) => onChanged(config.withComposerMode(mode)),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         // 实时预览舞台
         _DockLivePreview(config: config),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
 
         // 已启用图标（支持拖拽排序 / 前后移 / 隐藏）
         Padding(
@@ -148,7 +148,10 @@ class MobileDockSettingsSection extends StatelessWidget {
           ),
         ),
         SettingsSoftContainer(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+          padding: const EdgeInsets.symmetric(
+            vertical: AppSpacing.xs,
+            horizontal: 6,
+          ),
           child: config.items.isEmpty
               ? AppEmptyState(
                   icon: Icons.dock_rounded,
@@ -201,7 +204,7 @@ class MobileDockSettingsSection extends StatelessWidget {
           visible: hidden.isNotEmpty,
           enableBlur: false,
           child: Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -254,7 +257,10 @@ class _DockLivePreview extends StatelessWidget {
     return Container(
       key: const Key('settings_mobile_dock_preview'),
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: AppSpacing.xl,
+      ),
       decoration: BoxDecoration(
         color: colors.canvasBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -279,7 +285,9 @@ class _DockLivePreview extends StatelessWidget {
                     for (var i = 0; i < config.items.length; i++) ...[
                       if (dividerIdx == i)
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                          ),
                           child: Container(
                             width: 1,
                             height: 18,
@@ -395,7 +403,10 @@ class _ActiveDockItemRow extends StatelessWidget {
           ReorderableDragStartListener(
             index: index,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.xs,
+              ),
               child: Icon(
                 Icons.drag_indicator_rounded,
                 size: 18,
@@ -403,7 +414,7 @@ class _ActiveDockItemRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Container(
             width: 28,
             height: 28,

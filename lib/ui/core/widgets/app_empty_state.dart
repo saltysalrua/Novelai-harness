@@ -73,8 +73,14 @@ class AppEmptyState extends StatelessWidget {
     final effectivePadding =
         padding ??
         (isCompact
-            ? const EdgeInsets.symmetric(horizontal: 16, vertical: 20)
-            : const EdgeInsets.symmetric(horizontal: 24, vertical: 36));
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.xl,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xxl,
+                vertical: 36,
+              ));
 
     Widget? actionWidget = action;
     if (actionWidget == null &&
@@ -120,7 +126,7 @@ class AppEmptyState extends StatelessWidget {
               ),
             ),
             if (description != null && description!.isNotEmpty) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.xs),
               AppStaggerReveal(
                 index: staggerIndex++,
                 child: Text(

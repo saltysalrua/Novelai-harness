@@ -347,8 +347,16 @@ class _StudioSidebarState extends State<StudioSidebar>
         child: IntrinsicWidth(
           child: Container(
             constraints: const BoxConstraints(minWidth: 62),
-            margin: const EdgeInsets.fromLTRB(8, 8, 0, 8),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            margin: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              0,
+              AppSpacing.sm,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: AppSpacing.sm,
+            ),
             clipBehavior: Clip.antiAlias,
             decoration: ShapeDecoration(
               color: colors.cardBackground,

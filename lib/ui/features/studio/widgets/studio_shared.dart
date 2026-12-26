@@ -9,9 +9,9 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
 /// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫，非主题语义色)
 Color characterGenderColor(NaiCharacterGender gender) => switch (gender) {
-  NaiCharacterGender.female => const Color(0xFFEC4899),
-  NaiCharacterGender.male => const Color(0xFF3B82F6),
-  NaiCharacterGender.other => const Color(0xFF8B5CF6),
+  NaiCharacterGender.female => AppChromeColors.genderFemale,
+  NaiCharacterGender.male => AppChromeColors.genderMale,
+  NaiCharacterGender.other => AppChromeColors.genderOther,
 };
 
 /// 侧边栏页面标题与可选副标题 (参数设置 / 提示词管理页首复用)
@@ -81,7 +81,10 @@ class ClearTextLink extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: 2,
+      ),
       semanticLabel: context.l10n.clear,
       semanticButton: true,
       child: Text(

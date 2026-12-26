@@ -108,7 +108,12 @@ class _PromptInboxOrganizerLogPanelState
         controller: _scrollController,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              10,
+              AppSpacing.md,
+              0,
+            ),
             sliver: ListenableBuilder(
               listenable: vm.inboxOrganizerLogsNotifier,
               builder: (context, _) {
@@ -128,7 +133,12 @@ class _PromptInboxOrganizerLogPanelState
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              0,
+              AppSpacing.md,
+              10,
+            ),
             sliver: SliverToBoxAdapter(
               child: ListenableBuilder(
                 listenable: vm.inboxOrganizerLiveStreamNotifier,
@@ -196,7 +206,12 @@ class _PromptInboxOrganizerLogPanelState
 
         final panelRadius = BorderRadius.circular(AppRadius.lg);
         return Container(
-          margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            0,
+            AppSpacing.xl,
+            10,
+          ),
           decoration: BoxDecoration(
             color: colors.cardBackground,
             borderRadius: panelRadius,
@@ -216,7 +231,12 @@ class _PromptInboxOrganizerLogPanelState
             children: [
               // 顶部状态栏（统一 Agent 卡片矩阵点动效 + 轻盈幽灵图标操作）
               Container(
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                ),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   border: Border(
@@ -247,7 +267,7 @@ class _PromptInboxOrganizerLogPanelState
                               ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
@@ -302,7 +322,7 @@ class _PromptInboxOrganizerLogPanelState
                           return Row(
                             children: [
                               Flexible(child: statusWidget),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpacing.sm),
                               Flexible(
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -333,19 +353,19 @@ class _PromptInboxOrganizerLogPanelState
                       ),
                     ),
                     if (running) ...[
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       AppActionButton(
                         icon: Icons.stop_rounded,
                         label: l10n.libraryInboxStopOrganizing,
                         variant: AppActionButtonVariant.danger,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
-                          vertical: 4,
+                          vertical: AppSpacing.xs,
                         ),
                         onPressed: () => vm.inboxOrganizer.abort(),
                       ),
                     ] else if (hasLogs) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       AppIconButton(
                         icon: Icons.delete_sweep_outlined,
                         size: 28,

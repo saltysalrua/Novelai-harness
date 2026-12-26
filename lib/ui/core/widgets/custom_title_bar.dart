@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/window_controls.dart';
@@ -103,7 +104,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                       size: 16,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       'NovelAI Harness',
                       style: TextStyle(
@@ -204,7 +205,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
 
     if (_isPressed) {
       if (widget.isClose) {
-        backgroundColor = const Color(0xFFC50F1F);
+        backgroundColor = AppChromeColors.windowsClosePressed;
         iconColor = Colors.white;
       } else {
         backgroundColor = Color.alphaBlend(
@@ -215,7 +216,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
       }
     } else if (_isHovered) {
       if (widget.isClose) {
-        backgroundColor = const Color(0xFFE81123);
+        backgroundColor = AppChromeColors.windowsCloseHover;
         iconColor = Colors.white;
       } else {
         backgroundColor = colors.borderHover;

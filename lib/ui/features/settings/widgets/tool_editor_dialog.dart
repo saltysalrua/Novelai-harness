@@ -142,7 +142,12 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
         trigger: _errorShakeTrigger,
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+          padding: const EdgeInsets.fromLTRB(
+            22,
+            AppSpacing.sm,
+            22,
+            AppSpacing.md,
+          ),
           child: isReadOnly
               ? _buildReadOnlySchemaBody(context)
               : _buildEditableFormBody(context),
@@ -199,7 +204,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                 fontSize: 11,
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -221,7 +229,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
         SettingsFieldLabel(label: l10n.toolFieldDescription),
         const SizedBox(height: 6),
         SettingsSoftContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
             desc.isNotEmpty ? desc : l10n.toolNoDescription,
             style: TextStyle(
@@ -238,7 +246,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
         ),
         const SizedBox(height: 6),
         SettingsSoftContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
             _schemaController.text,
             style: TextStyle(
@@ -270,7 +278,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           descriptionLabel: l10n.toolFieldDescription,
           descriptionHint: l10n.toolFieldDescriptionHint,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         SizedBox(
           width: double.infinity,
           child: Wrap(
@@ -314,10 +322,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ),
           decoration: settingsSoftInputDecoration(
             context,
-            contentPadding: const EdgeInsets.all(12),
+            contentPadding: const EdgeInsets.all(AppSpacing.md),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         SettingsFieldLabel(label: l10n.toolFieldOutputTemplate),
         const SizedBox(height: 6),
         TextField(
@@ -327,7 +335,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           decoration: settingsSoftInputDecoration(
             context,
             hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),
-            contentPadding: const EdgeInsets.all(12),
+            contentPadding: const EdgeInsets.all(AppSpacing.md),
           ),
         ),
       ],
@@ -362,7 +370,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                     color: colors.primary,
                   ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             l10n.toolCopySchema,
             style: TextStyle(

@@ -181,8 +181,13 @@ class TagDictionaryService {
         data.lengthInBytes,
       );
       await _rebuildFromGzip(compressed);
-    } catch (e) {
-      debugPrint('[TagDictionaryService] 词库加载失败或资产未找到: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'loadBundledDictionary',
+        error: e,
+        stackTrace: stackTrace,
+      );
       _closeDb();
       _entryCount = 0;
       _loaded = true;
@@ -240,8 +245,13 @@ class TagDictionaryService {
 
       _swapDb(db, total, fromInstalled: fromInstalled);
       return true;
-    } catch (e) {
-      debugPrint('[TagDictionaryService] 打开既有词库 DB 失败，将重建: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'openExistingDatabase',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return false;
     }
   }

@@ -269,7 +269,12 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         child: AppCardResize(
           alignment: Alignment.topCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: const EdgeInsets.fromLTRB(
+              14,
+              AppSpacing.md,
+              14,
+              AppSpacing.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -375,7 +380,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 
                 // 底部操作栏（二元直选卡片直接点击即提交，无需重复按钮栏）
                 if (!isSingleBinaryConfirm) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Row(
                     mainAxisAlignment: isMultiPage
                         ? MainAxisAlignment.spaceBetween
@@ -472,7 +477,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
     return Row(
       children: [
         for (var i = 0; i < total; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
+          if (i > 0) const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: AppTactilePressable(
               tier: AppTactileTier.micro,
@@ -587,7 +592,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
           ),
 
         if (question.allowCustomInput && !isSingleBinaryConfirm) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           TextField(
             controller: _customControllers[qIndex],
             style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
@@ -618,7 +623,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
               fillColor: colors.cardBackground,
               hoverColor: colors.cardBackground,
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
+                horizontal: AppSpacing.md,
                 vertical: 9,
               ),
               border: OutlineInputBorder(
@@ -697,7 +702,10 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
             AppMotionDurations.quick,
           ),
           curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppRadius.lg),

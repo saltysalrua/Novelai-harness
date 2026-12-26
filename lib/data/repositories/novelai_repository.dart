@@ -566,8 +566,13 @@ abstract class _NovelAiRepositoryCore {
           fileBytes is Uint8List ? fileBytes : Uint8List.fromList(fileBytes),
           relativePath,
         );
-      } catch (error) {
-        debugPrint('公共图库导出失败: $error');
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'NovelAiRepository',
+          operation: 'exportPublicGallery',
+          error: error,
+          stackTrace: stackTrace,
+        );
       }
     }
     return (

@@ -42,7 +42,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
               : null,
         ),
         SettingsSoftContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,

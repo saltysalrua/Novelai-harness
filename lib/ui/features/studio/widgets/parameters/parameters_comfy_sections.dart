@@ -65,7 +65,7 @@ class ParametersComfyConnectionCard extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: AppTextSwap(
                     text: statusText,
@@ -88,7 +88,7 @@ class ParametersComfyConnectionCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               viewModel.config.comfyUiBaseUrl,
               style: TextStyle(
@@ -97,7 +97,7 @@ class ParametersComfyConnectionCard extends StatelessWidget {
                 color: colors.textSecondary,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             if (status == ComfyUiConnectionStatus.connected && state != null)
               Text(
                 state.canDrive
@@ -142,7 +142,7 @@ class ParametersComfySamplingSection extends StatelessWidget {
     if (catalog == null || catalog.isEmpty) {
       return Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -151,7 +151,7 @@ class ParametersComfySamplingSection extends StatelessWidget {
         child: Row(
           children: [
             Icon(Icons.tune_rounded, size: 14, color: colors.textMuted),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 l10n.comfyOptionsPendingHint,
@@ -171,7 +171,7 @@ class ParametersComfySamplingSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionHeader(l10n.comfySamplerLabel),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               AppDropdown<String>.simple(
                 value: viewModel.comfyUi.sampler,
                 items: ['', ...catalog.samplers],
@@ -182,13 +182,13 @@ class ParametersComfySamplingSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionHeader(l10n.comfySchedulerLabel),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               AppDropdown<String>.simple(
                 value: viewModel.comfyUi.scheduler,
                 items: ['', ...catalog.schedulers],

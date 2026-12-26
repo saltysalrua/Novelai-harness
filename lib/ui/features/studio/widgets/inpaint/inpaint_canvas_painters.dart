@@ -262,7 +262,7 @@ class _InpaintMaskPainter extends CustomPainter {
         final shortSide = math.min(size.width, size.height);
         final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
         final Color strokeColor = liveStrokeIsEraser
-            ? const Color(0xFF000000)
+            ? Colors.black
             : maskColor.withValues(alpha: 0.42);
         final BlendMode strokeBlend = liveStrokeIsEraser
             ? BlendMode.clear

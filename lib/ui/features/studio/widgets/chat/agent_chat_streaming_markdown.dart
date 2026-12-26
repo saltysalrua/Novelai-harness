@@ -38,7 +38,7 @@ class StreamingMessageBubble extends StatelessWidget {
     final isThinkingActive =
         visibleThoughts.isNotEmpty && visibleContent.isEmpty && !hasNotice;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -69,12 +69,12 @@ class StreamingMessageBubble extends StatelessWidget {
           if (visibleContent.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(
-                top: visibleThoughts.isNotEmpty ? 12 : 0,
+                top: visibleThoughts.isNotEmpty ? AppSpacing.md : 0,
               ),
               child: AgentMarkdownBody(data: visibleContent, isStreaming: true),
             ),
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: visibleContent.isEmpty && !hasNotice
                 ? Row(
                     mainAxisSize: MainAxisSize.min,
@@ -87,7 +87,7 @@ class StreamingMessageBubble extends StatelessWidget {
                         baseColor: colors.primary.withValues(alpha: 0.25),
                         activeColor: colors.primary,
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Flexible(
                         child: SelectionContainer.disabled(
                           child: AppThinkingStatus(
@@ -283,7 +283,7 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     final currClean = sanitizeProcessLine(_tail.currentLine);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 4, 4, 6),
+      padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, AppSpacing.xs, 6),
       child: Container(
         margin: const EdgeInsets.only(left: 8.5),
         padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),
