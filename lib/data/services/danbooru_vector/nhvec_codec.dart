@@ -1,7 +1,15 @@
-part of 'danbooru_vector_index_service.dart';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
+import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/data/services/bounded_decompression.dart';
+import 'package:novelai_harness/data/services/vector_quantizer.dart';
 
 /// 解析后的内存态紧凑向量索引（向量保持单一连续字节块，零小对象 GC 压力）
-class _LoadedDanbooruIndex {
+class LoadedDanbooruIndex {
   final DanbooruVectorIndexInfo info;
   final List<String> tags;
   final Int32List counts;
@@ -13,7 +21,7 @@ class _LoadedDanbooruIndex {
   final Int8List? int8View;
   final int rowBytes;
 
-  const _LoadedDanbooruIndex({
+  const LoadedDanbooruIndex({
     required this.info,
     required this.tags,
     required this.counts,
@@ -27,15 +35,15 @@ class _LoadedDanbooruIndex {
   });
 }
 
-class _ScanCandidate {
+class DanbooruScanCandidate {
   final int index;
   final double rawSim;
   final double finalScore;
 
-  const _ScanCandidate(this.index, this.rawSim, this.finalScore);
+  const DanbooruScanCandidate(this.index, this.rawSim, this.finalScore);
 }
 
-class _WorkerScanHit {
+class DanbooruWorkerScanHit {
   final int index;
   final double rawSim;
   final double finalScore;
@@ -44,7 +52,7 @@ class _WorkerScanHit {
   final int category;
   final int count;
 
-  const _WorkerScanHit({
+  const DanbooruWorkerScanHit({
     required this.index,
     required this.rawSim,
     required this.finalScore,
@@ -326,10 +334,7 @@ class NhvecCodec {
   }
 
   /// 全量解码 NHVEC1 到紧凑内存结构（供本库服务与后台 Isolate 调用）
-  static _LoadedDanbooruIndex _decode(
-    Uint8List rawBytes, {
-    int? fileSizeBytes,
-  }) {
+  static LoadedDanbooruIndex decode(Uint8List rawBytes, {int? fileSizeBytes}) {
     final bytes = maybeGunzip(rawBytes);
     final info = parseHeaderOnly(
       bytes,
@@ -406,7 +411,7 @@ class NhvecCodec {
           )
         : null;
 
-    return _LoadedDanbooruIndex(
+    return LoadedDanbooruIndex(
       info: info,
       tags: tags,
       counts: counts,
