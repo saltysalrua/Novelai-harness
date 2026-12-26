@@ -232,87 +232,78 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
             ),
           );
 
-          return Stack(
-            children: [
-              // 主体滚动区：全出血滚入顶部柔和渐隐遮罩下（无硬分割线）
-              SingleChildScrollView(
-                padding: const EdgeInsets.only(top: topHeaderReserve),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppPageSideBySide(
-                      index: _activeTab,
-                      enableBlur: false,
-                      child: isPromptTab
-                          ? PromptEditorCard(
-                              key: const Key('compact_prompt_positive_card'),
-                              controller: _promptController,
-                              onChanged: _updatePrompt,
-                              hintText: l10n.promptsTabbedPromptHint,
-                              minLines: 4,
-                              maxLines: 10,
-                              minHeight: 96,
-                              maxHeight: 280,
-                              embedded: true,
-                              toolbar: buildPositivePromptToolbar(
-                                context,
-                                viewModel,
-                                _promptController,
-                              ),
-                              enableAutocomplete:
-                                  viewModel.config.enableTagAutocomplete,
-                              showTranslation:
-                                  viewModel.config.showTagTranslations,
-                              tokenUsageListenable: _tokenUsageListenable,
-                              tokenUsageBuilder: () => _tokenResolver
-                                  .resolvePositive(viewModel, viewModel.params),
-                            )
-                          : PromptEditorCard(
-                              key: const Key('compact_prompt_negative_card'),
-                              controller: _negativeController,
-                              onChanged: _updateNegative,
-                              readOnly: params.isMediumEffort,
-                              hintText: params.isMediumEffort
-                                  ? l10n.promptsMediumUcLocked
-                                  : l10n.promptsTabbedUndesiredHint,
-                              minLines: 4,
-                              maxLines: 10,
-                              minHeight: 96,
-                              maxHeight: 280,
-                              embedded: true,
-                              toolbar: buildNegativePromptToolbar(
-                                context,
-                                viewModel,
-                              ),
-                              enableAutocomplete:
-                                  viewModel.config.enableTagAutocomplete,
-                              showTranslation:
-                                  viewModel.config.showTagTranslations,
-                              tokenUsageListenable: _tokenUsageListenable,
-                              tokenUsageBuilder: () => _tokenResolver
-                                  .resolveNegative(viewModel, viewModel.params),
+          return AppFloatingHeaderScrimShell(
+            scrimHeight: topHeaderReserve + 14,
+            header: header,
+            // 主体滚动区：全出血滚入顶部柔和渐隐遮罩下（无硬分割线）
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: topHeaderReserve),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppPageSideBySide(
+                    index: _activeTab,
+                    enableBlur: false,
+                    child: isPromptTab
+                        ? PromptEditorCard(
+                            key: const Key('compact_prompt_positive_card'),
+                            controller: _promptController,
+                            onChanged: _updatePrompt,
+                            hintText: l10n.promptsTabbedPromptHint,
+                            minLines: 4,
+                            maxLines: 10,
+                            minHeight: 96,
+                            maxHeight: 280,
+                            embedded: true,
+                            toolbar: buildPositivePromptToolbar(
+                              context,
+                              viewModel,
+                              _promptController,
                             ),
-                    ),
+                            enableAutocomplete:
+                                viewModel.config.enableTagAutocomplete,
+                            showTranslation:
+                                viewModel.config.showTagTranslations,
+                            tokenUsageListenable: _tokenUsageListenable,
+                            tokenUsageBuilder: () => _tokenResolver
+                                .resolvePositive(viewModel, viewModel.params),
+                          )
+                        : PromptEditorCard(
+                            key: const Key('compact_prompt_negative_card'),
+                            controller: _negativeController,
+                            onChanged: _updateNegative,
+                            readOnly: params.isMediumEffort,
+                            hintText: params.isMediumEffort
+                                ? l10n.promptsMediumUcLocked
+                                : l10n.promptsTabbedUndesiredHint,
+                            minLines: 4,
+                            maxLines: 10,
+                            minHeight: 96,
+                            maxHeight: 280,
+                            embedded: true,
+                            toolbar: buildNegativePromptToolbar(
+                              context,
+                              viewModel,
+                            ),
+                            enableAutocomplete:
+                                viewModel.config.enableTagAutocomplete,
+                            showTranslation:
+                                viewModel.config.showTagTranslations,
+                            tokenUsageListenable: _tokenUsageListenable,
+                            tokenUsageBuilder: () => _tokenResolver
+                                .resolveNegative(viewModel, viewModel.params),
+                          ),
+                  ),
 
-                    if (params.characterPrompts.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                        child: _CompactCharacterSection(viewModel: viewModel),
-                      ),
-                    ],
+                  if (params.characterPrompts.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                      child: _CompactCharacterSection(viewModel: viewModel),
+                    ),
                   ],
-                ),
+                ],
               ),
-              Positioned.fill(
-                child: AppFloatingHeaderScrim(
-                  scrimHeight: topHeaderReserve + 14,
-                  stops: const [0.0, 0.72, 1.0],
-                  midStopAlpha: 0.92,
-                  useSafeArea: false,
-                  header: header,
-                ),
-              ),
-            ],
+            ),
           );
         },
       ),

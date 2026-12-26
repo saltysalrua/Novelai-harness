@@ -105,7 +105,7 @@ class ParameterCard extends StatelessWidget {
                     right: 0,
                     child: AppEdgeScrim(
                       side: AppEdgeScrimSide.bottom,
-                      height: 24,
+                      height: AppEdgeScrim.heightLg,
                       scrimColor: compact
                           ? colors.canvasBackground
                           : colors.cardBackground,
@@ -314,7 +314,7 @@ class MobileUnifiedInpaintWorkspaceState
                               right: 0,
                               child: AppEdgeScrim(
                                 side: AppEdgeScrimSide.bottom,
-                                height: 20,
+                                height: AppEdgeScrim.heightMd,
                               ),
                             ),
                           ],

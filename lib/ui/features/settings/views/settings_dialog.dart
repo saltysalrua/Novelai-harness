@@ -725,11 +725,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
       top: 0,
       left: 0,
       right: 0,
-      child: AppEdgeScrim(
+      child: AppEdgeScrim.smooth(
         side: AppEdgeScrimSide.top,
-        height: 20,
-        stops: [0.0, 0.25, 0.55, 0.82, 1.0],
-        alphas: [1.0, 0.72, 0.35, 0.10, 0.0],
+        height: AppEdgeScrim.heightMd,
       ),
     );
     final narrowSegmentBar = isNarrow ? _buildHeaderSegmentBar(context) : null;

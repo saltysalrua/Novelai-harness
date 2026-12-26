@@ -836,7 +836,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                       right: 0,
                       child: AppEdgeScrim(
                         side: AppEdgeScrimSide.top,
-                        height: 14,
+                        height: AppEdgeScrim.heightXs,
                       ),
                     ),
                   ],
