@@ -268,7 +268,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
         AppPanelReveal(
           visible: _draft.compactionEnabled,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppSettingTile.switchTile(
@@ -282,8 +282,8 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
                   control: AppDropdown.simple(
                     value: summaryProvider?.id ?? '',
                     items: ['', ...providers.map((p) => p.id)],
-                    width: SettingsMetrics.dropdownWidth,
-                    height: SettingsMetrics.controlHeight,
+                    width: AppFormMetrics.dropdownWidth,
+                    height: AppFormMetrics.controlHeight,
                     labelOf: (id) => id.isEmpty
                         ? l10n.settingsFollowMainModel
                         : providers.firstWhere((p) => p.id == id).name,
@@ -296,7 +296,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
                 AppPanelReveal(
                   visible: summaryProvider != null,
                   enableBlur: false,
-                  child: SettingsNestedGroup(
+                  child: AppNestedGroup(
                     child: AppSettingTile(
                       title: l10n.settingsCompactionModel,
                       control: AppDropdown.simple(
@@ -305,8 +305,8 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
                             ? _draft.compactionModelId
                             : '',
                         items: ['', ...models.map((m) => m.id)],
-                        width: SettingsMetrics.dropdownWidth,
-                        height: SettingsMetrics.controlHeight,
+                        width: AppFormMetrics.dropdownWidth,
+                        height: AppFormMetrics.controlHeight,
                         labelOf: (id) => id.isEmpty
                             ? l10n.settingsFollowMainModel
                             : models.firstWhere((m) => m.id == id).name,
@@ -322,7 +322,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
         ),
         AppSettingTile(
           title: l10n.settingsAgentImageRetentionTitle,
-          control: SettingsSegmentedControl<_ImageRetentionMode>(
+          control: AppFormSegmentedControl<_ImageRetentionMode>(
             selectedValue: retentionMode,
             items: [
               AppSegmentedItem(
@@ -357,7 +357,7 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
         AppPanelReveal(
           visible: !_draft.persistentImages && _draft.retainedHistoryImages > 0,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: AppSettingTile(
               title: l10n.settingsAgentRetainedImageCountTitle,
               control: const SizedBox.shrink(),
@@ -391,7 +391,7 @@ class _WebSearchSection extends StatelessWidget {
         AppSectionHeader(title: l10n.settingsSectionWebSearch),
         AppSettingTile(
           title: l10n.settingsAnySearchKeyTitle,
-          control: SettingsKeyField(
+          control: AppKeyField(
             controller: draft.anySearchKeyController,
             hintText: 'as_sk-...',
             fillColor: context.colors.cardBackground,

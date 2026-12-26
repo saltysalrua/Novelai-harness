@@ -112,7 +112,7 @@ class MobileDockSettingsSection extends StatelessWidget {
         ),
         AppSettingTile(
           title: l10n.settingsMobileDockBehaviorTitle,
-          control: SettingsSegmentedControl<MobileDockComposerMode>(
+          control: AppFormSegmentedControl<MobileDockComposerMode>(
             selectedValue: config.composerMode,
             items: [
               AppSegmentedItem(
@@ -147,7 +147,7 @@ class MobileDockSettingsSection extends StatelessWidget {
             ),
           ),
         ),
-        SettingsSoftContainer(
+        AppSoftContainer(
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
           child: config.items.isEmpty
               ? AppEmptyState(

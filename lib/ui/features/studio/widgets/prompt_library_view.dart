@@ -999,7 +999,7 @@ class _PromptLibraryImportDialogState
               height: 1.45,
               color: colors.textPrimary,
             ),
-            decoration: settingsSoftInputDecoration(
+            decoration: appSoftInputDecoration(
               context,
               hintText: '[{"title": "...", "prompt": "..."}]',
               errorText: _errorText,

@@ -512,14 +512,14 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
           AppActionButton(
             label: l10n.skillCopySkillMd,
             icon: _copiedSkillMd ? Icons.check_rounded : Icons.copy_rounded,
-            height: SettingsMetrics.controlHeight,
+            height: AppFormMetrics.controlHeight,
             onPressed: () => _copySkillMd(l10n),
           ),
           if (isBuiltin && widget.isOverridden && widget.onResetDefault != null)
             AppActionButton(
               label: l10n.skillResetDefault,
               icon: Icons.restart_alt_rounded,
-              height: SettingsMetrics.controlHeight,
+              height: AppFormMetrics.controlHeight,
               variant: AppActionButtonVariant.ghost,
               onPressed: _saving ? null : _handleResetDefault,
             ),
@@ -528,13 +528,13 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
         AppActionButton(
           label: l10n.skillSave,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           isLoading: _saving,
           onPressed: _saving ? null : _save,
@@ -627,7 +627,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
               fontFamily: 'monospace',
               height: 1.48,
             ),
-            decoration: settingsSoftInputDecoration(
+            decoration: appSoftInputDecoration(
               context,
               hintText: l10n.skillFieldPromptHint,
               contentPadding: const EdgeInsets.all(12),
@@ -649,7 +649,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
         fontFamily: 'monospace',
         height: 1.48,
       ),
-      decoration: settingsSoftInputDecoration(
+      decoration: appSoftInputDecoration(
         context,
         hintText:
             '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',

@@ -263,11 +263,9 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // 2. 模型能力 (软底分组)
-                SettingsFieldLabel(
-                  label: l10n.settingsModelSectionCapabilities,
-                ),
+                AppFieldLabel(label: l10n.settingsModelSectionCapabilities),
                 const SizedBox(height: 6),
-                SettingsSoftContainer(
+                AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -338,9 +336,9 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // 3. 采样与上下文限制
-                SettingsFieldLabel(label: l10n.settingsModelSectionParameters),
+                AppFieldLabel(label: l10n.settingsModelSectionParameters),
                 const SizedBox(height: 6),
-                SettingsSoftContainer(
+                AppSoftContainer(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,7 +367,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // 4. 提示词缓存
-                SettingsFieldLabel(label: l10n.settingsModelSectionCache),
+                AppFieldLabel(label: l10n.settingsModelSectionCache),
                 const SizedBox(height: 6),
                 ModelCacheSettings(
                   value: _cacheConfig,
@@ -379,9 +377,9 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // 5. 模型单价 ($ / 1M tokens)
-                SettingsFieldLabel(label: l10n.settingsModelSectionPricing),
+                AppFieldLabel(label: l10n.settingsModelSectionPricing),
                 const SizedBox(height: 6),
-                SettingsSoftContainer(
+                AppSoftContainer(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                   child: _buildPricingFields(context, isNarrow: isNarrow),
                 ),
@@ -391,7 +389,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
         },
       ),
       footerLeading: (!widget.isNew && widget.canDelete)
-          ? SettingsInlineLink(
+          ? AppInlineLink(
               icon: Icons.delete_outline_rounded,
               label: l10n.settingsDeleteModel,
               color: colors.error,
@@ -401,13 +399,13 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppActionButton(
           label: widget.isNew ? l10n.settingsAdd : l10n.save,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _save,
         ),
@@ -420,7 +418,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     final nameField = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SettingsFieldLabel(label: l10n.settingsModelDisplayName),
+        AppFieldLabel(label: l10n.settingsModelDisplayName),
         const SizedBox(height: 6),
         _buildTextField(
           controller: _nameController,
@@ -434,7 +432,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SettingsFieldLabel(label: l10n.settingsModelId),
+          AppFieldLabel(label: l10n.settingsModelId),
           const SizedBox(height: 6),
           _buildTextField(
             controller: _idController,
@@ -536,7 +534,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
             style: TextStyle(fontSize: 11.5, color: colors.textSecondary),
           ),
           const SizedBox(height: 5),
-          SettingsTextField(
+          AppTextField(
             controller: controller,
             hintText: '-',
             monospace: true,
@@ -616,7 +614,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     bool digitsOnly = false,
     Color? fillColor,
   }) {
-    return SettingsTextField(
+    return AppTextField(
       controller: controller,
       hintText: hint,
       errorText: errorText,

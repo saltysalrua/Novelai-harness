@@ -20,8 +20,8 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
 part 'cloud_sync_diff_cards.dart';
 part 'cloud_sync_history_dialog.dart';

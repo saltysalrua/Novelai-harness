@@ -49,7 +49,7 @@ class PromptSeriesCard extends StatelessWidget {
 
   void _showContextMenu(BuildContext context, Offset position) {
     final l10n = context.l10n;
-    showStudioContextMenu(
+    showAppContextMenu(
       context,
       position: position,
       actions: [
@@ -525,7 +525,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
         controller: _nameController,
         autofocus: currentName.isEmpty,
         style: TextStyle(fontSize: 13, color: colors.textPrimary),
-        decoration: settingsSoftInputDecoration(
+        decoration: appSoftInputDecoration(
           context,
           hintText: l10n.librarySeriesNameHint,
         ),

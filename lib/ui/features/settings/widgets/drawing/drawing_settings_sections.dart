@@ -94,7 +94,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
                         key: const Key('settings_fetch_all_nai_keys_button'),
                         icon: Icons.refresh_rounded,
                         label: l10n.settingsFetchAllAccountInfo,
-                        height: SettingsMetrics.toolbarHeight,
+                        height: AppFormMetrics.toolbarHeight,
                         isLoading: _draft.isFetchingAllNaiAccounts,
                         onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
                       ),
@@ -102,7 +102,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
                         key: const Key('settings_add_nai_key_button'),
                         icon: Icons.add_rounded,
                         label: l10n.settingsAddApiKey,
-                        height: SettingsMetrics.toolbarHeight,
+                        height: AppFormMetrics.toolbarHeight,
                         onPressed: () => setState(_draft.addNaiKey),
                       ),
                     ],
@@ -225,14 +225,14 @@ class _NovelAiKeyItemCard extends StatelessWidget {
       ),
     );
 
-    final nameField = SettingsTextField(
+    final nameField = AppTextField(
       controller: entry.nameController,
       hintText:
           '${l10n.settingsApiKeyDefaultLabel(index + 1)} / ${l10n.settingsApiKeyNameHint}',
       fillColor: colors.cardBackground,
     );
 
-    final keyField = SettingsKeyField(
+    final keyField = AppKeyField(
       controller: entry.keyController,
       hintText: 'pst-...',
       fillColor: colors.cardBackground,
@@ -241,7 +241,7 @@ class _NovelAiKeyItemCard extends StatelessWidget {
     final deleteButton = canDelete
         ? AppIconButton(
             icon: Icons.delete_outline_rounded,
-            size: SettingsMetrics.controlHeight,
+            size: AppFormMetrics.controlHeight,
             iconSize: 16,
             variant: AppIconButtonVariant.ghost,
             iconColor: colors.error,
@@ -458,8 +458,8 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection>
             value: _draft.model,
             items: NaiModel.values,
             labelOf: (m) => m.label,
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (m) => mutateDraft(() => _draft.model = m),
           ),
         ),
@@ -469,8 +469,8 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection>
             value: _draft.sampler,
             items: NaiSampler.values,
             labelOf: (s) => s.label,
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (s) => mutateDraft(() => _draft.sampler = s),
           ),
         ),
@@ -480,8 +480,8 @@ class _DefaultGenerationSectionState extends State<_DefaultGenerationSection>
             value: _draft.noiseSchedule,
             items: NoiseSchedule.values,
             labelOf: (n) => n.label,
-            width: SettingsMetrics.dropdownWidth,
-            height: SettingsMetrics.controlHeight,
+            width: AppFormMetrics.dropdownWidth,
+            height: AppFormMetrics.controlHeight,
             onChanged: (n) => mutateDraft(() => _draft.noiseSchedule = n),
           ),
         ),
@@ -548,15 +548,15 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
         AppPanelReveal(
           visible: _draft.comfyUiEnabled,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: Column(
               children: [
                 AppSettingTile(
                   title: l10n.settingsComfyBaseUrlTitle,
-                  control: SettingsTextField(
+                  control: AppTextField(
                     controller: _draft.comfyBaseUrlController,
                     hintText: l10n.settingsComfyBaseUrlHint,
-                    maxWidth: SettingsMetrics.fieldWidth,
+                    maxWidth: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
                 ),
@@ -566,7 +566,7 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
                   bottomChild: Row(
                     children: [
                       Expanded(
-                        child: SettingsTextField(
+                        child: AppTextField(
                           controller: _draft.comfyPromptNodeController,
                           hintText: l10n.settingsComfyPromptNodeHint,
                           fillColor: colors.cardBackground,
@@ -574,7 +574,7 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: SettingsTextField(
+                        child: AppTextField(
                           controller: _draft.comfyResolutionNodeController,
                           hintText: l10n.settingsComfyResolutionNodeHint,
                           fillColor: colors.cardBackground,
@@ -582,7 +582,7 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: SettingsTextField(
+                        child: AppTextField(
                           controller: _draft.comfyParamsNodeController,
                           hintText: l10n.settingsComfyParamsNodeHint,
                           fillColor: colors.cardBackground,
@@ -626,7 +626,7 @@ class _RtxUpscaleSectionState extends State<_RtxUpscaleSection>
         AppSectionHeader(title: l10n.canvasActionRtxUpscale),
         AppSettingTile(
           title: l10n.settingsRtxScaleTitle,
-          control: SettingsSegmentedControl<int>(
+          control: AppFormSegmentedControl<int>(
             selectedValue: _draft.rtxUpscaleScale == 4 ? 4 : 2,
             items: const [
               AppSegmentedItem(value: 2, label: '2×'),
@@ -733,7 +733,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
         AppSettingTile(
           title: l10n.settingsSaveDirTitle,
           subtitle: isAndroid ? l10n.settingsAndroidSaveDirSubtitle : null,
-          control: SettingsInputActionRow(
+          control: AppInputActionRow(
             controller: _draft.saveDirController,
             hintText: l10n.settingsSaveDirHint,
             readOnly: isAndroid,
@@ -758,7 +758,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
                 AppActionButton(
                   icon: Icons.folder_open_rounded,
                   label: l10n.settingsChooseButton,
-                  height: SettingsMetrics.controlHeight,
+                  height: AppFormMetrics.controlHeight,
                   onPressed: _pickExportFolder,
                 ),
                 if (_draft.androidExportTreeUri.isNotEmpty) ...[
@@ -766,7 +766,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
                   AppActionButton(
                     icon: Icons.close_rounded,
                     label: l10n.settingsExportFolderClear,
-                    height: SettingsMetrics.controlHeight,
+                    height: AppFormMetrics.controlHeight,
                     onPressed: _clearExportFolder,
                   ),
                 ],
@@ -803,7 +803,7 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
         AppPanelReveal(
           visible: _draft.enableImagePersistence,
           enableBlur: false,
-          child: SettingsNestedGroup(
+          child: AppNestedGroup(
             child: AppSettingTile(
               title: l10n.settingsMaxImagesTitle,
               control: AppDropdown.simple(
@@ -819,8 +819,8 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
                     : 50,
                 items: const [20, 50, 100, 200, 500],
                 labelOf: l10n.settingsImageCount,
-                width: SettingsMetrics.dropdownWidth,
-                height: SettingsMetrics.controlHeight,
+                width: AppFormMetrics.dropdownWidth,
+                height: AppFormMetrics.controlHeight,
                 onChanged: (count) =>
                     mutateDraft(() => _draft.maxPersistentImages = count),
               ),

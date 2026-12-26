@@ -335,7 +335,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
           child: AppSearchField(
             controller: controller,
             hintText: searchHint,
-            height: SettingsMetrics.toolbarHeight,
+            height: AppFormMetrics.toolbarHeight,
             fontSize: 12,
             onChanged: onSearchChanged,
             onClear: onSearchClear,
@@ -344,12 +344,9 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
         final bulkActions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SettingsInlineLink(label: l10n.presetEnableAll, onTap: onEnableAll),
+            AppInlineLink(label: l10n.presetEnableAll, onTap: onEnableAll),
             const SizedBox(width: 6),
-            SettingsInlineLink(
-              label: l10n.presetDisableAll,
-              onTap: onDisableAll,
-            ),
+            AppInlineLink(label: l10n.presetDisableAll, onTap: onDisableAll),
           ],
         );
 
@@ -372,7 +369,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   Widget _buildResponsiveGrid({
     required int itemCount,
     required Widget Function(int index, double cardWidth) itemBuilder,
-  }) => SettingsResponsiveGrid(itemCount: itemCount, itemBuilder: itemBuilder);
+  }) => AppResponsiveGrid(itemCount: itemCount, itemBuilder: itemBuilder);
 
   /// 预设表单内带标签的单行输入框
   Widget _buildLabeledField({
@@ -384,9 +381,9 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SettingsFieldLabel(label: label),
+        AppFieldLabel(label: label),
         const SizedBox(height: 6),
-        SettingsTextField(
+        AppTextField(
           controller: controller,
           hintText: hintText,
           readOnly: readOnly,
@@ -415,7 +412,7 @@ class _PresetPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return SettingsSelectionPill(
+    return AppSelectionPill(
       label: preset.name,
       isSelected: isSelected,
       leading: preset.isBuiltin

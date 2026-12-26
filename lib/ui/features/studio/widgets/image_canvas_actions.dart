@@ -677,7 +677,7 @@ void showImageContextMenu(
   required StudioViewModel viewModel,
   required NaiGeneratedImage image,
 }) {
-  showStudioContextMenu(
+  showAppContextMenu(
     context,
     position: position,
     actions: buildImageContextMenuActions(

@@ -39,7 +39,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
               AppActionButton(
                 label: l10n.cloudSyncSelectDefaultScopes,
                 variant: AppActionButtonVariant.ghost,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: () => mutateDraft(
                   () => draft.enabledScopes = Set.of(
                     CloudSyncScope.defaultEnabled,
@@ -50,7 +50,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
               AppActionButton(
                 label: l10n.cloudSyncSelectAllScopes,
                 variant: AppActionButtonVariant.ghost,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: () => mutateDraft(
                   () => draft.enabledScopes = Set.of(CloudSyncScope.orderedAll),
                 ),
@@ -86,7 +86,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
     return AppPanelReveal(
       visible: draft.enabledScopes.contains(CloudSyncScope.providerProfiles),
       enableBlur: false,
-      child: SettingsNestedGroup(
+      child: AppNestedGroup(
         child: Column(
           children: [
             AppSettingTile.switchTile(
@@ -104,10 +104,10 @@ class _CloudSyncScopesSection extends StatelessWidget {
                 subtitle: draft.e2eePassphraseController.text.trim().isEmpty
                     ? l10n.cloudSyncE2eePassphraseRequired
                     : null,
-                control: SettingsKeyField(
+                control: AppKeyField(
                   controller: draft.e2eePassphraseController,
                   hintText: l10n.cloudSyncE2eePassphraseHint,
-                  width: SettingsMetrics.fieldWidth,
+                  width: AppFormMetrics.fieldWidth,
                   fillColor: cardBackground,
                 ),
               ),
@@ -122,7 +122,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
     return AppPanelReveal(
       visible: draft.enabledScopes.contains(CloudSyncScope.sessions),
       enableBlur: false,
-      child: SettingsNestedGroup(
+      child: AppNestedGroup(
         child: AppSettingTile.switchTile(
           key: const Key('cloud_sync_session_images_switch'),
           title: l10n.cloudSyncIncludeSessionImagesTitle,

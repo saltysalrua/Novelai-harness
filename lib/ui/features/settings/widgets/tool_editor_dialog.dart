@@ -152,7 +152,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ? [
               AppActionButton(
                 label: l10n.close,
-                height: SettingsMetrics.controlHeight,
+                height: AppFormMetrics.controlHeight,
                 variant: AppActionButtonVariant.outlined,
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -160,13 +160,13 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           : [
               AppActionButton(
                 label: l10n.cancel,
-                height: SettingsMetrics.controlHeight,
+                height: AppFormMetrics.controlHeight,
                 variant: AppActionButtonVariant.ghost,
                 onPressed: () => Navigator.of(context).pop(),
               ),
               AppActionButton(
                 label: l10n.toolSave,
-                height: SettingsMetrics.controlHeight,
+                height: AppFormMetrics.controlHeight,
                 variant: AppActionButtonVariant.primary,
                 onPressed: _saveCustomTool,
               ),
@@ -218,9 +218,9 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ),
           const SizedBox(height: 14),
         ],
-        SettingsFieldLabel(label: l10n.toolFieldDescription),
+        AppFieldLabel(label: l10n.toolFieldDescription),
         const SizedBox(height: 6),
-        SettingsSoftContainer(
+        AppSoftContainer(
           padding: const EdgeInsets.all(12),
           child: SelectableText(
             desc.isNotEmpty ? desc : l10n.toolNoDescription,
@@ -232,12 +232,12 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
           ),
         ),
         const SizedBox(height: 14),
-        SettingsFieldLabel(
+        AppFieldLabel(
           label: l10n.toolFieldSchema,
           trailing: _buildCopySchemaAction(context),
         ),
         const SizedBox(height: 6),
-        SettingsSoftContainer(
+        AppSoftContainer(
           padding: const EdgeInsets.all(12),
           child: SelectableText(
             _schemaController.text,
@@ -292,7 +292,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  SettingsInlineLink(
+                  AppInlineLink(
                     label: l10n.toolFormatSchema,
                     icon: Icons.auto_fix_high_rounded,
                     onTap: _formatSchemaJson,
@@ -312,19 +312,19 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
             fontFamily: 'monospace',
             height: 1.45,
           ),
-          decoration: settingsSoftInputDecoration(
+          decoration: appSoftInputDecoration(
             context,
             contentPadding: const EdgeInsets.all(12),
           ),
         ),
         const SizedBox(height: 12),
-        SettingsFieldLabel(label: l10n.toolFieldOutputTemplate),
+        AppFieldLabel(label: l10n.toolFieldOutputTemplate),
         const SizedBox(height: 6),
         TextField(
           controller: _templateController,
           maxLines: 3,
           style: const TextStyle(fontSize: 12, fontFamily: 'monospace'),
-          decoration: settingsSoftInputDecoration(
+          decoration: appSoftInputDecoration(
             context,
             hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),
             contentPadding: const EdgeInsets.all(12),

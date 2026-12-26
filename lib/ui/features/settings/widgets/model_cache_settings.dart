@@ -103,8 +103,8 @@ class ModelCacheSettings extends StatelessWidget {
             LlmCacheMode.openai,
             LlmCacheMode.anthropic,
           ],
-          width: isNarrow ? null : SettingsMetrics.dropdownWidth,
-          height: SettingsMetrics.controlHeight,
+          width: isNarrow ? null : AppFormMetrics.dropdownWidth,
+          height: AppFormMetrics.controlHeight,
           isExpanded: true,
           labelOf: (mode) => switch (mode) {
             LlmCacheMode.auto => l10n.settingsCacheModeAuto,
@@ -123,8 +123,8 @@ class ModelCacheSettings extends StatelessWidget {
             LlmCacheAffinity.openai,
             LlmCacheAffinity.openrouter,
           ],
-          width: isNarrow ? null : SettingsMetrics.dropdownWidth,
-          height: SettingsMetrics.controlHeight,
+          width: isNarrow ? null : AppFormMetrics.dropdownWidth,
+          height: AppFormMetrics.controlHeight,
           isExpanded: true,
           labelOf: (affinity) => switch (affinity) {
             LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
@@ -183,7 +183,7 @@ class ModelCacheSettings extends StatelessWidget {
           );
         }
 
-        return SettingsSoftContainer(
+        return AppSoftContainer(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

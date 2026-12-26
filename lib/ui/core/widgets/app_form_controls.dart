@@ -14,7 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 设置页统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
 /// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。
-abstract final class SettingsMetrics {
+abstract final class AppFormMetrics {
   /// 设置行主控高度：单行输入框 / 密钥框 / 行内下拉框 / 行内操作钮 / 分段单选条
   static const double controlHeight = 36.0;
 
@@ -40,7 +40,7 @@ abstract final class SettingsMetrics {
 /// 统一设置输入框装饰 (圆角 8px、轻描边与 AppDropdown / AppActionButton 保持一致、聚焦主色高亮)。
 ///
 /// [singleLine] 为 true 且无错误文案时锁定 36px 精确高度，与同行按钮/下拉框严格齐平。
-InputDecoration settingsSoftInputDecoration(
+InputDecoration appSoftInputDecoration(
   BuildContext context, {
   String? hintText,
   String? errorText,
@@ -88,7 +88,7 @@ InputDecoration settingsSoftInputDecoration(
         (suffixIcon != null
             ? const BoxConstraints.tightFor(
                 width: 34,
-                height: SettingsMetrics.controlHeight,
+                height: AppFormMetrics.controlHeight,
               )
             : null),
     border: OutlineInputBorder(
@@ -123,7 +123,7 @@ InputDecoration settingsSoftInputDecoration(
 
 /// 统一设置文本输入框：单行默认精确 36px 高度且垂直居中，
 /// 彻底统一普通文本、等宽代码、数字与密钥框的视觉尺寸与描边风格。
-class SettingsTextField extends StatelessWidget {
+class AppTextField extends StatelessWidget {
   final Key? fieldKey;
   final TextEditingController controller;
   final String? hintText;
@@ -143,7 +143,7 @@ class SettingsTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final int? errorMaxLines;
 
-  const SettingsTextField({
+  const AppTextField({
     super.key,
     this.fieldKey,
     required this.controller,
@@ -202,7 +202,7 @@ class SettingsTextField extends StatelessWidget {
         fontFamily: monospace ? 'monospace' : null,
         color: enabled ? colors.textPrimary : colors.textMuted,
       ),
-      decoration: settingsSoftInputDecoration(
+      decoration: appSoftInputDecoration(
         context,
         hintText: hintText,
         errorText: errorText,
@@ -237,28 +237,28 @@ class SettingsTextField extends StatelessWidget {
   }
 }
 
-/// 带可见性切换的密钥输入框 (与 [SettingsTextField] 完全等高 36px)
-class SettingsKeyField extends StatefulWidget {
+/// 带可见性切换的密钥输入框 (与 [AppTextField] 完全等高 36px)
+class AppKeyField extends StatefulWidget {
   final TextEditingController controller;
   final String hintText;
   final double? width;
   final bool soft;
   final Color? fillColor;
 
-  const SettingsKeyField({
+  const AppKeyField({
     super.key,
     required this.controller,
     required this.hintText,
-    this.width = SettingsMetrics.fieldWidth,
+    this.width = AppFormMetrics.fieldWidth,
     this.soft = true,
     this.fillColor,
   });
 
   @override
-  State<SettingsKeyField> createState() => _SettingsKeyFieldState();
+  State<AppKeyField> createState() => _AppKeyFieldState();
 }
 
-class _SettingsKeyFieldState extends State<SettingsKeyField> {
+class _AppKeyFieldState extends State<AppKeyField> {
   bool _obscure = true;
 
   @override
@@ -281,7 +281,7 @@ class _SettingsKeyFieldState extends State<SettingsKeyField> {
       ),
     );
 
-    return SettingsTextField(
+    return AppTextField(
       controller: widget.controller,
       hintText: widget.hintText,
       obscureText: _obscure,
@@ -293,7 +293,7 @@ class _SettingsKeyFieldState extends State<SettingsKeyField> {
 }
 
 /// 等高对齐的「输入框 + 行动按钮」组合行 (两者严格锁定 36px 高度与中轴对齐)
-class SettingsInputActionRow extends StatelessWidget {
+class AppInputActionRow extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
   final bool readOnly;
@@ -308,7 +308,7 @@ class SettingsInputActionRow extends StatelessWidget {
   final VoidCallback? onActionPressed;
   final bool showAction;
 
-  const SettingsInputActionRow({
+  const AppInputActionRow({
     super.key,
     required this.controller,
     required this.hintText,
@@ -316,7 +316,7 @@ class SettingsInputActionRow extends StatelessWidget {
     this.enabled = true,
     this.monospace = false,
     this.fillColor,
-    this.maxWidth = SettingsMetrics.inputActionWidth,
+    this.maxWidth = AppFormMetrics.inputActionWidth,
     this.actionLabel,
     this.actionIcon,
     this.actionVariant = AppActionButtonVariant.outlined,
@@ -331,7 +331,7 @@ class SettingsInputActionRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: SettingsTextField(
+          child: AppTextField(
             controller: controller,
             hintText: hintText,
             readOnly: readOnly,
@@ -346,7 +346,7 @@ class SettingsInputActionRow extends StatelessWidget {
             icon: actionIcon,
             label: actionLabel!,
             variant: actionVariant,
-            height: SettingsMetrics.controlHeight,
+            height: AppFormMetrics.controlHeight,
             isLoading: actionLoading,
             onPressed: onActionPressed,
           ),
@@ -365,12 +365,12 @@ class SettingsInputActionRow extends StatelessWidget {
 /// 设置行专用分段单选条：精确校准 36px 高度，用于 2~3 个短互斥枚举
 /// (如主题模式 / 强调色来源 / 背景色模式 / RTX 倍率 / 历史图片保留策略)，
 /// 让「少选项直接切换」的形式与功能精准匹配，免去多余的下拉弹层点击。
-class SettingsSegmentedControl<T> extends StatelessWidget {
+class AppFormSegmentedControl<T> extends StatelessWidget {
   final T selectedValue;
   final List<AppSegmentedItem<T>> items;
   final ValueChanged<T>? onValueChanged;
 
-  const SettingsSegmentedControl({
+  const AppFormSegmentedControl({
     super.key,
     required this.selectedValue,
     required this.items,
@@ -396,11 +396,11 @@ class SettingsSegmentedControl<T> extends StatelessWidget {
 
 /// 逻辑子项缩进容器：用轻量左缩进表达「父开关/模式 → 依赖子项」的从属层级，
 /// 保持 Notion 极简低噪观感，不叠加彩色竖线装饰。
-class SettingsNestedGroup extends StatelessWidget {
+class AppNestedGroup extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
 
-  const SettingsNestedGroup({super.key, required this.child, this.padding});
+  const AppNestedGroup({super.key, required this.child, this.padding});
 
   @override
   Widget build(BuildContext context) {
@@ -412,11 +412,11 @@ class SettingsNestedGroup extends StatelessWidget {
 }
 
 /// 统一内联状态反馈条 (连接测试 / 索引同步 / 错误提示复用)
-class SettingsStatusBanner extends StatelessWidget {
+class AppStatusBanner extends StatelessWidget {
   final bool isSuccess;
   final String message;
 
-  const SettingsStatusBanner({
+  const AppStatusBanner({
     super.key,
     required this.isSuccess,
     required this.message,
@@ -445,11 +445,11 @@ class SettingsStatusBanner extends StatelessWidget {
 }
 
 /// 表单小节 / 字段标题行 (11.5px 半粗 muted 文字 + 可选右侧快捷操作)
-class SettingsFieldLabel extends StatelessWidget {
+class AppFieldLabel extends StatelessWidget {
   final String label;
   final Widget? trailing;
 
-  const SettingsFieldLabel({super.key, required this.label, this.trailing});
+  const AppFieldLabel({super.key, required this.label, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -473,13 +473,13 @@ class SettingsFieldLabel extends StatelessWidget {
 }
 
 /// Notion 风格无框轻底分组容器 (`elevatedBackground` + 圆角，零描边低噪)
-class SettingsSoftContainer extends StatelessWidget {
+class AppSoftContainer extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
   final Color? color;
 
-  const SettingsSoftContainer({
+  const AppSoftContainer({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(12),
@@ -502,13 +502,13 @@ class SettingsSoftContainer extends StatelessWidget {
 }
 
 /// 轻量内联文字操作 (如全选、全不选、复制、格式化 JSON)
-class SettingsInlineLink extends StatelessWidget {
+class AppInlineLink extends StatelessWidget {
   final String label;
   final IconData? icon;
   final VoidCallback onTap;
   final Color? color;
 
-  const SettingsInlineLink({
+  const AppInlineLink({
     super.key,
     required this.label,
     required this.onTap,
@@ -548,7 +548,7 @@ class SettingsInlineLink extends StatelessWidget {
 }
 
 /// 设置页统一可选卡片外框 (供 SkillCard / ToolCard 共用)
-class SettingsSelectableItemCard extends StatelessWidget {
+class AppSelectableItemCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String description;
@@ -560,7 +560,7 @@ class SettingsSelectableItemCard extends StatelessWidget {
   final Widget? subtitleTrailing;
   final double? width;
 
-  const SettingsSelectableItemCard({
+  const AppSelectableItemCard({
     super.key,
     required this.title,
     required this.subtitle,
@@ -675,14 +675,14 @@ class SettingsSelectableItemCard extends StatelessWidget {
 }
 
 /// 设置页统一响应式卡片网格 (自动按 270px 基准排布 1~4 列)
-class SettingsResponsiveGrid extends StatelessWidget {
+class AppResponsiveGrid extends StatelessWidget {
   final int itemCount;
   final Widget Function(int index, double cardWidth) itemBuilder;
   final double minCardWidth;
   final int maxColumns;
   final double spacing;
 
-  const SettingsResponsiveGrid({
+  const AppResponsiveGrid({
     super.key,
     required this.itemCount,
     required this.itemBuilder,
@@ -714,14 +714,14 @@ class SettingsResponsiveGrid extends StatelessWidget {
 }
 
 /// 设置页顶部快捷切换胶囊 (供供应商/预设选择条共用)
-class SettingsSelectionPill extends StatelessWidget {
+class AppSelectionPill extends StatelessWidget {
   final String label;
   final bool isSelected;
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback onTap;
 
-  const SettingsSelectionPill({
+  const AppSelectionPill({
     super.key,
     required this.label,
     required this.isSelected,

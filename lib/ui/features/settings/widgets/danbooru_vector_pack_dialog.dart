@@ -230,7 +230,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 label: isDownloadingThis
                     ? _progressText
                     : l10n.settingsDanbooruVectorIndexDownload,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 variant: installed
                     ? AppActionButtonVariant.outlined
                     : AppActionButtonVariant.primary,
@@ -275,7 +275,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
             children: [
               for (final pack in _packs) _buildPackRow(context, pack),
               const SizedBox(height: 6),
-              SettingsInputActionRow(
+              AppInputActionRow(
                 controller: _customUrlController,
                 hintText: l10n.settingsDanbooruVectorPackCustomUrlHint,
                 enabled: !_isBusy,
@@ -299,7 +299,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
               ],
               if (_errorText.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                SettingsStatusBanner(isSuccess: false, message: _errorText),
+                AppStatusBanner(isSuccess: false, message: _errorText),
               ],
             ],
           ),
@@ -308,7 +308,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       actions: [
         AppActionButton(
           label: l10n.close,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: _isBusy ? null : () => Navigator.of(context).pop(),
         ),

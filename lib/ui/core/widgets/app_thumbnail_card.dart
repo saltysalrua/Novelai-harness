@@ -82,7 +82,7 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: StudioContextMenuRegion(
+      child: AppContextMenuRegion(
         onShow: widget.onContextMenu,
         child: AppTactilePressable(
           tier: AppTactileTier.card,

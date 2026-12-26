@@ -7,7 +7,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
-/// 预设配置与技能管理中的单个 Skill 卡片 (复用于 [SettingsSelectableItemCard])
+/// 预设配置与技能管理中的单个 Skill 卡片 (复用于 [AppSelectableItemCard])
 class SkillCard extends StatelessWidget {
   final Skill skill;
   final bool isEnabled;
@@ -46,7 +46,7 @@ class SkillCard extends StatelessWidget {
         ? (onToggle == null ? null : () => onToggle!(!isEnabled))
         : () => onEdit(skill);
 
-    return SettingsSelectableItemCard(
+    return AppSelectableItemCard(
       title: skill.name,
       subtitle: skill.id,
       description: skill.description.isNotEmpty

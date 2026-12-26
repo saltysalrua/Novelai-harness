@@ -159,7 +159,7 @@ class CanvasImageCard extends StatelessWidget {
 
     return RepaintBoundary(
       child: Center(
-        child: StudioContextMenuRegion(
+        child: AppContextMenuRegion(
           key: controller.keyFor(item.id),
           onShow: isPositionOverlayActive
               ? null

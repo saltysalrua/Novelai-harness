@@ -253,7 +253,7 @@ void main() {
           1.5,
           Builder(
             builder: (context) => TextButton(
-              onPressed: () => showStudioContextMenu(
+              onPressed: () => showAppContextMenu(
                 context,
                 position: const Offset(300, 200),
                 actions: [
@@ -294,7 +294,7 @@ void main() {
           0.8,
           Builder(
             builder: (context) => TextButton(
-              onPressed: () => showStudioContextMenu(
+              onPressed: () => showAppContextMenu(
                 context,
                 position: const Offset(300, 200),
                 actions: [

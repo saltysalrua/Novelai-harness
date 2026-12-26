@@ -242,7 +242,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
               ),
               const SizedBox(height: 14),
             ],
-            SettingsFieldLabel(label: l10n.libraryInboxMainPromptLabel),
+            AppFieldLabel(label: l10n.libraryInboxMainPromptLabel),
             const SizedBox(height: 6),
             TextField(
               controller: _promptController,
@@ -253,14 +253,14 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 height: 1.45,
                 color: colors.textPrimary,
               ),
-              decoration: settingsSoftInputDecoration(
+              decoration: appSoftInputDecoration(
                 context,
                 hintText: l10n.libraryEditFieldPromptHint,
                 contentPadding: const EdgeInsets.all(10),
               ),
             ),
             const SizedBox(height: 12),
-            SettingsFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
+            AppFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
             const SizedBox(height: 6),
             TextField(
               controller: _negativeController,
@@ -271,7 +271,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 height: 1.45,
                 color: colors.textPrimary,
               ),
-              decoration: settingsSoftInputDecoration(
+              decoration: appSoftInputDecoration(
                 context,
                 hintText: l10n.libraryEditFieldNegativeHint,
                 contentPadding: const EdgeInsets.all(10),
@@ -281,7 +281,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
             Row(
               children: [
                 Expanded(
-                  child: SettingsFieldLabel(
+                  child: AppFieldLabel(
                     label:
                         '${l10n.libraryInboxCharactersLabel} (${_characters.length})',
                   ),
@@ -342,7 +342,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                               fontWeight: FontWeight.w600,
                               color: colors.textPrimary,
                             ),
-                            decoration: settingsSoftInputDecoration(
+                            decoration: appSoftInputDecoration(
                               context,
                               hintText: l10n.libraryInboxCharacterNameHint,
                               fillColor: colors.cardBackground,
@@ -380,7 +380,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         height: 1.4,
                         color: colors.textPrimary,
                       ),
-                      decoration: settingsSoftInputDecoration(
+                      decoration: appSoftInputDecoration(
                         context,
                         hintText: l10n.libraryInboxCharacterPromptHint,
                         fillColor: colors.cardBackground,
@@ -397,7 +397,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         height: 1.4,
                         color: colors.textPrimary,
                       ),
-                      decoration: settingsSoftInputDecoration(
+                      decoration: appSoftInputDecoration(
                         context,
                         hintText: l10n.libraryInboxCharacterNegativeHint,
                         fillColor: colors.cardBackground,

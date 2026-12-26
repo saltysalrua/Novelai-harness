@@ -14,7 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_category_selector.dart';
+import 'package:novelai_harness/ui/shared/widgets/prompt_organizer_category_selector.dart';
 
 /// 待整理区后台整理配置弹窗（模型选择 + 分离后自动重跑预览图开关）
 class PromptInboxOrganizerSettingsDialog extends StatefulWidget {
@@ -197,7 +197,7 @@ class _PromptInboxOrganizerSettingsDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsSoftContainer(
+            AppSoftContainer(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,7 +299,7 @@ class _PromptInboxOrganizerSettingsDialogState
               ),
             ),
             const SizedBox(height: 12),
-            SettingsSoftContainer(
+            AppSoftContainer(
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
@@ -340,7 +340,7 @@ class _PromptInboxOrganizerSettingsDialogState
               ),
             ),
             const SizedBox(height: 12),
-            SettingsSoftContainer(
+            AppSoftContainer(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -371,7 +371,7 @@ class _PromptInboxOrganizerSettingsDialogState
               ),
             ),
             const SizedBox(height: 12),
-            SettingsSoftContainer(
+            AppSoftContainer(
               padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -428,7 +428,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       height: 1.4,
                       color: colors.textPrimary,
                     ),
-                    decoration: settingsSoftInputDecoration(
+                    decoration: appSoftInputDecoration(
                       context,
                       hintText:
                           l10n.libraryInboxOrganizerCustomInstructionsHint,

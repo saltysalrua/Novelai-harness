@@ -19,11 +19,11 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
-import 'package:novelai_harness/ui/core/widgets/cloud_sync/cloud_sync_shared.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
 part 'cloud_sync/cloud_sync_maintenance_section.dart';
 part 'cloud_sync/cloud_sync_scopes_section.dart';
@@ -288,7 +288,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                             label: testing
                                 ? l10n.librarySyncTesting
                                 : l10n.librarySyncTestConnection,
-                            height: SettingsMetrics.toolbarHeight,
+                            height: AppFormMetrics.toolbarHeight,
                             isLoading: testing,
                             onPressed: (!isReady || busy)
                                 ? null
@@ -301,7 +301,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                 ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
                                 : l10n.cloudSyncQuickSyncNow,
                             variant: AppActionButtonVariant.primary,
-                            height: SettingsMetrics.toolbarHeight,
+                            height: AppFormMetrics.toolbarHeight,
                             isLoading: syncing,
                             onPressed:
                                 (!isReady ||

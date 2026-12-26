@@ -18,7 +18,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                 icon: Icons.add_rounded,
                 label: l10n.presetNewButton,
                 variant: AppActionButtonVariant.primary,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: () => _mutateState(
                   () => _draft.addNewPreset(
                     widget.viewModel.availableTools.map((t) => t.name).toList(),
@@ -33,7 +33,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                 icon: Icons.copy_rounded,
                 label: l10n.copy,
                 iconSize: 14,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: () => _mutateState(
                   () => _draft.duplicatePreset(
                     currentPreset,
@@ -45,13 +45,13 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
               AppActionButton(
                 icon: Icons.file_open_outlined,
                 label: l10n.presetImportButton,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: _importPresets,
               ),
               AppActionButton(
                 icon: Icons.download_outlined,
                 label: l10n.presetExportButton,
-                height: SettingsMetrics.toolbarHeight,
+                height: AppFormMetrics.toolbarHeight,
                 onPressed: _exportPreset,
               ),
             ],
@@ -121,7 +121,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                   icon: Icons.check_circle_outline_rounded,
                   label: l10n.presetSetAsActiveDefault,
                   iconSize: 14,
-                  height: SettingsMetrics.toolbarHeight,
+                  height: AppFormMetrics.toolbarHeight,
                   onPressed: () => _mutateState(
                     () => _draft.setActivePreset(currentPreset.id),
                   ),
@@ -130,7 +130,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                 AppIconButton(
                   icon: Icons.delete_outline_rounded,
                   iconSize: 17,
-                  size: SettingsMetrics.toolbarHeight,
+                  size: AppFormMetrics.toolbarHeight,
                   variant: AppIconButtonVariant.ghost,
                   iconColor: colors.error,
                   tooltip: l10n.presetDeleteTooltip,
@@ -144,7 +144,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           enableBlur: false,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: SettingsSoftContainer(
+            child: AppSoftContainer(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
@@ -164,7 +164,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  SettingsInlineLink(
+                  AppInlineLink(
                     label: l10n.presetDuplicateToEdit,
                     icon: Icons.copy_rounded,
                     onTap: () => _mutateState(
@@ -219,7 +219,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     descField,
                   ],
                   const SizedBox(height: 12),
-                  SettingsFieldLabel(
+                  AppFieldLabel(
                     label: l10n.presetSystemPrompt,
                     trailing: AppTactileSurface(
                       tier: AppTactileTier.button,
@@ -265,7 +265,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  SettingsTextField(
+                  AppTextField(
                     controller: _draft.promptController,
                     minLines: 7,
                     maxLines: 7,

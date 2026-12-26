@@ -168,7 +168,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SettingsFieldLabel(label: l10n.mcpFieldTransport),
+            AppFieldLabel(label: l10n.mcpFieldTransport),
             const SizedBox(height: 6),
             AppSegmentedCardBar<McpTransportType>(
               items: [
@@ -186,7 +186,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
             ),
             if (_transport == McpTransportType.stdio && !_isDesktop) ...[
               const SizedBox(height: 8),
-              SettingsSoftContainer(
+              AppSoftContainer(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 7,
@@ -203,9 +203,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 final nameField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SettingsFieldLabel(label: l10n.mcpFieldName),
+                    AppFieldLabel(label: l10n.mcpFieldName),
                     const SizedBox(height: 6),
-                    SettingsTextField(
+                    AppTextField(
                       controller: _nameController,
                       hintText: l10n.mcpFieldNameHint,
                     ),
@@ -214,9 +214,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 final idField = Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SettingsFieldLabel(label: l10n.mcpFieldId),
+                    AppFieldLabel(label: l10n.mcpFieldId),
                     const SizedBox(height: 6),
-                    SettingsTextField(
+                    AppTextField(
                       controller: _idController,
                       hintText: l10n.mcpFieldIdHint,
                       monospace: true,
@@ -240,17 +240,17 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
             ),
             const SizedBox(height: 12),
             if (_transport == McpTransportType.http) ...[
-              SettingsFieldLabel(label: l10n.mcpFieldUrl),
+              AppFieldLabel(label: l10n.mcpFieldUrl),
               const SizedBox(height: 6),
-              SettingsTextField(
+              AppTextField(
                 controller: _urlController,
                 hintText: l10n.mcpFieldUrlHint,
                 monospace: true,
               ),
               const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldHeaders),
+              AppFieldLabel(label: l10n.mcpFieldHeaders),
               const SizedBox(height: 6),
-              SettingsTextField(
+              AppTextField(
                 controller: _headersController,
                 minLines: 3,
                 maxLines: 5,
@@ -258,17 +258,17 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 hintText: l10n.mcpFieldHeadersHint,
               ),
             ] else ...[
-              SettingsFieldLabel(label: l10n.mcpFieldCommand),
+              AppFieldLabel(label: l10n.mcpFieldCommand),
               const SizedBox(height: 6),
-              SettingsTextField(
+              AppTextField(
                 controller: _commandController,
                 hintText: l10n.mcpFieldCommandHint,
                 monospace: true,
               ),
               const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldArgs),
+              AppFieldLabel(label: l10n.mcpFieldArgs),
               const SizedBox(height: 6),
-              SettingsTextField(
+              AppTextField(
                 controller: _argsController,
                 minLines: 3,
                 maxLines: 6,
@@ -276,9 +276,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 hintText: l10n.mcpFieldArgsHint,
               ),
               const SizedBox(height: 12),
-              SettingsFieldLabel(label: l10n.mcpFieldEnv),
+              AppFieldLabel(label: l10n.mcpFieldEnv),
               const SizedBox(height: 6),
-              SettingsTextField(
+              AppTextField(
                 controller: _envController,
                 minLines: 2,
                 maxLines: 4,
@@ -292,9 +292,9 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SettingsFieldLabel(label: l10n.mcpFieldTimeout),
+                  AppFieldLabel(label: l10n.mcpFieldTimeout),
                   const SizedBox(height: 6),
-                  SettingsTextField(
+                  AppTextField(
                     controller: _timeoutController,
                     hintText: '30',
                     monospace: true,
@@ -310,13 +310,13 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppActionButton(
           label: l10n.save,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _save,
         ),
@@ -376,7 +376,7 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
             fontFamily: 'monospace',
             height: 1.48,
           ),
-          decoration: settingsSoftInputDecoration(
+          decoration: appSoftInputDecoration(
             context,
             hintText:
                 '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
@@ -387,13 +387,13 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       actions: [
         AppActionButton(
           label: l10n.cancel,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
         AppActionButton(
           label: l10n.mcpImportJson,
-          height: SettingsMetrics.controlHeight,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _import,
         ),
