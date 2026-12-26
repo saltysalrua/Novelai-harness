@@ -57,6 +57,7 @@ void _collectRawImplicitSeries({
   required Set<String> coveredSeriesKeys,
   required List<ImplicitLibraryMatch> results,
 }) {
+  final genericAliases = resolveGenericImplicitAliases(entries);
   final multiEntrySeries =
       groupEntriesBySeries(entries).where((g) => g.count >= 2).toList()
         ..sort((a, b) => b.name.length.compareTo(a.name.length));
@@ -69,7 +70,14 @@ void _collectRawImplicitSeries({
       _markSeriesCovered(sKey, group, coveredSeriesKeys, coveredIds);
       continue;
     }
-    if (_matchesImplicitAlias(proseOnly, group.name)) {
+    final seriesTier = genericAliases.contains(group.name.trim().toLowerCase())
+        ? ImplicitAliasMatchTier.exactOnly
+        : ImplicitAliasMatchTier.any;
+    if (_compileImplicitAliasMatcher(
+          group.name,
+          tier: seriesTier,
+        )?.call(proseOnly) ??
+        false) {
       _markSeriesCovered(sKey, group, coveredSeriesKeys, coveredIds);
       results.add(ImplicitLibraryMatch.series(group));
     }
@@ -86,27 +94,24 @@ void _collectRawImplicitCharacters({
   final characters = entries
       .where((e) => e.isCharacter)
       .toList(growable: false);
-  final aliasPairs = <({String alias, PromptComboEntry entry})>[];
-  for (final c in characters) {
-    if (coveredIds.contains(c.id)) continue;
-    for (final alias in _candidateAliasesForTitle(c.title)) {
-      aliasPairs.add((alias: alias, entry: c));
-    }
-  }
-  aliasPairs.sort((a, b) => b.alias.length.compareTo(a.alias.length));
+  final genericAliases = resolveGenericImplicitAliases(entries);
+  final aliases = <_ImplicitCharacterAlias>[
+    for (final c in characters)
+      ..._buildImplicitCharacterAliases(
+        c,
+        genericAliases: genericAliases,
+        compile: _compileImplicitAliasMatcher,
+      ),
+  ];
+  aliases.sort((a, b) => b.length.compareTo(a.length));
 
-  for (final pair in aliasPairs) {
-    if (results.length >= 5) break;
-    if (coveredIds.contains(pair.entry.id)) continue;
-    if (suppressedKeys.contains('entry:${pair.entry.id}')) {
-      coveredIds.add(pair.entry.id);
-      continue;
-    }
-    if (_matchesImplicitAlias(proseOnly, pair.alias)) {
-      coveredIds.add(pair.entry.id);
-      results.add(ImplicitLibraryMatch.entry(pair.entry));
-    }
-  }
+  _matchImplicitCharacterAliases(
+    proseOnly: proseOnly,
+    aliases: aliases,
+    suppressedKeys: suppressedKeys,
+    coveredIds: coveredIds,
+    results: results,
+  );
 }
 
 /// 提取用户消息中未显式 `@` 引用、但正文通过名称/系列名自动隐式关联到的词库项

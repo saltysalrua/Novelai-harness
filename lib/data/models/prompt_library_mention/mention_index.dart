@@ -4,20 +4,25 @@ part of '../prompt_library_mention.dart';
 class _CompiledImplicitAlias {
   final String lowerAlias;
   final RegExp? asciiRegex;
+  final ImplicitAliasMatchTier tier;
   final int length;
 
   const _CompiledImplicitAlias({
     required this.lowerAlias,
     required this.asciiRegex,
+    required this.tier,
     required this.length,
   });
 
-  static _CompiledImplicitAlias? tryCompile(String alias) {
+  static _CompiledImplicitAlias? tryCompile(
+    String alias, {
+    required ImplicitAliasMatchTier tier,
+  }) {
     final trimmed = alias.trim();
     if (trimmed.isEmpty) return null;
     final ascii = _isAsciiOnly(trimmed);
     if (ascii && trimmed.length < 3) return null;
-    if (!ascii && trimmed.length < 2) return null;
+    if (!ascii && trimmed.runes.length < 2) return null;
     final lowerAlias = trimmed.toLowerCase();
     return _CompiledImplicitAlias(
       lowerAlias: lowerAlias,
@@ -27,13 +32,21 @@ class _CompiledImplicitAlias {
               caseSensitive: false,
             )
           : null,
+      tier: tier,
       length: trimmed.length,
     );
   }
 
   bool matches(String lowerText) {
     final re = asciiRegex;
-    return re != null ? re.hasMatch(lowerText) : lowerText.contains(lowerAlias);
+    if (re != null) return re.hasMatch(lowerText);
+    if (!lowerText.contains(lowerAlias)) return false;
+    if (tier == ImplicitAliasMatchTier.any) return true;
+    if (tier == ImplicitAliasMatchTier.standalone) {
+      return _hasRightBoundaryOccurrence(lowerText, lowerAlias) ||
+          _countOccurrences(lowerText, lowerAlias) >= 2;
+    }
+    return lowerText.replaceAll(_proseNoise, '') == lowerAlias;
   }
 }
 
@@ -47,13 +60,6 @@ class _IndexedSeriesMatcher {
     required this.lowerKey,
     required this.matcher,
   });
-}
-
-class _IndexedCharacterAlias {
-  final PromptComboEntry entry;
-  final _CompiledImplicitAlias matcher;
-
-  const _IndexedCharacterAlias({required this.entry, required this.matcher});
 }
 
 class _SearchableEntry {
@@ -120,11 +126,12 @@ class PromptLibraryMentionIndex {
   final List<_SearchableSeriesGroup> _searchableSeries;
 
   final List<_IndexedSeriesMatcher> _multiEntrySeriesMatchers;
-  final List<_IndexedCharacterAlias> _characterAliases;
+  final List<_ImplicitCharacterAlias> _characterAliases;
 
   factory PromptLibraryMentionIndex(List<PromptComboEntry> entries) {
     final frozenEntries = List<PromptComboEntry>.unmodifiable(entries);
-    final acc = _MentionIndexAccumulator();
+    final genericAliases = resolveGenericImplicitAliases(frozenEntries);
+    final acc = _MentionIndexAccumulator(genericAliases: genericAliases);
     for (final entry in frozenEntries) {
       acc.addEntry(entry);
     }
@@ -161,13 +168,17 @@ class PromptLibraryMentionIndex {
         _IndexedSeriesMatcher(
           group: group,
           lowerKey: group.name.toLowerCase(),
-          matcher: _CompiledImplicitAlias.tryCompile(group.name),
+          matcher: _CompiledImplicitAlias.tryCompile(
+            group.name,
+            // 系列名是用户显式命名的分组，不受两字中文名的独立出现约束，只排除通用描述词
+            tier: genericAliases.contains(group.name.trim().toLowerCase())
+                ? ImplicitAliasMatchTier.exactOnly
+                : ImplicitAliasMatchTier.any,
+          ),
         ),
     ]);
 
-    acc.characterAliases.sort(
-      (a, b) => b.matcher.length.compareTo(a.matcher.length),
-    );
+    acc.characterAliases.sort((a, b) => b.length.compareTo(a.length));
 
     return PromptLibraryMentionIndex._(
       Map<String, PromptComboEntry>.unmodifiable(acc.charByExact),
@@ -186,7 +197,7 @@ class PromptLibraryMentionIndex {
       }),
       searchableSeries,
       multiEntryMatchers,
-      List<_IndexedCharacterAlias>.unmodifiable(acc.characterAliases),
+      List<_ImplicitCharacterAlias>.unmodifiable(acc.characterAliases),
       entries: frozenEntries,
       seriesGroups: frozenSeriesGroups,
       multiEntrySeries: frozenMultiEntrySeries,
@@ -385,17 +396,12 @@ class PromptLibraryMentionIndex {
     required Set<String> coveredIds,
     required List<ImplicitLibraryMatch> results,
   }) {
-    for (final pair in _characterAliases) {
-      if (results.length >= 5) break;
-      if (coveredIds.contains(pair.entry.id)) continue;
-      if (suppressedKeys.contains('entry:${pair.entry.id}')) {
-        coveredIds.add(pair.entry.id);
-        continue;
-      }
-      if (pair.matcher.matches(proseOnly)) {
-        coveredIds.add(pair.entry.id);
-        results.add(ImplicitLibraryMatch.entry(pair.entry));
-      }
-    }
+    _matchImplicitCharacterAliases(
+      proseOnly: proseOnly,
+      aliases: _characterAliases,
+      suppressedKeys: suppressedKeys,
+      coveredIds: coveredIds,
+      results: results,
+    );
   }
 }
