@@ -17,6 +17,7 @@ import 'package:novelai_harness/data/services/palette_service.dart';
 import 'package:novelai_harness/data/services/watermark_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/layout/layout_controller.dart';
@@ -53,7 +54,8 @@ abstract interface class CanvasGalleryHost {
 /// - 水印滑块/载荷/定位拖拽仅更新 [watermarkNotifier]，零触发本控制器或全局重建；
 /// - 选图、历史增删、缩略图就绪、保存/导出与水印开关仅触发本控制器 [notifyListeners]，
 ///   不广播根 `StudioViewModel`，避免对话栏与提示词面板无关重建。
-class CanvasGalleryController extends ChangeNotifier {
+class CanvasGalleryController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   CanvasGalleryController({
     required this._host,
     required this._repository,
@@ -89,7 +91,6 @@ class CanvasGalleryController extends ChangeNotifier {
   final ValueNotifier<WatermarkConfig> watermarkNotifier;
 
   bool _wasEditingWatermark = false;
-  bool _disposed = false;
 
   void _onCanvasModeChanged() {
     final nowEditing = _canvasMode.isEditingWatermark;
@@ -124,7 +125,7 @@ class CanvasGalleryController extends ChangeNotifier {
   // ------------------------- 内部广播 -------------------------
 
   void _broadcastLocal() {
-    if (_disposed) return;
+    if (isDisposed) return;
     super.notifyListeners();
   }
 
@@ -331,7 +332,7 @@ class CanvasGalleryController extends ChangeNotifier {
     if (_lastAccentImageId == image.id) return;
     _accentDebounceTimer?.cancel();
     _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
-      if (_disposed || _selectedImage?.id != image.id) return;
+      if (isDisposed || _selectedImage?.id != image.id) return;
       _lastAccentImageId = image.id;
       unawaited(() async {
         try {
@@ -347,7 +348,7 @@ class CanvasGalleryController extends ChangeNotifier {
             cacheKey: image.id,
           );
           if (palette == null) return;
-          if (_disposed || _selectedImage?.id != image.id) return;
+          if (isDisposed || _selectedImage?.id != image.id) return;
           AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
         } catch (e, st) {
           // 取色失败静默降级：保持当前主题不变
@@ -378,14 +379,14 @@ class CanvasGalleryController extends ChangeNotifier {
 
   /// 全局配置变更时同步水印通知器
   void syncWatermarkFromConfig(WatermarkConfig config) {
-    if (_disposed) return;
+    if (isDisposed) return;
     if (watermarkNotifier.value != config) {
       watermarkNotifier.value = config;
     }
   }
 
   void setEditingWatermarkPosition(bool editing) {
-    if (_disposed || isEditingWatermarkPosition == editing) return;
+    if (isDisposed || isEditingWatermarkPosition == editing) return;
     _wasEditingWatermark = editing;
     if (editing) {
       _canvasMode.enter(CanvasInteractionMode.watermarkPosition);
@@ -607,7 +608,7 @@ class CanvasGalleryController extends ChangeNotifier {
   }) async {
     if (bytes.isEmpty) return null;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (_disposed) return null;
+    if (isDisposed) return null;
 
     final imported = await _repository.importImageToCanvas(
       bytes: bytes,
@@ -618,7 +619,7 @@ class CanvasGalleryController extends ChangeNotifier {
       enablePersistence: _host.config.enableImagePersistence,
       maxImages: _host.config.maxPersistentImages,
     );
-    if (_disposed) return null;
+    if (isDisposed) return null;
 
     _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     if (_host.activeSidebarTab == StudioSidebarTab.inpaint) {
@@ -665,7 +666,7 @@ class CanvasGalleryController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _disposed = true;
+    markDisposed();
     _accentDebounceTimer?.cancel();
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {

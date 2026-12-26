@@ -159,7 +159,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
         context,
         message: context.l10n.libraryInboxSavedChanges,
         tone: AppToastTone.success,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     } catch (e) {
       if (!mounted) return;
@@ -167,7 +167,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
         context,
         message: context.l10n.libraryEditSaveFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -188,7 +188,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
           context,
           message: context.l10n.libraryEditSaveFailed(e.toString()),
           tone: AppToastTone.error,
-          duration: const Duration(seconds: 2),
+          duration: AppToastDurations.short,
         );
         return;
       }

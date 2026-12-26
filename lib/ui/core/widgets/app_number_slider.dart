@@ -114,13 +114,15 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
   @override
   void didUpdateWidget(AppNumberSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value ||
+    final disabled = oldWidget.enabled && !widget.enabled;
+    if (disabled ||
+        oldWidget.value != widget.value ||
         oldWidget.min != widget.min ||
         oldWidget.max != widget.max) {
-      // 外部更新优先，避免迟到的拖动提交覆盖模型切换或 Agent 修改。
+      // 外部更新或禁用切换优先，避免迟到的拖动提交覆盖模型切换、Agent 修改或残留预览值。
       _dragValue = null;
       final parsed = double.tryParse(_controller.text);
-      if (parsed != widget.value) {
+      if (disabled || parsed != widget.value) {
         _controller.text = _format(widget.value);
       }
     }
@@ -265,6 +267,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                       activeColor: colors.primary,
                       inactiveColor: colors.mutedBackground,
                       overlayColor: colors.primary.withValues(alpha: 0.12),
+                      focusColor: colors.borderFocus,
                       onChanged: (v) {
                         final snapped = _snapToStep(v);
                         final rounded = double.parse(
@@ -371,6 +374,7 @@ class _MacOsTrackSlider extends StatefulWidget {
     required this.activeColor,
     required this.inactiveColor,
     required this.overlayColor,
+    required this.focusColor,
     required this.onChanged,
     required this.onChangeEnd,
   });
@@ -385,6 +389,7 @@ class _MacOsTrackSlider extends StatefulWidget {
   final Color activeColor;
   final Color inactiveColor;
   final Color overlayColor;
+  final Color focusColor;
   final ValueChanged<double> onChanged;
   final VoidCallback onChangeEnd;
 
@@ -399,6 +404,17 @@ class _MacOsTrackSliderState extends State<_MacOsTrackSlider> {
 
   bool _hovered = false;
   bool _dragging = false;
+  bool _focused = false;
+
+  @override
+  void didUpdateWidget(covariant _MacOsTrackSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled && !widget.enabled) {
+      _hovered = false;
+      _dragging = false;
+      _focused = false;
+    }
+  }
 
   double get _delta => widget.step != null && widget.step! > 0
       ? widget.step!
@@ -437,8 +453,15 @@ class _MacOsTrackSliderState extends State<_MacOsTrackSlider> {
       onDecrease: widget.enabled ? () => _stepBy(-_delta) : null,
       child: Focus(
         canRequestFocus: widget.enabled,
+        onFocusChange: (focused) {
+          final next = focused && widget.enabled;
+          if (_focused != next) {
+            setState(() => _focused = next);
+          }
+        },
         onKeyEvent: (_, event) {
-          if (!widget.enabled || event is! KeyDownEvent) {
+          if (!widget.enabled ||
+              (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
             return KeyEventResult.ignored;
           }
           if (event.logicalKey == LogicalKeyboardKey.arrowRight ||
@@ -470,7 +493,7 @@ class _MacOsTrackSliderState extends State<_MacOsTrackSlider> {
                   : 160.0;
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapDown: widget.enabled
+                onTapUp: widget.enabled
                     ? (d) {
                         widget.onChanged(
                           _valueForLocalX(d.localPosition.dx, width),
@@ -510,10 +533,13 @@ class _MacOsTrackSliderState extends State<_MacOsTrackSlider> {
                     painter: _MacOsTrackSliderPainter(
                       fraction: fraction,
                       enabled: widget.enabled,
-                      showOverlay: widget.enabled && (_hovered || _dragging),
+                      showOverlay:
+                          widget.enabled && (_hovered || _dragging || _focused),
+                      focused: widget.enabled && _focused,
                       activeColor: widget.activeColor,
                       inactiveColor: widget.inactiveColor,
                       overlayColor: widget.overlayColor,
+                      focusColor: widget.focusColor,
                       thumbRadius: _thumbRadius,
                       overlayRadius: _overlayRadius,
                       trackHeight: _trackHeight,
@@ -534,9 +560,11 @@ class _MacOsTrackSliderPainter extends CustomPainter {
     required this.fraction,
     required this.enabled,
     required this.showOverlay,
+    required this.focused,
     required this.activeColor,
     required this.inactiveColor,
     required this.overlayColor,
+    required this.focusColor,
     required this.thumbRadius,
     required this.overlayRadius,
     required this.trackHeight,
@@ -545,9 +573,11 @@ class _MacOsTrackSliderPainter extends CustomPainter {
   final double fraction;
   final bool enabled;
   final bool showOverlay;
+  final bool focused;
   final Color activeColor;
   final Color inactiveColor;
   final Color overlayColor;
+  final Color focusColor;
   final double thumbRadius;
   final double overlayRadius;
   final double trackHeight;
@@ -611,6 +641,16 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       Paint()
         ..color = enabled ? Colors.white : Colors.white.withValues(alpha: 0.6),
     );
+    if (focused) {
+      canvas.drawCircle(
+        thumbCenter,
+        thumbRadius + 2.0,
+        Paint()
+          ..color = focusColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.0,
+      );
+    }
   }
 
   @override
@@ -618,7 +658,9 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       oldDelegate.fraction != fraction ||
       oldDelegate.enabled != enabled ||
       oldDelegate.showOverlay != showOverlay ||
+      oldDelegate.focused != focused ||
       oldDelegate.activeColor != activeColor ||
       oldDelegate.inactiveColor != inactiveColor ||
-      oldDelegate.overlayColor != overlayColor;
+      oldDelegate.overlayColor != overlayColor ||
+      oldDelegate.focusColor != focusColor;
 }

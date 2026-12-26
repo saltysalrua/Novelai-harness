@@ -187,6 +187,23 @@ class AppToastCard extends StatelessWidget {
   }
 }
 
+/// Toast 停留展示时长语义令牌。
+///
+/// 与动效时长 [AppMotionDurations] 相互独立，不随系统「减弱动态效果」归零。
+abstract final class AppToastDurations {
+  /// 简短即时确认反馈（复制、增删、局部快捷操作）：1400ms
+  static const Duration brief = Duration(milliseconds: 1400);
+
+  /// 常规短提示（普通操作结果、轻量错误）：2s
+  static const Duration short = Duration(seconds: 2);
+
+  /// 标准默认提示（需要阅读的提示或状态反馈）：3s
+  static const Duration standard = Duration(seconds: 3);
+
+  /// 长驻提示（包含操作按钮或重要待处理信息）：8s
+  static const Duration long = Duration(seconds: 8);
+}
+
 VoidCallback? _activeToastDismiss;
 
 /// 弹出非阻塞底部浮层 Toast (`22-toast`)
@@ -203,7 +220,7 @@ VoidCallback showAppToast(
   String? title,
   AppToastTone tone = AppToastTone.info,
   IconData? icon,
-  Duration duration = const Duration(seconds: 3),
+  Duration duration = AppToastDurations.standard,
   String? actionLabel,
   VoidCallback? onAction,
   Alignment alignment = Alignment.bottomCenter,

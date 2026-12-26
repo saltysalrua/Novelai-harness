@@ -509,17 +509,22 @@ class _AppTactilePressableState extends State<AppTactilePressable>
             : MouseCursor.defer);
 
     if (_isInteractive && !widget.visualOnly) {
-      if (_showFocusHighlight) {
-        content = DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius:
-                widget.focusBorderRadius ?? BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: context.colors.borderFocus, width: 2.0),
-          ),
-          child: content,
-        );
-      }
+      // 始终保留外层焦点装饰框节点，避免 _showFocusHighlight 切换改变子元素类型导致子树卸载重挂载。
+      content = DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _showFocusHighlight
+            ? BoxDecoration(
+                borderRadius:
+                    widget.focusBorderRadius ??
+                    BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: context.colors.borderFocus,
+                  width: 2.0,
+                ),
+              )
+            : const BoxDecoration(),
+        child: content,
+      );
 
       content = FocusableActionDetector(
         focusNode: widget.focusNode,

@@ -45,6 +45,7 @@ import 'package:novelai_harness/l10n/app_localizations.dart'
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/models/app_banner_models.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
@@ -88,6 +89,7 @@ part 'studio_vm_slash.dart';
 /// Studio 状态管理中枢 (MVVM)。
 class StudioViewModel extends ChangeNotifier
     with
+        SafeChangeNotifierMixin,
         _StudioCore,
         _StudioHarnessMixin,
         _StudioGenerationMixin,
@@ -141,7 +143,7 @@ class StudioViewModel extends ChangeNotifier
     _mcpManager = McpManager(
       httpClient: _llmHttpClient,
       onStateChanged: () {
-        if (_disposed) return;
+        if (isDisposed) return;
         _syncMcpToolsToRegistry();
         mcpStateNotifier.value++;
       },
@@ -290,7 +292,7 @@ class StudioViewModel extends ChangeNotifier
         }
       }
     }
-    if (_disposed) return;
+    if (isDisposed) return;
 
     canvas.syncWatermarkFromConfig(_config.watermarkConfig);
     _syncVmLocale();
@@ -316,7 +318,7 @@ class StudioViewModel extends ChangeNotifier
 
     // 阶段 1：单次读取全部布局、草稿与工作台参数，尽快呈现正确工作台骨架。
     final bootPrefs = await _configService.loadStudioBootPrefs(_config);
-    if (_disposed) return;
+    if (isDisposed) return;
 
     layout.restoreLayout(
       splitLeftWidth: bootPrefs.splitLeftWidth,
@@ -364,7 +366,7 @@ class StudioViewModel extends ChangeNotifier
           _usageLedger.init(baseDir: sessionDir),
           _notificationLog.init(baseDir: sessionDir),
         ]);
-        if (_disposed) return;
+        if (isDisposed) return;
         _notifyNotificationChanged();
 
         final restored =
@@ -403,7 +405,7 @@ class StudioViewModel extends ChangeNotifier
         maxImages: _config.maxPersistentImages,
         includeThumbnails: false,
       );
-      if (_disposed) return;
+      if (isDisposed) return;
 
       canvas.selectInitialHistoryImageIfEmpty();
 
@@ -416,7 +418,7 @@ class StudioViewModel extends ChangeNotifier
 
       // 恢复大画布布局 (节点位置尺寸/便利贴/连线/视口)
       final restoredBoard = await _repository.loadBoardLayout(saveDir: saveDir);
-      if (!_disposed &&
+      if (!isDisposed &&
           restoredBoard != null &&
           (restoredBoard.imageNodes.isNotEmpty ||
               restoredBoard.noteNodes.isNotEmpty)) {
@@ -431,7 +433,7 @@ class StudioViewModel extends ChangeNotifier
       library.load(),
       cloudSync.loadState(),
     ]);
-    if (_disposed) return;
+    if (isDisposed) return;
 
     notifyListeners();
 
@@ -523,13 +525,6 @@ class StudioViewModel extends ChangeNotifier
     return matched ?? const Locale('zh');
   }
 
-  /// 安全广播：宿主已 dispose 时静默忽略，防止异步尾回调触发异常。
-  @override
-  void notifyListeners() {
-    if (_disposed) return;
-    super.notifyListeners();
-  }
-
   static Map<String, String> _sortedStringMap(Map<String, String> input) {
     if (input.length <= 1) return input;
     final keys = input.keys.toList(growable: false)..sort();
@@ -618,7 +613,7 @@ class StudioViewModel extends ChangeNotifier
           newConfig.saveDirectory,
         ),
       );
-      if (_disposed) return;
+      if (isDisposed) return;
     }
     _config = newConfig;
     canvas.syncWatermarkFromConfig(newConfig.watermarkConfig);
@@ -659,14 +654,14 @@ class StudioViewModel extends ChangeNotifier
     try {
       await _lastConfigSave;
     } on SecretStoreException catch (error) {
-      if (_disposed) return;
+      if (isDisposed) return;
       reportError(
         error.message,
         source: AppNoticeSource.storage,
         level: AppNoticeLevel.warning,
       );
     }
-    if (_disposed) return;
+    if (isDisposed) return;
 
     var needsPostSaveNotify = false;
 
@@ -711,7 +706,7 @@ class StudioViewModel extends ChangeNotifier
             saveDir: newConfig.saveDirectory,
             maxImages: newConfig.maxPersistentImages,
           );
-          if (_disposed) return;
+          if (isDisposed) return;
           canvas.selectInitialHistoryImageIfEmpty();
         } else {
           await _repository.savePersistedHistory(
@@ -719,14 +714,14 @@ class StudioViewModel extends ChangeNotifier
             maxImages: newConfig.maxPersistentImages,
             enabled: true,
           );
-          if (_disposed) return;
+          if (isDisposed) return;
         }
       } else {
         await _repository.trimHistory(
           maxImages: newConfig.maxPersistentImages,
           saveDir: newConfig.saveDirectory,
         );
-        if (_disposed) return;
+        if (isDisposed) return;
         if (!newConfig.enableImagePersistence &&
             newConfig.saveDirectory.isNotEmpty) {
           board.discardLayout();
@@ -765,7 +760,7 @@ class StudioViewModel extends ChangeNotifier
 
     if (keyChanged && _config.novelAiKey.trim().isNotEmpty) {
       await refreshAccountInfo(showError: true);
-      if (_disposed) return;
+      if (isDisposed) return;
     }
 
     final cloudSyncConfigChanged =
@@ -968,7 +963,7 @@ class StudioViewModel extends ChangeNotifier
 
   @override
   void dispose() {
-    _disposed = true;
+    markDisposed();
     _rtxDisposed = true;
     // 取消定时与订阅
     unawaited(_generationSubscription?.cancel());

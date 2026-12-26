@@ -234,9 +234,9 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           AppIconSwap(
-                            swapKey: _copiedPrompt,
+                            swapKey: isCopied,
                             enableBlur: false,
-                            child: _copiedPrompt
+                            child: isCopied
                                 ? AppSuccessCheck(
                                     key: const ValueKey<bool>(true),
                                     size: 13,
@@ -255,9 +255,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
-                              color: _copiedPrompt
-                                  ? colors.success
-                                  : colors.primary,
+                              color: isCopied ? colors.success : colors.primary,
                             ),
                           ),
                         ],

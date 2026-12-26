@@ -86,7 +86,7 @@ class PromptComboCard extends StatelessWidget {
       context,
       message: context.l10n.libraryCardCopiedPrompt(combo.title),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppToastDurations.brief,
     );
   }
 

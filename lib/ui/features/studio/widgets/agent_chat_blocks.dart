@@ -690,29 +690,3 @@ String firstCleanProcessLine(String text) {
   }
   return '';
 }
-
-/// 只扫描到第一条有效行，流式更新时不拆分整段思考文本。
-String firstNonEmptyLine(String text) {
-  var start = 0;
-  while (start < text.length) {
-    final end = text.indexOf(String.fromCharCode(10), start);
-    final line = text.substring(start, end < 0 ? text.length : end).trim();
-    if (line.isNotEmpty) return line;
-    if (end < 0) break;
-    start = end + 1;
-  }
-  return '';
-}
-
-/// 步骤间距容器 (保留组件名以兼容既有调用方)
-class AgentTimelineStep extends StatelessWidget {
-  final Widget child;
-  final Color? accent;
-
-  const AgentTimelineStep({super.key, required this.child, this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(padding: const EdgeInsets.only(bottom: 6), child: child);
-  }
-}

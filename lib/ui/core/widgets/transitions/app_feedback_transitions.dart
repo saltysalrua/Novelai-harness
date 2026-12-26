@@ -534,7 +534,8 @@ class _SuccessCheckPainter extends CustomPainter {
 }
 
 /// 错误晃动控制器 (供 [AppErrorShake] 命令式触发)
-class AppErrorShakeController extends ChangeNotifier {
+class AppErrorShakeController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   int _count = 0;
 
   /// 当前触发计数
