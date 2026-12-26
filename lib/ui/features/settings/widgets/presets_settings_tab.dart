@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -68,7 +69,8 @@ class PresetsSettingsTab extends StatefulWidget {
 
 enum _SkillImportSource { file, folder, paste }
 
-class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
+class _PresetsSettingsTabState extends State<PresetsSettingsTab>
+    with AppCopyFeedbackMixin {
   PresetsSettingsDraft get _draft => widget.draft;
   late final SmoothWheelScrollController _scrollController;
   final TextEditingController _skillSearchController = TextEditingController();
@@ -79,8 +81,6 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
   final ValueNotifier<String> _toolSearchQueryNotifier = ValueNotifier<String>(
     '',
   );
-  bool _copiedPrompt = false;
-  Timer? _copyPromptTimer;
 
   @override
   void initState() {
@@ -90,7 +90,6 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab> {
 
   @override
   void dispose() {
-    _copyPromptTimer?.cancel();
     _scrollController.dispose();
     _skillSearchController.dispose();
     _toolSearchController.dispose();
