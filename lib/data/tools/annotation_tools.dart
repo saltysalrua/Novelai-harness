@@ -17,6 +17,9 @@ import 'package:novelai_harness/data/tools/canvas_view_tool.dart'
         unavailableCanvasImageResult;
 import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
 
+export 'package:novelai_harness/data/models/overlay_render_result.dart'
+    show AnnotationOverlayRenderResult;
+
 part 'annotation_write_tools.dart';
 
 /// 离屏绘制批注覆盖层的回调签名（由数据/渲染层注入，保持 core 层无 Flutter painting 依赖）。
