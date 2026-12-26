@@ -82,14 +82,7 @@ class _MentionIndexAccumulator {
   void _indexCharacterAliases(PromptComboEntry entry) {
     if (!entry.isCharacter) return;
     characterAliases.addAll(
-      _buildImplicitCharacterAliases(
-        entry,
-        genericAliases: genericAliases,
-        compile: (alias, {required ImplicitAliasMatchTier tier}) {
-          final compiled = _CompiledImplicitAlias.tryCompile(alias, tier: tier);
-          return compiled?.matches;
-        },
-      ),
+      _buildImplicitCharacterAliases(entry, genericAliases: genericAliases),
     );
   }
 }

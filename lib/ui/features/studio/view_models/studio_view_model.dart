@@ -17,7 +17,7 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';

@@ -672,6 +672,125 @@ void main() {
     },
   );
 
+  test('模型和思考强度条目不隔断首条及中途编辑的消息版本', () async {
+    service.recordModelChange('local', 'first');
+    service.recordThinkingLevelChange('high');
+    service.recordMessage(userMsg('旧开头'));
+    final original = service.entryIdForMessage(0)!;
+    service.rewindToMessageCount(0);
+    service.recordMessage(userMsg('新开头'));
+    expect(service.branchInfoForMessage(0)!.siblingPreviews, ['旧开头', '新开头']);
+    service.recordModelChange('local', 'other');
+    service.recordMessage(userMsg('旧问题'));
+    service.rewindToMessageCount(1);
+    service.recordThinkingLevelChange('low');
+    service.recordMessage(userMsg('新问题'));
+    await service.flush();
+    final resumed = SessionLogService();
+    await resumed.init(baseDir: tempDir.path);
+    expect(resumed.branchInfoForMessage(1)!.siblingPreviews, ['旧问题', '新问题']);
+    resumed.switchLeafToEntry(original);
+    final old = await resumed.loadLatestSessionAsync();
+    expect(old!.messages.single.content, '旧开头');
+    expect(old.thinkingLevel, 'high');
+  });
+
+  test('切换分支可恢复各自的笔记，分叉仅继承共同前缀的检查点', () async {
+    final harness = AgentHarness(tools: ToolRegistry(), recorder: service);
+    addTearDown(harness.dispose);
+    harness.onContextChanged = () =>
+        service.saveContextState(harness.exportContextState());
+    harness.addSystemInstruction('共同历史');
+    harness.memory.addNote('共同笔记');
+    harness.memoryChanged();
+    final first = harness.addSystemInstruction('分支 A');
+    final oldId = service.entryIdForMessage(1)!;
+    harness.memory.addNote('仅 A 可见');
+    harness.memoryChanged();
+    harness.rewindBeforeMessage(first.id);
+    harness.addSystemInstruction('分支 B');
+    harness.memory.addNote('仅 B 可见');
+    harness.memoryChanged();
+    final newId = service.entryIdForMessage(1)!;
+    await service.flush();
+    final resumed = SessionLogService();
+    await resumed.initAndLoadLatest(baseDir: tempDir.path);
+    Future<void> restore(String id) async {
+      final snapshot = await resumed.loadBranchAsync(id);
+      harness.setMessages(snapshot!.messages);
+      harness.restoreContextState(resumed.loadContextState());
+    }
+
+    await restore(oldId);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 A 可见']);
+    await restore(newId);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 B 可见']);
+    await resumed.flush();
+    final restarted = SessionLogService();
+    final active = await restarted.initAndLoadLatest(baseDir: tempDir.path);
+    expect(active.snapshot!.messages.last.content, '分支 B');
+    harness.setMessages(active.snapshot!.messages);
+    harness.restoreContextState(active.contextState);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 B 可见']);
+    final fork = await resumed.forkSessionFromMessage(0);
+    final snapshot = await resumed.loadSessionAsync(fork!);
+    harness.setMessages(snapshot!.messages);
+    harness.restoreContextState(resumed.loadContextState());
+    expect(harness.memory.notes.values, ['共同笔记']);
+  });
+
+  test('迟到的分叉不得覆盖之后的新会话', () async {
+    service.recordMessage(userMsg('来源'));
+    await service.flush();
+    final pending = service.forkSessionFromMessage(0);
+    service.startNewSession();
+    final current = service.currentSessionId;
+    await pending;
+    expect(service.currentSessionId, current);
+  });
+
+  test('同步读取只使用目标会话的叶子，显式空分支不会回到文件尾', () async {
+    service.recordMessage(userMsg('开头'));
+    service.recordMessage(assistantMsg(content: '回答'));
+    final source = service.currentSessionId!;
+    await service.forkSessionFromMessage(0);
+    await service.flush();
+    expect(service.loadSession(source)!.messages.length, 2);
+    service.rewindToMessageCount(0);
+    await service.flush();
+    expect(service.loadSession(source), isNull);
+    expect(service.activePathEntries, isEmpty);
+    expect(await service.loadSessionAsync(source), isNull);
+    expect(service.loadSession(source), isNull);
+  });
+
+  for (final hasId in [true, false]) {
+    test('无 parentId 的旧日志按文件顺序续写和分叉 (hasId=$hasId)', () async {
+      final source = await service.createSession();
+      final file = service.currentSessionFile!;
+      for (final text in ['一', '二', '三']) {
+        final row = jsonEncode({
+          'type': 'message',
+          if (hasId) 'id': 'id_$text',
+          'message': {'role': 'user', 'content': text},
+        });
+        file.writeAsStringSync('$row\n', mode: FileMode.append);
+      }
+      final before = file.readAsStringSync();
+      final loaded = await service.loadSessionAsync(source.id);
+      expect(loaded?.messages.map((m) => m.content), ['一', '二', '三']);
+      expect(file.readAsStringSync(), before);
+      service.rewindToMessageCount(1);
+      service.recordMessage(userMsg('新二'));
+      final updated = await service.loadSessionAsync(source.id);
+      expect(updated!.messages.map((m) => m.content), ['一', '新二']);
+      expect(service.branchInfoForMessage(1)!.siblingPreviews, ['二', '新二']);
+      final fork = await service.forkSessionFromMessage(1);
+      final copy = await service.loadSessionAsync(fork!);
+      expect(copy!.messages.map((m) => m.content), ['一', '新二']);
+    });
+  }
+
   test('重启接管空会话后，首条目不得挂在 session 头 id 下，分支路径仍按叶子解析', () async {
     // 空会话 (只有文件头) -> 模拟重启接管 -> 再写入
     await service.createSession();

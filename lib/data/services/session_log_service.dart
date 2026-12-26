@@ -20,6 +20,7 @@ import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/models/session_models.dart';
 
+part 'session_checkpoints.dart';
 part 'session_log_codec.dart';
 
 /// 按 Pi 官方会话格式 (session-format.md, version 3) 记录对话历史的 JSONL 服务。
@@ -33,7 +34,7 @@ part 'session_log_codec.dart';
 /// - 条目通过 id/parentId 形成树链：回溯/编辑不再截断文件，而是移动「叶子」指针，
 ///   之后追加的条目挂到新叶子下形成兄弟分支，同一父节点下的多个版本可随时切换；
 ///   当前叶子持久化在 `<会话>.context.json` 的保留键 [kSessionLeafEntryIdKey] 中
-class SessionLogService implements SessionRecorder {
+class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   static const int _sessionVersion = 3;
   static const String kAttachmentsDirName =
       SessionAttachmentGc.attachmentsDirName;
@@ -61,7 +62,10 @@ class SessionLogService implements SessionRecorder {
   String? _lastEntryId;
 
   /// 当前会话文件内全部条目的树形元信息（与 [_lastEntryId] 叶子共同描述活跃路径）
-  List<SessionEntryMeta> _entries = const [];
+  List<SessionEntryMeta> _entries = [];
+  _SessionCheckpoints _checkpoints = _SessionCheckpoints();
+  List<SessionEntryMeta>? _activeMessages;
+  Map<String, List<SessionEntryMeta>>? _siblings;
   String? _lastRecordedProvider;
   String? _lastRecordedModelId;
   String? _lastRecordedThinkingLevel;
@@ -108,38 +112,25 @@ class SessionLogService implements SessionRecorder {
 
   bool get isInitialized => _baseDir != null;
 
-  /// 请求上下文检查点与会话同目录存储，不改写原始 JSONL 历史；
-  /// 同时合并写入当前叶子指针，使分支位置随检查点一起持久化与云同步。
+  /// 检查点与叶子指针同一次原子落盘，并随原有会话附件同步。
   void saveContextState(Map<String, Object?> state) {
-    final file = _currentFile;
-    if (file == null) return;
-    final target = File('${file.path}.context.json');
-    final merged = Map<String, Object?>.from(
-      SessionLogStore.stripLeafEntryId(state),
-    );
-    final leaf = _persistedLeafValue();
-    if (leaf != null) {
-      merged[kSessionLeafEntryIdKey] = leaf;
-    }
-    final encoded = jsonEncode(merged);
-    _enqueueFireAndForget(() => AtomicFileWriter.writeString(target, encoded));
+    if (_currentFile == null) return;
+    _checkpoints.save(_lastEntryId, state);
+    _persistLeafPointer();
   }
 
-  /// 读取上下文检查点本体（剥离 Harness 不可见的叶子指针键）
-  Map<String, Object?> loadContextState() => SessionLogStore.stripLeafEntryId(
-    SessionLogStore.readContextStateSync(_currentFile),
-  );
+  @override
+  Map<String, Object?> loadContextState() =>
+      Map.unmodifiable(_checkpoints.current);
 
-  /// 仅把当前叶子指针写回检查点文件（保留 Harness 已写入的其他状态）
   void _persistLeafPointer() {
     final file = _currentFile;
     if (file == null) return;
-    final leaf = _persistedLeafValue();
+    final encoded = _checkpoints.encode(_persistedLeafValue());
     _enqueueFireAndForget(
-      () async => SessionLogStore.writeContextStateWithLeaf(
-        file,
-        SessionLogStore.readContextStateSync(file),
-        leaf,
+      () => AtomicFileWriter.writeString(
+        File('${file.path}.context.json'),
+        encoded,
       ),
     );
   }
@@ -164,65 +155,45 @@ class SessionLogService implements SessionRecorder {
   static Future<String> resolveBaseDir({String? baseDir}) =>
       SessionLogStore.resolveBaseDir(baseDir: baseDir);
 
-  void _setActiveSession(
-    File? file, [
-    String? lastEntryId,
-    String? provider,
-    String? modelId,
-    String? thinkingLevel,
-    List<SessionEntryMeta> entries = const [],
-  ]) {
+  void _setActiveSession(File? file, [_LoadedSession? loaded]) {
     _currentFile = file;
-    _lastEntryId = lastEntryId;
-    _lastRecordedProvider = provider;
-    _lastRecordedModelId = modelId;
-    _lastRecordedThinkingLevel = thinkingLevel;
-    _entries = entries;
+    _lastEntryId = loaded?.lastEntryId;
+    _lastRecordedProvider = loaded?.provider;
+    _lastRecordedModelId = loaded?.modelId;
+    _lastRecordedThinkingLevel = loaded?.thinkingLevel;
+    _entries = loaded?.metas.toList() ?? [];
+    _checkpoints = loaded?.checkpoints ?? _SessionCheckpoints();
+    _invalidateMessageIndex();
   }
 
-  /// 初始化：解析会话根目录并接管最新会话文件 (续接模式，类似 pi --continue)。
-  /// 测试可通过 [baseDir] 注入临时目录。
+  void _invalidateMessageIndex() {
+    _activeMessages = null;
+    _siblings = null;
+  }
+
   Future<void> init({String? baseDir}) async {
-    final dir = await SessionLogStore.ensureBaseDir(baseDir: baseDir);
-    _baseDir = dir;
-
-    final r = await runIsolated(_SessionLogCodec._resumeLatestFile, dir.path);
-    if (r != null) {
-      _setActiveSession(
-        File(r.path),
-        r.lastEntryId,
-        r.provider,
-        r.modelId,
-        r.thinkingLevel,
-      );
-    }
+    await initAndLoadLatest(baseDir: baseDir);
   }
 
-  /// 启动专用合并入口：仅启动一次后台 Isolate，优先接管上次选中的 [preferredSessionId]
-  /// （若已不存在则回退最新会话文件），并一次性读取其完整快照与上下文状态。
+  /// 启动时优先恢复上次选中的会话，文件已不存在时回退到最近的会话。
   Future<({SessionSnapshot? snapshot, Map<String, Object?> contextState})>
   initAndLoadLatest({String? baseDir, String? preferredSessionId}) async {
-    final dir = await SessionLogStore.ensureBaseDir(baseDir: baseDir);
-    _baseDir = dir;
-
     final epoch = ++_sessionLoadEpoch;
-    final loaded = await runIsolated(_SessionLogCodec._initAndLoadLatestTask, (
-      directory: dir.path,
-      preferredSessionId: preferredSessionId,
-    ));
-    if (epoch != _sessionLoadEpoch || loaded == null) {
+    final dir = await SessionLogStore.ensureBaseDir(baseDir: baseDir);
+    if (epoch != _sessionLoadEpoch) {
       return (snapshot: null, contextState: const <String, Object?>{});
     }
-
-    _setActiveSession(
-      File(loaded.path),
-      loaded.lastEntryId,
-      loaded.provider,
-      loaded.modelId,
-      loaded.thinkingLevel,
-      loaded.metas,
+    _baseDir = dir;
+    final snapshot = await _loadSessionAsync(
+      preferredSessionId?.trim(),
+      fallbackToLatest: true,
     );
-    return (snapshot: loaded.snapshot, contextState: loaded.contextState);
+    return (
+      snapshot: snapshot,
+      contextState: snapshot == null
+          ? const <String, Object?>{}
+          : loadContextState(),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -292,37 +263,19 @@ class SessionLogService implements SessionRecorder {
     _ensureSession();
   }
 
-  /// 非破坏性回溯：不删除任何条目，只把叶子指针移到活跃路径上第 [keepCount] 条消息，
+  /// 非破坏性回溯：保留前 [keepCount] 条消息和下一条消息之前的设置记录，
   /// 之后的追加会挂到该叶子下形成兄弟分支（见 [SessionLogService] 类注释）。
   @override
   void rewindToMessageCount(int keepCount) {
-    final path = activePathEntries;
-    if (path.isEmpty) return;
-    if (keepCount <= 0) {
-      // 保留 0 条消息：叶子显式移到根之前（新条目将成为新的根）
-      _applyLeaf(null);
-      return;
-    }
-    final leaf = _leafForMessageCount(keepCount);
-    if (leaf == null) return;
-    _applyLeaf(leaf);
-  }
-
-  /// 活跃路径上第 [count] 条消息（1-based；0 表示首条消息之前）对应的叶子条目 ID。
-  String? _leafForMessageCount(int count) {
-    final path = activePathEntries;
-    if (count <= 0) {
-      // 保留 0 条消息：叶子落在根消息的父条目上（通常为 null，即新条目成为新的根）
-      return path.isEmpty ? null : path.first.parentId;
-    }
+    // 保留被编辑消息之前的模型/思考强度记录，避免新分支丢失其生效设置。
     var seen = 0;
-    for (final meta in path) {
-      if (meta.isMessage) {
-        seen++;
-        if (seen == count) return meta.id;
+    for (final entry in activePathEntries) {
+      if (!entry.isMessage) continue;
+      if (seen++ >= keepCount) {
+        _applyLeaf(entry.parentId);
+        return;
       }
     }
-    return path.isEmpty ? null : path.last.id;
   }
 
   /// 当前活跃路径（根 → 叶子）上的全部条目元信息
@@ -354,7 +307,11 @@ class SessionLogService implements SessionRecorder {
   }
 
   void _applyLeaf(String? leafEntryId) {
+    _sessionLoadEpoch++;
+    final previous = _lastEntryId;
     _lastEntryId = leafEntryId;
+    _activeMessages = null;
+    _checkpoints.move(previous, activePathEntries);
     _lastRecordedProvider = null;
     _lastRecordedModelId = null;
     _lastRecordedThinkingLevel = null;
@@ -364,23 +321,30 @@ class SessionLogService implements SessionRecorder {
   /// 第 [messageIndex] 条活跃消息（与 Harness 消息列表下标对齐）的分支信息；
   /// 下标越界时返回 null。
   SessionBranchInfo? branchInfoForMessage(int messageIndex) {
-    final path = activePathEntries;
-    SessionEntryMeta? target;
-    var seen = -1;
-    for (final meta in path) {
-      if (!meta.isMessage) continue;
-      seen++;
-      if (seen == messageIndex) {
-        target = meta;
-        break;
-      }
-    }
-    final targetEntry = target;
-    if (targetEntry == null) return null;
-    final parentId = targetEntry.parentId;
-    final siblings = _entries
-        .where((e) => e.isMessage && e.parentId == parentId)
+    final messages = _activeMessages ??= activePathEntries
+        .where((e) => e.isMessage)
         .toList(growable: false);
+    if (messageIndex < 0 || messageIndex >= messages.length) return null;
+    final targetEntry = messages[messageIndex];
+    // 同一消息的后续版本可能隔着不同的模型/思考强度条目。按最近的消息祖先分组。
+    if (_siblings == null) {
+      final siblingsById = <String, List<SessionEntryMeta>>{};
+      final groups = <String?, List<SessionEntryMeta>>{};
+      final nearest = <String, String>{};
+      for (final entry in _entries) {
+        final parent = nearest[entry.parentId];
+        if (entry.isMessage) {
+          final group = groups.putIfAbsent(parent, () => []);
+          group.add(entry);
+          siblingsById[entry.id] = group;
+          nearest[entry.id] = entry.id;
+        } else if (parent != null) {
+          nearest[entry.id] = parent;
+        }
+      }
+      _siblings = siblingsById;
+    }
+    final siblings = _siblings![targetEntry.id]!;
     return SessionBranchInfo(
       entryId: targetEntry.id,
       siblingEntryIds: [for (final s in siblings) s.id],
@@ -397,6 +361,20 @@ class SessionLogService implements SessionRecorder {
   /// （每一层取文件中最后出现的子条目，即最近一次使用的那条路径）。
   /// 返回新叶子 ID；条目不存在时返回 null。
   String? switchLeafToEntry(String entryId) {
+    final leaf = _leafUnder(entryId);
+    if (leaf != null) _applyLeaf(leaf);
+    return leaf;
+  }
+
+  /// 先在后台解析目标快照，导航仍有效时才同时接管消息和检查点。
+  Future<SessionSnapshot?> loadBranchAsync(String entryId) async {
+    final sessionId = currentSessionId;
+    final leaf = _leafUnder(entryId);
+    if (sessionId == null || leaf == null) return null;
+    return _loadSessionAsync(sessionId, leaf: leaf);
+  }
+
+  String? _leafUnder(String entryId) {
     final byId = <String, SessionEntryMeta>{
       for (final e in _entries)
         if (e.id.isNotEmpty) e.id: e,
@@ -416,39 +394,35 @@ class SessionLogService implements SessionRecorder {
       if (children == null || children.isEmpty) break;
       leaf = children.last.id;
     }
-    _applyLeaf(leaf);
     return leaf;
   }
 
   /// 以当前会话活跃路径上第 [messageIndex] 条消息为终点分叉出一个独立新会话
   /// （Pi `/fork` 语义：复制根到该条目的全部条目，新文件头 `parentSession` 指向来源会话），
-  /// 并把新会话设为当前活跃会话。返回新会话 ID；条目不存在时返回 null。
+  /// 默认接管新会话。控制器传入 activate=false 时由常规导航统一切换。
   Future<String?> forkSessionFromMessage(
     int messageIndex, {
     String? title,
+    bool activate = true,
   }) async {
     final entryId = entryIdForMessage(messageIndex);
     final source = _currentFile;
     final directory = _baseDir?.path;
     if (entryId == null || source == null || directory == null) return null;
+    final epoch = ++_sessionLoadEpoch;
     await _flushWrites();
+    if (epoch != _sessionLoadEpoch) return null;
     final created = await runIsolated(_SessionLogCodec._forkSessionTask, (
       directory: directory,
       sourcePath: source.path,
       leafEntryId: entryId,
       title: title,
+      activate: activate,
     ));
-    if (created == null) return null;
-    _sessionLoadEpoch++;
-    _setActiveSession(
-      File(created.path),
-      entryId,
-      _lastRecordedProvider,
-      _lastRecordedModelId,
-      _lastRecordedThinkingLevel,
-      created.metas,
-    );
-    _persistLeafPointer();
+    if (created == null || epoch != _sessionLoadEpoch) return null;
+    if (created.loaded case final loaded?) {
+      _setActiveSession(File(loaded.path), loaded);
+    }
     return created.sessionId;
   }
 
@@ -482,84 +456,51 @@ class SessionLogService implements SessionRecorder {
     final file = _findSessionFileById(sessionId);
     if (file == null) return null;
 
-    final loaded = _SessionLogCodec._loadSessionFile(
-      file,
-      preferredLeafEntryId: _lastEntryId,
-    );
-    _adoptLoadedFile(file, loaded.snapshot, loaded.metas);
-    return loaded.snapshot;
+    return _loadSync(file);
   }
 
-  /// 加载最新会话文件的快照 (消息列表 + 最终模型/思考强度状态)。
-  /// 文件不存在或无可恢复消息时返回 null，但若文件存在仍接管为当前活跃文件以防串写。
   SessionSnapshot? loadLatestSession() {
     _sessionLoadEpoch++;
-    if (_baseDir == null) return null;
     final file = _latestSessionFile();
-    if (file == null) return null;
+    return file == null ? null : _loadSync(file);
+  }
 
+  SessionSnapshot? _loadSync(File file) {
     final loaded = _SessionLogCodec._loadSessionFile(
       file,
       preferredLeafEntryId: file.path == _currentFile?.path
-          ? _lastEntryId
+          ? _persistedLeafValue()
           : null,
     );
-    _adoptLoadedFile(file, loaded.snapshot, loaded.metas);
+    _setActiveSession(file, loaded);
     return loaded.snapshot;
-  }
-
-  void _adoptLoadedFile(
-    File file,
-    SessionSnapshot? snapshot,
-    List<SessionEntryMeta> metas,
-  ) {
-    if (snapshot != null) {
-      _setActiveSession(
-        file,
-        snapshot.lastEntryId,
-        snapshot.provider,
-        snapshot.modelId,
-        snapshot.thinkingLevel,
-        metas,
-      );
-      return;
-    }
-    final tail = _SessionLogCodec._tailMetaOfFile(file);
-    _setActiveSession(
-      file,
-      tail.lastEntryId,
-      tail.provider,
-      tail.modelId,
-      tail.thinkingLevel,
-      metas,
-    );
   }
 
   Future<SessionSnapshot?> loadSessionAsync(String sessionId) =>
       _loadSessionAsync(sessionId);
 
-  Future<SessionSnapshot?> loadLatestSessionAsync() => _loadSessionAsync(null);
+  Future<SessionSnapshot?> loadLatestSessionAsync() =>
+      _loadSessionAsync(null, fallbackToLatest: true);
 
-  Future<SessionSnapshot?> _loadSessionAsync(String? sessionId) async {
+  Future<SessionSnapshot?> _loadSessionAsync(
+    String? sessionId, {
+    bool fallbackToLatest = false,
+    String? leaf,
+  }) async {
     final directory = _baseDir?.path;
     if (directory == null) return null;
     final epoch = ++_sessionLoadEpoch;
     await _flushWrites();
+    if (epoch != _sessionLoadEpoch) return null;
     final loaded = await runIsolated(_SessionLogCodec._readSessionTask, (
       directory: directory,
       sessionId: sessionId,
+      fallbackToLatest: fallbackToLatest,
+      leaf: leaf,
     ));
-    if (epoch != _sessionLoadEpoch) return null;
-    if (loaded.path != null) {
-      _setActiveSession(
-        File(loaded.path!),
-        loaded.lastEntryId,
-        loaded.provider,
-        loaded.modelId,
-        loaded.thinkingLevel,
-        loaded.metas,
-      );
-    }
+    if (epoch != _sessionLoadEpoch || loaded == null) return null;
+    _setActiveSession(File(loaded.path), loaded);
+    if (leaf != null) _persistLeafPointer();
     return loaded.snapshot;
   }
 
@@ -754,16 +695,19 @@ class SessionLogService implements SessionRecorder {
     entry['parentId'] = _lastEntryId;
     entry['timestamp'] = DateTime.now().toUtc().toIso8601String();
     _lastEntryId = id;
-    _entries = List<SessionEntryMeta>.unmodifiable([
-      ..._entries,
-      _entryMetaOf(id, entry),
-    ]);
-    // 新条目成为叶子：同步刷一次叶子指针，避免回溯后新发的消息在下次上下文检查点之前因重启丢失分支位置
-    _persistLeafPointer();
+    _entries.add(
+      _SessionLogCodec._entryMetaOf(
+        entry,
+        entry['type']! as String,
+        seq: _entries.length,
+      ),
+    );
+    _invalidateMessageIndex();
 
     if (pendingAttachments.isEmpty) {
       final line = jsonEncode(entry);
       _enqueueFireAndForget(() => SessionLogStore.writeSingleLine(file, line));
+      _persistLeafPointer();
       return;
     }
 
@@ -780,22 +724,7 @@ class SessionLogService implements SessionRecorder {
         onAttachmentsExternalized(externalized);
       }
     });
-  }
-
-  static SessionEntryMeta _entryMetaOf(String id, Map<String, dynamic> entry) {
-    final message = entry['message'];
-    final msgMap = message is Map<String, dynamic> ? message : null;
-    return SessionEntryMeta(
-      id: id,
-      parentId: entry['parentId'] as String?,
-      type: entry['type'] as String? ?? '',
-      role: msgMap?['role'] as String?,
-      preview: msgMap == null
-          ? ''
-          : _SessionLogCodec._previewOf(
-              _SessionLogCodec._joinContentText(msgMap['content']),
-            ),
-    );
+    _persistLeafPointer();
   }
 
   File? _latestSessionFile() => _latestSessionInDirectory(_baseDir?.path);

@@ -7,7 +7,7 @@ import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
@@ -56,7 +56,8 @@ class _StubChatHost implements ChatSessionHost {
   AppLocalizations get l10n => _l10n;
 
   @override
-  List<PromptComboEntry> get promptLibraryEntries => const [];
+  PromptLibraryMentionIndex get promptLibraryMentionIndex =>
+      PromptLibraryMentionIndex.empty;
 
   @override
   ThinkingEffort get currentThinkingEffort => ThinkingEffort.none;

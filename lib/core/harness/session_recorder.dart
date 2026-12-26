@@ -18,6 +18,11 @@ class ExternalizedMessageAttachments {
       (toolImagePath == null || toolImagePath!.isEmpty);
 }
 
+/// 支持按当前路径恢复会话检查点的记录器。回溯时只读内存中的快照。
+abstract interface class SessionCheckpointReader {
+  Map<String, Object?> loadContextState();
+}
+
 /// 会话记录器抽象接口。
 ///
 /// 由数据层实现 (SessionLogService)，按 Pi 官方会话格式将对话历史

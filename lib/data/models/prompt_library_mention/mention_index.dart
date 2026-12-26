@@ -17,10 +17,11 @@ class _CompiledImplicitAlias {
   static _CompiledImplicitAlias? tryCompile(
     String alias, {
     required ImplicitAliasMatchTier tier,
+    bool? ascii,
   }) {
     final trimmed = alias.trim();
     if (trimmed.isEmpty) return null;
-    final ascii = _isAsciiOnly(trimmed);
+    ascii ??= _isAsciiOnly(trimmed);
     if (ascii && trimmed.length < 3) return null;
     if (!ascii && trimmed.runes.length < 2) return null;
     final lowerAlias = trimmed.toLowerCase();
@@ -37,16 +38,42 @@ class _CompiledImplicitAlias {
     );
   }
 
-  bool matches(String lowerText) {
-    final re = asciiRegex;
-    if (re != null) return re.hasMatch(lowerText);
+  /// 只占用实际命中的区间。相同长度的同名形态共享命中，不遮蔽彼此。
+  bool matches(String lowerText, {List<int>? occupied}) {
     if (!lowerText.contains(lowerAlias)) return false;
-    if (tier == ImplicitAliasMatchTier.any) return true;
-    if (tier == ImplicitAliasMatchTier.standalone) {
-      return _hasRightBoundaryOccurrence(lowerText, lowerAlias) ||
-          _countOccurrences(lowerText, lowerAlias) >= 2;
+    if (tier == ImplicitAliasMatchTier.exactOnly &&
+        lowerText.replaceAll(_proseNoise, '') !=
+            lowerAlias.replaceAll(_proseNoise, '')) {
+      return false;
     }
-    return lowerText.replaceAll(_proseNoise, '') == lowerAlias;
+    final occurrences =
+        asciiRegex?.allMatches(lowerText) ?? lowerAlias.allMatches(lowerText);
+    final visible = <Match>[];
+    var accepted = tier != ImplicitAliasMatchTier.standalone;
+    for (final match in occurrences) {
+      if (occupied != null) {
+        var shadowed = false;
+        for (var i = match.start; i < match.end; i++) {
+          if (occupied[i] > length) {
+            shadowed = true;
+            break;
+          }
+        }
+        if (shadowed) continue;
+      }
+      visible.add(match);
+      if (!accepted &&
+          (visible.length >= 2 || _hasRightBoundary(lowerText, match.end))) {
+        accepted = true;
+      }
+    }
+    if (!accepted || visible.isEmpty) return false;
+    if (occupied != null) {
+      for (final match in visible) {
+        occupied.fillRange(match.start, match.end, length);
+      }
+    }
+    return true;
   }
 }
 
@@ -178,7 +205,9 @@ class PromptLibraryMentionIndex {
         ),
     ]);
 
-    acc.characterAliases.sort((a, b) => b.length.compareTo(a.length));
+    acc.characterAliases.sort(
+      (a, b) => b.matcher.length.compareTo(a.matcher.length),
+    );
 
     return PromptLibraryMentionIndex._(
       Map<String, PromptComboEntry>.unmodifiable(acc.charByExact),

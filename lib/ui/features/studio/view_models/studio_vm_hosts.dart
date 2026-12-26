@@ -56,7 +56,8 @@ class _StudioChatSessionHost implements ChatSessionHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  List<PromptComboEntry> get promptLibraryEntries => _vm.library.entries;
+  PromptLibraryMentionIndex get promptLibraryMentionIndex =>
+      _vm.library.mentionIndex;
 
   @override
   ThinkingEffort get currentThinkingEffort => _vm._currentThinkingEffort;
