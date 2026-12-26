@@ -196,6 +196,8 @@ class CloudSyncDiffItem {
                 CloudSyncFieldDiff.fromJson(Map<String, dynamic>.from(d)),
           ]
         : const <CloudSyncFieldDiff>[];
+    final localSummary = json['localSummary'] as String?;
+    final remoteSummary = json['remoteSummary'] as String?;
     return CloudSyncDiffItem(
       id: (json['id'] as String?) ?? '',
       scope:
@@ -205,8 +207,8 @@ class CloudSyncDiffItem {
       title: (json['title'] as String?) ?? '',
       subtitle: (json['subtitle'] as String?) ?? '',
       action: CloudSyncDiffAction.fromId(json['action'] as String?),
-      localSummary: json['localSummary'] as String?,
-      remoteSummary: json['remoteSummary'] as String?,
+      localSummary: localSummary,
+      remoteSummary: remoteSummary,
       fieldDiffs: diffs,
       localUpdatedAt: json['localUpdatedAt'] is String
           ? DateTime.tryParse(json['localUpdatedAt'] as String)?.toUtc()
@@ -221,8 +223,12 @@ class CloudSyncDiffItem {
           ? CloudSyncResolution.fromId(json['appliedResolution'] as String?)
           : null,
       isSecret: json['isSecret'] == true,
-      isLocalDeleted: json['isLocalDeleted'] == true,
-      isRemoteDeleted: json['isRemoteDeleted'] == true,
+      isLocalDeleted: json['isLocalDeleted'] is bool
+          ? json['isLocalDeleted'] as bool
+          : localSummary == '本地已删除',
+      isRemoteDeleted: json['isRemoteDeleted'] is bool
+          ? json['isRemoteDeleted'] as bool
+          : remoteSummary == '云端已删除',
     );
   }
 }

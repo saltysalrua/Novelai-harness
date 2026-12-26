@@ -199,12 +199,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               if (categories.isNotEmpty)
                 AppSegmentedItem<String>(
                   value: categories.first,
-                  label: categories.first == PromptComboCategories.allSentinel
-                      ? l10n.chatLibraryPickerAll
-                      : comboCategoryLabelOf(l10n, categories.first),
-                  tooltip: categories.first == PromptComboCategories.allSentinel
-                      ? l10n.chatLibraryPickerAll
-                      : comboCategoryLabelOf(l10n, categories.first),
+                  label: comboCategoryLabelOf(l10n, categories.first),
+                  tooltip: comboCategoryLabelOf(l10n, categories.first),
                   icon: _getCategoryIcon(categories.first),
                   badgeLabel: '${counts[categories.first] ?? 0}',
                 ),

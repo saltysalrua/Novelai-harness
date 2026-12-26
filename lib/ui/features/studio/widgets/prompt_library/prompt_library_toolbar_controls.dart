@@ -363,7 +363,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
 
   IconData _getCategoryIcon(String cat) {
     return switch (cat.trim().toLowerCase()) {
-      PromptComboCategories.allSentinel || 'all' => Icons.apps_outlined,
+      PromptComboCategories.allSentinel || '全部' || 'all' => Icons.apps_outlined,
       '角色' || 'character' => Icons.person_outline,
       '风格' || 'style' => Icons.palette_outlined,
       '服装' || 'attire' || 'clothing' => Icons.checkroom_outlined,

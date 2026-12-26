@@ -655,9 +655,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                       for (final cat in categories)
                         AppSegmentedItem<String>(
                           value: cat,
-                          label: cat == PromptComboCategories.allSentinel
-                              ? l10n.chatLibraryPickerAll
-                              : comboCategoryLabelOf(l10n, cat),
+                          label: comboCategoryLabelOf(l10n, cat),
                           activeColor: PromptComboEntry.isCharacterCategory(cat)
                               ? colors.error
                               : null,
