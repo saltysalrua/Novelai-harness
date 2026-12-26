@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 
 /// 主画板互斥交互模式（底层单一事实源，零上层业务依赖）。
 ///
@@ -22,9 +23,8 @@ enum CanvasInteractionMode {
 ///
 /// 任意领域控制器只需单向切换或订阅本状态机：
 /// 进入新模式时，旧模式自动退出，无需点名关闭其他控制器。
-class CanvasModeController extends ChangeNotifier {
+class CanvasModeController extends ChangeNotifier with SafeChangeNotifierMixin {
   CanvasInteractionMode _mode = CanvasInteractionMode.view;
-  bool _disposed = false;
 
   CanvasInteractionMode get mode => _mode;
   bool get isViewing => _mode == CanvasInteractionMode.view;
@@ -36,7 +36,7 @@ class CanvasModeController extends ChangeNotifier {
 
   /// 进入指定交互模式；若原本已在相同模式则返回 `false`。
   bool enter(CanvasInteractionMode next) {
-    if (_disposed || _mode == next) return false;
+    if (isDisposed || _mode == next) return false;
     _mode = next;
     notifyListeners();
     return true;
@@ -44,7 +44,7 @@ class CanvasModeController extends ChangeNotifier {
 
   /// 退出指定交互模式（仅当当前正好处于 [target] 时回退为浏览态）。
   bool exit(CanvasInteractionMode target) {
-    if (_disposed || _mode != target) return false;
+    if (isDisposed || _mode != target) return false;
     _mode = CanvasInteractionMode.view;
     notifyListeners();
     return true;
@@ -52,15 +52,9 @@ class CanvasModeController extends ChangeNotifier {
 
   /// 重置回浏览态。
   bool resetToView() {
-    if (_disposed || _mode == CanvasInteractionMode.view) return false;
+    if (isDisposed || _mode == CanvasInteractionMode.view) return false;
     _mode = CanvasInteractionMode.view;
     notifyListeners();
     return true;
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
   }
 }

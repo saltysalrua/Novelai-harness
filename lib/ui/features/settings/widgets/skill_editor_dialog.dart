@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -66,7 +67,8 @@ class SkillEditorDialog extends StatefulWidget {
 
 enum _SkillEditorViewMode { structured, raw }
 
-class _SkillEditorDialogState extends State<SkillEditorDialog> {
+class _SkillEditorDialogState extends State<SkillEditorDialog>
+    with AppCopyFeedbackMixin {
   late final TextEditingController _idController;
   late final TextEditingController _nameController;
   late final TextEditingController _descController;
@@ -76,9 +78,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
 
   bool _disableInvocation = false;
   bool _saving = false;
-  bool _copiedSkillMd = false;
   int _errorShakeTrigger = 0;
-  Timer? _copyResetTimer;
   Map<String, Object?> _extraFrontmatter = const {};
   _SkillEditorViewMode _viewMode = _SkillEditorViewMode.structured;
 
@@ -112,7 +112,6 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
 
   @override
   void dispose() {
-    _copyResetTimer?.cancel();
     _structuredScrollController.dispose();
     _idController.dispose();
     _nameController.dispose();
@@ -159,11 +158,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       _syncToRaw();
     }
     unawaited(Clipboard.setData(ClipboardData(text: _rawMdController.text)));
-    _copyResetTimer?.cancel();
-    setState(() => _copiedSkillMd = true);
-    _copyResetTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _copiedSkillMd = false);
-    });
+    triggerCopyFeedback();
     showAppToast(
       context,
       message: l10n.skillCopySuccess,
@@ -518,7 +513,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
         children: [
           AppActionButton(
             label: l10n.skillCopySkillMd,
-            icon: _copiedSkillMd ? Icons.check_rounded : Icons.copy_rounded,
+            icon: isCopied ? Icons.check_rounded : Icons.copy_rounded,
             height: SettingsMetrics.controlHeight,
             onPressed: () => _copySkillMd(l10n),
           ),

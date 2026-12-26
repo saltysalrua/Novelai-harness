@@ -1,13 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 
 const double kNaiSpecialBoost = 92.0;
 const int kOldestYearTag = 1900;
 const int kTagDictionarySchemaVersion = 2;
-
-@visibleForTesting
-const int tagDictionarySchemaVersionForTest = kTagDictionarySchemaVersion;
 
 /// 主线程点查 LRU 缓存记录 (仅缓存最近访问的 1024 条，占用 < 200KB)
 class TagLookupRecord {

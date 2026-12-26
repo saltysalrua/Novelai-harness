@@ -377,7 +377,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
         context,
         message: l10n.affixSaveStyleEmptyNotice,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -754,7 +754,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
         triggerContext,
         message: l10n.affixAppliedStyleNotice(selected.title),
         tone: AppToastTone.success,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }

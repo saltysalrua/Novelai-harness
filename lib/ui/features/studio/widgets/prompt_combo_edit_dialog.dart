@@ -272,7 +272,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditPickImageFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }
@@ -303,14 +303,14 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditAdoptedCanvasImage,
         tone: AppToastTone.success,
-        duration: const Duration(milliseconds: 1200),
+        duration: AppToastDurations.brief,
       );
     } else {
       showAppToast(
         context,
         message: context.l10n.libraryEditCanvasNoImage,
         tone: AppToastTone.warning,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }
@@ -331,7 +331,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditWorkspacePromptEmpty,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1200),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -347,7 +347,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditWorkspaceNegativeEmpty,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1200),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -366,7 +366,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditWorkspaceStyleEmpty,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -391,7 +391,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditTitleEmpty,
         tone: AppToastTone.warning,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -418,7 +418,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           context,
           message: context.l10n.libraryEditStyleContentEmpty,
           tone: AppToastTone.warning,
-          duration: const Duration(milliseconds: 1400),
+          duration: AppToastDurations.brief,
         );
         return;
       }
@@ -428,7 +428,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditPromptEmpty,
         tone: AppToastTone.warning,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -596,7 +596,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: successMessage,
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     } catch (e) {
       if (!mounted) return;
@@ -605,7 +605,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         context,
         message: context.l10n.libraryEditSaveFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }

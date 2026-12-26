@@ -44,16 +44,12 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
     unawaited(
       Clipboard.setData(ClipboardData(text: _draft.promptController.text)),
     );
-    _copyPromptTimer?.cancel();
-    _mutateState(() => _copiedPrompt = true);
-    _copyPromptTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) _mutateState(() => _copiedPrompt = false);
-    });
+    triggerCopyFeedback();
     showAppToast(
       context,
       message: context.l10n.presetCopiedPrompt,
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 

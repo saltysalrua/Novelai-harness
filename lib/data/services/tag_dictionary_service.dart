@@ -20,8 +20,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-export 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_models.dart'
-    show tagDictionarySchemaVersionForTest;
 export 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_query_engine.dart'
     show
         buildTagFtsQuery,

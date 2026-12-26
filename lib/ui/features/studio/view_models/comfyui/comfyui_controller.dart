@@ -9,6 +9,7 @@ import 'package:novelai_harness/data/services/comfyui_service.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 
 /// ComfyUI 模式领域控制器的宿主最小接口。
@@ -40,7 +41,7 @@ abstract interface class ComfyUiControllerHost {
 
 /// ComfyUI 模式独立领域控制器：
 /// 管理 Bridge 服务连接、节点注册快照、采样器/调度器实时清单与队列出图轮询。
-class ComfyUiController extends ChangeNotifier {
+class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   ComfyUiController({required this._host, required this._repository});
 
   static const Duration _pollInterval = Duration(seconds: 2);
@@ -55,7 +56,6 @@ class ComfyUiController extends ChangeNotifier {
   String? _lastError;
   ComfyUiOptionCatalog? _options;
   bool _abortRequested = false;
-  bool _alive = true;
 
   ComfyUiConnectionStatus get connectionStatus => _status;
   ComfyUiBridgeState? get bridgeState => _bridgeState;
@@ -65,7 +65,7 @@ class ComfyUiController extends ChangeNotifier {
   String get scheduler => _host.config.comfyUiScheduler;
 
   void _broadcastShell() {
-    if (!_alive) return;
+    if (!isAlive) return;
     // ComfyUI 连接探测与选项列表刷新仅由订阅 viewModel.comfyUi 的局部面板消费，
     // 不再反向回传全局 StudioViewModel，避免无关面板重建。
     super.notifyListeners();
@@ -127,17 +127,17 @@ class ComfyUiController extends ChangeNotifier {
     _broadcastShell();
     try {
       _bridgeState = await _ensureService().fetchBridgeState();
-      if (!_alive) return;
+      if (!isAlive) return;
       _status = ComfyUiConnectionStatus.connected;
       _lastError = null;
       await refreshOptions();
     } on ComfyUiBridgeException catch (e) {
-      if (!_alive) return;
+      if (!isAlive) return;
       _bridgeState = null;
       _status = ComfyUiConnectionStatus.disconnected;
       _lastError = e.message;
     } finally {
-      if (_alive) _broadcastShell();
+      if (isAlive) _broadcastShell();
     }
   }
 
@@ -146,7 +146,7 @@ class ComfyUiController extends ChangeNotifier {
     if (!_host.config.comfyUiEnabled) return;
     try {
       final fetched = await _ensureService().fetchOptionCatalog();
-      if (_alive) _options = fetched;
+      if (isAlive) _options = fetched;
     } on ComfyUiBridgeException {
       // 旧版插件无 /object_info 或节点未注册时保持 null，不阻断主流程
     }
@@ -162,7 +162,7 @@ class ComfyUiController extends ChangeNotifier {
   Future<void> setMode(bool enabled) async {
     if (_host.config.comfyUiEnabled == enabled) return;
     await _host.updateConfig(_host.config.copyWith(comfyUiEnabled: enabled));
-    if (_alive && enabled) {
+    if (isAlive && enabled) {
       unawaited(refreshStatus());
     }
   }
@@ -193,14 +193,14 @@ class ComfyUiController extends ChangeNotifier {
       try {
         state = await service.fetchBridgeState();
       } on ComfyUiBridgeException catch (e) {
-        if (!_alive) return;
+        if (!isAlive) return;
         _host.reportError(
           _host.l10n.vmComfyBridgeUnreachable(e.message),
           notify: false,
         );
         return;
       }
-      if (!_alive) return;
+      if (!isAlive) return;
       _bridgeState = state;
       _status = ComfyUiConnectionStatus.connected;
       _lastError = null;
@@ -223,7 +223,7 @@ class ComfyUiController extends ChangeNotifier {
 
       final requestParams = _host.params;
       await service.setPrompt(targets.promptNodeId, requestParams.finalPrompt);
-      if (!_alive) return;
+      if (!isAlive) return;
       final resolutionNodeId = targets.resolutionNodeId;
       if (resolutionNodeId != null) {
         await service.setResolution(
@@ -231,7 +231,7 @@ class ComfyUiController extends ChangeNotifier {
           requestParams.width,
           requestParams.height,
         );
-        if (!_alive) return;
+        if (!isAlive) return;
       }
       final paramsNodeId = targets.paramsNodeId;
       if (paramsNodeId != null) {
@@ -249,31 +249,31 @@ class ComfyUiController extends ChangeNotifier {
             scheduler: schedulerName.isEmpty ? null : schedulerName,
           ),
         );
-        if (!_alive) return;
+        if (!isAlive) return;
       }
 
       final baseline = await service.latestImages(limit: 1);
-      if (!_alive) return;
+      if (!isAlive) return;
       final baselineTime = baseline.isEmpty ? 0.0 : baseline.first.time;
       await service.queue();
-      if (!_alive) return;
+      if (!isAlive) return;
       _host.setStatusMessage(_host.l10n.vmComfyQueued);
       _broadcastShell();
 
       final deadline = DateTime.now().add(_waitTimeout);
       ComfyUiBridgeImage? fresh;
       while (DateTime.now().isBefore(deadline)) {
-        if (!_alive || _abortRequested) {
+        if (!isAlive || _abortRequested) {
           _host.setStatusMessage(_host.l10n.vmGenAborted);
           return;
         }
         await Future<void>.delayed(_pollInterval);
-        if (!_alive || _abortRequested) {
+        if (!isAlive || _abortRequested) {
           _host.setStatusMessage(_host.l10n.vmGenAborted);
           return;
         }
         final images = await service.latestImages(limit: 3);
-        if (!_alive) return;
+        if (!isAlive) return;
         for (final image in images) {
           if (image.time > baselineTime) {
             fresh = image;
@@ -288,7 +288,7 @@ class ComfyUiController extends ChangeNotifier {
       }
 
       final bytes = await service.rawImageBytes();
-      if (!_alive) return;
+      if (!isAlive) return;
       final cfg = _host.config;
       final image = await _repository.recordComfyUiImage(
         id: 'comfy_${DateTime.now().millisecondsSinceEpoch}',
@@ -306,7 +306,7 @@ class ComfyUiController extends ChangeNotifier {
         watermarkConfig: cfg.watermarkConfig,
         watermarkBytes: cfg.watermarkConfig.imageBytes,
       );
-      if (!_alive) return;
+      if (!isAlive) return;
       _host.applyGeneratedImage(
         image,
         wasViewingLatest: wasViewingLatest || _host.isViewingLatest,
@@ -315,19 +315,19 @@ class ComfyUiController extends ChangeNotifier {
         _host.applySeedMutationAfter(seed);
       }
     } on ComfyUiBridgeException catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _host.reportError(_host.l10n.vmComfyFailed(e.message), notify: false);
         _host.setStatusMessage(null);
       }
     } catch (e) {
-      if (_alive) {
+      if (isAlive) {
         _host.reportError(_host.l10n.vmComfyFailed('$e'), notify: false);
         _host.setStatusMessage(null);
       }
     } finally {
       _abortRequested = false;
       _host.setGenerating(false);
-      if (_alive) {
+      if (isAlive) {
         _host.liveProgressController.clear();
         _broadcastShell();
       }
@@ -336,7 +336,7 @@ class ComfyUiController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _service?.close();
     _service = null;
     super.dispose();
