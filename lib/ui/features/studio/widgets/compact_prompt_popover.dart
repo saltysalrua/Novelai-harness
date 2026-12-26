@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -53,6 +54,7 @@ typedef _CompactEditorConfig = ({
   bool isComfyUi,
   bool enableTagAutocomplete,
   bool showTagTranslations,
+  bool showTagCategoryColors,
   NaiModel model,
   String qualityPreset,
   bool transparentBg,
@@ -78,6 +80,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
       isComfyUi: vm.isComfyUiMode,
       enableTagAutocomplete: vm.config.enableTagAutocomplete,
       showTagTranslations: vm.config.showTagTranslations,
+      showTagCategoryColors: vm.config.showTagCategoryColors,
       model: params.model,
       qualityPreset: params.qualityPreset,
       transparentBg: params.transparentBg,
@@ -92,6 +95,7 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   ]);
 
   Listenable _buildTokenUsageListenable() => Listenable.merge([
+    widget.viewModel.workbench,
     widget.viewModel.workbench.promptTextNotifier,
     widget.viewModel.workbench.promptTokenCounterReadyRevision,
     _tokenResolver.tick,
@@ -358,7 +362,10 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                     if (!hasCharacters) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                      child: _CompactCharacterSection(viewModel: viewModel),
+                      child: _CompactCharacterSection(
+                        viewModel: viewModel,
+                        editorConfigListenable: _editorConfigNotifier,
+                      ),
                     );
                   },
                 ),
@@ -380,11 +387,15 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   }
 }
 
-/// 精简浮窗中的多角色提示词折叠区 (默认收起，仅在已添加角色且展开时实例化编辑器)。
+/// 精简浮窗中的多角色提示词折叠区 (默认收起，首次展开后再实例化编辑器并保留折叠收起动效)。
 class _CompactCharacterSection extends StatefulWidget {
   final StudioViewModel viewModel;
+  final ValueListenable<_CompactEditorConfig> editorConfigListenable;
 
-  const _CompactCharacterSection({required this.viewModel});
+  const _CompactCharacterSection({
+    required this.viewModel,
+    required this.editorConfigListenable,
+  });
 
   @override
   State<_CompactCharacterSection> createState() =>
@@ -393,6 +404,31 @@ class _CompactCharacterSection extends StatefulWidget {
 
 class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
   bool _expanded = false;
+  bool _hasEverExpanded = false;
+  late Listenable _listenable;
+
+  Listenable _buildListenable() => Listenable.merge([
+    widget.viewModel.workbench,
+    widget.editorConfigListenable,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _listenable = _buildListenable();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompactCharacterSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewModel, widget.viewModel) ||
+        !identical(
+          oldWidget.editorConfigListenable,
+          widget.editorConfigListenable,
+        )) {
+      _listenable = _buildListenable();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -400,10 +436,11 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
     final viewModel = widget.viewModel;
 
     return ListenableBuilder(
-      listenable: viewModel.workbench,
+      listenable: _listenable,
       builder: (context, _) {
         final characters = viewModel.params.characterPrompts;
         final enabledCount = characters.where((c) => c.enabled).length;
+        final editorConfig = widget.editorConfigListenable.value;
 
         return AppCollapsibleSection(
           title: l10n.charPromptDeckTabCharacter,
@@ -420,7 +457,10 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
           isExpanded: _expanded,
           onExpansionChanged: (expanded) {
             if (_expanded != expanded) {
-              setState(() => _expanded = expanded);
+              setState(() {
+                _expanded = expanded;
+                if (expanded) _hasEverExpanded = true;
+              });
             }
           },
           headerPadding: const EdgeInsets.symmetric(
@@ -428,7 +468,7 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
             vertical: 7,
           ),
           contentPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-          child: _expanded
+          child: _hasEverExpanded
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -439,6 +479,7 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
                         character: characters[i],
                         index: i,
                         viewModel: viewModel,
+                        editorConfig: editorConfig,
                       ),
                     ],
                   ],
@@ -454,12 +495,14 @@ class _CompactCharacterItem extends StatefulWidget {
   final NaiCharacterPrompt character;
   final int index;
   final StudioViewModel viewModel;
+  final _CompactEditorConfig editorConfig;
 
   const _CompactCharacterItem({
     super.key,
     required this.character,
     required this.index,
     required this.viewModel,
+    required this.editorConfig,
   });
 
   @override
@@ -501,7 +544,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
         : l10n.charPromptDefaultName(widget.index + 1);
 
     _controller.setHighlightOptions(
-      categoryColors: viewModel.config.showTagCategoryColors,
+      categoryColors: widget.editorConfig.showTagCategoryColors,
     );
 
     return Container(
@@ -569,8 +612,8 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
               defaultHeight: 54,
               minHeight: 44,
               maxHeight: 140,
-              enableAutocomplete: viewModel.config.enableTagAutocomplete,
-              showTranslation: viewModel.config.showTagTranslations,
+              enableAutocomplete: widget.editorConfig.enableTagAutocomplete,
+              showTranslation: widget.editorConfig.showTagTranslations,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               style: TextStyle(
                 fontSize: 13,

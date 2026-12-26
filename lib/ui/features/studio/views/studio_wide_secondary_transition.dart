@@ -223,46 +223,49 @@ class _StudioWideSecondaryTransitionState
   @override
   Widget build(BuildContext context) {
     final animation = _curvedAnimation;
-    final reduceMotion = AppMotion.shouldReduceMotion(context);
-    if (reduceMotion || animation == null) {
-      return Row(
-        children: [
-          widget.sidebar,
-          Expanded(child: widget.workspace),
-        ],
-      );
-    }
+    final useStatic =
+        AppMotion.shouldReduceMotion(context) || animation == null;
+    final effectiveAnimation = useStatic
+        ? kAlwaysDismissedAnimation
+        : animation;
+    final sidebarOpacity = useStatic
+        ? kAlwaysCompleteAnimation
+        : _sidebarOpacityAnimation;
+    final workspaceOpacity = useStatic
+        ? kAlwaysCompleteAnimation
+        : _workspaceOpacityAnimation;
 
     return Row(
       children: [
         AnimatedBuilder(
-          animation: animation,
+          animation: effectiveAnimation,
           builder: (context, child) {
-            final s = animation.value.clamp(0.0, 1.0);
-            final sidebarDx = -14.0 * _sidebarDxInterval.transform(s);
+            final s = effectiveAnimation.value.clamp(0.0, 1.0);
+            final sidebarDx = s == 0.0
+                ? 0.0
+                : -14.0 * _sidebarDxInterval.transform(s);
             return Transform.translate(
               offset: Offset(sidebarDx, 0),
               child: child,
             );
           },
-          child: FadeTransition(
-            opacity: _sidebarOpacityAnimation,
-            child: widget.sidebar,
-          ),
+          child: FadeTransition(opacity: sidebarOpacity, child: widget.sidebar),
         ),
         Expanded(
           child: AnimatedBuilder(
-            animation: animation,
+            animation: effectiveAnimation,
             builder: (context, child) {
-              final s = animation.value.clamp(0.0, 1.0);
-              final workspaceDx = 24.0 * _workspaceDxInterval.transform(s);
+              final s = effectiveAnimation.value.clamp(0.0, 1.0);
+              final workspaceDx = s == 0.0
+                  ? 0.0
+                  : 24.0 * _workspaceDxInterval.transform(s);
               return Transform.translate(
                 offset: Offset(workspaceDx, 0),
                 child: child,
               );
             },
             child: FadeTransition(
-              opacity: _workspaceOpacityAnimation,
+              opacity: workspaceOpacity,
               child: widget.workspace,
             ),
           ),

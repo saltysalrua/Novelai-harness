@@ -501,14 +501,24 @@ class _TitleBarAccountChip extends StatelessWidget {
                   alignment: PlaceholderAlignment.middle,
                   child: Padding(
                     padding: const EdgeInsets.only(right: 7),
-                    child: AppBadge(
-                      label: info.tierName,
-                      variant: AppBadgeVariant.primary,
-                      shape: AppBadgeShape.pill,
-                      fontSize: 10.5,
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
                         vertical: 2.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      child: Text(
+                        info.tierName,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                          height: 1.0,
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
                       ),
                     ),
                   ),
@@ -883,17 +893,11 @@ class _DockAccountStatusRow extends StatelessWidget {
                   ),
                 ],
               ),
-              AppMorphVisibility(
-                visible: showStamina,
-                child: Row(
+              if (showStamina) ...[
+                Container(width: 1, height: 12, color: colors.borderDefault),
+                Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 1,
-                      height: 12,
-                      color: colors.borderDefault,
-                    ),
-                    const SizedBox(width: 8),
                     Text(
                       l10n.v5Stamina,
                       style: TextStyle(
@@ -925,7 +929,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
+              ],
             ],
           ),
         ),
