@@ -188,41 +188,12 @@ class _NovelAiKeyItemCard extends StatelessWidget {
           )
         : colors.borderSubtle;
 
-    final radioIndicator = Tooltip(
-      message: isActive
+    final radioIndicator = _ActiveKeyRadioButton(
+      isActive: isActive,
+      tooltip: isActive
           ? l10n.settingsApiKeyActiveBadge
           : l10n.settingsApiKeySetActiveTooltip,
-      child: AppTactilePressable(
-        tier: AppTactileTier.button,
-        hapticTier: AppHapticTier.selection,
-        onTap: onSelectActive,
-        child: SizedBox(
-          width: 30,
-          height: 30,
-          child: Center(
-            child: AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isActive ? colors.primary : colors.cardBackground,
-                border: Border.all(
-                  color: isActive ? colors.primary : colors.borderHover,
-                  width: 1.5,
-                ),
-              ),
-              child: isActive
-                  ? Icon(Icons.check_rounded, size: 12, color: colors.onPrimary)
-                  : null,
-            ),
-          ),
-        ),
-      ),
+      onTap: onSelectActive,
     );
 
     final nameField = SettingsTextField(
@@ -261,63 +232,141 @@ class _NovelAiKeyItemCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 520;
-              if (isNarrow) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 520;
+          final statusLeftInset = isNarrow ? 0.0 : 34.0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isNarrow) ...[
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        radioIndicator,
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(child: nameField),
-                        if (deleteButton != null) ...[
-                          const SizedBox(width: AppSpacing.xs),
-                          deleteButton,
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    keyField,
-                  ],
-                );
-              }
-
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  radioIndicator,
-                  const SizedBox(width: AppSpacing.xs),
-                  SizedBox(width: 156, child: nameField),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: keyField),
-                  if (deleteButton != null) ...[
+                    radioIndicator,
                     const SizedBox(width: AppSpacing.xs),
-                    deleteButton,
+                    Expanded(child: nameField),
+                    if (deleteButton != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      deleteButton,
+                    ],
                   ],
-                ],
-              );
-            },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                keyField,
+              ] else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    radioIndicator,
+                    const SizedBox(width: AppSpacing.xs),
+                    SizedBox(width: 156, child: nameField),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: keyField),
+                    if (deleteButton != null) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      deleteButton,
+                    ],
+                  ],
+                ),
+              AppPanelReveal(
+                visible: status != null,
+                enableBlur: false,
+                child: status == null
+                    ? null
+                    : Padding(
+                        padding: EdgeInsets.only(
+                          left: statusLeftInset,
+                          top: AppSpacing.xs + 2,
+                        ),
+                        child: _NovelAiKeyAccountMetaRow(status: status),
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 单个 Key 激活态单选按钮：支持悬停反馈、胶囊焦点环与无障碍按钮/选中语义
+class _ActiveKeyRadioButton extends StatefulWidget {
+  final bool isActive;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _ActiveKeyRadioButton({
+    required this.isActive,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  State<_ActiveKeyRadioButton> createState() => _ActiveKeyRadioButtonState();
+}
+
+class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final fillColor = widget.isActive
+        ? colors.primary
+        : _hovered
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.08),
+            colors.cardBackground,
+          )
+        : colors.cardBackground;
+    final borderColor = widget.isActive
+        ? colors.primary
+        : _hovered
+        ? colors.primary.withValues(alpha: 0.65)
+        : colors.borderHover;
+
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AppTactilePressable(
+          tier: AppTactileTier.button,
+          hapticTier: AppHapticTier.selection,
+          focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+          semanticLabel: widget.tooltip,
+          semanticButton: true,
+          semanticSelected: widget.isActive,
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: 30,
+            height: 30,
+            child: Center(
+              child: AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: fillColor,
+                  border: Border.all(color: borderColor, width: 1.5),
+                ),
+                child: widget.isActive
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 12,
+                        color: colors.onPrimary,
+                      )
+                    : null,
+              ),
+            ),
           ),
-          AppPanelReveal(
-            visible: status != null,
-            enableBlur: false,
-            child: status == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(
-                      left: 34,
-                      top: AppSpacing.xs + 2,
-                    ),
-                    child: _NovelAiKeyAccountMetaRow(status: status),
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -329,32 +378,9 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
 
   const _NovelAiKeyAccountMetaRow({required this.status});
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildLoadedContent(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-
-    if (status.isLoading) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 12,
-            height: 12,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.6,
-              valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            l10n.settingsFetchAllAccountInfo,
-            style: TextStyle(fontSize: 11.5, color: colors.textMuted),
-          ),
-        ],
-      );
-    }
-
     final info = status.info;
     if (info != null) {
       final percent = (info.staminaPercent / 100.0).clamp(0.0, 1.0);
@@ -416,6 +442,10 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
       );
     }
 
+    if (status.isLoading) {
+      return const SizedBox.shrink();
+    }
+
     return Text(
       status.error?.isNotEmpty == true
           ? '${l10n.settingsApiKeyFetchFailed}: ${status.error}'
@@ -423,6 +453,27 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: 11.5, color: colors.error),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const skeleton = Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        AppSkeletonBox(width: 44, height: 20, radius: AppRadius.sm),
+        AppSkeletonBox(width: 68, height: 14, radius: AppRadius.sm),
+        AppSkeletonBox(width: 96, height: 14, radius: AppRadius.sm),
+      ],
+    );
+
+    return AppSkeletonReveal(
+      isLoaded: !status.isLoading,
+      enableBlur: false,
+      skeleton: skeleton,
+      child: _buildLoadedContent(context),
     );
   }
 }

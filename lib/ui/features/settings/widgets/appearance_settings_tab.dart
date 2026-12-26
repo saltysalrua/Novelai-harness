@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -186,13 +185,13 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                     control: _AccentSeedSwatch(
                       color:
                           _seedColorOf(_draft.accentSeedColor) ??
-                          AppTheme.notionBlue,
+                          context.colors.primary,
                       onTap: () async {
                         final picked = await AppColorPickerDialog.show(
                           context,
                           initialColor:
                               _seedColorOf(_draft.accentSeedColor) ??
-                              AppTheme.notionBlue,
+                              context.colors.primary,
                         );
                         if (picked == null) return;
                         mutateDraft(() {
@@ -261,8 +260,10 @@ class _AppearanceSectionState extends State<_AppearanceSection>
           child: SettingsNestedGroup(
             child: Column(
               children: [
-                if (_draft.themeMode != AppThemeModePreference.dark)
-                  AppSettingTile(
+                AppPanelReveal(
+                  visible: _draft.themeMode != AppThemeModePreference.dark,
+                  enableBlur: false,
+                  child: AppSettingTile(
                     title: _draft.themeMode == AppThemeModePreference.system
                         ? l10n.settingsBackgroundLightColor
                         : l10n.settingsBackgroundColor,
@@ -303,8 +304,11 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       ),
                     ),
                   ),
-                if (_draft.themeMode != AppThemeModePreference.light)
-                  AppSettingTile(
+                ),
+                AppPanelReveal(
+                  visible: _draft.themeMode != AppThemeModePreference.light,
+                  enableBlur: false,
+                  child: AppSettingTile(
                     title: _draft.themeMode == AppThemeModePreference.system
                         ? l10n.settingsBackgroundDarkColor
                         : l10n.settingsBackgroundColor,
@@ -345,6 +349,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -487,44 +492,53 @@ class _BackgroundColorRow extends StatelessWidget {
     required this.onReset,
   });
 
+  Widget _buildPresetSwatch(BuildContext context, Color preset) {
+    final colors = context.colors;
+    final hex = seedColorText(preset.toARGB32());
+    final isSelected = currentColor.toARGB32() == preset.toARGB32();
+    return Tooltip(
+      message: hex,
+      child: AppHoverLift(
+        lift: -1.5,
+        cursor: SystemMouseCursors.click,
+        child: AppTactilePressable(
+          tier: AppTactileTier.micro,
+          onTap: () => onSelectPreset(preset),
+          focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+          semanticLabel: '$tooltip $hex',
+          semanticButton: true,
+          semanticSelected: isSelected,
+          child: AnimatedContainer(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.quick,
+            ),
+            curve: AppMotionCurves.smoothOut,
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: preset,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(
+                color: isSelected ? colors.primary : colors.borderDefault,
+                width: isSelected ? 2.0 : 1.0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.end,
       children: [
-        for (final preset in presets)
-          AppTactilePressable(
-            tier: AppTactileTier.micro,
-            onTap: () => onSelectPreset(preset),
-            focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-            semanticButton: true,
-            semanticSelected: currentColor.toARGB32() == preset.toARGB32(),
-            child: AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: preset,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(
-                  color: currentColor.toARGB32() == preset.toARGB32()
-                      ? colors.primary
-                      : colors.borderDefault,
-                  width: currentColor.toARGB32() == preset.toARGB32()
-                      ? 2.0
-                      : 1.0,
-                ),
-              ),
-            ),
-          ),
+        for (final preset in presets) _buildPresetSwatch(context, preset),
         const SizedBox(width: 2),
         _AccentSeedSwatch(
           color: currentColor,

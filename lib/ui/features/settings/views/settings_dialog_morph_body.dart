@@ -7,7 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 设置页路由形变过渡主体：负责画布底幕透明度、窄屏滑入与宽屏侧栏/卡片同步形变。
-class SettingsDialogMorphBody extends StatelessWidget {
+class SettingsDialogMorphBody extends StatefulWidget {
   final Animation<double> routeAnimation;
   final Animation<double>? transitionAnimation;
   final bool reduceMotion;
@@ -34,64 +34,77 @@ class SettingsDialogMorphBody extends StatelessWidget {
   });
 
   @override
+  State<SettingsDialogMorphBody> createState() =>
+      _SettingsDialogMorphBodyState();
+}
+
+class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
+  final GlobalKey _wideCardContentKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final finalCardInnerWidth = math.max(
-          0.0,
-          constraints.maxWidth - desktopSidebarWidth - 8.0 - 2.0,
-        );
+    return AnimatedBuilder(
+      animation: widget.routeAnimation,
+      builder: (context, _) {
+        final t = widget.reduceMotion
+            ? 1.0
+            : widget.routeAnimation.value.clamp(0.0, 1.0);
+        final isClosing =
+            !widget.reduceMotion &&
+            widget.transitionAnimation?.status == AnimationStatus.reverse;
+        final backdropOpacity = _backdropOpacity(t, isClosing: isClosing);
 
-        return AnimatedBuilder(
-          animation: routeAnimation,
-          builder: (context, _) {
-            final t = reduceMotion ? 1.0 : routeAnimation.value.clamp(0.0, 1.0);
-            final isClosing =
-                !reduceMotion &&
-                transitionAnimation?.status == AnimationStatus.reverse;
-            final backdropOpacity = _backdropOpacity(t, isClosing: isClosing);
-
-            final foreground = isNarrow
-                ? Opacity(
-                    opacity: t,
-                    child: Transform.translate(
-                      offset: Offset(18.0 * (1.0 - t), 0),
-                      child: narrowBody!,
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: Opacity(
+                opacity: backdropOpacity,
+                child: ColoredBox(color: colors.canvasBackground),
+              ),
+            ),
+            SafeArea(
+              top: !widget.showCustomTitleBar,
+              bottom: widget.isNarrow,
+              child: widget.isNarrow
+                  ? Opacity(
+                      opacity: t,
+                      child: Transform.translate(
+                        offset: Offset(
+                          AppMotionDistances.narrowSlide * (1.0 - t),
+                          0,
+                        ),
+                        child: widget.narrowBody!,
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final finalCardInnerWidth = math.max(
+                          0.0,
+                          constraints.maxWidth -
+                              widget.desktopSidebarWidth -
+                              8.0 -
+                              2.0,
+                        );
+                        return _buildWideMorph(
+                          context,
+                          t: t,
+                          isClosing: isClosing,
+                          finalCardInnerWidth: finalCardInnerWidth,
+                        );
+                      },
                     ),
-                  )
-                : _buildWideMorph(
-                    context,
-                    t: t,
-                    isClosing: isClosing,
-                    finalCardInnerWidth: finalCardInnerWidth,
-                  );
-
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: backdropOpacity,
-                    child: ColoredBox(color: colors.canvasBackground),
-                  ),
-                ),
-                SafeArea(
-                  top: !showCustomTitleBar,
-                  bottom: isNarrow,
-                  child: foreground,
-                ),
-              ],
-            );
-          },
+            ),
+          ],
         );
       },
     );
   }
 
   double _backdropOpacity(double t, {required bool isClosing}) {
-    if (isNarrow) {
+    if (widget.isNarrow) {
       return const Interval(0.0, 0.60, curve: AppMotionCurves.out).transform(t);
     }
     return isClosing
@@ -106,9 +119,10 @@ class SettingsDialogMorphBody extends StatelessWidget {
     required double finalCardInnerWidth,
   }) {
     final colors = context.colors;
+    final isAtRest = t >= 1.0;
     final sidebarSlotWidth = ui.lerpDouble(
-      startLeftInset,
-      desktopSidebarWidth,
+      widget.startLeftInset,
+      widget.desktopSidebarWidth,
       t,
     )!;
     final sidebarOpacity = isClosing
@@ -126,6 +140,10 @@ class SettingsDialogMorphBody extends StatelessWidget {
       colors.borderSubtle,
       t,
     )!;
+    final keyedCardContent = KeyedSubtree(
+      key: _wideCardContentKey,
+      child: widget.wideCardContent!,
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,10 +152,13 @@ class SettingsDialogMorphBody extends StatelessWidget {
           width: sidebarSlotWidth,
           child: ClipRect(
             child: OverflowBox(
-              minWidth: desktopSidebarWidth,
-              maxWidth: desktopSidebarWidth,
+              minWidth: widget.desktopSidebarWidth,
+              maxWidth: widget.desktopSidebarWidth,
               alignment: Alignment.centerRight,
-              child: Opacity(opacity: sidebarOpacity, child: wideSidebar!),
+              child: Opacity(
+                opacity: sidebarOpacity,
+                child: widget.wideSidebar!,
+              ),
             ),
           ),
         ),
@@ -152,15 +173,17 @@ class SettingsDialogMorphBody extends StatelessWidget {
                 border: Border.all(color: cardBorderColor),
               ),
               clipBehavior: Clip.antiAlias,
-              child: OverflowBox(
-                minWidth: finalCardInnerWidth,
-                maxWidth: finalCardInnerWidth,
-                alignment: Alignment.topRight,
-                child: Opacity(
-                  opacity: contentOpacity,
-                  child: wideCardContent!,
-                ),
-              ),
+              child: isAtRest
+                  ? keyedCardContent
+                  : OverflowBox(
+                      minWidth: finalCardInnerWidth,
+                      maxWidth: finalCardInnerWidth,
+                      alignment: Alignment.topRight,
+                      child: Opacity(
+                        opacity: contentOpacity,
+                        child: keyedCardContent,
+                      ),
+                    ),
             ),
           ),
         ),

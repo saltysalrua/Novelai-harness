@@ -233,6 +233,33 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           );
         },
       ),
+      SettingsDialog.cloudSyncTabIndex =>
+        ValueListenableBuilder<CloudSyncSettingsSegment>(
+          valueListenable: _cloudSyncSegmentNotifier,
+          builder: (context, segment, _) =>
+              AppSegmentedCardBar<CloudSyncSettingsSegment>(
+                key: const Key('cloud_sync_history_button'),
+                highlightSelectedIcon: true,
+                scrollable: true,
+                fontSize: 12.5,
+                itemPadding: itemPadding,
+                items: [
+                  AppSegmentedItem(
+                    value: CloudSyncSettingsSegment.config,
+                    icon: Icons.tune_rounded,
+                    label: l10n.cloudSyncConfigTab,
+                  ),
+                  AppSegmentedItem(
+                    value: CloudSyncSettingsSegment.history,
+                    icon: Icons.history_rounded,
+                    label: l10n.cloudSyncHistoryButton,
+                  ),
+                ],
+                selectedValue: segment,
+                onValueChanged: (next) =>
+                    _cloudSyncSegmentNotifier.value = next,
+              ),
+        ),
       _ => null,
     };
   }
@@ -272,25 +299,43 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   },
                 ),
               )
-            else ...[
+            else
               Expanded(
-                child: AppTextSwap(
-                  text: title,
-                  distance: AppMotionDistances.micro,
-                  enableBlur: false,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                    letterSpacing: -0.3,
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final maxSegmentWidth = ((constraints.maxWidth - 16) * 0.65)
+                        .clamp(0.0, double.infinity);
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: AppTextSwap(
+                            text: title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            distance: AppMotionDistances.micro,
+                            enableBlur: false,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ),
+                        if (trailingSegment != null) ...[
+                          const SizedBox(width: 16),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: maxSegmentWidth,
+                            ),
+                            child: trailingSegment,
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
-              if (trailingSegment != null) ...[
-                const SizedBox(width: 16),
-                Flexible(flex: 0, child: trailingSegment),
-              ],
-            ],
           ],
         ),
       ),
@@ -316,11 +361,15 @@ extension _SettingsDialogLayout on _SettingsDialogState {
             ignoring: !hasChanges,
             child: AnimatedSlide(
               duration: duration,
-              curve: AppMotionCurves.smoothOut,
+              curve: hasChanges
+                  ? AppMotionCurves.smoothOut
+                  : AppMotionCurves.closeEase,
               offset: hasChanges ? Offset.zero : const Offset(0, 0.35),
               child: AnimatedOpacity(
                 duration: duration,
-                curve: AppMotionCurves.smoothOut,
+                curve: hasChanges
+                    ? AppMotionCurves.smoothOut
+                    : AppMotionCurves.inEase,
                 opacity: hasChanges ? 1.0 : 0.0,
                 child: Container(
                   key: const ValueKey('settings_floating_save_bar'),
@@ -411,8 +460,14 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
             child: AppTactilePressable(
               tier: AppTactileTier.button,
               hapticTier: AppHapticTier.light,
+              focusBorderRadius: BorderRadius.circular(AppRadius.lg),
               onTap: widget.onTap,
-              child: Container(
+              child: AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
                 padding: widget.padding,
                 decoration: BoxDecoration(
                   color: _isHovered

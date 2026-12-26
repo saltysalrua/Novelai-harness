@@ -129,10 +129,6 @@ class _SettingsNavGroup {
 class _SettingsDialogState extends State<SettingsDialog> {
   static const double _desktopSidebarWidth = 212.0;
 
-  /// 桌面端大面积空间形变曲线 (对齐 macOS / iPadOS 原生导航形变节奏，
-  /// 中段舒展可清晰感知卡片左缘被左侧栏推挤与回弹，而非两帧瞬移)。
-  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
-
   /// 设置分类单一事实源 (图标)：桌面侧栏与窄屏顶部胶囊栏共用，
   /// 避免两处各抄一份导致新增分类漏改；文案经 [_settingsTabLabel] 接入 l10n。
   static const List<IconData> _settingsTabIcons = [
@@ -212,6 +208,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ValueNotifier<ExtensionsSettingsSegment>(
         ExtensionsSettingsSegment.skills,
       );
+  final ValueNotifier<CloudSyncSettingsSegment> _cloudSyncSegmentNotifier =
+      ValueNotifier<CloudSyncSettingsSegment>(CloudSyncSettingsSegment.config);
 
   late DrawingSettingsDraft _drawingDraft;
   late LibrarySearchSettingsDraft _librarySearchDraft;
@@ -244,8 +242,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         ? null
         : CurvedAnimation(
             parent: animation,
-            curve: _morphCurve,
-            reverseCurve: _morphCurve.flipped,
+            curve: AppMotionCurves.desktopMorph,
+            reverseCurve: AppMotionCurves.desktopMorphReverse,
           );
   }
 
@@ -434,6 +432,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       () => CloudSyncSettingsTab(
         viewModel: widget.viewModel,
         draft: _cloudSyncDraft,
+        segmentNotifier: _cloudSyncSegmentNotifier,
+        showSegmentBar: false,
       ),
     ];
   }
@@ -532,6 +532,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _librarySegmentNotifier.dispose();
     _assistantSegmentNotifier.dispose();
     _extensionsSegmentNotifier.dispose();
+    _cloudSyncSegmentNotifier.dispose();
     _disposeDrafts();
     if (_ownsSettingsController) {
       _settingsController.dispose();
