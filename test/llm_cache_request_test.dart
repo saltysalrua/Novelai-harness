@@ -627,7 +627,7 @@ void main() {
         const LlmCacheConfig().toJson(),
       );
 
-      final existingOverride = const LlmModelConfig(
+      const existingOverride = LlmModelConfig(
         id: 'existing-model',
         name: 'Existing',
         cacheConfig: LlmCacheConfig(affinity: LlmCacheAffinity.openrouter),

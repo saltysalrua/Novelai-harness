@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -291,7 +293,7 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
   @override
   void initState() {
     super.initState();
-    _refreshDictInfo();
+    unawaited(_refreshDictInfo());
   }
 
   Future<void> _refreshDictInfo() async {

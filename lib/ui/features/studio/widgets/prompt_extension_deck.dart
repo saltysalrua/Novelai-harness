@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -20,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.dart';
@@ -381,18 +382,20 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       return;
     }
     final now = DateTime.now();
-    PromptComboEditDialog.show(
-      context,
-      viewModel: viewModel,
-      initialEntry: PromptComboEntry(
-        id: '',
-        title: '',
-        category: PromptComboCategories.style,
-        prefixPrompt: prefix,
-        suffixPrompt: suffix,
-        negativePrompt: negative,
-        createdAt: now,
-        updatedAt: now,
+    unawaited(
+      PromptComboEditDialog.show(
+        context,
+        viewModel: viewModel,
+        initialEntry: PromptComboEntry(
+          id: '',
+          title: '',
+          category: PromptComboCategories.style,
+          prefixPrompt: prefix,
+          suffixPrompt: suffix,
+          negativePrompt: negative,
+          createdAt: now,
+          updatedAt: now,
+        ),
       ),
     );
   }
@@ -819,10 +822,10 @@ class _StylePresetPopoverItem extends StatelessWidget {
                 width: 28,
                 height: 28,
                 child: Image(
-                  image: ResizeImage(
-                    FileImage(File(rawPath)),
-                    width: 64,
-                    height: 64,
+                  image: localFileImageProvider(
+                    rawPath,
+                    cacheWidth: 64,
+                    cacheHeight: 64,
                     policy: ResizeImagePolicy.fit,
                   ),
                   fit: BoxFit.cover,

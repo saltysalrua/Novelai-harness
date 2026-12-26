@@ -191,7 +191,7 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
               if (vm.canvas.selectedImage?.id != activeResult.id) {
                 vm.canvas.selectImage(activeResult);
               }
-              saveOrExportSelectedCanvasImage(context, vm);
+              unawaited(saveOrExportSelectedCanvasImage(context, vm));
             }
           : null,
     );

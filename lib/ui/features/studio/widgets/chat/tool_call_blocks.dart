@@ -1,9 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
-
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -13,11 +11,12 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart'
     show summarizeToolArguments;
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
 
 /// Gemini 风格时间线左侧轨道几何常量：图标中心与思考竖线精确共轴 (x = 9.0)，文字统一左起 x = 28.0
@@ -357,8 +356,8 @@ class ToolCallBlock extends StatelessWidget {
                       call.name,
                       style: TextStyle(
                         fontSize: 11,
-                        fontFamily: 'monospace',
-                        fontFamilyFallback: const [AppTheme.fontFamily],
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                         color: colors.textMuted,
                       ),
                     ),
@@ -367,8 +366,8 @@ class ToolCallBlock extends StatelessWidget {
                   const JsonEncoder.withIndent('  ').convert(call.arguments),
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontFamily: 'monospace',
-                    fontFamilyFallback: const [AppTheme.fontFamily],
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     color: colors.textSecondary,
                     height: 1.45,
                   ),
@@ -381,8 +380,8 @@ class ToolCallBlock extends StatelessWidget {
                     maxHeight: 280,
                     style: TextStyle(
                       fontSize: 11.5,
-                      fontFamily: 'monospace',
-                      fontFamilyFallback: const [AppTheme.fontFamily],
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                       color: isError ? colors.error : colors.textSecondary,
                       height: 1.45,
                     ),
@@ -507,8 +506,8 @@ class ToolResultBlock extends StatelessWidget {
                 maxHeight: 320,
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontFamily: 'monospace',
-                  fontFamilyFallback: const [AppTheme.fontFamily],
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   color: message.isError ? colors.error : colors.textSecondary,
                   height: 1.45,
                 ),
@@ -562,8 +561,8 @@ class ToolOutputImagePreview extends StatelessWidget {
             1600,
           );
           final imageWidget = hasFile
-              ? Image.file(
-                  File(path),
+              ? LocalFileImage(
+                  path: path,
                   fit: BoxFit.contain,
                   cacheWidth: cacheWidth,
                   filterQuality: FilterQuality.medium,

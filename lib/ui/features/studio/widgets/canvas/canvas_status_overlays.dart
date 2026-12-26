@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
@@ -77,7 +78,8 @@ class CanvasParamBadges extends StatelessWidget {
                   '${image.params.width}  ×  ${image.params.height}',
                   style: TextStyle(
                     fontSize: 12.5,
-                    fontFamily: 'monospace',
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
@@ -208,7 +210,8 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
           '${widget.seed}',
           style: TextStyle(
             fontSize: widget.compact ? 11 : 12.5,
-            fontFamily: 'monospace',
+            fontFamily: AppTheme.monoFontFamily,
+            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             fontWeight: FontWeight.w600,
             color: widget.compact ? colors.textSecondary : colors.textPrimary,
           ),

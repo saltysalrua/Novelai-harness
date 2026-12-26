@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -165,7 +167,7 @@ class MobileDockSettingsSection extends StatelessWidget {
                   buildDefaultDragHandles: false,
                   itemCount: config.items.length,
                   onReorderItem: (oldIndex, newIndex) {
-                    HapticFeedback.selectionClick();
+                    unawaited(HapticFeedback.selectionClick());
                     onChanged(config.moveItem(oldIndex, newIndex));
                   },
                   proxyDecorator: (child, index, animation) {

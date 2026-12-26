@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -16,6 +15,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.d
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/localized_test_app.dart';
+
 Future<void> _sendDoubleEsc(WidgetTester tester) async {
   await tester.sendKeyEvent(LogicalKeyboardKey.escape);
   await tester.pump(const Duration(milliseconds: 50));
@@ -24,10 +25,8 @@ Future<void> _sendDoubleEsc(WidgetTester tester) async {
 }
 
 Widget _wrapChatCard(StudioViewModel viewModel) {
-  return MaterialApp(
+  return buildLocalizedTestApp(
     locale: const Locale('zh'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: SizedBox(
         height: 500,
@@ -319,10 +318,8 @@ void main() {
 
       testWidgets('输入框聚焦时单击 Esc 中断，长按不触发回溯', (tester) async {
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SizedBox(
                 width: 400,
@@ -437,10 +434,8 @@ void main() {
       (tester) async {
         var sends = 0;
         await tester.pumpWidget(
-          MaterialApp(
+          buildLocalizedTestApp(
             locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: AgentChatInputBar(viewModel: imeVm, onSent: () => sends++),
             ),
