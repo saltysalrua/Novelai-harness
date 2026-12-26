@@ -89,7 +89,9 @@ class CanvasGeneratingCard extends StatelessWidget {
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: context.colors.textSecondary,
-                                          fontFamily: 'monospace',
+                                          fontFamily: AppTheme.monoFontFamily,
+                                          fontFamilyFallback:
+                                              AppTheme.monoFontFamilyFallback,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -167,10 +169,12 @@ class CanvasImageCard extends StatelessWidget {
               ? null
               : (position) {
                   if (compact) {
-                    showMobileImageActionSheet(
-                      context,
-                      viewModel: viewModel,
-                      image: item,
+                    unawaited(
+                      showMobileImageActionSheet(
+                        context,
+                        viewModel: viewModel,
+                        image: item,
+                      ),
                     );
                   } else {
                     showImageContextMenu(
@@ -218,8 +222,8 @@ class CanvasImageCard extends StatelessWidget {
                       children: [
                         if (useDiskFirst)
                           SizedBox.expand(
-                            child: Image.file(
-                              File(diskPath),
+                            child: LocalFileImage(
+                              path: diskPath,
                               fit: BoxFit.contain,
                               gaplessPlayback: true,
                               cacheWidth: cacheWidth,
@@ -349,7 +353,7 @@ class _CanvasImageBytesSlotState extends State<_CanvasImageBytesSlot> {
         (fullBytes == null || fullBytes.isEmpty)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        widget.viewModel.canvas.ensureImageLoaded(widget.item);
+        unawaited(widget.viewModel.canvas.ensureImageLoaded(widget.item));
       });
     }
 

@@ -4,13 +4,13 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
 NaiGeneratedImage _makeImage(
@@ -44,11 +44,9 @@ Future<StudioViewModel> _pumpBoard(
   vm.board.setAnnotatingImage(true);
 
   await tester.pumpWidget(
-    MaterialApp(
+    buildLocalizedTestApp(
       builder: (context, child) => AppUiZoomScope(zoom: uiZoom, child: child!),
       locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: ListenableBuilder(
           listenable: vm,

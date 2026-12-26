@@ -19,8 +19,8 @@ enum DanbooruTagCategory {
 
   static DanbooruTagCategory fromCode(dynamic code) {
     final c = switch (code) {
-      int i => i,
-      String s => int.tryParse(s) ?? 0,
+      final int i => i,
+      final String s => int.tryParse(s) ?? 0,
       _ => 0,
     };
     return switch (c) {

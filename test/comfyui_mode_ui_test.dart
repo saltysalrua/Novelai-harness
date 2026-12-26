@@ -4,13 +4,14 @@ import 'package:novelai_harness/data/models/comfyui_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/generate_dock.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompts_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/localized_test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -36,10 +37,8 @@ void main() {
   });
 
   Widget buildTestWidget(Widget child) {
-    return MaterialApp(
+    return buildLocalizedTestApp(
       locale: const Locale('zh'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.darkTheme,
       home: Scaffold(body: child),
     );

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -6,6 +8,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -519,7 +522,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 l10n.settingsFullEndpoint(fullEndpoint),
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  fontFamily: 'monospace',
+                                  fontFamily: AppTheme.monoFontFamily,
+                                  fontFamilyFallback:
+                                      AppTheme.monoFontFamilyFallback,
                                   color: colors.textSecondary,
                                 ),
                                 overflow: TextOverflow.ellipsis,
@@ -529,8 +534,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                               AppTactileSurface(
                                 tier: AppTactileTier.micro,
                                 onTap: () {
-                                  Clipboard.setData(
-                                    ClipboardData(text: fullEndpoint),
+                                  unawaited(
+                                    Clipboard.setData(
+                                      ClipboardData(text: fullEndpoint),
+                                    ),
                                   );
                                   showAppToast(
                                     context,

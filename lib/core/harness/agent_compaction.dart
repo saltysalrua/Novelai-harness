@@ -40,7 +40,7 @@ extension AgentCompaction on AgentHarness {
     _compactionError = null;
     try {
       // 小窗口压缩模型分批迭代；保守字符预算确保中文也不会超窗。
-      final budget = ((compactionModelWindowTokens * 0.45).floor() - 2048);
+      final budget = (compactionModelWindowTokens * 0.45).floor() - 2048;
       if (budget < 256) throw StateError('压缩模型上下文窗口过小');
       final batches = <StringBuffer>[];
       var batch = StringBuffer();

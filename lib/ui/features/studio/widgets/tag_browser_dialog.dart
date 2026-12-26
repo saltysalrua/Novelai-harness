@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -145,7 +147,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
               onChanged: _onSearchChanged,
               onClear: () {
                 _searchController.clear();
-                _onSearchChanged('');
+                unawaited(_onSearchChanged(''));
               },
             ),
           ),

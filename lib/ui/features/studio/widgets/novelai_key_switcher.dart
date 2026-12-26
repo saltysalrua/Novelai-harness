@@ -7,6 +7,7 @@ import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
@@ -319,9 +320,8 @@ class _KeySwitcherOptionRow extends StatelessWidget {
                   maskedKey,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: AppTheme.monoStyle(
                     fontSize: isBottomSheet ? 11.5 : 10.5,
-                    fontFamily: 'monospace',
                     color: colors.textMuted,
                   ),
                 ),
@@ -350,9 +350,8 @@ class _KeySwitcherOptionRow extends StatelessWidget {
           maskedKey,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
+          style: AppTheme.monoStyle(
             fontSize: isBottomSheet ? 11.5 : 10.5,
-            fontFamily: 'monospace',
             color: colors.textMuted,
           ),
         ),
@@ -442,18 +441,16 @@ class _SwitcherAccountInlineSummary extends StatelessWidget {
         ),
         Text(
           '${info.totalAnlas} Anlas',
-          style: TextStyle(
+          style: AppTheme.monoStyle(
             fontSize: fontSize,
-            fontFamily: 'monospace',
             fontWeight: FontWeight.w600,
             color: colors.textSecondary,
           ),
         ),
         Text(
           '${info.staminaPercent.toStringAsFixed(0)}%',
-          style: TextStyle(
+          style: AppTheme.monoStyle(
             fontSize: fontSize,
-            fontFamily: 'monospace',
             fontWeight: FontWeight.w600,
             color: staminaColor,
           ),

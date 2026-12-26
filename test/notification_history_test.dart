@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/nai_account_info.dart';
-import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/main.dart';
@@ -12,28 +11,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakeAccountRepository extends NovelAiRepository {
-  bool shouldFail = false;
-
-  @override
-  Future<NaiAccountInfo> fetchAccountInfo({required String apiKey}) async {
-    if (shouldFail) {
-      throw Exception('connection refused');
-    }
-    return const NaiAccountInfo(
-      tierName: 'Opus',
-      tier: 3,
-      active: true,
-      staminaPercent: 100.0,
-      timeUntilNextPercent: 0,
-      totalAnlas: 10000,
-      fixedAnlas: 10000,
-      purchasedAnlas: 0,
-      taskPriority: 0,
-      unlimitedFree: true,
-    );
-  }
-}
+import 'helpers/fake_novelai_repository.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -99,7 +77,26 @@ void main() {
       final sessionDir = Directory.systemTemp.createTempSync(
         'notif_history_vm_',
       );
-      final repo = _FakeAccountRepository();
+      var shouldFail = false;
+      final repo = FakeNovelAiRepository(
+        onFetchAccountInfo: (_) async {
+          if (shouldFail) {
+            throw Exception('connection refused');
+          }
+          return const NaiAccountInfo(
+            tierName: 'Opus',
+            tier: 3,
+            active: true,
+            staminaPercent: 100.0,
+            timeUntilNextPercent: 0,
+            totalAnlas: 10000,
+            fixedAnlas: 10000,
+            purchasedAnlas: 0,
+            taskPriority: 0,
+            unlimitedFree: true,
+          );
+        },
+      );
       final vm = StudioViewModel(
         repository: repo,
         sessionLogBaseDir: sessionDir.path,
@@ -117,7 +114,7 @@ void main() {
       expect(vm.accountInfo?.tierName, 'Opus');
       expect(vm.notificationHistory, isEmpty);
 
-      repo.shouldFail = true;
+      shouldFail = true;
       await vm.refreshAccountInfo(showError: true);
 
       expect(vm.accountInfo, isNull);

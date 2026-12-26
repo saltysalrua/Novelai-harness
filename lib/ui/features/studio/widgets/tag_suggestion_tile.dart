@@ -3,6 +3,7 @@ import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
@@ -88,7 +89,8 @@ class TagCountText extends StatelessWidget {
       formattedCount,
       style: TextStyle(
         fontSize: fontSize,
-        fontFamily: 'monospace',
+        fontFamily: AppTheme.monoFontFamily,
+        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
         fontWeight: FontWeight.w500,
         color: context.colors.textMuted,
       ),

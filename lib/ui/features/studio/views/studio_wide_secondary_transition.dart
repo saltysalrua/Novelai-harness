@@ -154,8 +154,47 @@ class StudioWideSecondaryTransition extends StatefulWidget {
 
 class _StudioWideSecondaryTransitionState
     extends State<StudioWideSecondaryTransition> {
+  static const Interval _sidebarOpacityInterval = Interval(
+    0.0,
+    0.36,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _sidebarDxInterval = Interval(
+    0.0,
+    0.45,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _workspaceOpacityInterval = Interval(
+    0.0,
+    0.34,
+    curve: AppMotionCurves.out,
+  );
+  static const Interval _workspaceDxInterval = Interval(
+    0.0,
+    0.50,
+    curve: AppMotionCurves.out,
+  );
   Animation<double>? _sourceAnimation;
   CurvedAnimation? _curvedAnimation;
+  Animation<double> _sidebarOpacityAnimation = kAlwaysCompleteAnimation;
+  Animation<double> _workspaceOpacityAnimation = kAlwaysCompleteAnimation;
+
+  void _rebuildDerivedAnimations() {
+    final curved = _curvedAnimation;
+    if (curved == null) {
+      _sidebarOpacityAnimation = kAlwaysCompleteAnimation;
+      _workspaceOpacityAnimation = kAlwaysCompleteAnimation;
+      return;
+    }
+    _sidebarOpacityAnimation = _SecondaryDerivedOpacityAnimation(
+      parent: curved,
+      interval: _sidebarOpacityInterval,
+    );
+    _workspaceOpacityAnimation = _SecondaryDerivedOpacityAnimation(
+      parent: curved,
+      interval: _workspaceOpacityInterval,
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -171,6 +210,7 @@ class _StudioWideSecondaryTransitionState
               curve: AppMotionCurves.routeMorph,
               reverseCurve: AppMotionCurves.routeMorphReverse,
             );
+      _rebuildDerivedAnimations();
     }
   }
 
@@ -197,60 +237,34 @@ class _StudioWideSecondaryTransitionState
       children: [
         AnimatedBuilder(
           animation: animation,
-          child: widget.sidebar,
           builder: (context, child) {
             final s = animation.value.clamp(0.0, 1.0);
-            final sidebarOpacity =
-                1.0 -
-                const Interval(
-                  0.0,
-                  0.36,
-                  curve: AppMotionCurves.out,
-                ).transform(s);
-            final sidebarDx =
-                -14.0 *
-                const Interval(
-                  0.0,
-                  0.45,
-                  curve: AppMotionCurves.out,
-                ).transform(s);
-            return Opacity(
-              opacity: sidebarOpacity,
-              child: Transform.translate(
-                offset: Offset(sidebarDx, 0),
-                child: child,
-              ),
+            final sidebarDx = -14.0 * _sidebarDxInterval.transform(s);
+            return Transform.translate(
+              offset: Offset(sidebarDx, 0),
+              child: child,
             );
           },
+          child: FadeTransition(
+            opacity: _sidebarOpacityAnimation,
+            child: widget.sidebar,
+          ),
         ),
         Expanded(
           child: AnimatedBuilder(
             animation: animation,
-            child: widget.workspace,
             builder: (context, child) {
               final s = animation.value.clamp(0.0, 1.0);
-              final workspaceOpacity =
-                  1.0 -
-                  const Interval(
-                    0.0,
-                    0.34,
-                    curve: AppMotionCurves.out,
-                  ).transform(s);
-              final workspaceDx =
-                  24.0 *
-                  const Interval(
-                    0.0,
-                    0.50,
-                    curve: AppMotionCurves.out,
-                  ).transform(s);
-              return Opacity(
-                opacity: workspaceOpacity,
-                child: Transform.translate(
-                  offset: Offset(workspaceDx, 0),
-                  child: child,
-                ),
+              final workspaceDx = 24.0 * _workspaceDxInterval.transform(s);
+              return Transform.translate(
+                offset: Offset(workspaceDx, 0),
+                child: child,
               );
             },
+            child: FadeTransition(
+              opacity: _workspaceOpacityAnimation,
+              child: widget.workspace,
+            ),
           ),
         ),
       ],
@@ -325,4 +339,19 @@ class _MacOsTitleBarTrailingBridgeState
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class _SecondaryDerivedOpacityAnimation extends Animation<double>
+    with AnimationWithParentMixin<double> {
+  @override
+  final Animation<double> parent;
+  final Interval interval;
+
+  _SecondaryDerivedOpacityAnimation({
+    required this.parent,
+    required this.interval,
+  });
+
+  @override
+  double get value => 1.0 - interval.transform(parent.value.clamp(0.0, 1.0));
 }

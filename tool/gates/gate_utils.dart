@@ -1,0 +1,129 @@
+import 'dart:io';
+
+/// 递归扫描目录下所有 `.dart` 文件，并按规范化 POSIX 路径升序排列。
+List<File> listDartFilesSorted(Directory dir) {
+  final files =
+      dir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .toList()
+        ..sort(
+          (a, b) =>
+              normalizeRelPath(a.path).compareTo(normalizeRelPath(b.path)),
+        );
+  return files;
+}
+
+/// 将文件路径规范化为 POSIX 分隔符，并移除可选的根目录前缀。
+String normalizeRelPath(String rawPath, {String? rootPrefix}) {
+  final normalized = rawPath.replaceAll('\\', '/');
+  if (rootPrefix != null && normalized.startsWith(rootPrefix)) {
+    return normalized.substring(rootPrefix.length);
+  }
+  return normalized;
+}
+
+/// 对称精确棘轮（symmetric exact ratchet）比对结果。
+class RatchetComparisonResult {
+  const RatchetComparisonResult({
+    required this.regressions,
+    required this.staleEntries,
+  });
+
+  final List<String> regressions;
+  final List<String> staleEntries;
+
+  bool get hasFailures => regressions.isNotEmpty || staleEntries.isNotEmpty;
+}
+
+/// 统一执行对称精确棘轮检查：
+/// - 实际命中 > 基线：记录为 [RatchetComparisonResult.regressions]；
+/// - 实际命中 < 基线（含归零）：记录为 [RatchetComparisonResult.staleEntries]。
+RatchetComparisonResult evaluateSymmetricRatchet({
+  required Map<String, int> actualCounts,
+  required Map<String, int> baseline,
+  required String Function(String path, int actual, int allowed)
+  formatRegression,
+  required String Function(String path, int actual, int allowed) formatStale,
+}) {
+  final regressions = <String>[];
+  final staleEntries = <String>[];
+
+  final sortedActualPaths = actualCounts.keys.toList()..sort();
+  for (final path in sortedActualPaths) {
+    final actual = actualCounts[path]!;
+    final allowed = baseline[path] ?? 0;
+    if (actual > allowed) {
+      regressions.add(formatRegression(path, actual, allowed));
+    }
+  }
+
+  final sortedBaselinePaths = baseline.keys.toList()..sort();
+  for (final path in sortedBaselinePaths) {
+    final allowed = baseline[path]!;
+    final actual = actualCounts[path] ?? 0;
+    if (actual < allowed) {
+      staleEntries.add(formatStale(path, actual, allowed));
+    }
+  }
+
+  return RatchetComparisonResult(
+    regressions: regressions,
+    staleEntries: staleEntries,
+  );
+}
+
+/// 统一的门禁横幅、计时与 PASS/FAIL 输出辅助。
+class GateReporter {
+  GateReporter(this.title, this.scriptStart, {this.emitOutput = true})
+    : _elapsed = Stopwatch()..start() {
+    if (emitOutput) {
+      stdout.writeln('');
+      stdout.writeln('━━━ $title ━━━');
+    }
+  }
+
+  final String title;
+  final DateTime scriptStart;
+  final bool emitOutput;
+  final Stopwatch _elapsed;
+
+  String get elapsedSeconds =>
+      (_elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
+
+  int get totalElapsedSeconds =>
+      DateTime.now().difference(scriptStart).inSeconds;
+
+  void info(String message) {
+    if (emitOutput) {
+      stdout.writeln(message);
+    }
+  }
+
+  void error(String message) {
+    if (emitOutput) {
+      stderr.writeln(message);
+    }
+  }
+
+  bool pass() {
+    if (emitOutput) {
+      stdout.writeln(
+        '✅ PASS · $title · ${elapsedSeconds}s · 总耗时 ${totalElapsedSeconds}s',
+      );
+    }
+    return true;
+  }
+
+  bool fail([String? detail]) {
+    if (emitOutput) {
+      if (detail == null || detail.isEmpty) {
+        stdout.writeln('❌ FAIL · $title');
+      } else {
+        stdout.writeln('❌ FAIL · $title · ${elapsedSeconds}s · $detail');
+      }
+    }
+    return false;
+  }
+}

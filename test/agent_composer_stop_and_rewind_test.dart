@@ -15,16 +15,15 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dar
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
 /// 1x1 PNG，供回溯后的附件缩略图在测试里解码。
 final Uint8List _png = kTestPngBytes;
 
 Widget _wrap(Widget child) {
-  return MaterialApp(
+  return buildLocalizedTestApp(
     locale: const Locale('zh'),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: child),
   );
 }
@@ -704,9 +703,7 @@ void main() {
     ];
 
     Future<void> render({bool updated = false}) => tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
+      buildLocalizedTestApp(
         home: Scaffold(
           body: SingleChildScrollView(
             child: AgentChatMessageItem(

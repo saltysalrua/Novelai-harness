@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -26,19 +25,11 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
     return ListenableBuilder(
       listenable: viewModel.chat,
       builder: (context, _) {
-        final chat = viewModel.chat;
-        final steeringItems = chat.queuedSteeringInputs;
-        final followUpItems = chat.queuedFollowUpInputs;
-        final hasItems = steeringItems.isNotEmpty || followUpItems.isNotEmpty;
-
+        final allEntries = viewModel.chat.queuedInputViews;
         Widget content = const SizedBox.shrink();
-        if (hasItems) {
+        if (allEntries.isNotEmpty) {
           final colors = context.colors;
           final l10n = context.l10n;
-          final allEntries = <(QueuedAgentInput item, bool isSteering)>[
-            for (final item in steeringItems) (item, true),
-            for (final item in followUpItems) (item, false),
-          ];
 
           final listBody = ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 132),
@@ -60,8 +51,7 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
                       ),
                     _QueuedMessageRow(
                       viewModel: viewModel,
-                      item: allEntries[i].$1,
-                      isSteering: allEntries[i].$2,
+                      item: allEntries[i],
                       compact: compact,
                       l10n: l10n,
                     ),
@@ -79,7 +69,7 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   child: listBody,
                 )
-              : Container(
+              : DecoratedBox(
                   key: const ValueKey('chat_queued_messages_strip'),
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
@@ -103,24 +93,24 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
 
 class _QueuedMessageRow extends StatelessWidget {
   final StudioViewModel viewModel;
-  final QueuedAgentInput item;
-  final bool isSteering;
+  final QueuedChatInputView item;
   final bool compact;
   final AppLocalizations l10n;
 
   const _QueuedMessageRow({
     required this.viewModel,
     required this.item,
-    required this.isSteering,
     required this.compact,
     required this.l10n,
   });
+
+  bool get isSteering => item.isSteering;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final trimmed = item.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final imageCount = item.images?.length ?? 0;
+    final imageCount = item.imageCount;
     final previewText = trimmed.isNotEmpty
         ? (imageCount > 0
               ? '$trimmed · ${l10n.chatQueueImageSummary(imageCount)}'

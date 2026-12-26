@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -9,6 +7,7 @@ import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
 IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
@@ -75,10 +74,10 @@ class CharacterMentionChip extends StatelessWidget {
           width: 15,
           height: 15,
           child: Image(
-            image: ResizeImage(
-              FileImage(File(rawPath)),
-              width: 40,
-              height: 40,
+            image: localFileImageProvider(
+              rawPath,
+              cacheWidth: 40,
+              cacheHeight: 40,
               policy: ResizeImagePolicy.fit,
             ),
             fit: BoxFit.cover,
@@ -99,7 +98,7 @@ class CharacterMentionChip extends StatelessWidget {
       );
     }
 
-    Widget content = Row(
+    final Widget content = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -579,8 +578,10 @@ class ChatMentionTextController extends TextEditingController {
     final buffer = StringBuffer();
     var lastEnd = 0;
     var changed = false;
-    var baseOffset = selection.isValid ? selection.baseOffset : raw.length;
-    var extentOffset = selection.isValid ? selection.extentOffset : raw.length;
+    final baseOffset = selection.isValid ? selection.baseOffset : raw.length;
+    final extentOffset = selection.isValid
+        ? selection.extentOffset
+        : raw.length;
     var deltaBeforeBase = 0;
     var deltaBeforeExtent = 0;
 

@@ -1,91 +1,32 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _Config extends ConfigService {
-  final bool stream;
-  _Config(this.stream);
+import 'helpers/fake_config_service.dart';
+import 'helpers/fake_novelai_repository.dart';
 
-  @override
-  Future<AppConfig> loadConfig() async => AppConfig(
+FakeConfigService _seedConfig(bool stream) => FakeConfigService(
+  initialConfig: AppConfig(
     novelAiKey: 'mock-only',
     enableStreamPreview: stream,
     enableImagePersistence: false,
     enableTagDictionaryAutoUpdate: false,
     autoSaveImages: false,
-  );
-}
+  ),
+);
 
-/// 完全替换网络与落图边界，不读取凭证或请求真实 NovelAI。
-class _Repository extends NovelAiRepository {
-  final requests = <NaiGenerationParams>[];
-  bool fail = false;
-
-  @override
-  Future<NaiAccountInfo> fetchAccountInfo({required String apiKey}) async =>
-      NaiAccountInfo.fromJson({
+FakeNovelAiRepository _seedRepository({bool fail = false}) =>
+    FakeNovelAiRepository(
+      stubGeneration: true,
+      onFetchAccountInfo: (_) async => NaiAccountInfo.fromJson({
         'subscription': {'tier': 3, 'active': true},
-      });
-
-  NaiGeneratedImage _generate(NaiGenerationParams params) {
-    requests.add(params);
-    if (fail) throw StateError('mock generation failure');
-    return NaiGeneratedImage(
-      id: 'mock-${requests.length}',
-      bytes: Uint8List(0),
-      params: params,
-      createdAt: DateTime(2026),
-      seed: params.seed,
-      isOpusFree: true,
-    );
-  }
-
-  @override
-  Future<List<NaiGeneratedImage>> generate({
-    required String apiKey,
-    required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
-  }) async => [_generate(params)];
-
-  @override
-  Stream<NaiStreamProgress> generateStream({
-    required String apiKey,
-    required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
-  }) async* {
-    final image = _generate(params);
-    yield NaiStreamProgress.finalResult(
-      finalImage: image.bytes,
-      generatedImage: image,
-      totalSteps: params.steps,
-    );
-  }
-}
+      }),
+    )..failGeneration = fail;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,8 +42,8 @@ void main() {
     for (final mode in NaiSeedMode.values) {
       for (final timing in NaiSeedTiming.values) {
         test('Agent seed: stream=$stream, ${mode.id}, ${timing.id}', () async {
-          final config = _Config(stream);
-          final repository = _Repository();
+          final config = _seedConfig(stream);
+          final repository = _seedRepository();
           final vm = StudioViewModel(
             configService: config,
             repository: repository,
@@ -126,10 +67,12 @@ void main() {
             expect(result.isError, isFalse, reason: result.content);
             expect(
               result.content,
-              contains('随机种子: ${repository.requests.last.seed}'),
+              contains('随机种子: ${repository.generationRequests.last.seed}'),
             );
           }
-          final seeds = repository.requests.map((p) => p.seed).toList();
+          final seeds = repository.generationRequests
+              .map((p) => p.seed)
+              .toList();
           switch (mode) {
             case NaiSeedMode.fixed:
               expect(seeds, [100, 100]);
@@ -164,9 +107,9 @@ void main() {
     test(
       'failed Agent generation does not advance after seed ($stream)',
       () async {
-        final repository = _Repository()..fail = true;
+        final repository = _seedRepository(fail: true);
         final vm = StudioViewModel(
-          configService: _Config(stream),
+          configService: _seedConfig(stream),
           repository: repository,
           sessionLogBaseDir: temp.path,
         );
@@ -191,11 +134,11 @@ void main() {
   test(
     'rejected paid generation never mutates seed or reaches repository',
     () async {
-      final repository = _Repository();
+      final repository = _seedRepository();
       var beforeCalled = false;
       final tool = NovelAiGenerateTool(
         repository: repository,
-        configService: _Config(false),
+        configService: _seedConfig(false),
         getCurrentParams: () => const NaiGenerationParams(
           prompt: 'landscape',
           seed: 100,
@@ -209,7 +152,7 @@ void main() {
       );
       expect((await tool.execute('cancel', {})).isError, isTrue);
       expect(beforeCalled, isFalse);
-      expect(repository.requests, isEmpty);
+      expect(repository.generationRequests, isEmpty);
     },
   );
 }

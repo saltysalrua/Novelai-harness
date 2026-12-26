@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
@@ -10,6 +9,7 @@ import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -207,7 +207,14 @@ class CloudSyncService {
     DateTime? nowUtc,
   }) {
     final task = _localTrackWriteQueue
-        .catchError((Object _) {})
+        .catchError((Object error, StackTrace stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncService',
+            operation: 'recordLocalConfigChangeQueue',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        })
         .then((_) => _recordLocalConfigChangeImpl(localConfig, nowUtc: nowUtc));
     _localTrackWriteQueue = task;
     return task;
@@ -275,7 +282,7 @@ class CloudSyncService {
     }
     return _withClient((client) async {
       final resp = await client.get(uri, headers: _authHeaders(config));
-      final data = _decodeJsonResponse(resp);
+      final data = await _decodeJsonResponseAsync(resp);
       final health = CloudSyncHealth.fromJson(data);
       final state = await _library.loadCloudSyncState();
       await _recordDailyRequests(
@@ -300,7 +307,7 @@ class CloudSyncService {
         final legacyUri = config.resolveApiUri('/api/images/gc')!;
         resp = await client.post(legacyUri, headers: _authHeaders(config));
       }
-      final data = _decodeJsonResponse(resp);
+      final data = await _decodeJsonResponseAsync(resp);
       final state = await _library.loadCloudSyncState();
       await _recordDailyRequests(state, client.requestCount);
       return (data['deletedBlobs'] as num?)?.toInt() ??
@@ -387,7 +394,7 @@ class CloudSyncService {
         );
       }
 
-      final pullJson = _decodeJsonResponse(pullResp);
+      final pullJson = await _decodeJsonResponseAsync(pullResp);
       final workerProto = (pullJson['protocolVersion'] as num?)?.toInt() ?? 2;
       final serverTimeUtc = pullJson['serverTime'] is String
           ? DateTime.tryParse(pullJson['serverTime'] as String)?.toUtc()
@@ -581,8 +588,8 @@ class CloudSyncService {
     (client) => action(_CountingHttpClient(client)),
   );
 
-  Map<String, dynamic> _decodeJsonResponse(http.Response resp) =>
-      CloudSyncTransport.decodeJsonResponse(resp);
+  Future<Map<String, dynamic>> _decodeJsonResponseAsync(http.Response resp) =>
+      CloudSyncTransport.decodeJsonResponseAsync(resp);
 
   Future<List<String>> _checkMissingBlobs(
     _CountingHttpClient client,
@@ -598,7 +605,7 @@ class CloudSyncService {
       ),
       body: jsonEncode({'hashes': hashes}),
     );
-    final data = _decodeJsonResponse(resp);
+    final data = await _decodeJsonResponseAsync(resp);
     final rawMissing = data['missing'];
     if (rawMissing is! List) return const [];
     return rawMissing.map((e) => e.toString()).toList(growable: false);
@@ -627,7 +634,7 @@ class CloudSyncService {
       ),
       body: blob.bytes,
     );
-    _decodeJsonResponse(resp);
+    await _decodeJsonResponseAsync(resp);
   }
 
   Future<Uint8List?> _downloadBlob(
@@ -653,7 +660,12 @@ class CloudSyncService {
     }
     final bytes = resp.bodyBytes;
     if (bytes.isEmpty) return null;
-    final actualHash = sha256.convert(bytes).toString();
+    if (bytes.length > _maxBlobBytes) {
+      throw PromptLibrarySyncException(
+        '下载的文件超过 8 MiB 限制 (${hash.substring(0, 8)})',
+      );
+    }
+    final actualHash = await CloudSyncCodecs.sha256BytesAsync(bytes);
     if (actualHash != hash) {
       throw const PromptLibrarySyncException('下载的文件 SHA-256 校验失败');
     }
@@ -681,16 +693,17 @@ class CloudSyncService {
             entry.key: [for (final d in entry.value) d.toJson()],
         },
     };
+    final encodedBody = await jsonEncodeIsolated(payload);
     final resp = await client.post(
       uri,
       headers: _authHeaders(
         config,
         extra: const {'Content-Type': 'application/json'},
       ),
-      body: jsonEncode(payload),
+      body: encodedBody,
       timeout: const Duration(seconds: 60),
     );
-    final data = _decodeJsonResponse(resp);
+    final data = await _decodeJsonResponseAsync(resp);
     final out = <String, int>{};
     final scopes = data['scopes'];
     if (scopes is Map) {
@@ -722,15 +735,33 @@ class CloudSyncService {
     );
   }
 
+  Future<String> _resolveSyncCacheRoot() async {
+    if (blobCacheRootProvider != null) {
+      return blobCacheRootProvider!();
+    }
+    try {
+      return p.join(
+        (await getApplicationSupportDirectory()).path,
+        'cloud_sync',
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'CloudSyncService',
+        operation: 'resolveSyncCacheRoot',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return p.join(Directory.systemTemp.path, 'novelai_harness_cloud_sync');
+    }
+  }
+
   Future<String> _saveSyncedBlobFile(
     String category,
     String hash,
     String ext,
     Uint8List bytes,
   ) async {
-    final root = blobCacheRootProvider != null
-        ? await blobCacheRootProvider!()
-        : p.join((await getApplicationSupportDirectory()).path, 'cloud_sync');
+    final root = await _resolveSyncCacheRoot();
     final dir = Directory(p.join(root, category));
     if (!dir.existsSync()) dir.createSync(recursive: true);
     final safeExt = ext.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
@@ -771,7 +802,7 @@ class CloudSyncService {
   Future<void> _collectFileBlobsForHashes(
     Iterable<String> hashes,
     Map<String, LocalPreviewHashInfo> localPathHashes,
-    Map<String, CloudPendingBlob> pendingMap, {
+    Map<String, _PendingUploadBlobDescriptor> pendingMap, {
     int concurrency = CloudSyncTransport.defaultFileIoConcurrency,
   }) async {
     final previewDir = await _library.getPreviewDirectory();
@@ -796,10 +827,10 @@ class CloudSyncService {
     }
     if (targets.isEmpty) return;
 
-    final loaded =
+    final descriptors =
         await CloudSyncTransport.runBounded<
           ({String hash, String path, String ext}),
-          CloudPendingBlob?
+          _PendingUploadBlobDescriptor?
         >(targets, (target, _) async {
           final f = PathConfinement.resolveConfinedFile(
             target.path,
@@ -807,29 +838,53 @@ class CloudSyncService {
           );
           if (f == null) return null;
           try {
-            final bytes = await f.readAsBytes();
-            if (bytes.isNotEmpty && bytes.length <= _maxBlobBytes) {
-              return CloudPendingBlob(
-                hash: target.hash,
-                bytes: bytes,
-                ext: target.ext,
-                mimeType: _mimeFromExt(target.ext),
-              );
+            final stat = await f.stat();
+            if (stat.type != FileSystemEntityType.file ||
+                stat.size <= 0 ||
+                stat.size > _maxBlobBytes) {
+              return null;
             }
+            return _PendingUploadBlobDescriptor(
+              hash: target.hash,
+              ext: target.ext,
+              mimeType: _mimeFromExt(target.ext),
+              loadBytes: () async {
+                final confined = PathConfinement.resolveConfinedFile(
+                  target.path,
+                  canonicalRoots,
+                );
+                if (confined == null) return null;
+                try {
+                  final bytes = await confined.readAsBytes();
+                  if (bytes.isEmpty || bytes.length > _maxBlobBytes) {
+                    return null;
+                  }
+                  return bytes;
+                } catch (error, stackTrace) {
+                  DiagnosticLogger.logError(
+                    scope: 'CloudSyncService',
+                    operation: 'readPendingBlobBytes',
+                    error: error,
+                    stackTrace: stackTrace,
+                  );
+                  return null;
+                }
+              },
+            );
           } catch (error, stackTrace) {
             DiagnosticLogger.logError(
               scope: 'CloudSyncService',
-              operation: 'readPendingBlobBytes',
+              operation: 'statPendingBlobFile',
               error: error,
               stackTrace: stackTrace,
             );
+            return null;
           }
-          return null;
         }, concurrency: concurrency);
 
-    for (final blob in loaded) {
-      if (blob != null) {
-        pendingMap.putIfAbsent(blob.hash, () => blob);
+    for (final descriptor in descriptors) {
+      if (descriptor != null) {
+        pendingMap.putIfAbsent(descriptor.hash, () => descriptor);
       }
     }
   }
