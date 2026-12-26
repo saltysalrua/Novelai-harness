@@ -60,11 +60,11 @@ Future<T?> showAppBottomSheet<T>({
               ),
               if (header != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, AppSpacing.md, 18, 6),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
                   child: header,
                 )
               else
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 8),
               Flexible(child: Builder(builder: builder)),
             ],
           ),

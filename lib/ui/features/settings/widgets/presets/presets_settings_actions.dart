@@ -153,12 +153,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
         title: l10n.skillDialogImportTitle,
         width: 460,
         body: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            22,
-            AppSpacing.sm,
-            22,
-            AppSpacing.xl,
-          ),
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,14 +164,14 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
                 onTap: () => Navigator.of(ctx).pop(_SkillImportSource.file),
               ),
               if (_isDesktop) ...[
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 8),
                 _ImportOptionCard(
                   icon: Icons.folder_open_outlined,
                   title: l10n.skillImportFolder,
                   onTap: () => Navigator.of(ctx).pop(_SkillImportSource.folder),
                 ),
               ],
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 8),
               _ImportOptionCard(
                 icon: Icons.content_paste_outlined,
                 title: l10n.skillImportPaste,
@@ -465,10 +460,7 @@ class _ImportOptionCard extends StatelessWidget {
     final colors = context.colors;
     return AppCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       radius: AppRadius.md,
       backgroundColor: colors.elevatedBackground,
       borderColor: colors.borderDefault,
@@ -483,7 +475,7 @@ class _ImportOptionCard extends StatelessWidget {
             ),
             child: Icon(icon, size: 17, color: colors.primary),
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               title,
@@ -494,7 +486,7 @@ class _ImportOptionCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
           Icon(Icons.chevron_right_rounded, size: 18, color: colors.textMuted),
         ],
       ),

@@ -49,8 +49,8 @@ class AnnotationHistoryStrip extends StatelessWidget {
                   semanticButton: true,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.sm,
+                      horizontal: 8,
+                      vertical: 8,
                     ),
                     decoration: BoxDecoration(
                       border: Border(
@@ -104,10 +104,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                           isCompact: true,
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          padding: const EdgeInsets.all(8),
                           itemCount: gallery.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: AppSpacing.sm),
+                          separatorBuilder: (_, _) => const SizedBox(height: 8),
                           itemBuilder: (context, index) {
                             final item = gallery[index];
                             final isSelected = item.id == selectedId;

@@ -153,12 +153,7 @@ class _AssistantSettingsTabState extends State<AssistantSettingsTab> {
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  segmentHPad,
-                  AppSpacing.md,
-                  segmentHPad,
-                  14,
-                ),
+                padding: EdgeInsets.fromLTRB(segmentHPad, 12, segmentHPad, 14),
                 child: AppSegmentedCardBar<AssistantSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,

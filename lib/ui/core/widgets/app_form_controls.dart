@@ -391,10 +391,7 @@ class SettingsSegmentedControl<T> extends StatelessWidget {
       iconSize: 13.5,
       minHeight: 28,
       trackPadding: const EdgeInsets.all(3),
-      itemPadding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.xs,
-      ),
+      itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
     );
   }
 }
@@ -410,7 +407,7 @@ class SettingsNestedGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.only(left: AppSpacing.lg),
+      padding: padding ?? const EdgeInsets.only(left: 16),
       child: child,
     );
   }
@@ -487,7 +484,7 @@ class SettingsSoftContainer extends StatelessWidget {
   const SettingsSoftContainer({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
+    this.padding = const EdgeInsets.all(12),
     this.radius = AppRadius.lg,
     this.color,
   });
@@ -536,7 +533,7 @@ class SettingsInlineLink extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 13, color: effectiveColor),
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 4),
           ],
           Text(
             label,
@@ -586,7 +583,7 @@ class SettingsSelectableItemCard extends StatelessWidget {
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
       radius: AppRadius.lg,
       selectedBackgroundColor: colors.primary.withValues(alpha: 0.05),
       selectedBorderColor: colors.primary.withValues(alpha: 0.55),

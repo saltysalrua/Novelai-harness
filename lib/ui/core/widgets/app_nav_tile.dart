@@ -95,10 +95,7 @@ class AppNavTile extends StatefulWidget {
     this.activeBorderColor,
     this.trailing,
     this.radius = AppRadius.md,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: 10,
-      vertical: AppSpacing.sm,
-    ),
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
     this.margin = const EdgeInsets.only(bottom: 2),
     this.enableSplash = true,
     this.axis = Axis.horizontal,

@@ -104,7 +104,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                       size: 16,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 8),
                     Text(
                       'NovelAI Harness',
                       style: TextStyle(

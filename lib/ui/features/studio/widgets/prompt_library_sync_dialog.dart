@@ -308,12 +308,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
           onClose: syncing ? null : () => Navigator.of(context).pop(),
           body: SingleChildScrollView(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(
-              22,
-              AppSpacing.sm,
-              22,
-              AppSpacing.lg,
-            ),
+            padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -326,10 +321,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   stage: stage,
                   lastSyncText: lastSyncText,
                 ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 12),
 
                 _buildAutoSyncCard(context, l10n: l10n, syncing: syncing),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: 12),
 
                 // 连接配置折叠区：未配置时默认展开，已配置好后默认收起
                 AppCollapsibleSection(
@@ -399,7 +394,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: 8),
                           AppActionButton(
                             icon: Icons.check_rounded,
                             label: l10n.librarySyncSaveConfig,
@@ -440,7 +435,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                               PromptLibrarySyncMode.forcePush;
                         }),
                       ),
-                      const SizedBox(height: AppSpacing.sm),
+                      const SizedBox(height: 8),
                       _OverwriteActionRow(
                         icon: Icons.cloud_download_outlined,
                         title: l10n.librarySyncForcePullMenu,
@@ -557,7 +552,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
     final host = _displayHost(draft);
 
     return SettingsSoftContainer(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -612,9 +607,9 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
               return Row(
                 children: [
                   AppBadge.pill(label: badgeLabel, variant: badgeVariant),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   Expanded(child: statusText),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   testButton,
                 ],
               );
@@ -663,7 +658,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
         : l10n.librarySyncIntervalMinutes(minutes);
 
     return SettingsSoftContainer(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -832,7 +827,7 @@ class _OverwriteActionRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 header,
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 8),
                 Align(alignment: Alignment.centerRight, child: actionBtn),
               ],
             );
@@ -895,7 +890,7 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
@@ -913,7 +908,7 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
                 label: confirmLabel,
                 variant: AppActionButtonVariant.danger,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 onPressed: onConfirm,

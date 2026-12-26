@@ -162,7 +162,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
               height: 1.42,
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           Expanded(child: textWidget),
         ],
       );
@@ -261,7 +261,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox> {
                                 color: colors.primary,
                               ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       AppTextSwap(
                         text: _isCopied
                             ? (context.maybeL10n?.commonCopied ?? '已复制')

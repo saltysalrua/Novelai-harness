@@ -217,12 +217,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
       onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(
-          22,
-          AppSpacing.sm,
-          22,
-          AppSpacing.lg,
-        ),
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -263,7 +258,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 contentPadding: const EdgeInsets.all(10),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: 12),
             SettingsFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
             const SizedBox(height: 6),
             TextField(
@@ -296,7 +291,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                   variant: AppActionButtonVariant.outlined,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: AppSpacing.xs,
+                    vertical: 4,
                   ),
                   onPressed: () {
                     setState(() => _characters.add(_InboxCharacterDraft()));
@@ -304,7 +299,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 8),
             for (var i = 0; i < _characters.length; i++) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -337,7 +332,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
                             controller: _characters[i].nameController,
@@ -374,7 +369,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: _characters[i].promptController,
                       minLines: 2,
@@ -388,7 +383,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         context,
                         hintText: l10n.libraryInboxCharacterPromptHint,
                         fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
+                        contentPadding: const EdgeInsets.all(8),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -405,7 +400,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         context,
                         hintText: l10n.libraryInboxCharacterNegativeHint,
                         fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
+                        contentPadding: const EdgeInsets.all(8),
                       ),
                     ),
                   ],

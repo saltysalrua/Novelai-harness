@@ -248,9 +248,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
                     padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
+                      12,
                       topReserve,
-                      AppSpacing.md,
+                      12,
                       bottomReserve,
                     ),
                   ),
@@ -261,12 +261,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               stops: const [0.0, 0.74, 1.0],
               midStopAlpha: 0.92,
               header: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  0,
-                ),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Row(
                   children: [
                     AppIconButton(
@@ -340,7 +335,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: RewindCompactFloatingDock(
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
@@ -400,9 +395,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
                     padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
+                      12,
                       topReserve + 6,
-                      AppSpacing.md,
+                      12,
                       bottomReserve + 10,
                     ),
                   ),
@@ -429,7 +424,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                         variant: AppIconButtonVariant.ghost,
                         onPressed: _confirming ? null : widget.onBack,
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Row(
                           children: [
@@ -481,19 +476,14 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               midStopAlpha: 0.94,
               useSafeArea: false,
               footer: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  10,
-                  AppSpacing.md,
-                  10,
-                ),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (hasSelection || hasCheckpoints)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -546,9 +536,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                           variant: AppActionButtonVariant.ghost,
                           height: 32,
                           radius: AppRadius.pill,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
                           onPressed: _confirming ? null : widget.onBack,
                         ),
                         AppActionButton(

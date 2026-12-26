@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 
 export 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
@@ -89,13 +88,13 @@ class SettingsIdentityFormFields extends StatelessWidget {
             return Row(
               children: [
                 Expanded(child: idField),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: 12),
                 Expanded(child: nameField),
               ],
             );
           },
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 12),
         SettingsFieldLabel(label: descriptionLabel),
         const SizedBox(height: 6),
         TextField(

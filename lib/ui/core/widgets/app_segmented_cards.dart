@@ -60,10 +60,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     this.scrollable = false,
     this.spacing = 3.0,
     this.trackPadding = const EdgeInsets.all(3),
-    this.itemPadding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 6,
-    ),
+    this.itemPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     this.expand = false,
     this.radius = AppRadius.md,
     this.minHeight = 0,
@@ -398,10 +395,7 @@ class AppOptionCard<T> extends StatefulWidget {
     this.onTap,
     this.onSelected,
     this.radius = AppRadius.md,
-    this.padding = const EdgeInsets.symmetric(
-      horizontal: 10,
-      vertical: AppSpacing.sm,
-    ),
+    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
   });
 
   @override
@@ -475,7 +469,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
                 children: [
                   if (widget.icon != null) ...[
                     Icon(widget.icon, size: 18, color: currentTitle),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 8),
                   ],
                   // Flexible 防溢出：字体回退 (测试环境 Ahem 等宽字形) 或超长文案时
                   // 允许文本列收缩换行，而不是把 Row 撑爆

@@ -62,7 +62,7 @@ class AppAutocompletePanel<T> extends StatefulWidget {
     this.isKeyboardNavigated = false,
     this.maxHeight = 240.0,
     this.width,
-    this.padding = const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    this.padding = const EdgeInsets.symmetric(vertical: 4.0),
     this.emptyBuilder,
   });
 

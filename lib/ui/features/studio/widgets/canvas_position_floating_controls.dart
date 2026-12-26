@@ -216,7 +216,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (var i = 0; i < characters.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpacing.xs),
+                        if (i > 0) const SizedBox(width: 4),
                         _FloatingCharacterChip(
                           character: characters[i],
                           index: i,
@@ -274,10 +274,7 @@ class _FloatingCharacterChip extends StatelessWidget {
       hoverColor: isSelected
           ? colors.primary
           : colors.mutedBackground.withValues(alpha: 0.8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       semanticLabel: display.label.isNotEmpty
           ? '${index + 1} ${display.label}'
           : '${index + 1}',
@@ -302,7 +299,7 @@ class _FloatingCharacterChip extends StatelessWidget {
             ),
           ],
           if (display.label.isNotEmpty) ...[
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 4),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 90),
               child: Text(

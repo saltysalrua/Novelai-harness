@@ -28,7 +28,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                       size: 12,
                       color: colors.textMuted,
                     ),
-                    const SizedBox(width: AppSpacing.xs),
+                    const SizedBox(width: 4),
                     Text(
                       l10n.chatLibraryAutoLinkedLabel,
                       style: TextStyle(
@@ -43,7 +43,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
               ),
               for (final match in _implicitMatches)
                 Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  padding: const EdgeInsets.only(right: 4),
                   child: Center(
                     child: Builder(
                       builder: (chipCtx) => CharacterMentionChip(
@@ -143,7 +143,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             children: [
               for (final attachment in _pendingAttachments)
                 Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.md),
+                  padding: const EdgeInsets.only(right: 12),
                   child: ChatImageThumbnail(
                     bytes: attachment.bytes,
                     onRemove: () {

@@ -25,12 +25,7 @@ class _MobileStageATopBar extends StatelessWidget {
 
     return Padding(
       key: const ValueKey('mobile_stage_a_top_bar'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -41,7 +36,7 @@ class _MobileStageATopBar extends StatelessWidget {
               onOpenSettings: onOpenSettings,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
 
           // 右侧：统一合并毛玻璃胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
           // 30px 控件 + 上下 3px + 1px 边框 = 38px 与左胶囊等高；历史键置最右端且右内边距 3px，
@@ -49,7 +44,7 @@ class _MobileStageATopBar extends StatelessWidget {
           AppFloatingDock(
             surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 3, 3, 3),
+            padding: const EdgeInsets.fromLTRB(4, 3, 3, 3),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -379,7 +374,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                         padding: EdgeInsets.fromLTRB(
                           11,
                           0,
-                          isComfy ? 11 : AppSpacing.sm,
+                          isComfy ? 11 : 8,
                           0,
                         ),
                         child: Row(
@@ -769,12 +764,7 @@ class _MobileComposerHeader extends StatelessWidget {
 
     return Padding(
       key: const ValueKey('mobile_composer_header'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        6,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
       child: Row(
         children: [
           AppIconButton(
@@ -817,7 +807,7 @@ class _MobileComposerHeader extends StatelessWidget {
               spacing: 2,
               trackPadding: const EdgeInsets.all(3),
               itemPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
+                horizontal: 8,
                 vertical: 6,
               ),
               fontSize: 12.5,
@@ -847,12 +837,7 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
 
     return Padding(
       key: const ValueKey('mobile_library_header'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: Row(
         children: [
           AppIconButton(

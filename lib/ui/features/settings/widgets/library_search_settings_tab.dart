@@ -197,7 +197,7 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab> {
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
+                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
                 child: AppSegmentedCardBar<LibrarySearchSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,

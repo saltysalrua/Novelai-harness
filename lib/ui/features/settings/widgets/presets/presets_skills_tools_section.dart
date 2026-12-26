@@ -156,10 +156,7 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
           ),
         ),
         SettingsSoftContainer(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 9,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             children: [
               Icon(

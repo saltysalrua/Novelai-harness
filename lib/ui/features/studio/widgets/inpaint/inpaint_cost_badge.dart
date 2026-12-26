@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 
 /// 计算当前局部修复参数是否满足 Opus 免费条件
@@ -31,10 +30,7 @@ class InpaintCostBadge extends StatelessWidget {
       label: isFree ? l10n.opusFree : l10n.inpaintRequiresPoints,
       variant: isFree ? AppBadgeVariant.success : AppBadgeVariant.warning,
       shape: AppBadgeShape.pill,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       animate: false,
     );
   }

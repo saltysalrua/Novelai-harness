@@ -72,7 +72,7 @@ class SessionTileCard extends StatelessWidget {
             children: [
               if (selecting)
                 Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  padding: const EdgeInsets.only(right: 8),
                   child: AppCheckbox(
                     value: isSelectedInBatch,
                     size: compact ? 18.0 : 16.0,
@@ -112,7 +112,7 @@ class SessionTileCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               Text(
                 formatSessionDateTime(session.lastModified, l10n),
                 style: TextStyle(
@@ -149,7 +149,7 @@ class SessionTileCard extends StatelessWidget {
 
           // 智能去重后的摘要预览
           if (showPreview) ...[
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Text(
               preview,
               maxLines: 2,
@@ -162,7 +162,7 @@ class SessionTileCard extends StatelessWidget {
             ),
           ],
 
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
 
           // 底部低噪元数据条：消息数 · 模型芯片 · Token 统计 (弹性截断零溢出)
           Row(
@@ -182,7 +182,7 @@ class SessionTileCard extends StatelessWidget {
                 ),
               ),
               if (modelId.isNotEmpty) ...[
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -213,7 +213,7 @@ class SessionTileCard extends StatelessWidget {
                 if (modelId.isEmpty)
                   const Spacer()
                 else
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                 AppIconLabel(
                   leading: Icon(
                     Icons.token_outlined,

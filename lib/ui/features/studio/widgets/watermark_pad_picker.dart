@@ -110,7 +110,7 @@ class WatermarkPadPicker extends StatelessWidget {
         viewModel?.canvas.isEditingWatermarkPosition ?? false;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -121,7 +121,7 @@ class WatermarkPadPicker extends StatelessWidget {
         children: [
           // 1. 水印图片选择区 (侧边栏只显示水印图像卡片)
           _buildImagePickerRow(context),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
 
           // 2. 位置设置 (手动 2D 画板定位 + 一键智能选位)
           Row(
@@ -169,7 +169,7 @@ class WatermarkPadPicker extends StatelessWidget {
             margin: EdgeInsets.zero,
             onChanged: (v) => onChanged(config.copyWith(autoPosition: v)),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
 
           // 4. 自动对比度
           AppSettingTile.switchTile(
@@ -178,7 +178,7 @@ class WatermarkPadPicker extends StatelessWidget {
             margin: EdgeInsets.zero,
             onChanged: (v) => onChanged(config.copyWith(autoContrast: v)),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
 
           // 5. 属性微调滑块 (缩放 / 不透明度 / 边距)
           AppNumberSlider(
@@ -207,7 +207,7 @@ class WatermarkPadPicker extends StatelessWidget {
             fractionDigits: 1,
             onChanged: (v) => onChanged(config.copyWith(marginPercent: v)),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
 
           // 6. 盲水印 (DCT 频域隐形水印)
           _buildBlindWatermarkSection(context),
@@ -252,7 +252,7 @@ class WatermarkPadPicker extends StatelessWidget {
             l10n.watermarkBlindSubtitle,
             style: TextStyle(fontSize: 10, color: colors.textSecondary),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
           Row(
             children: [
               Text(
@@ -273,7 +273,7 @@ class WatermarkPadPicker extends StatelessWidget {
             slideOffset: AppMotionDistances.base,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              padding: const EdgeInsets.only(top: 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -288,7 +288,7 @@ class WatermarkPadPicker extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
+                        horizontal: 8,
                         vertical: 7,
                       ),
                       enabledBorder: OutlineInputBorder(
@@ -306,7 +306,7 @@ class WatermarkPadPicker extends StatelessWidget {
                     ),
                     onChanged: (v) => onChanged(config.copyWith(blindText: v)),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 8),
                   AppNumberSlider.integer(
                     title: l10n.watermarkBlindStrength,
                     value: config.blindStrength,
@@ -330,7 +330,7 @@ class WatermarkPadPicker extends StatelessWidget {
     final canPickImage = onPickWatermarkImage != null || viewModel != null;
     if (config.imageBytes != null && config.imageBytes!.isNotEmpty) {
       return Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -396,10 +396,7 @@ class WatermarkPadPicker extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       semanticButton: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 14,
-          horizontal: AppSpacing.md,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -413,7 +410,7 @@ class WatermarkPadPicker extends StatelessWidget {
               size: 18,
               color: colors.primary,
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: 8),
             Text(
               l10n.watermarkSelectLocalImage,
               style: TextStyle(
@@ -468,10 +465,7 @@ class _WatermarkPositionPill extends StatelessWidget {
             AppMotionDurations.quick,
           ),
           curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 3,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(
             color: isSelected ? colors.primary : colors.mutedBackground,
             borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -488,7 +482,7 @@ class _WatermarkPositionPill extends StatelessWidget {
                 size: 12,
                 color: isSelected ? colors.onPrimary : colors.primary,
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 4),
               Text(
                 context.l10n.watermarkPositionPillLabel(label),
                 style: TextStyle(

@@ -55,7 +55,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                 size: 15,
                 color: isSelected ? colors.primary : colors.textMuted,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -88,7 +88,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               _PickerSelectedCheck(isSelected: isSelected),
             ],
           ),
@@ -173,7 +173,7 @@ class _ModelPickerModelList extends StatelessWidget {
                   color: colors.primary,
                 ),
               ],
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               _PickerSelectedCheck(isSelected: isSelected),
             ],
           ),

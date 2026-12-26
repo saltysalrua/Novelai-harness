@@ -51,14 +51,9 @@ class ChatModelErrorCard extends StatelessWidget {
     final label = modelLabel?.trim();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.sm,
-          10,
-        ),
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
         decoration: BoxDecoration(
           color: colors.error.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -138,10 +133,7 @@ class ChatModelErrorCard extends StatelessWidget {
               ],
             ),
             Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpacing.xs,
-                right: AppSpacing.xs,
-              ),
+              padding: const EdgeInsets.only(top: 4, right: 4),
               child: BoundedSelectableText(
                 text: message,
                 maxHeight: 220,
@@ -163,12 +155,7 @@ class ChatModelErrorCard extends StatelessWidget {
                   horizontal: 0,
                   vertical: 2,
                 ),
-                bodyPadding: const EdgeInsets.fromLTRB(
-                  0,
-                  AppSpacing.xs,
-                  AppSpacing.xs,
-                  2,
-                ),
+                bodyPadding: const EdgeInsets.fromLTRB(0, 4, 4, 2),
                 header: SelectionContainer.disabled(
                   child: Text(
                     l10n?.chatModelErrorRetryHistory(attemptReasons.length) ??
@@ -182,7 +169,7 @@ class ChatModelErrorCard extends StatelessWidget {
                 ),
                 bodyBuilder: (context) => Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: colors.cardBackground.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(AppRadius.sm),

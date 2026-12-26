@@ -81,10 +81,7 @@ class _BillKpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -104,7 +101,7 @@ class _BillKpiCard extends StatelessWidget {
               color: colors.textMuted,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 4),
           Builder(
             builder: (context) {
               final valueStyle = TextStyle(

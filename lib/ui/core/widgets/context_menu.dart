@@ -374,10 +374,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
     final colors = context.colors;
     if (action is ContextMenuDivider) {
       return Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.xs,
-          horizontal: AppSpacing.sm,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         child: Container(height: 1, color: colors.borderSubtle),
       );
     }

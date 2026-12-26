@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -81,10 +80,10 @@ class _ParametersPageState extends State<ParametersPage> {
         final params = viewModel.params;
 
         return ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(16),
           children: [
             PageHeader(title: l10n.paramsPageTitle),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 16),
             AppSegmentedCardBar<String>(
               items: [
                 AppSegmentedItem(
@@ -100,12 +99,12 @@ class _ParametersPageState extends State<ParametersPage> {
               expand: true,
               onValueChanged: (v) => viewModel.comfyUi.setMode(v == 'comfyui'),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 16),
             if (viewModel.isComfyUiMode)
               ParametersComfyConnectionCard(viewModel: viewModel)
             else
               ParametersModelSection(viewModel: viewModel),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 16),
             ResolutionPadPicker(
               width: params.width,
               height: params.height,
@@ -124,7 +123,7 @@ class _ParametersPageState extends State<ParametersPage> {
               onChanged: (v) =>
                   viewModel.updateParams(params.copyWith(steps: v)),
             ),
-            const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: 16),
             AppNumberSlider(
               title: l10n.paramsPromptGuidance,
               value: params.scale,

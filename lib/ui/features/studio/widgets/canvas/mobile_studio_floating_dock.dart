@@ -111,9 +111,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                       visible: showDivider,
                       hiddenScale: 1.0,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Container(
                           width: 1,
                           height: 18,

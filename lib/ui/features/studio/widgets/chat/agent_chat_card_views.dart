@@ -22,9 +22,9 @@ extension _AgentChatCardViews on AgentChatCardState {
             child: _buildChatMessageStage(
               floatingChrome: true,
               listPadding: EdgeInsets.fromLTRB(
-                AppSpacing.md,
+                12,
                 topReserve,
-                AppSpacing.md,
+                12,
                 bottomReserve,
               ),
               scrollButtonBottom: mediaPadding.bottom + 98.0,
@@ -54,9 +54,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                   final keyboardVisible =
                       MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
                   return Padding(
-                    padding: EdgeInsets.only(
-                      bottom: keyboardVisible ? 0 : AppSpacing.xl,
-                    ),
+                    padding: EdgeInsets.only(bottom: keyboardVisible ? 0 : 20),
                     child: inputBar,
                   );
                 },
@@ -83,12 +81,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('mobile_chat_floating_header'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -103,7 +96,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             variant: AppIconButtonVariant.glass,
             onPressed: () => _switchView(_AgentCardView.sessions),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
 
           // 中间一体化无底色大按钮：双行清晰展示预设 + 模型/思考，整块点击一站式切换
           Expanded(
@@ -122,8 +115,8 @@ extension _AgentChatCardViews on AgentChatCardState {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
+                    horizontal: 8,
+                    vertical: 4,
                   ),
                   semanticLabel: '${currentPreset.name} ${activeModel.name}',
                   semanticButton: true,
@@ -200,7 +193,7 @@ extension _AgentChatCardViews on AgentChatCardState {
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
 
           // 右侧：回溯 + 新建会话毛玻璃胶囊 (L1 Pill, 36px)
           AppFloatingDock(
@@ -342,7 +335,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.lg, 2),
+      padding: const EdgeInsets.fromLTRB(10, 8, 16, 2),
       child: Row(
         children: [
           AppIconButton(
@@ -366,7 +359,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             variant: AppIconButtonVariant.ghost,
             onPressed: openRewindView,
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           AppIconButton(
             key: const ValueKey('chat_new_session_button'),
             icon: Icons.maps_ugc_rounded,
@@ -645,7 +638,7 @@ extension _AgentChatCardViews on AgentChatCardState {
     final list = ListView.builder(
       key: ValueKey(widget.viewModel.chat.currentSessionId),
       controller: _scrollController,
-      padding: padding ?? const EdgeInsets.all(AppSpacing.md),
+      padding: padding ?? const EdgeInsets.all(12),
       // 提高预渲染视口，配合 Widget 缓存让快速滚动不逐帧解析 Markdown
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       addAutomaticKeepAlives: true,

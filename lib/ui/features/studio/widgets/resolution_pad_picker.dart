@@ -210,7 +210,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               ),
           ],
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 8),
 
         // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮 (仅在预览尺寸变化时局部刷新)
         ValueListenableBuilder<({int width, int height, bool isDragging})>(
@@ -267,7 +267,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     _applyDimensions(w, h);
                   },
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: 4),
                 _buildOrientationButton(
                   icon: Icons.crop_portrait_rounded,
                   tooltip: l10n.resolutionOrientationPortrait,
@@ -283,7 +283,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     _applyDimensions(w, h);
                   },
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: 4),
                 _buildOrientationButton(
                   icon: Icons.crop_square_rounded,
                   tooltip: ResolutionPresetHelper.supportsSquare(category)
@@ -303,7 +303,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         }
                       : null,
                 ),
-                const SizedBox(width: AppSpacing.xs),
+                const SizedBox(width: 4),
 
                 // 宽高快速交换按钮
                 AppIconButton(
@@ -317,7 +317,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             );
           },
         ),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 8),
 
         // 控制块 2：与控制块 1 紧邻放置的直接数值输入行 (高度 36，填满整行)
         Row(
@@ -335,7 +335,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 '×',
                 style: TextStyle(
@@ -367,7 +367,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               ),
               curve: AppMotionCurves.smoothOut,
               height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
@@ -624,7 +624,7 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           Expanded(
             child: Focus(
               onFocusChange: (hasFocus) {

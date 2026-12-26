@@ -120,10 +120,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       borderRadius: AppRadius.md,
       inlineChevron: true,
       rotateChevronRightToDown: true,
-      headerPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
-        vertical: AppSpacing.xs,
-      ),
+      headerPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
       bodyPadding: const EdgeInsets.only(top: 10, bottom: 2),
       isExpanded: effectiveExpanded,
       animate: _animateNext,
@@ -150,7 +147,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
             ],
             Flexible(
               child: shimmerHeader
@@ -201,7 +198,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
               ),
             if (toolSteps.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
+                padding: const EdgeInsets.only(top: 12),
                 child: _TimelineFooterNode(
                   isRunning: widget.isActiveTurn && hasPendingTool,
                   errorCount: errorCount,

@@ -114,10 +114,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     final effectiveBorder = widget.borderColor ?? colors.primary;
 
     final card = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: AppSpacing.md,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -127,7 +124,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(widget.icon, size: 22, color: effectiveBorder),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

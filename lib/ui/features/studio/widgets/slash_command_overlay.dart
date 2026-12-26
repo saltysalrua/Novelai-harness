@@ -132,7 +132,7 @@ class SlashSuggestionPanel extends StatelessWidget {
       items: suggestions,
       selectedIndex: selectedIndex,
       maxHeight: rowHeight * maxVisibleRows,
-      padding: const EdgeInsets.all(AppSpacing.xs),
+      padding: const EdgeInsets.all(4),
       onSelect: (item) => onSelected(suggestions.indexOf(item)),
       onHover: onHovered,
       itemBuilder: (context, suggestion, index, isSelected) {
@@ -160,7 +160,7 @@ class SlashSuggestionPanel extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               Expanded(
                 flex: 4,
                 child: Text(

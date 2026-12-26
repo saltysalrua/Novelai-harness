@@ -264,12 +264,7 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
         ),
         Expanded(
           child: Container(
-            margin: const EdgeInsets.fromLTRB(
-              0,
-              AppSpacing.sm,
-              AppSpacing.sm,
-              AppSpacing.sm,
-            ),
+            margin: const EdgeInsets.fromLTRB(0, 8, 8, 8),
             decoration: BoxDecoration(
               color: colors.cardBackground.withValues(
                 alpha: colors.cardBackground.a * cardOpacity,

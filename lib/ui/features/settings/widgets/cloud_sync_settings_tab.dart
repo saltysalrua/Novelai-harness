@@ -245,12 +245,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
           children: [
             // 顶部原地切页栏（配置 ↔ 同步记录）+ 快捷测试/同步操作
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                hPad,
-                AppSpacing.lg,
-                hPad,
-                AppSpacing.sm,
-              ),
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 8),
               child: Wrap(
                 spacing: 10,
                 runSpacing: 8,
@@ -337,9 +332,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                       builder: (context, _) => Padding(
                         padding: EdgeInsets.fromLTRB(
                           (hPad - 14).clamp(0.0, double.infinity),
-                          AppSpacing.xs,
+                          4,
                           (hPad - 16).clamp(0.0, double.infinity),
-                          AppSpacing.md,
+                          12,
                         ),
                         child: CloudSyncHistoryView(
                           history: widget.viewModel.cloudSync.history,
@@ -350,7 +345,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                   }
                   return SingleChildScrollView(
                     controller: _scrollController,
-                    padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 84),
+                    padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 84),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

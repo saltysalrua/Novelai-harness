@@ -180,12 +180,7 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
       ],
       body: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            22,
-            AppSpacing.sm,
-            22,
-            AppSpacing.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

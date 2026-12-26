@@ -39,6 +39,14 @@ Future<void> main() async {
       debugPrint(message);
     }
   });
+  DiagnosticLogger.setInfoSink((
+    message, {
+    required scope,
+    required operation,
+    required sanitizedMessage,
+  }) {
+    debugPrint(message);
+  });
 
   final isDesktop =
       !kIsWeb &&

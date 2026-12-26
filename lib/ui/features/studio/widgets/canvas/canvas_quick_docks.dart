@@ -258,7 +258,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               expandSidebar: false,
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           Builder(
             builder: (buttonContext) => AppIconButton(
               key: const Key('canvas_collapsed_prompts_button'),
@@ -273,14 +273,14 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               onPressed: () => _openCompactPromptPopover(buttonContext),
             ),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           NotificationBellButton(
             key: const Key('canvas_collapsed_notifications_button'),
             viewModel: viewModel,
             size: 30,
             iconSize: 16,
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           AppIconButton(
             key: const Key('canvas_collapsed_settings_button'),
             icon: Icons.settings_outlined,

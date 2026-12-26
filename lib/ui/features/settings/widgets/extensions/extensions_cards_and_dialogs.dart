@@ -67,7 +67,7 @@ class _McpServerCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
+                        const SizedBox(width: 8),
                         AppBadge(
                           label: server.transport == McpTransportType.http
                               ? 'HTTP'
@@ -98,7 +98,7 @@ class _McpServerCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               AppAsyncIconButton(
                 isLoading: isConnecting,
                 icon: Icons.refresh_rounded,
@@ -135,7 +135,7 @@ class _McpServerCard extends StatelessWidget {
             visible: hasError,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: 8),
               child: SettingsStatusBanner(
                 isSuccess: false,
                 message: state.errorMessage ?? '',
@@ -143,7 +143,7 @@ class _McpServerCard extends StatelessWidget {
             ),
           ),
           if (state.tools.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
@@ -153,7 +153,7 @@ class _McpServerCard extends StatelessWidget {
               child: AppCollapsibleSection(
                 isCard: false,
                 headerPadding: const EdgeInsets.symmetric(vertical: 6),
-                contentPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                contentPadding: const EdgeInsets.only(bottom: 8),
                 title: l10n.mcpToolsCount(state.tools.length),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,7 +176,7 @@ class _McpServerCard extends StatelessWidget {
                               ),
                             ),
                             if (tool.description.isNotEmpty) ...[
-                              const SizedBox(width: AppSpacing.sm),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   tool.description,
@@ -244,12 +244,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
       width: 560,
       height: 480,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          22,
-          AppSpacing.sm,
-          22,
-          AppSpacing.md,
-        ),
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -261,8 +256,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
             Expanded(
               child: ListView.separated(
                 itemCount: widget.packages.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.sm),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final pkg = widget.packages[index];
                   final skill = pkg.skill;
@@ -282,7 +276,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                             }
                           }),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
+                      horizontal: 12,
                       vertical: 10,
                     ),
                     radius: AppRadius.md,

@@ -157,12 +157,7 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
 
         return Padding(
           padding: isBottomSheet
-              ? const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.xs,
-                  AppSpacing.md,
-                  14,
-                )
+              ? const EdgeInsets.fromLTRB(12, 4, 12, 14)
               : const EdgeInsets.all(6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -170,12 +165,7 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
             children: [
               if (!isBottomSheet)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.sm,
-                    2,
-                    2,
-                    AppSpacing.xs,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(8, 2, 2, 4),
                   child: Row(
                     children: [
                       Expanded(
@@ -316,7 +306,7 @@ class _KeySwitcherOptionRowState extends State<_KeySwitcherOptionRow> {
           ),
           curve: AppMotionCurves.smoothOut,
           padding: EdgeInsets.symmetric(
-            horizontal: widget.isBottomSheet ? AppSpacing.md : AppSpacing.sm,
+            horizontal: widget.isBottomSheet ? 12 : 8,
             vertical: widget.isBottomSheet ? 10 : 7,
           ),
           decoration: BoxDecoration(
@@ -377,7 +367,7 @@ class _KeySwitcherOptionRowState extends State<_KeySwitcherOptionRow> {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               if (widget.isSelected)
                 Icon(Icons.check_rounded, size: 15, color: colors.primary),
             ],
@@ -481,7 +471,7 @@ class _KeySwitcherActionRowState extends State<_KeySwitcherActionRow> {
           ),
           curve: AppMotionCurves.smoothOut,
           padding: EdgeInsets.symmetric(
-            horizontal: widget.isBottomSheet ? AppSpacing.md : AppSpacing.sm,
+            horizontal: widget.isBottomSheet ? 12 : 8,
             vertical: widget.isBottomSheet ? 10 : 7,
           ),
           decoration: BoxDecoration(

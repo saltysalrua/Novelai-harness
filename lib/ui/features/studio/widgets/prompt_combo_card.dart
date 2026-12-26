@@ -246,7 +246,7 @@ class PromptComboCard extends StatelessWidget {
             ),
           ),
           if (onSendToAgent != null) ...[
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 4),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
               tooltip: l10n.libraryCardSendToAgentTooltip,
@@ -281,7 +281,7 @@ class PromptComboCard extends StatelessWidget {
             ),
           ),
           if (onSendToAgent != null) ...[
-            const SizedBox(width: AppSpacing.xs),
+            const SizedBox(width: 4),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
               tooltip: l10n.libraryCardSendToAgentTooltip,
@@ -314,7 +314,7 @@ class PromptComboCard extends StatelessWidget {
           ),
         ),
         if (isChar) ...[
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           Flexible(
             flex: 2,
             child: PromptSoftActionPill(
@@ -335,7 +335,7 @@ class PromptComboCard extends StatelessWidget {
           ),
         ],
         if (onSendToAgent != null) ...[
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           PromptSoftActionPill(
             icon: Icons.chat_bubble_outline_rounded,
             tooltip: l10n.libraryCardSendToAgentTooltip,
@@ -456,7 +456,7 @@ class PromptComboCard extends StatelessWidget {
         variant: AppIconButtonVariant.ghost,
         onPressed: onEdit,
       ),
-      const SizedBox(width: AppSpacing.xs),
+      const SizedBox(width: 4),
       AppIconButton(
         icon: Icons.delete_outline,
         tooltip: l10n.delete,
@@ -506,8 +506,8 @@ class PromptComboCard extends StatelessWidget {
 
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
-                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
+                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
+                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -518,7 +518,7 @@ class PromptComboCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _buildTitle(context)),
-                      const SizedBox(width: AppSpacing.sm),
+                      const SizedBox(width: 8),
                       categoryLabel,
                     ],
                   ),
@@ -530,10 +530,10 @@ class PromptComboCard extends StatelessWidget {
                     combo.hasReferenceGuides ||
                     combo.hasCharacterPrompts ||
                     linkedEntries.isNotEmpty) ...[
-                  SizedBox(height: compact ? AppSpacing.xs : 6),
+                  SizedBox(height: compact ? 4 : 6),
                   _buildReferenceBadges(context),
                 ],
-                SizedBox(height: compact ? 6 : AppSpacing.sm),
+                SizedBox(height: compact ? 6 : 8),
 
                 // 底部无边框操作区：紧凑或列宽不足以容纳角色多按钮时自动拆为两行，避免挤压截断
                 LayoutBuilder(
@@ -570,7 +570,7 @@ class PromptComboCard extends StatelessWidget {
                         Expanded(
                           child: _buildApplyPills(context, isChar: isChar),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
+                        const SizedBox(width: 4),
                         ..._buildUtilityActions(context),
                       ],
                     );
@@ -611,7 +611,7 @@ class _QuietCategoryLabel extends StatelessWidget {
             height: compact ? 4.5 : 5,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: AppSpacing.xs),
+          const SizedBox(width: 4),
           Flexible(
             child: Text(
               label,

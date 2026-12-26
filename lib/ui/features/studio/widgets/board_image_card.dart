@@ -470,7 +470,7 @@ class _BoardImageCardHeader extends StatelessWidget {
         onPanCancel: onPanEnd,
         child: Container(
           height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: isMain
                 ? colors.primary

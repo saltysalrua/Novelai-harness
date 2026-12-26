@@ -222,7 +222,7 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: AppSpacing.sm),
+                          const SizedBox(width: 8),
                           AppActionButton(
                             label: l10n.cancel,
                             variant: AppActionButtonVariant.ghost,

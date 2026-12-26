@@ -297,7 +297,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
       barrierDismissible: !_saving,
       onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 10),
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -353,12 +353,10 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: AppCollapsibleSection(
                   isCard: false,
-                  headerPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.sm,
-                  ),
+                  headerPadding: const EdgeInsets.symmetric(vertical: 8),
                   contentPadding: const EdgeInsets.only(bottom: 10),
                   title: l10n.skillPackageFiles(
                     widget.skill!.resourcePaths.length,
@@ -433,7 +431,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                         ),
                       ),
                       if (_selectedResourcePath != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
+                        const SizedBox(height: 8),
                         Container(
                           constraints: const BoxConstraints(maxHeight: 140),
                           padding: const EdgeInsets.all(10),
@@ -493,7 +491,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
             ],
 
             // 正文区 (AppPageStack 只渲染当前页并做轻量单向入场，避免双页交叉淡入淡出导致文字叠影残留)
@@ -572,7 +570,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             descriptionHint: l10n.skillFieldDescriptionHint,
             readOnlyId: isBuiltin,
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
             child: Wrap(
@@ -595,7 +593,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
                       setState(() => _disableInvocation = !_disableInvocation),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
+                    horizontal: 4,
                     vertical: 2,
                   ),
                   semanticLabel: l10n.skillFieldDisableInvocation,
@@ -640,7 +638,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
             decoration: settingsSoftInputDecoration(
               context,
               hintText: l10n.skillFieldPromptHint,
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
+              contentPadding: const EdgeInsets.all(12),
             ),
           ),
         ],
@@ -664,7 +662,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog> {
         context,
         hintText:
             '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
-        contentPadding: const EdgeInsets.all(AppSpacing.md),
+        contentPadding: const EdgeInsets.all(12),
       ),
     );
   }

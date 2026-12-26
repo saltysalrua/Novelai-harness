@@ -614,7 +614,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     BuildContext context, {
     required String hintText,
     EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
+      horizontal: 12,
       vertical: 10,
     ),
   }) {
@@ -656,23 +656,13 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              10,
-              0,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 10, 0),
             child: _buildDialogTopRow(context),
           ),
           Expanded(
             child: SingleChildScrollView(
               controller: _formScrollController,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -685,7 +675,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
                     ),
                     child: _buildPreviewStage(context),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 8),
                   _buildPreviewActions(context),
                   const SizedBox(height: 14),
                   ..._buildFormFields(context),
@@ -694,12 +684,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              6,
-              AppSpacing.lg,
-              14,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
             child: _buildFooterButtons(context),
           ),
         ],
@@ -716,12 +701,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         ),
       ),
       detailPane: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          14,
-          AppSpacing.lg,
-          AppSpacing.xl,
-          18,
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -729,10 +709,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
             Expanded(
               child: SingleChildScrollView(
                 controller: _formScrollController,
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.xs,
-                  bottom: AppSpacing.md,
-                ),
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: _buildFormFields(context),

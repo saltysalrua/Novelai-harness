@@ -507,12 +507,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           final singleBottom = widget.compact ? compactBottomReserve : 24.0;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.xl,
-              singleTop,
-              AppSpacing.xl,
-              singleBottom,
-            ),
+            padding: EdgeInsets.fromLTRB(20, singleTop, 20, singleBottom),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minHeight: (constraints.maxHeight - singleTop - singleBottom)
@@ -554,8 +549,8 @@ class _ImageStreamViewState extends State<ImageStreamView> {
             ),
             addAutomaticKeepAlives: false,
             padding: EdgeInsets.only(
-              left: AppSpacing.xl,
-              right: AppSpacing.xl,
+              left: 20,
+              right: 20,
               top: topPadding,
               bottom: bottomPadding,
             ),
@@ -575,7 +570,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
             itemBuilder: (context, sliverIndex) {
               if (sliverIndex.isOdd) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(vertical: 20),
                   child: Center(
                     child: Container(
                       width: 8,

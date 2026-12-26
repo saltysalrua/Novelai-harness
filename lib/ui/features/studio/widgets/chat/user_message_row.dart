@@ -31,10 +31,7 @@ class SystemInstructionRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -58,7 +55,7 @@ class SystemInstructionRow extends StatelessWidget {
                       color: colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.xs),
+                  const SizedBox(height: 4),
                   Text(
                     message.content,
                     style: TextStyle(
@@ -71,7 +68,7 @@ class SystemInstructionRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,
               child: MessageActionBar(
@@ -179,7 +176,7 @@ class UserMessageRow extends StatelessWidget {
               ),
             ),
             if (message.content.isNotEmpty || onRewind != null) ...[
-              const SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: 4),
               MessageActionBar(
                 hoveredListenable: hoveredListenable,
                 copyText: message.content.isNotEmpty ? message.content : null,

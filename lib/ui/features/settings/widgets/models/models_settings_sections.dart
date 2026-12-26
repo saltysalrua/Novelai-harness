@@ -9,7 +9,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: 20),
         AppSectionHeader(title: l10n.settingsSectionImageEdit),
         AppSettingTile(
           title: l10n.settingsImageEditModelTitle,
@@ -77,7 +77,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
           controller: _scrollController,
           slivers: [
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 0),
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
               sliver: SliverToBoxAdapter(child: _buildHeaderSections(l10n)),
             ),
             SliverPadding(
@@ -185,7 +185,7 @@ class _InlineSwitchItem extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 8),
           ExcludeSemantics(
             child: AppSwitch(
               value: value,
@@ -363,16 +363,16 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.only(bottom: 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth >= 640) {
             return Row(
               children: [
                 buildSearch(fillWidth: false),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 sortDropdown,
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 imageOnlyChip,
                 const Spacer(),
                 countText,
@@ -383,7 +383,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               buildSearch(fillWidth: true),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 8),
               AppControlFlow(
                 children: [sortDropdown, imageOnlyChip, countText],
               ),

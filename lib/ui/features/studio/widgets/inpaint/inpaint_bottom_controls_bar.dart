@@ -77,10 +77,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
         ? AppFloatingDock(
             key: const ValueKey('inpaint-status'),
             radius: dockRadius,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             enableBlur: false,
             child: AppIconLabel(
               leading: SizedBox(
@@ -137,7 +134,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
             const SizedBox(height: 6),
           ] else if (resultReviewPill != null) ...[
             Center(child: resultReviewPill),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: 8),
           ],
           if (isTightBottom) ...[
             Align(
@@ -162,7 +159,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 rightDock,
               ],
             ),
@@ -185,10 +182,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
       children: [
         AppFloatingDock(
           radius: dockRadius,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xs,
-            vertical: 3,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           enableBlur: false,
           child: ValueListenableBuilder<Matrix4>(
             valueListenable: transformListenable,
@@ -225,7 +219,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                       onTap: isDefaultView ? null : onResetViewport,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
+                          horizontal: 4,
                           vertical: 5,
                         ),
                         child: ConstrainedBox(
@@ -279,14 +273,11 @@ class InpaintBottomControlsBar extends StatelessWidget {
           ),
         ),
         if (!isAiEdit) ...[
-          SizedBox(width: compact ? 6 : AppSpacing.sm),
+          SizedBox(width: compact ? 6 : 8),
           AppFloatingDock(
             key: const ValueKey('inpaint-history-dock'),
             radius: dockRadius,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: 3,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             enableBlur: false,
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -370,10 +361,7 @@ class InpaintBottomActionCard extends StatelessWidget {
 
     return AppFloatingDock(
       radius: dockRadius,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 3,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       enableBlur: false,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -392,7 +380,7 @@ class InpaintBottomActionCard extends StatelessWidget {
               onPressed: isExecuting ? null : onExit,
             ),
             if (showStartAction) ...[
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 4),
               AppActionButton(
                 key: const Key('inpaint_canvas_start_button'),
                 icon: isAiEdit
@@ -412,7 +400,7 @@ class InpaintBottomActionCard extends StatelessWidget {
                 iconSize: 14,
                 height: btnSize,
                 radius: btnRadius,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 onPressed: (isExecuting || isGenerating) ? null : onExecute,
               ),
             ],

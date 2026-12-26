@@ -436,8 +436,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                     child: IgnorePointer(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xs,
+                          horizontal: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: AppChromeColors.overlayHudBackground,

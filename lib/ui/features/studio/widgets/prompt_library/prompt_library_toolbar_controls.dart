@@ -15,13 +15,8 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
             final isNarrow = constraints.maxWidth < 600;
             return Padding(
               padding: isNarrow
-                  ? const EdgeInsets.fromLTRB(10, 0, 10, AppSpacing.sm)
-                  : const EdgeInsets.fromLTRB(
-                      AppSpacing.xl,
-                      0,
-                      AppSpacing.xl,
-                      10,
-                    ),
+                  ? const EdgeInsets.fromLTRB(10, 0, 10, 8)
+                  : const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -35,7 +30,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       label: l10n.libraryInboxStopOrganizing,
                       variant: AppActionButtonVariant.danger,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                        horizontal: 12,
                         vertical: 6,
                       ),
                       onPressed: vm.inboxOrganizer.abort,
@@ -48,7 +43,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       label: l10n.libraryInboxAskAgentAll,
                       variant: AppActionButtonVariant.primary,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
+                        horizontal: 12,
                         vertical: 6,
                       ),
                       onPressed: inboxCount > 0
@@ -151,7 +146,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         }
 
         return Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          padding: const EdgeInsets.only(right: 8),
           child: SizedBox(
             height: 34,
             child: AppActionButton(
@@ -358,10 +353,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         iconSize: 15,
         label: l10n.libraryReturn,
         variant: AppActionButtonVariant.ghost,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: 6,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         onPressed: widget.onClose,
       ),
     );

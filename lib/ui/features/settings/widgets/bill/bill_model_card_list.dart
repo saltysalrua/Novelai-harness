@@ -53,7 +53,7 @@ class _BillModelMobileCard extends StatelessWidget {
                 ),
               ),
               if (row.provider.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: 4),
                 AppBadge(
                   label: row.provider,
                   variant: AppBadgeVariant.neutral,
@@ -81,10 +81,7 @@ class _BillModelMobileCard extends StatelessWidget {
 
   Widget _buildMetricsGrid(AppColorsExtension colors, AppLocalizations l10n) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -116,7 +113,7 @@ class _BillModelMobileCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
@@ -151,7 +148,7 @@ class _BillModelMobileCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),

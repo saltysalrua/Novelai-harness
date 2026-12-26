@@ -94,7 +94,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
           constraints: BoxConstraints(maxHeight: widget.maxHeight),
           child: ListView.separated(
             controller: _scrollController,
-            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            padding: const EdgeInsets.symmetric(vertical: 4),
             shrinkWrap: true,
             itemCount: widget.suggestions.length,
             separatorBuilder: (context, index) =>
@@ -126,7 +126,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                       category: item.category,
                       customLabel: item.customCategoryLabel,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: 8),
 
                     // 英文 Tag + 匹配高亮
                     Expanded(
@@ -347,12 +347,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
       children: [
         if (expanded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.sm,
-              0,
-              AppSpacing.sm,
-              6,
-            ),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
             child: TagAutocompleteCard(
               suggestions: suggestions,
               selectedIndex: 0,
@@ -478,10 +473,7 @@ class _MobileTagChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.xs,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       backgroundColor: colors.elevatedBackground,
       hoverColor: colors.mutedBackground.withValues(alpha: 0.8),
       borderColor: colors.borderSubtle,

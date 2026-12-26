@@ -84,9 +84,7 @@ class CanvasBottomOverlays extends StatelessWidget {
                     slideOffset: AppMotionDistances.base,
                     child: Padding(
                       padding: EdgeInsets.only(
-                        right: viewModel.layout.isLeftSidebarCollapsed
-                            ? AppSpacing.sm
-                            : 0,
+                        right: viewModel.layout.isLeftSidebarCollapsed ? 8 : 0,
                       ),
                       child: CanvasSaveButton(viewModel: viewModel),
                     ),

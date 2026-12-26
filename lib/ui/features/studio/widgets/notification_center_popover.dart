@@ -180,7 +180,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
 
           const double topHeaderReserve = 46.0;
           final header = Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, AppSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
             child: Row(
               children: [
                 Icon(
@@ -245,12 +245,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
               children: [
                 header,
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    18,
-                    AppSpacing.lg,
-                    28,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
                   child: AppEmptyState(
                     icon: Icons.notifications_none_rounded,
                     title: l10n.notificationCenterEmpty,
@@ -270,7 +265,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                   10,
                   topHeaderReserve + 6,
                   10,
-                  AppSpacing.md,
+                  12,
                 ),
                 itemCount: records.length,
                 itemBuilder: (context, index) {
@@ -285,7 +280,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                   );
                   if (index < records.length - 1) {
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: card,
                     );
                   }
@@ -340,7 +335,7 @@ class _NotificationRecordCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.borderSubtle),
       ),
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.sm, 9),
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -382,7 +377,7 @@ class _NotificationRecordCard extends StatelessWidget {
                 tooltip: l10n.copy,
                 onPressed: onCopy,
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 4),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 26,

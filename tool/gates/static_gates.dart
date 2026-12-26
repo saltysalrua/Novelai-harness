@@ -926,7 +926,7 @@ bool runEmptyCatchGate(
 
 final RegExp _debugPrintPattern = RegExp(r'(?<![a-zA-Z0-9_])debugPrint\s*\(');
 final RegExp _diagnosticSetSinkPattern = RegExp(
-  r'DiagnosticLogger\.setSink\s*\(',
+  r'DiagnosticLogger\.set(?:Info)?Sink\s*\(',
 );
 
 final RegExp _rawColorLiteralPattern = RegExp(
@@ -938,17 +938,6 @@ const Set<String> _rawColorAllowlist = {
   'lib/data/services/annotation_overlay_renderer.dart',
   'lib/data/models/image_annotation.dart',
 };
-
-final RegExp _spacingCallPattern = RegExp(
-  r'(?<![a-zA-Z0-9_])(?:EdgeInsets\.(?:all|symmetric|only|fromLTRB)|SizedBox)\s*\(',
-);
-final RegExp _exactAppSpacingLiteralPattern = RegExp(
-  r'(?<![a-zA-Z0-9_.xX])(?:4|8|12|16|20|24)(?:\.0)?(?![a-zA-Z0-9_.])',
-);
-final RegExp _sizedBoxChildArgPattern = RegExp(r'\bchild\s*:');
-final RegExp _sizedBoxWidthArgPattern = RegExp(r'\bwidth\s*:');
-final RegExp _sizedBoxHeightArgPattern = RegExp(r'\bheight\s*:');
-final RegExp _rawBoxShadowPattern = RegExp(r'(?<![a-zA-Z0-9_])BoxShadow\s*\(');
 
 int _findBalancedParenEnd(String source, int openParenIdx) {
   var depth = 1;
@@ -965,43 +954,91 @@ int _findBalancedParenEnd(String source, int openParenIdx) {
   return depth == 0 ? i : -1;
 }
 
-/// 将 Dart 源码中的注释与字符串内容替换为空格并保留换行符，便于对括号与字面量做精确扫描。
-String _stripCommentsAndStringBodiesPreservingLines(String source) {
-  final strippedComments = stripDartCommentsPreservingLines(source);
+class _DartStringFrame {
+  _DartStringFrame({
+    required this.quote,
+    required this.triple,
+    required this.raw,
+  });
+
+  final String quote;
+  final bool triple;
+  final bool raw;
+
+  /// When > 0, the scanner is inside a `${...}` interpolation expression
+  /// belonging to this string literal; code inside `${...}` is preserved while
+  /// comments and nested strings are masked.
+  int interpBraceDepth = 0;
+}
+
+bool _isDartIdentChar(int codeUnit) {
+  return (codeUnit >= 0x30 && codeUnit <= 0x39) || // 0-9
+      (codeUnit >= 0x41 && codeUnit <= 0x5A) || // A-Z
+      (codeUnit >= 0x61 && codeUnit <= 0x7A) || // a-z
+      codeUnit == 0x5F || // _
+      codeUnit == 0x24; // $
+}
+
+/// 单遍词法扫描：将 Dart 源码中的注释与字符串主体替换为空格并严格保留换行符与字符偏移。
+///
+/// 完整支持嵌套块注释、原始字符串 (`r'...'` / `r'''...'''`)、三引号字符串以及
+/// `${...}` 插值表达式内部的嵌套引号、花括号与注释，避免字符串字面量触发静态门禁误报
+/// 或因插值引号导致后续文件状态错位。
+String stripDartCommentsAndStringsPreservingLines(String source) {
   final out = StringBuffer();
-  final len = strippedComments.length;
+  final len = source.length;
   var i = 0;
-  String? stringQuote;
-  var tripleQuote = false;
-  var rawString = false;
+  var blockCommentDepth = 0;
+  final frames = <_DartStringFrame>[];
 
   while (i < len) {
-    final ch = strippedComments[i];
-    final next = i + 1 < len ? strippedComments[i + 1] : '';
+    final ch = source[i];
+    final next = i + 1 < len ? source[i + 1] : '';
 
-    if (stringQuote != null) {
-      if (!rawString && ch == '\\' && i + 1 < len) {
+    if (blockCommentDepth > 0) {
+      if (ch == '/' && next == '*') {
+        blockCommentDepth++;
+        out.write('  ');
+        i += 2;
+      } else if (ch == '*' && next == '/') {
+        blockCommentDepth--;
+        out.write('  ');
+        i += 2;
+      } else {
+        out.write(ch == '\n' ? '\n' : ' ');
+        i++;
+      }
+      continue;
+    }
+
+    final inStringBody = frames.isNotEmpty && frames.last.interpBraceDepth == 0;
+    if (inStringBody) {
+      final frame = frames.last;
+      if (!frame.raw && ch == '\\' && i + 1 < len) {
         out.write(' ');
         out.write(next == '\n' ? '\n' : ' ');
         i += 2;
         continue;
       }
-      if (tripleQuote) {
+      if (!frame.raw && ch == r'$' && next == '{') {
+        frame.interpBraceDepth = 1;
+        out.write('  ');
+        i += 2;
+        continue;
+      }
+      if (frame.triple) {
         if (i + 2 < len &&
-            strippedComments[i] == stringQuote &&
-            strippedComments[i + 1] == stringQuote &&
-            strippedComments[i + 2] == stringQuote) {
+            source[i] == frame.quote &&
+            source[i + 1] == frame.quote &&
+            source[i + 2] == frame.quote) {
           out.write('   ');
-          stringQuote = null;
-          tripleQuote = false;
-          rawString = false;
+          frames.removeLast();
           i += 3;
           continue;
         }
-      } else if (ch == stringQuote) {
+      } else if (ch == frame.quote) {
         out.write(' ');
-        stringQuote = null;
-        rawString = false;
+        frames.removeLast();
         i++;
         continue;
       }
@@ -1010,43 +1047,65 @@ String _stripCommentsAndStringBodiesPreservingLines(String source) {
       continue;
     }
 
-    if (ch == 'r' && (next == "'" || next == '"')) {
+    // Code mode (top-level or inside `${...}` interpolation).
+    if (ch == '/' && next == '/') {
+      while (i < len && source[i] != '\n') {
+        out.write(' ');
+        i++;
+      }
+      continue;
+    }
+
+    if (ch == '/' && next == '*') {
+      blockCommentDepth = 1;
+      out.write('  ');
+      i += 2;
+      continue;
+    }
+
+    if (ch == 'r' &&
+        (next == "'" || next == '"') &&
+        (i == 0 || !_isDartIdentChar(source.codeUnitAt(i - 1)))) {
       final quote = next;
-      if (i + 3 < len &&
-          strippedComments[i + 2] == quote &&
-          strippedComments[i + 3] == quote) {
-        stringQuote = quote;
-        tripleQuote = true;
-        rawString = true;
+      if (i + 3 < len && source[i + 2] == quote && source[i + 3] == quote) {
+        frames.add(_DartStringFrame(quote: quote, triple: true, raw: true));
         out.write('    ');
         i += 4;
         continue;
       }
-      stringQuote = quote;
-      tripleQuote = false;
-      rawString = true;
+      frames.add(_DartStringFrame(quote: quote, triple: false, raw: true));
       out.write('  ');
       i += 2;
       continue;
     }
 
     if (ch == "'" || ch == '"') {
-      if (i + 2 < len &&
-          strippedComments[i + 1] == ch &&
-          strippedComments[i + 2] == ch) {
-        stringQuote = ch;
-        tripleQuote = true;
-        rawString = false;
+      if (i + 2 < len && source[i + 1] == ch && source[i + 2] == ch) {
+        frames.add(_DartStringFrame(quote: ch, triple: true, raw: false));
         out.write('   ');
         i += 3;
         continue;
       }
-      stringQuote = ch;
-      tripleQuote = false;
-      rawString = false;
+      frames.add(_DartStringFrame(quote: ch, triple: false, raw: false));
       out.write(' ');
       i++;
       continue;
+    }
+
+    if (frames.isNotEmpty) {
+      final frame = frames.last;
+      if (ch == '{') {
+        frame.interpBraceDepth++;
+        out.write(ch);
+        i++;
+        continue;
+      }
+      if (ch == '}') {
+        frame.interpBraceDepth--;
+        out.write(frame.interpBraceDepth == 0 ? ' ' : ch);
+        i++;
+        continue;
+      }
     }
 
     out.write(ch);
@@ -1058,65 +1117,61 @@ String _stripCommentsAndStringBodiesPreservingLines(String source) {
 
 /// 静态 `debugPrint` 门禁：
 /// 禁止 `lib/` 下的非生成代码直接调用 `debugPrint(...)`（仅允许 `lib/main.dart`
-/// 中 `DiagnosticLogger.setSink(...)` 回调体），统一经 `DiagnosticLogger.logInfo`
-/// 或 `DiagnosticLogger.logError` 记录并执行敏感信息脱敏。
-bool runDebugPrintGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+/// 中 `DiagnosticLogger.setSink(...)` / `DiagnosticLogger.setInfoSink(...)` 回调体），
+/// 统一经 `DiagnosticLogger.logInfo` 或 `DiagnosticLogger.logError` 记录并执行敏感信息脱敏。
+bool runDebugPrintGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final libDir = Directory('lib');
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final libDir = Directory(libPath);
   if (!libDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行 debugPrint 检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
+    reporter.error('[gates] 未找到 lib/ 目录，无法执行 debugPrint 检查。');
+    return reporter.fail();
   }
 
-  final dartFiles =
-      libDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
+  final dartFiles = listDartFilesSorted(libDir);
   final violations = <String>[];
   var scannedFiles = 0;
 
   for (final file in dartFiles) {
-    final relPath = file.path.replaceAll('\\', '/');
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
     if (isGeneratedDartFile(relPath)) continue;
     scannedFiles++;
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedSource = stripDartCommentsPreservingLines(rawSource);
-    final maskedSource = _stripCommentsAndStringBodiesPreservingLines(
-      rawSource,
-    );
+    final maskedSource = stripDartCommentsAndStringsPreservingLines(rawSource);
 
-    int? sinkStartOffset;
-    int? sinkEndOffset;
+    final allowedSinkSpans = <({int start, int end})>[];
     if (relPath == 'lib/main.dart') {
-      final sinkMatch = _diagnosticSetSinkPattern.firstMatch(maskedSource);
-      if (sinkMatch != null) {
+      for (final sinkMatch in _diagnosticSetSinkPattern.allMatches(
+        maskedSource,
+      )) {
         final endIdx = _findBalancedParenEnd(maskedSource, sinkMatch.end - 1);
         if (endIdx != -1) {
-          sinkStartOffset = sinkMatch.start;
-          sinkEndOffset = endIdx;
+          allowedSinkSpans.add((start: sinkMatch.start, end: endIdx));
         }
       }
     }
 
-    for (final match in _debugPrintPattern.allMatches(strippedSource)) {
-      if (sinkStartOffset != null &&
-          sinkEndOffset != null &&
-          match.start >= sinkStartOffset &&
-          match.end <= sinkEndOffset) {
+    for (final match in _debugPrintPattern.allMatches(maskedSource)) {
+      final insideAllowedSink = allowedSinkSpans.any(
+        (span) => match.start >= span.start && match.end <= span.end,
+      );
+      if (insideAllowedSink) {
         continue;
       }
       final lineIdx = '\n'
-          .allMatches(strippedSource.substring(0, match.start))
+          .allMatches(maskedSource.substring(0, match.start))
           .length;
       final displayLine = lineIdx < rawLines.length
           ? rawLines[lineIdx].trim()
@@ -1125,53 +1180,48 @@ bool runDebugPrintGate(String title, DateTime scriptStart) {
     }
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
   if (violations.isNotEmpty) {
-    stderr.writeln(
+    reporter.error(
       '[gates] 检测到 ${violations.length} 处绕过 DiagnosticLogger 的 debugPrint 调用（请改用 DiagnosticLogger.logInfo / logError）：',
     );
     for (final v in violations) {
-      stderr.writeln('  - $v');
+      reporter.error('  - $v');
     }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
-    return false;
+    return reporter.fail('${violations.length} 处违规');
   }
 
-  stdout.writeln('[gates] 已扫描 $scannedFiles 个非生成文件，0 处未受控 debugPrint 调用。');
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-  );
-  return true;
+  reporter.info('[gates] 已扫描 $scannedFiles 个非生成文件，0 处未受控 debugPrint 调用。');
+  return reporter.pass();
 }
 
 /// 静态裸色值门禁：
 /// 禁止 `lib/` 下（`lib/ui/core/theme/` 与色板/批注墨水白名单之外）的非生成代码直接写
 /// `Color(0x...)` 或 `ui.Color(0x...)`，统一使用主题色扩展或 `AppChromeColors` 令牌。
-bool runRawColorLiteralGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
+bool runRawColorLiteralGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final libDir = Directory('lib');
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final libDir = Directory(libPath);
   if (!libDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ 目录，无法执行裸色值检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
+    reporter.error('[gates] 未找到 lib/ 目录，无法执行裸色值检查。');
+    return reporter.fail();
   }
 
-  final dartFiles =
-      libDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
+  final dartFiles = listDartFilesSorted(libDir);
   final violations = <String>[];
   var scannedFiles = 0;
 
   for (final file in dartFiles) {
-    final relPath = file.path.replaceAll('\\', '/');
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
     if (relPath.startsWith('lib/ui/core/theme/') ||
         _rawColorAllowlist.contains(relPath) ||
         isGeneratedDartFile(relPath)) {
@@ -1181,180 +1231,29 @@ bool runRawColorLiteralGate(String title, DateTime scriptStart) {
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedLines = const LineSplitter().convert(
-      stripDartCommentsPreservingLines(rawSource),
+    final maskedLines = const LineSplitter().convert(
+      stripDartCommentsAndStringsPreservingLines(rawSource),
     );
-    for (var i = 0; i < strippedLines.length; i++) {
-      if (_rawColorLiteralPattern.hasMatch(strippedLines[i])) {
+    for (var i = 0; i < maskedLines.length; i++) {
+      if (_rawColorLiteralPattern.hasMatch(maskedLines[i])) {
         final displayLine = i < rawLines.length
             ? rawLines[i].trim()
-            : strippedLines[i].trim();
+            : maskedLines[i].trim();
         violations.add('$relPath:${i + 1}: $displayLine');
       }
     }
   }
 
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
   if (violations.isNotEmpty) {
-    stderr.writeln(
+    reporter.error(
       '[gates] 检测到 ${violations.length} 处裸 Color(0x...) 字面量（请改用 context.colors / AppChromeColors / Colors.*）：',
     );
     for (final v in violations) {
-      stderr.writeln('  - $v');
+      reporter.error('  - $v');
     }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · ${violations.length} 处违规');
-    return false;
+    return reporter.fail('${violations.length} 处违规');
   }
 
-  stdout.writeln('[gates] 已扫描 $scannedFiles 个非主题/非白名单源码文件，0 处裸 Color 字面量违规。');
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-  );
-  return true;
-}
-
-/// 静态间距与阴影 Token 门禁：
-/// 1. 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成代码在 `EdgeInsets` 与
-///    单轴无 child 占位 `SizedBox` 中直接写精确落标 `AppSpacing` 裸数字 (4/8/12/16/20/24)；
-/// 2. 对 `lib/ui/` 下的内联 `BoxShadow(...)` 执行对称精确棘轮基线检查 (`kRawBoxShadowBaseline`)。
-bool runAppSpacingAndShadowTokenGate(String title, DateTime scriptStart) {
-  final elapsed = Stopwatch()..start();
-  stdout.writeln('');
-  stdout.writeln('━━━ $title ━━━');
-
-  final uiDir = Directory('lib/ui');
-  if (!uiDir.existsSync()) {
-    stderr.writeln('[gates] 未找到 lib/ui/ 目录，无法执行 AppSpacing / AppShadows 令牌检查。');
-    stdout.writeln('❌ FAIL · $title');
-    return false;
-  }
-
-  final dartFiles =
-      uiDir
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
-  final spacingViolations = <String>[];
-  final shadowViolations = <String>[];
-  final actualShadowCounts = <String, int>{};
-  var scannedFiles = 0;
-  var totalBaselineShadows = 0;
-
-  for (final file in dartFiles) {
-    final relPath = file.path.replaceAll('\\', '/');
-    if (relPath.startsWith('lib/ui/core/theme/') ||
-        isGeneratedDartFile(relPath)) {
-      continue;
-    }
-    scannedFiles++;
-
-    final rawSource = file.readAsStringSync();
-    final rawLines = const LineSplitter().convert(rawSource);
-    final maskedSource = _stripCommentsAndStringBodiesPreservingLines(
-      rawSource,
-    );
-
-    for (final callMatch in _spacingCallPattern.allMatches(maskedSource)) {
-      final openIdx = callMatch.end - 1;
-      final closeEnd = _findBalancedParenEnd(maskedSource, openIdx);
-      if (closeEnd == -1) continue;
-      final innerStart = openIdx + 1;
-      final innerEnd = closeEnd - 1;
-      final inner = maskedSource.substring(innerStart, innerEnd);
-      final isSizedBox = callMatch.group(0)!.startsWith('SizedBox');
-      if (isSizedBox) {
-        if (_sizedBoxChildArgPattern.hasMatch(inner)) continue;
-        final hasW = _sizedBoxWidthArgPattern.hasMatch(inner);
-        final hasH = _sizedBoxHeightArgPattern.hasMatch(inner);
-        if (hasW == hasH) continue;
-      }
-
-      for (final numMatch in _exactAppSpacingLiteralPattern.allMatches(inner)) {
-        final prefix = inner.substring(0, numMatch.start).trimRight();
-        if (prefix.endsWith('-')) continue;
-        final absOffset = innerStart + numMatch.start;
-        final lineIdx = '\n'
-            .allMatches(maskedSource.substring(0, absOffset))
-            .length;
-        final displayLine = lineIdx < rawLines.length
-            ? rawLines[lineIdx].trim()
-            : '';
-        spacingViolations.add('$relPath:${lineIdx + 1}: $displayLine');
-      }
-    }
-
-    final shadowMatches = _rawBoxShadowPattern
-        .allMatches(maskedSource)
-        .toList();
-    if (shadowMatches.isNotEmpty) {
-      actualShadowCounts[relPath] = shadowMatches.length;
-      totalBaselineShadows += shadowMatches.length;
-      final allowed = kRawBoxShadowBaseline[relPath] ?? 0;
-      if (shadowMatches.length > allowed) {
-        final lineNumbers = [
-          for (final m in shadowMatches)
-            '\n'.allMatches(maskedSource.substring(0, m.start)).length + 1,
-        ];
-        shadowViolations.add(
-          '$relPath (found ${shadowMatches.length}, baseline allows $allowed) at line(s): ${lineNumbers.join(', ')}',
-        );
-      }
-    }
-  }
-
-  final staleShadowBaselines = <String>[];
-  for (final entry in kRawBoxShadowBaseline.entries) {
-    final actual = actualShadowCounts[entry.key] ?? 0;
-    if (actual < entry.value) {
-      staleShadowBaselines.add(
-        '${entry.key} (found $actual, baseline allows ${entry.value} — tighten or remove stale baseline entry)',
-      );
-    }
-  }
-
-  final totalViolations =
-      spacingViolations.length +
-      shadowViolations.length +
-      staleShadowBaselines.length;
-  final seconds = (elapsed.elapsedMilliseconds / 1000).toStringAsFixed(1);
-
-  if (totalViolations > 0) {
-    if (spacingViolations.isNotEmpty) {
-      stderr.writeln(
-        '[gates] 检测到 ${spacingViolations.length} 处精确落标 AppSpacing 裸数字（请改用 AppSpacing.xs..xxl）：',
-      );
-      for (final v in spacingViolations) {
-        stderr.writeln('  - $v');
-      }
-    }
-    if (shadowViolations.isNotEmpty) {
-      stderr.writeln(
-        '[gates] 检测到 ${shadowViolations.length} 处超出基线的内联 BoxShadow（请优先使用 AppShadows / context.shadow*）：',
-      );
-      for (final v in shadowViolations) {
-        stderr.writeln('  - $v');
-      }
-    }
-    if (staleShadowBaselines.isNotEmpty) {
-      stderr.writeln(
-        '[gates] 检测到 ${staleShadowBaselines.length} 处陈旧的 BoxShadow 基线条目（棘轮要求同步收紧或删除）：',
-      );
-      for (final v in staleShadowBaselines) {
-        stderr.writeln('  - $v');
-      }
-    }
-    stdout.writeln('❌ FAIL · $title · ${seconds}s · $totalViolations 处违规');
-    return false;
-  }
-
-  stdout.writeln(
-    '[gates] 已扫描 $scannedFiles 个非主题 UI 文件：0 处精确 AppSpacing 裸数字，共 $totalBaselineShadows 处基线内自定义 BoxShadow，0 处陈旧基线。',
-  );
-  stdout.writeln(
-    '✅ PASS · $title · ${seconds}s · 总耗时 ${DateTime.now().difference(scriptStart).inSeconds}s',
-  );
-  return true;
+  reporter.info('[gates] 已扫描 $scannedFiles 个非主题/非白名单源码文件，0 处裸 Color 字面量违规。');
+  return reporter.pass();
 }

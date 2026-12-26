@@ -143,10 +143,7 @@ class ChatContextStatus extends StatelessWidget {
         onTap: () => _showDetails(context),
         borderRadius: BorderRadius.circular(AppRadius.sm),
         hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 6,
-          vertical: AppSpacing.xs,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         semanticLabel: l10n.chatContextTitle,
         semanticButton: true,
         child: ConstrainedBox(

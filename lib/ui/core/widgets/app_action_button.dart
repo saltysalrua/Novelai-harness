@@ -269,11 +269,8 @@ class _AppActionButtonState extends State<AppActionButton> {
     final effectivePadding =
         widget.padding ??
         (widget.height != null
-            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
-            : const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ));
+            ? const EdgeInsets.symmetric(horizontal: 12)
+            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8));
 
     final innerContent = leading != null
         ? AppIconLabel(

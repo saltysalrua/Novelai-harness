@@ -102,10 +102,10 @@ class _GenerateDockState extends State<GenerateDock> {
 
         return Container(
           padding: EdgeInsets.fromLTRB(
-            compact ? AppSpacing.md : AppSpacing.md,
-            compact ? AppSpacing.sm : (showStatusStrip ? 6 : AppSpacing.sm),
-            compact ? AppSpacing.md : AppSpacing.md,
-            compact ? AppSpacing.sm : AppSpacing.md,
+            compact ? AppSpacing.md : 12,
+            compact ? AppSpacing.sm : (showStatusStrip ? 6 : 8),
+            compact ? AppSpacing.md : 12,
+            compact ? AppSpacing.sm : 12,
           ),
           color: compact ? colors.canvasBackground : colors.cardBackground,
           child: Column(
@@ -236,8 +236,8 @@ class _GenerateDockState extends State<GenerateDock> {
                           minHeight: compact ? 44 : 38,
                         ),
                         padding: EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: compact ? 10 : AppSpacing.sm,
+                          horizontal: 12,
+                          vertical: compact ? 10 : 8,
                         ),
                         decoration: BoxDecoration(
                           color: effectiveBg,
@@ -251,7 +251,7 @@ class _GenerateDockState extends State<GenerateDock> {
                           mainAxisSize: MainAxisSize.max,
                           children: [
                             iconWidget,
-                            const SizedBox(width: AppSpacing.sm),
+                            const SizedBox(width: 8),
                             Flexible(child: labelWidget),
                           ],
                         ),

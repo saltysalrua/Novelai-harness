@@ -145,10 +145,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: SettingsSoftContainer(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   Icon(
@@ -156,7 +153,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     size: 15,
                     color: colors.textMuted,
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       l10n.presetBuiltinNotice,
@@ -166,7 +163,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   SettingsInlineLink(
                     label: l10n.presetDuplicateToEdit,
                     icon: Icons.copy_rounded,
@@ -186,7 +183,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           ),
         ),
         AppCard(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(16),
           radius: AppRadius.lg,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -212,7 +209,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(flex: 4, child: nameField),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: 12),
                         Expanded(flex: 6, child: descField),
                       ],
                     )
@@ -221,7 +218,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     const SizedBox(height: 10),
                     descField,
                   ],
-                  const SizedBox(height: AppSpacing.md),
+                  const SizedBox(height: 12),
                   SettingsFieldLabel(
                     label: l10n.presetSystemPrompt,
                     trailing: AppTactileSurface(
@@ -252,7 +249,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                                     color: colors.primary,
                                   ),
                           ),
-                          const SizedBox(width: AppSpacing.xs),
+                          const SizedBox(width: 4),
                           Text(
                             l10n.presetCopyPrompt,
                             style: TextStyle(

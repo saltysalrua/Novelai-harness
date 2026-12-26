@@ -159,14 +159,14 @@ class PromptEditorCard extends StatelessWidget {
         if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
         if (toolbar != null || actions)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, AppSpacing.xs, 10, 6),
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (toolbar != null) ...[
                   toolbar!,
-                  if (actions) const SizedBox(height: AppSpacing.xs),
+                  if (actions) const SizedBox(height: 4),
                 ],
                 if (actions)
                   Row(
@@ -181,7 +181,7 @@ class PromptEditorCard extends StatelessWidget {
                           up: true,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       _QuickActionButton(
                         tooltip: l10n.promptsDecreaseWeightTooltip,
                         label: '-0.1',
@@ -191,7 +191,7 @@ class PromptEditorCard extends StatelessWidget {
                           up: false,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       _QuickActionButton(
                         tooltip: l10n.promptsToggleDisabledTooltip,
                         label: '~',
@@ -200,7 +200,7 @@ class PromptEditorCard extends StatelessWidget {
                           onChanged,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       _QuickActionButton(
                         tooltip: l10n.promptsFormatTooltip,
                         icon: Icons.auto_fix_high_outlined,
@@ -209,7 +209,7 @@ class PromptEditorCard extends StatelessWidget {
                           onChanged,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.xs),
+                      const SizedBox(width: 4),
                       _QuickActionButton(
                         tooltip: l10n.promptsTagBrowserTooltip,
                         icon: Icons.style_outlined,
@@ -275,12 +275,7 @@ class _TokenFooter extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            14,
-            AppSpacing.xs,
-            AppSpacing.md,
-            3,
-          ),
+          padding: const EdgeInsets.fromLTRB(14, 4, 12, 3),
           child: Align(
             alignment: Alignment.centerRight,
             child: Tooltip(
@@ -391,10 +386,7 @@ class _TagPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: colors.mutedBackground.withValues(alpha: atTop ? 0.5 : 0.35),
         border: atTop
@@ -405,7 +397,7 @@ class _TagPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < tags.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.xs),
+            if (i > 0) const SizedBox(height: 4),
             _TagRow(tag: tags[i]),
           ],
         ],

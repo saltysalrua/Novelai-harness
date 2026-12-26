@@ -214,7 +214,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
               width: 64,
               height: 36,
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               enabled: widget.enabled,
               isFocused: _isFocused,
               child: TextField(

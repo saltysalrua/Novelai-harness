@@ -85,7 +85,7 @@ class BoardFloatingOverlays extends StatelessWidget {
           bottom: 18,
           right: 18,
           child: AppFloatingDock(
-            padding: const EdgeInsets.all(AppSpacing.xs),
+            padding: const EdgeInsets.all(4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -131,7 +131,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
     header: Row(
       children: [
         Icon(Icons.collections_outlined, size: 16, color: colors.primary),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             l10n.annotHistoryTitle.trim(),
@@ -144,7 +144,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
+        const SizedBox(width: 8),
         AppBadge.pill(
           label: '${gallery.length}',
           variant: AppBadgeVariant.primary,
@@ -155,12 +155,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
     builder: (sheetContext) {
       if (gallery.isEmpty) {
         return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            28,
-          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           child: AppEmptyState(
             icon: Icons.photo_library_outlined,
             title: l10n.annotHistoryEmpty,

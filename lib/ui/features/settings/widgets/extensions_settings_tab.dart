@@ -435,7 +435,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 14),
+                padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 14),
                 child: AppSegmentedCardBar<ExtensionsSettingsSegment>(
                   highlightSelectedIcon: true,
                   items: [
@@ -523,7 +523,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                       color: colors.primary,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       isDraggingFile
@@ -540,7 +540,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
               AppControlFlow(
                 spacing: 8,
                 runSpacing: 8,
@@ -610,7 +610,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
           )
         else
           dropArea,
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
             final filters = Wrap(
@@ -651,22 +651,18 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
               return Row(
                 children: [
                   Expanded(child: filters),
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: 12),
                   search,
                 ],
               );
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                filters,
-                const SizedBox(height: AppSpacing.sm),
-                search,
-              ],
+              children: [filters, const SizedBox(height: 8), search],
             );
           },
         ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: 12),
         ValueListenableBuilder<String>(
           valueListenable: _skillSearchQueryNotifier,
           builder: (context, rawQuery, _) {

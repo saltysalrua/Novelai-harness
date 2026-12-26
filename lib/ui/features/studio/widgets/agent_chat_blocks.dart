@@ -77,7 +77,7 @@ class CollapsibleTile extends StatefulWidget {
     required this.header,
     this.body,
     this.bodyBuilder,
-    this.margin = const EdgeInsets.only(bottom: AppSpacing.xs),
+    this.margin = const EdgeInsets.only(bottom: 4),
     this.isExpanded,
     this.onToggle,
     this.animate = true,
@@ -223,7 +223,7 @@ class _CollapsibleTileState extends State<CollapsibleTile>
               else
                 Expanded(child: widget.header),
               if (hasBody && widget.showChevron) ...[
-                SizedBox(width: widget.inlineChevron ? AppSpacing.xs : 6),
+                SizedBox(width: widget.inlineChevron ? 4 : 6),
                 _buildChevron(colors.textMuted),
               ],
             ],
@@ -436,20 +436,12 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
     final shimmerActive = widget.isThinking && !expanded;
 
     return CollapsibleTile(
-      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+      margin: const EdgeInsets.only(bottom: 4),
       borderRadius: AppRadius.md,
       inlineChevron: true,
       rotateChevronRightToDown: true,
-      headerPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
-        vertical: AppSpacing.xs,
-      ),
-      bodyPadding: const EdgeInsets.fromLTRB(
-        0,
-        6,
-        AppSpacing.xs,
-        AppSpacing.sm,
-      ),
+      headerPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+      bodyPadding: const EdgeInsets.fromLTRB(0, 6, 4, 8),
       isExpanded: expanded,
       animate: _animateNext,
       onToggle: () => setState(() {

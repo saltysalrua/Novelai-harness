@@ -291,8 +291,8 @@ class ToolCallBlock extends StatelessWidget {
           bodyPadding: const EdgeInsets.fromLTRB(
             kChatTimelineContentIndent,
             6,
-            AppSpacing.xs,
-            AppSpacing.xs,
+            4,
+            4,
           ),
           header: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -319,7 +319,7 @@ class ToolCallBlock extends StatelessWidget {
                 ),
               ),
               if (meta.subtitle.isNotEmpty) ...[
-                const SizedBox(width: AppSpacing.sm),
+                const SizedBox(width: 8),
                 Flexible(
                   flex: 2,
                   child: SelectionContainer.disabled(
@@ -440,13 +440,13 @@ class ToolResultBlock extends StatelessWidget {
             rotateChevronRightToDown: true,
             headerPadding: const EdgeInsets.symmetric(
               horizontal: 0,
-              vertical: AppSpacing.xs,
+              vertical: 4,
             ),
             bodyPadding: const EdgeInsets.fromLTRB(
               kChatTimelineContentIndent,
               6,
-              AppSpacing.xs,
-              AppSpacing.xs,
+              4,
+              4,
             ),
             header: Row(
               mainAxisSize: MainAxisSize.min,
@@ -480,7 +480,7 @@ class ToolResultBlock extends StatelessWidget {
                   ),
                 ),
                 if (firstLine.isNotEmpty) ...[
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: 8),
                   Flexible(
                     flex: 2,
                     child: Text(

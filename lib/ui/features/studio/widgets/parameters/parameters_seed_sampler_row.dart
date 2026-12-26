@@ -86,7 +86,7 @@ class _ParametersSeedAndSamplerRowState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionHeader(l10n.paramsSectionSeed),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: 8),
               _SeedInputFieldBox(
                 viewModel: widget.viewModel,
                 seedController: widget.seedController,
@@ -105,7 +105,7 @@ class _ParametersSeedAndSamplerRowState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(l10n.paramsSectionSampler),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: 8),
                 AppDropdown<NaiSampler>.simple(
                   value: params.effectiveSampler,
                   items: NaiSampler.values,
@@ -153,7 +153,7 @@ class _SeedInputFieldBox extends StatelessWidget {
 
     return AppNumericInputFrame(
       height: 38,
-      padding: const EdgeInsets.only(left: 10, right: AppSpacing.xs),
+      padding: const EdgeInsets.only(left: 10, right: 4),
       isFocused: isSeedFocused,
       child: Row(
         children: [

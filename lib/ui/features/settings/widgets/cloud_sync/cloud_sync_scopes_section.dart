@@ -35,7 +35,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
                 animate: false,
                 fontSize: 10.5,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: 8),
               AppActionButton(
                 label: l10n.cloudSyncSelectDefaultScopes,
                 variant: AppActionButtonVariant.ghost,
@@ -46,7 +46,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: 4),
               AppActionButton(
                 label: l10n.cloudSyncSelectAllScopes,
                 variant: AppActionButtonVariant.ghost,

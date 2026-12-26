@@ -26,7 +26,7 @@ class ParametersModelSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(l10n.paramsSectionModel),
-        const SizedBox(height: AppSpacing.sm),
+        const SizedBox(height: 8),
         AppDropdown<NaiModel>.simple(
           value: params.model,
           items: NaiModel.values,
@@ -37,9 +37,9 @@ class ParametersModelSection extends StatelessWidget {
           onChanged: viewModel.selectModel,
         ),
         if (params.supportsEffort) ...[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: 12),
           SectionHeader(l10n.paramsEffort),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: 8),
           AppSegmentedCardBar<NaiEffort>(
             items: [
               AppSegmentedItem(
@@ -65,7 +65,7 @@ class ParametersModelSection extends StatelessWidget {
             slideOffset: AppMotionDistances.base,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: 8),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -110,7 +110,7 @@ class ParametersModelSection extends StatelessWidget {
             slideOffset: AppMotionDistances.base,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              padding: const EdgeInsets.only(top: 8),
               child: Text(
                 l10n.paramsEffortMediumHint,
                 style: TextStyle(

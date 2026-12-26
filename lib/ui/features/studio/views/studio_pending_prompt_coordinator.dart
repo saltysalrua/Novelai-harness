@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -90,12 +89,7 @@ class StudioPendingPromptCoordinator {
         actionLabel: l10n.askCardNoticeAction,
         onAction: onNavigateToQuestion,
         alignment: Alignment.topCenter,
-        margin: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          0,
-        ),
+        margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       );
       return;
     }

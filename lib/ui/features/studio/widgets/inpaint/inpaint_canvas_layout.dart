@@ -34,9 +34,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 children: [
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xxl,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -48,7 +46,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                               color: context.colors.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: 12),
                           AppActionButton(
                             label: l10n.inpaintImportImage,
                             icon: Icons.add_photo_alternate_outlined,

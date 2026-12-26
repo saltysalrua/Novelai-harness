@@ -424,10 +424,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
               borderRadius: BorderRadius.circular(AppRadius.md),
               focusBorderRadius: BorderRadius.circular(AppRadius.md),
               constraints: const BoxConstraints(minHeight: 28),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               semanticButton: true,
               child: Row(
                 mainAxisSize: MainAxisSize.min,

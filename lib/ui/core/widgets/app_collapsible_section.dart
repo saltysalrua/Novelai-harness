@@ -70,15 +70,10 @@ class AppCollapsibleSection extends StatefulWidget {
     this.onExpansionChanged,
     this.isCard = true,
     this.headerPadding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
+      horizontal: 12,
+      vertical: 8,
     ),
-    this.contentPadding = const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      0,
-      AppSpacing.md,
-      10,
-    ),
+    this.contentPadding = const EdgeInsets.fromLTRB(12, 0, 12, 10),
     this.margin,
     this.radius = AppRadius.md,
   }) : assert(
