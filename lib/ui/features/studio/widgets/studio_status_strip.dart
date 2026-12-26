@@ -47,17 +47,29 @@ class StudioStatusStrip extends StatefulWidget {
 }
 
 class _StudioStatusStripState extends State<StudioStatusStrip> {
+  late final ValueNotifier<bool> _isV5ModelNotifier;
   late Listenable _listenable;
 
   Listenable _buildListenable() => Listenable.merge([
     widget.viewModel,
-    widget.viewModel.workbench,
+    _isV5ModelNotifier,
     widget.viewModel.comfyUi,
   ]);
+
+  void _onWorkbenchChanged() {
+    final nextIsV5 = widget.viewModel.params.model.isV5;
+    if (_isV5ModelNotifier.value != nextIsV5) {
+      _isV5ModelNotifier.value = nextIsV5;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _isV5ModelNotifier = ValueNotifier<bool>(
+      widget.viewModel.params.model.isV5,
+    );
+    widget.viewModel.workbench.addListener(_onWorkbenchChanged);
     _listenable = _buildListenable();
   }
 
@@ -65,8 +77,18 @@ class _StudioStatusStripState extends State<StudioStatusStrip> {
   void didUpdateWidget(covariant StudioStatusStrip oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
+      oldWidget.viewModel.workbench.removeListener(_onWorkbenchChanged);
+      widget.viewModel.workbench.addListener(_onWorkbenchChanged);
+      _isV5ModelNotifier.value = widget.viewModel.params.model.isV5;
       _listenable = _buildListenable();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.workbench.removeListener(_onWorkbenchChanged);
+    _isV5ModelNotifier.dispose();
+    super.dispose();
   }
 
   @override
@@ -151,10 +173,19 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
   bool _isHovered = false;
 
   @override
+  void didUpdateWidget(covariant _TitleBarInteractiveChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isLoading && _isHovered) {
+      _isHovered = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isMacOs = !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
-    final refreshColor = _isHovered
+    final effectiveHovered = _isHovered && !widget.isLoading;
+    final refreshColor = effectiveHovered
         ? colors.textPrimary
         : colors.textMuted.withValues(alpha: 0.72);
     final baseStyle = DefaultTextStyle.of(context).style.copyWith(
@@ -170,7 +201,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
           ? SystemMouseCursors.basic
           : SystemMouseCursors.click,
       onEnter: (_) {
-        if (!_isHovered) setState(() => _isHovered = true);
+        if (!widget.isLoading && !_isHovered) setState(() => _isHovered = true);
       },
       onExit: (_) {
         if (_isHovered) setState(() => _isHovered = false);
@@ -191,7 +222,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
-            color: _isHovered
+            color: effectiveHovered
                 ? colors.mutedBackground
                 : colors.mutedBackground.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(AppRadius.md),

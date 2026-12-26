@@ -26,67 +26,66 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
       listenable: viewModel.chat,
       builder: (context, _) {
         final allEntries = viewModel.chat.queuedInputViews;
-        if (allEntries.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        final colors = context.colors;
-        final l10n = context.l10n;
+        Widget content = const SizedBox.shrink();
+        if (allEntries.isNotEmpty) {
+          final colors = context.colors;
+          final l10n = context.l10n;
 
-        final listBody = ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 132),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 10 : 8,
-              vertical: compact ? 6 : 5,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < allEntries.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: compact ? 8 : 6,
-                      thickness: 0.8,
-                      color: colors.borderSubtle,
+          final listBody = ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 132),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 8,
+                vertical: compact ? 6 : 5,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < allEntries.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: compact ? 8 : 6,
+                        thickness: 0.8,
+                        color: colors.borderSubtle,
+                      ),
+                    _QueuedMessageRow(
+                      viewModel: viewModel,
+                      item: allEntries[i],
+                      compact: compact,
+                      l10n: l10n,
                     ),
-                  _QueuedMessageRow(
-                    viewModel: viewModel,
-                    item: allEntries[i],
-                    compact: compact,
-                    l10n: l10n,
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
+          );
 
-        final Widget surface = compact
-            ? AppFloatingDock(
-                key: const ValueKey('chat_queued_messages_strip'),
-                surface: AppFloatingDockSurface.glassDock,
-                radius: AppRadius.xl,
-                padding: EdgeInsets.zero,
-                child: listBody,
-              )
-            : DecoratedBox(
-                key: const ValueKey('chat_queued_messages_strip'),
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: colors.borderDefault),
-                ),
-                child: listBody,
-              );
+          final Widget surface = compact
+              ? AppFloatingDock(
+                  key: const ValueKey('chat_queued_messages_strip'),
+                  surface: AppFloatingDockSurface.glassDock,
+                  radius: AppRadius.xl,
+                  padding: EdgeInsets.zero,
+                  child: listBody,
+                )
+              : DecoratedBox(
+                  key: const ValueKey('chat_queued_messages_strip'),
+                  decoration: BoxDecoration(
+                    color: colors.elevatedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: colors.borderDefault),
+                  ),
+                  child: listBody,
+                );
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: AppCardResize(
-            alignment: Alignment.bottomCenter,
+          content = Padding(
+            padding: const EdgeInsets.only(bottom: 6),
             child: surface,
-          ),
-        );
+          );
+        }
+
+        return AppCardResize(alignment: Alignment.bottomCenter, child: content);
       },
     );
   }
