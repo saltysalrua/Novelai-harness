@@ -111,7 +111,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         tone: result.skippedByBudget
             ? AppToastTone.warning
             : AppToastTone.success,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     } catch (e) {
       if (!rootContext.mounted) return;
@@ -119,7 +119,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         rootContext,
         message: l10n.librarySyncFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     }
   }
@@ -476,7 +476,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                             context,
                             message: l10n.cloudSyncErrorCopied,
                             tone: AppToastTone.success,
-                            duration: const Duration(seconds: 2),
+                            duration: AppToastDurations.short,
                           );
                         },
                       ),

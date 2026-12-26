@@ -530,7 +530,7 @@ class CloudSyncStatusCard extends StatelessWidget {
             context,
             message: l10n.cloudSyncErrorCopied,
             tone: AppToastTone.success,
-            duration: const Duration(seconds: 2),
+            duration: AppToastDurations.short,
           );
         },
       ),

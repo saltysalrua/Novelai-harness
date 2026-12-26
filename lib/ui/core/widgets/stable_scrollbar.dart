@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart'
         RenderSliverMultiBoxAdaptor,
         SliverMultiBoxAdaptorParentData;
 
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -738,7 +739,7 @@ class StableScrollbarState extends State<StableScrollbar>
   }
 }
 
-class _ThumbPaintNotifier extends ChangeNotifier {
+class _ThumbPaintNotifier extends ChangeNotifier with SafeChangeNotifierMixin {
   void notify() => notifyListeners();
 }
 

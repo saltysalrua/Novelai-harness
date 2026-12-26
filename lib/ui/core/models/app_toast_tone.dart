@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show IconData;
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 
 /// Toast 与堆叠横幅的语义色调
 enum AppToastTone {
@@ -55,7 +56,7 @@ class AppBannerItem {
 /// 堆叠横幅队列控制器 (`32-banner-stacking`)
 ///
 /// 按最新优先排序；支持自动定时关闭与手动关闭。
-class AppBannerController extends ChangeNotifier {
+class AppBannerController extends ChangeNotifier with SafeChangeNotifierMixin {
   static const Duration _minResumeGrace = Duration(milliseconds: 600);
 
   final List<AppBannerItem> _items = [];
@@ -182,6 +183,7 @@ class AppBannerController extends ChangeNotifier {
 
   @override
   void dispose() {
+    markDisposed();
     for (final timer in _timers.values) {
       timer.cancel();
     }
