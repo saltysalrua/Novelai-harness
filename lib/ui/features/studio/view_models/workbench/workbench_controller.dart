@@ -248,7 +248,12 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
     );
     _lastParameterSave = save.catchError((Object error, StackTrace stack) {
       _paramsDirty = true;
-      debugPrint('工作台参数保存失败: $error');
+      DiagnosticLogger.logError(
+        scope: 'WorkbenchController',
+        operation: 'saveStudioParameters',
+        error: error,
+        stackTrace: stack,
+      );
     });
     return save;
   }

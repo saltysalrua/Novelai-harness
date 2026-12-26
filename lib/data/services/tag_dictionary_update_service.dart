@@ -182,8 +182,13 @@ class TagDictionaryUpdateService {
       final json = jsonDecode(await file.readAsString());
       if (json is Map<String, dynamic>) return TagDictMeta.fromJson(json);
       return null;
-    } catch (e) {
-      debugPrint('[TagDictUpdate] 读取元信息失败: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictUpdate',
+        operation: 'loadMeta',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return null;
     }
   }
@@ -258,12 +263,19 @@ class TagDictionaryUpdateService {
         content,
         fromInstalled: true,
       );
-      debugPrint(
-        '[TagDictUpdate] 已应用在线词库 '
-        '(${TagDictionaryService.instance.count} 条)',
+      DiagnosticLogger.logInfo(
+        scope: 'TagDictUpdate',
+        operation: 'loadInstalledDictionary',
+        message:
+            'applied online dictionary (${TagDictionaryService.instance.count} entries)',
       );
-    } catch (e) {
-      debugPrint('[TagDictUpdate] 应用在线词库失败，回退内置词库: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictUpdate',
+        operation: 'loadInstalledDictionary',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -277,8 +289,13 @@ class TagDictionaryUpdateService {
         return;
       }
       await updateNow();
-    } catch (e) {
-      debugPrint('[TagDictUpdate] 自动检查更新失败 (下次启动再试): $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictUpdate',
+        operation: 'maybeAutoUpdate',
+        error: e,
+        stackTrace: stackTrace,
+      );
       try {
         final dir = await _baseDir();
         await _touchLastCheck(dir, await loadMeta());
@@ -311,8 +328,13 @@ class TagDictionaryUpdateService {
       if (etag == null) return null;
       final meta = await loadMeta();
       return meta?.etag != etag;
-    } catch (e) {
-      debugPrint('[TagDictUpdate] 检查更新失败: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictUpdate',
+        operation: 'checkForUpdate',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return null;
     }
   }
@@ -496,8 +518,15 @@ class TagDictionaryUpdateService {
             break;
           }
           throw HttpException('别名接口 HTTP ${resp.statusCode}');
-        } catch (e) {
-          if (attempt == 2) debugPrint('[TagDictUpdate] 别名第 $page 页失败: $e');
+        } catch (e, stackTrace) {
+          if (attempt == 2) {
+            DiagnosticLogger.logError(
+              scope: 'TagDictUpdate',
+              operation: 'fetchAliases(page=$page)',
+              error: e,
+              stackTrace: stackTrace,
+            );
+          }
           await Future<void>.delayed(const Duration(milliseconds: 800));
         }
       }

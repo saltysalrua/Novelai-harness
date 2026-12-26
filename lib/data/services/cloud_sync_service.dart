@@ -649,7 +649,11 @@ class CloudSyncService {
       timeout: const Duration(seconds: 60),
     );
     if (resp.statusCode == 404) {
-      debugPrint('[CloudSync] 云端缺失 Blob: $hash');
+      DiagnosticLogger.logInfo(
+        scope: 'CloudSync',
+        operation: 'downloadBlob',
+        message: 'missing remote blob: $hash',
+      );
       return null;
     }
     if (resp.statusCode >= 400) {
