@@ -178,7 +178,7 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.ghost =>
         (_isHovered && enabled)
             ? colors.mutedBackground.withValues(alpha: 0.65)
-            : Colors.transparent,
+            : colors.mutedBackground.withValues(alpha: 0),
     };
     final borderColor = switch (widget.variant) {
       AppActionButtonVariant.outlined =>

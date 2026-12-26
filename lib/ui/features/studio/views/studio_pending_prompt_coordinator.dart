@@ -52,11 +52,7 @@ class StudioPendingPromptCoordinator {
         ? activePrompt.questions.first
         : null;
     final headerText = firstQuestion?.header ?? '';
-    final isPayment =
-        activePrompt.isPayment ||
-        headerText.contains('点数') ||
-        headerText.contains('付费') ||
-        headerText.toLowerCase().contains('anlas');
+    final isPayment = activePrompt.isPayment;
     final title = isPayment
         ? l10n.askCardNoticePaymentTitle
         : l10n.askCardNoticeQuestionTitle;
@@ -85,7 +81,7 @@ class StudioPendingPromptCoordinator {
         message: message,
         tone: tone,
         icon: icon,
-        duration: const Duration(seconds: 8),
+        duration: AppToastDurations.long,
         actionLabel: l10n.askCardNoticeAction,
         onAction: onNavigateToQuestion,
         alignment: Alignment.topCenter,

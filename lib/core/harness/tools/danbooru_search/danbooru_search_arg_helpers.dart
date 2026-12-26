@@ -1,7 +1,35 @@
 part of '../danbooru_search_tools.dart';
 
+const int _kMaxLocalBatchQueries = 24;
+
 final RegExp _tagSplitPattern = RegExp(r'[,，、;；\n]+');
 final RegExp _cjkPattern = RegExp(r'[\u4E00-\u9FFF]');
+final RegExp _naiWeightPattern = RegExp(r'^[+-]?\d+(?:\.\d+)?::(.*?)(?:::)?$');
+final RegExp _sdWeightPattern = RegExp(r'^\((.+):\s*[+-]?\d+(?:\.\d+)?\)$');
+
+/// 剥离误带入查词参数的外层权重壳（保留空格、连字符、中文与角色括号）
+String _stripWeightShell(String raw) {
+  var s = raw.trim();
+  if (s.isEmpty) return '';
+  final naiMatch = _naiWeightPattern.firstMatch(s);
+  if (naiMatch != null) {
+    s = (naiMatch.group(1) ?? '').trim();
+  }
+  while (s.length >= 2) {
+    if ((s.startsWith('{') && s.endsWith('}')) ||
+        (s.startsWith('[') && s.endsWith(']'))) {
+      s = s.substring(1, s.length - 1).trim();
+      continue;
+    }
+    final sdMatch = _sdWeightPattern.firstMatch(s);
+    if (sdMatch != null) {
+      s = (sdMatch.group(1) ?? '').trim();
+      continue;
+    }
+    break;
+  }
+  return s.replaceAll(r'\(', '(').replaceAll(r'\)', ')').trim();
+}
 
 /// 安全读取字符串参数（兼容 List / num / bool，杜绝弱类型强转崩溃）
 String _parseTextArg(Object? raw) => parseTextArg(raw);
@@ -12,50 +40,90 @@ int _parseIntArg(Object? raw, int fallback) => parseIntArg(raw, fallback);
 /// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）
 bool _parseBoolArg(Object? raw, bool fallback) => parseBoolArg(raw, fallback);
 
-/// 从常见别名键提取查询文本（query / keyword / q / keywords / tags）
+/// 从常见别名键提取查询文本（query / queries / keyword / q / keywords / tags / tag）
 String _extractQueryText(Map<String, dynamic> args) {
-  for (final key in const ['query', 'keyword', 'q', 'keywords', 'tags']) {
+  for (final key in const [
+    'query',
+    'queries',
+    'keyword',
+    'q',
+    'keywords',
+    'tags',
+    'tag',
+  ]) {
     final text = _parseTextArg(args[key]);
     if (text.isNotEmpty) return text;
   }
   return '';
 }
 
-/// 从常见别名键提取批量查询列表（支持 queries 数组或逗号/顿号分隔 query）
-List<String> _extractBatchQueries(Map<String, dynamic> args) {
-  final rawQueries = args['queries'];
+/// 从常见别名键提取批量查询列表（支持 queries / tags / keywords 数组或逗号/顿号分隔字符串）
+///
+/// 最多保留 [_kMaxLocalBatchQueries] 条去重后的查询词，超出部分放在 [truncated] 返回，
+/// 避免大批量标签核验时静默丢弃尾部词条。
+({List<String> queries, List<String> truncated}) _extractBatchQueries(
+  Map<String, dynamic> args,
+) {
   final out = <String>[];
   final seen = <String>{};
 
   void addItem(String item) {
-    final clean = item.trim();
+    final clean = _stripWeightShell(item);
     if (clean.isNotEmpty && seen.add(clean.toLowerCase())) {
       out.add(clean);
     }
   }
 
-  if (rawQueries is List) {
-    for (final item in rawQueries) {
-      final text = _parseTextArg(item);
-      if (text.isNotEmpty) addItem(text);
+  void collectRaw(Object? raw) {
+    if (raw == null) return;
+    if (raw is List) {
+      for (final item in raw) {
+        final text = _parseTextArg(item);
+        if (text.isEmpty) continue;
+        if (_tagSplitPattern.hasMatch(text)) {
+          for (final part in text.split(_tagSplitPattern)) {
+            addItem(part);
+          }
+        } else {
+          addItem(text);
+        }
+      }
+      return;
     }
-  } else if (rawQueries is String && rawQueries.trim().isNotEmpty) {
-    for (final part in rawQueries.split(_tagSplitPattern)) {
-      addItem(part);
+    final text = _parseTextArg(raw);
+    if (text.isEmpty) return;
+    if (_tagSplitPattern.hasMatch(text)) {
+      for (final part in text.split(_tagSplitPattern)) {
+        addItem(part);
+      }
+    } else {
+      addItem(text);
     }
   }
 
-  if (out.isNotEmpty) return out.take(8).toList(growable: false);
-
-  final single = _extractQueryText(args);
-  if (single.isEmpty) return const [];
-  if (_tagSplitPattern.hasMatch(single)) {
-    for (final part in single.split(_tagSplitPattern)) {
-      addItem(part);
-    }
-    if (out.length > 1) return out.take(8).toList(growable: false);
+  for (final key in const [
+    'queries',
+    'tags',
+    'keywords',
+    'query',
+    'keyword',
+    'q',
+    'tag',
+  ]) {
+    collectRaw(args[key]);
+    if (out.isNotEmpty) break;
   }
-  return [single];
+
+  if (out.isEmpty) {
+    return (queries: const [], truncated: const []);
+  }
+  if (out.length <= _kMaxLocalBatchQueries) {
+    return (queries: List.unmodifiable(out), truncated: const []);
+  }
+  return (
+    queries: List.unmodifiable(out.take(_kMaxLocalBatchQueries)),
+    truncated: List.unmodifiable(out.skip(_kMaxLocalBatchQueries)),
+  );
 }
 
 /// 解析种子标签列表（兼容数组、数组内含逗号串、逗号/顿号/分号分隔字符串，并剥离权重语法）
@@ -80,9 +148,16 @@ List<String> _parseSeedTags(Object? rawTags) {
   return DanbooruSearchService.normalizeSeedTags(rawItems);
 }
 
-/// 从常见别名键提取种子标签（tags / tag / seed_tags / query / keywords）
+/// 从常见别名键提取种子标签（tags / tag / seed_tags / queries / query / keywords）
 List<String> _extractSeedTags(Map<String, dynamic> args) {
-  for (final key in const ['tags', 'tag', 'seed_tags', 'query', 'keywords']) {
+  for (final key in const [
+    'tags',
+    'tag',
+    'seed_tags',
+    'queries',
+    'query',
+    'keywords',
+  ]) {
     final parsed = _parseSeedTags(args[key]);
     if (parsed.isNotEmpty) return parsed;
   }

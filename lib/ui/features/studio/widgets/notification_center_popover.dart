@@ -161,7 +161,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
       context,
       message: context.l10n.notificationCenterCopied,
       tone: AppToastTone.success,
-      duration: const Duration(seconds: 2),
+      duration: AppToastDurations.short,
       enableBlur: false,
     );
   }
@@ -257,46 +257,37 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
             );
           }
 
-          return Stack(
-            children: [
-              AppPopoverListView(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(
-                  10,
-                  topHeaderReserve + 6,
-                  10,
-                  12,
-                ),
-                itemCount: records.length,
-                itemBuilder: (context, index) {
-                  final record = records[index];
-                  final card = _NotificationRecordCard(
-                    record: record,
-                    sourceLabel: _sourceLabel(l10n, record.source),
-                    timestampLabel: _formatTimestamp(record.timestamp),
-                    onCopy: () =>
-                        _copyText(context, _formatRecordLine(l10n, record)),
-                    onDelete: () => viewModel.removeNotification(record.id),
+          return AppFloatingHeaderScrimShell(
+            scrimHeight: topHeaderReserve + 14,
+            header: header,
+            child: AppPopoverListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(
+                10,
+                topHeaderReserve + 6,
+                10,
+                12,
+              ),
+              itemCount: records.length,
+              itemBuilder: (context, index) {
+                final record = records[index];
+                final card = _NotificationRecordCard(
+                  record: record,
+                  sourceLabel: _sourceLabel(l10n, record.source),
+                  timestampLabel: _formatTimestamp(record.timestamp),
+                  onCopy: () =>
+                      _copyText(context, _formatRecordLine(l10n, record)),
+                  onDelete: () => viewModel.removeNotification(record.id),
+                );
+                if (index < records.length - 1) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: card,
                   );
-                  if (index < records.length - 1) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: card,
-                    );
-                  }
-                  return card;
-                },
-              ),
-              Positioned.fill(
-                child: AppFloatingHeaderScrim(
-                  scrimHeight: topHeaderReserve + 14,
-                  stops: const [0.0, 0.72, 1.0],
-                  midStopAlpha: 0.92,
-                  useSafeArea: false,
-                  header: header,
-                ),
-              ),
-            ],
+                }
+                return card;
+              },
+            ),
           );
         },
       ),

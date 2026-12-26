@@ -1,7 +1,7 @@
 import 'dart:developer' as developer;
 
-/// Optional sink callback invoked by [DiagnosticLogger.logError] when bound
-/// (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
+/// Optional error sink callback invoked by [DiagnosticLogger.logError] when
+/// bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
 typedef DiagnosticLogSink =
     void Function(
       String message, {
@@ -9,6 +9,19 @@ typedef DiagnosticLogSink =
       required String operation,
       required String sanitizedError,
       StackTrace? stackTrace,
+    });
+
+/// Optional informational sink callback invoked by [DiagnosticLogger.logInfo]
+/// when bound (for example, wired to Flutter's `debugPrint` in `lib/main.dart`).
+///
+/// Kept separate from [DiagnosticLogSink] so telemetry or error sinks never
+/// receive informational notices disguised as errors.
+typedef DiagnosticInfoLogSink =
+    void Function(
+      String message, {
+      required String scope,
+      required String operation,
+      required String sanitizedMessage,
     });
 
 /// Pure-Dart diagnostic reporter shared by `lib/core/harness/`, data services,
@@ -20,6 +33,7 @@ abstract final class DiagnosticLogger {
   static const int _maxSanitizedLength = 512;
 
   static DiagnosticLogSink? _sink;
+  static DiagnosticInfoLogSink? _infoSink;
 
   static final RegExp _bearerPattern = RegExp(
     r'\bBearer\s+[A-Za-z0-9._~+/=-]{6,}',
@@ -45,9 +59,15 @@ abstract final class DiagnosticLogger {
     r'\b(?:pst-[A-Za-z0-9_-]{8,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,})',
   );
 
-  /// Binds (or clears when `null`) a custom log sink such as `debugPrint`.
+  /// Binds (or clears when `null`) a custom error log sink such as `debugPrint`.
   static void setSink(DiagnosticLogSink? sink) {
     _sink = sink;
+  }
+
+  /// Binds (or clears when `null`) a custom informational log sink such as
+  /// `debugPrint`.
+  static void setInfoSink(DiagnosticInfoLogSink? sink) {
+    _infoSink = sink;
   }
 
   /// Sanitizes sensitive credentials (API keys, tokens, authorization headers)
@@ -68,6 +88,38 @@ abstract final class DiagnosticLogger {
           '${sanitized.substring(0, _maxSanitizedLength)}...[truncated]';
     }
     return sanitized;
+  }
+
+  /// Logs an informational diagnostic notice with structured scope, operation,
+  /// and sanitized detail message while never throwing back to callers.
+  static void logInfo({
+    required String scope,
+    required String operation,
+    required String message,
+  }) {
+    final safeDetail = sanitize(message);
+    final formatted = '[$scope] $operation: $safeDetail';
+    final infoSink = _infoSink;
+    if (infoSink != null) {
+      try {
+        infoSink(
+          formatted,
+          scope: scope,
+          operation: operation,
+          sanitizedMessage: safeDetail,
+        );
+        return;
+      } catch (sinkError, sinkStack) {
+        developer.log(
+          '[$scope] diagnostic info sink failed for $operation: ${sanitize('$sinkError')}',
+          name: 'DiagnosticLogger',
+          error: sanitize('$sinkError'),
+          stackTrace: sinkStack,
+          level: 900,
+        );
+      }
+    }
+    developer.log(formatted, name: scope, level: 800);
   }
 
   /// Logs a caught error with structured scope, operation, sanitized error text,

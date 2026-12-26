@@ -78,20 +78,6 @@ bool? parseNullableBoolArg(Object? raw) {
 bool parseBoolArg(Object? raw, bool fallback) =>
     parseNullableBoolArg(raw) ?? fallback;
 
-/// 安全读取列表参数（非 List 时返回 `null`）。
-List<Object?>? parseListArg(Object? raw) => raw is List ? raw : null;
-
-/// 安全读取字符串列表参数（非 List 时返回 `null`；元素转为字符串并过滤空串）。
-List<String>? parseStringListArg(Object? raw) {
-  if (raw is! List) return null;
-  final out = <String>[];
-  for (final item in raw) {
-    final text = parseTextArg(item);
-    if (text.isNotEmpty) out.add(text);
-  }
-  return out;
-}
-
 /// 安全读取对象映射参数（非 Map 时返回 `null`）。
 Map<String, dynamic>? parseMapArg(Object? raw) {
   if (raw is! Map) return null;

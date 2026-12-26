@@ -313,8 +313,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               child: AppEdgeScrim(
                 side: AppEdgeScrimSide.bottom,
                 height: bottomReserve + 16,
-                stops: const [0.0, 0.72, 1.0],
-                midStopAlpha: 0.92,
+                stops: AppEdgeScrim.compactStops,
+                midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
               ),
             ),
             Positioned(
@@ -365,8 +365,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     final headerOverlay = Positioned.fill(
       child: AppFloatingHeaderScrim(
         scrimHeight: topReserve + 12,
-        stops: const [0.0, 0.72, 1.0],
-        midStopAlpha: 0.92,
+        stops: AppEdgeScrim.compactStops,
+        midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
         useSafeArea: false,
         header: SizedBox(
           height: 44,
@@ -558,8 +558,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               Positioned.fill(
                 child: AppFloatingFooterScrim(
                   scrimHeight: animatedBottomReserve + 14,
-                  stops: const [0.0, 0.74, 1.0],
-                  midStopAlpha: 0.94,
+                  stops: AppEdgeScrim.compactStops,
+                  midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
                   useSafeArea: false,
                   footer: footer!,
                 ),

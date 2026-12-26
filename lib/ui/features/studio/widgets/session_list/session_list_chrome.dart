@@ -656,7 +656,10 @@ class SessionListDesktopLayout extends StatelessWidget {
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: AppEdgeScrim(side: AppEdgeScrimSide.top, height: 18),
+                  child: AppEdgeScrim(
+                    side: AppEdgeScrimSide.top,
+                    height: AppEdgeScrim.heightSm,
+                  ),
                 ),
               ],
             ),

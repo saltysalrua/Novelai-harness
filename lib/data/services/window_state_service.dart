@@ -262,7 +262,12 @@ class WindowStateService with WindowListener {
   void onWindowClose() {
     unawaited(
       closeWindow().catchError((Object error, StackTrace stack) {
-        debugPrint('关闭前保存失败，窗口已保留: $error');
+        DiagnosticLogger.logError(
+          scope: 'WindowStateService',
+          operation: 'closeWindow',
+          error: error,
+          stackTrace: stack,
+        );
       }),
     );
   }

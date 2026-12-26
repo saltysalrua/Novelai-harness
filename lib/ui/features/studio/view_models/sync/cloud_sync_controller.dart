@@ -10,7 +10,7 @@ import 'package:novelai_harness/data/services/prompt_library_vector_service.dart
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
 
@@ -454,8 +454,11 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
         _ => const Duration(minutes: 10),
       };
       _autoBackoffUntil = DateTime.now().add(backoff);
-      debugPrint(
-        '[CloudSync] 自动同步失败 (第 $_consecutiveAutoFailures 次，退避 ${backoff.inSeconds}s): $e',
+      DiagnosticLogger.logError(
+        scope: 'CloudSync',
+        operation:
+            'autoSync(attempt=$_consecutiveAutoFailures,backoff=${backoff.inSeconds}s)',
+        error: e,
       );
     }
   }

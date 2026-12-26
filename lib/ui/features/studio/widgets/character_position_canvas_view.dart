@@ -52,7 +52,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
           fit: StackFit.expand,
           children: [
             // 半透明暗化背景层，保证网格和锚点清晰可辨
-            const ColoredBox(color: Color(0x38000000)),
+            const ColoredBox(color: AppChromeColors.overlayScrim),
 
             // 网格与交互层
             if (params.model.supportsFreeCharacterPositioning)
@@ -485,13 +485,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.md),
           boxShadow: context.isDarkMode
               ? context.shadowElevated
-              : [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+              : AppShadows.elevated(colors.primary),
         ),
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),

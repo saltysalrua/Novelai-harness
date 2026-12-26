@@ -1,8 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Directory, File, FileSystemException, GZipCodec;
-import 'dart:math' as math;
+import 'dart:io' show Directory, File, GZipCodec;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -10,24 +9,28 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/nai_special_tags.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
-import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/data/services/readonly_sqlite_handle.dart';
+import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_models.dart';
+import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_query_engine.dart';
+import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_scorer.dart';
+import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_search_worker.dart';
+import 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_sqlite_importer.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_installed_storage.dart';
-import 'package:novelai_harness/data/services/top_k_min_heap.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-part 'tag_dictionary_worker.dart';
-
-/// 主线程点查 LRU 缓存记录 (仅缓存最近访问的 1024 条，占用 < 200KB)
-class _TagLookupRecord {
-  final String? zh;
-  final DanbooruTagCategory category;
-
-  const _TagLookupRecord(this.zh, this.category);
-}
+export 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_query_engine.dart'
+    show
+        buildTagFtsQuery,
+        buildTagMultiTokenFtsQuery,
+        buildTagMultiTokenShortGramQuery,
+        buildTagPrefixQuery,
+        buildTagShortGramQuery,
+        computePrefixUpperBound,
+        queryTagDatabaseForTest;
+export 'package:novelai_harness/data/services/tag_dictionary/tag_dictionary_sqlite_importer.dart'
+    show buildTagDatabaseFromTsvForTest;
 
 /// Danbooru 本地离线标签词典服务 (SQLite + FTS5 引擎，零全表常驻内存)
 class TagDictionaryService {
@@ -59,8 +62,8 @@ class TagDictionaryService {
   Completer<void>? _searchDrainCompleter;
   Future<void> _replaceQueue = Future.value();
   Future<void>? _loadingFuture;
-  _TagDictionarySearchWorker? _searchWorker;
-  Future<_TagDictionarySearchWorker>? _searchWorkerStarting;
+  TagDictionarySearchWorker? _searchWorker;
+  Future<TagDictionarySearchWorker>? _searchWorkerStarting;
   final List<Future<void> Function()> _beforeDbReplaceHooks =
       <Future<void> Function()>[];
 
@@ -104,8 +107,8 @@ class TagDictionaryService {
   final Map<String, DanbooruTagCategory> _specialTagToCat = {};
 
   /// 主线程点查 LRU 缓存 (上限 1024 条，null 表示已查库但未命中)
-  final LinkedHashMap<String, _TagLookupRecord?> _lookupLru =
-      LinkedHashMap<String, _TagLookupRecord?>();
+  final LinkedHashMap<String, TagLookupRecord?> _lookupLru =
+      LinkedHashMap<String, TagLookupRecord?>();
 
   /// 查询结果缓存
   final Map<String, List<TagSuggestion>> _queryCache = {};
@@ -181,8 +184,13 @@ class TagDictionaryService {
         data.lengthInBytes,
       );
       await _rebuildFromGzip(compressed);
-    } catch (e) {
-      debugPrint('[TagDictionaryService] 词库加载失败或资产未找到: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'loadBundledDictionary',
+        error: e,
+        stackTrace: stackTrace,
+      );
       _closeDb();
       _entryCount = 0;
       _loaded = true;
@@ -207,7 +215,7 @@ class TagDictionaryService {
         );
         if (schemaRows.isNotEmpty) {
           schemaOk =
-              schemaRows.first['value'] == '$_kTagDictionarySchemaVersion';
+              schemaRows.first['value'] == '$kTagDictionarySchemaVersion';
         }
       } catch (e, st) {
         DiagnosticLogger.logError(
@@ -240,8 +248,13 @@ class TagDictionaryService {
 
       _swapDb(db, total, fromInstalled: fromInstalled);
       return true;
-    } catch (e) {
-      debugPrint('[TagDictionaryService] 打开既有词库 DB 失败，将重建: $e');
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'TagDictionaryService',
+        operation: 'openExistingDatabase',
+        error: e,
+        stackTrace: stackTrace,
+      );
       return false;
     }
   }
@@ -253,7 +266,7 @@ class TagDictionaryService {
     final dbPath = await _resolveDbPath();
     if (dbPath == null || !backgroundSearchEnabled) {
       final db = sqlite3.openInMemory();
-      final total = _buildSqliteDatabaseFromTsv(
+      final total = buildSqliteDatabaseFromTsv(
         db,
         rawTsv,
         fromInstalled: fromInstalled,
@@ -263,7 +276,7 @@ class TagDictionaryService {
     }
 
     final tmpPath = '$dbPath.${DateTime.now().microsecondsSinceEpoch}.tmp';
-    final total = await runIsolated(_buildDiskDbFromTsvTask, (
+    final total = await runIsolated(buildDiskDbFromTsvTask, (
       tmpPath: tmpPath,
       rawTsv: rawTsv,
       fromInstalled: fromInstalled,
@@ -281,13 +294,13 @@ class TagDictionaryService {
     if (dbPath == null) {
       final raw = utf8.decode(GZipCodec().decode(compressed));
       final db = sqlite3.openInMemory();
-      final total = _buildSqliteDatabaseFromTsv(db, raw, fromInstalled: false);
+      final total = buildSqliteDatabaseFromTsv(db, raw, fromInstalled: false);
       _swapDb(db, total, fromInstalled: false);
       return;
     }
 
     final tmpPath = '$dbPath.${DateTime.now().microsecondsSinceEpoch}.tmp';
-    final total = await runIsolated(_buildDiskDbFromGzipTask, (
+    final total = await runIsolated(buildDiskDbFromGzipTask, (
       tmpPath: tmpPath,
       gzipBytes: IsolateBytes(compressed),
       fromInstalled: false,
@@ -302,20 +315,7 @@ class TagDictionaryService {
     }
   }
 
-  static void _tryDeleteSidecarFiles(String dbPath) {
-    for (final suffix in const ['-wal', '-shm', '-journal']) {
-      final sidecar = File('$dbPath$suffix');
-      if (sidecar.existsSync()) {
-        try {
-          sidecar.deleteSync();
-        } catch (_) {}
-      }
-    }
-  }
-
-  /// Windows 下将临时 SQLite 替换到目标路径：等待在途检索释放句柄、清理残留 WAL/SHM、
-  /// 失败时短退避重试；若目标文件仍被外部进程/杀毒占用，则降级切至带时间戳的独立 DB 文件，
-  /// 避免直接失败回退旧词库。
+  /// Windows 下将临时 SQLite 替换到目标路径。
   @visibleForTesting
   static Future<String> replaceDbFileSafely(
     String tmpPath,
@@ -326,41 +326,7 @@ class TagDictionaryService {
       Duration(milliseconds: 160),
       Duration(milliseconds: 300),
     ],
-  }) async {
-    final tmpFile = File(tmpPath);
-    final target = File(dbPath);
-
-    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
-      _tryDeleteSidecarFiles(dbPath);
-      if (target.existsSync()) {
-        try {
-          target.deleteSync();
-        } catch (_) {}
-      }
-      try {
-        tmpFile.renameSync(dbPath);
-        _tryDeleteSidecarFiles(tmpPath);
-        return dbPath;
-      } on FileSystemException {
-        if (attempt < retryDelays.length) {
-          await Future<void>.delayed(retryDelays[attempt]);
-          continue;
-        }
-      }
-    }
-
-    // 目标文件持续被外部占用 (典型为 Windows errno=5): 启用独立版本化 DB 文件，不丢失在线词库
-    final dir = p.dirname(dbPath);
-    final baseName = p.basenameWithoutExtension(dbPath);
-    final ext = p.extension(dbPath);
-    final fallbackPath = p.join(
-      dir,
-      '${baseName}_${DateTime.now().microsecondsSinceEpoch}$ext',
-    );
-    tmpFile.renameSync(fallbackPath);
-    _tryDeleteSidecarFiles(tmpPath);
-    return fallbackPath;
-  }
+  }) => replaceTagDbFileSafely(tmpPath, dbPath, retryDelays: retryDelays);
 
   Future<void> _runBeforeDbReplaceHooks() async {
     if (_beforeDbReplaceHooks.isEmpty) return;
@@ -394,10 +360,10 @@ class TagDictionaryService {
     final db = sqlite3.open(activePath, mode: OpenMode.readOnly);
     db.execute('PRAGMA cache_size = -1024;');
     _swapDb(db, total, fromInstalled: fromInstalled);
-    _pruneStaleDbFiles(p.dirname(activePath), keepPath: activePath);
+    pruneStaleTagDbFiles(p.dirname(activePath), keepPath: activePath);
   }
 
-  Future<_TagDictionarySearchWorker> _ensureSearchWorker() async {
+  Future<TagDictionarySearchWorker> _ensureSearchWorker() async {
     final existing = _searchWorker;
     if (existing != null && !existing.isClosed) {
       return existing;
@@ -406,8 +372,8 @@ class TagDictionaryService {
     if (starting != null) return starting;
 
     final task = () async {
-      late final _TagDictionarySearchWorker worker;
-      worker = await _TagDictionarySearchWorker.spawn(
+      late final TagDictionarySearchWorker worker;
+      worker = await TagDictionarySearchWorker.spawn(
         onUnexpectedExit: () {
           if (identical(_searchWorker, worker)) {
             _searchWorker = null;
@@ -446,29 +412,6 @@ class TagDictionaryService {
     }
   }
 
-  static void _pruneStaleDbFiles(String dirPath, {required String keepPath}) {
-    try {
-      final keepBase = p.basename(keepPath).toLowerCase();
-      final dir = Directory(dirPath);
-      if (!dir.existsSync()) return;
-      for (final entity in dir.listSync(followLinks: false)) {
-        if (entity is! File) continue;
-        final name = p.basename(entity.path);
-        final lower = name.toLowerCase();
-        if (lower == keepBase) continue;
-        final isStaleTemp =
-            lower.startsWith('danbooru_dict.db.') && lower.endsWith('.tmp');
-        final isOldVersioned =
-            lower.startsWith('danbooru_dict_') && lower.endsWith('.db');
-        if (!isStaleTemp && !isOldVersioned) continue;
-        try {
-          entity.deleteSync();
-          _tryDeleteSidecarFiles(entity.path);
-        } catch (_) {}
-      }
-    } catch (_) {}
-  }
-
   void _swapDb(Database db, int total, {required bool fromInstalled}) {
     _closeDb();
     _db = db;
@@ -502,7 +445,7 @@ class TagDictionaryService {
     _queryCache.clear();
   }
 
-  _TagLookupRecord? _lookupTag(String key) {
+  TagLookupRecord? _lookupTag(String key) {
     if (_lookupLru.containsKey(key)) {
       final hit = _lookupLru.remove(key);
       _lookupLru[key] = hit;
@@ -510,14 +453,14 @@ class TagDictionaryService {
     }
     final stmt = _lookupStmt;
     if (stmt == null) return null;
-    _TagLookupRecord? record;
+    TagLookupRecord? record;
     try {
       final rows = stmt.select([key]);
       if (rows.isNotEmpty) {
         final row = rows.first;
         final zh = row['zh'] as String?;
         final catCode = (row['cat'] as int?) ?? 0;
-        record = _TagLookupRecord(
+        record = TagLookupRecord(
           (zh != null && zh.isNotEmpty) ? zh : null,
           DanbooruTagCategory.fromCode(catCode.toString()),
         );
@@ -568,18 +511,18 @@ class TagDictionaryService {
         : const <TagSuggestion>[];
 
     // 2. 年代标签 (year XXXX) 动态合成
-    final yearMatches = _yearTagMatches(rawQ, limit, category: category);
+    final yearMatches = yearTagMatches(rawQ, limit, category: category);
 
     await ensureLoaded();
     final revision = _revision;
     if (_entryCount == 0 || _db == null) {
-      final specialMatches = _scanEntries(
+      final specialMatches = scanTagDictEntries(
         const [],
         rawQ,
         category: category,
         limit: limit,
       );
-      final fallback = _dedupeSuggestions([
+      final fallback = dedupeTagSuggestions([
         ...comboMatches,
         ...yearMatches,
         ...specialMatches,
@@ -618,7 +561,7 @@ class TagDictionaryService {
         }
       }
     } else {
-      dictMatches = _queryDatabase(
+      dictMatches = queryTagDatabase(
         _db!,
         rawQ,
         category: category,
@@ -635,7 +578,7 @@ class TagDictionaryService {
       );
     }
 
-    final matches = _dedupeSuggestions([
+    final matches = dedupeTagSuggestions([
       ...comboMatches,
       ...yearMatches,
       ...dictMatches,

@@ -175,7 +175,7 @@ abstract final class HarnessPromptBuilder {
     }
     if (enabledTools.any((t) => t.name == 'danbooru_tags')) {
       buffer.writeln(
-        '查询常规 Danbooru / NovelAI 标签时，优先使用 danbooru_tags(action: "local", query: "...") 离线秒查（支持逗号分隔多词或 queries 数组）；'
+        '查询常规 Danbooru / NovelAI 标签时，优先使用 danbooru_tags(action: "local", query: "...") 离线秒查（支持逗号分隔多词、queries 或 tags 数组批量核验，单次最多 24 条）；'
         '复杂自然语言描述用 action: "search"，共现关联/画师推荐用 action: "related" / "artists" 并传 tags（未展开顶层 Schema 时经由 run_pipeline 调用）。',
       );
     }

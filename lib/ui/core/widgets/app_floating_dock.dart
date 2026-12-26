@@ -2,6 +2,7 @@ import 'dart:async' show Timer;
 import 'dart:ui';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
@@ -9,12 +10,12 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 ///
 /// 在桌面画布平移、缩放、笔刷绘制或历史列表滚动期间暂停实时高斯模糊，
 /// 静止后经短暂防抖延迟恢复分组毛玻璃渲染。
-class AppFloatingDockMotionController extends ValueNotifier<bool> {
+class AppFloatingDockMotionController extends ValueNotifier<bool>
+    with SafeChangeNotifierMixin {
   final Duration settleDelay;
 
   int _activeHoldCount = 0;
   Timer? _settleTimer;
-  bool _disposed = false;
 
   AppFloatingDockMotionController({
     this.settleDelay = const Duration(milliseconds: 140),
@@ -22,7 +23,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool> {
 
   /// 标记持续手势开始 (需与 [endMotion] 成对调用)
   void beginMotion() {
-    if (_disposed) return;
+    if (isDisposed) return;
     _activeHoldCount++;
     _settleTimer?.cancel();
     _settleTimer = null;
@@ -33,7 +34,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool> {
 
   /// 标记持续手势结束，在所有持锁归零后延迟恢复实时模糊
   void endMotion() {
-    if (_disposed) return;
+    if (isDisposed) return;
     if (_activeHoldCount > 0) {
       _activeHoldCount--;
     }
@@ -44,7 +45,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool> {
 
   /// 脉冲式暂停实时模糊 (适用于滚轮缩放、列表滚动等离散帧事件)
   void pulseMotion() {
-    if (_disposed) return;
+    if (isDisposed) return;
     if (!value) {
       value = true;
     }
@@ -57,7 +58,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool> {
     _settleTimer?.cancel();
     _settleTimer = Timer(settleDelay, () {
       _settleTimer = null;
-      if (_disposed || _activeHoldCount > 0) return;
+      if (isDisposed || _activeHoldCount > 0) return;
       if (value) {
         value = false;
       }
@@ -66,7 +67,7 @@ class AppFloatingDockMotionController extends ValueNotifier<bool> {
 
   @override
   void dispose() {
-    _disposed = true;
+    markDisposed();
     _settleTimer?.cancel();
     _settleTimer = null;
     super.dispose();

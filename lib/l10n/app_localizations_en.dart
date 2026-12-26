@@ -5998,4 +5998,347 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantSegmentRuntime => 'Runtime & Context';
+
+  @override
+  String get chatToolNameGenerate => 'Generate image';
+
+  @override
+  String get chatToolNameUpscale => 'Upscale image';
+
+  @override
+  String get chatToolNameInpaint => 'Inpaint image';
+
+  @override
+  String get chatToolNameGetInpaintGeometry => 'Read inpaint region';
+
+  @override
+  String get chatToolNameAiEditImage => 'AI edit image';
+
+  @override
+  String get chatToolNameSuggestTags => 'Suggest tags';
+
+  @override
+  String get chatToolNameAccountInfo => 'Check account quota';
+
+  @override
+  String get chatToolNameGetStudioParameters => 'Read studio parameters';
+
+  @override
+  String get chatToolNameUpdateStudioParameters => 'Update studio parameters';
+
+  @override
+  String get chatToolNameRunPipeline => 'Run pipeline';
+
+  @override
+  String get chatToolNameViewCanvasImage => 'View canvas image';
+
+  @override
+  String get chatToolNameViewAnnotations => 'View annotations';
+
+  @override
+  String get chatToolNameAddAnnotation => 'Add annotation';
+
+  @override
+  String get chatToolNameUpdateAnnotation => 'Update annotation';
+
+  @override
+  String get chatToolNameRemoveAnnotation => 'Remove annotation';
+
+  @override
+  String get chatToolNameClearAnnotations => 'Clear annotations';
+
+  @override
+  String get chatToolNameManageAnnotations => 'Manage annotations';
+
+  @override
+  String get chatToolNameListCharacterPrompts => 'List character prompts';
+
+  @override
+  String get chatToolNameAddCharacterPrompt => 'Add character prompt';
+
+  @override
+  String get chatToolNameUpdateCharacterPrompt => 'Update character prompt';
+
+  @override
+  String get chatToolNameRemoveCharacterPrompt => 'Remove character prompt';
+
+  @override
+  String get chatToolNameManageCharacterPrompts => 'Manage character prompts';
+
+  @override
+  String get chatToolNameReferenceGuides => 'Manage reference guides';
+
+  @override
+  String get chatToolNameDanbooruSearchTags => 'Search Danbooru tags';
+
+  @override
+  String get chatToolNameDanbooruRelatedTags => 'Find related tags';
+
+  @override
+  String get chatToolNameDanbooruRecommendArtists => 'Recommend artists';
+
+  @override
+  String get chatToolNameDanbooruTags => 'Query Danbooru tags';
+
+  @override
+  String get chatToolNameSearchPromptLibrary => 'Search prompt library';
+
+  @override
+  String get chatToolNameAddPromptLibraryEntry => 'Add library entry';
+
+  @override
+  String get chatToolNameUpdatePromptLibraryEntry => 'Update library entry';
+
+  @override
+  String get chatToolNameDeletePromptLibraryEntry => 'Delete library entry';
+
+  @override
+  String get chatToolNameSetPromptLibraryPreview => 'Set library preview';
+
+  @override
+  String get chatToolNameGenerateLibraryPreview => 'Generate library preview';
+
+  @override
+  String get chatToolNamePromptLibrary => 'Prompt library';
+
+  @override
+  String get chatToolNameWebSearch => 'Web search';
+
+  @override
+  String get chatToolNameWebExtract => 'Extract web page';
+
+  @override
+  String get chatToolNameWebResearch => 'Web research';
+
+  @override
+  String get chatToolNameGetSearchDomains => 'Check search domains';
+
+  @override
+  String get chatToolNameLoadSkill => 'Load skill';
+
+  @override
+  String get chatToolNameContextMemory => 'Update session memory';
+
+  @override
+  String get chatToolNameDescribeTools => 'Inspect tools';
+
+  @override
+  String get chatToolNameAskUser => 'Ask user';
+
+  @override
+  String chatToolPipelineSteps(int count) {
+    return 'Pipeline ($count steps)';
+  }
+
+  @override
+  String chatTimelineRunningStep(String title) {
+    return '$title...';
+  }
+
+  @override
+  String chatTimelineActionsWithErrors(int total, int errorCount) {
+    return 'Ran $total actions ($errorCount failed)';
+  }
+
+  @override
+  String chatTimelineCompletedSingle(String title) {
+    return 'Completed · $title';
+  }
+
+  @override
+  String chatTimelineCompletedMultiple(int total, String title) {
+    return 'Ran $total actions · $title';
+  }
+
+  @override
+  String get chatTimelineShowFullReasoning => 'Show full reasoning';
+
+  @override
+  String get chatTimelineFooterRunning => 'Running...';
+
+  @override
+  String chatTimelineFooterErrors(int errorCount) {
+    return '$errorCount action(s) failed';
+  }
+
+  @override
+  String get chatTimelineFooterCompleted => 'Completed';
+
+  @override
+  String get organizerLogFallbackToolCall => 'Tool call';
+
+  @override
+  String get organizerLogFallbackToolResult => 'Tool result';
+
+  @override
+  String get organizerLogFallbackError => 'Organization failed';
+
+  @override
+  String get organizerLogThinkingLive => 'Thinking';
+
+  @override
+  String get organizerLogSummarizingLive => 'Summarizing';
+
+  @override
+  String get organizerLogReportTitle => 'Summary report';
+
+  @override
+  String get organizerStatusStopRequested => 'Stopping organizer…';
+
+  @override
+  String get organizerPreviewNoApiKey =>
+      'NovelAI API key is not configured; cannot auto-regenerate preview.';
+
+  @override
+  String organizerPreviewOpusProtected(int cost) {
+    return 'Cannot generate this preview for free (estimated $cost Anlas; Opus free mode enabled). Skipped regeneration and kept the existing preview.';
+  }
+
+  @override
+  String get organizerPreviewWorkbenchClosed =>
+      'Workbench closed; canceled saving preview.';
+
+  @override
+  String get organizerPreviewEmptyBytes =>
+      'Preview generation returned empty bytes.';
+
+  @override
+  String get organizerPreviewSaveFailed =>
+      'Failed to save preview image to disk.';
+
+  @override
+  String organizerPreviewEntryNotFound(String title) {
+    return 'Entry \"$title\" no longer exists.';
+  }
+
+  @override
+  String organizerPreviewRegenerated(
+    String title,
+    String id,
+    int width,
+    int height,
+  ) {
+    return 'Regenerated dedicated preview for \"$title\" ($id) (${width}x$height).';
+  }
+
+  @override
+  String organizerPreviewFailed(String error) {
+    return 'Preview regeneration failed: $error';
+  }
+
+  @override
+  String get organizerStatusMissingApiKey =>
+      'Organizer not started: model API key not configured';
+
+  @override
+  String get organizerLogTitleMissingConfig => 'Missing configuration';
+
+  @override
+  String organizerLogMissingApiKeyDetail(String modelLabel) {
+    return 'Configure an API key for \"$modelLabel\" in Settings or switch to a configured model.';
+  }
+
+  @override
+  String organizerStatusOrganizingOne(String itemId) {
+    return 'Organizing inbox item $itemId…';
+  }
+
+  @override
+  String organizerStatusOrganizingAll(int count) {
+    return 'Organizing all $count inbox items…';
+  }
+
+  @override
+  String get organizerLogTitleStarted => 'Background organizer started';
+
+  @override
+  String organizerLogModelSegment(String modelLabel, String suffix) {
+    return 'Model: $modelLabel$suffix';
+  }
+
+  @override
+  String get organizerLogFollowingMainSuffix => ' (following main model)';
+
+  @override
+  String organizerLogThinkingSegment(String effort) {
+    return 'Thinking: $effort';
+  }
+
+  @override
+  String organizerLogVisionSegment(String mode) {
+    return 'Vision: $mode';
+  }
+
+  @override
+  String get organizerLogVisionSupported => 'Supported';
+
+  @override
+  String get organizerLogVisionTextOnly => 'Text only';
+
+  @override
+  String organizerLogAutoRerunSegment(String state) {
+    return 'Auto-rerun preview: $state';
+  }
+
+  @override
+  String get organizerLogEnabled => 'On';
+
+  @override
+  String get organizerLogDisabled => 'Off';
+
+  @override
+  String organizerLogPresetSegment(String name) {
+    return 'Preset: $name (+built-in rules)';
+  }
+
+  @override
+  String get organizerLogRulesBuiltInOnly => 'Rules: Built-in only';
+
+  @override
+  String get organizerLogCustomInstructionsAttached =>
+      'Custom instructions attached';
+
+  @override
+  String organizerLogAllowedCategoriesSegment(String categories) {
+    return 'Allowed categories: $categories';
+  }
+
+  @override
+  String organizerStatusCallingTool(String toolName) {
+    return 'Calling tool: $toolName';
+  }
+
+  @override
+  String get organizerLogVisualImageAttached => '[Visual image attached]';
+
+  @override
+  String get organizerLogToolResultError => 'Tool returned error';
+
+  @override
+  String get organizerLogToolResultDone => 'Tool completed';
+
+  @override
+  String organizerLogRetryTitle(int attempt, int maxAttempts) {
+    return 'Auto-retry ($attempt/$maxAttempts)';
+  }
+
+  @override
+  String get organizerLogRuntimeErrorTitle => 'Runtime error';
+
+  @override
+  String get organizerLogStartFailedTitle => 'Failed to start';
+
+  @override
+  String get organizerStatusStopped => 'Organizer stopped';
+
+  @override
+  String get organizerStatusEndedWithError => 'Organizer ended with errors';
+
+  @override
+  String get organizerStatusCompleted => 'Background organization completed';
+
+  @override
+  String organizerLogFinishSummary(int remainingInbox, int totalEntries) {
+    return '$remainingInbox inbox item(s) remaining · $totalEntries library entries total.';
+  }
 }
