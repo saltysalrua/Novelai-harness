@@ -86,7 +86,7 @@ class StudioPendingPromptCoordinator {
         message: message,
         tone: tone,
         icon: icon,
-        duration: const Duration(seconds: 8),
+        duration: AppToastDurations.long,
         actionLabel: l10n.askCardNoticeAction,
         onAction: onNavigateToQuestion,
         alignment: Alignment.topCenter,

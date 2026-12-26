@@ -159,7 +159,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
       context,
       message: context.l10n.notificationCenterCopied,
       tone: AppToastTone.success,
-      duration: const Duration(seconds: 2),
+      duration: AppToastDurations.short,
       enableBlur: false,
     );
   }

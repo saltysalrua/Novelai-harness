@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -82,16 +81,8 @@ class AppKeyValueRow extends StatefulWidget {
   State<AppKeyValueRow> createState() => _AppKeyValueRowState();
 }
 
-class _AppKeyValueRowState extends State<AppKeyValueRow> {
-  bool _isCopied = false;
-  Timer? _copiedTimer;
-
-  @override
-  void dispose() {
-    _copiedTimer?.cancel();
-    super.dispose();
-  }
-
+class _AppKeyValueRowState extends State<AppKeyValueRow>
+    with AppCopyFeedbackMixin {
   Future<void> _handleCopy() async {
     if (widget.onCopy != null) {
       widget.onCopy!();
@@ -100,13 +91,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
     }
 
     if (!mounted) return;
-    setState(() => _isCopied = true);
-    _copiedTimer?.cancel();
-    _copiedTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) {
-        setState(() => _isCopied = false);
-      }
-    });
+    triggerCopyFeedback();
   }
 
   @override
@@ -122,7 +107,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
       fontSize: widget.fontSize,
       fontFamily: widget.isMonospace ? 'monospace' : null,
       fontWeight: FontWeight.w600,
-      color: _isCopied ? colors.success : resolvedValueColor,
+      color: isCopied ? colors.success : resolvedValueColor,
     );
 
     Widget row = Padding(
@@ -158,12 +143,12 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
                     ),
                   ),
                 ),
-                if (widget.copyable || _isCopied) ...[
+                if (widget.copyable || isCopied) ...[
                   const SizedBox(width: 4),
                   AppIconSwap(
-                    swapKey: _isCopied,
+                    swapKey: isCopied,
                     enableBlur: false,
-                    child: _isCopied
+                    child: isCopied
                         ? AppSuccessCheck(
                             key: const ValueKey('copied'),
                             size: widget.fontSize,
@@ -209,7 +194,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow> {
     final effectiveTooltip =
         widget.tooltip ??
         (widget.copyable
-            ? (_isCopied
+            ? (isCopied
                   ? (context.maybeL10n?.commonCopied ?? '已复制')
                   : (context.maybeL10n?.commonClickToCopy ?? '点击复制'))
             : null);

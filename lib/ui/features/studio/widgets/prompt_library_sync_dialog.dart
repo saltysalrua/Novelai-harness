@@ -197,7 +197,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
       context,
       message: context.l10n.librarySyncConfigSaved,
       tone: AppToastTone.success,
-      duration: const Duration(seconds: 2),
+      duration: AppToastDurations.short,
     );
   }
 
@@ -260,7 +260,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
         context,
         message: summary,
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     } catch (e) {
       if (!mounted) return;
@@ -273,7 +273,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
         context,
         message: msg,
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     }
   }

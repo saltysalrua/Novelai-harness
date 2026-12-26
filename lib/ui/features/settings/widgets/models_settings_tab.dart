@@ -536,9 +536,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                     context,
                                     message: l10n.settingsEndpointCopied,
                                     tone: AppToastTone.success,
-                                    duration: const Duration(
-                                      milliseconds: 1400,
-                                    ),
+                                    duration: AppToastDurations.brief,
                                   );
                                 },
                                 borderRadius: BorderRadius.circular(

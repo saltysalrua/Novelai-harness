@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -35,16 +35,15 @@ class ToolEditorDialog extends StatefulWidget {
   State<ToolEditorDialog> createState() => _ToolEditorDialogState();
 }
 
-class _ToolEditorDialogState extends State<ToolEditorDialog> {
+class _ToolEditorDialogState extends State<ToolEditorDialog>
+    with AppCopyFeedbackMixin {
   late final TextEditingController _nameController;
   late final TextEditingController _labelController;
   late final TextEditingController _descController;
   late final TextEditingController _schemaController;
   late final TextEditingController _templateController;
   late final SmoothWheelScrollController _scrollController;
-  bool _copiedSchema = false;
   int _errorShakeTrigger = 0;
-  Timer? _copyResetTimer;
 
   @override
   void initState() {
@@ -78,7 +77,6 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
 
   @override
   void dispose() {
-    _copyResetTimer?.cancel();
     _scrollController.dispose();
     _nameController.dispose();
     _labelController.dispose();
@@ -90,11 +88,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
 
   void _copySchema() {
     Clipboard.setData(ClipboardData(text: _schemaController.text));
-    _copyResetTimer?.cancel();
-    setState(() => _copiedSchema = true);
-    _copyResetTimer = Timer(const Duration(milliseconds: 1600), () {
-      if (mounted) setState(() => _copiedSchema = false);
-    });
+    triggerCopyFeedback();
     showAppToast(
       context,
       message: context.l10n.toolCopySchemaSuccess,
@@ -347,9 +341,9 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           AppIconSwap(
-            swapKey: _copiedSchema,
+            swapKey: isCopied,
             enableBlur: false,
-            child: _copiedSchema
+            child: isCopied
                 ? AppSuccessCheck(
                     key: const ValueKey<bool>(true),
                     size: 13,
@@ -367,7 +361,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog> {
             l10n.toolCopySchema,
             style: TextStyle(
               fontSize: 11.5,
-              color: _copiedSchema ? colors.success : colors.primary,
+              color: isCopied ? colors.success : colors.primary,
               fontWeight: FontWeight.w500,
             ),
           ),

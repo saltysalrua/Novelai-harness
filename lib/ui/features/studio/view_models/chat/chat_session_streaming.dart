@@ -155,7 +155,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   }
 
   void _handleHarnessEvent(HarnessEvent event, List<String> attemptReasons) {
-    if (_disposed) return;
+    if (isDisposed) return;
     if (event is ThoughtDeltaEvent) {
       if (_streamingAssistantMsgId != null) {
         _streamingText.appendThoughts(event.delta);
@@ -236,7 +236,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     _chatCompletion = null;
     _isChatStreaming = false;
     _streamingAssistantMsgId = null;
-    if (!_disposed) {
+    if (!isDisposed) {
       _streamingText.reset();
       // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
       unawaited(_configService.saveActiveSessionId(currentSessionId));
@@ -261,7 +261,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     } else {
       _isChatStreaming = false;
     }
-    if (_disposed) return;
+    if (isDisposed) return;
     _host.setStatusMessage(_host.l10n.vmChatForceAborted);
     _broadcastLocal();
   }

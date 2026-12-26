@@ -63,9 +63,6 @@ const double _kNaiSpecialBoost = 92.0;
 const int _kOldestYearTag = 1900;
 const int _kTagDictionarySchemaVersion = 2;
 
-@visibleForTesting
-const int tagDictionarySchemaVersionForTest = _kTagDictionarySchemaVersion;
-
 bool _isCjkPunctuation(int cu) {
   return cu == 0x3000 || //
       cu == 0x3001 || // 、

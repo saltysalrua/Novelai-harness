@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 
 /// 增量流式文本缓冲：使用 [StringBuffer] 避免每 token 拷贝整段字符串，
 /// 并随增量 O(delta) 维护括号计数与标记特征位，干净文本零全量 `ReplyMarker.strip` 扫描。
@@ -94,7 +95,8 @@ class _IncrementalStreamingBuffer {
 /// 流式期间 StudioViewModel 不再为每个增量执行 notifyListeners()，
 /// 主工作台、参数面板与画板零重绘。阶段 4 拆解领域 Controller 时
 /// 可直接整体迁移，无 ViewModel 寄生成本。
-class StreamingTextController extends ChangeNotifier {
+class StreamingTextController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   final _IncrementalStreamingBuffer _thoughts = _IncrementalStreamingBuffer();
   final _IncrementalStreamingBuffer _content = _IncrementalStreamingBuffer();
   String? _notice;
@@ -174,6 +176,7 @@ class StreamingTextController extends ChangeNotifier {
 
   @override
   void dispose() {
+    markDisposed();
     _flushTimer?.cancel();
     _flushTimer = null;
     super.dispose();
@@ -185,7 +188,8 @@ class StreamingTextController extends ChangeNotifier {
 /// 去噪预览帧与步数进度只通知局部监听者 (画板占位卡、历史缩略图、
 /// 生成坞按钮文案)，中间帧不触发 StudioViewModel.notifyListeners()。
 /// 生成开始/结束等结构变化仍由 ViewModel 全局通知。
-class LiveProgressController extends ChangeNotifier {
+class LiveProgressController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   Uint8List? _previewBytes;
   int _currentStep = 0;
   int _totalSteps = 28;

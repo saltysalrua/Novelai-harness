@@ -7,6 +7,7 @@ import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -273,23 +274,11 @@ class PromptCopyIconButton extends StatefulWidget {
   State<PromptCopyIconButton> createState() => _PromptCopyIconButtonState();
 }
 
-class _PromptCopyIconButtonState extends State<PromptCopyIconButton> {
-  bool _copied = false;
-  Timer? _resetTimer;
-
-  @override
-  void dispose() {
-    _resetTimer?.cancel();
-    super.dispose();
-  }
-
+class _PromptCopyIconButtonState extends State<PromptCopyIconButton>
+    with AppCopyFeedbackMixin {
   void _handleTap() {
     widget.onCopy();
-    _resetTimer?.cancel();
-    setState(() => _copied = true);
-    _resetTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) setState(() => _copied = false);
-    });
+    triggerCopyFeedback();
   }
 
   @override
@@ -309,13 +298,13 @@ class _PromptCopyIconButtonState extends State<PromptCopyIconButton> {
         height: widget.size,
         alignment: Alignment.center,
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        backgroundColor: _copied ? copiedBg : null,
-        hoverColor: _copied ? copiedBg : colors.mutedBackground,
+        backgroundColor: isCopied ? copiedBg : null,
+        hoverColor: isCopied ? copiedBg : colors.mutedBackground,
         semanticButton: true,
         child: AppIconSwap(
-          swapKey: _copied,
+          swapKey: isCopied,
           enableBlur: false,
-          child: _copied
+          child: isCopied
               ? AppSuccessCheck(size: widget.iconSize, color: colors.success)
               : Icon(
                   Icons.copy_outlined,

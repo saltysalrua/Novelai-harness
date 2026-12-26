@@ -10,7 +10,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         context,
         message: context.l10n.libraryEditWorkspaceRefsEmpty,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -58,7 +58,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         wsVibes.length,
       ),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 

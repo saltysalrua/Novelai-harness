@@ -11,7 +11,6 @@ import 'package:novelai_harness/data/services/config_service.dart';
 /// 回调类型，用于生图成功后通知 UI 刷新画板
 typedef OnImageGeneratedCallback = void Function(NaiGeneratedImage image);
 typedef OnStreamProgressCallback = void Function(NaiStreamProgress progress);
-typedef OnParamsUsedCallback = void Function(NaiGenerationParams params);
 
 /// 回调类型：生图请求真正发出前通知 UI
 /// (供工作台捕获浏览位置并应用生图前的种子更新，与手动生图同语义)

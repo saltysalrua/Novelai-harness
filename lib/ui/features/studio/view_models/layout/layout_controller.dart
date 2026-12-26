@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
 
 enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
@@ -15,7 +16,7 @@ abstract interface class LayoutControllerHost {
 
 /// 工作台布局与持久化偏好独立领域控制器：
 /// 集中管理三栏分割线、侧栏页签与折叠、提示词输入框高度与 UI 缩放防抖落盘。
-class LayoutController extends ChangeNotifier {
+class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   LayoutController({required this._host, required this._configService});
 
   final LayoutControllerHost _host;
@@ -44,7 +45,6 @@ class LayoutController extends ChangeNotifier {
   Timer? _splitWidthSaveTimer;
   Timer? _uiZoomSaveTimer;
   bool _uiZoomDirty = false;
-  bool _alive = true;
 
   double get splitLeftWidth => _splitLeftWidth;
   double get splitRightWidth => _splitRightWidth;
@@ -66,12 +66,12 @@ class LayoutController extends ChangeNotifier {
   double get characterNegativePromptHeight => _characterNegativePromptHeight;
 
   void _broadcastLocal() {
-    if (!_alive) return;
+    if (!isAlive) return;
     super.notifyListeners();
   }
 
   void _broadcastShell() {
-    if (!_alive) return;
+    if (!isAlive) return;
     super.notifyListeners();
     _host.requestGlobalNotify();
   }
@@ -166,7 +166,7 @@ class LayoutController extends ChangeNotifier {
   // ------------------------- 提示词高度与分割线 -------------------------
 
   void _schedulePromptHeightsSave() {
-    if (!_alive) return;
+    if (!isAlive) return;
     _promptHeightsSaveTimer?.cancel();
     _promptHeightsSaveTimer = Timer(const Duration(milliseconds: 300), () {
       _configService.savePromptFieldHeights(
@@ -369,7 +369,7 @@ class LayoutController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _splitWidthSaveTimer?.cancel();
     _splitWidthSaveTimer = null;
     _uiZoomSaveTimer?.cancel();

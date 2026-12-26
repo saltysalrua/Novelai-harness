@@ -13,7 +13,7 @@ part of 'studio_view_model.dart';
 /// - [board]          自由大画布与批注连线 ([BoardController])
 /// - [chat]           对话流、会话管理、回溯与提问卡片 ([ChatSessionController])
 /// - [canvas]         主画板选图、历史图库、自适应取色与水印导出 ([CanvasGalleryController])
-mixin _StudioCore on ChangeNotifier {
+mixin _StudioCore on SafeChangeNotifierMixin {
   late final ConfigService _configService;
   late final NovelAiRepository _repository;
   late final bool _ownsRepository;
@@ -139,9 +139,6 @@ mixin _StudioCore on ChangeNotifier {
   bool _rtxDisposed = false;
   Future<void>? _rtxOperation;
   bool get supportsRtxUpscale => _repository.supportsRtxUpscale;
-
-  /// 宿主已 dispose。异步回调不得再 notifyListeners。
-  bool _disposed = false;
 
   /// 生图/修复实时进度控制器：去噪预览帧与步数只驱动占位卡/缩略图/按钮局部刷新
   final LiveProgressController _liveProgressController =
@@ -442,7 +439,7 @@ mixin _StudioCore on ChangeNotifier {
   };
 
   void _notifyNotificationChanged() {
-    if (!_disposed) {
+    if (!isDisposed) {
       notificationNotifier.value++;
     }
   }

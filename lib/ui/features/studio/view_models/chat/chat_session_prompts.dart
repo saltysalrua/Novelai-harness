@@ -19,7 +19,7 @@ mixin _ChatSessionPromptsMixin on _ChatSessionCore {
       return answers;
     } finally {
       _activeQuestionPrompt = null;
-      if (!_disposed) _broadcastLocal();
+      if (!isDisposed) _broadcastLocal();
     }
   }
 

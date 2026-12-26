@@ -11,8 +11,8 @@ import 'package:novelai_harness/data/services/notification_history_service.dart'
 import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
 import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:path/path.dart' as p;
 

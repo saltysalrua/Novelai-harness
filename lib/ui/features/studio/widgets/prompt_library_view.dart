@@ -304,7 +304,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryExportCopied,
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     } catch (e) {
       if (!mounted) return;
@@ -312,7 +312,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryExportFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }
@@ -330,7 +330,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryImportSuccess(count),
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     }
   }
@@ -362,7 +362,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: message,
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -377,7 +377,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.libraryApplyStyleSuccess(combo.title),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -441,7 +441,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         parts.join(' + '),
       ),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1600),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -473,7 +473,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryApplyRefMissingFiles,
         tone: AppToastTone.warning,
-        duration: const Duration(milliseconds: 1600),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -484,7 +484,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         parts.join(' + '),
       ),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1600),
+      duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
           ? l10n.libraryReturnToWorkbench
           : null,
@@ -499,7 +499,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySentComboToAgent(combo.title),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
     (widget.onSentToChat ?? widget.onClose)?.call();
   }
@@ -513,7 +513,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySentSeriesToAgent(clean),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
     (widget.onSentToChat ?? widget.onClose)?.call();
   }
@@ -547,7 +547,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySeriesRemovedToast,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }
@@ -559,7 +559,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(result.seriesName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -600,7 +600,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(result.seriesName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -624,7 +624,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: l10n.librarySeriesUpdatedToast(nextName),
       tone: AppToastTone.success,
-      duration: const Duration(milliseconds: 1400),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -648,7 +648,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySeriesDissolvedToast(seriesName),
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }
@@ -672,7 +672,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: formatPromptLibrarySyncSummary(l10n, result),
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     } catch (e) {
       if (!mounted) return;
@@ -680,7 +680,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.librarySyncFailed(e.toString()),
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     }
   }
@@ -703,7 +703,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryDeletedCombo(combo.title),
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1200),
+        duration: AppToastDurations.brief,
       );
     }
   }
@@ -753,7 +753,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       context,
       message: context.l10n.libraryInboxDeleted,
       tone: AppToastTone.info,
-      duration: const Duration(milliseconds: 1200),
+      duration: AppToastDurations.brief,
     );
   }
 
@@ -774,7 +774,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
         context,
         message: l10n.libraryInboxCleared,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
     }
   }

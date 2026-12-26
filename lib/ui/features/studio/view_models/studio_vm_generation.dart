@@ -389,14 +389,14 @@ mixin _StudioGenerationMixin on _StudioCore {
 
     try {
       final fetched = await _repository.fetchAccountInfo(apiKey: apiKey);
-      if (_disposed || epoch != _accountRefreshEpoch) return;
+      if (isDisposed || epoch != _accountRefreshEpoch) return;
       _accountInfo = fetched;
       if (activeKeyId.isNotEmpty) {
         _accountInfoByKeyId[activeKeyId] = fetched;
         _accountErrorByKeyId.remove(activeKeyId);
       }
     } catch (e) {
-      if (_disposed || epoch != _accountRefreshEpoch) return;
+      if (isDisposed || epoch != _accountRefreshEpoch) return;
       if (showError) {
         _accountInfo = null;
         if (activeKeyId.isNotEmpty) {
@@ -410,7 +410,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
       }
     } finally {
-      if (!_disposed && epoch == _accountRefreshEpoch) {
+      if (!isDisposed && epoch == _accountRefreshEpoch) {
         _isLoadingAccount = false;
         notifyListeners();
       }
@@ -441,24 +441,24 @@ mixin _StudioGenerationMixin on _StudioCore {
           }
           try {
             final info = await _repository.fetchAccountInfo(apiKey: apiKey);
-            if (_disposed || epoch != _refreshAllAccountsEpoch) return;
+            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
             _accountInfoByKeyId[item.id] = info;
             _accountErrorByKeyId.remove(item.id);
             if (item.id == _config.effectiveActiveNovelAiKeyId) {
               _accountInfo = info;
             }
           } catch (e) {
-            if (_disposed || epoch != _refreshAllAccountsEpoch) return;
+            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
             _accountInfoByKeyId.remove(item.id);
             _accountErrorByKeyId[item.id] = '$e';
           }
-          if (!_disposed && epoch == _refreshAllAccountsEpoch) {
+          if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
             notifyListeners();
           }
         }),
       );
     } finally {
-      if (!_disposed && epoch == _refreshAllAccountsEpoch) {
+      if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
         _isRefreshingAllAccounts = false;
         notifyListeners();
       }
