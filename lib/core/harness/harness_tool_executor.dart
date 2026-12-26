@@ -118,11 +118,19 @@ abstract final class HarnessToolExecutor {
     var effectiveArgs = call.arguments;
     var tool = tools.get(targetName);
     if (tool == null) {
-      final legacyAction = legacyDanbooruActionForToolName(targetName);
-      if (legacyAction != null && tools.get('danbooru_tags') != null) {
+      final danbooruAction = legacyDanbooruActionForToolName(targetName);
+      final characterAction = legacyCharacterPromptActionForToolName(
+        targetName,
+      );
+      if (danbooruAction != null && tools.get('danbooru_tags') != null) {
         targetName = 'danbooru_tags';
         tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': legacyAction};
+        effectiveArgs = {...call.arguments, 'action': danbooruAction};
+      } else if (characterAction != null &&
+          tools.get('character_prompts') != null) {
+        targetName = 'character_prompts';
+        tool = tools.get(targetName);
+        effectiveArgs = {...call.arguments, 'action': characterAction};
       }
     }
     if (isCancelled()) {

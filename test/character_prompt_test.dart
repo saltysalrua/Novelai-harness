@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
 
@@ -663,6 +665,87 @@ void main() {
         expect(report, contains('AI 自动布局'));
         expect(report, isNot(contains('position_x')));
         expect(report, isNot(contains('position_y')));
+      },
+    );
+
+    test(
+      'CharacterPromptsTool: 省略 args/action 默认 list，写参智能推断且仅传 id 不误删',
+      () async {
+        final unified = CharacterPromptsTool(
+          getCharacterPrompts: () => characters,
+          updateCharacterPrompts: update,
+          getAiPosition: () => true,
+          getCharacterLimit: () => 22,
+        );
+
+        // 1. 复现 run_pipeline 无 args 调用 character_prompts -> 自动 list
+        final registry = ToolRegistry()..register(unified);
+        final pipeline = RunPipelineTool(
+          registry: registry,
+          isToolAllowed: (name) => name == 'character_prompts',
+        );
+        registry.register(pipeline);
+        final pipeRes = await pipeline.execute('p1', {
+          'steps': [
+            {'id': 'chars', 'tool': 'character_prompts'},
+          ],
+        });
+        expect(pipeRes.isError, isFalse);
+        expect(pipeRes.content, contains('aaaa0001'));
+        expect(pipeRes.content, contains('银发少女'));
+
+        // 2. 漏传 action 但传了 characters / prompt -> 自动 add（兼容弱类型与别名字段）
+        final addRes = await unified.execute('a1', {
+          'name': '黑发少年',
+          'positive_prompt': ['boy', 'black hair'],
+          'uc': 'lowres',
+          'center': {'x': '0.3', 'y': 0.6},
+        });
+        expect(addRes.isError, isFalse);
+        expect(characters, hasLength(2));
+        expect(characters[1].prompt, 'boy, black hair');
+        expect(characters[1].negativePrompt, 'lowres');
+        expect(characters[1].positionX, closeTo(0.3, 0.001));
+        expect(characters[1].positionY, closeTo(0.6, 0.001));
+
+        // 3. 漏传 action 但传了 id + 修改字段 -> 自动 update（兼容字符串布尔与 use_auto_position）
+        final updRes = await unified.execute('u1', {
+          'id': characters[1].id,
+          'enabled': 'false',
+          'use_auto_position': 'true',
+        });
+        expect(updRes.isError, isFalse);
+        expect(characters[1].enabled, isFalse);
+        expect(characters[1].useCustomPosition, isFalse);
+
+        // 4. 仅传 id 且未指定 action -> 拒绝盲目删除，明确提示
+        final ambiguousRes = await unified.execute('amb1', {
+          'id': characters[1].id,
+        });
+        expect(ambiguousRes.isError, isTrue);
+        expect(characters, hasLength(2));
+
+        // 5. 漏传 action 但传了 ids 字符串 -> 自动 remove
+        final delRes = await unified.execute('d1', {
+          'ids': '${characters[0].id}, ${characters[1].id}',
+        });
+        expect(delRes.isError, isFalse);
+        expect(characters, isEmpty);
+
+        // 6. 旧拆分工具名经 run_pipeline 自动路由
+        final legacyAdd = await pipeline.execute('p_legacy', {
+          'steps': [
+            {
+              'id': 'add1',
+              'tool': 'add_character_prompt',
+              'args': {'prompt': 'girl, twin tails'},
+            },
+            {'id': 'ls1', 'tool': 'list_character_prompts'},
+          ],
+        });
+        expect(legacyAdd.isError, isFalse);
+        expect(characters, hasLength(1));
+        expect(legacyAdd.content, contains('twin tails'));
       },
     );
   });

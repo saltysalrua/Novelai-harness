@@ -1,4 +1,16 @@
-part of 'novelai_repository.dart';
+import 'dart:typed_data';
+
+import 'package:intl/intl.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
+import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/image_edit_service.dart';
+import 'package:novelai_harness/data/services/image_metadata_service.dart';
+import 'package:novelai_harness/data/services/image_save_path_service.dart';
+import 'package:novelai_harness/data/services/inpaint_service.dart';
+import 'package:novelai_harness/data/services/novelai_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart'
+    show RawRgbaImage;
 
 /// AI 整图编辑批次结果 (支持图层拆分多 PNG 入史、SVG 旁路落盘与多轮会话 ID)
 class AiImageEditOutcome {
@@ -26,31 +38,46 @@ class AiImageEditOutcome {
       images.isNotEmpty ? images.first : null;
 }
 
-/// 局部修复 / 焦点特写 / AI 整图编辑管线分部
-mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
-  // --------------------------------------------------------------------------
-  // 局部修复 / 焦点特写 (共享管线)
-  // --------------------------------------------------------------------------
+typedef PreparedInpaintRequest = ({
+  NaiGenerationParams requestParams,
+  int seed,
+  bool isFocus,
+  InpaintGeometry geometry,
+  Uint8List requestSourceBytes,
+  Uint8List requestMaskBytes,
+  RawRgbaImage sourceMask,
+  int srcW,
+  int srcH,
+});
 
-  /// 修复管线共享准备结果：几何、请求源图/蒙版、源图尺寸蒙版与生效参数
-  ///
-  /// generateInpaintStream 与 generateInpaint 共用这一份单一事实源：
-  /// 提示词/模型/步数/CFG 覆盖链 → 源图尺寸蒙版 (画笔描边优先) →
-  /// 焦点几何 (1MP 超采样) 或常规请求尺寸 (源图分辨率 64 网格对齐)。
-  Future<
-    ({
-      NaiGenerationParams requestParams,
-      int seed,
-      bool isFocus,
-      InpaintGeometry geometry,
-      Uint8List requestSourceBytes,
-      Uint8List requestMaskBytes,
-      RawRgbaImage sourceMask,
-      int srcW,
-      int srcH,
-    })
-  >
-  _prepareInpaintRequest({
+/// 局部修复 / 焦点特写 / AI 整图编辑仓储流程编排器
+class NovelAiInpaintFlow {
+  const NovelAiInpaintFlow({
+    required this.service,
+    required this.imageEditService,
+    required this.historyStore,
+    required this.resolveFocusedGeometry,
+    required this.makeStandardGeometry,
+  });
+
+  final NovelAiService service;
+  final ImageEditService imageEditService;
+  final NovelAiHistoryStore historyStore;
+  final InpaintGeometry Function({
+    required int sourceWidth,
+    required int sourceHeight,
+    required InpaintParams inpaintParams,
+  })
+  resolveFocusedGeometry;
+  final InpaintGeometry Function({
+    required int sourceWidth,
+    required int sourceHeight,
+    required int requestWidth,
+    required int requestHeight,
+  })
+  makeStandardGeometry;
+
+  Future<PreparedInpaintRequest> _prepareInpaintRequest({
     required Uint8List sourceImageBytes,
     required InpaintParams inpaintParams,
     required NaiGenerationParams generationParams,
@@ -74,11 +101,8 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
     final srcW = resolvedDims?.width ?? generationParams.width;
     final srcH = resolvedDims?.height ?? generationParams.height;
-
     final isFocus = inpaintParams.mode == InpaintMode.focus;
 
-    // 1. 源图尺寸蒙版：画笔描边优先；无描边时焦点模式用生效选区、
-    //    常规模式无选区则整图重绘
     final sourceMask = await InpaintService.buildSourceMaskAsync(
       sourceWidth: srcW,
       sourceHeight: srcH,
@@ -88,54 +112,33 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
           : inpaintParams.selectionRect,
     );
 
-    // 2. 几何与请求数据
     final InpaintGeometry geometry;
-    final int reqW;
-    final int reqH;
-    final Uint8List requestSourceBytes;
-    final Uint8List requestMaskBytes;
-
+    final ({Uint8List sourceBytes, Uint8List maskBytes}) reqData;
     if (isFocus) {
-      final pixelRect = Rect.fromLTWH(
-        inpaintParams.effectiveSelectionRect.left * srcW,
-        inpaintParams.effectiveSelectionRect.top * srcH,
-        inpaintParams.effectiveSelectionRect.width * srcW,
-        inpaintParams.effectiveSelectionRect.height * srcH,
-      );
-      geometry = InpaintService.resolveGeometry(
+      geometry = resolveFocusedGeometry(
         sourceWidth: srcW,
         sourceHeight: srcH,
-        selectionRect: pixelRect,
-        contextPadding: inpaintParams.contextPadding,
+        inpaintParams: inpaintParams,
       );
-      final reqData = await InpaintService.prepareFocusedRequestData(
+      reqData = await InpaintService.prepareFocusedRequestData(
         sourceImageBytes: sourceImageBytes,
         geometry: geometry,
         sourceMask: sourceMask,
       );
-      requestSourceBytes = reqData.sourceBytes;
-      requestMaskBytes = reqData.maskBytes;
-      reqW = geometry.requestWidth;
-      reqH = geometry.requestHeight;
     } else {
       final reqSize = InpaintService.resolveStandardRequestSize(srcW, srcH);
-      geometry = InpaintGeometry(
-        focusBounds: Rect.fromLTWH(0, 0, srcW.toDouble(), srcH.toDouble()),
-        contextCrop: Rect.fromLTWH(0, 0, srcW.toDouble(), srcH.toDouble()),
+      geometry = makeStandardGeometry(
+        sourceWidth: srcW,
+        sourceHeight: srcH,
         requestWidth: reqSize.width,
         requestHeight: reqSize.height,
-        scale: 1.0,
       );
-      final reqData = await InpaintService.prepareStandardRequestData(
+      reqData = await InpaintService.prepareStandardRequestData(
         sourceImageBytes: sourceImageBytes,
         requestWidth: reqSize.width,
         requestHeight: reqSize.height,
         sourceMask: sourceMask,
       );
-      requestSourceBytes = reqData.sourceBytes;
-      requestMaskBytes = reqData.maskBytes;
-      reqW = reqSize.width;
-      reqH = reqSize.height;
     }
 
     final requestParams = generationParams.copyWith(
@@ -144,8 +147,8 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       model: effectiveModel,
       steps: effectiveSteps,
       scale: effectiveScale,
-      width: reqW,
-      height: reqH,
+      width: geometry.requestWidth,
+      height: geometry.requestHeight,
       seed: effectiveSeed,
     );
 
@@ -154,29 +157,17 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       seed: effectiveSeed,
       isFocus: isFocus,
       geometry: geometry,
-      requestSourceBytes: requestSourceBytes,
-      requestMaskBytes: requestMaskBytes,
+      requestSourceBytes: reqData.sourceBytes,
+      requestMaskBytes: reqData.maskBytes,
       sourceMask: sourceMask,
       srcW: srcW,
       srcH: srcH,
     );
   }
 
-  /// 将生成补丁按蒙版回贴合成并嵌入元数据
   Future<Uint8List> _compositeInpaintResult({
     required Uint8List sourceImageBytes,
-    required ({
-      NaiGenerationParams requestParams,
-      int seed,
-      bool isFocus,
-      InpaintGeometry geometry,
-      Uint8List requestSourceBytes,
-      Uint8List requestMaskBytes,
-      RawRgbaImage sourceMask,
-      int srcW,
-      int srcH,
-    })
-    prepared,
+    required PreparedInpaintRequest prepared,
     required Uint8List generatedBytes,
   }) async {
     final compositedBytes = prepared.isFocus
@@ -202,9 +193,6 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
   }
 
-  /// 修复 / AI 编辑结果统一落盘入史 (原图缓存与正式导出分离)
-  ///
-  /// [filePrefix] 与 [isAiEdited] 区分 NovelAI 修复与外部绘图模型整图编辑。
   Future<NaiGeneratedImage> _persistInpaintResult({
     required List<int> rawFinal,
     required NaiGenerationParams requestParams,
@@ -231,7 +219,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     final timeStr = DateFormat('yyyyMMdd_HHmmss').format(now);
     final displayParams = requestParams.copyWith(width: srcW, height: srcH);
 
-    final files = await _persistImageFiles(
+    final files = await historyStore.persistImageFiles(
       rawBytes: rawFinal,
       saveDir: saveDir,
       baseName: '${filePrefix}_${timeStr}_$seed',
@@ -250,7 +238,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       watermarkConfig: watermarkConfig,
       watermarkBytes: watermarkBytes,
     );
-    final generatedImage = await _recordGenerated(
+    final generatedImage = await historyStore.recordGenerated(
       id: '${now.millisecondsSinceEpoch}_$idSuffix',
       createdAt: now,
       bytes: rawFinal,
@@ -265,7 +253,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
 
     if (persistHistoryNow) {
-      await _finalizeHistoryUpdate(
+      await historyStore.finalizeHistoryUpdate(
         saveDir: saveDir,
         enablePersistence: enablePersistence,
         maxImages: maxImages,
@@ -274,7 +262,6 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     return generatedImage;
   }
 
-  /// 执行局部修复 / 焦点特写流式生成
   Stream<NaiStreamProgress> generateInpaintStream({
     required String apiKey,
     required Uint8List sourceImageBytes,
@@ -297,7 +284,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       generationParams: generationParams,
     );
 
-    final stream = _service.generateInfillStream(
+    final stream = service.generateInfillStream(
       apiKey: apiKey,
       params: prepared.requestParams,
       sourceBytes: prepared.requestSourceBytes,
@@ -343,7 +330,6 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     }
   }
 
-  /// 执行局部修复 / 焦点特写生成 (标准归档模式)
   Future<NaiGeneratedImage> generateInpaint({
     required String apiKey,
     required Uint8List sourceImageBytes,
@@ -366,7 +352,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       generationParams: generationParams,
     );
 
-    final imageBytesList = await _service.generateInfill(
+    final imageBytesList = await service.generateInfill(
       apiKey: apiKey,
       params: prepared.requestParams,
       sourceBytes: prepared.requestSourceBytes,
@@ -406,11 +392,6 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
   }
 
-  /// AI 整图编辑 (完整批次版)：支持双协议、多图层返回、可编辑 SVG 旁路落盘与多轮会话 ID
-  ///
-  /// 不消耗 Anlas 点数 (计费走绘图模型供应商)，全部位图带 isAiEdited 标记入史。
-  /// 当单次请求返回多张图层时，按倒序写入历史头部，确保历史列表从左到右保持
-  /// `Layer 0 -> Layer 1 -> ...` 的原始顺序。
   Future<AiImageEditOutcome> editImageAiBatch({
     required LlmProviderConfig provider,
     required String modelId,
@@ -439,7 +420,7 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       throw StateError('请输入 AI 整图编辑的修改指令。');
     }
 
-    final result = await _imageEditService.editImage(
+    final result = await imageEditService.editImage(
       baseUrl: provider.baseUrl,
       apiKey: provider.apiKey,
       modelId: modelId,
@@ -455,13 +436,63 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
     );
 
     final baseSeed = generateRandomSeed();
-    final totalImages = result.images.length;
+    final savedImages = await _persistAiEditImages(
+      images: result.images,
+      trimmedPrompt: trimmedPrompt,
+      task: task,
+      modelId: modelId,
+      baseSeed: baseSeed,
+      generationParams: generationParams,
+      saveDir: saveDir,
+      enablePersistence: enablePersistence,
+      maxImages: maxImages,
+      stripMetadata: stripMetadata,
+      enableWatermark: enableWatermark,
+      keepOriginalImage: keepOriginalImage,
+      watermarkConfig: watermarkConfig,
+      watermarkBytes: watermarkBytes,
+      autoSave: autoSave,
+      imageSaveTemplate: imageSaveTemplate,
+    );
+
+    final svgFilePaths = await _writeSvgOutputs(
+      svgOutputs: result.svgOutputs,
+      saveDir: saveDir,
+      baseSeed: baseSeed,
+    );
+
+    return AiImageEditOutcome(
+      images: savedImages,
+      svgFilePaths: svgFilePaths,
+      interactionId: result.interactionId,
+      textReply: result.textReply,
+    );
+  }
+
+  Future<List<NaiGeneratedImage>> _persistAiEditImages({
+    required List<Uint8List> images,
+    required String trimmedPrompt,
+    required AiImageEditTask task,
+    required String modelId,
+    required int baseSeed,
+    required NaiGenerationParams generationParams,
+    required String saveDir,
+    required bool enablePersistence,
+    required int maxImages,
+    required bool stripMetadata,
+    required bool enableWatermark,
+    required bool keepOriginalImage,
+    WatermarkConfig? watermarkConfig,
+    Uint8List? watermarkBytes,
+    required bool autoSave,
+    required String imageSaveTemplate,
+  }) async {
+    final totalImages = images.length;
     final persisted = List<NaiGeneratedImage?>.filled(totalImages, null);
 
     // 倒序入史，使 _history.insert(0, ...) 后 Layer 0 / 主图排在历史最前。
     for (var i = totalImages - 1; i >= 0; i--) {
-      final bytes = result.images[i];
-      // 以真实字节解码分辨率为准 (导入图 / 修复图 params 可能是假宽高)
+      final bytes = images[i];
       final dims = await AnlasCalculator.decodeImageDimensions(bytes);
       final srcW = dims?.width ?? generationParams.width;
       final srcH = dims?.height ?? generationParams.height;
@@ -502,42 +533,41 @@ mixin _NovelAiRepositoryInpaintMixin on _NovelAiRepositoryCore {
       growable: false,
     );
     if (savedImages.isNotEmpty) {
-      await _finalizeHistoryUpdate(
+      await historyStore.finalizeHistoryUpdate(
         saveDir: saveDir,
         enablePersistence: enablePersistence,
         maxImages: maxImages,
       );
     }
-
-    // 分层 SVG 旁路导出到保存目录 (保留完整可编辑 <text>/<g> 矢量源码)
-    final svgFilePaths = <String>[];
-    if (result.svgOutputs.isNotEmpty && saveDir.isNotEmpty) {
-      final timeStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final totalSvgs = result.svgOutputs.length;
-      for (var i = 0; i < totalSvgs; i++) {
-        final fileName = totalSvgs == 1
-            ? 'nai_ai_edit_${timeStr}_$baseSeed.svg'
-            : 'nai_ai_edit_${timeStr}_${baseSeed}_$i.svg';
-        final written = await _writeImageFile(
-          saveDir,
-          fileName,
-          result.svgOutputs[i],
-        );
-        if (written != null) {
-          svgFilePaths.add(written);
-        }
-      }
-    }
-
-    return AiImageEditOutcome(
-      images: savedImages,
-      svgFilePaths: svgFilePaths,
-      interactionId: result.interactionId,
-      textReply: result.textReply,
-    );
+    return savedImages;
   }
 
-  /// AI 整图编辑 (单图兼容封装)：委托 [editImageAiBatch] 并返回主图
+  Future<List<String>> _writeSvgOutputs({
+    required List<Uint8List> svgOutputs,
+    required String saveDir,
+    required int baseSeed,
+  }) async {
+    final svgFilePaths = <String>[];
+    if (svgOutputs.isEmpty || saveDir.isEmpty) return svgFilePaths;
+
+    final timeStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+    final totalSvgs = svgOutputs.length;
+    for (var i = 0; i < totalSvgs; i++) {
+      final fileName = totalSvgs == 1
+          ? 'nai_ai_edit_${timeStr}_$baseSeed.svg'
+          : 'nai_ai_edit_${timeStr}_${baseSeed}_$i.svg';
+      final written = await historyStore.writeImageFile(
+        saveDir,
+        fileName,
+        svgOutputs[i],
+      );
+      if (written != null) {
+        svgFilePaths.add(written);
+      }
+    }
+    return svgFilePaths;
+  }
+
   Future<NaiGeneratedImage> editImageAi({
     required LlmProviderConfig provider,
     required String modelId,

@@ -166,27 +166,35 @@ class RunPipelineTool extends AgentTool {
     return env;
   }
 
-  ({AgentTool? tool, String? legacyDanbooruAction, ToolResult? error})
+  ({AgentTool? tool, String? legacyAction, ToolResult? error})
   _resolvePipelineTool({
     required String toolCallId,
     required String stepId,
     required String toolName,
   }) {
     var resolvedToolName = toolName;
-    String? legacyDanbooruAction;
+    String? legacyAction;
     var targetTool = registry.get(resolvedToolName);
     if (targetTool == null) {
-      final mappedAction = legacyDanbooruActionForToolName(resolvedToolName);
-      if (mappedAction != null && registry.get('danbooru_tags') != null) {
+      final danbooruAction = legacyDanbooruActionForToolName(resolvedToolName);
+      final characterAction = legacyCharacterPromptActionForToolName(
+        resolvedToolName,
+      );
+      if (danbooruAction != null && registry.get('danbooru_tags') != null) {
         resolvedToolName = 'danbooru_tags';
-        legacyDanbooruAction = mappedAction;
+        legacyAction = danbooruAction;
+        targetTool = registry.get(resolvedToolName);
+      } else if (characterAction != null &&
+          registry.get('character_prompts') != null) {
+        resolvedToolName = 'character_prompts';
+        legacyAction = characterAction;
         targetTool = registry.get(resolvedToolName);
       }
     }
     if (targetTool == null) {
       return (
         tool: null,
-        legacyDanbooruAction: null,
+        legacyAction: null,
         error: ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 引用了未知工具 "$toolName"。',
@@ -196,18 +204,14 @@ class RunPipelineTool extends AgentTool {
     if (isToolAllowed != null && !isToolAllowed!(resolvedToolName)) {
       return (
         tool: null,
-        legacyDanbooruAction: null,
+        legacyAction: null,
         error: ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 的工具 "$toolName" 未在当前预设中启用。',
         ),
       );
     }
-    return (
-      tool: targetTool,
-      legacyDanbooruAction: legacyDanbooruAction,
-      error: null,
-    );
+    return (tool: targetTool, legacyAction: legacyAction, error: null);
   }
 
   Future<
@@ -317,9 +321,9 @@ class RunPipelineTool extends AgentTool {
     final resolvedArgs = rawArgs is Map
         ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
         : <String, dynamic>{};
-    if (resolvedTool.legacyDanbooruAction != null &&
+    if (resolvedTool.legacyAction != null &&
         !resolvedArgs.containsKey('action')) {
-      resolvedArgs['action'] = resolvedTool.legacyDanbooruAction;
+      resolvedArgs['action'] = resolvedTool.legacyAction;
     }
 
     final ToolResult stepResult;

@@ -58,6 +58,7 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
   late ImageProvider _provider;
   final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
   bool _evictionScheduled = false;
+  bool _hasRenderedCurrentSource = false;
 
   ImageProvider _createProvider() {
     final path = widget.filePath;
@@ -101,13 +102,21 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
   @override
   void didUpdateWidget(covariant AppBoundedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.filePath != widget.filePath ||
-        !identical(oldWidget.bytes, widget.bytes) ||
+    final sourceChanged =
+        oldWidget.filePath != widget.filePath ||
+        !identical(oldWidget.bytes, widget.bytes);
+    if (sourceChanged ||
         oldWidget.cacheWidth != widget.cacheWidth ||
         oldWidget.cacheHeight != widget.cacheHeight) {
+      if (sourceChanged) {
+        _hasRenderedCurrentSource = false;
+      }
       final stale = _provider;
       _provider = _createProvider();
-      _pendingEvictions.add(stale);
+      _pendingEvictions.remove(_provider);
+      if (_provider != stale) {
+        _pendingEvictions.add(stale);
+      }
     }
   }
 
@@ -126,13 +135,24 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
       gaplessPlayback: true,
       filterQuality: widget.filterQuality,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        if ((wasSynchronouslyLoaded || frame != null) &&
-            _pendingEvictions.isNotEmpty) {
-          _scheduleEvictPending();
+        final hasNewFrame = wasSynchronouslyLoaded || frame != null;
+        if (hasNewFrame) {
+          _hasRenderedCurrentSource = true;
+          if (_pendingEvictions.isNotEmpty) {
+            _scheduleEvictPending();
+          }
         }
         final externalBuilder = widget.frameBuilder;
         if (externalBuilder != null) {
-          return externalBuilder(context, child, frame, wasSynchronouslyLoaded);
+          // 同源图片首帧落地后，gaplessPlayback 已在 child (RawImage) 内无缝保留旧纹理，
+          // 仅因 cacheWidth/cacheHeight 换档或依赖变化导致 frame 瞬时为 null 时不再回退占位，消除闪烁。
+          final holdGaplessFrame = !hasNewFrame && _hasRenderedCurrentSource;
+          return externalBuilder(
+            context,
+            child,
+            holdGaplessFrame ? 0 : frame,
+            wasSynchronouslyLoaded || holdGaplessFrame,
+          );
         }
         return child;
       },

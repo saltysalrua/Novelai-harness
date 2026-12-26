@@ -117,7 +117,10 @@ class InpaintResultReviewPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 9),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? colors.primaryTint : Colors.transparent,
+            // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
+            color: selected
+                ? colors.primaryTint
+                : colors.primaryTint.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
