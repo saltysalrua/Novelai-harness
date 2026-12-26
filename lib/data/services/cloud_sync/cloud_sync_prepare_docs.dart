@@ -653,6 +653,9 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
             localUpdatedAt: local?.updatedAt ?? localTomb,
             remoteUpdatedAt: remote?.effectiveTimestamp,
             defaultResolution: defRes,
+            isLocalDeleted: desc.localSummary == null && localTomb != null,
+            isRemoteDeleted:
+                desc.remoteSummary == null && remote?.isDeleted == true,
           ),
         ),
       );

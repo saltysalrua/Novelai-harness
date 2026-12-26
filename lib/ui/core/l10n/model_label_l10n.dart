@@ -83,7 +83,7 @@ String thinkingEffortLabelOf(AppLocalizations l10n, ThinkingEffort effort) =>
 String comboCategoryLabelOf(AppLocalizations l10n, String category) {
   final normalized = category.trim();
   return switch (normalized) {
-    '全部' => l10n.libraryCategoryAll,
+    '全部' || PromptComboCategories.allSentinel => l10n.libraryCategoryAll,
     PromptComboCategories.character => l10n.libraryCatCharacter,
     PromptComboCategories.style => l10n.libraryCatStyle,
     PromptComboCategories.attire => l10n.libraryCatAttire,

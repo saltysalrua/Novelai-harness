@@ -3464,5 +3464,219 @@
   "librarySegmentTagsAndSemantic": "Tags & Semantic",
   "librarySegmentOrganizer": "Inbox Organizer",
   "assistantSegmentPresets": "Presets",
-  "assistantSegmentRuntime": "Runtime & Context"
+  "assistantSegmentRuntime": "Runtime & Context",
+  "chatToolNameGenerate": "Generate image",
+  "chatToolNameUpscale": "Upscale image",
+  "chatToolNameInpaint": "Inpaint image",
+  "chatToolNameGetInpaintGeometry": "Read inpaint region",
+  "chatToolNameAiEditImage": "AI edit image",
+  "chatToolNameSuggestTags": "Suggest tags",
+  "chatToolNameAccountInfo": "Check account quota",
+  "chatToolNameGetStudioParameters": "Read studio parameters",
+  "chatToolNameUpdateStudioParameters": "Update studio parameters",
+  "chatToolNameRunPipeline": "Run pipeline",
+  "chatToolNameViewCanvasImage": "View canvas image",
+  "chatToolNameViewAnnotations": "View annotations",
+  "chatToolNameAddAnnotation": "Add annotation",
+  "chatToolNameUpdateAnnotation": "Update annotation",
+  "chatToolNameRemoveAnnotation": "Remove annotation",
+  "chatToolNameClearAnnotations": "Clear annotations",
+  "chatToolNameManageAnnotations": "Manage annotations",
+  "chatToolNameListCharacterPrompts": "List character prompts",
+  "chatToolNameAddCharacterPrompt": "Add character prompt",
+  "chatToolNameUpdateCharacterPrompt": "Update character prompt",
+  "chatToolNameRemoveCharacterPrompt": "Remove character prompt",
+  "chatToolNameManageCharacterPrompts": "Manage character prompts",
+  "chatToolNameReferenceGuides": "Manage reference guides",
+  "chatToolNameDanbooruSearchTags": "Search Danbooru tags",
+  "chatToolNameDanbooruRelatedTags": "Find related tags",
+  "chatToolNameDanbooruRecommendArtists": "Recommend artists",
+  "chatToolNameDanbooruTags": "Query Danbooru tags",
+  "chatToolNameSearchPromptLibrary": "Search prompt library",
+  "chatToolNameAddPromptLibraryEntry": "Add library entry",
+  "chatToolNameUpdatePromptLibraryEntry": "Update library entry",
+  "chatToolNameDeletePromptLibraryEntry": "Delete library entry",
+  "chatToolNameSetPromptLibraryPreview": "Set library preview",
+  "chatToolNameGenerateLibraryPreview": "Generate library preview",
+  "chatToolNamePromptLibrary": "Prompt library",
+  "chatToolNameWebSearch": "Web search",
+  "chatToolNameWebExtract": "Extract web page",
+  "chatToolNameWebResearch": "Web research",
+  "chatToolNameGetSearchDomains": "Check search domains",
+  "chatToolNameLoadSkill": "Load skill",
+  "chatToolNameContextMemory": "Update session memory",
+  "chatToolNameDescribeTools": "Inspect tools",
+  "chatToolNameAskUser": "Ask user",
+  "chatToolPipelineSteps": "Pipeline ({count} steps)",
+  "@chatToolPipelineSteps": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chatTimelineRunningStep": "{title}...",
+  "@chatTimelineRunningStep": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineActionsWithErrors": "Ran {total} actions ({errorCount} failed)",
+  "@chatTimelineActionsWithErrors": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "errorCount": {"type": "int"}
+    }
+  },
+  "chatTimelineCompletedSingle": "Completed · {title}",
+  "@chatTimelineCompletedSingle": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineCompletedMultiple": "Ran {total} actions · {title}",
+  "@chatTimelineCompletedMultiple": {
+    "placeholders": {
+      "total": {"type": "int"},
+      "title": {"type": "String"}
+    }
+  },
+  "chatTimelineShowFullReasoning": "Show full reasoning",
+  "chatTimelineFooterRunning": "Running...",
+  "chatTimelineFooterErrors": "{errorCount} action(s) failed",
+  "@chatTimelineFooterErrors": {
+    "placeholders": {
+      "errorCount": {"type": "int"}
+    }
+  },
+  "chatTimelineFooterCompleted": "Completed",
+  "organizerLogFallbackToolCall": "Tool call",
+  "organizerLogFallbackToolResult": "Tool result",
+  "organizerLogFallbackError": "Organization failed",
+  "organizerLogThinkingLive": "Thinking",
+  "organizerLogSummarizingLive": "Summarizing",
+  "organizerLogReportTitle": "Summary report",
+  "organizerStatusStopRequested": "Stopping organizer…",
+  "organizerPreviewNoApiKey": "NovelAI API key is not configured; cannot auto-regenerate preview.",
+  "organizerPreviewOpusProtected": "Cannot generate this preview for free (estimated {cost} Anlas; Opus free mode enabled). Skipped regeneration and kept the existing preview.",
+  "@organizerPreviewOpusProtected": {
+    "placeholders": {
+      "cost": {"type": "int"}
+    }
+  },
+  "organizerPreviewWorkbenchClosed": "Workbench closed; canceled saving preview.",
+  "organizerPreviewEmptyBytes": "Preview generation returned empty bytes.",
+  "organizerPreviewSaveFailed": "Failed to save preview image to disk.",
+  "organizerPreviewEntryNotFound": "Entry \"{title}\" no longer exists.",
+  "@organizerPreviewEntryNotFound": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "organizerPreviewRegenerated": "Regenerated dedicated preview for \"{title}\" ({id}) ({width}x{height}).",
+  "@organizerPreviewRegenerated": {
+    "placeholders": {
+      "title": {"type": "String"},
+      "id": {"type": "String"},
+      "width": {"type": "int"},
+      "height": {"type": "int"}
+    }
+  },
+  "organizerPreviewFailed": "Preview regeneration failed: {error}",
+  "@organizerPreviewFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "organizerStatusMissingApiKey": "Organizer not started: model API key not configured",
+  "organizerLogTitleMissingConfig": "Missing configuration",
+  "organizerLogMissingApiKeyDetail": "Configure an API key for \"{modelLabel}\" in Settings or switch to a configured model.",
+  "@organizerLogMissingApiKeyDetail": {
+    "placeholders": {
+      "modelLabel": {"type": "String"}
+    }
+  },
+  "organizerStatusOrganizingOne": "Organizing inbox item {itemId}…",
+  "@organizerStatusOrganizingOne": {
+    "placeholders": {
+      "itemId": {"type": "String"}
+    }
+  },
+  "organizerStatusOrganizingAll": "Organizing all {count} inbox items…",
+  "@organizerStatusOrganizingAll": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "organizerLogTitleStarted": "Background organizer started",
+  "organizerLogModelSegment": "Model: {modelLabel}{suffix}",
+  "@organizerLogModelSegment": {
+    "placeholders": {
+      "modelLabel": {"type": "String"},
+      "suffix": {"type": "String"}
+    }
+  },
+  "organizerLogFollowingMainSuffix": " (following main model)",
+  "organizerLogThinkingSegment": "Thinking: {effort}",
+  "@organizerLogThinkingSegment": {
+    "placeholders": {
+      "effort": {"type": "String"}
+    }
+  },
+  "organizerLogVisionSegment": "Vision: {mode}",
+  "@organizerLogVisionSegment": {
+    "placeholders": {
+      "mode": {"type": "String"}
+    }
+  },
+  "organizerLogVisionSupported": "Supported",
+  "organizerLogVisionTextOnly": "Text only",
+  "organizerLogAutoRerunSegment": "Auto-rerun preview: {state}",
+  "@organizerLogAutoRerunSegment": {
+    "placeholders": {
+      "state": {"type": "String"}
+    }
+  },
+  "organizerLogEnabled": "On",
+  "organizerLogDisabled": "Off",
+  "organizerLogPresetSegment": "Preset: {name} (+built-in rules)",
+  "@organizerLogPresetSegment": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "organizerLogRulesBuiltInOnly": "Rules: Built-in only",
+  "organizerLogCustomInstructionsAttached": "Custom instructions attached",
+  "organizerLogAllowedCategoriesSegment": "Allowed categories: {categories}",
+  "@organizerLogAllowedCategoriesSegment": {
+    "placeholders": {
+      "categories": {"type": "String"}
+    }
+  },
+  "organizerStatusCallingTool": "Calling tool: {toolName}",
+  "@organizerStatusCallingTool": {
+    "placeholders": {
+      "toolName": {"type": "String"}
+    }
+  },
+  "organizerLogVisualImageAttached": "[Visual image attached]",
+  "organizerLogToolResultError": "Tool returned error",
+  "organizerLogToolResultDone": "Tool completed",
+  "organizerLogRetryTitle": "Auto-retry ({attempt}/{maxAttempts})",
+  "@organizerLogRetryTitle": {
+    "placeholders": {
+      "attempt": {"type": "int"},
+      "maxAttempts": {"type": "int"}
+    }
+  },
+  "organizerLogRuntimeErrorTitle": "Runtime error",
+  "organizerLogStartFailedTitle": "Failed to start",
+  "organizerStatusStopped": "Organizer stopped",
+  "organizerStatusEndedWithError": "Organizer ended with errors",
+  "organizerStatusCompleted": "Background organization completed",
+  "organizerLogFinishSummary": "{remainingInbox} inbox item(s) remaining · {totalEntries} library entries total.",
+  "@organizerLogFinishSummary": {
+    "placeholders": {
+      "remainingInbox": {"type": "int"},
+      "totalEntries": {"type": "int"}
+    }
+  }
 }
