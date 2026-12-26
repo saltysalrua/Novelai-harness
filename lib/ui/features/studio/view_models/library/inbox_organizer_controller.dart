@@ -19,6 +19,7 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/tools/prompt_library_tools.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 
@@ -47,7 +48,8 @@ abstract interface class InboxOrganizerHost {
 /// 词库待整理区后台整理 Agent 独立领域控制器：
 /// 持有独立后台 [AgentHarness]、流订阅、60ms 节流日志缓冲与隔离预览图重跑管线，
 /// 仅触发整理日志面板局部刷新，彻底剥离出 StudioViewModel 主体。
-class InboxOrganizerController extends ChangeNotifier {
+class InboxOrganizerController extends ChangeNotifier
+    with SafeChangeNotifierMixin {
   InboxOrganizerController({
     required this._host,
     required this._library,
@@ -80,7 +82,6 @@ class InboxOrganizerController extends ChangeNotifier {
   StreamSubscription<HarnessEvent>? _sub;
   Timer? _logFlushTimer;
   bool _aborted = false;
-  bool _alive = true;
 
   /// 粗粒度状态通知器（仅在运行态、状态文案、模型名、有无日志或设置变化时通知）
   Listenable get statusListenable => _statusVersion;
@@ -169,7 +170,7 @@ class InboxOrganizerController extends ChangeNotifier {
         inboxOrganizerCustomInstructions: customInstructions,
       ),
     );
-    if (!_alive) return;
+    if (!isAlive) return;
     _library.notifyExternalChange();
     _notifyState(forceStatus: true);
   }
@@ -192,14 +193,14 @@ class InboxOrganizerController extends ChangeNotifier {
   }
 
   void _notifyLiveStreamThrottled() {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (!_lastStatusHasLogs && hasLogs) {
       _syncStatusNotifier();
     }
     if (_logFlushTimer != null) return;
     _logFlushTimer = Timer(const Duration(milliseconds: 60), () {
       _logFlushTimer = null;
-      if (!_alive) return;
+      if (!isAlive) return;
       _liveStreamVersion.value++;
       if (hasListeners) {
         super.notifyListeners();
@@ -212,7 +213,7 @@ class InboxOrganizerController extends ChangeNotifier {
     bool liveChanged = false,
     bool forceStatus = false,
   }) {
-    if (!_alive) return;
+    if (!isAlive) return;
     if (liveChanged) {
       _logFlushTimer?.cancel();
       _logFlushTimer = null;
@@ -373,7 +374,7 @@ class InboxOrganizerController extends ChangeNotifier {
         apiKey: apiKey,
         params: genParams,
       );
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
       if (rawBytes == null || rawBytes.isEmpty) {
         return (ok: false, message: '预览图生成返回空字节。');
       }
@@ -384,12 +385,12 @@ class InboxOrganizerController extends ChangeNotifier {
         opusFree: estimatedCost == 0,
       );
       final scaled = await downscalePreviewBytes(rawBytes);
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
       final savedPath = await _library.savePreviewFromBytes(
         scaled,
         prefix: 'preview',
       );
-      if (!_alive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
+      if (!isAlive) return (ok: false, message: '工作台已关闭，取消预览图保存。');
       if (savedPath == null || savedPath.isEmpty) {
         return (ok: false, message: '预览图落盘失败。');
       }
@@ -421,7 +422,7 @@ class InboxOrganizerController extends ChangeNotifier {
     LlmProvider? overrideProviderForTest,
     bool? overrideMultimodalForTest,
   }) async {
-    if (!_alive || _isOrganizing) return;
+    if (!isAlive || _isOrganizing) return;
     if (_library.inboxItems.isEmpty) return;
 
     final resolved = resolveModel();
@@ -603,7 +604,7 @@ class InboxOrganizerController extends ChangeNotifier {
       final stream = harness.send(taskPrompt, temperature: cfg.llmTemperature);
       _sub = stream.listen(
         (event) {
-          if (!_alive) return;
+          if (!isAlive) return;
           switch (event) {
             case ThoughtDeltaEvent(:final delta):
               _liveThoughts.write(delta);
@@ -750,7 +751,7 @@ class InboxOrganizerController extends ChangeNotifier {
         ),
         liveChanged: flushed,
       );
-      if (_alive) {
+      if (isAlive) {
         _library.notifyExternalChange();
       }
       // 后台整理期间暂缓的自动云同步：无论是否已销毁都配对释放抑制计数，存活时合并上传一次
@@ -839,7 +840,7 @@ class InboxOrganizerController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _alive = false;
+    markDisposed();
     _harness?.abort();
     _harness?.dispose();
     _harness = null;

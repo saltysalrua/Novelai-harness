@@ -19,6 +19,7 @@ import 'package:novelai_harness/data/tools/novelai_tools.dart'
     show buildPaidGenerationReasons;
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_journal.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
@@ -36,6 +37,7 @@ part 'chat_session_streaming.dart';
 ///   [notifyListeners]，不广播根 `StudioViewModel`，避免左栏与中间画板无关重建。
 class ChatSessionController extends ChangeNotifier
     with
+        SafeChangeNotifierMixin,
         _ChatSessionCore,
         _ChatSessionStreamingMixin,
         _ChatSessionPromptsMixin,
@@ -58,7 +60,7 @@ class ChatSessionController extends ChangeNotifier
 
   @override
   void dispose() {
-    _disposed = true;
+    markDisposed();
     // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
     final activeQuestion = _activeQuestionPrompt;
     _activeQuestionPrompt = null;
@@ -78,7 +80,7 @@ class ChatSessionController extends ChangeNotifier
   }
 }
 
-mixin _ChatSessionCore on ChangeNotifier {
+mixin _ChatSessionCore on SafeChangeNotifierMixin {
   late final ChatSessionHost _host;
   late final AgentHarness _harness;
   late final SessionLogService _sessionLog;
@@ -128,7 +130,6 @@ mixin _ChatSessionCore on ChangeNotifier {
   ActiveQuestionView? _activeQuestionView;
   ChatModelError? _lastModelError;
   int _sessionNavigationEpoch = 0;
-  bool _disposed = false;
 
   // ------------------------- Getters -------------------------
 
@@ -297,7 +298,7 @@ mixin _ChatSessionCore on ChangeNotifier {
   // ------------------------- 内部广播 -------------------------
 
   void _broadcastLocal() {
-    if (_disposed) return;
+    if (isDisposed) return;
     super.notifyListeners();
   }
 

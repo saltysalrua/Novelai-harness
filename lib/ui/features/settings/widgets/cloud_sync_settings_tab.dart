@@ -174,7 +174,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
         tone: result.skippedByBudget
             ? AppToastTone.warning
             : AppToastTone.success,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     } catch (e) {
       if (!mounted) return;
@@ -187,7 +187,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
         context,
         message: msg,
         tone: AppToastTone.error,
-        duration: const Duration(seconds: 3),
+        duration: AppToastDurations.standard,
       );
     }
   }
@@ -216,7 +216,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
         context,
         message: msg,
         tone: AppToastTone.success,
-        duration: const Duration(seconds: 2),
+        duration: AppToastDurations.short,
       );
     } catch (e) {
       if (!mounted) return;

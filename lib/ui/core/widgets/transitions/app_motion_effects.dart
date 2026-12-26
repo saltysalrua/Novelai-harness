@@ -158,21 +158,29 @@ class _AppStaggerRevealState extends State<AppStaggerReveal>
         if (!widget.visible && _controller.isDismissed) {
           return const SizedBox.shrink();
         }
-        // 注：保持动画中与完成态的 Element 树深度一致，避免子组件 State 在完成瞬间被卸载重挂载；
+        // 注：保持入场、完成态与退场的 Element 树深度一致，避免子组件 State 在状态切换瞬间被卸载重挂载；
         // Opacity 在 opacity == 1.0 时于 RenderOpacity 自动短路零 saveLayer。
+        final double opacity;
+        final Offset offset;
+        final double sigma;
         if (_exiting) {
-          final fade = AppMotionCurves.out
-              .transform(_controller.value)
-              .clamp(0.0, 1.0);
-          return Opacity(opacity: fade, child: child);
+          opacity = AppMotion.evaluateDirectionalCurve(
+            _controller.value,
+            isClosing: true,
+            forwardCurve: AppMotionCurves.out,
+          ).clamp(0.0, 1.0);
+          offset = Offset.zero;
+          sigma = 0.0;
+        } else {
+          final t = widget.curve.transform(_controller.value).clamp(0.0, 1.0);
+          opacity = t;
+          offset = Offset(0, widget.distance * (1.0 - t));
+          sigma = widget.blurSigma * (1.0 - t);
         }
-        final t = widget.curve.transform(_controller.value).clamp(0.0, 1.0);
-        final dy = widget.distance * (1.0 - t);
-        final sigma = widget.blurSigma * (1.0 - t);
         return Opacity(
-          opacity: t,
+          opacity: opacity,
           child: Transform.translate(
-            offset: Offset(0, dy),
+            offset: offset,
             child: _maybeBlur(
               enableBlur: widget.enableBlur,
               sigma: sigma,

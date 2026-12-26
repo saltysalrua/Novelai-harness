@@ -9,8 +9,8 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/annotation_overlay_renderer.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 part 'board_controller_actions.dart';
 

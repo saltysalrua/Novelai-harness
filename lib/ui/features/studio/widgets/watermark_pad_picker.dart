@@ -432,7 +432,7 @@ void showWatermarkSnackBar(BuildContext context, String message) {
     context,
     message: message,
     tone: AppToastTone.info,
-    duration: const Duration(seconds: 2),
+    duration: AppToastDurations.short,
   );
 }
 
