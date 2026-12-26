@@ -81,49 +81,51 @@ class StudioWideLayout extends StatelessWidget {
                 ),
               ),
             ),
-            workspace: AppPageStack(
-              index: isLibraryTab ? 1 : 0,
-              itemCount: 2,
-              itemBuilder: (context, index) => index == 1
-                  ? PromptLibraryView(
-                      viewModel: viewModel,
-                      onExpandSidebar: isLeftCollapsed
-                          ? viewModel.layout.toggleLeftSidebarCollapsed
-                          : null,
-                      onSentToChat: onExitLibrary,
-                      onClose: onExitLibrary,
-                    )
-                  : ResizableThreeSplitView(
-                      initialLeftWidth: viewModel.layout.splitLeftWidth,
-                      initialRightWidth: viewModel.board.isAnnotatingImage
-                          ? 110.0
-                          : viewModel.layout.splitRightWidth,
-                      minRightWidth: viewModel.board.isAnnotatingImage
-                          ? 90.0
-                          : 280.0,
-                      maxRightWidth: viewModel.board.isAnnotatingImage
-                          ? 160.0
-                          : 560.0,
-                      leftCollapsed: isLeftCollapsed,
-                      onWidthsChanged: (left, right) {
-                        if (!viewModel.board.isAnnotatingImage) {
-                          viewModel.layout.updateSplitWidths(left, right);
-                        }
-                      },
-                      leftChild: ParameterCard(
+            workspace: RepaintBoundary(
+              child: AppPageStack(
+                index: isLibraryTab ? 1 : 0,
+                itemCount: 2,
+                itemBuilder: (context, index) => index == 1
+                    ? PromptLibraryView(
                         viewModel: viewModel,
-                        activeTab: viewModel.layout.activeSidebarTab,
+                        onExpandSidebar: isLeftCollapsed
+                            ? viewModel.layout.toggleLeftSidebarCollapsed
+                            : null,
+                        onSentToChat: onExitLibrary,
+                        onClose: onExitLibrary,
+                      )
+                    : ResizableThreeSplitView(
+                        initialLeftWidth: viewModel.layout.splitLeftWidth,
+                        initialRightWidth: viewModel.board.isAnnotatingImage
+                            ? 110.0
+                            : viewModel.layout.splitRightWidth,
+                        minRightWidth: viewModel.board.isAnnotatingImage
+                            ? 90.0
+                            : 280.0,
+                        maxRightWidth: viewModel.board.isAnnotatingImage
+                            ? 160.0
+                            : 560.0,
+                        leftCollapsed: isLeftCollapsed,
+                        onWidthsChanged: (left, right) {
+                          if (!viewModel.board.isAnnotatingImage) {
+                            viewModel.layout.updateSplitWidths(left, right);
+                          }
+                        },
+                        leftChild: ParameterCard(
+                          viewModel: viewModel,
+                          activeTab: viewModel.layout.activeSidebarTab,
+                        ),
+                        centerChild: ImageCanvasCard(viewModel: viewModel),
+                        rightChild: viewModel.board.isAnnotatingImage
+                            ? AnnotationHistoryStrip(viewModel: viewModel)
+                            : AgentChatCard(
+                                key: chatCardKey,
+                                viewModel: viewModel,
+                                onEscape: onEscape,
+                                onOverlayViewChanged: onChatOverlayViewChanged,
+                              ),
                       ),
-                      centerChild: ImageCanvasCard(viewModel: viewModel),
-                      rightChild: viewModel.board.isAnnotatingImage
-                          ? AnnotationHistoryStrip(viewModel: viewModel)
-                          : AgentChatCard(
-                              key: chatCardKey,
-                              viewModel: viewModel,
-                              onEscape: onEscape,
-                              onOverlayViewChanged: onChatOverlayViewChanged,
-                            ),
-                    ),
+              ),
             ),
           ),
         ),
@@ -152,8 +154,6 @@ class StudioWideSecondaryTransition extends StatefulWidget {
 
 class _StudioWideSecondaryTransitionState
     extends State<StudioWideSecondaryTransition> {
-  static const Curve _morphCurve = Cubic(0.32, 0.72, 0.0, 1.0);
-
   Animation<double>? _sourceAnimation;
   CurvedAnimation? _curvedAnimation;
 
@@ -168,8 +168,8 @@ class _StudioWideSecondaryTransitionState
           ? null
           : CurvedAnimation(
               parent: next,
-              curve: _morphCurve,
-              reverseCurve: _morphCurve.flipped,
+              curve: AppMotionCurves.routeMorph,
+              reverseCurve: AppMotionCurves.routeMorphReverse,
             );
     }
   }
@@ -182,47 +182,78 @@ class _StudioWideSecondaryTransitionState
 
   @override
   Widget build(BuildContext context) {
-    final animation = _curvedAnimation ?? kAlwaysDismissedAnimation;
+    final animation = _curvedAnimation;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
+    if (reduceMotion || animation == null) {
+      return Row(
+        children: [
+          widget.sidebar,
+          Expanded(child: widget.workspace),
+        ],
+      );
+    }
 
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (context, _) {
-        final s = reduceMotion ? 0.0 : animation.value.clamp(0.0, 1.0);
-        final sidebarOpacity =
-            1.0 -
-            const Interval(0.0, 0.36, curve: AppMotionCurves.out).transform(s);
-        final sidebarDx =
-            -14.0 *
-            const Interval(0.0, 0.45, curve: AppMotionCurves.out).transform(s);
-        final workspaceOpacity =
-            1.0 -
-            const Interval(0.0, 0.34, curve: AppMotionCurves.out).transform(s);
-        final workspaceDx =
-            24.0 *
-            const Interval(0.0, 0.50, curve: AppMotionCurves.out).transform(s);
-
-        return Row(
-          children: [
-            Opacity(
+    return Row(
+      children: [
+        AnimatedBuilder(
+          animation: animation,
+          child: widget.sidebar,
+          builder: (context, child) {
+            final s = animation.value.clamp(0.0, 1.0);
+            final sidebarOpacity =
+                1.0 -
+                const Interval(
+                  0.0,
+                  0.36,
+                  curve: AppMotionCurves.out,
+                ).transform(s);
+            final sidebarDx =
+                -14.0 *
+                const Interval(
+                  0.0,
+                  0.45,
+                  curve: AppMotionCurves.out,
+                ).transform(s);
+            return Opacity(
               opacity: sidebarOpacity,
               child: Transform.translate(
                 offset: Offset(sidebarDx, 0),
-                child: widget.sidebar,
+                child: child,
               ),
-            ),
-            Expanded(
-              child: Opacity(
+            );
+          },
+        ),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: animation,
+            child: widget.workspace,
+            builder: (context, child) {
+              final s = animation.value.clamp(0.0, 1.0);
+              final workspaceOpacity =
+                  1.0 -
+                  const Interval(
+                    0.0,
+                    0.34,
+                    curve: AppMotionCurves.out,
+                  ).transform(s);
+              final workspaceDx =
+                  24.0 *
+                  const Interval(
+                    0.0,
+                    0.50,
+                    curve: AppMotionCurves.out,
+                  ).transform(s);
+              return Opacity(
                 opacity: workspaceOpacity,
                 child: Transform.translate(
                   offset: Offset(workspaceDx, 0),
-                  child: widget.workspace,
+                  child: child,
                 ),
-              ),
-            ),
-          ],
-        );
-      },
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

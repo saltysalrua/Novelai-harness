@@ -119,7 +119,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                     ),
                   _MobileDockSlotWidget(
                     item: configuredItems[i],
-                    leadingGap: (i == 0 || dividerIndex == i) ? 0 : 1,
+                    leadingGap: (i == 0 || dividerSlotIndex == i) ? 0 : 1,
                     viewModel: viewModel,
                     selectedImage: selectedImage,
                     isComfy: isComfy,
@@ -129,7 +129,11 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                     onInpaintPressed: widget.onInpaintPressed,
                   ),
                 ],
-                if (hasAnyVisibleLeftItem) const SizedBox(width: 5),
+                AppMorphVisibility(
+                  visible: hasAnyVisibleLeftItem,
+                  hiddenScale: 1.0,
+                  child: const SizedBox(width: 5),
+                ),
                 AppCardResize(
                   duration: AppMotionDurations.quick,
                   alignment: Alignment.center,

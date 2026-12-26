@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -221,6 +222,7 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
                             ),
                             errorText: viewModel.accountErrorForKey(keys[i].id),
                             isSelected: keys[i].id == activeId,
+                            isRefreshing: viewModel.isRefreshingAllAccounts,
                             isBottomSheet: isBottomSheet,
                             onTap: () => onSelectKey(keys[i].id),
                           ),
@@ -245,12 +247,13 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
   }
 }
 
-class _KeySwitcherOptionRow extends StatefulWidget {
+class _KeySwitcherOptionRow extends StatelessWidget {
   final String label;
   final String maskedKey;
   final NaiAccountInfo? accountInfo;
   final String? errorText;
   final bool isSelected;
+  final bool isRefreshing;
   final bool isBottomSheet;
   final VoidCallback onTap;
 
@@ -261,118 +264,147 @@ class _KeySwitcherOptionRow extends StatefulWidget {
     required this.accountInfo,
     required this.errorText,
     required this.isSelected,
+    required this.isRefreshing,
     required this.isBottomSheet,
     required this.onTap,
   });
 
   @override
-  State<_KeySwitcherOptionRow> createState() => _KeySwitcherOptionRowState();
-}
-
-class _KeySwitcherOptionRowState extends State<_KeySwitcherOptionRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final info = widget.accountInfo;
+    final info = accountInfo;
 
     // 统一以 cardBackground 为底做实色 alphaBlend，防止半透明插值发灰
-    final bgColor = widget.isSelected
+    final baseBgColor = isSelected
         ? Color.alphaBlend(
-            colors.primary.withValues(alpha: _hovered ? 0.14 : 0.09),
+            colors.primary.withValues(alpha: 0.09),
             colors.cardBackground,
           )
-        : (_hovered ? colors.mutedBackground : colors.cardBackground);
+        : colors.cardBackground;
+    final hoverBgColor = isSelected
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.14),
+            colors.cardBackground,
+          )
+        : colors.mutedBackground;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) {
-        if (!_hovered) setState(() => _hovered = true);
-      },
-      onExit: (_) {
-        if (_hovered) setState(() => _hovered = false);
-      },
-      child: AppTactilePressable(
-        tier: AppTactileTier.row,
-        hapticTier: AppHapticTier.selection,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.isBottomSheet ? 12 : 8,
-            vertical: widget.isBottomSheet ? 10 : 7,
-          ),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: widget.isBottomSheet ? 13.5 : 12.5,
-                        fontWeight: widget.isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: widget.isSelected
-                            ? colors.primary
-                            : colors.textPrimary,
-                      ),
-                    ),
-                    if (info != null) ...[
-                      const SizedBox(height: 3),
-                      _SwitcherAccountInlineSummary(
-                        info: info,
-                        isBottomSheet: widget.isBottomSheet,
-                      ),
-                    ] else if (widget.errorText != null &&
-                        widget.errorText!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        l10n.settingsApiKeyFetchFailed,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: widget.isBottomSheet ? 11.5 : 10.5,
-                          color: colors.error,
-                        ),
-                      ),
-                    ] else if (widget.maskedKey.isNotEmpty) ...[
-                      const SizedBox(height: 1),
-                      Text(
-                        widget.maskedKey,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: widget.isBottomSheet ? 11.5 : 10.5,
-                          fontFamily: 'monospace',
-                          color: colors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ],
+    final Widget secondaryInfo;
+    if (info != null) {
+      secondaryInfo = Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: _SwitcherAccountInlineSummary(
+          info: info,
+          isBottomSheet: isBottomSheet,
+        ),
+      );
+    } else if (isRefreshing) {
+      secondaryInfo = Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 10,
+              height: 10,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.5,
+                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+              ),
+            ),
+            if (maskedKey.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  maskedKey,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isBottomSheet ? 11.5 : 10.5,
+                    fontFamily: 'monospace',
+                    color: colors.textMuted,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              if (widget.isSelected)
-                Icon(Icons.check_rounded, size: 15, color: colors.primary),
             ],
+          ],
+        ),
+      );
+    } else if (errorText != null && errorText!.isNotEmpty) {
+      secondaryInfo = Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          l10n.settingsApiKeyFetchFailed,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: isBottomSheet ? 11.5 : 10.5,
+            color: colors.error,
           ),
         ),
+      );
+    } else if (maskedKey.isNotEmpty) {
+      secondaryInfo = Padding(
+        padding: const EdgeInsets.only(top: 1),
+        child: Text(
+          maskedKey,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: isBottomSheet ? 11.5 : 10.5,
+            fontFamily: 'monospace',
+            color: colors.textMuted,
+          ),
+        ),
+      );
+    } else {
+      secondaryInfo = const SizedBox.shrink();
+    }
+
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      hapticTier: AppHapticTier.selection,
+      onTap: onTap,
+      backgroundColor: baseBgColor,
+      hoverColor: hoverBgColor,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: isBottomSheet ? 12 : 8,
+        vertical: isBottomSheet ? 10 : 7,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isBottomSheet ? 13.5 : 12.5,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? colors.primary : colors.textPrimary,
+                  ),
+                ),
+                AnimatedSize(
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  alignment: Alignment.topLeft,
+                  child: secondaryInfo,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (isSelected)
+            Icon(Icons.check_rounded, size: 15, color: colors.primary),
+        ],
       ),
     );
   }
@@ -431,7 +463,7 @@ class _SwitcherAccountInlineSummary extends StatelessWidget {
   }
 }
 
-class _KeySwitcherActionRow extends StatefulWidget {
+class _KeySwitcherActionRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool isBottomSheet;
@@ -445,55 +477,31 @@ class _KeySwitcherActionRow extends StatefulWidget {
   });
 
   @override
-  State<_KeySwitcherActionRow> createState() => _KeySwitcherActionRowState();
-}
-
-class _KeySwitcherActionRowState extends State<_KeySwitcherActionRow> {
-  bool _hovered = false;
-
-  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) {
-        if (!_hovered) setState(() => _hovered = true);
-      },
-      onExit: (_) {
-        if (_hovered) setState(() => _hovered = false);
-      },
-      child: AppTactilePressable(
-        tier: AppTactileTier.row,
-        hapticTier: AppHapticTier.light,
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.isBottomSheet ? 12 : 8,
-            vertical: widget.isBottomSheet ? 10 : 7,
-          ),
-          decoration: BoxDecoration(
-            color: _hovered ? colors.mutedBackground : colors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: AppIconLabel(
-            leading: Icon(
-              widget.icon,
-              size: widget.isBottomSheet ? 16 : 14,
-              color: colors.textSecondary,
-            ),
-            label: widget.label,
-            gap: 8,
-            style: TextStyle(
-              fontSize: widget.isBottomSheet ? 13 : 12,
-              fontWeight: FontWeight.w500,
-              color: colors.textSecondary,
-            ),
-          ),
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      hapticTier: AppHapticTier.light,
+      onTap: onTap,
+      backgroundColor: colors.cardBackground,
+      hoverColor: colors.mutedBackground,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: isBottomSheet ? 12 : 8,
+        vertical: isBottomSheet ? 10 : 7,
+      ),
+      child: AppIconLabel(
+        leading: Icon(
+          icon,
+          size: isBottomSheet ? 16 : 14,
+          color: colors.textSecondary,
+        ),
+        label: label,
+        gap: 8,
+        style: TextStyle(
+          fontSize: isBottomSheet ? 13 : 12,
+          fontWeight: FontWeight.w500,
+          color: colors.textSecondary,
         ),
       ),
     );

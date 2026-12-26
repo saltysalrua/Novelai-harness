@@ -29,72 +29,73 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
         final chat = viewModel.chat;
         final steeringItems = chat.queuedSteeringInputs;
         final followUpItems = chat.queuedFollowUpInputs;
-        if (steeringItems.isEmpty && followUpItems.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        final colors = context.colors;
-        final l10n = context.l10n;
-        final allEntries = <(QueuedAgentInput item, bool isSteering)>[
-          for (final item in steeringItems) (item, true),
-          for (final item in followUpItems) (item, false),
-        ];
+        final hasItems = steeringItems.isNotEmpty || followUpItems.isNotEmpty;
 
-        final listBody = ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 132),
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 10 : 8,
-              vertical: compact ? 6 : 5,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < allEntries.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                      height: compact ? 8 : 6,
-                      thickness: 0.8,
-                      color: colors.borderSubtle,
+        Widget content = const SizedBox.shrink();
+        if (hasItems) {
+          final colors = context.colors;
+          final l10n = context.l10n;
+          final allEntries = <(QueuedAgentInput item, bool isSteering)>[
+            for (final item in steeringItems) (item, true),
+            for (final item in followUpItems) (item, false),
+          ];
+
+          final listBody = ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 132),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 8,
+                vertical: compact ? 6 : 5,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < allEntries.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: compact ? 8 : 6,
+                        thickness: 0.8,
+                        color: colors.borderSubtle,
+                      ),
+                    _QueuedMessageRow(
+                      viewModel: viewModel,
+                      item: allEntries[i].$1,
+                      isSteering: allEntries[i].$2,
+                      compact: compact,
+                      l10n: l10n,
                     ),
-                  _QueuedMessageRow(
-                    viewModel: viewModel,
-                    item: allEntries[i].$1,
-                    isSteering: allEntries[i].$2,
-                    compact: compact,
-                    l10n: l10n,
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
+          );
 
-        final Widget surface = compact
-            ? AppFloatingDock(
-                key: const ValueKey('chat_queued_messages_strip'),
-                surface: AppFloatingDockSurface.glassDock,
-                radius: AppRadius.xl,
-                padding: EdgeInsets.zero,
-                child: listBody,
-              )
-            : Container(
-                key: const ValueKey('chat_queued_messages_strip'),
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: colors.borderDefault),
-                ),
-                child: listBody,
-              );
+          final Widget surface = compact
+              ? AppFloatingDock(
+                  key: const ValueKey('chat_queued_messages_strip'),
+                  surface: AppFloatingDockSurface.glassDock,
+                  radius: AppRadius.xl,
+                  padding: EdgeInsets.zero,
+                  child: listBody,
+                )
+              : Container(
+                  key: const ValueKey('chat_queued_messages_strip'),
+                  decoration: BoxDecoration(
+                    color: colors.elevatedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    border: Border.all(color: colors.borderDefault),
+                  ),
+                  child: listBody,
+                );
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: AppCardResize(
-            alignment: Alignment.bottomCenter,
+          content = Padding(
+            padding: const EdgeInsets.only(bottom: 6),
             child: surface,
-          ),
-        );
+          );
+        }
+
+        return AppCardResize(alignment: Alignment.bottomCenter, child: content);
       },
     );
   }

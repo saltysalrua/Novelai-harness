@@ -571,37 +571,26 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
               ),
               curve: AppMotionCurves.smoothOut,
               child: RepaintBoundary(
-                child: AnimatedBuilder(
-                  animation: _animationListenable,
-                  builder: (context, _) {
-                    final rawPage =
-                        (controller.hasClients &&
-                            controller.positions.length == 1)
-                        ? (controller.page ??
-                              pageIndexListenable.value.toDouble())
-                        : pageIndexListenable.value.toDouble();
-                    final effectivePage = reduceMotion
-                        ? rawPage.round().toDouble()
-                        : rawPage;
-                    return CustomPaint(
-                      size: const Size(_canvasWidth, _hitHeight),
-                      painter: _StageIndicatorPainter(
-                        page: effectivePage,
-                        dotSize: _dotSize,
-                        activeWidth: _activeWidth,
-                        trackWidth: _trackWidth,
-                        activeColor: colors.primary,
-                        leftDotColor: widget.isGenerating
-                            ? activityColor
-                            : inactiveColor,
-                        rightDotColor: widget.hasPendingAgentPrompt
-                            ? colors.warning
-                            : (widget.isChatStreaming
-                                  ? activityColor
-                                  : inactiveColor),
-                      ),
-                    );
-                  },
+                child: CustomPaint(
+                  size: const Size(_canvasWidth, _hitHeight),
+                  painter: _StageIndicatorPainter(
+                    repaint: _animationListenable,
+                    controller: controller,
+                    pageIndexListenable: pageIndexListenable,
+                    reduceMotion: reduceMotion,
+                    dotSize: _dotSize,
+                    activeWidth: _activeWidth,
+                    trackWidth: _trackWidth,
+                    activeColor: colors.primary,
+                    leftDotColor: widget.isGenerating
+                        ? activityColor
+                        : inactiveColor,
+                    rightDotColor: widget.hasPendingAgentPrompt
+                        ? colors.warning
+                        : (widget.isChatStreaming
+                              ? activityColor
+                              : inactiveColor),
+                  ),
                 ),
               ),
             ),
@@ -655,7 +644,9 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
 }
 
 class _StageIndicatorPainter extends CustomPainter {
-  final double page;
+  final PageController controller;
+  final ValueListenable<int> pageIndexListenable;
+  final bool reduceMotion;
   final double dotSize;
   final double activeWidth;
   final double trackWidth;
@@ -664,17 +655,24 @@ class _StageIndicatorPainter extends CustomPainter {
   final Color rightDotColor;
 
   const _StageIndicatorPainter({
-    required this.page,
+    required Listenable repaint,
+    required this.controller,
+    required this.pageIndexListenable,
+    required this.reduceMotion,
     required this.dotSize,
     required this.activeWidth,
     required this.trackWidth,
     required this.activeColor,
     required this.leftDotColor,
     required this.rightDotColor,
-  });
+  }) : super(repaint: repaint);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final rawPage = (controller.hasClients && controller.positions.length == 1)
+        ? (controller.page ?? pageIndexListenable.value.toDouble())
+        : pageIndexListenable.value.toDouble();
+    final page = reduceMotion ? rawPage.round().toDouble() : rawPage;
     final originX = (size.width - trackWidth) / 2.0;
     final top = (size.height - dotSize) / 2.0;
     final radius = Radius.circular(dotSize / 2.0);
@@ -728,7 +726,9 @@ class _StageIndicatorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _StageIndicatorPainter oldDelegate) {
-    return oldDelegate.page != page ||
+    return !identical(oldDelegate.controller, controller) ||
+        !identical(oldDelegate.pageIndexListenable, pageIndexListenable) ||
+        oldDelegate.reduceMotion != reduceMotion ||
         oldDelegate.dotSize != dotSize ||
         oldDelegate.activeWidth != activeWidth ||
         oldDelegate.trackWidth != trackWidth ||

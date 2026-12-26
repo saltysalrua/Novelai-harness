@@ -248,6 +248,11 @@ abstract final class AppMotionCurves {
   /// 宽缩收起与手风琴高度平滑过渡 (`cubic-bezier(0.20, 0.90, 0.30, 1.0)`)
   static const Curve morphOut = Cubic(0.20, 0.90, 0.30, 1.0);
 
+  /// 次级路由同构退让/归位缓动曲线 (`cubic-bezier(0.32, 0.72, 0.0, 1.0)`)
+  ///
+  /// 无过冲，可安全用于透明度与空间平移联动。
+  static const Curve routeMorph = Cubic(0.32, 0.72, 0.0, 1.0);
+
   // --- 反向退场翻转曲线令牌 (Compile-time FlippedCurve Tokens) ---
 
   /// [smoothOut] 的翻转退场曲线；用于反向播放时立即启动退场，避免开局停滞。
@@ -258,6 +263,9 @@ abstract final class AppMotionCurves {
 
   /// [morphOut] 的翻转退场曲线；用于宽缩与手风琴收起过渡。
   static const Curve morphOutReverse = FlippedCurve(morphOut);
+
+  /// [routeMorph] 的翻转退场曲线；用于次级路由返回归位。
+  static const Curve routeMorphReverse = FlippedCurve(routeMorph);
 }
 
 /// 全局动效位移动距令牌 (Motion Distance Tokens, 逻辑像素 dp)

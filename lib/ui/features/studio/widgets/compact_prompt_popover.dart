@@ -49,16 +49,47 @@ class CompactPromptPopover extends StatefulWidget {
   State<CompactPromptPopover> createState() => _CompactPromptPopoverState();
 }
 
+typedef _CompactEditorConfig = ({
+  bool isComfyUi,
+  bool enableTagAutocomplete,
+  bool showTagTranslations,
+  NaiModel model,
+  String qualityPreset,
+  bool transparentBg,
+  String ucPresetKey,
+  bool isMediumEffort,
+});
+
 class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   late final RichPromptTextController _promptController;
   late final RichPromptTextController _negativeController;
   final PromptTokenUsageResolver _tokenResolver = PromptTokenUsageResolver();
-  late Listenable _popoverListenable;
+  late final ValueNotifier<_CompactEditorConfig> _editorConfigNotifier;
+  late final ValueNotifier<bool> _hasCharactersNotifier;
+  late Listenable _clearLinkListenable;
   late Listenable _tokenUsageListenable;
+  bool? _lastCategoryColors;
   int _activeTab = 0; // 0: 正向提示词, 1: 负向提示词
 
-  Listenable _buildPopoverListenable() =>
-      Listenable.merge([widget.viewModel, widget.viewModel.workbench]);
+  _CompactEditorConfig _readEditorConfig() {
+    final vm = widget.viewModel;
+    final params = vm.params;
+    return (
+      isComfyUi: vm.isComfyUiMode,
+      enableTagAutocomplete: vm.config.enableTagAutocomplete,
+      showTagTranslations: vm.config.showTagTranslations,
+      model: params.model,
+      qualityPreset: params.qualityPreset,
+      transparentBg: params.transparentBg,
+      ucPresetKey: params.ucPresetKey,
+      isMediumEffort: params.isMediumEffort,
+    );
+  }
+
+  Listenable _buildClearLinkListenable() => Listenable.merge([
+    widget.viewModel.workbench.promptTextNotifier,
+    _editorConfigNotifier,
+  ]);
 
   Listenable _buildTokenUsageListenable() => Listenable.merge([
     widget.viewModel.workbench.promptTextNotifier,
@@ -69,30 +100,45 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   @override
   void initState() {
     super.initState();
-    _popoverListenable = _buildPopoverListenable();
-    _tokenUsageListenable = _buildTokenUsageListenable();
-    widget.viewModel.workbench.promptTextNotifier.addListener(
-      _syncFromViewModel,
-    );
     final params = widget.viewModel.params;
     _promptController = RichPromptTextController(text: params.prompt);
     _negativeController = RichPromptTextController(text: params.negativePrompt);
+    _editorConfigNotifier = ValueNotifier<_CompactEditorConfig>(
+      _readEditorConfig(),
+    );
+    _hasCharactersNotifier = ValueNotifier<bool>(
+      params.characterPrompts.isNotEmpty,
+    );
+    _clearLinkListenable = _buildClearLinkListenable();
+    _tokenUsageListenable = _buildTokenUsageListenable();
+    _attachListeners(widget.viewModel);
+    _syncHighlightOptions();
+    _maybePrecacheTokenizers();
+  }
+
+  void _attachListeners(StudioViewModel vm) {
+    vm.workbench.promptTextNotifier.addListener(_syncFromViewModel);
+    vm.addListener(_onModelOrConfigChanged);
+    vm.workbench.addListener(_onModelOrConfigChanged);
+  }
+
+  void _detachListeners(StudioViewModel vm) {
+    vm.workbench.promptTextNotifier.removeListener(_syncFromViewModel);
+    vm.removeListener(_onModelOrConfigChanged);
+    vm.workbench.removeListener(_onModelOrConfigChanged);
   }
 
   @override
   void didUpdateWidget(covariant CompactPromptPopover oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
-      oldWidget.viewModel.workbench.promptTextNotifier.removeListener(
-        _syncFromViewModel,
-      );
-      _popoverListenable = _buildPopoverListenable();
+      _detachListeners(oldWidget.viewModel);
+      _attachListeners(widget.viewModel);
+      _clearLinkListenable = _buildClearLinkListenable();
       _tokenUsageListenable = _buildTokenUsageListenable();
-      widget.viewModel.workbench.promptTextNotifier.addListener(
-        _syncFromViewModel,
-      );
     }
     _syncFromViewModel();
+    _onModelOrConfigChanged();
   }
 
   void _syncFromViewModel() {
@@ -105,11 +151,41 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
     }
   }
 
+  void _syncHighlightOptions() {
+    final showCategoryColors = widget.viewModel.config.showTagCategoryColors;
+    if (_lastCategoryColors == showCategoryColors) return;
+    _lastCategoryColors = showCategoryColors;
+    _promptController.setHighlightOptions(categoryColors: showCategoryColors);
+    _negativeController.setHighlightOptions(categoryColors: showCategoryColors);
+  }
+
+  void _maybePrecacheTokenizers() {
+    final vm = widget.viewModel;
+    final model = vm.params.model;
+    if (!vm.isComfyUiMode && !vm.workbench.isPromptTokenCounterReady(model)) {
+      unawaited(vm.workbench.precachePromptTokenizers(model));
+    }
+  }
+
+  void _onModelOrConfigChanged() {
+    _syncHighlightOptions();
+    _maybePrecacheTokenizers();
+    final nextConfig = _readEditorConfig();
+    if (_editorConfigNotifier.value != nextConfig) {
+      _editorConfigNotifier.value = nextConfig;
+    }
+    final nextHasCharacters =
+        widget.viewModel.params.characterPrompts.isNotEmpty;
+    if (_hasCharactersNotifier.value != nextHasCharacters) {
+      _hasCharactersNotifier.value = nextHasCharacters;
+    }
+  }
+
   @override
   void dispose() {
-    widget.viewModel.workbench.promptTextNotifier.removeListener(
-      _syncFromViewModel,
-    );
+    _detachListeners(widget.viewModel);
+    _editorConfigNotifier.dispose();
+    _hasCharactersNotifier.dispose();
     _tokenResolver.dispose();
     _promptController.dispose();
     _negativeController.dispose();
@@ -131,116 +207,98 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
   @override
   Widget build(BuildContext context) {
     final viewModel = widget.viewModel;
-    return KeyedSubtree(
-      key: const Key('compact_prompt_popover'),
-      child: ListenableBuilder(
-        listenable: _popoverListenable,
-        builder: (context, _) {
-          _syncFromViewModel();
-          final l10n = context.l10n;
-          final params = viewModel.params;
-          final isComfyUi = viewModel.isComfyUiMode;
-          if (!isComfyUi &&
-              !viewModel.workbench.isPromptTokenCounterReady(params.model)) {
-            unawaited(
-              viewModel.workbench.precachePromptTokenizers(params.model),
-            );
-          }
+    final l10n = context.l10n;
+    final isPromptTab = _activeTab == 0;
 
-          final showCategoryColors = viewModel.config.showTagCategoryColors;
-          _promptController.setHighlightOptions(
-            categoryColors: showCategoryColors,
-          );
-          _negativeController.setHighlightOptions(
-            categoryColors: showCategoryColors,
-          );
-
-          final isPromptTab = _activeTab == 0;
-
-          const double topHeaderReserve = 46.0;
-          final header = Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: AppSegmentedCardBar<String>(
-                    scrollable: true,
-                    items: [
-                      AppSegmentedItem(
-                        value: 'prompt',
-                        label: l10n.promptsPositiveTitle,
-                      ),
-                      AppSegmentedItem(
-                        value: 'undesired',
-                        label: l10n.promptsNegativeTitle,
-                      ),
-                    ],
-                    selectedValue: isPromptTab ? 'prompt' : 'undesired',
-                    onValueChanged: (v) {
-                      setState(() => _activeTab = v == 'prompt' ? 0 : 1);
-                    },
-                  ),
+    const double topHeaderReserve = 46.0;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: AppSegmentedCardBar<String>(
+              scrollable: true,
+              items: [
+                AppSegmentedItem(
+                  value: 'prompt',
+                  label: l10n.promptsPositiveTitle,
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ListenableBuilder(
-                      listenable: viewModel.workbench.promptTextNotifier,
-                      builder: (context, _) {
-                        final current = viewModel.params;
-                        final hasClearableText = isPromptTab
-                            ? current.prompt.trim().isNotEmpty
-                            : (!current.isMediumEffort &&
-                                  current.negativePrompt.trim().isNotEmpty);
-                        if (!hasClearableText) {
-                          return const SizedBox.shrink();
-                        }
-                        return ClearTextLink(
-                          onTap: () {
-                            if (isPromptTab) {
-                              _promptController.clear();
-                              _updatePrompt('');
-                            } else {
-                              _negativeController.clear();
-                              _updateNegative('');
-                            }
-                          },
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 4),
-                    AppIconButton(
-                      key: const Key('compact_prompt_open_full_button'),
-                      icon: Icons.view_sidebar_outlined,
-                      size: 26,
-                      iconSize: 15,
-                      radius: 6,
-                      variant: AppIconButtonVariant.ghost,
-                      tooltip: l10n.quickPromptOpenFullTooltip,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        viewModel.layout.setActiveSidebarTab(
-                          StudioSidebarTab.prompts,
-                          expandSidebar: true,
-                        );
-                      },
-                    ),
-                  ],
+                AppSegmentedItem(
+                  value: 'undesired',
+                  label: l10n.promptsNegativeTitle,
                 ),
               ],
+              selectedValue: isPromptTab ? 'prompt' : 'undesired',
+              onValueChanged: (v) {
+                setState(() => _activeTab = v == 'prompt' ? 0 : 1);
+              },
             ),
-          );
-
-          return Stack(
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // 主体滚动区：全出血滚入顶部柔和渐隐遮罩下（无硬分割线）
-              SingleChildScrollView(
-                padding: const EdgeInsets.only(top: topHeaderReserve),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AppPageSideBySide(
+              ListenableBuilder(
+                listenable: _clearLinkListenable,
+                builder: (context, _) {
+                  final current = viewModel.params;
+                  final hasClearableText = isPromptTab
+                      ? current.prompt.trim().isNotEmpty
+                      : (!current.isMediumEffort &&
+                            current.negativePrompt.trim().isNotEmpty);
+                  if (!hasClearableText) {
+                    return const SizedBox.shrink();
+                  }
+                  return ClearTextLink(
+                    onTap: () {
+                      if (isPromptTab) {
+                        _promptController.clear();
+                        _updatePrompt('');
+                      } else {
+                        _negativeController.clear();
+                        _updateNegative('');
+                      }
+                    },
+                  );
+                },
+              ),
+              const SizedBox(width: 4),
+              AppIconButton(
+                key: const Key('compact_prompt_open_full_button'),
+                icon: Icons.view_sidebar_outlined,
+                size: 26,
+                iconSize: 15,
+                radius: 6,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.quickPromptOpenFullTooltip,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  viewModel.layout.setActiveSidebarTab(
+                    StudioSidebarTab.prompts,
+                    expandSidebar: true,
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    return KeyedSubtree(
+      key: const Key('compact_prompt_popover'),
+      child: Stack(
+        children: [
+          // 主体滚动区：全出血滚入顶部柔和渐隐遮罩下（无硬分割线）
+          SingleChildScrollView(
+            padding: const EdgeInsets.only(top: topHeaderReserve),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ValueListenableBuilder<_CompactEditorConfig>(
+                  valueListenable: _editorConfigNotifier,
+                  builder: (context, editorConfig, _) {
+                    return AppPageSideBySide(
                       index: _activeTab,
                       enableBlur: false,
                       child: isPromptTab
@@ -260,9 +318,8 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                 _promptController,
                               ),
                               enableAutocomplete:
-                                  viewModel.config.enableTagAutocomplete,
-                              showTranslation:
-                                  viewModel.config.showTagTranslations,
+                                  editorConfig.enableTagAutocomplete,
+                              showTranslation: editorConfig.showTagTranslations,
                               tokenUsageListenable: _tokenUsageListenable,
                               tokenUsageBuilder: () => _tokenResolver
                                   .resolvePositive(viewModel, viewModel.params),
@@ -271,8 +328,8 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                               key: const Key('compact_prompt_negative_card'),
                               controller: _negativeController,
                               onChanged: _updateNegative,
-                              readOnly: params.isMediumEffort,
-                              hintText: params.isMediumEffort
+                              readOnly: editorConfig.isMediumEffort,
+                              hintText: editorConfig.isMediumEffort
                                   ? l10n.promptsMediumUcLocked
                                   : l10n.promptsTabbedUndesiredHint,
                               minLines: 4,
@@ -285,79 +342,110 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                                 viewModel,
                               ),
                               enableAutocomplete:
-                                  viewModel.config.enableTagAutocomplete,
-                              showTranslation:
-                                  viewModel.config.showTagTranslations,
+                                  editorConfig.enableTagAutocomplete,
+                              showTranslation: editorConfig.showTagTranslations,
                               tokenUsageListenable: _tokenUsageListenable,
                               tokenUsageBuilder: () => _tokenResolver
                                   .resolveNegative(viewModel, viewModel.params),
                             ),
-                    ),
+                    );
+                  },
+                ),
 
-                    if (params.characterPrompts.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                        child: _CompactCharacterSection(viewModel: viewModel),
-                      ),
-                    ],
-                  ],
+                ValueListenableBuilder<bool>(
+                  valueListenable: _hasCharactersNotifier,
+                  builder: (context, hasCharacters, _) {
+                    if (!hasCharacters) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                      child: _CompactCharacterSection(viewModel: viewModel),
+                    );
+                  },
                 ),
-              ),
-              Positioned.fill(
-                child: AppFloatingHeaderScrim(
-                  scrimHeight: topHeaderReserve + 14,
-                  stops: const [0.0, 0.72, 1.0],
-                  midStopAlpha: 0.92,
-                  useSafeArea: false,
-                  header: header,
-                ),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topHeaderReserve + 14,
+              stops: const [0.0, 0.72, 1.0],
+              midStopAlpha: 0.92,
+              useSafeArea: false,
+              header: header,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 精简浮窗中的多角色提示词折叠区 (默认收起，仅在已添加角色时展示)。
-class _CompactCharacterSection extends StatelessWidget {
+/// 精简浮窗中的多角色提示词折叠区 (默认收起，仅在已添加角色且展开时实例化编辑器)。
+class _CompactCharacterSection extends StatefulWidget {
   final StudioViewModel viewModel;
 
   const _CompactCharacterSection({required this.viewModel});
 
   @override
+  State<_CompactCharacterSection> createState() =>
+      _CompactCharacterSectionState();
+}
+
+class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final characters = viewModel.params.characterPrompts;
-    final enabledCount = characters.where((c) => c.enabled).length;
+    final viewModel = widget.viewModel;
 
-    return AppCollapsibleSection(
-      title: l10n.charPromptDeckTabCharacter,
-      trailing: AppBadge(
-        label: l10n.quickPromptCharactersCount(enabledCount, characters.length),
-        variant: enabledCount > 0
-            ? AppBadgeVariant.primary
-            : AppBadgeVariant.neutral,
-        fontSize: 10.5,
-      ),
-      initiallyExpanded: false,
-      headerPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      contentPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < characters.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            _CompactCharacterItem(
-              key: ValueKey<String>(characters[i].id),
-              character: characters[i],
-              index: i,
-              viewModel: viewModel,
+    return ListenableBuilder(
+      listenable: viewModel.workbench,
+      builder: (context, _) {
+        final characters = viewModel.params.characterPrompts;
+        final enabledCount = characters.where((c) => c.enabled).length;
+
+        return AppCollapsibleSection(
+          title: l10n.charPromptDeckTabCharacter,
+          trailing: AppBadge(
+            label: l10n.quickPromptCharactersCount(
+              enabledCount,
+              characters.length,
             ),
-          ],
-        ],
-      ),
+            variant: enabledCount > 0
+                ? AppBadgeVariant.primary
+                : AppBadgeVariant.neutral,
+            fontSize: 10.5,
+          ),
+          isExpanded: _expanded,
+          onExpansionChanged: (expanded) {
+            if (_expanded != expanded) {
+              setState(() => _expanded = expanded);
+            }
+          },
+          headerPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 7,
+          ),
+          contentPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          child: _expanded
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < characters.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _CompactCharacterItem(
+                        key: ValueKey<String>(characters[i].id),
+                        character: characters[i],
+                        index: i,
+                        viewModel: viewModel,
+                      ),
+                    ],
+                  ],
+                )
+              : const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

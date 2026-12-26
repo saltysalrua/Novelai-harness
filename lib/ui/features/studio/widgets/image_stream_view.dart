@@ -2,6 +2,7 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' as rendering show ScrollCacheExtent;
 import 'package:novelai_harness/data/models/novelai_models.dart';
