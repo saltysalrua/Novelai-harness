@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -65,6 +66,7 @@ class CloudSyncPopover extends StatefulWidget {
 class _CloudSyncPopoverState extends State<CloudSyncPopover> {
   _CloudSyncPopoverTab _tab = _CloudSyncPopoverTab.overview;
   int _historyNavEpoch = 0;
+  String _retainedErrorText = '';
 
   @override
   void initState() {
@@ -160,8 +162,8 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
               cfg.isConfigured && cfg.resolveApiUri('/api/health') != null;
           final showTabs = isReady || ctrl.history.isNotEmpty;
           final effectiveTab = showTabs ? _tab : _CloudSyncPopoverTab.overview;
+          final isOverview = effectiveTab == _CloudSyncPopoverTab.overview;
 
-          const double topHeaderReserve = 48.0;
           final header = Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
             child: Row(
@@ -218,10 +220,6 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
               final maxPopoverHeight = constraints.hasBoundedHeight
                   ? math.min(420.0, constraints.maxHeight)
                   : 420.0;
-              final historyHeight = math.max(
-                0.0,
-                maxPopoverHeight - topHeaderReserve,
-              );
               return AnimatedSize(
                 duration: AppMotion.resolveDuration(
                   context,
@@ -231,29 +229,43 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 alignment: widget.preferAbove
                     ? Alignment.bottomCenter
                     : Alignment.topCenter,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    header,
-                    AppPageSideBySide(
-                      index: effectiveTab == _CloudSyncPopoverTab.overview
-                          ? 0
-                          : 1,
-                      enableBlur: false,
-                      child: effectiveTab == _CloudSyncPopoverTab.overview
-                          ? _buildCompactOverview(context, isReady: isReady)
-                          : SizedBox(
-                              height: historyHeight,
-                              child: CloudSyncHistoryView(
-                                history: ctrl.history,
-                                compact: true,
-                                compactTopInset: 0,
-                                navigationEpoch: _historyNavEpoch,
-                              ),
-                            ),
-                    ),
-                  ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxPopoverHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      Flexible(
+                        fit: isOverview ? FlexFit.loose : FlexFit.tight,
+                        child: AppPageSideBySide(
+                          index: isOverview ? 0 : 1,
+                          enableBlur: false,
+                          child: isOverview
+                              ? _buildCompactOverview(context, isReady: isReady)
+                              : Stack(
+                                  children: [
+                                    CloudSyncHistoryView(
+                                      history: ctrl.history,
+                                      compact: true,
+                                      compactTopInset: 0,
+                                      navigationEpoch: _historyNavEpoch,
+                                    ),
+                                    const Positioned(
+                                      top: 0,
+                                      left: 0,
+                                      right: 0,
+                                      child: AppEdgeScrim(
+                                        side: AppEdgeScrimSide.top,
+                                        height: AppEdgeScrim.heightXs,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -270,8 +282,11 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
     final ctrl = widget.viewModel.cloudSync;
     final cfg = ctrl.syncConfig;
     final syncing = ctrl.isSyncing;
-    final hasError =
-        ctrl.lastSyncError != null && ctrl.lastSyncError!.isNotEmpty;
+    final currentError = ctrl.lastSyncError;
+    final hasError = currentError != null && currentError.isNotEmpty;
+    if (hasError) {
+      _retainedErrorText = currentError;
+    }
     final hasConflicts = ctrl.hasPendingConflicts;
     final host = cloudSyncDisplayHost(cfg);
     final hostLabel = host != null
@@ -438,7 +453,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        ctrl.lastSyncError ?? '',
+                        _retainedErrorText,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
