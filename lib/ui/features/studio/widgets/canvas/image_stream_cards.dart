@@ -23,8 +23,8 @@ class CanvasGeneratingCard extends StatelessWidget {
         ? maxCardWidth
         : maxCardHeight * aspectRatio;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final previewCacheWidth = (((displayWidth * dpr) / 128.0).ceil() * 128)
-        .clamp(128, 4096);
+    final previewCacheWidth = (((displayWidth * dpr) / 256.0).ceil() * 256)
+        .clamp(256, 4096);
 
     return Center(
       child: MouseRegion(
@@ -114,7 +114,7 @@ class CanvasGeneratingCard extends StatelessWidget {
 }
 
 /// 画板流中的单张历史图卡片 (点击选中、双击看大图、右键菜单)
-class CanvasImageCard extends StatelessWidget {
+class CanvasImageCard extends StatefulWidget {
   final StudioViewModel viewModel;
   final CanvasStreamController controller;
   final NaiGeneratedImage item;
@@ -135,7 +135,32 @@ class CanvasImageCard extends StatelessWidget {
   });
 
   @override
+  State<CanvasImageCard> createState() => _CanvasImageCardState();
+}
+
+class _CanvasImageCardState extends State<CanvasImageCard> {
+  // 保持当前卡片已解码的高水位宽度，拖拽分割线缩窄画板时不降档重解码
+  int _retainedCacheWidth = 0;
+
+  @override
+  void didUpdateWidget(covariant CanvasImageCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.compact != widget.compact) {
+      _retainedCacheWidth = 0;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final viewModel = widget.viewModel;
+    final controller = widget.controller;
+    final item = widget.item;
+    final isSelected = widget.isSelected;
+    final maxCardWidth = widget.maxCardWidth;
+    final maxCardHeight = widget.maxCardHeight;
+    final compact = widget.compact;
+
     final isEditingPositions =
         viewModel.workbench.isEditingCharacterPositions ||
         viewModel.canvas.isEditingWatermarkPosition;
@@ -146,15 +171,22 @@ class CanvasImageCard extends StatelessWidget {
         isEditingPositions && isSelected && isAspectMatching;
 
     // 按实际显示尺寸解码：移动端限制有效 DPR <= 2.0 且 cacheWidth <= 900，
-    // 单张纹理内存减少约 55%，避免多图滚动时的纹理抖动与 OOM
+    // 采用 256px 步进 + 挂载期高水位保留，避免拖拽分页线反复跨档重解码
     final displayWidth = maxCardWidth < maxCardHeight * itemAspect
         ? maxCardWidth
         : maxCardHeight * itemAspect;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final effectiveDpr = compact ? (dpr > 2.0 ? 2.0 : dpr) : dpr;
     final maxCacheWidth = compact ? 900 : 4096;
-    final cacheWidth = (((displayWidth * effectiveDpr) / 128.0).ceil() * 128)
-        .clamp(128, maxCacheWidth);
+    final neededCacheWidth =
+        (((displayWidth * effectiveDpr) / 256.0).ceil() * 256).clamp(
+          256,
+          maxCacheWidth,
+        );
+    final cacheWidth = math
+        .max(_retainedCacheWidth, neededCacheWidth)
+        .clamp(256, maxCacheWidth);
+    _retainedCacheWidth = cacheWidth;
     final diskPath = item.displayFilePath;
     final useDiskFirst =
         item.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;

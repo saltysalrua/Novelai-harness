@@ -169,6 +169,7 @@ class StudioNarrowLayout extends StatelessWidget {
                         child: AppKeepAlivePage(
                           active: !hasAnyFullOverlay,
                           pageIndexListenable: mobilePageIndexNotifier,
+                          pageController: mobilePageController,
                           pageIndex: 0,
                           child: ImageCanvasCard(
                             compact: true,
@@ -189,6 +190,7 @@ class StudioNarrowLayout extends StatelessWidget {
                         child: AppKeepAlivePage(
                           active: !hasAnyFullOverlay,
                           pageIndexListenable: mobilePageIndexNotifier,
+                          pageController: mobilePageController,
                           pageIndex: 1,
                           child: KeyedSubtree(
                             key: const ValueKey<String>('narrow_page_chat'),
