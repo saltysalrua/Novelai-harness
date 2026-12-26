@@ -4,9 +4,9 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   /// 刷新会话列表（[notify] 为 false 时由组合调用方在末尾统一触发一次通知）
   @override
   Future<void> refreshSessions({bool notify = true}) async {
-    if (_disposed || !_sessionLog.isInitialized) return;
+    if (isDisposed || !_sessionLog.isInitialized) return;
     _sessions = await _sessionLog.listSessions();
-    if (_disposed) return;
+    if (isDisposed) return;
     if (notify) {
       _broadcastLocal();
     }

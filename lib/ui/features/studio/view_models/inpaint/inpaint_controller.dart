@@ -10,8 +10,8 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/safe_change_notifier_mixin.dart';
 
 /// 修复结果预览与对比模式
 enum InpaintCompareViewMode {

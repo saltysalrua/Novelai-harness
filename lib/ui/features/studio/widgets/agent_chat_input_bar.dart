@@ -585,7 +585,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       context,
       message: message,
       tone: AppToastTone.warning,
-      duration: const Duration(seconds: 2),
+      duration: AppToastDurations.short,
       enableBlur: false,
     );
   }

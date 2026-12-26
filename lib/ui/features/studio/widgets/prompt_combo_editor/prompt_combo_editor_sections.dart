@@ -468,7 +468,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         context,
         message: context.l10n.libraryEditWorkspaceCharsEmpty,
         tone: AppToastTone.info,
-        duration: const Duration(milliseconds: 1400),
+        duration: AppToastDurations.brief,
       );
       return;
     }

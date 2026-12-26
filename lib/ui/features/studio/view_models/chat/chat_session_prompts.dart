@@ -39,7 +39,7 @@ mixin _ChatSessionPromptsMixin on _ChatSessionCore {
     } finally {
       _activeQuestionPrompt = null;
       _activeQuestionView = null;
-      if (!_disposed) _broadcastLocal();
+      if (!isDisposed) _broadcastLocal();
     }
   }
 

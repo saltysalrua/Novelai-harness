@@ -109,7 +109,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       context,
       message: successMsg,
       tone: AppToastTone.success,
-      duration: const Duration(seconds: 2),
+      duration: AppToastDurations.short,
     );
   }
 

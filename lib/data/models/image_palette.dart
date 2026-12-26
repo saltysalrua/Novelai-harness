@@ -30,13 +30,3 @@ class PaletteColor {
 
   const PaletteColor({required this.argb, required this.share});
 }
-
-/// 主题强调色配置快照 (持久化在 AppConfig 中的运行时形态)
-///
-/// [seed] 为 null 表示回退默认 Notion 蓝主题。
-class AccentThemeSnapshot {
-  final Color? seed;
-  final String variantId;
-
-  const AccentThemeSnapshot({required this.seed, required this.variantId});
-}
