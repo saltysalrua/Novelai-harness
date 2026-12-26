@@ -344,6 +344,13 @@ class _StudioInpaintHost implements InpaintControllerHost {
   bool get isGenerating => _vm._isGenerating;
 
   @override
+  void applySeedMutationBefore() => _vm._applySeedMutationBefore();
+
+  @override
+  void applySeedMutationAfter(int generatedSeed) =>
+      _vm._applySeedMutationAfter(generatedSeed);
+
+  @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
       _vm.canvas.ensureImageLoaded(image);
 
