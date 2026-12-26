@@ -472,7 +472,7 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
                 decoration: BoxDecoration(
                   color: _isHovered
                       ? colors.mutedBackground.withValues(alpha: 0.7)
-                      : Colors.transparent,
+                      : colors.mutedBackground.withValues(alpha: 0),
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: AppIconLabel(

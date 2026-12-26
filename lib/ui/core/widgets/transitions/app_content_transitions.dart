@@ -682,8 +682,12 @@ class _AppPanelRevealState extends State<AppPanelReveal>
           );
         }
 
-        // 固定保留 IgnorePointer 节点，避免 visible 切换时树形变化导致子树卸载重建
-        result = IgnorePointer(ignoring: !widget.visible, child: result);
+        // 固定保留 ExcludeFocus + IgnorePointer 节点，避免 visible 切换时树形变化导致子树卸载重建，
+        // 同时在收起过渡期间阻断键盘焦点与点击交互
+        result = ExcludeFocus(
+          excluding: !widget.visible,
+          child: IgnorePointer(ignoring: !widget.visible, child: result),
+        );
 
         if (widget.maintainState) {
           // 始终保持 Offstage + TickerMode 在外层，避免收起/展开切换节点类型导致子树卸载重建

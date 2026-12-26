@@ -327,6 +327,7 @@ class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
 
     return Tooltip(
       message: widget.tooltip,
+      excludeFromSemantics: true,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => _hovered = true),

@@ -85,8 +85,6 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
     curve: AppMotionCurves.out,
   );
 
-  final GlobalKey _wideCardContentKey = GlobalKey();
-
   late Animation<double> _narrowOpacityAnimation;
   late Animation<double> _sidebarOpacityAnimation;
   late Animation<double> _contentOpacityAnimation;
@@ -159,7 +157,6 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
     final wideCardContentChild = widget.isNarrow
         ? null
         : FadeTransition(
-            key: _wideCardContentKey,
             opacity: _contentOpacityAnimation,
             child: widget.wideCardContent!,
           );
@@ -284,14 +281,12 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            child: isAtRest
-                ? wideCardContentChild
-                : OverflowBox(
-                    minWidth: finalCardInnerWidth,
-                    maxWidth: finalCardInnerWidth,
-                    alignment: Alignment.topRight,
-                    child: wideCardContentChild,
-                  ),
+            child: OverflowBox(
+              minWidth: isAtRest ? null : finalCardInnerWidth,
+              maxWidth: isAtRest ? null : finalCardInnerWidth,
+              alignment: Alignment.topRight,
+              child: wideCardContentChild,
+            ),
           ),
         ),
       ],
