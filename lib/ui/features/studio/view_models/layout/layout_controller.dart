@@ -138,7 +138,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = null;
     _uiZoomDirty = false;
-    _configService.saveUiZoom(1.0);
+    unawaited(_configService.saveUiZoom(1.0));
   }
 
   double _applyUiZoom(double delta) {
@@ -148,7 +148,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {
       _uiZoomDirty = false;
-      _configService.saveUiZoom(value);
+      unawaited(_configService.saveUiZoom(value));
     });
     return value;
   }
@@ -169,15 +169,17 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (!isAlive) return;
     _promptHeightsSaveTimer?.cancel();
     _promptHeightsSaveTimer = Timer(const Duration(milliseconds: 300), () {
-      _configService.savePromptFieldHeights(
-        promptStacked: _promptHeightStacked,
-        negativeStacked: _negativePromptHeightStacked,
-        promptTabbed: _promptHeightTabbed,
-        negativeTabbed: _negativePromptHeightTabbed,
-        prefix: _prefixPromptHeight,
-        suffix: _suffixPromptHeight,
-        characterPrompt: _characterPromptHeight,
-        characterNegative: _characterNegativePromptHeight,
+      unawaited(
+        _configService.savePromptFieldHeights(
+          promptStacked: _promptHeightStacked,
+          negativeStacked: _negativePromptHeightStacked,
+          promptTabbed: _promptHeightTabbed,
+          negativeTabbed: _negativePromptHeightTabbed,
+          prefix: _prefixPromptHeight,
+          suffix: _suffixPromptHeight,
+          characterPrompt: _characterPromptHeight,
+          characterNegative: _characterNegativePromptHeight,
+        ),
       );
     });
   }
@@ -247,7 +249,9 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _splitRightWidth = right;
     _splitWidthSaveTimer?.cancel();
     _splitWidthSaveTimer = Timer(const Duration(milliseconds: 300), () {
-      _configService.saveSplitWidths(_splitLeftWidth, _splitRightWidth);
+      unawaited(
+        _configService.saveSplitWidths(_splitLeftWidth, _splitRightWidth),
+      );
     });
   }
 
@@ -293,11 +297,11 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
         _tabBeforeInpaint = tab;
       }
       _activeSidebarTab = tab;
-      _configService.saveSidebarActiveTab(tab.name);
+      unawaited(_configService.saveSidebarActiveTab(tab.name));
     }
     if (shouldExpand) {
       _leftSidebarCollapsed = false;
-      _configService.saveLeftSidebarCollapsed(false);
+      unawaited(_configService.saveLeftSidebarCollapsed(false));
     }
     _broadcastShell();
   }
@@ -316,14 +320,14 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   void setPromptTabbedMode(bool isTabbed) {
     if (_promptTabbedMode == isTabbed) return;
     _promptTabbedMode = isTabbed;
-    _configService.savePromptTabbedMode(isTabbed);
+    unawaited(_configService.savePromptTabbedMode(isTabbed));
     _broadcastLocal();
   }
 
   void setPromptActiveTab(int tab) {
     if (_promptActiveTab == tab) return;
     _promptActiveTab = tab;
-    _configService.savePromptActiveTab(tab);
+    unawaited(_configService.savePromptActiveTab(tab));
     _broadcastLocal();
   }
 
@@ -334,11 +338,11 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (!modeChanged && !tabChanged) return;
     if (modeChanged) {
       _promptTabbedMode = isTabbed;
-      _configService.savePromptTabbedMode(isTabbed);
+      unawaited(_configService.savePromptTabbedMode(isTabbed));
     }
     if (tabChanged) {
       _promptActiveTab = activeTab;
-      _configService.savePromptActiveTab(activeTab);
+      unawaited(_configService.savePromptActiveTab(activeTab));
     }
     _broadcastLocal();
   }
@@ -346,21 +350,21 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   void setDeckActiveTab(int tab) {
     if (_deckActiveTab == tab) return;
     _deckActiveTab = tab;
-    _configService.saveDeckActiveTab(tab);
+    unawaited(_configService.saveDeckActiveTab(tab));
     _broadcastLocal();
   }
 
   void setCanvasHistoryOpen(bool isOpen) {
     if (_canvasHistoryOpen == isOpen) return;
     _canvasHistoryOpen = isOpen;
-    _configService.saveCanvasHistoryOpen(isOpen);
+    unawaited(_configService.saveCanvasHistoryOpen(isOpen));
     _broadcastLocal();
   }
 
   void setLeftSidebarCollapsed(bool collapsed) {
     if (_leftSidebarCollapsed == collapsed) return;
     _leftSidebarCollapsed = collapsed;
-    _configService.saveLeftSidebarCollapsed(collapsed);
+    unawaited(_configService.saveLeftSidebarCollapsed(collapsed));
     _broadcastShell();
   }
 

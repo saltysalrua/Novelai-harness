@@ -27,6 +27,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompts_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_sidebar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';
 
 void main() {
@@ -537,11 +538,9 @@ void main() {
 
     var sentToInpaintCount = 0;
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedTestApp(
         locale: const Locale('zh'),
         theme: AppTheme.darkThemeFor(AppAccentController.instance.state.value),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: ImageCanvasCard(
             viewModel: vm,
@@ -613,11 +612,9 @@ void main() {
     vm.canvas.selectImage(unsavedImage);
 
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedTestApp(
         locale: const Locale('zh'),
         theme: AppTheme.darkThemeFor(AppAccentController.instance.state.value),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: ImageCanvasCard(viewModel: vm, compact: true)),
       ),
     );
@@ -822,11 +819,9 @@ void main() {
       StatefulBuilder(
         builder: (context, setState) {
           outerSetState = setState;
-          return MaterialApp(
+          return buildLocalizedTestApp(
             theme: useDark ? AppTheme.darkTheme : AppTheme.lightTheme,
             locale: const Locale('zh'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SizedBox(
                 width: 400,
@@ -860,11 +855,9 @@ void main() {
     addTearDown(vm.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedTestApp(
         locale: const Locale('zh'),
         theme: AppTheme.darkThemeFor(AppAccentController.instance.state.value),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: ImageCanvasCard(viewModel: vm)),
       ),
     );

@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -11,11 +12,12 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 请求上下文用量环形胶囊；桌面悬停看摘要，桌面/手机点按均可弹出完整用量面板。
 /// 接收展示快照，不持有 ViewModel 或操作会话记忆。
 class ChatContextStatus extends StatelessWidget {
-  final ContextUsage usage;
+  final ChatContextUsageSnapshot usage;
   final String modelName;
   final String? sessionUsage;
   final String Function(AppLocalizations l10n)? sessionUsageBuilder;
@@ -47,74 +49,76 @@ class ChatContextStatus extends StatelessWidget {
       '${l10n.chatContextEstimate(usage.tokens, usage.window)} · ${_status(l10n)}';
 
   void _showDetails(BuildContext context) {
-    showAnchoredPopover<void>(
-      context: context,
-      preferAbove: preferAbove,
-      maxWidth: 320,
-      maxHeight: 380,
-      builder: (popoverContext) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.md,
-          AppSpacing.md,
-          AppSpacing.lg,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Text(
-                    popoverContext.l10n.chatContextTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: popoverContext.colors.textPrimary,
+    unawaited(
+      showAnchoredPopover<void>(
+        context: context,
+        preferAbove: preferAbove,
+        maxWidth: 320,
+        maxHeight: 380,
+        builder: (popoverContext) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.lg,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      popoverContext.l10n.chatContextTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: popoverContext.colors.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                AppIconButton(
-                  icon: Icons.close_rounded,
-                  size: 28,
-                  iconSize: 17,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.ghost,
-                  tooltip: popoverContext.l10n.close,
-                  onPressed: () => Navigator.of(popoverContext).pop(),
+                  const SizedBox(width: AppSpacing.sm),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    size: 28,
+                    iconSize: 17,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: popoverContext.l10n.close,
+                    onPressed: () => Navigator.of(popoverContext).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              SelectableText(modelName),
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                _label(popoverContext.l10n),
+                style: const TextStyle(fontSize: 13, height: 1.5),
+              ),
+              if (usage.error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                SelectableText(
+                  usage.error!,
+                  style: TextStyle(color: popoverContext.colors.error),
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            SelectableText(modelName),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              _label(popoverContext.l10n),
-              style: const TextStyle(fontSize: 13, height: 1.5),
-            ),
-            if (usage.error != null) ...[
-              const SizedBox(height: AppSpacing.sm),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Divider(),
+              ),
               SelectableText(
-                usage.error!,
-                style: TextStyle(color: popoverContext.colors.error),
+                sessionUsageBuilder?.call(popoverContext.l10n) ??
+                    sessionUsage ??
+                    '',
+                style: const TextStyle(fontSize: 13, height: 1.6),
               ),
             ],
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
-              child: Divider(),
-            ),
-            SelectableText(
-              sessionUsageBuilder?.call(popoverContext.l10n) ??
-                  sessionUsage ??
-                  '',
-              style: const TextStyle(fontSize: 13, height: 1.6),
-            ),
-          ],
+          ),
         ),
       ),
     );

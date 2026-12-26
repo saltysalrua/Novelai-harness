@@ -8,8 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/data/services/danbooru_search_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/tag_autocomplete_overlay.dart';
+
+import 'helpers/localized_test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,10 +38,8 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
     required DanbooruSearchService service,
   }) async {
     await tester.pumpWidget(
-      MaterialApp(
+      buildLocalizedTestApp(
         locale: const Locale('zh'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Padding(
             padding: const EdgeInsets.all(20),

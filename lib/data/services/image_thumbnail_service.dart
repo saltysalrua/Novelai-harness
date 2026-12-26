@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -42,7 +43,7 @@ abstract final class ImageThumbnailService {
     if (pending != null) return pending;
 
     final future = _scanDirectoryIndex(cacheDirectory, dirKey).whenComplete(() {
-      _pendingIndexLoads.remove(dirKey);
+      unawaited(_pendingIndexLoads.remove(dirKey));
     });
     _pendingIndexLoads[dirKey] = future;
     return future;

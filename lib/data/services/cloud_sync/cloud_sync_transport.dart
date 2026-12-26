@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -117,7 +117,43 @@ abstract final class CloudSyncTransport {
         );
       }
     }
+    return _finalizeDecodedJsonResponse(resp, decoded);
+  }
 
+  /// 异步解码 HTTP JSON 响应：大响应通过 [jsonDecodeIsolated] 卸载到后台 Isolate，
+  /// 保持与 [decodeJsonResponse] 完全一致的状态码与错误处理语义。
+  static Future<Map<String, dynamic>> decodeJsonResponseAsync(
+    http.Response resp, {
+    int thresholdBytes = kIsolateJsonThresholdBytes,
+  }) async {
+    Map<String, dynamic>? decoded;
+    if (resp.body.isNotEmpty) {
+      try {
+        final raw = await jsonDecodeIsolated(
+          resp.body,
+          thresholdBytes: thresholdBytes,
+        );
+        if (raw is Map<String, dynamic>) {
+          decoded = raw;
+        } else if (raw is Map<Object?, Object?>) {
+          decoded = Map<String, dynamic>.from(raw);
+        }
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'CloudSyncTransport',
+          operation: 'decodeJsonResponseAsync',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+    return _finalizeDecodedJsonResponse(resp, decoded);
+  }
+
+  static Map<String, dynamic> _finalizeDecodedJsonResponse(
+    http.Response resp,
+    Map<String, dynamic>? decoded,
+  ) {
     if (resp.statusCode >= 400 || decoded?['ok'] == false) {
       final msg =
           decoded?['error'] as String? ??
@@ -292,7 +328,7 @@ abstract final class CloudSyncTransport {
             }
             final bytes = await file.readAsBytes();
             if (bytes.isEmpty) return null;
-            final digest = sha256.convert(bytes).toString();
+            final digest = await sha256BytesIsolated(bytes);
             final ext = detectExt(bytes, rawPath);
             final cacheEntry = PromptPreviewHashCacheEntry(
               sha256: digest,

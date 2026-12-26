@@ -17,6 +17,7 @@ import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/inbox_organizer_models.dart';
@@ -523,6 +524,7 @@ class InboxOrganizerController extends ChangeNotifier
         getHistory: () => _repository.history,
         loadImageBytes: _host.ensureImageLoaded,
         savePreviewBytes: _library.savePreviewFromBytes,
+        downscalePreview: downscalePreviewBytes,
         copyPreviewFromPath: _library.savePreviewFromPath,
         getAllowedImageDirs: () => [_host.config.saveDirectory],
         snapshotWorkspacePrecise: _library.snapshotWorkspacePreciseReferences,
@@ -842,7 +844,7 @@ class InboxOrganizerController extends ChangeNotifier
     _harness?.abort();
     _harness?.dispose();
     _harness = null;
-    _sub?.cancel();
+    unawaited(_sub?.cancel());
     _sub = null;
     _logFlushTimer?.cancel();
     _logFlushTimer = null;

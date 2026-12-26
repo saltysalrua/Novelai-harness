@@ -310,11 +310,11 @@ abstract class _BoardControllerBase extends ChangeNotifier
     final noteNodes = <CanvasNoteNode>[];
 
     if (mainImg != null) {
-      final imgW = (mainImg.params.width).toDouble();
-      final imgH = (mainImg.params.height).toDouble();
+      final imgW = mainImg.params.width.toDouble();
+      final imgH = mainImg.params.height.toDouble();
       final scale = 480.0 / (imgH > 0 ? imgH : 1024.0);
       final displayW = imgW * scale;
-      final displayH = 480.0;
+      const displayH = 480.0;
 
       final mainNode = CanvasImageNode(
         id: 'main-${mainImg.id}',
@@ -427,11 +427,11 @@ abstract class _BoardControllerBase extends ChangeNotifier
   void addImageNodeToBoard(NaiGeneratedImage image, {Offset? position}) {
     if (_boardData == null) _initBoardData();
     final curData = boardData;
-    final imgW = (image.params.width).toDouble();
-    final imgH = (image.params.height).toDouble();
+    final imgW = image.params.width.toDouble();
+    final imgH = image.params.height.toDouble();
     final scale = 360.0 / (imgH > 0 ? imgH : 1024.0);
     final displayW = imgW * scale;
-    final displayH = 360.0;
+    const displayH = 360.0;
 
     final defaultPos =
         position ??

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -9,7 +8,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 class StudioPendingPromptCoordinator {
   static const String _bannerId = 'agent_pending_prompt';
 
-  AgentQuestionPrompt? _lastNotifiedPrompt;
+  ActiveQuestionView? _lastNotifiedPrompt;
   VoidCallback? _dismissOverlayToast;
 
   void dismiss(StudioViewModel viewModel) {
@@ -32,7 +31,7 @@ class StudioPendingPromptCoordinator {
     required bool isViewingAgentPage,
     required VoidCallback onNavigateToQuestion,
   }) {
-    final activePrompt = viewModel.chat.activeQuestionPrompt;
+    final activePrompt = viewModel.chat.activeQuestionView;
     if (activePrompt == null) {
       _lastNotifiedPrompt = null;
       dismiss(viewModel);

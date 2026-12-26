@@ -502,7 +502,7 @@ class StableScrollbarState extends State<StableScrollbar>
     );
     _dragThumbExtent = _visualThumbExtent.clamp(1.0, trackExtent);
     final maxThumbOffset = math.max(1.0, trackExtent - _dragThumbExtent);
-    _dragStartThumbOffset = (_visualProgress.clamp(0.0, 1.0) * maxThumbOffset);
+    _dragStartThumbOffset = _visualProgress.clamp(0.0, 1.0) * maxThumbOffset;
     _dragThumbOffset = _dragStartThumbOffset;
     _dragStartPointerY = y;
 

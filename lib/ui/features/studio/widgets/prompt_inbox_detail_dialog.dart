@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -10,6 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 
@@ -229,8 +228,8 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                   constraints: const BoxConstraints(maxHeight: 240),
                   child: ColoredBox(
                     color: colors.elevatedBackground,
-                    child: Image.file(
-                      File(imgPath),
+                    child: LocalFileImage(
+                      path: imgPath,
                       fit: BoxFit.contain,
                       width: double.infinity,
                       cacheHeight: previewCacheHeight,

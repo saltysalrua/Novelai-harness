@@ -41,7 +41,9 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 
   void _copySystemPrompt() {
-    Clipboard.setData(ClipboardData(text: _draft.promptController.text));
+    unawaited(
+      Clipboard.setData(ClipboardData(text: _draft.promptController.text)),
+    );
     triggerCopyFeedback();
     showAppToast(
       context,
@@ -281,10 +283,12 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 
   void _openInspectToolSchemaDialog(AgentTool tool) {
-    AppDialogScaffold.show<void>(
-      context: context,
-      builder: (ctx) =>
-          ToolEditorDialog(tool: tool, isReadOnlySchemaView: true),
+    unawaited(
+      AppDialogScaffold.show<void>(
+        context: context,
+        builder: (ctx) =>
+            ToolEditorDialog(tool: tool, isReadOnlySchemaView: true),
+      ),
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dart_sentencepiece_tokenizer/dart_sentencepiece_tokenizer.dart';
 import 'package:flutter/services.dart';
 
@@ -35,7 +37,7 @@ class T5PromptTokenEncoder implements PromptTokenEncoder {
     late final Future<T5PromptTokenEncoder> future;
     future = _loadFromAsset(assetPath).catchError((Object e, StackTrace st) {
       if (identical(_instances[assetPath], future)) {
-        _instances.remove(assetPath);
+        unawaited(_instances.remove(assetPath));
       }
       Error.throwWithStackTrace(e, st);
     });

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
@@ -194,6 +197,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
   int _draftGeneration = 0;
   int _syncedDraftGeneration = 0;
   int _lastSyncedConfigEpoch = 0;
+  bool _isConfirmingDiscard = false;
+  bool _isPopping = false;
   CurvedAnimation? _routeCurve;
   Listenable? _attachedCloudSyncNotifier;
   final List<VoidCallback> _deferredDisposers = [];
@@ -646,7 +651,42 @@ class _SettingsDialogState extends State<SettingsDialog> {
           _librarySearchDraft.inboxOrganizerCustomInstructions,
     );
 
+    if (_isPopping) return;
+    _isPopping = true;
     Navigator.of(context).pop(newConfig);
+  }
+
+  Future<void> _handleExitRequest() async {
+    if (_isPopping) return;
+    if (!_hasUnsavedChangesNotifier.value) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _isPopping = true;
+        Navigator.of(context).pop();
+      }
+      return;
+    }
+    if (_isConfirmingDiscard) return;
+    _isConfirmingDiscard = true;
+    try {
+      final l10n = context.l10n;
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: l10n.settingsUnsavedChangesTitle,
+        message: l10n.settingsUnsavedChangesMessage,
+        cancelLabel: l10n.settingsKeepEditing,
+        confirmLabel: l10n.settingsDiscardChanges,
+        isDestructive: true,
+      );
+      if (confirmed == true &&
+          mounted &&
+          !_isPopping &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        _isPopping = true;
+        Navigator.of(context).pop();
+      }
+    } finally {
+      _isConfirmingDiscard = false;
+    }
   }
 
   KeyEventResult _handleEscapeKey(FocusNode node, KeyEvent event) {
@@ -664,7 +704,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       node.requestFocus();
       return KeyEventResult.handled;
     }
-    Navigator.of(context).pop();
+    unawaited(_handleExitRequest());
     return KeyEventResult.handled;
   }
 
@@ -778,33 +818,48 @@ class _SettingsDialogState extends State<SettingsDialog> {
             ),
           );
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _handleEscapeKey,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showCustomTitleBar)
-              CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow),
-            Expanded(
-              child: SettingsDialogMorphBody(
-                routeAnimation: routeAnimation,
-                transitionAnimation: widget.transitionAnimation,
-                reduceMotion: reduceMotion,
-                isNarrow: isNarrow,
-                showCustomTitleBar: showCustomTitleBar,
-                desktopSidebarWidth: _desktopSidebarWidth,
-                startLeftInset: widget.startLeftInset,
-                narrowBody: narrowBody,
-                wideSidebar: wideSidebar,
-                wideCardContent: wideCardContent,
-              ),
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showCustomTitleBar)
+            CustomTitleBar(onCloseWindow: widget.viewModel.closeWindow),
+          Expanded(
+            child: SettingsDialogMorphBody(
+              routeAnimation: routeAnimation,
+              transitionAnimation: widget.transitionAnimation,
+              reduceMotion: reduceMotion,
+              isNarrow: isNarrow,
+              showCustomTitleBar: showCustomTitleBar,
+              desktopSidebarWidth: _desktopSidebarWidth,
+              startLeftInset: widget.startLeftInset,
+              narrowBody: narrowBody,
+              wideSidebar: wideSidebar,
+              wideCardContent: wideCardContent,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+
+    return ValueListenableBuilder<bool>(
+      valueListenable: _hasUnsavedChangesNotifier,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _handleEscapeKey,
+        child: scaffold,
+      ),
+      builder: (context, hasUnsavedChanges, child) {
+        return PopScope<AppConfig>(
+          canPop: !hasUnsavedChanges || _isPopping,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop || _isPopping) return;
+            unawaited(_handleExitRequest());
+          },
+          child: child!,
+        );
+      },
     );
   }
 

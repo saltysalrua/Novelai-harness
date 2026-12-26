@@ -1346,7 +1346,7 @@ void main() {
         }
         return [ContentDeltaEvent('done')];
       });
-      final preset = const AgentPreset(
+      const preset = AgentPreset(
         id: 'par',
         name: 'Parallel',
         description: '',

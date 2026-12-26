@@ -12,6 +12,25 @@ mixin _ChatSessionPromptsMixin on _ChatSessionCore {
       completer: completer,
       isPayment: isPayment,
     );
+    _activeQuestionView = ActiveQuestionView(
+      isPayment: isPayment,
+      questions: [
+        for (final q in questions)
+          ActiveQuestionItemView(
+            question: q.question,
+            header: q.header,
+            multiSelect: q.multiSelect,
+            allowCustomInput: q.allowCustomInput,
+            options: [
+              for (final opt in q.options)
+                ActiveQuestionOptionView(
+                  label: opt.label,
+                  description: opt.description,
+                ),
+            ],
+          ),
+      ],
+    );
     _broadcastLocal();
 
     try {
@@ -19,6 +38,7 @@ mixin _ChatSessionPromptsMixin on _ChatSessionCore {
       return answers;
     } finally {
       _activeQuestionPrompt = null;
+      _activeQuestionView = null;
       if (!isDisposed) _broadcastLocal();
     }
   }

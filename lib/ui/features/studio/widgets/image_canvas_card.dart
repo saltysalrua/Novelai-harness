@@ -447,7 +447,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
         : compactTopReserve;
     final compactBottomSafe = mediaPadding.bottom;
 
-    return Container(
+    return ColoredBox(
       color: context.colors.canvasBackground, // Notion 统一暖纸本底色
       child: LayoutBuilder(
         builder: (context, canvasConstraints) {

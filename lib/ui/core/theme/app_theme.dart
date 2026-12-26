@@ -61,13 +61,36 @@ class AppTheme {
   static const Color textSecondary = graphite;
   static const Color textMuted = stone;
 
-  // --- 圆角规范 ---
-  static const double radiusSmall = 4.0;
-  static const double radiusButton = 8.0;
-  static const double radiusCard = 12.0;
-  static const double radiusPill = 9999.0;
-
   static const String fontFamily = 'MiSans';
+  static const String monoFontFamily = 'monospace';
+  static const List<String> monoFontFamilyFallback = [fontFamily];
+
+  /// 统一等宽字体样式（自动携带 MiSans CJK 回退链）。
+  static TextStyle monoStyle({
+    double? fontSize,
+    Color? color,
+    FontWeight? fontWeight,
+    double? height,
+    double? letterSpacing,
+    FontStyle? fontStyle,
+    TextDecoration? decoration,
+    Color? backgroundColor,
+    List<FontFeature>? fontFeatures,
+    TextLeadingDistribution? leadingDistribution,
+  }) => TextStyle(
+    fontFamily: monoFontFamily,
+    fontFamilyFallback: monoFontFamilyFallback,
+    fontSize: fontSize,
+    color: color,
+    fontWeight: fontWeight,
+    height: height,
+    letterSpacing: letterSpacing,
+    fontStyle: fontStyle,
+    decoration: decoration,
+    backgroundColor: backgroundColor,
+    fontFeatures: fontFeatures,
+    leadingDistribution: leadingDistribution,
+  );
 
   /// 默认亮色主题 (Notion 暖纸本)
   static ThemeData get lightTheme => buildTheme(Brightness.light);
@@ -205,7 +228,7 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           side: BorderSide(color: colors.borderDefault, width: 1),
-          borderRadius: BorderRadius.circular(radiusCard),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -222,15 +245,15 @@ class AppTheme {
           vertical: 10,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusButton),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: colors.borderDefault),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusButton),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: colors.borderDefault),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusButton),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: BorderSide(color: colors.primary, width: 1.5),
         ),
         hintStyle: TextStyle(
@@ -280,7 +303,7 @@ class AppTheme {
       ),
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(colors.borderHover),
-        radius: const Radius.circular(radiusSmall),
+        radius: const Radius.circular(AppRadius.sm),
         thickness: WidgetStateProperty.all(6),
       ),
       tooltipTheme: TooltipThemeData(
@@ -295,7 +318,7 @@ class AppTheme {
         ),
         decoration: BoxDecoration(
           color: effectiveDark ? colors.elevatedBackground : colors.textPrimary,
-          borderRadius: BorderRadius.circular(radiusButton),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           border: effectiveDark
               ? Border.all(color: colors.borderDefault)
               : null,
@@ -309,7 +332,7 @@ class AppTheme {
         backgroundColor: colors.cardBackground,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusCard),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
           side: BorderSide(color: colors.borderDefault),
         ),
       ),

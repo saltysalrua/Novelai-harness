@@ -1,10 +1,10 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
-import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
@@ -12,9 +12,9 @@ import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.d
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
-
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/localized_test_app.dart';
 import 'helpers/test_library_seeds.dart';
 
 void main() {
@@ -46,10 +46,8 @@ void main() {
   });
 
   Widget buildTestApp(Widget child, [Locale locale = const Locale('zh')]) {
-    return MaterialApp(
+    return buildLocalizedTestApp(
       locale: locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
       theme: ThemeData.light(),
       home: Scaffold(body: child),
     );
@@ -295,10 +293,8 @@ void main() {
       });
 
       await tester.pumpWidget(
-        MaterialApp(
+        buildLocalizedTestApp(
           locale: const Locale('zh'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
           theme: ThemeData.light(),
           home: const StudioView(),
         ),

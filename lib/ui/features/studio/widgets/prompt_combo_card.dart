@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -79,7 +81,7 @@ class PromptComboCard extends StatelessWidget {
     } else {
       text = combo.prompt;
     }
-    Clipboard.setData(ClipboardData(text: text));
+    unawaited(Clipboard.setData(ClipboardData(text: text)));
     showAppToast(
       context,
       message: context.l10n.libraryCardCopiedPrompt(combo.title),

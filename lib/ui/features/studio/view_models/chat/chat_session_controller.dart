@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/context_memory.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
 import 'package:novelai_harness/core/harness/tools/novelai_tools.dart'
@@ -64,6 +65,7 @@ class ChatSessionController extends ChangeNotifier
     // 先释放挂起的交互式等待 Completer，防止工具调用栈永久悬挂
     final activeQuestion = _activeQuestionPrompt;
     _activeQuestionPrompt = null;
+    _activeQuestionView = null;
     if (activeQuestion != null && !activeQuestion.completer.isCompleted) {
       activeQuestion.completer.complete(null);
     }
@@ -73,7 +75,7 @@ class ChatSessionController extends ChangeNotifier
       chatCompletion.complete();
     }
     _chatDraftSaveTimer?.cancel();
-    _chatSubscription?.cancel();
+    unawaited(_chatSubscription?.cancel());
     _streamingText.dispose();
     super.dispose();
   }
@@ -126,6 +128,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   int _composerInsertionEpoch = 0;
 
   AgentQuestionPrompt? _activeQuestionPrompt;
+  ActiveQuestionView? _activeQuestionView;
   ChatModelError? _lastModelError;
   int _sessionNavigationEpoch = 0;
 
@@ -139,6 +142,24 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
       _harness.queuedSteeringInputs;
   List<QueuedAgentInput> get queuedFollowUpInputs =>
       _harness.queuedFollowUpInputs;
+
+  /// 排队发送的消息展示快照（先插队项、后顺延项）。
+  List<QueuedChatInputView> get queuedInputViews => [
+    for (final item in _harness.queuedSteeringInputs)
+      QueuedChatInputView(
+        id: item.id,
+        text: item.text,
+        imageCount: item.images?.length ?? 0,
+        isSteering: true,
+      ),
+    for (final item in _harness.queuedFollowUpInputs)
+      QueuedChatInputView(
+        id: item.id,
+        text: item.text,
+        imageCount: item.images?.length ?? 0,
+        isSteering: false,
+      ),
+  ];
 
   /// 流式对话瞬态文本控制器 (视图局部监听用)
   StreamingTextController get streamingText => _streamingText;
@@ -154,6 +175,32 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   List<AgentMessage> get messages => _harness.messages;
   ContextUsage get contextUsage => _harness.contextUsage;
+
+  /// 上下文用量展示快照（供 UI 胶囊渲染，隔离 `context_memory.dart`）。
+  ChatContextUsageSnapshot get contextUsageSnapshot {
+    final u = _harness.contextUsage;
+    return ChatContextUsageSnapshot(
+      tokens: u.tokens,
+      window: u.window,
+      noteCount: u.noteCount,
+      compacting: u.compacting,
+      error: u.error,
+    );
+  }
+
+  /// 分析当前会话消息的提示词缓存健康度（供 UI 悬浮提示渲染，隔离 `cache_stats.dart`）。
+  SessionCacheHealthSnapshot analyzeSessionCacheHealth() {
+    final health = SessionCacheHealth.analyze(_harness.messages);
+    return SessionCacheHealthSnapshot(
+      activeTurns: health.activeTurns,
+      activeHitRate: health.activeHitRate,
+      midSessionResets: health.midSessionResets,
+      missCount: health.missCount,
+      missedTokens: health.missedTokens,
+      lastMissReason: health.lastMissReason,
+    );
+  }
+
   AgentPreset get currentPreset => _harness.currentPreset;
 
   /// 已保存的全部会话列表
@@ -173,6 +220,17 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   }
 
   AgentQuestionPrompt? get activeQuestionPrompt => _activeQuestionPrompt;
+  ActiveQuestionView? get activeQuestionView => _activeQuestionView;
+
+  /// 提交当前挂起的交互式提问答案。
+  void submitActiveQuestion(List<String> answers) {
+    _activeQuestionPrompt?.submit(answers);
+  }
+
+  /// 取消当前挂起的交互式提问。
+  void cancelActiveQuestion() {
+    _activeQuestionPrompt?.cancel();
+  }
 
   /// 最近一次模型调用失败的卡片内联错误（新发消息 / 切换会话 / 手动关闭时自动清空）
   ChatModelError? get lastModelError => _lastModelError;
@@ -383,7 +441,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
     _chatDraft = draft;
     _chatDraftSaveTimer?.cancel();
     _chatDraftSaveTimer = Timer(const Duration(milliseconds: 300), () {
-      _configService.saveChatDraft(_chatDraft);
+      unawaited(_configService.saveChatDraft(_chatDraft));
     });
   }
 

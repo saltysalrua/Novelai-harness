@@ -5,8 +5,8 @@ library;
 String parseTextArg(Object? raw) {
   return switch (raw) {
     null => '',
-    String s => s.trim(),
-    List<Object?> l =>
+    final String s => s.trim(),
+    final List<Object?> l =>
       l.map(parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString().trim(),
   };
@@ -17,8 +17,8 @@ String parseTextArg(Object? raw) {
 String? parseOptionalStringArg(Object? raw) {
   return switch (raw) {
     null => null,
-    String s => s,
-    List<Object?> l =>
+    final String s => s,
+    final List<Object?> l =>
       l.map(parseTextArg).where((s) => s.isNotEmpty).join(', '),
     _ => raw.toString(),
   };
@@ -27,9 +27,9 @@ String? parseOptionalStringArg(Object? raw) {
 /// 安全读取可选整型参数（兼容 int / num / 数字字符串；无法解析时返回 `null`）。
 int? parseNullableIntArg(Object? raw) {
   return switch (raw) {
-    int i => i,
-    num n => n.isFinite ? n.toInt() : null,
-    String s => () {
+    final int i => i,
+    final num n => n.isFinite ? n.toInt() : null,
+    final String s => () {
       final trimmed = s.trim();
       final asInt = int.tryParse(trimmed);
       if (asInt != null) return asInt;
@@ -47,8 +47,8 @@ int parseIntArg(Object? raw, int fallback) =>
 /// 安全读取可选浮点参数（兼容 num 与数字字符串；非有限值或无法解析时返回 `null`）。
 double? parseNullableDoubleArg(Object? raw) {
   return switch (raw) {
-    num n => n.isFinite ? n.toDouble() : null,
-    String s => () {
+    final num n => n.isFinite ? n.toDouble() : null,
+    final String s => () {
       final parsed = double.tryParse(s.trim());
       return (parsed != null && parsed.isFinite) ? parsed : null;
     }(),
@@ -63,9 +63,9 @@ double parseDoubleArg(Object? raw, double fallback) =>
 /// 安全读取可选布尔参数（兼容 bool / num / "true"/"false"/"1"/"0"/"yes"/"no"/"on"/"off"）。
 bool? parseNullableBoolArg(Object? raw) {
   return switch (raw) {
-    bool b => b,
-    num n => n != 0,
-    String s => switch (s.trim().toLowerCase()) {
+    final bool b => b,
+    final num n => n != 0,
+    final String s => switch (s.trim().toLowerCase()) {
       'true' || '1' || 'yes' || 'on' => true,
       'false' || '0' || 'no' || 'off' => false,
       _ => null,

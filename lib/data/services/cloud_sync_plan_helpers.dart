@@ -365,6 +365,138 @@ class _PreparedDocScope {
   });
 }
 
+/// 按需延迟加载待上传 Blob 描述符（在 `_checkMissingBlobs` 确认远端缺失前绝不读入 RAM）
+class _PendingUploadBlobDescriptor {
+  final String hash;
+  final String ext;
+  final String mimeType;
+  final Future<Uint8List?> Function() loadBytes;
+
+  const _PendingUploadBlobDescriptor({
+    required this.hash,
+    required this.ext,
+    required this.mimeType,
+    required this.loadBytes,
+  });
+}
+
+/// 阶段五落盘阶段的按需 Blob 读取器（优先读取磁盘暂存下载文件，其次按需加载本地上传描述符）
+class _SyncBlobReader {
+  const _SyncBlobReader({
+    required this.downloadedBlobPaths,
+    required this.stagingRootCanonical,
+    required this.pendingUploadBlobs,
+  });
+
+  final Map<String, String> downloadedBlobPaths;
+  final String? stagingRootCanonical;
+  final Map<String, _PendingUploadBlobDescriptor> pendingUploadBlobs;
+
+  Future<Uint8List?> readBytes(String hash) async {
+    final stagedPath = downloadedBlobPaths[hash];
+    final stagingRoot = stagingRootCanonical;
+    if (stagedPath != null && stagingRoot != null) {
+      final confined = PathConfinement.resolveConfinedFile(stagedPath, [
+        stagingRoot,
+      ]);
+      if (confined != null) {
+        try {
+          final bytes = await confined.readAsBytes();
+          if (bytes.isNotEmpty) return bytes;
+        } catch (error, stackTrace) {
+          DiagnosticLogger.logError(
+            scope: 'CloudSyncBlobReader',
+            operation: 'readStagedDownloadBlob',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+    }
+    final pending = pendingUploadBlobs[hash];
+    if (pending != null) {
+      return pending.loadBytes();
+    }
+    return null;
+  }
+}
+
+/// 共享的本地文档快照构造器：统一计算稳定摘要、解析 `pushedDocUpdatedAt` 回退时间戳、
+/// 追踪出厂默认文档键并组装 `CloudSyncDocumentRecord`，消除跨作用域重复样板代码。
+class _LocalDocSnapshotBuilder {
+  _LocalDocSnapshotBuilder({
+    required this.scopeId,
+    required this.prevDigests,
+    required this.state,
+    required this.nowUtc,
+    this.localTrackDigests = const {},
+  });
+
+  final String scopeId;
+  final Map<String, String> prevDigests;
+  final CloudSyncState state;
+  final DateTime nowUtc;
+  final Map<String, String> localTrackDigests;
+
+  final Map<String, CloudSyncDocumentRecord> localDocs = {};
+  final Map<String, String> currentDigests = {};
+  final Map<String, bool> localReliableTsByKey = {};
+  final Set<String> factoryDefaultKeys = {};
+
+  ({DateTime updatedAt, bool isReliable}) resolveTimestamp({
+    required String docKey,
+    required String digest,
+    DateTime? fallbackWhenUnchanged,
+  }) {
+    final changed = prevDigests[docKey] != digest;
+    final tracked = _resolveTrackedLocalDocTimestamp(
+      state: state,
+      scopeId: scopeId,
+      docKey: docKey,
+      currentTrackDigest: localTrackDigests['$scopeId:$docKey'] ?? digest,
+      changedAgainstPushed: changed,
+      fallbackNowUtc: nowUtc,
+    );
+    if (!changed &&
+        fallbackWhenUnchanged != null &&
+        !tracked.isReliable &&
+        state.lastSyncAt == null) {
+      return (updatedAt: fallbackWhenUnchanged, isReliable: false);
+    }
+    return tracked;
+  }
+
+  ({CloudSyncDocumentRecord record, String digest, bool isReliable}) addDoc({
+    required String docKey,
+    required Map<String, dynamic> payload,
+    List<String> blobHashes = const [],
+    bool isFactoryDefault = false,
+    String? precomputedDigest,
+    DateTime? fallbackWhenUnchanged,
+  }) {
+    final digest =
+        precomputedDigest ?? CloudSyncCodecs.stableJsonDigest(payload);
+    if (isFactoryDefault) {
+      factoryDefaultKeys.add(docKey);
+    }
+    final tsInfo = resolveTimestamp(
+      docKey: docKey,
+      digest: digest,
+      fallbackWhenUnchanged: fallbackWhenUnchanged,
+    );
+    localReliableTsByKey[docKey] = tsInfo.isReliable;
+    final record = CloudSyncDocumentRecord(
+      docKey: docKey,
+      payload: payload,
+      blobHashes: blobHashes,
+      updatedAt: tsInfo.updatedAt,
+    );
+    localDocs[docKey] = record;
+    currentDigests[docKey] = digest;
+    return (record: record, digest: digest, isReliable: tsInfo.isReliable);
+  }
+}
+
 /// 通用偏好作用域预览快照
 class _PreparedPreferencesScope {
   final int remoteRev;
@@ -374,7 +506,6 @@ class _PreparedPreferencesScope {
   final String? wmHash;
   final String? wmExt;
   final String? wmPath;
-  final CloudPendingBlob? wmBlob;
   final CloudSyncDocumentRecord? remoteDoc;
   final _PreparedDocItem? item;
 
@@ -386,7 +517,6 @@ class _PreparedPreferencesScope {
     this.wmHash,
     this.wmExt,
     this.wmPath,
-    this.wmBlob,
     this.remoteDoc,
     this.item,
   });
@@ -409,6 +539,8 @@ class _PreparedProviderProfilesScope {
   final CloudSyncDocumentRecord? remoteSecretsDoc;
   final Map<String, String> localSecretSlots;
   final Map<String, String> remoteSecretSlots;
+  final Map<String, String> localSecretSlotOrigins;
+  final Map<String, String> remoteSecretSlotOrigins;
   final List<_PreparedSecretSlotItem> secretItems;
 
   const _PreparedProviderProfilesScope({
@@ -425,6 +557,8 @@ class _PreparedProviderProfilesScope {
     this.remoteSecretsDoc,
     required this.localSecretSlots,
     required this.remoteSecretSlots,
+    this.localSecretSlotOrigins = const {},
+    this.remoteSecretSlotOrigins = const {},
     required this.secretItems,
   });
 }

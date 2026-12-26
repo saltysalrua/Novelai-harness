@@ -36,6 +36,139 @@ class _InpaintMaskSnapshot {
     required this.brushStrokes,
     required this.maskBounds,
   });
+
+  factory _InpaintMaskSnapshot.fromParams(InpaintParams params) =>
+      _InpaintMaskSnapshot(
+        selectionRect: params.selectionRect,
+        brushStrokes: List<InpaintBrushStroke>.unmodifiable(
+          params.brushStrokes,
+        ),
+        maskBounds: params.maskBounds,
+      );
+
+  InpaintParams applyTo(InpaintParams params) => params.copyWith(
+    selectionRect: selectionRect,
+    clearSelectionRect: selectionRect == null,
+    brushStrokes: brushStrokes,
+    clearBrushStrokes: brushStrokes.isEmpty,
+    maskBounds: maskBounds,
+    clearMaskBounds: maskBounds == null,
+  );
+}
+
+/// 蒙版撤销/重做历史栈内部协作者（封装快照捕获与上限裁剪）
+class _InpaintMaskHistory {
+  static const int _maxHistory = 50;
+
+  final List<_InpaintMaskSnapshot> _undoStack = [];
+  final List<_InpaintMaskSnapshot> _redoStack = [];
+
+  bool get canUndo => _undoStack.isNotEmpty;
+  bool get canRedo => _redoStack.isNotEmpty;
+
+  void push(InpaintParams current) {
+    _undoStack.add(_InpaintMaskSnapshot.fromParams(current));
+    if (_undoStack.length > _maxHistory) {
+      _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+  }
+
+  InpaintParams? undo(InpaintParams current) {
+    if (_undoStack.isEmpty) return null;
+    _redoStack.add(_InpaintMaskSnapshot.fromParams(current));
+    return _undoStack.removeLast().applyTo(current);
+  }
+
+  InpaintParams? redo(InpaintParams current) {
+    if (_redoStack.isEmpty) return null;
+    _undoStack.add(_InpaintMaskSnapshot.fromParams(current));
+    return _redoStack.removeLast().applyTo(current);
+  }
+
+  void clear() {
+    _undoStack.clear();
+    _redoStack.clear();
+  }
+}
+
+/// 修复候选结果与对比视图内部协作者（封装候选环形窗口、选中索引与对比态）
+class _InpaintResultReviewStore {
+  static const int _maxCandidates = 12;
+
+  final List<NaiGeneratedImage> _candidates = [];
+  int _activeIndex = -1;
+  bool _isReviewing = false;
+  InpaintCompareViewMode _compareViewMode = InpaintCompareViewMode.result;
+
+  List<NaiGeneratedImage> get candidates => List.unmodifiable(_candidates);
+  bool get hasResults => _candidates.isNotEmpty;
+  int get count => _candidates.length;
+  int get activeIndex => _activeIndex;
+  NaiGeneratedImage? get activeResult =>
+      (_activeIndex >= 0 && _activeIndex < _candidates.length)
+      ? _candidates[_activeIndex]
+      : null;
+  bool get isReviewing => _isReviewing && activeResult != null;
+  bool get rawIsReviewing => _isReviewing;
+  InpaintCompareViewMode get compareViewMode => _compareViewMode;
+
+  void record(NaiGeneratedImage result) {
+    _candidates.add(result);
+    if (_candidates.length > _maxCandidates) {
+      _candidates.removeAt(0);
+    }
+    _activeIndex = _candidates.length - 1;
+    _isReviewing = true;
+    _compareViewMode = InpaintCompareViewMode.result;
+  }
+
+  bool clear() {
+    if (_candidates.isEmpty && !_isReviewing) return false;
+    _candidates.clear();
+    _activeIndex = -1;
+    _isReviewing = false;
+    _compareViewMode = InpaintCompareViewMode.result;
+    return true;
+  }
+
+  bool setReviewing(bool reviewing) {
+    if (reviewing && activeResult == null) return false;
+    if (_isReviewing == reviewing) return false;
+    _isReviewing = reviewing;
+    return true;
+  }
+
+  void exitReview() {
+    _isReviewing = false;
+  }
+
+  bool setCompareViewMode(InpaintCompareViewMode mode) {
+    if (activeResult == null) return false;
+    if (_isReviewing && _compareViewMode == mode) return false;
+    _isReviewing = true;
+    _compareViewMode = mode;
+    return true;
+  }
+
+  bool selectAt(int index) {
+    if (_candidates.isEmpty) return false;
+    final clamped = index.clamp(0, _candidates.length - 1);
+    if (_activeIndex == clamped && _isReviewing) return false;
+    _activeIndex = clamped;
+    _isReviewing = true;
+    return true;
+  }
+
+  int? previousIndex() {
+    if (_candidates.length <= 1) return null;
+    return (_activeIndex - 1 + _candidates.length) % _candidates.length;
+  }
+
+  int? nextIndex() {
+    if (_candidates.length <= 1) return null;
+    return (_activeIndex + 1) % _candidates.length;
+  }
 }
 
 /// 局部修复 / AI 整图编辑领域控制器的宿主最小接口。
@@ -79,24 +212,17 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   }) : _canvasMode = canvasMode ?? CanvasModeController(),
        _ownsCanvasMode = canvasMode == null;
 
-  static const int _maxMaskHistory = 50;
-  static const int _maxResultCandidates = 12;
-
   final InpaintControllerHost _host;
   final NovelAiRepository _repository;
   final CanvasModeController _canvasMode;
   final bool _ownsCanvasMode;
 
   InpaintParams _params = const InpaintParams();
-  final List<_InpaintMaskSnapshot> _maskUndoStack = [];
-  final List<_InpaintMaskSnapshot> _maskRedoStack = [];
+  final _InpaintMaskHistory _maskHistory = _InpaintMaskHistory();
+  final _InpaintResultReviewStore _results = _InpaintResultReviewStore();
   bool _isExecutingInpaint = false;
   bool _isExecutingAiEdit = false;
   NaiGeneratedImage? _sourceImage;
-  final List<NaiGeneratedImage> _resultCandidates = [];
-  int _activeResultIndex = -1;
-  bool _isReviewingResult = false;
-  InpaintCompareViewMode _compareViewMode = InpaintCompareViewMode.result;
   InpaintTool _tool = InpaintTool.rect;
 
   // Google Interactions API 多轮连续编辑会话锚点
@@ -110,27 +236,23 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   bool get isExecutingInpaint => _isExecutingInpaint;
   bool get isExecutingAiEdit => _isExecutingAiEdit;
   InpaintTool get tool => _tool;
-  bool get canUndoMask => _maskUndoStack.isNotEmpty;
-  bool get canRedoMask => _maskRedoStack.isNotEmpty;
+  bool get canUndoMask => _maskHistory.canUndo;
+  bool get canRedoMask => _maskHistory.canRedo;
 
   /// 围绕当前底图生成的所有候选修复结果 (默认保留原底图，重绘不覆盖原图)
-  List<NaiGeneratedImage> get resultCandidates =>
-      List.unmodifiable(_resultCandidates);
-  bool get hasResults => _resultCandidates.isNotEmpty;
-  int get resultCount => _resultCandidates.length;
-  int get activeResultIndex => _activeResultIndex;
+  List<NaiGeneratedImage> get resultCandidates => _results.candidates;
+  bool get hasResults => _results.hasResults;
+  int get resultCount => _results.count;
+  int get activeResultIndex => _results.activeIndex;
 
   /// 当前正在检视/对比的修复结果
-  NaiGeneratedImage? get activeResult =>
-      (_activeResultIndex >= 0 && _activeResultIndex < _resultCandidates.length)
-      ? _resultCandidates[_activeResultIndex]
-      : null;
+  NaiGeneratedImage? get activeResult => _results.activeResult;
 
   /// 画布当前是否处于「结果检视/对比」态 (false 表示处于原图蒙版编辑态)
-  bool get isReviewingResult => _isReviewingResult && activeResult != null;
+  bool get isReviewingResult => _results.isReviewing;
 
   /// 结果检视态下的对比显示方式 (结果 / 分屏 / 原图)
-  InpaintCompareViewMode get compareViewMode => _compareViewMode;
+  InpaintCompareViewMode get compareViewMode => _results.compareViewMode;
 
   /// 修复执行中的中间帧预览 (仅修复画板展示，完成后清空)
   Uint8List? get previewBytes => previewNotifier.value;
@@ -192,91 +314,42 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     _host.requestGlobalNotify();
   }
 
-  _InpaintMaskSnapshot _captureMaskSnapshot() => _InpaintMaskSnapshot(
-    selectionRect: _params.selectionRect,
-    brushStrokes: List<InpaintBrushStroke>.unmodifiable(_params.brushStrokes),
-    maskBounds: _params.maskBounds,
-  );
+  void _pushMaskUndoSnapshot() => _maskHistory.push(_params);
 
-  void _pushMaskUndoSnapshot() {
-    _maskUndoStack.add(_captureMaskSnapshot());
-    if (_maskUndoStack.length > _maxMaskHistory) {
-      _maskUndoStack.removeAt(0);
-    }
-    _maskRedoStack.clear();
-  }
+  void _clearMaskHistory() => _maskHistory.clear();
 
-  void _applyMaskSnapshot(_InpaintMaskSnapshot snap) {
-    _params = _params.copyWith(
-      selectionRect: snap.selectionRect,
-      clearSelectionRect: snap.selectionRect == null,
-      brushStrokes: snap.brushStrokes,
-      clearBrushStrokes: snap.brushStrokes.isEmpty,
-      maskBounds: snap.maskBounds,
-      clearMaskBounds: snap.maskBounds == null,
-    );
-  }
+  void _clearResultCandidates() => _results.clear();
 
-  void _clearMaskHistory() {
-    _maskUndoStack.clear();
-    _maskRedoStack.clear();
-  }
-
-  void _clearResultCandidates() {
-    _resultCandidates.clear();
-    _activeResultIndex = -1;
-    _isReviewingResult = false;
-    _compareViewMode = InpaintCompareViewMode.result;
-  }
-
-  void _recordResultCandidate(NaiGeneratedImage result) {
-    _resultCandidates.add(_stripDiskBackedBytes(result));
-    if (_resultCandidates.length > _maxResultCandidates) {
-      _resultCandidates.removeAt(0);
-    }
-    _activeResultIndex = _resultCandidates.length - 1;
-    _isReviewingResult = true;
-    _compareViewMode = InpaintCompareViewMode.result;
-  }
+  void _recordResultCandidate(NaiGeneratedImage result) =>
+      _results.record(_stripDiskBackedBytes(result));
 
   /// 在「结果检视/对比」与「原图蒙版编辑」之间切换 (保留本轮候选结果)
   void setReviewingResult(bool reviewing) {
-    if (reviewing && activeResult == null) return;
-    if (_isReviewingResult == reviewing) return;
-    _isReviewingResult = reviewing;
+    if (!_results.setReviewing(reviewing)) return;
     notifyListeners();
   }
 
   /// 切换对比视图模式 (结果 / 分屏拉帘 / 干净原图)
   void setCompareViewMode(InpaintCompareViewMode mode) {
-    if (activeResult == null) return;
-    if (_isReviewingResult && _compareViewMode == mode) return;
-    _isReviewingResult = true;
-    _compareViewMode = mode;
+    if (!_results.setCompareViewMode(mode)) return;
     notifyListeners();
   }
 
   /// 切换当前检视的候选结果索引
   void selectResultAt(int index) {
-    if (_resultCandidates.isEmpty) return;
-    final clamped = index.clamp(0, _resultCandidates.length - 1);
-    if (_activeResultIndex == clamped && _isReviewingResult) return;
-    _activeResultIndex = clamped;
-    _isReviewingResult = true;
+    if (!_results.selectAt(index)) return;
     notifyListeners();
   }
 
   void selectPreviousResult() {
-    if (_resultCandidates.length <= 1) return;
-    final next =
-        (_activeResultIndex - 1 + _resultCandidates.length) %
-        _resultCandidates.length;
+    final next = _results.previousIndex();
+    if (next == null) return;
     selectResultAt(next);
   }
 
   void selectNextResult() {
-    if (_resultCandidates.length <= 1) return;
-    final next = (_activeResultIndex + 1) % _resultCandidates.length;
+    final next = _results.nextIndex();
+    if (next == null) return;
     selectResultAt(next);
   }
 
@@ -305,8 +378,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   /// 放弃检视当前候选结果并回到原底图编辑 (已生成图片仍保留在历史画廊)
   void dismissResults() {
-    if (_resultCandidates.isEmpty && !_isReviewingResult) return;
-    _clearResultCandidates();
+    if (!_results.clear()) return;
     _broadcastShell();
   }
 
@@ -483,10 +555,10 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   void setTool(InpaintTool tool) {
-    final changed = _tool != tool || _isReviewingResult;
+    final changed = _tool != tool || _results.rawIsReviewing;
     if (!changed) return;
     _tool = tool;
-    _isReviewingResult = false;
+    _results.exitReview();
     notifyListeners();
   }
 
@@ -495,7 +567,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         (rect == null || _params.brushStrokes.isEmpty)) {
       return;
     }
-    _isReviewingResult = false;
+    _results.exitReview();
     _pushMaskUndoSnapshot();
     final clearStaleStrokes =
         rect != null && _params.brushStrokes.isEmpty == false;
@@ -532,7 +604,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void commitStroke(List<Offset> points, {bool erase = false}) {
     if (points.isEmpty) return;
-    _isReviewingResult = false;
+    _results.exitReview();
     _pushMaskUndoSnapshot();
     final strokes = List<InpaintBrushStroke>.from(_params.brushStrokes)
       ..add(
@@ -552,20 +624,18 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   void undoMask() {
-    if (_maskUndoStack.isEmpty) return;
-    _isReviewingResult = false;
-    _maskRedoStack.add(_captureMaskSnapshot());
-    final previous = _maskUndoStack.removeLast();
-    _applyMaskSnapshot(previous);
+    final restored = _maskHistory.undo(_params);
+    if (restored == null) return;
+    _results.exitReview();
+    _params = restored;
     notifyListeners();
   }
 
   void redoMask() {
-    if (_maskRedoStack.isEmpty) return;
-    _isReviewingResult = false;
-    _maskUndoStack.add(_captureMaskSnapshot());
-    final next = _maskRedoStack.removeLast();
-    _applyMaskSnapshot(next);
+    final restored = _maskHistory.redo(_params);
+    if (restored == null) return;
+    _results.exitReview();
+    _params = restored;
     notifyListeners();
   }
 
@@ -573,7 +643,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     if (_params.brushStrokes.isEmpty && _params.selectionRect == null) {
       return;
     }
-    _isReviewingResult = false;
+    _results.exitReview();
     _pushMaskUndoSnapshot();
     _params = _params.copyWith(
       brushStrokes: const [],
@@ -769,7 +839,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     // 固定本轮修复的原始底图引用，防止结果写入主画廊改变 selectedImage 后
     // 意外将下一次重绘的底图替换成已修复图导致画面退化
     _sourceImage ??= target;
-    _isReviewingResult = false;
+    _results.exitReview();
     _isExecutingInpaint = true;
     _host.clearErrorMessage();
     _previewBytes = null;
@@ -882,7 +952,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
 
     _sourceImage ??= target;
-    _isReviewingResult = false;
+    _results.exitReview();
     _isExecutingAiEdit = true;
     _host.clearErrorMessage();
     _host.setStatusMessage(_host.l10n.vmAiEditRunning);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -147,7 +148,7 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _viewModel = StudioViewModel(initialConfig: widget.initialConfig);
-    _viewModel.init();
+    unawaited(_viewModel.init());
     _mobilePageController = PageController(initialPage: 0);
     _wasGenerating = _viewModel.isGenerating;
     _wasEditingPositions =

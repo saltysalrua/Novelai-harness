@@ -4,6 +4,7 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
@@ -493,8 +494,14 @@ class StudioViewModel extends ChangeNotifier
       if (await _configService.hasPromptedAndroidStoragePermission()) return;
       await _configService.markAndroidStoragePermissionPrompted();
       await mediaStore.requestStoragePermission();
-    } catch (_) {
+    } catch (e, st) {
       // 权限通道异常不阻塞工作台运行
+      DiagnosticLogger.logError(
+        scope: 'StudioViewModel',
+        operation: 'promptAndroidStoragePermissionOnce',
+        error: e,
+        stackTrace: st,
+      );
     }
   }
 
@@ -958,7 +965,7 @@ class StudioViewModel extends ChangeNotifier
     markDisposed();
     _rtxDisposed = true;
     // 取消定时与订阅
-    _generationSubscription?.cancel();
+    unawaited(_generationSubscription?.cancel());
     _configSaveDebounceTimer?.cancel();
     // 按依赖拓扑：先销毁上层领域控制器与 Harness，再销毁底层共享客户端与仓储
     inboxOrganizer.dispose();

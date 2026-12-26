@@ -50,6 +50,18 @@ class SkillPackageService {
     return Isolate.run(() => decodeImportAll(bytes, resolvedName));
   }
 
+  /// 按路径实际类型（文件或目录，不跟随符号链接）分发读取技能包列表。
+  Future<List<SkillPackage>> readImportPathAll(String path) async {
+    final type = await FileSystemEntity.type(path, followLinks: false);
+    if (type == FileSystemEntityType.directory) {
+      return readImportDirectoryAll(path);
+    }
+    if (type == FileSystemEntityType.file) {
+      return readImportFileAll(path);
+    }
+    return const [];
+  }
+
   /// 直接从内存字节解码技能包（Android SAF 文件选择器未落盘本地路径时走此入口）。
   Future<SkillPackage> readImportBytes(Uint8List bytes, String filename) {
     if (bytes.length > maxPackageBytes) {
