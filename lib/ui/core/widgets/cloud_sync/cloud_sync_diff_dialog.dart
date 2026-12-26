@@ -380,61 +380,99 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                         title: l10n.cloudSyncDiffNoMatchingItems,
                       ),
                     )
-                  : ListView(
+                  : CustomScrollView(
                       controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                      children: [
+                      slivers: [
+                        const SliverToBoxAdapter(child: SizedBox(height: 10)),
                         if (pinnedConflicts.isNotEmpty) ...[
-                          _ScopeGroupHeader(
-                            title: l10n.cloudSyncDiffActionConflict,
-                            icon: Icons.warning_amber_rounded,
-                            accentColor: colors.warning,
-                            count: pinnedConflicts.length,
-                          ),
-                          for (final item in pinnedConflicts)
-                            _DiffItemCard(
-                              item: item,
-                              resolution:
-                                  _resolutions[item.id] ??
-                                  item.defaultResolution,
-                              expanded: _expandedIds.contains(item.id),
-                              interactive: true,
-                              onToggleExpand: () => setState(() {
-                                if (!_expandedIds.remove(item.id)) {
-                                  _expandedIds.add(item.id);
-                                }
-                              }),
-                              onResolutionChanged: (next) =>
-                                  setState(() => _resolutions[item.id] = next),
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverToBoxAdapter(
+                              child: _ScopeGroupHeader(
+                                key: const ValueKey<String>('group:conflicts'),
+                                title: l10n.cloudSyncDiffActionConflict,
+                                icon: Icons.warning_amber_rounded,
+                                accentColor: colors.warning,
+                                count: pinnedConflicts.length,
+                              ),
                             ),
-                          const SizedBox(height: 10),
+                          ),
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverList.builder(
+                              itemCount: pinnedConflicts.length,
+                              itemBuilder: (context, index) {
+                                final item = pinnedConflicts[index];
+                                return _DiffItemCard(
+                                  key: ValueKey<String>('conflict:${item.id}'),
+                                  item: item,
+                                  resolution:
+                                      _resolutions[item.id] ??
+                                      item.defaultResolution,
+                                  expanded: _expandedIds.contains(item.id),
+                                  interactive: true,
+                                  onToggleExpand: () => setState(() {
+                                    if (!_expandedIds.remove(item.id)) {
+                                      _expandedIds.add(item.id);
+                                    }
+                                  }),
+                                  onResolutionChanged: (next) => setState(
+                                    () => _resolutions[item.id] = next,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: 10)),
                         ],
                         for (final scope in CloudSyncScope.orderedAll)
-                          if (grouped.containsKey(scope)) ...[
-                            _ScopeGroupHeader(
-                              title: cloudSyncScopeLabel(l10n, scope),
-                              icon: cloudSyncScopeIcon(scope),
-                              count: grouped[scope]!.length,
-                            ),
-                            for (final item in grouped[scope]!)
-                              _DiffItemCard(
-                                item: item,
-                                resolution:
-                                    _resolutions[item.id] ??
-                                    item.defaultResolution,
-                                expanded: _expandedIds.contains(item.id),
-                                interactive: true,
-                                onToggleExpand: () => setState(() {
-                                  if (!_expandedIds.remove(item.id)) {
-                                    _expandedIds.add(item.id);
-                                  }
-                                }),
-                                onResolutionChanged: (next) => setState(
-                                  () => _resolutions[item.id] = next,
+                          if (grouped[scope] case final scopeItems?) ...[
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: _ScopeGroupHeader(
+                                  key: ValueKey<String>('group:${scope.name}'),
+                                  title: cloudSyncScopeLabel(l10n, scope),
+                                  icon: cloudSyncScopeIcon(scope),
+                                  count: scopeItems.length,
                                 ),
                               ),
-                            const SizedBox(height: 10),
+                            ),
+                            SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: scopeItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = scopeItems[index];
+                                  return _DiffItemCard(
+                                    key: ValueKey<String>(item.id),
+                                    item: item,
+                                    resolution:
+                                        _resolutions[item.id] ??
+                                        item.defaultResolution,
+                                    expanded: _expandedIds.contains(item.id),
+                                    interactive: true,
+                                    onToggleExpand: () => setState(() {
+                                      if (!_expandedIds.remove(item.id)) {
+                                        _expandedIds.add(item.id);
+                                      }
+                                    }),
+                                    onResolutionChanged: (next) => setState(
+                                      () => _resolutions[item.id] = next,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 10),
+                            ),
                           ],
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
                       ],
                     ),
             ),

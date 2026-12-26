@@ -731,37 +731,55 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                 )
               : Stack(
                   children: [
-                    ListView(
+                    CustomScrollView(
                       controller: _detailScroll,
-                      padding: EdgeInsets.fromLTRB(hPad, 8, hPad, 14),
-                      children: [
+                      slivers: [
+                        const SliverToBoxAdapter(child: SizedBox(height: 8)),
                         for (final scope in CloudSyncScope.orderedAll)
-                          if (grouped.containsKey(scope)) ...[
-                            _ScopeGroupHeader(
-                              title: cloudSyncScopeLabel(l10n, scope),
-                              icon: cloudSyncScopeIcon(scope),
-                              count: grouped[scope]!.length,
-                            ),
-                            for (final item in grouped[scope]!)
-                              _DiffItemCard(
-                                item: item,
-                                resolution:
-                                    item.appliedResolution ??
-                                    item.defaultResolution,
-                                expanded: _expandedIds.contains(
-                                  '${selected.id}:${item.id}',
+                          if (grouped[scope] case final scopeItems?) ...[
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(horizontal: hPad),
+                              sliver: SliverToBoxAdapter(
+                                child: _ScopeGroupHeader(
+                                  key: ValueKey<String>(
+                                    'history:${selected.id}:${scope.name}',
+                                  ),
+                                  title: cloudSyncScopeLabel(l10n, scope),
+                                  icon: cloudSyncScopeIcon(scope),
+                                  count: scopeItems.length,
                                 ),
-                                interactive: false,
-                                onToggleExpand: () => setState(() {
-                                  final key = '${selected.id}:${item.id}';
-                                  if (!_expandedIds.remove(key)) {
-                                    _expandedIds.add(key);
-                                  }
-                                }),
-                                onResolutionChanged: (_) {},
                               ),
-                            const SizedBox(height: 10),
+                            ),
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(horizontal: hPad),
+                              sliver: SliverList.builder(
+                                itemCount: scopeItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = scopeItems[index];
+                                  final itemKey = '${selected.id}:${item.id}';
+                                  return _DiffItemCard(
+                                    key: ValueKey<String>(itemKey),
+                                    item: item,
+                                    resolution:
+                                        item.appliedResolution ??
+                                        item.defaultResolution,
+                                    expanded: _expandedIds.contains(itemKey),
+                                    interactive: false,
+                                    onToggleExpand: () => setState(() {
+                                      if (!_expandedIds.remove(itemKey)) {
+                                        _expandedIds.add(itemKey);
+                                      }
+                                    }),
+                                    onResolutionChanged: (_) {},
+                                  );
+                                },
+                              ),
+                            ),
+                            const SliverToBoxAdapter(
+                              child: SizedBox(height: 10),
+                            ),
                           ],
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
                       ],
                     ),
                     const Positioned(
@@ -770,7 +788,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                       right: 0,
                       child: AppEdgeScrim(
                         side: AppEdgeScrimSide.top,
-                        height: 14,
+                        height: AppEdgeScrim.heightXs,
                       ),
                     ),
                   ],

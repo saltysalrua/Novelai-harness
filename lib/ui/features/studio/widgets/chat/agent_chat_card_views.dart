@@ -36,7 +36,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           Positioned.fill(
             child: AppFloatingHeaderScrim(
               scrimHeight: topReserve + 8,
-              stops: const [0.0, 0.72, 1.0],
+              stops: AppEdgeScrim.compactStops,
               midStopAlpha: 0.90,
               header: _buildCompactFloatingHeaderBar(),
             ),

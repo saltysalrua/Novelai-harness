@@ -11,7 +11,6 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -214,9 +213,13 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
 
           return LayoutBuilder(
             builder: (context, constraints) {
-              final historyHeight = constraints.hasBoundedHeight
+              final maxPopoverHeight = constraints.hasBoundedHeight
                   ? math.min(420.0, constraints.maxHeight)
                   : 420.0;
+              final historyHeight = math.max(
+                0.0,
+                maxPopoverHeight - topHeaderReserve,
+              );
               return AnimatedSize(
                 duration: AppMotion.resolveDuration(
                   context,
@@ -226,40 +229,29 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 alignment: widget.preferAbove
                     ? Alignment.bottomCenter
                     : Alignment.topCenter,
-                child: AppPageSideBySide(
-                  index: effectiveTab == _CloudSyncPopoverTab.overview ? 0 : 1,
-                  enableBlur: false,
-                  child: effectiveTab == _CloudSyncPopoverTab.overview
-                      ? _buildCompactOverview(
-                          context,
-                          header: header,
-                          isReady: isReady,
-                        )
-                      : SizedBox(
-                          height: historyHeight,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Positioned.fill(
-                                child: CloudSyncHistoryView(
-                                  history: ctrl.history,
-                                  compact: true,
-                                  compactTopInset: topHeaderReserve,
-                                  navigationEpoch: _historyNavEpoch,
-                                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    AppPageSideBySide(
+                      index: effectiveTab == _CloudSyncPopoverTab.overview
+                          ? 0
+                          : 1,
+                      enableBlur: false,
+                      child: effectiveTab == _CloudSyncPopoverTab.overview
+                          ? _buildCompactOverview(context, isReady: isReady)
+                          : SizedBox(
+                              height: historyHeight,
+                              child: CloudSyncHistoryView(
+                                history: ctrl.history,
+                                compact: true,
+                                compactTopInset: 0,
+                                navigationEpoch: _historyNavEpoch,
                               ),
-                              Positioned.fill(
-                                child: AppFloatingHeaderScrim(
-                                  scrimHeight: topHeaderReserve + 14,
-                                  stops: const [0.0, 0.72, 1.0],
-                                  midStopAlpha: 0.92,
-                                  useSafeArea: false,
-                                  header: header,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                            ),
+                    ),
+                  ],
                 ),
               );
             },
@@ -270,11 +262,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
   }
 
   /// 极简概览页：只留连接状态一行摘要、必要告警/进度、自动同步开关与一键同步按钮。
-  Widget _buildCompactOverview(
-    BuildContext context, {
-    required Widget header,
-    required bool isReady,
-  }) {
+  Widget _buildCompactOverview(BuildContext context, {required bool isReady}) {
     final l10n = context.l10n;
     final colors = context.colors;
     final ctrl = widget.viewModel.cloudSync;
@@ -327,215 +315,219 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         ? '$lastSyncText · ${ctrl.dailyRequestsUsed}/${ctrl.dailyRequestBudget}'
         : lastSyncText;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. 轻盈单卡状态摘要（无嵌套卡片、高信噪比两行）
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: colors.borderSubtle),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. 轻盈单卡状态摘要（无嵌套卡片、高信噪比两行）
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            color: dotColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            hostLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        if (cfg.canSyncSecretsE2ee) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.lock_outline_rounded,
-                            size: 12.5,
-                            color: colors.textMuted,
-                          ),
-                        ],
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 112),
-                          child: AppBadge(
-                            label: badgeLabel,
-                            variant: badgeVariant,
-                            shape: AppBadgeShape.pill,
-                            animate: false,
-                            fontSize: 10.5,
-                          ),
-                        ),
-                      ],
+                    AnimatedContainer(
+                      duration: AppMotion.resolveDuration(
+                        context,
+                        AppMotionDurations.quick,
+                      ),
+                      curve: AppMotionCurves.smoothOut,
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 15),
+                    const SizedBox(width: 8),
+                    Expanded(
                       child: Text(
-                        metaLine,
+                        hostLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: colors.textMuted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
                         ),
                       ),
                     ),
-                    AppPanelReveal(
-                      visible: syncing,
-                      enableBlur: false,
-                      child: const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: AppProgressBar(value: null, height: 2.5),
+                    if (cfg.canSyncSecretsE2ee) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 12.5,
+                        color: colors.textMuted,
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 112),
+                      child: AppBadge(
+                        label: badgeLabel,
+                        variant: badgeVariant,
+                        shape: AppBadgeShape.pill,
+                        animate: false,
+                        fontSize: 10.5,
                       ),
                     ),
                   ],
                 ),
-              ),
-
-              // 2. 仅在存在异常 / 冲突 / 熔断时才出现的精简提示行
-              if (hasError) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.errorSurface.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(
-                      color: colors.error.withValues(alpha: 0.35),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(left: 15),
+                  child: Text(
+                    metaLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: colors.textMuted,
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 14,
-                        color: colors.error,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          ctrl.lastSyncError!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.3,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      AppIconButton(
-                        icon: Icons.copy_rounded,
-                        size: 24,
-                        iconSize: 13,
-                        variant: AppIconButtonVariant.ghost,
-                        tooltip: l10n.chatCopyMessageTooltip,
-                        onPressed: () {
-                          Clipboard.setData(
-                            ClipboardData(text: ctrl.lastSyncError!),
-                          );
-                          showAppToast(
-                            context,
-                            message: l10n.cloudSyncErrorCopied,
-                            tone: AppToastTone.success,
-                            duration: const Duration(seconds: 2),
-                          );
-                        },
-                      ),
-                    ],
+                ),
+                AppPanelReveal(
+                  visible: syncing,
+                  enableBlur: false,
+                  child: const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: AppProgressBar(value: null, height: 2.5),
                   ),
                 ),
-              ] else if (ctrl.isAutoPausedByFailures) ...[
-                const SizedBox(height: 8),
-                Text(
-                  l10n.cloudSyncAutoPausedBanner,
-                  style: TextStyle(fontSize: 11.5, color: colors.warning),
-                ),
               ],
-
-              // 3. 自动同步快捷开关
-              if (isReady) ...[
-                const SizedBox(height: 8),
-                AppSettingTile.switchTile(
-                  key: const Key('cloud_sync_quick_auto_switch'),
-                  title: l10n.settingsLibrarySyncAutoTitle,
-                  subtitle: cfg.autoSyncEnabled
-                      ? cloudSyncIntervalLabel(
-                          l10n,
-                          cfg.normalizedAutoSyncIntervalMinutes,
-                        )
-                      : null,
-                  value: cfg.autoSyncEnabled,
-                  margin: EdgeInsets.zero,
-                  onChanged: syncing ? null : _toggleAutoSync,
-                ),
-              ],
-
-              // 4. 底部主操作按钮（统一全圆角胶囊主 CTA，对齐生成图片按钮形态）
-              const SizedBox(height: 10),
-              if (!isReady)
-                AppActionButton(
-                  icon: Icons.tune_rounded,
-                  label: l10n.cloudSyncQuickConfigureNow,
-                  variant: AppActionButtonVariant.primary,
-                  height: 38,
-                  radius: AppRadius.pill,
-                  onPressed: syncing ? null : () => _openSettings(context),
-                )
-              else
-                AppActionButton(
-                  icon: Icons.cloud_sync_outlined,
-                  label: syncing
-                      ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
-                      : (hasConflicts
-                            ? l10n.cloudSyncResolveConflictsButton
-                            : l10n.cloudSyncQuickSyncNow),
-                  variant: AppActionButtonVariant.primary,
-                  height: 38,
-                  radius: AppRadius.pill,
-                  isLoading: syncing,
-                  onPressed: (syncing || !cfg.hasAnyEnabledScope)
-                      ? null
-                      : () => _syncNow(context),
-                ),
-            ],
+            ),
           ),
-        ),
-      ],
+
+          // 2. 仅在存在异常 / 冲突 / 熔断时才出现的精简提示行
+          AppPanelReveal(
+            visible: hasError,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.errorSurface.withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: colors.error.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 14,
+                      color: colors.error,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        ctrl.lastSyncError ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.3,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    AppIconButton(
+                      icon: Icons.copy_rounded,
+                      size: 24,
+                      iconSize: 13,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.chatCopyMessageTooltip,
+                      onPressed: () {
+                        final errorText = ctrl.lastSyncError;
+                        if (errorText == null || errorText.isEmpty) return;
+                        Clipboard.setData(ClipboardData(text: errorText));
+                        showAppToast(
+                          context,
+                          message: l10n.cloudSyncErrorCopied,
+                          tone: AppToastTone.success,
+                          duration: const Duration(seconds: 2),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AppPanelReveal(
+            visible: !hasError && ctrl.isAutoPausedByFailures,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                l10n.cloudSyncAutoPausedBanner,
+                style: TextStyle(fontSize: 11.5, color: colors.warning),
+              ),
+            ),
+          ),
+
+          // 3. 自动同步快捷开关
+          if (isReady) ...[
+            const SizedBox(height: 8),
+            AppSettingTile.switchTile(
+              key: const Key('cloud_sync_quick_auto_switch'),
+              title: l10n.settingsLibrarySyncAutoTitle,
+              subtitle: cfg.autoSyncEnabled
+                  ? cloudSyncIntervalLabel(
+                      l10n,
+                      cfg.normalizedAutoSyncIntervalMinutes,
+                    )
+                  : null,
+              value: cfg.autoSyncEnabled,
+              margin: EdgeInsets.zero,
+              onChanged: syncing ? null : _toggleAutoSync,
+            ),
+          ],
+
+          // 4. 底部主操作按钮（统一全圆角胶囊主 CTA，对齐生成图片按钮形态）
+          const SizedBox(height: 10),
+          if (!isReady)
+            AppActionButton(
+              icon: Icons.tune_rounded,
+              label: l10n.cloudSyncQuickConfigureNow,
+              variant: AppActionButtonVariant.primary,
+              height: 38,
+              radius: AppRadius.pill,
+              onPressed: syncing ? null : () => _openSettings(context),
+            )
+          else
+            AppActionButton(
+              icon: Icons.cloud_sync_outlined,
+              label: syncing
+                  ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                  : (hasConflicts
+                        ? l10n.cloudSyncResolveConflictsButton
+                        : l10n.cloudSyncQuickSyncNow),
+              variant: AppActionButtonVariant.primary,
+              height: 38,
+              radius: AppRadius.pill,
+              isLoading: syncing,
+              onPressed: (syncing || !cfg.hasAnyEnabledScope)
+                  ? null
+                  : () => _syncNow(context),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -761,8 +761,8 @@ class AgentChatCardState extends State<AgentChatCard> {
                             Positioned.fill(
                               child: AppFloatingHeaderScrim(
                                 scrimHeight: 58,
-                                stops: const [0.0, 0.72, 1.0],
-                                midStopAlpha: 0.92,
+                                stops: AppEdgeScrim.compactStops,
+                                midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
                                 useSafeArea: false,
                                 header: _buildDesktopTopHeader(),
                               ),
@@ -773,7 +773,7 @@ class AgentChatCardState extends State<AgentChatCard> {
                               right: 0,
                               child: AppEdgeScrim(
                                 side: AppEdgeScrimSide.bottom,
-                                height: 14,
+                                height: AppEdgeScrim.heightXs,
                               ),
                             ),
                           ],

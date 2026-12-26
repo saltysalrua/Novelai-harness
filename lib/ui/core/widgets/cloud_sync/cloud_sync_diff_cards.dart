@@ -7,6 +7,7 @@ class _ScopeGroupHeader extends StatelessWidget {
   final int count;
 
   const _ScopeGroupHeader({
+    super.key,
     required this.title,
     this.icon,
     this.accentColor,
@@ -58,6 +59,7 @@ class _DiffItemCard extends StatelessWidget {
   final ValueChanged<CloudSyncResolution> onResolutionChanged;
 
   const _DiffItemCard({
+    super.key,
     required this.item,
     required this.resolution,
     required this.expanded,
