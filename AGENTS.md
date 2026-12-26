@@ -24,10 +24,10 @@ commands:
 when_to_do:
   before_coding:
     - 查既有代码: 先搜索定位相关模块与实现，不要凭空臆造 API 或重复写逻辑
-    - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
+    - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
     - 分层实现: View 纯写布局和事件传递；业务状态收敛在 StudioViewModel / Scoped 领域控制器 / SettingsController；底层计算与数据收敛在 lib/data/ Service 与 Repository
-    - 遵守架构硬边界: 非 tools/ 的 lib/core/harness/ 不依赖 data/；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
+    - 遵守架构硬边界: 非 tools/ 的 lib/core/harness/ 不依赖 data/；view_models/ 不依赖 widgets/；非控制器 lib/ui/ 不直接依赖 data/services/ 或 data/repositories/；lib/ui/core/ 不依赖 lib/ui/shared/ 或 lib/ui/features/；lib/ui/shared/ 不依赖 lib/ui/features/；不新增跨层或 settings <-> studio 跨特性依赖，保持零循环依赖
     - 核心业务调用单一服务:
         点数与免费判定: AnlasCalculator
         局部修复与几何回贴: InpaintService
@@ -89,7 +89,7 @@ never:
   - 严禁在局部修复中把便签批注文本盲目当做生图提示词 (区域与提示词解耦，留空默认复用工作台提示词)
   - 严禁在 lib/ui/core/theme/ 之外写裸数字 BorderRadius.circular(...) (统一使用 AppRadius)
   - 严禁新增静默空 catch (...) {} 或遗留未收紧的 kEmptyCatchBaseline
-  - 严禁引入循环依赖、相对路径 import/export 或突破 MVVM 分层边界 (如非控制器 UI 导入 data/services/ 或 data/repositories/、view_models/ 导入 widgets/、非 tools/ 的 core/harness/ 导入 data/)
+  - 严禁引入循环依赖、相对路径 import/export 或突破 MVVM 分层边界 (如非控制器 UI 导入 data/services/ 或 data/repositories/、view_models/ 导入 widgets/、非 tools/ 的 core/harness/ 导入 data/、ui/core/ 导入 ui/shared/ 或 ui/features/、ui/shared/ 导入 ui/features/)
   - 严禁将 AppMotionCurves 过冲曲线用于透明度、颜色插值或模糊半径
   - 严禁使用废弃的 Flutter API (如 withOpacity)
   - 严禁新建与既有原子组件功能重复的 UI 组件

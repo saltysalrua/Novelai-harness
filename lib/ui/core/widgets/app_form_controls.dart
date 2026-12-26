@@ -13,16 +13,16 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
-/// 设置页统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
+/// 表单统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
 /// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。
 abstract final class AppFormMetrics {
-  /// 设置行主控高度：单行输入框 / 密钥框 / 行内下拉框 / 行内操作钮 / 分段单选条
+  /// 表单行主控高度：单行输入框 / 密钥框 / 行内下拉框 / 行内操作钮 / 分段单选条
   static const double controlHeight = 36.0;
 
   /// 工具栏与小节标题尾部的紧凑控件高度：搜索框 / 排序下拉 / 筛选芯片 / 标题栏按钮
   static const double toolbarHeight = 34.0;
 
-  /// 标准下拉框宽度 (常规设置、默认参数等单下拉行)
+  /// 标准下拉框宽度 (常规配置、默认参数等单下拉行)
   static const double dropdownWidth = 180.0;
 
   /// 较宽下拉框宽度 (长模型名等场景)
@@ -38,7 +38,7 @@ abstract final class AppFormMetrics {
   static const double inputActionWidth = 340.0;
 }
 
-/// 统一设置输入框装饰 (圆角 8px、轻描边与 AppDropdown / AppActionButton 保持一致、聚焦主色高亮)。
+/// 统一表单输入框装饰 (圆角 8px、轻描边与 AppDropdown / AppActionButton 保持一致、聚焦主色高亮)。
 ///
 /// [singleLine] 为 true 且无错误文案时锁定 36px 精确高度，与同行按钮/下拉框严格齐平。
 InputDecoration appSoftInputDecoration(
@@ -122,7 +122,7 @@ InputDecoration appSoftInputDecoration(
   );
 }
 
-/// 统一设置文本输入框：单行默认精确 36px 高度且垂直居中，
+/// 统一文本输入框：单行默认精确 36px 高度且垂直居中，
 /// 彻底统一普通文本、等宽代码、数字与密钥框的视觉尺寸与描边风格。
 class AppTextField extends StatelessWidget {
   final Key? fieldKey;
@@ -364,7 +364,7 @@ class AppInputActionRow extends StatelessWidget {
   }
 }
 
-/// 设置行专用分段单选条：精确校准 36px 高度，用于 2~3 个短互斥枚举
+/// 表单行分段单选条：精确校准 36px 高度，用于 2~3 个短互斥枚举
 /// (如主题模式 / 强调色来源 / 背景色模式 / RTX 倍率 / 历史图片保留策略)，
 /// 让「少选项直接切换」的形式与功能精准匹配，免去多余的下拉弹层点击。
 class AppFormSegmentedControl<T> extends StatelessWidget {
@@ -549,7 +549,7 @@ class AppInlineLink extends StatelessWidget {
   }
 }
 
-/// 设置页统一可选卡片外框 (供 SkillCard / ToolCard 共用)
+/// 统一可选卡片外框 (供 SkillCard / ToolCard 等列表项卡片共用)
 class AppSelectableItemCard extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -677,7 +677,7 @@ class AppSelectableItemCard extends StatelessWidget {
   }
 }
 
-/// 设置页统一响应式卡片网格 (自动按 270px 基准排布 1~4 列)
+/// 统一响应式卡片网格 (自动按 270px 基准排布 1~4 列)
 class AppResponsiveGrid extends StatelessWidget {
   final int itemCount;
   final Widget Function(int index, double cardWidth) itemBuilder;
@@ -716,7 +716,7 @@ class AppResponsiveGrid extends StatelessWidget {
   }
 }
 
-/// 设置页顶部快捷切换胶囊 (供供应商/预设选择条共用)
+/// 顶部快捷切换胶囊 (供供应商/预设等选择条共用)
 class AppSelectionPill extends StatelessWidget {
   final String label;
   final bool isSelected;
