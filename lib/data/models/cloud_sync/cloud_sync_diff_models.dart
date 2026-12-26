@@ -111,6 +111,8 @@ class CloudSyncDiffItem {
   final CloudSyncResolution defaultResolution;
   final CloudSyncResolution? appliedResolution;
   final bool isSecret;
+  final bool isLocalDeleted;
+  final bool isRemoteDeleted;
 
   const CloudSyncDiffItem({
     required this.id,
@@ -127,6 +129,8 @@ class CloudSyncDiffItem {
     required this.defaultResolution,
     this.appliedResolution,
     this.isSecret = false,
+    this.isLocalDeleted = false,
+    this.isRemoteDeleted = false,
   });
 
   bool get isConflict => action == CloudSyncDiffAction.conflict;
@@ -138,6 +142,8 @@ class CloudSyncDiffItem {
     List<CloudSyncFieldDiff>? fieldDiffs,
     CloudSyncResolution? defaultResolution,
     CloudSyncResolution? appliedResolution,
+    bool? isLocalDeleted,
+    bool? isRemoteDeleted,
   }) {
     return CloudSyncDiffItem(
       id: id,
@@ -154,6 +160,8 @@ class CloudSyncDiffItem {
       defaultResolution: defaultResolution ?? this.defaultResolution,
       appliedResolution: appliedResolution ?? this.appliedResolution,
       isSecret: isSecret,
+      isLocalDeleted: isLocalDeleted ?? this.isLocalDeleted,
+      isRemoteDeleted: isRemoteDeleted ?? this.isRemoteDeleted,
     );
   }
 
@@ -175,6 +183,8 @@ class CloudSyncDiffItem {
     'defaultResolution': defaultResolution.id,
     if (appliedResolution != null) 'appliedResolution': appliedResolution!.id,
     if (isSecret) 'isSecret': true,
+    if (isLocalDeleted) 'isLocalDeleted': true,
+    if (isRemoteDeleted) 'isRemoteDeleted': true,
   };
 
   factory CloudSyncDiffItem.fromJson(Map<String, dynamic> json) {
@@ -186,6 +196,8 @@ class CloudSyncDiffItem {
                 CloudSyncFieldDiff.fromJson(Map<String, dynamic>.from(d)),
           ]
         : const <CloudSyncFieldDiff>[];
+    final localSummary = json['localSummary'] as String?;
+    final remoteSummary = json['remoteSummary'] as String?;
     return CloudSyncDiffItem(
       id: (json['id'] as String?) ?? '',
       scope:
@@ -195,8 +207,8 @@ class CloudSyncDiffItem {
       title: (json['title'] as String?) ?? '',
       subtitle: (json['subtitle'] as String?) ?? '',
       action: CloudSyncDiffAction.fromId(json['action'] as String?),
-      localSummary: json['localSummary'] as String?,
-      remoteSummary: json['remoteSummary'] as String?,
+      localSummary: localSummary,
+      remoteSummary: remoteSummary,
       fieldDiffs: diffs,
       localUpdatedAt: json['localUpdatedAt'] is String
           ? DateTime.tryParse(json['localUpdatedAt'] as String)?.toUtc()
@@ -211,6 +223,12 @@ class CloudSyncDiffItem {
           ? CloudSyncResolution.fromId(json['appliedResolution'] as String?)
           : null,
       isSecret: json['isSecret'] == true,
+      isLocalDeleted: json['isLocalDeleted'] is bool
+          ? json['isLocalDeleted'] as bool
+          : localSummary == '本地已删除',
+      isRemoteDeleted: json['isRemoteDeleted'] is bool
+          ? json['isRemoteDeleted'] as bool
+          : remoteSummary == '云端已删除',
     );
   }
 }

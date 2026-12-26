@@ -8,6 +8,30 @@ enum AppEdgeScrimSide { top, bottom }
 ///
 /// 用于紧贴顶部/底部工具区的可滚动内容边缘，替代僵硬的 1px 分割线。
 class AppEdgeScrim extends StatelessWidget {
+  /// 14.0 - 紧凑边缘渐隐高度（明细列表顶边、桌面聊天流底边）
+  static const double heightXs = 14.0;
+
+  /// 18.0 - 轻柔边缘渐隐高度（会话列表顶边）
+  static const double heightSm = 18.0;
+
+  /// 20.0 - 标准边缘渐隐高度（默认渐隐、设置页与修复面板）
+  static const double heightMd = 20.0;
+
+  /// 24.0 - 宽松边缘渐隐高度（参数面板底部过渡）
+  static const double heightLg = 24.0;
+
+  /// 桌面端/浮窗紧凑三段渐隐停靠点
+  static const List<double> compactStops = [0.0, 0.72, 1.0];
+
+  /// 桌面端/浮窗紧凑渐隐中段不透明度
+  static const double compactMidStopAlpha = 0.92;
+
+  /// 五段非线性抗马赫带平滑渐隐停靠点
+  static const List<double> smoothStops = [0.0, 0.25, 0.55, 0.82, 1.0];
+
+  /// 五段非线性抗马赫带平滑渐隐不透明度序列
+  static const List<double> smoothAlphas = [1.0, 0.72, 0.35, 0.10, 0.0];
+
   final AppEdgeScrimSide side;
   final double height;
   final List<double> stops;
@@ -20,12 +44,22 @@ class AppEdgeScrim extends StatelessWidget {
   const AppEdgeScrim({
     super.key,
     required this.side,
-    this.height = 20,
+    this.height = heightMd,
     this.stops = const [0.0, 0.55, 1.0],
     this.midStopAlpha = 0.84,
     this.alphas,
     this.scrimColor,
   });
+
+  /// 五段抗马赫带平滑边缘渐隐预设。
+  const AppEdgeScrim.smooth({
+    super.key,
+    required this.side,
+    this.height = heightMd,
+    this.scrimColor,
+  }) : stops = smoothStops,
+       midStopAlpha = 0.84,
+       alphas = smoothAlphas;
 
   @override
   Widget build(BuildContext context) {
@@ -174,6 +208,70 @@ class AppFloatingFooterScrim extends StatelessWidget {
           left: 0,
           right: 0,
           child: useSafeArea ? SafeArea(top: false, child: footer) : footer,
+        ),
+      ],
+    );
+  }
+}
+
+/// 锚定浮窗 / 卡片通用的「可滚动主体 + 顶部柔和渐隐悬浮顶栏」组合外壳。
+///
+/// 统一封装 `Stack` + `AppFloatingHeaderScrim` 骨架，默认采用紧凑三段渐隐参数
+/// ([AppEdgeScrim.compactStops] / [AppEdgeScrim.compactMidStopAlpha]) 与
+/// `useSafeArea: false`，并通过 [fit] 保留浮窗自适应高度 (`StackFit.loose`) 或
+/// 固定高度填充 (`StackFit.expand`) 行为。
+class AppFloatingHeaderScrimShell extends StatelessWidget {
+  /// 位于渐隐遮罩下方的可滚动主体内容
+  final Widget child;
+
+  /// 顶部悬浮头部内容
+  final Widget header;
+
+  /// 渐隐遮罩总高度
+  final double scrimHeight;
+
+  /// 外层 [Stack] 填充策略（默认 `StackFit.loose` 保持浮窗固有高度）
+  final StackFit fit;
+
+  /// 渐变色停靠点（默认 [AppEdgeScrim.compactStops]）
+  final List<double> stops;
+
+  /// 中段停靠点不透明度（默认 [AppEdgeScrim.compactMidStopAlpha]）
+  final double midStopAlpha;
+
+  /// 遮罩底色（缺省取 `context.colors.cardBackground`）
+  final Color? scrimColor;
+
+  /// 是否自动包裹 `SafeArea(bottom: false)`（浮窗默认 `false`）
+  final bool useSafeArea;
+
+  const AppFloatingHeaderScrimShell({
+    super.key,
+    required this.child,
+    required this.header,
+    required this.scrimHeight,
+    this.fit = StackFit.loose,
+    this.stops = AppEdgeScrim.compactStops,
+    this.midStopAlpha = AppEdgeScrim.compactMidStopAlpha,
+    this.scrimColor,
+    this.useSafeArea = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: fit,
+      children: [
+        if (fit == StackFit.expand) Positioned.fill(child: child) else child,
+        Positioned.fill(
+          child: AppFloatingHeaderScrim(
+            scrimHeight: scrimHeight,
+            stops: stops,
+            midStopAlpha: midStopAlpha,
+            scrimColor: scrimColor,
+            useSafeArea: useSafeArea,
+            header: header,
+          ),
         ),
       ],
     );

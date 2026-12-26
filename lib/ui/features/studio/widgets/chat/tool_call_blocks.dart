@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -26,52 +27,52 @@ const double kChatTimelineContentIndent =
 
 typedef ToolDisplayMeta = ({String title, String subtitle});
 
-/// 将内部工具名映射为简洁自然的人类可读标题 (中英双语)
-String humanizeToolName(String toolName, bool isZh) {
+/// 将内部工具名映射为简洁自然的人类可读标题
+String humanizeToolName(String toolName, AppLocalizations l10n) {
   return switch (toolName) {
-    'novelai_generate' => isZh ? '生成图片' : 'Generate image',
-    'novelai_upscale' => isZh ? '放大图片' : 'Upscale image',
-    'novelai_inpaint' => isZh ? '局部修复' : 'Inpaint image',
-    'get_inpaint_geometry' => isZh ? '读取修复区域' : 'Read inpaint region',
-    'ai_edit_image' => isZh ? 'AI 编辑图片' : 'AI edit image',
-    'novelai_suggest_tags' => isZh ? '联想标签' : 'Suggest tags',
-    'novelai_account_info' => isZh ? '查询账号额度' : 'Check account quota',
-    'get_studio_parameters' => isZh ? '读取工作台参数' : 'Read studio parameters',
-    'update_studio_parameters' => isZh ? '修改工作台参数' : 'Update studio parameters',
-    'run_pipeline' => isZh ? '执行批处理流水线' : 'Run pipeline',
-    'view_canvas_image' => isZh ? '查看画布图片' : 'View canvas image',
-    'view_image_annotations' => isZh ? '查看画布批注' : 'View annotations',
-    'add_image_annotation' => isZh ? '添加画布批注' : 'Add annotation',
-    'update_image_annotation' => isZh ? '更新画布批注' : 'Update annotation',
-    'remove_image_annotation' => isZh ? '删除画布批注' : 'Remove annotation',
-    'clear_image_annotations' => isZh ? '清空画布批注' : 'Clear annotations',
-    'image_annotations' => isZh ? '管理画布批注' : 'Manage annotations',
-    'list_character_prompts' => isZh ? '读取角色提示词' : 'List character prompts',
-    'add_character_prompt' => isZh ? '添加角色提示词' : 'Add character prompt',
-    'update_character_prompt' => isZh ? '修改角色提示词' : 'Update character prompt',
-    'remove_character_prompt' => isZh ? '删除角色提示词' : 'Remove character prompt',
-    'character_prompts' => isZh ? '调整角色提示词' : 'Manage character prompts',
-    'reference_guides' => isZh ? '调整参考图引导' : 'Manage reference guides',
+    'novelai_generate' => l10n.chatToolNameGenerate,
+    'novelai_upscale' => l10n.chatToolNameUpscale,
+    'novelai_inpaint' => l10n.chatToolNameInpaint,
+    'get_inpaint_geometry' => l10n.chatToolNameGetInpaintGeometry,
+    'ai_edit_image' => l10n.chatToolNameAiEditImage,
+    'novelai_suggest_tags' => l10n.chatToolNameSuggestTags,
+    'novelai_account_info' => l10n.chatToolNameAccountInfo,
+    'get_studio_parameters' => l10n.chatToolNameGetStudioParameters,
+    'update_studio_parameters' => l10n.chatToolNameUpdateStudioParameters,
+    'run_pipeline' => l10n.chatToolNameRunPipeline,
+    'view_canvas_image' => l10n.chatToolNameViewCanvasImage,
+    'view_image_annotations' => l10n.chatToolNameViewAnnotations,
+    'add_image_annotation' => l10n.chatToolNameAddAnnotation,
+    'update_image_annotation' => l10n.chatToolNameUpdateAnnotation,
+    'remove_image_annotation' => l10n.chatToolNameRemoveAnnotation,
+    'clear_image_annotations' => l10n.chatToolNameClearAnnotations,
+    'image_annotations' => l10n.chatToolNameManageAnnotations,
+    'list_character_prompts' => l10n.chatToolNameListCharacterPrompts,
+    'add_character_prompt' => l10n.chatToolNameAddCharacterPrompt,
+    'update_character_prompt' => l10n.chatToolNameUpdateCharacterPrompt,
+    'remove_character_prompt' => l10n.chatToolNameRemoveCharacterPrompt,
+    'character_prompts' => l10n.chatToolNameManageCharacterPrompts,
+    'reference_guides' => l10n.chatToolNameReferenceGuides,
     'danbooru_search_tags' ||
-    'search_danbooru_tags' => isZh ? '搜索标签词库' : 'Search Danbooru tags',
-    'danbooru_related_tags' => isZh ? '查询关联标签' : 'Find related tags',
-    'danbooru_recommend_artists' => isZh ? '推荐画师标签' : 'Recommend artists',
-    'danbooru_tags' => isZh ? '检索标签词库' : 'Query Danbooru tags',
-    'search_prompt_library' => isZh ? '搜索本地词库' : 'Search prompt library',
-    'add_prompt_library_entry' => isZh ? '新增词库条目' : 'Add library entry',
-    'update_prompt_library_entry' => isZh ? '更新词库条目' : 'Update library entry',
-    'delete_prompt_library_entry' => isZh ? '删除词库条目' : 'Delete library entry',
-    'set_prompt_library_preview' => isZh ? '设置词库预览图' : 'Set library preview',
-    'generate_library_preview' => isZh ? '生成词库预览图' : 'Generate library preview',
-    'prompt_library' => isZh ? '操作本地词库' : 'Prompt library',
-    'web_search' => isZh ? '联网搜索' : 'Web search',
-    'web_extract' => isZh ? '提取网页内容' : 'Extract web page',
-    'web_research' => isZh ? '联网调研' : 'Web research',
-    'get_search_domains' => isZh ? '查看搜索来源' : 'Check search domains',
-    'load_skill' => isZh ? '加载技能' : 'Load skill',
-    'context_memory' => isZh ? '更新会话记忆' : 'Update session memory',
-    'describe_tools' => isZh ? '查看工具说明' : 'Inspect tools',
-    'ask_user' => isZh ? '向用户确认' : 'Ask user',
+    'search_danbooru_tags' => l10n.chatToolNameDanbooruSearchTags,
+    'danbooru_related_tags' => l10n.chatToolNameDanbooruRelatedTags,
+    'danbooru_recommend_artists' => l10n.chatToolNameDanbooruRecommendArtists,
+    'danbooru_tags' => l10n.chatToolNameDanbooruTags,
+    'search_prompt_library' => l10n.chatToolNameSearchPromptLibrary,
+    'add_prompt_library_entry' => l10n.chatToolNameAddPromptLibraryEntry,
+    'update_prompt_library_entry' => l10n.chatToolNameUpdatePromptLibraryEntry,
+    'delete_prompt_library_entry' => l10n.chatToolNameDeletePromptLibraryEntry,
+    'set_prompt_library_preview' => l10n.chatToolNameSetPromptLibraryPreview,
+    'generate_library_preview' => l10n.chatToolNameGenerateLibraryPreview,
+    'prompt_library' => l10n.chatToolNamePromptLibrary,
+    'web_search' => l10n.chatToolNameWebSearch,
+    'web_extract' => l10n.chatToolNameWebExtract,
+    'web_research' => l10n.chatToolNameWebResearch,
+    'get_search_domains' => l10n.chatToolNameGetSearchDomains,
+    'load_skill' => l10n.chatToolNameLoadSkill,
+    'context_memory' => l10n.chatToolNameContextMemory,
+    'describe_tools' => l10n.chatToolNameDescribeTools,
+    'ask_user' => l10n.chatToolNameAskUser,
     _ => toolName,
   };
 }
@@ -80,7 +81,7 @@ String humanizeToolName(String toolName, bool isZh) {
 ToolDisplayMeta describeToolStep(
   ToolCall call,
   AgentMessage? result,
-  bool isZh,
+  AppLocalizations l10n,
 ) {
   final isError = result?.isError ?? false;
 
@@ -93,7 +94,7 @@ ToolDisplayMeta describeToolStep(
         if (item is Map) {
           final subTool = item['tool']?.toString().trim() ?? '';
           if (subTool.isNotEmpty) {
-            subLabels.add(humanizeToolName(subTool, isZh));
+            subLabels.add(humanizeToolName(subTool, l10n));
           }
         }
       }
@@ -105,9 +106,7 @@ ToolDisplayMeta describeToolStep(
       }
       if (subLabels.length > 1) {
         return (
-          title: isZh
-              ? '批处理操作（${subLabels.length} 步）'
-              : 'Pipeline (${subLabels.length} steps)',
+          title: l10n.chatToolPipelineSteps(subLabels.length),
           subtitle: isError
               ? firstCleanProcessLine(result?.content ?? '')
               : subLabels.take(3).join(' → ') +
@@ -117,7 +116,7 @@ ToolDisplayMeta describeToolStep(
     }
   }
 
-  final title = humanizeToolName(call.name, isZh);
+  final title = humanizeToolName(call.name, l10n);
   final isKnownTool = title != call.name;
 
   if (isError) {
@@ -212,11 +211,11 @@ class ToolCallBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
+    final l10n = context.l10n;
     final pairedResult = result;
     final running = pairedResult == null && isActive;
     final isError = pairedResult?.isError ?? false;
-    final meta = describeToolStep(call, pairedResult, isZh);
+    final meta = describeToolStep(call, pairedResult, l10n);
 
     // 针对 run_pipeline 单步场景也自动匹配子步骤的语义图标
     var effectiveIconTool = call.name;
@@ -415,7 +414,6 @@ class ToolResultBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.maybeL10n;
-    final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
     final lineCount = message.content.isEmpty
         ? 0
         : message.content.split('\n').length;
@@ -423,7 +421,9 @@ class ToolResultBlock extends StatelessWidget {
         ? (l10n?.chatToolNoOutput ?? '(无输出)')
         : sanitizeProcessLine(message.content.split('\n').first);
     final rawName = message.toolName ?? (l10n?.toolFallbackName ?? '工具');
-    final displayName = humanizeToolName(rawName, isZh);
+    final displayName = l10n != null
+        ? humanizeToolName(rawName, l10n)
+        : rawName;
     final accent = message.isError
         ? colors.error
         : colors.textPrimary.withValues(alpha: 0.85);

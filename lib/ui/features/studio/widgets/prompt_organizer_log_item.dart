@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -75,6 +76,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
     final timeStr = isLive
         ? _formatTime(entry.timestamp)
         : entry.formattedTime(_formatTime);
@@ -86,7 +88,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
         context,
         icon: _toolIcon(entry.title),
         iconColor: colors.textSecondary,
-        title: entry.title?.isNotEmpty == true ? entry.title! : '调用工具',
+        title: entry.title?.isNotEmpty == true
+            ? entry.title!
+            : l10n.organizerLogFallbackToolCall,
         titleColor: colors.textPrimary.withValues(alpha: 0.88),
         summary: _resolvedSingleLinePreview(),
         summaryColor: colors.textMuted,
@@ -101,7 +105,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
             ? Icons.error_outline_rounded
             : Icons.check_circle_outline_rounded,
         iconColor: entry.isError ? colors.error : colors.success,
-        title: entry.title?.isNotEmpty == true ? entry.title! : '工具结果',
+        title: entry.title?.isNotEmpty == true
+            ? entry.title!
+            : l10n.organizerLogFallbackToolResult,
         titleColor: entry.isError
             ? colors.error
             : colors.textPrimary.withValues(alpha: 0.85),
@@ -121,7 +127,10 @@ class PromptOrganizerLogItem extends StatelessWidget {
 
   Widget _buildErrorCard(BuildContext context, String timeStr) {
     final colors = context.colors;
-    final title = entry.title?.isNotEmpty == true ? entry.title! : '整理出错';
+    final l10n = context.l10n;
+    final title = entry.title?.isNotEmpty == true
+        ? entry.title!
+        : l10n.organizerLogFallbackError;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Container(
@@ -182,6 +191,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
 
   Widget _buildThoughtRow(BuildContext context, String timeStr) {
     final colors = context.colors;
+    final l10n = context.l10n;
     final preview = isLive ? '' : _resolvedSingleLinePreview();
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -208,7 +218,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
             ),
             const SizedBox(width: _trackGap),
             Text(
-              isLive ? '正在思考' : '思考过程',
+              isLive ? l10n.organizerLogThinkingLive : l10n.chatThinkingProcess,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
@@ -355,6 +365,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
 
   Widget _buildContentBlock(BuildContext context, String timeStr) {
     final colors = context.colors;
+    final l10n = context.l10n;
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 8),
       child: Container(
@@ -377,7 +388,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
                       size: 13.5,
                       color: colors.primary,
                     ),
-                    label: isLive ? '正在汇总' : '整理汇报',
+                    label: isLive
+                        ? l10n.organizerLogSummarizingLive
+                        : l10n.organizerLogReportTitle,
                     gap: 5,
                     style: TextStyle(
                       fontSize: 11.5,

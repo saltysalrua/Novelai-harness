@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -58,7 +59,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     }
   }
 
-  String _buildSummaryLabel(BuildContext context, bool isZh) {
+  String _buildSummaryLabel(AppLocalizations l10n) {
     final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
     final thoughtSteps = widget.steps.whereType<AgentThoughtStep>().toList();
 
@@ -68,8 +69,8 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         orElse: () => null,
       );
       if (running != null) {
-        final meta = describeToolStep(running.call, null, isZh);
-        return isZh ? '正在${meta.title}...' : '${meta.title}...';
+        final meta = describeToolStep(running.call, null, l10n);
+        return l10n.chatTimelineRunningStep(meta.title);
       }
     }
 
@@ -78,21 +79,18 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
           .where((s) => s.result?.isError ?? false)
           .length;
       final lastTool = toolSteps.last;
-      final lastMeta = describeToolStep(lastTool.call, lastTool.result, isZh);
+      final lastMeta = describeToolStep(lastTool.call, lastTool.result, l10n);
 
       if (errorCount > 0) {
-        return isZh
-            ? '已执行 ${toolSteps.length} 项操作（$errorCount 项异常）'
-            : 'Ran ${toolSteps.length} actions ($errorCount failed)';
+        return l10n.chatTimelineActionsWithErrors(toolSteps.length, errorCount);
       }
       if (toolSteps.length == 1) {
-        return isZh
-            ? '已完成 · ${lastMeta.title}'
-            : 'Completed · ${lastMeta.title}';
+        return l10n.chatTimelineCompletedSingle(lastMeta.title);
       }
-      return isZh
-          ? '已执行 ${toolSteps.length} 项操作 · ${lastMeta.title}'
-          : 'Ran ${toolSteps.length} actions · ${lastMeta.title}';
+      return l10n.chatTimelineCompletedMultiple(
+        toolSteps.length,
+        lastMeta.title,
+      );
     }
 
     if (thoughtSteps.isNotEmpty) {
@@ -102,16 +100,15 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       }
     }
 
-    return context.maybeL10n?.chatThinkingProcess ??
-        (isZh ? '思考过程' : 'Thinking');
+    return l10n.chatThinkingProcess;
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
+    final l10n = context.l10n;
     final effectiveExpanded = _expanded || widget.forceExpanded;
-    final summaryText = _buildSummaryLabel(context, isZh);
+    final summaryText = _buildSummaryLabel(l10n);
     final shimmerHeader = widget.isActiveTurn && !effectiveExpanded;
 
     return CollapsibleTile(
@@ -202,7 +199,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                 child: _TimelineFooterNode(
                   isRunning: widget.isActiveTurn && hasPendingTool,
                   errorCount: errorCount,
-                  isZh: isZh,
                 ),
               ),
           ],
@@ -283,7 +279,7 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isZh = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
+    final l10n = context.l10n;
     final cleaned = _cleanedText;
     if (cleaned.isEmpty) return const SizedBox.shrink();
 
@@ -326,10 +322,10 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
                 padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                semanticLabel: isZh ? '展开全部思考' : 'Show full reasoning',
+                semanticLabel: l10n.chatTimelineShowFullReasoning,
                 semanticButton: true,
                 child: Text(
-                  isZh ? '展开全部思考' : 'Show full reasoning',
+                  l10n.chatTimelineShowFullReasoning,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -348,23 +344,22 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
 class _TimelineFooterNode extends StatelessWidget {
   final bool isRunning;
   final int errorCount;
-  final bool isZh;
 
   const _TimelineFooterNode({
     required this.isRunning,
     required this.errorCount,
-    required this.isZh,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
     final hasError = !isRunning && errorCount > 0;
     final label = isRunning
-        ? (isZh ? '正在执行...' : 'Running...')
+        ? l10n.chatTimelineFooterRunning
         : hasError
-        ? (isZh ? '有 $errorCount 项执行异常' : '$errorCount action(s) failed')
-        : (isZh ? '已完成' : 'Completed');
+        ? l10n.chatTimelineFooterErrors(errorCount)
+        : l10n.chatTimelineFooterCompleted;
     final textColor = hasError ? colors.error : colors.textSecondary;
 
     return Row(

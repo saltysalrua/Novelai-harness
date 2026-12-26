@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_binary_helpers.dart';
@@ -212,7 +211,11 @@ class PromptLibraryImageSyncer {
         .get(uri, headers: CloudSyncTransport.authHeaders(config.token))
         .timeout(const Duration(seconds: 60));
     if (resp.statusCode == 404) {
-      debugPrint('[PromptSync] 云端缺失预览图: $hash');
+      DiagnosticLogger.logInfo(
+        scope: 'PromptSync',
+        operation: 'downloadPreviewImage',
+        message: 'missing remote preview image: $hash',
+      );
       return null;
     }
     if (resp.statusCode >= 400) {

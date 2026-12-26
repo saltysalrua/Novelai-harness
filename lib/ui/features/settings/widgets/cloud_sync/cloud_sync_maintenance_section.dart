@@ -196,7 +196,7 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
             visible: pendingOverwriteMode != null,
             enableBlur: false,
             child: pendingOverwriteMode == null
-                ? const SizedBox.shrink()
+                ? null
                 : Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Container(
@@ -232,8 +232,10 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
                           AppActionButton(
                             label: l10n.librarySyncOverwriteConfirmButton,
                             variant: AppActionButtonVariant.danger,
-                            onPressed: () =>
-                                onConfirmOverwrite(pendingOverwriteMode!),
+                            onPressed: () {
+                              final mode = pendingOverwriteMode;
+                              if (mode != null) onConfirmOverwrite(mode);
+                            },
                           ),
                         ],
                       ),

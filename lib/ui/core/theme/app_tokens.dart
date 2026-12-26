@@ -208,3 +208,37 @@ abstract final class AppShadows {
     };
   }
 }
+
+/// 跨主题恒定的 UI 铬件、浮层遮罩与预主题降级色彩令牌
+///
+/// 集中收口主题扩展之外的少量固定 ARGB 色值（启动失败降级页、画布遮罩、
+/// 角色性别身份徽章、Windows 原生关闭按钮、大画布参考图铬件），
+/// 保持像素级视觉一致并接受静态门禁统一管控。
+abstract final class AppChromeColors {
+  /// 预主题启动失败降级页背景与文案/卡片色
+  static const Color bootFailureBackground = Color(0xFF191919);
+  static const Color bootFailureWarningIcon = Color(0xFFE2B714);
+  static const Color bootFailureTitleText = Color(0xFFE9E9E7);
+  static const Color bootFailureHintText = Color(0xFF9B9B97);
+  static const Color bootFailureCardBackground = Color(0xFF232323);
+  static const Color bootFailureCardBorder = Color(0xFF333333);
+  static const Color bootFailureErrorText = Color(0xFFB5B5B0);
+
+  /// 画布定位浮层半透明暗化遮罩、实时标签底色与手柄投影色
+  static const Color overlayScrim = Color(0x38000000);
+  static const Color overlayHudBackground = Color(0xEE1A1A1A);
+  static const Color overlayHandleShadow = Color(0x33000000);
+
+  /// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫)
+  static const Color genderFemale = Color(0xFFEC4899);
+  static const Color genderMale = Color(0xFF3B82F6);
+  static const Color genderOther = Color(0xFF8B5CF6);
+
+  /// Windows 原生标题栏关闭按钮悬停/按压态红底
+  static const Color windowsCloseHover = Color(0xFFE81123);
+  static const Color windowsClosePressed = Color(0xFFC50F1F);
+
+  /// 自由大画布浅色模式参考图深炭铬件色与参考图连线绿
+  static const Color boardLightReferenceChrome = Color(0xFF37352F);
+  static const Color boardImageLink = Color(0xFF448361);
+}

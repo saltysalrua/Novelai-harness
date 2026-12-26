@@ -310,22 +310,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: bottomReserve + 16,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      stops: const [0.0, 0.72, 1.0],
-                      colors: [
-                        colors.cardBackground,
-                        colors.cardBackground.withValues(alpha: 0.92),
-                        colors.cardBackground.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
+              child: AppEdgeScrim(
+                side: AppEdgeScrimSide.bottom,
+                height: bottomReserve + 16,
+                stops: AppEdgeScrim.compactStops,
+                midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
               ),
             ),
             Positioned(
@@ -406,8 +395,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
           Positioned.fill(
             child: AppFloatingHeaderScrim(
               scrimHeight: topReserve + 12,
-              stops: const [0.0, 0.72, 1.0],
-              midStopAlpha: 0.92,
+              stops: AppEdgeScrim.compactStops,
+              midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
               useSafeArea: false,
               header: SizedBox(
                 height: 44,
