@@ -308,47 +308,95 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     (e) => e.width == widget.width && e.height == widget.height,
   );
 
+  double _measureSingleLineWidth(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
     final isFav = _isCurrentFavorite;
+    final titleStyle = TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w700,
+      color: colors.textPrimary,
+    );
+    final costBadgeLabel = widget.isOpusFree
+        ? l10n.opusFree
+        : l10n.inpaintPointsShort;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. 顶栏：标题 + Opus 免费/需点数徽章 + 右侧紧凑 [手写板 | 比例像素] 模式切换
+        // 空间收窄时优先隐藏 Opus 徽章，保证「分辨率」标题完整显示
         Row(
           children: [
-            Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      l10n.resolutionTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showBadge =
+                      widget.showCostBadge &&
+                      () {
+                        final titleWidth = _measureSingleLineWidth(
+                          context,
+                          l10n.resolutionTitle,
+                          titleStyle,
+                        );
+                        final badgeTextWidth = _measureSingleLineWidth(
+                          context,
+                          costBadgeLabel,
+                          const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        );
+                        // 预留 AppBadge 水平内边距、1px 边框与标题间距
+                        const badgeChromeWidth = 18.0;
+                        return constraints.maxWidth >=
+                            titleWidth +
+                                AppSpacing.sm +
+                                badgeTextWidth +
+                                badgeChromeWidth;
+                      }();
+
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          l10n.resolutionTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
+                        ),
                       ),
-                    ),
-                  ),
-                  if (widget.showCostBadge) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    AppBadge(
-                      label: widget.isOpusFree
-                          ? l10n.opusFree
-                          : l10n.inpaintPointsShort,
-                      variant: widget.isOpusFree
-                          ? AppBadgeVariant.success
-                          : AppBadgeVariant.warning,
-                      fontSize: 10,
-                    ),
-                  ],
-                ],
+                      if (showBadge) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        AppBadge(
+                          label: costBadgeLabel,
+                          variant: widget.isOpusFree
+                              ? AppBadgeVariant.success
+                              : AppBadgeVariant.warning,
+                          fontSize: 10,
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -550,51 +598,90 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             ),
             if (widget.onToggleFavorite != null) ...[
               const SizedBox(width: AppSpacing.sm),
-              AppTactileSurface(
-                key: const ValueKey('resolution_favorite_toggle_button'),
-                tier: AppTactileTier.button,
-                onTap: () => _handleToggleCurrentFavorite(context),
-                height: 40,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                focusBorderRadius: BorderRadius.circular(AppRadius.md),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                backgroundColor: isFav
-                    ? colors.primaryTint
-                    : colors.mutedBackground,
-                hoverColor: isFav
-                    ? colors.primaryTint
-                    : Color.alphaBlend(
-                        colors.borderSubtle,
-                        colors.mutedBackground,
+              () {
+                const measureStyle = TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                );
+                final maxLabelWidth = max(
+                  _measureSingleLineWidth(
+                    context,
+                    l10n.resolutionFavoriteShort,
+                    measureStyle,
+                  ),
+                  _measureSingleLineWidth(
+                    context,
+                    l10n.resolutionFavoritedShort,
+                    measureStyle,
+                  ),
+                );
+                // 按「收藏 / 已收藏」较长文案锁定按钮宽度，切换态零抖动不挤压左侧尺寸条
+                final fixedButtonWidth =
+                    maxLabelWidth.ceilToDouble() +
+                    16 +
+                    AppSpacing.xs +
+                    AppSpacing.md * 2 +
+                    2;
+                return AppTactileSurface(
+                  key: const ValueKey('resolution_favorite_toggle_button'),
+                  tier: AppTactileTier.button,
+                  onTap: () => _handleToggleCurrentFavorite(context),
+                  width: fixedButtonWidth,
+                  height: 40,
+                  alignment: Alignment.center,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  focusBorderRadius: BorderRadius.circular(AppRadius.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  backgroundColor: isFav
+                      ? colors.primaryTint
+                      : colors.mutedBackground,
+                  hoverColor: isFav
+                      ? colors.primaryTint
+                      : Color.alphaBlend(
+                          colors.borderSubtle,
+                          colors.mutedBackground,
+                        ),
+                  boxShadow: context.shadowControl,
+                  semanticButton: true,
+                  semanticSelected: isFav,
+                  semanticLabel: isFav
+                      ? l10n.resolutionFavoriteRemoveTooltip
+                      : l10n.resolutionFavoriteAddTooltip,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AppIconSwap(
+                        swapKey: isFav,
+                        enableBlur: false,
+                        child: Icon(
+                          isFav
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          key: ValueKey<bool>(isFav),
+                          size: 16,
+                          color: isFav ? colors.primary : colors.textSecondary,
+                        ),
                       ),
-                boxShadow: context.shadowControl,
-                semanticButton: true,
-                semanticSelected: isFav,
-                semanticLabel: isFav
-                    ? l10n.resolutionFavoriteRemoveTooltip
-                    : l10n.resolutionFavoriteAddTooltip,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isFav ? Icons.star_rounded : Icons.star_outline_rounded,
-                      size: 16,
-                      color: isFav ? colors.primary : colors.textSecondary,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      isFav
-                          ? l10n.resolutionFavoritedShort
-                          : l10n.resolutionFavoriteShort,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isFav ? FontWeight.w600 : FontWeight.w500,
-                        color: isFav ? colors.primary : colors.textSecondary,
+                      const SizedBox(width: AppSpacing.xs),
+                      AppTextSwap(
+                        text: isFav
+                            ? l10n.resolutionFavoritedShort
+                            : l10n.resolutionFavoriteShort,
+                        enableBlur: false,
+                        alignment: Alignment.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: isFav ? FontWeight.w600 : FontWeight.w500,
+                          color: isFav ? colors.primary : colors.textSecondary,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
+                    ],
+                  ),
+                );
+              }(),
             ],
           ],
         ),
