@@ -313,8 +313,9 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     String text,
     TextStyle style,
   ) {
+    final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: text, style: effectiveStyle),
       maxLines: 1,
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
@@ -666,16 +667,25 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      AppTextSwap(
-                        text: isFav
-                            ? l10n.resolutionFavoritedShort
-                            : l10n.resolutionFavoriteShort,
-                        enableBlur: false,
-                        alignment: Alignment.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isFav ? FontWeight.w600 : FontWeight.w500,
-                          color: isFav ? colors.primary : colors.textSecondary,
+                      Flexible(
+                        child: AppTextSwap(
+                          text: isFav
+                              ? l10n.resolutionFavoritedShort
+                              : l10n.resolutionFavoriteShort,
+                          swapKey: isFav,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                          enableBlur: false,
+                          alignment: Alignment.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: isFav
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: isFav
+                                ? colors.primary
+                                : colors.textSecondary,
+                          ),
                         ),
                       ),
                     ],
