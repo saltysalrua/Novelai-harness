@@ -75,32 +75,26 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
           enableBlur: false,
           child: AppNestedGroup(
             child: Column(
+              spacing: AppSpacing.xs,
               children: [
-                AppSettingTile(
+                AppDropdownRowTile<int>.simple(
                   title: l10n.settingsLibrarySyncAutoIntervalTitle,
-                  control: AppDropdown<int>.simple(
-                    value: draft.autoIntervalMinutes,
-                    items: CloudSyncConfig.allowedAutoSyncIntervals,
-                    labelOf: (minutes) => minutes <= 0
-                        ? l10n.librarySyncIntervalChangeOnly
-                        : l10n.librarySyncIntervalMinutes(minutes),
-                    width: AppFormMetrics.dropdownWidth,
-                    height: AppFormMetrics.controlHeight,
-                    onChanged: (val) =>
-                        mutateDraft(() => draft.autoIntervalMinutes = val),
-                  ),
+                  value: draft.autoIntervalMinutes,
+                  valueMonospace: false,
+                  items: CloudSyncConfig.allowedAutoSyncIntervals,
+                  labelOf: (minutes) => minutes <= 0
+                      ? l10n.librarySyncIntervalChangeOnly
+                      : l10n.librarySyncIntervalMinutes(minutes),
+                  onChanged: (val) =>
+                      mutateDraft(() => draft.autoIntervalMinutes = val),
                 ),
-                AppSettingTile(
+                AppDropdownRowTile<int>.simple(
                   title: l10n.cloudSyncDailyBudgetTitle,
-                  control: AppDropdown<int>.simple(
-                    value: draft.dailyRequestBudget,
-                    items: budgetOptions,
-                    labelOf: (v) => '$v',
-                    width: AppFormMetrics.fieldWidthCompact,
-                    height: AppFormMetrics.controlHeight,
-                    onChanged: (val) =>
-                        mutateDraft(() => draft.dailyRequestBudget = val),
-                  ),
+                  value: draft.dailyRequestBudget,
+                  items: budgetOptions,
+                  labelOf: (v) => '$v',
+                  onChanged: (val) =>
+                      mutateDraft(() => draft.dailyRequestBudget = val),
                 ),
               ],
             ),
@@ -158,13 +152,14 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
               AppActionButton(
                 icon: Icons.cleaning_services_outlined,
                 label: l10n.cloudSyncRunGc,
-                variant: AppActionButtonVariant.outlined,
+                height: AppFormMetrics.controlHeight,
                 isLoading: cleaning,
                 onPressed: (!isReady || busy) ? null : onRunGc,
               ),
               AppActionButton(
                 icon: Icons.cloud_upload_outlined,
                 label: l10n.librarySyncForcePushMenu,
+                height: AppFormMetrics.controlHeight,
                 variant: pendingOverwriteMode == PromptLibrarySyncMode.forcePush
                     ? AppActionButtonVariant.danger
                     : AppActionButtonVariant.outlined,
@@ -179,6 +174,7 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
               AppActionButton(
                 icon: Icons.cloud_download_outlined,
                 label: l10n.librarySyncForcePullMenu,
+                height: AppFormMetrics.controlHeight,
                 variant: pendingOverwriteMode == PromptLibrarySyncMode.forcePull
                     ? AppActionButtonVariant.danger
                     : AppActionButtonVariant.outlined,

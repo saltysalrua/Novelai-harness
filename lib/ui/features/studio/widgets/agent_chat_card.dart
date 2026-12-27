@@ -33,6 +33,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.d
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 part 'chat/agent_chat_card_views.dart';
 
@@ -735,9 +736,8 @@ class AgentChatCardState extends State<AgentChatCard> {
           },
           child: widget.compact
               ? _buildCompactChatStage()
-              : Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
+              : ColoredBox(
+                  color: context.colors.cardBackground,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

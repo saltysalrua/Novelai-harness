@@ -183,10 +183,12 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 984
-            ? (constraints.maxWidth - 920) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+        );
+        final topPad = SettingsPageMetrics.topPadding(
+          showSegmentBar: widget.showSegmentBar,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -210,13 +212,23 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
                       LibrarySearchSettingsSegment.tagsAndSemantic =>
                         SingleChildScrollView(
                           controller: _tagsScrollController,
-                          padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
+                          padding: EdgeInsets.fromLTRB(
+                            hPad,
+                            topPad,
+                            hPad,
+                            SettingsPageMetrics.bottomScrollPadding,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _TagAutocompleteSection(
-                                draft: widget.draft,
-                                controller: _controller,
+                              SettingsResponsiveTwoColumn(
+                                left: _TagAutocompleteSection(
+                                  draft: widget.draft,
+                                ),
+                                right: _TagDictionarySection(
+                                  draft: widget.draft,
+                                  controller: _controller,
+                                ),
                               ),
                               const SizedBox(height: AppSpacing.lg),
                               SemanticSearchSettingsSection(
@@ -231,7 +243,12 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
                       LibrarySearchSettingsSegment.organizer =>
                         SingleChildScrollView(
                           controller: _organizerScrollController,
-                          padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
+                          padding: EdgeInsets.fromLTRB(
+                            hPad,
+                            topPad,
+                            hPad,
+                            SettingsPageMetrics.bottomScrollPadding,
+                          ),
                           child: _InboxOrganizerSection(
                             draft: widget.draft,
                             providers: providers,
@@ -249,15 +266,11 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
   }
 }
 
-/// 1. Danbooru 标签补全与离线词库区块
+/// 1A. Danbooru 标签补全区块（与右侧离线词库卡在宽屏双列对称排布）
 class _TagAutocompleteSection extends StatefulWidget {
   final LibrarySearchSettingsDraft draft;
-  final SettingsController controller;
 
-  const _TagAutocompleteSection({
-    required this.draft,
-    required this.controller,
-  });
+  const _TagAutocompleteSection({required this.draft});
 
   @override
   State<_TagAutocompleteSection> createState() =>
@@ -266,6 +279,83 @@ class _TagAutocompleteSection extends StatefulWidget {
 
 class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
     with SettingsDraftMutateMixin<_TagAutocompleteSection> {
+  LibrarySearchSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+
+    return AppSettingGroup(
+      title: l10n.settingsSectionTagAutocomplete,
+      children: [
+        AppSettingTile.switchTile(
+          title: l10n.settingsTagAutocompleteTitle,
+          value: _draft.enableTagAutocomplete,
+          onChanged: (val) =>
+              mutateDraft(() => _draft.enableTagAutocomplete = val),
+        ),
+        AppPanelReveal(
+          visible: _draft.enableTagAutocomplete,
+          enableBlur: false,
+          child: AppNestedGroup(
+            child: ValueListenableBuilder<int>(
+              valueListenable: _draft.semanticSearch.routeStateVersion,
+              builder: (context, _, _) {
+                final semanticOn =
+                    _draft.semanticSearch.enableAutocompleteOnlineSemantic;
+                final usesLocal =
+                    _draft.semanticSearch.usesLocalDanbooruVectorRoute;
+                return AppSettingTile.switchTile(
+                  title: l10n.settingsTagAutocompleteOnlineTitle,
+                  subtitle: semanticOn
+                      ? (usesLocal
+                            ? l10n.settingsTagAutocompleteSemanticRouteLocal
+                            : l10n.settingsTagAutocompleteSemanticRouteRemote)
+                      : null,
+                  value: semanticOn,
+                  onChanged: (val) => mutateDraft(
+                    () =>
+                        _draft.semanticSearch.enableAutocompleteOnlineSemantic =
+                            val,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsTagTranslationsTitle,
+          value: _draft.showTagTranslations,
+          onChanged: (val) =>
+              mutateDraft(() => _draft.showTagTranslations = val),
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsTagColorsTitle,
+          value: _draft.showTagCategoryColors,
+          onChanged: (val) =>
+              mutateDraft(() => _draft.showTagCategoryColors = val),
+        ),
+      ],
+    );
+  }
+}
+
+/// 1B. 标签词库更新区块
+class _TagDictionarySection extends StatefulWidget {
+  final LibrarySearchSettingsDraft draft;
+  final SettingsController controller;
+
+  const _TagDictionarySection({required this.draft, required this.controller});
+
+  @override
+  State<_TagDictionarySection> createState() => _TagDictionarySectionState();
+}
+
+class _TagDictionarySectionState extends State<_TagDictionarySection>
+    with SettingsDraftMutateMixin<_TagDictionarySection> {
   LibrarySearchSettingsDraft get _draft => widget.draft;
   TagDictMeta? _dictMeta;
   bool _dictUpdating = false;
@@ -340,59 +430,13 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
     final l10n = context.l10n;
 
     return AppSettingGroup(
-      title: l10n.settingsSectionTagAutocomplete,
+      title: l10n.settingsSectionTagDictionary,
       children: [
-        AppSettingTile.switchTile(
-          title: l10n.settingsTagAutocompleteTitle,
-          value: _draft.enableTagAutocomplete,
-          onChanged: (val) =>
-              mutateDraft(() => _draft.enableTagAutocomplete = val),
-        ),
-        AppPanelReveal(
-          visible: _draft.enableTagAutocomplete,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: ValueListenableBuilder<int>(
-              valueListenable: _draft.semanticSearch.routeStateVersion,
-              builder: (context, _, _) {
-                final semanticOn =
-                    _draft.semanticSearch.enableAutocompleteOnlineSemantic;
-                final usesLocal =
-                    _draft.semanticSearch.usesLocalDanbooruVectorRoute;
-                return AppSettingTile.switchTile(
-                  title: l10n.settingsTagAutocompleteOnlineTitle,
-                  subtitle: semanticOn
-                      ? (usesLocal
-                            ? l10n.settingsTagAutocompleteSemanticRouteLocal
-                            : l10n.settingsTagAutocompleteSemanticRouteRemote)
-                      : null,
-                  value: semanticOn,
-                  onChanged: (val) => mutateDraft(
-                    () =>
-                        _draft.semanticSearch.enableAutocompleteOnlineSemantic =
-                            val,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-        AppSettingTile.switchTile(
-          title: l10n.settingsTagTranslationsTitle,
-          value: _draft.showTagTranslations,
-          onChanged: (val) =>
-              mutateDraft(() => _draft.showTagTranslations = val),
-        ),
-        AppSettingTile.switchTile(
-          title: l10n.settingsTagColorsTitle,
-          value: _draft.showTagCategoryColors,
-          onChanged: (val) =>
-              mutateDraft(() => _draft.showTagCategoryColors = val),
-        ),
         AppSettingTile(
           title: l10n.settingsDictUpdateTitle,
           subtitle: _dictStatus.isNotEmpty ? _dictStatus : _dictInfoText(l10n),
           subtitleColor: _dictStatusIsError ? context.colors.error : null,
+          keepInline: true,
           control: AppActionButton(
             icon: Icons.cloud_download_rounded,
             label: l10n.settingsDictUpdateNowButton,
@@ -498,145 +542,165 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
         ? '${l10n.commonDefault} (${thinkingEffortLabelOf(l10n, effectiveOrganizerModel.defaultThinkingEffort)})'
         : l10n.commonDefault;
 
-    return AppSettingGroup(
-      title: l10n.settingsSectionInboxOrganizer,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSettingTile(
-          title: l10n.libraryInboxOrganizerProviderTitle,
-          control: AppDropdown.simple(
-            value: organizerProvider?.id ?? '',
-            items: ['', ...providers.map((p) => p.id)],
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            labelOf: (id) => id.isEmpty
-                ? l10n.settingsFollowMainModel
-                : providers.firstWhere((p) => p.id == id).name,
-            onChanged: (id) => mutateDraft(() {
-              _draft.inboxOrganizerProviderId = id;
-              _draft.inboxOrganizerModelId = '';
-              _draft.inboxOrganizerThinkingEffort = '';
-            }),
-          ),
-        ),
-        AppPanelReveal(
-          visible: organizerProvider != null,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: AppSettingTile(
-              title: l10n.libraryInboxOrganizerModelTitle,
-              control: AppDropdown.simple(
-                value:
-                    organizerModels.any(
-                      (m) => m.id == _draft.inboxOrganizerModelId,
-                    )
-                    ? _draft.inboxOrganizerModelId
-                    : '',
-                items: ['', ...organizerModels.map((m) => m.id)],
-                width: AppFormMetrics.dropdownWidth,
-                height: AppFormMetrics.controlHeight,
+        SettingsResponsiveTwoColumn(
+          left: AppSettingGroup(
+            title: l10n.settingsSectionInboxModel,
+            children: [
+              AppDropdownRowTile.simple(
+                title: l10n.libraryInboxOrganizerProviderTitle,
+                value: organizerProvider?.id ?? '',
+                valueMonospace: false,
+                items: ['', ...providers.map((p) => p.id)],
                 labelOf: (id) => id.isEmpty
                     ? l10n.settingsFollowMainModel
-                    : organizerModels.firstWhere((m) => m.id == id).name,
+                    : providers.firstWhere((p) => p.id == id).name,
                 onChanged: (id) => mutateDraft(() {
-                  _draft.inboxOrganizerModelId = id;
-                  final nextModel = _resolveEffectiveOrganizerModel(providers);
-                  if (nextModel == null ||
-                      !nextModel.availableThinkingLevels.any(
-                        (e) => e.id == _draft.inboxOrganizerThinkingEffort,
-                      )) {
-                    _draft.inboxOrganizerThinkingEffort = '';
-                  }
+                  _draft.inboxOrganizerProviderId = id;
+                  _draft.inboxOrganizerModelId = '';
+                  _draft.inboxOrganizerThinkingEffort = '';
                 }),
               ),
-            ),
+              AppPanelReveal(
+                visible: organizerProvider != null,
+                enableBlur: false,
+                child: AppNestedGroup(
+                  child: AppDropdownRowTile.simple(
+                    title: l10n.libraryInboxOrganizerModelTitle,
+                    value:
+                        organizerModels.any(
+                          (m) => m.id == _draft.inboxOrganizerModelId,
+                        )
+                        ? _draft.inboxOrganizerModelId
+                        : '',
+                    valueMonospace: false,
+                    items: ['', ...organizerModels.map((m) => m.id)],
+                    labelOf: (id) => id.isEmpty
+                        ? l10n.settingsFollowMainModel
+                        : organizerModels.firstWhere((m) => m.id == id).name,
+                    onChanged: (id) => mutateDraft(() {
+                      _draft.inboxOrganizerModelId = id;
+                      final nextModel = _resolveEffectiveOrganizerModel(
+                        providers,
+                      );
+                      if (nextModel == null ||
+                          !nextModel.availableThinkingLevels.any(
+                            (e) => e.id == _draft.inboxOrganizerThinkingEffort,
+                          )) {
+                        _draft.inboxOrganizerThinkingEffort = '';
+                      }
+                    }),
+                  ),
+                ),
+              ),
+              AppPanelReveal(
+                visible: organizerThinkingLevels.isNotEmpty,
+                enableBlur: false,
+                child: AppNestedGroup(
+                  child: AppDropdownRowTile<String>.simple(
+                    title: l10n.libraryInboxOrganizerThinkingEffortTitle,
+                    value: validOrganizerEffortId,
+                    valueMonospace: false,
+                    items: ['', ...organizerThinkingLevels.map((e) => e.id)],
+                    labelOf: (id) => id.isEmpty
+                        ? defaultEffortLabel
+                        : thinkingEffortLabelOf(
+                            l10n,
+                            ThinkingEffort.fromId(id),
+                          ),
+                    onChanged: (id) => mutateDraft(
+                      () => _draft.inboxOrganizerThinkingEffort = id,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          right: AppSettingGroup(
+            title: l10n.settingsSectionInboxPresetAndTrigger,
+            children: [
+              AppDropdownRowTile.simple(
+                title: l10n.libraryInboxOrganizerPresetTitle,
+                value: validOrganizerPresetId,
+                valueMonospace: false,
+                items: ['', ...presets.map((p) => p.id)],
+                labelOf: (id) => id.isEmpty
+                    ? l10n.libraryInboxOrganizerPresetDefault
+                    : presets.firstWhere((p) => p.id == id).name,
+                onChanged: (id) =>
+                    mutateDraft(() => _draft.inboxOrganizerPresetId = id),
+              ),
+              AppSettingTile.switchTile(
+                title: l10n.libraryInboxOrganizerAutoRerunTitle,
+                subtitle: l10n.libraryInboxOrganizerAutoRerunSubtitle,
+                value: _draft.inboxAutoRerunPreview,
+                onChanged: (v) =>
+                    mutateDraft(() => _draft.inboxAutoRerunPreview = v),
+              ),
+            ],
           ),
         ),
-        AppPanelReveal(
-          visible: organizerThinkingLevels.isNotEmpty,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: AppSettingTile(
-              title: l10n.libraryInboxOrganizerThinkingEffortTitle,
-              control: AppDropdown<String>.simple(
-                value: validOrganizerEffortId,
-                items: ['', ...organizerThinkingLevels.map((e) => e.id)],
-                width: AppFormMetrics.dropdownWidth,
-                height: AppFormMetrics.controlHeight,
-                labelOf: (id) => id.isEmpty
-                    ? defaultEffortLabel
-                    : thinkingEffortLabelOf(l10n, ThinkingEffort.fromId(id)),
-                onChanged: (id) =>
-                    mutateDraft(() => _draft.inboxOrganizerThinkingEffort = id),
+        const SizedBox(height: AppSpacing.lg),
+        AppSettingGroup(
+          title: l10n.settingsSectionInboxCategories,
+          children: [
+            AppSettingTile(
+              title: l10n.libraryInboxOrganizerCategoriesTitle,
+              subtitle: l10n.libraryInboxOrganizerCategoriesHint,
+              control: const SizedBox.shrink(),
+              bottomChild: PromptOrganizerCategorySelector(
+                excludedCategories: _draft.inboxOrganizerExcludedCategories
+                    .toSet(),
+                onToggleCategory: (category) {
+                  final next = _draft.inboxOrganizerExcludedCategories.toSet();
+                  if (next.contains(category)) {
+                    next.remove(category);
+                  } else {
+                    final remaining = PromptComboCategories.defaults
+                        .where((c) => !next.contains(c) && c != category)
+                        .length;
+                    if (remaining == 0) {
+                      showAppToast(
+                        context,
+                        message: l10n.libraryInboxOrganizerAtLeastOneCategory,
+                        tone: AppToastTone.warning,
+                      );
+                      return;
+                    }
+                    next.add(category);
+                  }
+                  mutateDraft(
+                    () => _draft.inboxOrganizerExcludedCategories = next.toList(
+                      growable: false,
+                    ),
+                  );
+                },
               ),
             ),
-          ),
+          ],
         ),
-        AppSettingTile(
-          title: l10n.libraryInboxOrganizerPresetTitle,
-          control: AppDropdown.simple(
-            value: validOrganizerPresetId,
-            items: ['', ...presets.map((p) => p.id)],
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            labelOf: (id) => id.isEmpty
-                ? l10n.libraryInboxOrganizerPresetDefault
-                : presets.firstWhere((p) => p.id == id).name,
-            onChanged: (id) =>
-                mutateDraft(() => _draft.inboxOrganizerPresetId = id),
-          ),
-        ),
-        AppSettingTile.switchTile(
-          title: l10n.libraryInboxOrganizerAutoRerunTitle,
-          subtitle: l10n.libraryInboxOrganizerAutoRerunSubtitle,
-          value: _draft.inboxAutoRerunPreview,
-          onChanged: (v) => mutateDraft(() => _draft.inboxAutoRerunPreview = v),
-        ),
-        AppSettingTile(
-          title: l10n.libraryInboxOrganizerCategoriesTitle,
-          subtitle: l10n.libraryInboxOrganizerCategoriesHint,
-          control: const SizedBox.shrink(),
-          bottomChild: PromptOrganizerCategorySelector(
-            excludedCategories: _draft.inboxOrganizerExcludedCategories.toSet(),
-            onToggleCategory: (category) {
-              final next = _draft.inboxOrganizerExcludedCategories.toSet();
-              if (next.contains(category)) {
-                next.remove(category);
-              } else {
-                final remaining = PromptComboCategories.defaults
-                    .where((c) => !next.contains(c) && c != category)
-                    .length;
-                if (remaining == 0) {
-                  showAppToast(
-                    context,
-                    message: l10n.libraryInboxOrganizerAtLeastOneCategory,
-                    tone: AppToastTone.warning,
-                  );
-                  return;
-                }
-                next.add(category);
-              }
-              mutateDraft(
-                () => _draft.inboxOrganizerExcludedCategories = next.toList(
-                  growable: false,
-                ),
-              );
-            },
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.libraryInboxOrganizerCustomInstructionsTitle,
-          control: const SizedBox.shrink(),
-          bottomChild: AppTextField(
-            controller: _instructionsController,
-            minLines: 2,
-            maxLines: 5,
-            hintText: l10n.libraryInboxOrganizerCustomInstructionsHint,
-            fillColor: colors.cardBackground,
-            onChanged: (val) {
-              _draft.inboxOrganizerCustomInstructions = val.trim();
-              _draft.notifyChanged();
-            },
-          ),
+        const SizedBox(height: AppSpacing.lg),
+        AppSettingGroup(
+          title: l10n.settingsSectionInboxInstructions,
+          children: [
+            AppSettingTile(
+              title: l10n.libraryInboxOrganizerCustomInstructionsTitle,
+              control: const SizedBox.shrink(),
+              bottomChild: AppTextField(
+                controller: _instructionsController,
+                minLines: 2,
+                maxLines: 5,
+                hintText: l10n.libraryInboxOrganizerCustomInstructionsHint,
+                fillColor: colors.cardBackground,
+                onChanged: (val) {
+                  _draft.inboxOrganizerCustomInstructions = val.trim();
+                  _draft.notifyChanged();
+                },
+              ),
+            ),
+          ],
         ),
       ],
     );

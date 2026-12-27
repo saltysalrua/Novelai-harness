@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -15,6 +17,9 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+
+/// 外观与界面设置页内子分段
+enum AppearanceSettingsSegment { general, mobileDock }
 
 /// 外观与界面页草稿状态 (父级 SettingsDialog 持有，保存时统一聚合)
 class AppearanceSettingsDraft implements NotifiableSettingsDraft {
@@ -52,70 +57,164 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
 }
 
 /// 外观与界面设置页：
-/// 1. 外观与显示 (主题 -> 强调色 -> 背景色 -> 语言 / 界面缩放 / 帧率上限)
-/// 2. 移动端底部栏定制
+/// - 外观与显示：拆分为「外观」「显示与语言」「配色与背景」三张精巧小分组
+/// - 移动端底部栏：独立子分段，拆分为「行为与预览」「图标排序」
 class AppearanceSettingsTab extends StatefulWidget {
   final AppearanceSettingsDraft draft;
+  final AppearanceSettingsSegment initialSegment;
+  final ValueNotifier<AppearanceSettingsSegment>? segmentNotifier;
+  final bool showSegmentBar;
 
-  const AppearanceSettingsTab({super.key, required this.draft});
+  const AppearanceSettingsTab({
+    super.key,
+    required this.draft,
+    this.initialSegment = AppearanceSettingsSegment.general,
+    this.segmentNotifier,
+    this.showSegmentBar = true,
+  });
+
+  static List<AppSegmentedItem<AppearanceSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: AppearanceSettingsSegment.general,
+      icon: Icons.palette_outlined,
+      label: l10n.settingsSectionAppearanceOverview,
+    ),
+    AppSegmentedItem(
+      value: AppearanceSettingsSegment.mobileDock,
+      icon: Icons.dock_outlined,
+      label: l10n.settingsSectionMobileDock,
+    ),
+  ];
 
   @override
   State<AppearanceSettingsTab> createState() => _AppearanceSettingsTabState();
 }
 
-class _AppearanceSettingsTabState extends State<AppearanceSettingsTab> {
-  late final SmoothWheelScrollController _scrollController =
+class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
+    with
+        SettingsSegmentStateMixin<
+          AppearanceSettingsTab,
+          AppearanceSettingsSegment
+        > {
+  late final SmoothWheelScrollController _generalScrollController =
+      SmoothWheelScrollController();
+  late final SmoothWheelScrollController _dockScrollController =
       SmoothWheelScrollController();
 
   @override
+  AppearanceSettingsSegment get initialSegment => widget.initialSegment;
+
+  @override
+  ValueNotifier<AppearanceSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
+
+  @override
   void dispose() {
-    _scrollController.dispose();
+    _generalScrollController.dispose();
+    _dockScrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final draft = widget.draft;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 984
-            ? (constraints.maxWidth - 920) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        return SingleChildScrollView(
-          controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 76),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _AppearanceSection(draft: draft),
-              const SizedBox(height: AppSpacing.lg),
-              MobileDockSettingsSection(
-                config: draft.mobileDockConfig,
-                onChanged: (next) {
-                  setState(() => draft.mobileDockConfig = next);
-                  draft.notifyChanged();
-                },
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+        );
+        final topPad = SettingsPageMetrics.topPadding(
+          showSegmentBar: widget.showSegmentBar,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.showSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.md,
+                  hPad,
+                  AppSpacing.md,
+                ),
+                child: AppSegmentedCardBar<AppearanceSettingsSegment>(
+                  highlightSelectedIcon: true,
+                  scrollable: true,
+                  items: AppearanceSettingsTab.buildSegmentItems(l10n),
+                  selectedValue: activeSegment,
+                  onValueChanged: selectSegment,
+                ),
               ),
-            ],
-          ),
+            Expanded(
+              child: AppPageStack(
+                index: activeSegment.index,
+                itemCount: AppearanceSettingsSegment.values.length,
+                itemBuilder: (context, index) =>
+                    switch (AppearanceSettingsSegment.values[index]) {
+                      AppearanceSettingsSegment.general =>
+                        SingleChildScrollView(
+                          controller: _generalScrollController,
+                          padding: EdgeInsets.fromLTRB(
+                            hPad,
+                            topPad,
+                            hPad,
+                            SettingsPageMetrics.bottomScrollPadding,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SettingsResponsiveTwoColumn(
+                                left: _ThemeAndSurfaceSection(draft: draft),
+                                right: _DisplayAndLanguageSection(draft: draft),
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+                              _ColorAndBackgroundSection(draft: draft),
+                            ],
+                          ),
+                        ),
+                      AppearanceSettingsSegment.mobileDock =>
+                        SingleChildScrollView(
+                          controller: _dockScrollController,
+                          padding: EdgeInsets.fromLTRB(
+                            hPad,
+                            topPad,
+                            hPad,
+                            SettingsPageMetrics.bottomScrollPadding,
+                          ),
+                          child: MobileDockSettingsSection(
+                            config: draft.mobileDockConfig,
+                            onChanged: (next) {
+                              setState(() => draft.mobileDockConfig = next);
+                              draft.notifyChanged();
+                            },
+                          ),
+                        ),
+                    },
+              ),
+            ),
+          ],
         );
       },
     );
   }
 }
 
-/// 1. 外观与显示区块
-class _AppearanceSection extends StatefulWidget {
+/// 1A. 外观基础分组（主题模式 + 界面阴影，宽屏与显示语言双列对称）
+class _ThemeAndSurfaceSection extends StatefulWidget {
   final AppearanceSettingsDraft draft;
 
-  const _AppearanceSection({required this.draft});
+  const _ThemeAndSurfaceSection({required this.draft});
 
   @override
-  State<_AppearanceSection> createState() => _AppearanceSectionState();
+  State<_ThemeAndSurfaceSection> createState() =>
+      _ThemeAndSurfaceSectionState();
 }
 
-class _AppearanceSectionState extends State<_AppearanceSection>
-    with SettingsDraftMutateMixin<_AppearanceSection> {
+class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
+    with SettingsDraftMutateMixin<_ThemeAndSurfaceSection> {
   AppearanceSettingsDraft get _draft => widget.draft;
 
   @override
@@ -150,6 +249,57 @@ class _AppearanceSectionState extends State<_AppearanceSection>
           ),
         ),
         AppSettingTile(
+          title: l10n.settingsShadowIntensity,
+          control: AppFormSegmentedControl<AppShadowIntensity>(
+            selectedValue: _draft.shadowIntensity,
+            items: [
+              AppSegmentedItem(
+                value: AppShadowIntensity.off,
+                label: l10n.commonOff,
+              ),
+              AppSegmentedItem(
+                value: AppShadowIntensity.subtle,
+                label: l10n.shadowIntensitySubtle,
+              ),
+              AppSegmentedItem(
+                value: AppShadowIntensity.elevated,
+                label: l10n.shadowIntensityElevated,
+              ),
+            ],
+            onValueChanged: (intensity) =>
+                mutateDraft(() => _draft.shadowIntensity = intensity),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 2. 配色与背景分组（强调色 + 背景色及其按需展开子项）
+class _ColorAndBackgroundSection extends StatefulWidget {
+  final AppearanceSettingsDraft draft;
+
+  const _ColorAndBackgroundSection({required this.draft});
+
+  @override
+  State<_ColorAndBackgroundSection> createState() =>
+      _ColorAndBackgroundSectionState();
+}
+
+class _ColorAndBackgroundSectionState extends State<_ColorAndBackgroundSection>
+    with SettingsDraftMutateMixin<_ColorAndBackgroundSection> {
+  AppearanceSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppSettingGroup(
+      title: l10n.settingsSectionColorsAndBackground,
+      children: [
+        AppSettingTile(
           title: l10n.settingsAccentSource,
           control: AppFormSegmentedControl<AppAccentMode>(
             selectedValue: _draft.accentMode,
@@ -176,12 +326,14 @@ class _AppearanceSectionState extends State<_AppearanceSection>
           enableBlur: false,
           child: AppNestedGroup(
             child: Column(
+              spacing: AppSpacing.xs,
               children: [
                 AppPanelReveal(
                   visible: _draft.accentMode == AppAccentMode.manual,
                   enableBlur: false,
                   child: AppSettingTile(
                     title: l10n.settingsAccentSeed,
+                    keepInline: true,
                     control: _AccentSeedSwatch(
                       color:
                           _seedColorOf(_draft.accentSeedColor) ??
@@ -204,29 +356,23 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                     ),
                   ),
                 ),
-                AppSettingTile(
+                AppDropdownRowTile.simple(
                   title: l10n.settingsAccentVariant,
-                  control: AppDropdown.simple(
-                    value: _draft.accentVariant,
-                    items: AppAccentVariant.values,
-                    labelOf: (variant) => switch (variant) {
-                      AppAccentVariant.tonalSpot => l10n.accentVariantTonalSpot,
-                      AppAccentVariant.vibrant => l10n.accentVariantVibrant,
-                      AppAccentVariant.expressive =>
-                        l10n.accentVariantExpressive,
-                      AppAccentVariant.content => l10n.accentVariantContent,
-                      AppAccentVariant.neutral => l10n.accentVariantNeutral,
-                      AppAccentVariant.monochrome =>
-                        l10n.accentVariantMonochrome,
-                      AppAccentVariant.rainbow => l10n.accentVariantRainbow,
-                      AppAccentVariant.fruitSalad =>
-                        l10n.accentVariantFruitSalad,
-                    },
-                    width: AppFormMetrics.dropdownWidth,
-                    height: AppFormMetrics.controlHeight,
-                    onChanged: (variant) =>
-                        mutateDraft(() => _draft.accentVariant = variant),
-                  ),
+                  value: _draft.accentVariant,
+                  valueMonospace: false,
+                  items: AppAccentVariant.values,
+                  labelOf: (variant) => switch (variant) {
+                    AppAccentVariant.tonalSpot => l10n.accentVariantTonalSpot,
+                    AppAccentVariant.vibrant => l10n.accentVariantVibrant,
+                    AppAccentVariant.expressive => l10n.accentVariantExpressive,
+                    AppAccentVariant.content => l10n.accentVariantContent,
+                    AppAccentVariant.neutral => l10n.accentVariantNeutral,
+                    AppAccentVariant.monochrome => l10n.accentVariantMonochrome,
+                    AppAccentVariant.rainbow => l10n.accentVariantRainbow,
+                    AppAccentVariant.fruitSalad => l10n.accentVariantFruitSalad,
+                  },
+                  onChanged: (variant) =>
+                      mutateDraft(() => _draft.accentVariant = variant),
                 ),
               ],
             ),
@@ -259,6 +405,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
           enableBlur: false,
           child: AppNestedGroup(
             child: Column(
+              spacing: AppSpacing.xs,
               children: [
                 AppPanelReveal(
                   visible: _draft.themeMode != AppThemeModePreference.dark,
@@ -354,69 +501,64 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             ),
           ),
         ),
-        AppSettingTile(
-          title: l10n.settingsShadowIntensity,
-          control: AppFormSegmentedControl<AppShadowIntensity>(
-            selectedValue: _draft.shadowIntensity,
-            items: [
-              AppSegmentedItem(
-                value: AppShadowIntensity.off,
-                label: l10n.commonOff,
-              ),
-              AppSegmentedItem(
-                value: AppShadowIntensity.subtle,
-                label: l10n.shadowIntensitySubtle,
-              ),
-              AppSegmentedItem(
-                value: AppShadowIntensity.elevated,
-                label: l10n.shadowIntensityElevated,
-              ),
-            ],
-            onValueChanged: (intensity) =>
-                mutateDraft(() => _draft.shadowIntensity = intensity),
-          ),
-        ),
-        AppSettingTile(
+      ],
+    );
+  }
+}
+
+/// 2. 显示与语言区块（整行无框下拉选择器，与绘画页「模型与采样器」同款）
+class _DisplayAndLanguageSection extends StatefulWidget {
+  final AppearanceSettingsDraft draft;
+
+  const _DisplayAndLanguageSection({required this.draft});
+
+  @override
+  State<_DisplayAndLanguageSection> createState() =>
+      _DisplayAndLanguageSectionState();
+}
+
+class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
+    with SettingsDraftMutateMixin<_DisplayAndLanguageSection> {
+  AppearanceSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppSettingGroup(
+      title: l10n.settingsSectionDisplay,
+      children: [
+        AppDropdownRowTile<AppLocalePreference>.simple(
           title: l10n.settingsLanguage,
-          control: AppDropdown.simple(
-            value: _draft.localePreference,
-            items: AppLocalePreference.values,
-            labelOf: (locale) => switch (locale) {
-              AppLocalePreference.system => l10n.themeModeSystem,
-              AppLocalePreference.zh => l10n.localeChinese,
-              AppLocalePreference.en => l10n.localeEnglish,
-            },
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (locale) =>
-                mutateDraft(() => _draft.localePreference = locale),
-          ),
+          value: _draft.localePreference,
+          valueMonospace: false,
+          items: AppLocalePreference.values,
+          labelOf: (locale) => switch (locale) {
+            AppLocalePreference.system => l10n.themeModeSystem,
+            AppLocalePreference.zh => l10n.localeChinese,
+            AppLocalePreference.en => l10n.localeEnglish,
+          },
+          onChanged: (locale) =>
+              mutateDraft(() => _draft.localePreference = locale),
         ),
-        AppSettingTile(
+        AppDropdownRowTile<double>.simple(
           title: l10n.settingsUiZoom,
-          control: AppDropdown<double>.simple(
-            value: _draft.uiZoom,
-            items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
-            labelOf: (zoom) => '${(zoom * 100).round()}%',
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
-          ),
+          value: _draft.uiZoom,
+          items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
+          labelOf: (zoom) => '${(zoom * 100).round()}%',
+          onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
         ),
-        AppSettingTile(
+        AppDropdownRowTile<int>.simple(
           title: l10n.settingsFrameRateLimit,
-          control: AppDropdown<int>.simple(
-            value: kSupportedMaxFrameRates.contains(_draft.maxFrameRate)
-                ? _draft.maxFrameRate
-                : 0,
-            items: kSupportedMaxFrameRates,
-            labelOf: (fps) => fps <= 0
-                ? l10n.frameRateUnlimited
-                : l10n.frameRateFpsOption(fps),
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (fps) => mutateDraft(() => _draft.maxFrameRate = fps),
-          ),
+          value: kSupportedMaxFrameRates.contains(_draft.maxFrameRate)
+              ? _draft.maxFrameRate
+              : 0,
+          items: kSupportedMaxFrameRates,
+          labelOf: (fps) =>
+              fps <= 0 ? l10n.frameRateUnlimited : l10n.frameRateFpsOption(fps),
+          onChanged: (fps) => mutateDraft(() => _draft.maxFrameRate = fps),
         ),
       ],
     );
@@ -554,11 +696,12 @@ class _BackgroundColorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final stacked = AppFormStackedScope.isStacked(context);
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
-      alignment: WrapAlignment.end,
+      alignment: stacked ? WrapAlignment.start : WrapAlignment.end,
       children: [
         for (final preset in presets) _buildPresetSwatch(context, preset),
         const SizedBox(width: 2),

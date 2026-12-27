@@ -87,11 +87,16 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                             ),
                             leadingIcon:
                                 _SettingsDialogState._settingsTabIcons[i],
-                            isSelected: _activeTabIndex == i,
-                            onTap: () => _mutateState(() {
-                              _activeTabIndex = i;
-                              _narrowShowingDetail = true;
-                            }),
+                            onTap: () {
+                              if (i == SettingsDialog.modelsTabIndex &&
+                                  _modelsShowingProvidersNotifier.value) {
+                                _modelsShowingProvidersNotifier.value = false;
+                              }
+                              _mutateState(() {
+                                _activeTabIndex = i;
+                                _narrowShowingDetail = true;
+                              });
+                            },
                           ),
                       ],
                     ),
@@ -128,44 +133,67 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                AppIconButton(
-                  key: const ValueKey('settings_narrow_back_to_dir'),
-                  icon: Icons.arrow_back_rounded,
-                  size: 32,
-                  iconSize: 18,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.tonal,
-                  tooltip: l10n.settings,
-                  onPressed: () {
-                    AppTooltipCoordinator.dismissAll();
-                    _mutateState(() => _narrowShowingDetail = false);
-                  },
+          ValueListenableBuilder<bool>(
+            valueListenable: _modelsShowingProvidersNotifier,
+            builder: (context, showingProviders, _) {
+              final inProvidersSubpage =
+                  _activeTabIndex == SettingsDialog.modelsTabIndex &&
+                  showingProviders;
+              final displayTitle = inProvidersSubpage
+                  ? l10n.settingsModelsProviderSettings
+                  : title;
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                      letterSpacing: -0.2,
+                child: Row(
+                  children: [
+                    AppIconButton(
+                      key: ValueKey(
+                        inProvidersSubpage
+                            ? 'models_providers_back_to_overview'
+                            : 'settings_narrow_back_to_dir',
+                      ),
+                      icon: Icons.arrow_back_rounded,
+                      size: 32,
+                      iconSize: 18,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.tonal,
+                      tooltip: inProvidersSubpage
+                          ? l10n.settingsTabModels
+                          : l10n.settings,
+                      onPressed: () {
+                        AppTooltipCoordinator.dismissAll();
+                        if (inProvidersSubpage) {
+                          _modelsShowingProvidersNotifier.value = false;
+                          return;
+                        }
+                        _mutateState(() => _narrowShowingDetail = false);
+                      },
                     ),
-                  ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: AppTextSwap(
+                        text: displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        distance: AppMotionDistances.micro,
+                        enableBlur: false,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           if (narrowSegmentBar != null)
             Padding(
@@ -273,7 +301,15 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           horizontal: AppSpacing.md,
           vertical: 9,
         ),
-        onTap: () => _mutateState(() => _activeTabIndex = index),
+        onTap: () {
+          if (index == SettingsDialog.modelsTabIndex &&
+              _activeTabIndex == index &&
+              _modelsShowingProvidersNotifier.value) {
+            _modelsShowingProvidersNotifier.value = false;
+            return;
+          }
+          _mutateState(() => _activeTabIndex = index);
+        },
       ),
     );
   }
@@ -353,6 +389,11 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           );
         },
       ),
+      SettingsDialog.appearanceTabIndex => _buildHeaderSegmentedBar(
+        notifier: _appearanceSegmentNotifier,
+        items: AppearanceSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
+      ),
       SettingsDialog.billTabIndex => _buildHeaderSegmentedBar(
         notifier: _billSegmentNotifier,
         items: BillSettingsTab.buildSegmentItems(l10n),
@@ -402,37 +443,69 @@ extension _SettingsDialogLayout on _SettingsDialogState {
               )
             else
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final maxSegmentWidth = ((constraints.maxWidth - 16) * 0.65)
-                        .clamp(0.0, double.infinity);
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: AppTextSwap(
-                            text: title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            distance: AppMotionDistances.micro,
-                            enableBlur: false,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                              letterSpacing: -0.3,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _modelsShowingProvidersNotifier,
+                  builder: (context, showingProviders, _) {
+                    final inProvidersSubpage =
+                        _activeTabIndex == SettingsDialog.modelsTabIndex &&
+                        showingProviders;
+                    final displayTitle = inProvidersSubpage
+                        ? l10n.settingsModelsProviderSettings
+                        : title;
+                    return LayoutBuilder(
+                      builder: (context, constraints) {
+                        final maxSegmentWidth =
+                            ((constraints.maxWidth - 16) * 0.65).clamp(
+                              0.0,
+                              double.infinity,
+                            );
+                        return Row(
+                          children: [
+                            if (inProvidersSubpage) ...[
+                              AppIconButton(
+                                key: const ValueKey(
+                                  'models_providers_back_to_overview',
+                                ),
+                                icon: Icons.arrow_back_rounded,
+                                size: 32,
+                                iconSize: 18,
+                                radius: AppRadius.pill,
+                                variant: AppIconButtonVariant.tonal,
+                                tooltip: l10n.settingsTabModels,
+                                onPressed: () {
+                                  AppTooltipCoordinator.dismissAll();
+                                  _modelsShowingProvidersNotifier.value = false;
+                                },
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                            ],
+                            Expanded(
+                              child: AppTextSwap(
+                                text: displayTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                distance: AppMotionDistances.micro,
+                                enableBlur: false,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.textPrimary,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                        if (trailingSegment != null) ...[
-                          const SizedBox(width: AppSpacing.lg),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: maxSegmentWidth,
-                            ),
-                            child: trailingSegment,
-                          ),
-                        ],
-                      ],
+                            if (trailingSegment != null) ...[
+                              const SizedBox(width: AppSpacing.lg),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: maxSegmentWidth,
+                                ),
+                                child: trailingSegment,
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     );
                   },
                 ),

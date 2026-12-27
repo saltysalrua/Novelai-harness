@@ -536,6 +536,7 @@ class _ProtectionAndModeSectionState extends State<_ProtectionAndModeSection>
           enableBlur: false,
           child: AppNestedGroup(
             child: Column(
+              spacing: AppSpacing.xs,
               children: [
                 AppSettingTile(
                   title: l10n.settingsComfyBaseUrlTitle,

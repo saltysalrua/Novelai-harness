@@ -519,9 +519,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       ),
     );
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return Material(
       color: colors.cardBackground,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: targetBottomReserve),

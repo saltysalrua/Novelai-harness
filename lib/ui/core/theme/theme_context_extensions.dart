@@ -83,6 +83,24 @@ extension ThemeContextX on BuildContext {
     scale: colors.shadowScale,
   );
 
+  /// 桌面端对话悬浮输入框静息态强化三层阴影 (高于普通 L2 卡片，突出悬浮层次，扁平模式下返回空)
+  List<BoxShadow> get shadowComposer => isFlatShadowMode
+      ? const <BoxShadow>[]
+      : AppShadows.panel(
+          _shadowTint,
+          brightness: themeBrightness,
+          scale: (colors.shadowScale * 1.35).clamp(0.0, 2.2),
+        );
+
+  /// 桌面端对话悬浮输入框聚焦态微抬升三层阴影 (无描边聚焦反馈，扁平模式下返回空)
+  List<BoxShadow> get shadowComposerFocused => isFlatShadowMode
+      ? const <BoxShadow>[]
+      : AppShadows.panel(
+          _shadowTint,
+          brightness: themeBrightness,
+          scale: (colors.shadowScale * 1.9).clamp(0.0, 2.5),
+        );
+
   /// 分段选择器滑块自适应轻量双层阴影 (自动响应「界面阴影」强度)
   List<BoxShadow> get shadowSegmentedThumb => AppShadows.segmentedThumb(
     _shadowTint,

@@ -100,7 +100,7 @@ class StableScrollbarState extends State<StableScrollbar>
     if (rect == null || !_isScrollable) return false;
     final hitStripWidth = _hitStripWidthFor(_effectiveThickness);
     final hitRect = Rect.fromLTRB(
-      math.min(rect.left - 6.0, math.max(0.0, _viewportWidth - hitStripWidth)),
+      math.min(rect.left - 2.0, math.max(0.0, _viewportWidth - hitStripWidth)),
       rect.top - 4.0,
       _viewportWidth,
       rect.bottom + 4.0,
@@ -108,8 +108,7 @@ class StableScrollbarState extends State<StableScrollbar>
     return hitRect.contains(localPosition);
   }
 
-  double _hitStripWidthFor(double thickness) =>
-      math.max(16.0, thickness + 10.0);
+  double _hitStripWidthFor(double thickness) => math.max(10.0, thickness + 4.0);
 
   @override
   void initState() {

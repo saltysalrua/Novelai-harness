@@ -4,6 +4,73 @@ import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 
 export 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 
+/// 统一设置页布局度量：与绘画设置页保持一致的居中宽、左右留白、顶底留白与双列断点。
+abstract final class SettingsPageMetrics {
+  static const double compactFormMaxWidth = 780.0;
+  static const double formMaxWidth = 920.0;
+  static const double billMaxWidth = 1040.0;
+  static const double gridMaxWidth = 920.0;
+  static const double narrowPaddingBreakpoint = 560.0;
+  static const double twoColumnBreakpoint = 720.0;
+  static const double bottomScrollPadding = 76.0;
+
+  static double horizontalPadding(
+    double maxWidth, {
+    double maxContentWidth = formMaxWidth,
+  }) {
+    final wideThreshold = maxContentWidth + AppSpacing.xxl * 2 + 16;
+    if (maxWidth > wideThreshold) {
+      return (maxWidth - maxContentWidth) / 2;
+    }
+    return maxWidth < narrowPaddingBreakpoint ? AppSpacing.md : 32.0;
+  }
+
+  static double topPadding({required bool showSegmentBar}) =>
+      showSegmentBar ? 2.0 : AppSpacing.lg;
+}
+
+/// 统一设置页宽屏双列 / 窄屏单列响应式容器（与绘画页「保护与模式 / 模型与采样器」同款节奏）。
+class SettingsResponsiveTwoColumn extends StatelessWidget {
+  final Widget left;
+  final Widget right;
+  final double breakpoint;
+  final double spacing;
+
+  const SettingsResponsiveTwoColumn({
+    super.key,
+    required this.left,
+    required this.right,
+    this.breakpoint = SettingsPageMetrics.twoColumnBreakpoint,
+    this.spacing = AppSpacing.lg,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= breakpoint) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: left),
+              SizedBox(width: spacing),
+              Expanded(child: right),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            left,
+            SizedBox(height: spacing),
+            right,
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// 支持变更通知的设置草稿最小接口。
 abstract interface class NotifiableSettingsDraft {
   void notifyChanged();

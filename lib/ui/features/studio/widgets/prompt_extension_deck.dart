@@ -161,12 +161,10 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. 顶部无框排版式下划线页签（多角色提示词 | 固定词缀）
-          AppSegmentedPillBar<int>(
-            variant: AppPillVariant.underline,
+          // 1. 顶部全宽分段指示栏 (复用 AppSegmentedCardBar，与上方正/负面提示词切换保持一致)
+          AppSegmentedCardBar<int>(
+            expand: true,
             enableDragSwitch: false,
-            spacing: AppSpacing.lg,
-            itemPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
             selectedValue: _activeTabIndex,
             onValueChanged: _switchTab,
             items: [
@@ -180,13 +178,12 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               AppSegmentedItem<int>(
                 value: 1,
                 label: l10n.charPromptDeckTabAffixes,
-                badge: isAffixesEnabled,
                 badgeLabel: isAffixesEnabled ? l10n.charPromptEnabled : null,
               ),
             ],
           ),
 
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
 
           // 2. 二级操作栏 + 内容区合并为同一侧滑入场容器，避免上下动画脱节与工具栏交叉叠影
           AppPageSideBySide(

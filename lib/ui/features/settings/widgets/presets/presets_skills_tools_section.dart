@@ -8,40 +8,61 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
     required int enabledSkillCount,
   }) {
     final l10n = context.l10n;
+    final colors = context.colors;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSectionHeader(
-          title:
-              '${l10n.settingsSectionAvailableSkills} ($enabledSkillCount/${availableSkills.length})',
-          trailing: AppControlFlow(
-            spacing: 6,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Row(
             children: [
-              if (widget.onOpenExtensionsTab != null)
-                AppActionButton(
+              Expanded(
+                child: Text(
+                  '${l10n.settingsSectionAvailableSkills} ($enabledSkillCount/${availableSkills.length})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ),
+              if (widget.onOpenExtensionsTab != null) ...[
+                AppIconButton(
                   icon: Icons.extension_outlined,
-                  label: l10n.skillManageLibraryButton,
-                  iconSize: 14,
-                  height: AppFormMetrics.toolbarHeight,
+                  size: 30,
+                  iconSize: 15,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.tonal,
+                  tooltip: l10n.skillManageLibraryButton,
                   onPressed: widget.onOpenExtensionsTab,
                 ),
-              AppActionButton(
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              AppIconButton(
                 icon: Icons.file_upload_outlined,
-                label: l10n.skillDialogImportTitle,
-                iconSize: 14,
-                height: AppFormMetrics.toolbarHeight,
+                size: 30,
+                iconSize: 15,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.tonal,
+                tooltip: l10n.skillDialogImportTitle,
                 onPressed: _openImportSkillDialog,
               ),
-              AppActionButton(
+              const SizedBox(width: AppSpacing.xs),
+              AppIconButton(
                 icon: Icons.add_rounded,
-                label: l10n.skillDialogNewTitle,
-                variant: AppActionButtonVariant.tonal,
-                height: AppFormMetrics.toolbarHeight,
+                size: 30,
+                iconSize: 16,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.tonal,
+                backgroundColor: colors.primaryTint,
+                iconColor: colors.primary,
+                tooltip: l10n.skillDialogNewTitle,
                 onPressed: _openNewSkillDialog,
               ),
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
         if (availableSkills.length > 4 || !currentPreset.isBuiltin) ...[
           _buildFilterStrip(
             controller: _skillSearchController,
@@ -60,7 +81,7 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
               () => _draft.setAllSkills(const [], l10n.presetDefaultCustomName),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
         ],
         ValueListenableBuilder<String>(
           valueListenable: _skillSearchQueryNotifier,
@@ -141,81 +162,77 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
     required List<AgentTool> availableTools,
     required int enabledToolCount,
   }) {
-    final colors = context.colors;
     final l10n = context.l10n;
+    final colors = context.colors;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSectionHeader(
-          title:
-              '${l10n.settingsSectionEnabledTools} ($enabledToolCount/${availableTools.length})',
-          trailing: AppActionButton(
-            icon: Icons.add_rounded,
-            label: l10n.toolDialogNewTitle,
-            variant: AppActionButtonVariant.tonal,
-            height: AppFormMetrics.toolbarHeight,
-            onPressed: _openNewToolDialog,
-          ),
-        ),
-        AppSoftContainer(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 9,
-          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Row(
             children: [
-              Icon(
-                Icons.hub_outlined,
-                size: 16,
-                color: currentPreset.allowMcpTools
-                    ? colors.primary
-                    : colors.textMuted,
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  l10n.presetAllowMcpTools,
+                  '${l10n.settingsSectionEnabledTools} ($enabledToolCount/${availableTools.length})',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
+                    color: colors.textSecondary,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              AppSwitch(
-                value: currentPreset.allowMcpTools,
-                onChanged: currentPreset.isBuiltin
-                    ? null
-                    : (val) => _mutateState(
-                        () => _draft.setAllowMcpTools(
-                          val,
-                          l10n.presetDefaultCustomName,
-                        ),
-                      ),
+              AppIconButton(
+                icon: Icons.add_rounded,
+                size: 30,
+                iconSize: 16,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.tonal,
+                backgroundColor: colors.primaryTint,
+                iconColor: colors.primary,
+                tooltip: l10n.toolDialogNewTitle,
+                onPressed: _openNewToolDialog,
               ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        _buildFilterStrip(
-          controller: _toolSearchController,
-          searchHint: l10n.toolSearchHint,
-          showSearch: availableTools.length > 4,
-          showBulkActions: !currentPreset.isBuiltin,
-          onSearchChanged: (val) => _toolSearchQueryNotifier.value = val,
-          onSearchClear: () => _toolSearchQueryNotifier.value = '',
-          onEnableAll: () => _mutateState(
-            () => _draft.setAllTools(
-              availableTools.map((t) => t.name).toList(),
-              l10n.presetDefaultCustomName,
+        const SizedBox(height: AppSpacing.sm),
+        AppSettingGroup(
+          children: [
+            AppSettingTile.switchTile(
+              title: l10n.presetAllowMcpTools,
+              value: currentPreset.allowMcpTools,
+              onChanged: currentPreset.isBuiltin
+                  ? null
+                  : (val) => _mutateState(
+                      () => _draft.setAllowMcpTools(
+                        val,
+                        l10n.presetDefaultCustomName,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (availableTools.length > 4 || !currentPreset.isBuiltin) ...[
+          _buildFilterStrip(
+            controller: _toolSearchController,
+            searchHint: l10n.toolSearchHint,
+            showSearch: availableTools.length > 4,
+            showBulkActions: !currentPreset.isBuiltin,
+            onSearchChanged: (val) => _toolSearchQueryNotifier.value = val,
+            onSearchClear: () => _toolSearchQueryNotifier.value = '',
+            onEnableAll: () => _mutateState(
+              () => _draft.setAllTools(
+                availableTools.map((t) => t.name).toList(),
+                l10n.presetDefaultCustomName,
+              ),
+            ),
+            onDisableAll: () => _mutateState(
+              () => _draft.setAllTools(const [], l10n.presetDefaultCustomName),
             ),
           ),
-          onDisableAll: () => _mutateState(
-            () => _draft.setAllTools(const [], l10n.presetDefaultCustomName),
-          ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         ValueListenableBuilder<String>(
           valueListenable: _toolSearchQueryNotifier,
           builder: (context, rawQuery, _) {

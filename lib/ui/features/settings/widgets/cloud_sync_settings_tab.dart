@@ -271,10 +271,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 984
-            ? (constraints.maxWidth - 920) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+        );
+        final topPad = SettingsPageMetrics.topPadding(
+          showSegmentBar: widget.showSegmentBar,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -318,7 +320,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                   }
                   return SingleChildScrollView(
                     controller: _scrollController,
-                    padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 84),
+                    padding: EdgeInsets.fromLTRB(
+                      hPad,
+                      topPad,
+                      hPad,
+                      SettingsPageMetrics.bottomScrollPadding,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -338,48 +345,52 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                             final hostLabel = host != null
                                 ? '$host · ${draftCfg.normalizedNamespace}'
                                 : null;
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            final isCompactActions = constraints.maxWidth < 520;
+                            final testButton = AppActionButton(
+                              key: const Key('cloud_sync_test_button'),
+                              icon: Icons.network_check_rounded,
+                              label: testing
+                                  ? l10n.librarySyncTesting
+                                  : l10n.librarySyncTestConnection,
+                              height: AppFormMetrics.toolbarHeight,
+                              isLoading: testing,
+                              onPressed: (!isReady || busy)
+                                  ? null
+                                  : _handleTestConnection,
+                            );
+                            final syncButton = AppActionButton(
+                              key: const Key('cloud_sync_now_button'),
+                              icon: Icons.cloud_sync_outlined,
+                              label: syncing
+                                  ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                                  : l10n.cloudSyncQuickSyncNow,
+                              variant: AppActionButtonVariant.primary,
+                              height: AppFormMetrics.toolbarHeight,
+                              isLoading: syncing,
+                              onPressed:
+                                  (!isReady ||
+                                      busy ||
+                                      !draftCfg.hasAnyEnabledScope)
+                                  ? null
+                                  : () => _handleSync(
+                                      PromptLibrarySyncMode.merge,
+                                    ),
+                            );
+                            return AppSettingGroup(
+                              title: l10n.cloudSyncOverviewTab,
+                              trailing: isCompactActions
+                                  ? null
+                                  : Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        testButton,
+                                        const SizedBox(width: AppSpacing.sm),
+                                        syncButton,
+                                      ],
+                                    ),
                               children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: [
-                                    AppActionButton(
-                                      key: const Key('cloud_sync_test_button'),
-                                      icon: Icons.network_check_rounded,
-                                      label: testing
-                                          ? l10n.librarySyncTesting
-                                          : l10n.librarySyncTestConnection,
-                                      height: AppFormMetrics.toolbarHeight,
-                                      isLoading: testing,
-                                      onPressed: (!isReady || busy)
-                                          ? null
-                                          : _handleTestConnection,
-                                    ),
-                                    AppActionButton(
-                                      key: const Key('cloud_sync_now_button'),
-                                      icon: Icons.cloud_sync_outlined,
-                                      label: syncing
-                                          ? (ctrl.syncStage ??
-                                                l10n.librarySyncingLabel)
-                                          : l10n.cloudSyncQuickSyncNow,
-                                      variant: AppActionButtonVariant.primary,
-                                      height: AppFormMetrics.toolbarHeight,
-                                      isLoading: syncing,
-                                      onPressed:
-                                          (!isReady ||
-                                              busy ||
-                                              !draftCfg.hasAnyEnabledScope)
-                                          ? null
-                                          : () => _handleSync(
-                                              PromptLibrarySyncMode.merge,
-                                            ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpacing.md),
                                 CloudSyncStatusCard(
+                                  embedded: true,
                                   isReady: isReady,
                                   isSyncing: syncing,
                                   isTesting: testing,
@@ -407,6 +418,22 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                           PromptLibrarySyncMode.merge,
                                         ),
                                 ),
+                                if (isCompactActions)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      AppSpacing.sm,
+                                      AppSpacing.xs,
+                                      AppSpacing.sm,
+                                      AppSpacing.xs,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(child: testButton),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(child: syncButton),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             );
                           },

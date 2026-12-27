@@ -450,117 +450,145 @@ class _SemanticSearchSettingsSectionState
                 )
               : null);
 
-    return AppSettingGroup(
-      title: l10n.settingsSectionSemanticSearch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSettingTile.switchTile(
-          title: l10n.settingsSemanticEmbeddingEnable,
-          value: _draft.embeddingEnabled,
-          onChanged: (val) {
-            mutateDraft(() => _draft.embeddingEnabled = val);
-            if (val) unawaited(_refreshVectorStats());
-          },
+        // 1. 语义检索 Embedding 服务（独立小分组）
+        AppSettingGroup(
+          title: l10n.settingsSectionSemanticSearch,
+          children: [
+            AppSettingTile.switchTile(
+              title: l10n.settingsSemanticEmbeddingEnable,
+              value: _draft.embeddingEnabled,
+              onChanged: (val) {
+                mutateDraft(() => _draft.embeddingEnabled = val);
+                if (val) unawaited(_refreshVectorStats());
+              },
+            ),
+            AppPanelReveal(
+              visible: _draft.embeddingEnabled,
+              enableBlur: false,
+              child: AppNestedGroup(
+                child: Column(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    AppSettingTile(
+                      title: l10n.settingsSemanticPresetTitle,
+                      control: Builder(
+                        builder: (ctx) => Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          alignment: AppFormStackedScope.isStacked(ctx)
+                              ? WrapAlignment.start
+                              : WrapAlignment.end,
+                          children: [
+                            for (final preset in SemanticSearchPreset.all)
+                              AppToolChip(
+                                label: preset.label,
+                                isSelected: _matchesPreset(preset),
+                                variant: AppToolChipVariant.tinted,
+                                height: AppFormMetrics.toolbarHeight,
+                                radius: AppRadius.md,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                unselectedBackgroundColor:
+                                    colors.cardBackground,
+                                borderColor: Colors.transparent,
+                                onTap: () {
+                                  mutateDraft(() => _draft.applyPreset(preset));
+                                  unawaited(_refreshVectorStats());
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    AppDropdownRowTile<EmbeddingProviderType>.simple(
+                      title: l10n.settingsSemanticProviderTitle,
+                      value: _draft.embeddingProvider,
+                      valueMonospace: false,
+                      items: EmbeddingProviderType.values,
+                      labelOf: (p) => _providerLabel(l10n, p),
+                      onChanged: (val) {
+                        mutateDraft(() => _draft.embeddingProvider = val);
+                        unawaited(_refreshVectorStats());
+                      },
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticBaseUrlTitle,
+                      control: AppTextField(
+                        controller: _draft.embeddingBaseUrlController,
+                        hintText: 'https://api.siliconflow.cn/v1',
+                        maxWidth: AppFormMetrics.fieldWidth,
+                        fillColor: colors.cardBackground,
+                      ),
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticApiKeyTitle,
+                      control: AppKeyField(
+                        controller: _draft.embeddingApiKeyController,
+                        hintText: 'sk-...',
+                        width: AppFormMetrics.fieldWidth,
+                        fillColor: colors.cardBackground,
+                      ),
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticModelTitle,
+                      control: AppInputActionRow(
+                        controller: _draft.embeddingModelController,
+                        hintText: 'BAAI/bge-m3',
+                        fillColor: colors.cardBackground,
+                        actionIcon: _embedTestOk && _embedTestMsg.isNotEmpty
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.network_check_rounded,
+                        actionLabel: _testingEmbed
+                            ? l10n.settingsSemanticTesting
+                            : l10n.settingsSemanticTestButton,
+                        actionLoading: _testingEmbed,
+                        onActionPressed: _testingEmbed ? null : _testEmbedding,
+                      ),
+                      bottomChild: _embedTestMsg.isNotEmpty
+                          ? AppStatusBanner(
+                              isSuccess: _embedTestOk,
+                              message: _embedTestMsg,
+                            )
+                          : null,
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticDimTitle,
+                      control: AppTextField(
+                        controller: _draft.embeddingDimController,
+                        hintText: l10n.settingsSemanticDimHint,
+                        width: AppFormMetrics.fieldWidthCompact,
+                        fillColor: colors.cardBackground,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
+
+        // 2. 本地向量索引（开启 Embedding 时独立拆分为精巧小分组）
         AppPanelReveal(
           visible: _draft.embeddingEnabled,
           enableBlur: false,
-          child: AppNestedGroup(
-            child: Column(
+          child: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.lg),
+            child: AppSettingGroup(
+              title: l10n.settingsSectionLocalVectorIndex,
               children: [
-                AppSettingTile(
-                  title: l10n.settingsSemanticPresetTitle,
-                  control: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    alignment: WrapAlignment.end,
-                    children: [
-                      for (final preset in SemanticSearchPreset.all)
-                        AppToolChip(
-                          label: preset.label,
-                          isSelected: _matchesPreset(preset),
-                          variant: AppToolChipVariant.tinted,
-                          height: AppFormMetrics.toolbarHeight,
-                          radius: AppRadius.md,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          unselectedBackgroundColor: colors.cardBackground,
-                          borderColor: Colors.transparent,
-                          onTap: () {
-                            mutateDraft(() => _draft.applyPreset(preset));
-                            unawaited(_refreshVectorStats());
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticProviderTitle,
-                  control: AppDropdown<EmbeddingProviderType>.simple(
-                    value: _draft.embeddingProvider,
-                    items: EmbeddingProviderType.values,
-                    labelOf: (p) => _providerLabel(l10n, p),
-                    width: AppFormMetrics.dropdownWidth,
-                    height: AppFormMetrics.controlHeight,
-                    onChanged: (val) {
-                      mutateDraft(() => _draft.embeddingProvider = val);
-                      unawaited(_refreshVectorStats());
-                    },
-                  ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticBaseUrlTitle,
-                  control: AppTextField(
-                    controller: _draft.embeddingBaseUrlController,
-                    hintText: 'https://api.siliconflow.cn/v1',
-                    maxWidth: AppFormMetrics.fieldWidth,
-                    fillColor: colors.cardBackground,
-                  ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticApiKeyTitle,
-                  control: AppKeyField(
-                    controller: _draft.embeddingApiKeyController,
-                    hintText: 'sk-...',
-                    width: AppFormMetrics.fieldWidth,
-                    fillColor: colors.cardBackground,
-                  ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticModelTitle,
-                  control: AppInputActionRow(
-                    controller: _draft.embeddingModelController,
-                    hintText: 'BAAI/bge-m3',
-                    fillColor: colors.cardBackground,
-                    actionIcon: _embedTestOk && _embedTestMsg.isNotEmpty
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.network_check_rounded,
-                    actionLabel: _testingEmbed
-                        ? l10n.settingsSemanticTesting
-                        : l10n.settingsSemanticTestButton,
-                    actionLoading: _testingEmbed,
-                    onActionPressed: _testingEmbed ? null : _testEmbedding,
-                  ),
-                  bottomChild: _embedTestMsg.isNotEmpty
-                      ? AppStatusBanner(
-                          isSuccess: _embedTestOk,
-                          message: _embedTestMsg,
-                        )
-                      : null,
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticDimTitle,
-                  control: AppTextField(
-                    controller: _draft.embeddingDimController,
-                    hintText: l10n.settingsSemanticDimHint,
-                    width: AppFormMetrics.fieldWidthCompact,
-                    fillColor: colors.cardBackground,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  ),
-                ),
                 if (widget.syncLibraryVectors != null)
                   AppSettingTile(
                     title: l10n.settingsSemanticLibraryIndexTitle,
                     subtitle: indexSubtitle,
+                    keepInline: true,
                     control: AppActionButton(
                       icon: Icons.sync_rounded,
                       label: _syncingVectors
@@ -635,78 +663,97 @@ class _SemanticSearchSettingsSectionState
             ),
           ),
         ),
-        AppSettingTile.switchTile(
-          title: l10n.settingsSemanticRerankEnable,
-          value: _draft.rerankEnabled,
-          onChanged: (val) => mutateDraft(() => _draft.rerankEnabled = val),
+
+        const SizedBox(height: AppSpacing.lg),
+
+        // 3. 语义重排 Rerank（独立小分组）
+        AppSettingGroup(
+          title: l10n.settingsSectionSemanticRerank,
+          children: [
+            AppSettingTile.switchTile(
+              title: l10n.settingsSemanticRerankEnable,
+              value: _draft.rerankEnabled,
+              onChanged: (val) => mutateDraft(() => _draft.rerankEnabled = val),
+            ),
+            AppPanelReveal(
+              visible: _draft.rerankEnabled,
+              enableBlur: false,
+              child: AppNestedGroup(
+                child: Column(
+                  spacing: AppSpacing.xs,
+                  children: [
+                    AppSettingTile(
+                      title: l10n.settingsSemanticRerankBaseUrlTitle,
+                      control: AppTextField(
+                        controller: _draft.rerankBaseUrlController,
+                        hintText: 'https://api.siliconflow.cn/v1/rerank',
+                        maxWidth: AppFormMetrics.fieldWidth,
+                        fillColor: colors.cardBackground,
+                      ),
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticRerankApiKeyTitle,
+                      control: AppKeyField(
+                        controller: _draft.rerankApiKeyController,
+                        hintText: l10n.settingsSemanticRerankApiKeyHint,
+                        width: AppFormMetrics.fieldWidth,
+                        fillColor: colors.cardBackground,
+                      ),
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsSemanticRerankModelTitle,
+                      control: AppInputActionRow(
+                        controller: _draft.rerankModelController,
+                        hintText: 'BAAI/bge-reranker-v2-m3',
+                        fillColor: colors.cardBackground,
+                        actionIcon: _rerankTestOk && _rerankTestMsg.isNotEmpty
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.network_check_rounded,
+                        actionLabel: _testingRerank
+                            ? l10n.settingsSemanticTesting
+                            : l10n.settingsSemanticTestButton,
+                        actionLoading: _testingRerank,
+                        onActionPressed: _testingRerank ? null : _testRerank,
+                      ),
+                      bottomChild: _rerankTestMsg.isNotEmpty
+                          ? AppStatusBanner(
+                              isSuccess: _rerankTestOk,
+                              message: _rerankTestMsg,
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-        AppPanelReveal(
-          visible: _draft.rerankEnabled,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: Column(
-              children: [
-                AppSettingTile(
-                  title: l10n.settingsSemanticRerankBaseUrlTitle,
+
+        const SizedBox(height: AppSpacing.lg),
+
+        // 4. 远程标签源（独立小分组）
+        AppSettingGroup(
+          title: l10n.settingsSectionRemoteTagSource,
+          children: [
+            ValueListenableBuilder<int>(
+              valueListenable: _draft.routeStateVersion,
+              builder: (context, _, _) {
+                final localFirst = _draft.usesLocalDanbooruVectorRoute;
+                return AppSettingTile(
+                  title: l10n.settingsDanbooruRemoteUrlTitle,
+                  subtitle: localFirst
+                      ? l10n.settingsDanbooruRemoteUrlSubtitleLocalFirst
+                      : l10n.settingsDanbooruRemoteUrlSubtitleRemote,
                   control: AppTextField(
-                    controller: _draft.rerankBaseUrlController,
-                    hintText: 'https://api.siliconflow.cn/v1/rerank',
+                    controller: _draft.danbooruRemoteUrlController,
+                    hintText: SemanticSearchConfig.defaultDanbooruRemoteUrl,
                     maxWidth: AppFormMetrics.fieldWidth,
                     fillColor: colors.cardBackground,
                   ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticRerankApiKeyTitle,
-                  control: AppKeyField(
-                    controller: _draft.rerankApiKeyController,
-                    hintText: l10n.settingsSemanticRerankApiKeyHint,
-                    width: AppFormMetrics.fieldWidth,
-                    fillColor: colors.cardBackground,
-                  ),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsSemanticRerankModelTitle,
-                  control: AppInputActionRow(
-                    controller: _draft.rerankModelController,
-                    hintText: 'BAAI/bge-reranker-v2-m3',
-                    fillColor: colors.cardBackground,
-                    actionIcon: _rerankTestOk && _rerankTestMsg.isNotEmpty
-                        ? Icons.check_circle_outline_rounded
-                        : Icons.network_check_rounded,
-                    actionLabel: _testingRerank
-                        ? l10n.settingsSemanticTesting
-                        : l10n.settingsSemanticTestButton,
-                    actionLoading: _testingRerank,
-                    onActionPressed: _testingRerank ? null : _testRerank,
-                  ),
-                  bottomChild: _rerankTestMsg.isNotEmpty
-                      ? AppStatusBanner(
-                          isSuccess: _rerankTestOk,
-                          message: _rerankTestMsg,
-                        )
-                      : null,
-                ),
-              ],
+                );
+              },
             ),
-          ),
-        ),
-        ValueListenableBuilder<int>(
-          valueListenable: _draft.routeStateVersion,
-          builder: (context, _, _) {
-            final localFirst = _draft.usesLocalDanbooruVectorRoute;
-            return AppSettingTile(
-              title: l10n.settingsDanbooruRemoteUrlTitle,
-              subtitle: localFirst
-                  ? l10n.settingsDanbooruRemoteUrlSubtitleLocalFirst
-                  : l10n.settingsDanbooruRemoteUrlSubtitleRemote,
-              control: AppTextField(
-                controller: _draft.danbooruRemoteUrlController,
-                hintText: SemanticSearchConfig.defaultDanbooruRemoteUrl,
-                maxWidth: AppFormMetrics.fieldWidth,
-                fillColor: colors.cardBackground,
-              ),
-            );
-          },
+          ],
         ),
       ],
     );

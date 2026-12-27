@@ -3,6 +3,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -48,27 +49,45 @@ class AppSettingGroup extends StatelessWidget {
         if (title != null || trailing != null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (title != null)
-                  Expanded(
-                    child: Text(
-                      title!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  )
-                else
-                  const Spacer(),
-                if (trailing != null) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  trailing!,
-                ],
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final titleWidget = title != null
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth,
+                        ),
+                        child: Text(
+                          title!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      )
+                    : null;
+                if (titleWidget != null && trailing != null) {
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [titleWidget, trailing!],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (titleWidget != null)
+                      Expanded(child: titleWidget)
+                    else
+                      const Spacer(),
+                    ?trailing,
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -298,7 +317,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
               if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
                 titleColumn,
                 const SizedBox(height: AppSpacing.sm),
-                Align(alignment: Alignment.centerLeft, child: widget.control),
+                AppFormStackedScope(child: widget.control),
               ] else
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,

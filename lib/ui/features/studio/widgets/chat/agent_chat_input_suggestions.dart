@@ -13,7 +13,12 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
       enableBlur: false,
       animateSize: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 7, 10, 0),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          0,
+        ),
         child: SizedBox(
           height: 26,
           child: ListView(
@@ -131,9 +136,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
       animateSize: true,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
           AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
+          AppSpacing.lg,
           AppSpacing.xs,
         ),
         child: SizedBox(

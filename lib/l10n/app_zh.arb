@@ -248,7 +248,6 @@
     }
   },
   "settingsEndpointUrlNotConfigured": "未配置 URL",
-  "settingsSectionProviderProfile": "供应商信息与接口",
   "settingsSectionModels": "模型列表",
   "settingsSectionImageEdit": "AI 图像编辑",
   "settingsDeleteCurrentProviderTooltip": "删除当前供应商",
@@ -301,7 +300,6 @@
     }
   },
   "settingsBadgeBuiltin": "内置",
-  "settingsSectionPresetSelection": "预设选择",
   "settingsSectionPresetProfile": "预设信息与系统提示词",
   "settingsSectionAvailableSkills": "可用技能",
   "settingsSectionEnabledTools": "启用的工具",
@@ -1963,7 +1961,6 @@
   "bootOpenSettings": "打开应用设置",
   "bootContinueAnyway": "继续进入（仅内存缓存）",
   "bootStorageFallbackBanner": "图片存储目录不可用，当前以临时内存模式运行；请检查权限或剩余空间。",
-  "settingsSectionContextManagement": "上下文管理",
   "settingsAutoCompaction": "自动压缩",
   "settingsBackgroundCompaction": "后台异步压缩",
   "settingsCompactionProvider": "压缩供应商",
@@ -2780,7 +2777,6 @@
       }
     }
   },
-  "settingsSectionInboxOrganizer": "词库后台整理",
   "libraryInboxOrganizerCategoriesTitle": "允许拆分的分类",
   "libraryInboxOrganizerCategoriesHint": "取消勾选的分类将被禁止由后台助手拆出",
   "libraryInboxOrganizerAtLeastOneCategory": "至少保留一个允许拆分的分类",
@@ -3679,6 +3675,8 @@
   "settingsFollowActiveModel": "跟随当前对话模型",
   "settingsSwitchProviderTitle": "切换供应商",
   "settingsSearchProviderHint": "搜索供应商",
+  "settingsSwitchPresetTitle": "切换预设",
+  "settingsSearchPresetHint": "搜索预设",
   "settingsProviderModelCount": "{count} 个模型",
   "@settingsProviderModelCount": {
     "placeholders": {
@@ -3697,5 +3695,24 @@
     }
   },
   "resolutionFavoritedShort": "已收藏",
-  "resolutionFavoriteShort": "收藏"
+  "resolutionFavoriteShort": "收藏",
+  "settingsSectionDisplay": "显示与语言",
+  "settingsSectionColorsAndBackground": "配色与背景",
+  "settingsSectionAppearanceOverview": "外观与显示",
+  "settingsSectionDockPreview": "行为与预览",
+  "settingsSectionDockItems": "图标排序",
+  "settingsSectionTagDictionary": "标签词库",
+  "settingsSectionLocalVectorIndex": "本地向量索引",
+  "settingsSectionSemanticRerank": "语义重排",
+  "settingsSectionRemoteTagSource": "远程标签源",
+  "settingsSectionInboxModel": "整理模型",
+  "settingsSectionInboxPresetAndTrigger": "预设与触发",
+  "settingsSectionInboxCategories": "启用分类",
+  "settingsSectionInboxInstructions": "自定义指令",
+  "settingsSectionContextCompaction": "上下文压缩",
+  "settingsSectionHistoryImages": "历史图片保留",
+  "cloudSyncScopeGroupContent": "创作与内容",
+  "cloudSyncScopeGroupConfig": "配置与账号",
+  "settingsSectionProviderBasic": "基本信息与认证",
+  "settingsSectionProviderEndpoint": "接口与协议"
 }

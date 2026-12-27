@@ -634,9 +634,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('外观与界面'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(AppDropdown<AppLocalePreference>));
+      await tester.ensureVisible(
+        find.byType(AppDropdownRowTile<AppLocalePreference>),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(AppDropdown<AppLocalePreference>));
+      await tester.tap(find.byType(AppDropdownRowTile<AppLocalePreference>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();

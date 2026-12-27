@@ -14,6 +14,19 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
+/// 标记当前处于 [AppSettingTile] 窄屏单列折行态：
+/// 内部文本输入框、密钥框、组合行与分段单选条自动忽略桌面端限宽，等宽撑满整行，
+/// 彻底消灭手机端「长短不一的锯齿输入框」与「歪在左边的短分段条」。
+class AppFormStackedScope extends InheritedWidget {
+  const AppFormStackedScope({super.key, required super.child});
+
+  static bool isStacked(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppFormStackedScope>() != null;
+
+  @override
+  bool updateShouldNotify(covariant AppFormStackedScope oldWidget) => false;
+}
+
 /// 表单统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
 /// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。
 abstract final class AppFormMetrics {
@@ -257,6 +270,10 @@ class AppTextField extends StatelessWidget {
       );
     }
 
+    final isStacked = AppFormStackedScope.isStacked(context);
+    if (isStacked) {
+      return SizedBox(width: double.infinity, child: field);
+    }
     if (width != null) {
       return SizedBox(width: width, child: field);
     }
@@ -390,7 +407,9 @@ class AppInputActionRow extends StatelessWidget {
       ],
     );
 
-    if (maxWidth == null) return row;
+    if (maxWidth == null || AppFormStackedScope.isStacked(context)) {
+      return row;
+    }
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth!),
       child: row,
@@ -417,11 +436,14 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final expandInStacked =
+        AppFormStackedScope.isStacked(context) && items.length <= 3;
     return AppSegmentedCardBar<T>(
       items: items,
       selectedValue: selectedValue,
       onValueChanged: onValueChanged,
-      scrollable: true,
+      expand: expandInStacked,
+      scrollable: !expandInStacked,
       radius: AppRadius.md,
       fontSize: 12,
       iconSize: 13.5,
@@ -429,16 +451,16 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       trackPadding: const EdgeInsets.all(3),
       itemPadding:
           itemPadding ??
-          const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+          EdgeInsets.symmetric(
+            horizontal: expandInStacked ? AppSpacing.xs : AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
     );
   }
 }
 
-/// 逻辑子项缩进容器：用轻量左缩进表达「父开关/模式 → 依赖子项」的从属层级，
-/// 保持 Notion 极简低噪观感，不叠加彩色竖线装饰。
+/// 条件展开子项包装容器：与父选项左缘垂直对齐（零左侧缩进留空），
+/// 避免手机端与多层条件展开时出现错位与额外空白。
 class AppNestedGroup extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -447,10 +469,8 @@ class AppNestedGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: padding ?? const EdgeInsets.only(left: AppSpacing.lg),
-      child: child,
-    );
+    if (padding == null) return child;
+    return Padding(padding: padding!, child: child);
   }
 }
 
@@ -630,19 +650,23 @@ class AppSelectableItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = context.isDarkMode;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
+    final surfaceBase = isOnElevated
+        ? colors.cardBackground
+        : colors.elevatedBackground;
     final highlighted = showCheckbox && isSelected;
     final isMuted = showCheckbox && onTap == null;
     final baseBg = isMuted
         ? Color.alphaBlend(
             colors.mutedBackground.withValues(alpha: isDark ? 0.45 : 0.6),
-            colors.elevatedBackground,
+            surfaceBase,
           )
-        : colors.elevatedBackground;
+        : surfaceBase;
     final selectedBg = Color.alphaBlend(
       colors.primary.withValues(
         alpha: isMuted ? (isDark ? 0.08 : 0.05) : (isDark ? 0.14 : 0.08),
       ),
-      colors.elevatedBackground,
+      surfaceBase,
     );
     final selectedBorder = colors.primary.withValues(
       alpha: isMuted ? (isDark ? 0.34 : 0.28) : (isDark ? 0.65 : 0.55),
@@ -1012,62 +1036,144 @@ class AppGroupedRowTile extends StatelessWidget {
           : context.groupedRowHoverColor,
       semanticButton: onTap != null,
       semanticSelected: isSelected ? true : null,
-      child: Row(
-        children: [
-          if (leadingIcon != null) ...[
-            Icon(
-              leadingIcon,
-              size: 16,
-              color: isSelected ? colors.primary : colors.textSecondary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Flexible(
-            flex: valueText != null ? 0 : 1,
-            fit: valueText != null ? FlexFit.loose : FlexFit.tight,
-            child: Text(
-              title,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final titleStyle = TextStyle(
+            fontSize: 13.5,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: fgColor,
+          );
+          final valueStyle = TextStyle(
+            fontSize: 12,
+            fontFamily: valueMonospace ? AppTheme.monoFontFamily : null,
+            fontFamilyFallback: valueMonospace
+                ? AppTheme.monoFontFamilyFallback
+                : null,
+            color: isSelected ? colors.primary : colors.textSecondary,
+          );
+
+          var useTwoLines = false;
+          if (valueText != null &&
+              constraints.maxWidth.isFinite &&
+              constraints.maxWidth < 460) {
+            final direction = Directionality.of(context);
+            final scaler = MediaQuery.textScalerOf(context);
+            final titlePainter = TextPainter(
+              text: TextSpan(text: title, style: titleStyle),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: fgColor,
-              ),
-            ),
-          ),
-          if (valueText != null) ...[
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                valueText!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontFamily: valueMonospace ? AppTheme.monoFontFamily : null,
-                  fontFamilyFallback: valueMonospace
-                      ? AppTheme.monoFontFamilyFallback
-                      : null,
+              textDirection: direction,
+              textScaler: scaler,
+            )..layout();
+            final valuePainter = TextPainter(
+              text: TextSpan(text: valueText, style: valueStyle),
+              maxLines: 1,
+              textDirection: direction,
+              textScaler: scaler,
+            )..layout();
+            final extraWidth =
+                (leadingIcon != null ? 16.0 + AppSpacing.sm : 0.0) +
+                AppSpacing.md +
+                (showChevron ? AppSpacing.xs + 17.0 : 0.0);
+            useTwoLines =
+                titlePainter.width + valuePainter.width + extraWidth >
+                constraints.maxWidth;
+          }
+
+          if (useTwoLines) {
+            return Row(
+              children: [
+                if (leadingIcon != null) ...[
+                  Icon(
+                    leadingIcon,
+                    size: 16,
+                    color: isSelected ? colors.primary : colors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        valueText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: valueStyle,
+                      ),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  trailing!,
+                ],
+                if (showChevron) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: isSelected ? colors.primary : colors.textMuted,
+                  ),
+                ],
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              if (leadingIcon != null) ...[
+                Icon(
+                  leadingIcon,
+                  size: 16,
                   color: isSelected ? colors.primary : colors.textSecondary,
                 ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Flexible(
+                flex: valueText != null ? 0 : 1,
+                fit: valueText != null ? FlexFit.loose : FlexFit.tight,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
               ),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            trailing!,
-          ],
-          if (showChevron) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 17,
-              color: isSelected ? colors.primary : colors.textMuted,
-            ),
-          ],
-        ],
+              if (valueText != null) ...[
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    valueText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: valueStyle,
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                trailing!,
+              ],
+              if (showChevron) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: isSelected ? colors.primary : colors.textMuted,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

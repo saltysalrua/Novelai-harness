@@ -5,16 +5,16 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 
-/// 移动端 Stage B `+` 工具浮层：收纳图片附件、@词库与 /指令
-Future<String?> showCompactChatToolsPopover(BuildContext anchorContext) {
+/// 对话输入栏 `+` 三合一工具浮层（桌面/窄屏共用）：收纳图片附件、@词库与 /指令
+Future<String?> showChatToolsPopover(BuildContext anchorContext) {
   final colors = anchorContext.colors;
   final l10n = anchorContext.l10n;
 
@@ -257,8 +257,8 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
   }
 }
 
-/// 一体化现代聊天输入容器 (桌面端维持 L0 xl=16 圆角矩形 + L2 正圆形发送键):
-/// 图片附件预览 + 多行文本域 + 底部单一聚合工具栏 (附件、合并模型/思考选择器、上下文、发送/停止)。
+/// 一体化现代聊天输入容器 (桌面端维持 L0 xl=16 圆角矩形 + L2 正圆形 `+`/发送键):
+/// 图片附件预览 + 多行文本域 + 底部单一聚合工具栏 (`+` 三合一工具、合并模型/思考选择器、上下文、发送/停止)。
 class AgentChatDesktopComposer extends StatelessWidget {
   final ValueListenable<bool> hasFocusListenable;
   final ValueListenable<bool> hasDraftListenable;
@@ -270,8 +270,7 @@ class AgentChatDesktopComposer extends StatelessWidget {
   final Widget modelThinkingTrigger;
   final Widget contextStatus;
   final Widget Function(bool hasDraft) sendButtonBuilder;
-  final VoidCallback onPickImageFiles;
-  final ValueChanged<BuildContext> onOpenLibraryMentionPicker;
+  final ValueChanged<BuildContext> onOpenToolsPopover;
 
   const AgentChatDesktopComposer({
     super.key,
@@ -285,35 +284,30 @@ class AgentChatDesktopComposer extends StatelessWidget {
     required this.modelThinkingTrigger,
     required this.contextStatus,
     required this.sendButtonBuilder,
-    required this.onPickImageFiles,
-    required this.onOpenLibraryMentionPicker,
+    required this.onOpenToolsPopover,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final attachment = AppAsyncIconButton(
-      isLoading: processingImage,
-      icon: Icons.attach_file_rounded,
-      size: 28,
-      iconSize: 16,
-      tooltip: l10n.chatAddAttachmentTooltip,
-      loadingTooltip: l10n.chatAddAttachmentTooltip,
-      variant: AppIconButtonVariant.ghost,
-      onPressed: onPickImageFiles,
-    );
-    final libraryPicker = Builder(
-      builder: (btnCtx) => AppIconButton(
-        key: const ValueKey('chat_library_picker_button'),
-        icon: Icons.collections_bookmark_outlined,
-        size: 28,
-        iconSize: 15.5,
-        tooltip: l10n.chatLibraryPickerTooltip,
+    final plusButton = Builder(
+      builder: (btnCtx) => AppAsyncIconButton(
+        key: const ValueKey('chat_desktop_tools_button'),
+        isLoading: processingImage,
+        icon: Icons.add_rounded,
+        size: 30,
+        iconSize: 18,
+        radius: AppRadius.pill,
+        tooltip: l10n.chatAddAttachmentTooltip,
+        loadingTooltip: l10n.chatAddAttachmentTooltip,
         variant: libraryPickerOpen
             ? AppIconButtonVariant.primary
             : AppIconButtonVariant.ghost,
-        onPressed: () => onOpenLibraryMentionPicker(btnCtx),
+        backgroundColor: libraryPickerOpen
+            ? null
+            : colors.mutedBackground.withValues(alpha: 0.7),
+        onPressed: () => onOpenToolsPopover(btnCtx),
       ),
     );
     final Widget send = ValueListenableBuilder<bool>(
@@ -321,18 +315,53 @@ class AgentChatDesktopComposer extends StatelessWidget {
       builder: (context, hasDraft, _) => sendButtonBuilder(hasDraft),
     );
 
+    final isDark = context.isDarkMode;
+    final focusedBg = isDark
+        ? Color.alphaBlend(
+            AppChromeColors.white.withValues(alpha: 0.045),
+            colors.elevatedBackground,
+          )
+        : colors.cardBackground;
+    final borderRadius = BorderRadius.circular(AppRadius.xl);
+    final duration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.quick,
+    );
+
     return ValueListenableBuilder<bool>(
       valueListenable: hasFocusListenable,
-      builder: (context, hasFocus, child) => AppCard(
-        radius: AppRadius.xl,
-        backgroundColor: colors.elevatedBackground,
-        selectedBackgroundColor: colors.elevatedBackground,
-        borderWidth: 0,
-        isSelected: hasFocus,
-        selectedBorderColor: colors.primary.withValues(alpha: 0.65),
-        selectedBorderWidth: 1.2,
-        child: child!,
-      ),
+      builder: (context, hasFocus, child) {
+        final flatBorderColor = context.flatFallbackBorderColor;
+        final resolvedFlatBorder = flatBorderColor != null
+            ? Border.all(color: hasFocus ? colors.borderHover : flatBorderColor)
+            : null;
+        final surfaceTone = (hasFocus && !isDark)
+            ? AppSurfaceTone.card
+            : AppSurfaceTone.elevated;
+
+        return AnimatedContainer(
+          duration: duration,
+          curve: AppMotionCurves.smoothOut,
+          decoration: BoxDecoration(
+            color: hasFocus ? focusedBg : colors.elevatedBackground,
+            borderRadius: borderRadius,
+            boxShadow: hasFocus
+                ? context.shadowComposerFocused
+                : context.shadowComposer,
+          ),
+          foregroundDecoration: resolvedFlatBorder != null
+              ? BoxDecoration(
+                  borderRadius: borderRadius,
+                  border: resolvedFlatBorder,
+                )
+              : null,
+          child: ClipRRect(
+            borderRadius: borderRadius,
+            clipBehavior: Clip.antiAlias,
+            child: AppSurfaceToneScope(tone: surfaceTone, child: child!),
+          ),
+        );
+      },
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -341,12 +370,16 @@ class AgentChatDesktopComposer extends StatelessWidget {
           attachmentPreview,
           field,
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+            // 左右与底边同留 8px，使 30px 正圆 `+` 键与发送键对称同心贴合外框 16px 圆角。
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
             child: Row(
               children: [
-                attachment,
-                const SizedBox(width: 2),
-                libraryPicker,
+                plusButton,
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Align(
@@ -397,6 +430,9 @@ class AgentChatMessageField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isSingleLine = compactSingleLine && !compactExpanded;
+    final effectiveFontSize = compactExpanded ? 14.0 : 13.5;
+    final effectiveHeight = isSingleLine ? 1.3 : 1.45;
     return CompositedTransformTarget(
       link: layerLink,
       child: Focus(
@@ -415,18 +451,24 @@ class AgentChatMessageField extends StatelessWidget {
               scrollPadding: EdgeInsets.zero,
               minLines: compactSingleLine ? 1 : 2,
               maxLines: 5,
-              textAlignVertical: compactSingleLine && !compactExpanded
+              textAlignVertical: isSingleLine
                   ? TextAlignVertical.center
-                  : null,
+                  : TextAlignVertical.top,
               style: TextStyle(
-                fontSize: compactExpanded ? 14 : 13.5,
-                height: compactSingleLine && !compactExpanded ? 1.3 : 1.45,
+                fontSize: effectiveFontSize,
+                height: effectiveHeight,
+                leadingDistribution: TextLeadingDistribution.even,
                 color: colors.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: context.l10n.chatInputHint,
-                hintMaxLines: compactSingleLine && !compactExpanded ? 1 : null,
-                hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
+                hintMaxLines: isSingleLine ? 1 : null,
+                hintStyle: TextStyle(
+                  fontSize: effectiveFontSize,
+                  height: effectiveHeight,
+                  leadingDistribution: TextLeadingDistribution.even,
+                  color: colors.textMuted,
+                ),
                 isDense: true,
                 filled: false,
                 contentPadding: compactExpanded
@@ -440,9 +482,9 @@ class AgentChatMessageField extends StatelessWidget {
                               vertical: 7,
                             )
                           : const EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
                               AppSpacing.md,
-                              10,
-                              AppSpacing.md,
+                              AppSpacing.lg,
                               AppSpacing.xs,
                             )),
                 border: InputBorder.none,

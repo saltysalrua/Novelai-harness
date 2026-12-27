@@ -456,9 +456,7 @@ class SessionListDesktopLayout extends StatelessWidget {
     final l10n = context.l10n;
     final hasFilters = props.filterOptions.isNotEmpty;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return Material(
       color: colors.cardBackground,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

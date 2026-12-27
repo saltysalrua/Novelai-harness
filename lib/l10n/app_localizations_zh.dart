@@ -468,9 +468,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEndpointUrlNotConfigured => '未配置 URL';
 
   @override
-  String get settingsSectionProviderProfile => '供应商信息与接口';
-
-  @override
   String get settingsSectionModels => '模型列表';
 
   @override
@@ -559,9 +556,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBadgeBuiltin => '内置';
-
-  @override
-  String get settingsSectionPresetSelection => '预设选择';
 
   @override
   String get settingsSectionPresetProfile => '预设信息与系统提示词';
@@ -3208,9 +3202,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bootStorageFallbackBanner => '图片存储目录不可用，当前以临时内存模式运行；请检查权限或剩余空间。';
 
   @override
-  String get settingsSectionContextManagement => '上下文管理';
-
-  @override
   String get settingsAutoCompaction => '自动压缩';
 
   @override
@@ -4536,9 +4527,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsSectionInboxOrganizer => '词库后台整理';
-
-  @override
   String get libraryInboxOrganizerCategoriesTitle => '允许拆分的分类';
 
   @override
@@ -5794,6 +5782,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSearchProviderHint => '搜索供应商';
 
   @override
+  String get settingsSwitchPresetTitle => '切换预设';
+
+  @override
+  String get settingsSearchPresetHint => '搜索预设';
+
+  @override
   String settingsProviderModelCount(int count) {
     return '$count 个模型';
   }
@@ -5811,4 +5805,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get resolutionFavoriteShort => '收藏';
+
+  @override
+  String get settingsSectionDisplay => '显示与语言';
+
+  @override
+  String get settingsSectionColorsAndBackground => '配色与背景';
+
+  @override
+  String get settingsSectionAppearanceOverview => '外观与显示';
+
+  @override
+  String get settingsSectionDockPreview => '行为与预览';
+
+  @override
+  String get settingsSectionDockItems => '图标排序';
+
+  @override
+  String get settingsSectionTagDictionary => '标签词库';
+
+  @override
+  String get settingsSectionLocalVectorIndex => '本地向量索引';
+
+  @override
+  String get settingsSectionSemanticRerank => '语义重排';
+
+  @override
+  String get settingsSectionRemoteTagSource => '远程标签源';
+
+  @override
+  String get settingsSectionInboxModel => '整理模型';
+
+  @override
+  String get settingsSectionInboxPresetAndTrigger => '预设与触发';
+
+  @override
+  String get settingsSectionInboxCategories => '启用分类';
+
+  @override
+  String get settingsSectionInboxInstructions => '自定义指令';
+
+  @override
+  String get settingsSectionContextCompaction => '上下文压缩';
+
+  @override
+  String get settingsSectionHistoryImages => '历史图片保留';
+
+  @override
+  String get cloudSyncScopeGroupContent => '创作与内容';
+
+  @override
+  String get cloudSyncScopeGroupConfig => '配置与账号';
+
+  @override
+  String get settingsSectionProviderBasic => '基本信息与认证';
+
+  @override
+  String get settingsSectionProviderEndpoint => '接口与协议';
 }
