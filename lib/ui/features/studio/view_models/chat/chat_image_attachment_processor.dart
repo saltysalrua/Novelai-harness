@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart' show Canvas, Paint, Rect;
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 
 /// 对话图片附件上传上限 (一次最多随消息发送的图片数)
 const int kMaxChatImageAttachments = 4;

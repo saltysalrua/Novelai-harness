@@ -321,24 +321,6 @@ class TagDictionaryUpdateService {
     return _normalizeEtag(resp.headers['etag']);
   }
 
-  /// 是否存在新版本词库 (网络失败时返回 null，视为未知)
-  Future<bool?> hasUpdate() async {
-    try {
-      final etag = await _fetchEtag();
-      if (etag == null) return null;
-      final meta = await loadMeta();
-      return meta?.etag != etag;
-    } catch (e, stackTrace) {
-      DiagnosticLogger.logError(
-        scope: 'TagDictUpdate',
-        operation: 'checkForUpdate',
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return null;
-    }
-  }
-
   // ------------------------------------------------------------ 执行更新
 
   /// 立即检查并下载安装最新词库。

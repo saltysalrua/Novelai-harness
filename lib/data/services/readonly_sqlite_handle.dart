@@ -20,7 +20,6 @@ class ReadonlySqliteHandle {
       <String, PreparedStatement>{};
 
   Database? get database => _db;
-  String? get openedPath => _openedPath;
   bool get isOpen => _db != null;
   Map<String, PreparedStatement> get statementCache => _stmtCache;
 

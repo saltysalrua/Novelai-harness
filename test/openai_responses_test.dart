@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
+import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_responses.dart';
 import 'package:novelai_harness/core/harness/types.dart';
-import 'package:novelai_harness/data/models/llm_cache_config.dart';
 
 import 'helpers/fake_agent_harness.dart';
 
