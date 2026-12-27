@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:novelai_harness/data/models/notification_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -15,7 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 通知中心触发按钮：复用 [AppIconButton] 并在存在未读记录时叠加右上角红点。
@@ -180,7 +179,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
 
           const double topHeaderReserve = 46.0;
           final header = Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, AppSpacing.sm),
             child: Row(
               children: [
                 Icon(
@@ -245,7 +244,12 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
               children: [
                 header,
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    18,
+                    AppSpacing.lg,
+                    28,
+                  ),
                   child: AppEmptyState(
                     icon: Icons.notifications_none_rounded,
                     title: l10n.notificationCenterEmpty,
@@ -266,7 +270,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                 10,
                 topHeaderReserve + 6,
                 10,
-                12,
+                AppSpacing.md,
               ),
               itemCount: records.length,
               itemBuilder: (context, index) {
@@ -281,7 +285,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                 );
                 if (index < records.length - 1) {
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: card,
                   );
                 }
@@ -326,7 +330,7 @@ class _NotificationRecordCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.borderSubtle),
       ),
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.sm, 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -368,7 +372,7 @@ class _NotificationRecordCard extends StatelessWidget {
                 tooltip: l10n.copy,
                 onPressed: onCopy,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 26,

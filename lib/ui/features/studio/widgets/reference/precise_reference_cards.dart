@@ -107,7 +107,7 @@ class _PreciseReferenceCard extends StatelessWidget {
                             : colors.textMuted,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     AppBadge.pill(
                       label: _typeLabel(context, reference.type),
                       variant: reference.enabled && !isOutfitIgnored
@@ -331,7 +331,7 @@ class _VibeReferenceCard extends StatelessWidget {
                             : colors.textMuted,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Wrap(
                       spacing: 6,
                       runSpacing: 4,
@@ -495,7 +495,7 @@ class _Img2ImgReferenceCard extends StatelessWidget {
                       ),
                     ),
                     if (dimsLabel != null) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       AppBadge.pill(
                         label: dimsLabel,
                         variant: reference.enabled
@@ -639,7 +639,10 @@ class _NoticeBanner extends StatelessWidget {
     final colors = context.colors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: toneColor.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -649,7 +652,7 @@ class _NoticeBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 15, color: toneColor),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               text,

@@ -26,13 +26,13 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_mention_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_mention_panel.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_context_status.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/slash_command_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/slash_suggestion_panel.dart';
 import 'package:pasteboard/pasteboard.dart';
 
 part 'chat/agent_chat_composer_action_morph.dart';
@@ -769,8 +769,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
     return Padding(
       padding: widget.compact
-          ? const EdgeInsets.fromLTRB(12, 4, 12, 8)
-          : const EdgeInsets.fromLTRB(10, 4, 10, 10),
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.sm,
+            )
+          : const EdgeInsets.fromLTRB(10, AppSpacing.xs, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

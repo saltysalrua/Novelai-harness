@@ -77,7 +77,7 @@ class InpaintAiEditModelCard extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           AppDropdown<String>(
             value: selectedProviderId,
             variant: AppDropdownVariant.compact,
@@ -98,7 +98,7 @@ class InpaintAiEditModelCard extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           AppDropdown<String>(
             value: selectedModelId,
             enabled: selectedProviderId.isNotEmpty,

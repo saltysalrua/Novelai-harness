@@ -144,7 +144,7 @@ class PromptSoftActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
     final baseBg = Color.alphaBlend(backgroundColor, colors.cardBackground);
     final hoverBg = Color.alphaBlend(
       foregroundColor.withValues(alpha: isDark ? 0.12 : 0.08),

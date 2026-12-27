@@ -17,8 +17,7 @@ Future<T?> showAppModalDialog<T>({
   double startScale = AppMotionScales.modal,
   Curve curve = AppMotionCurves.smoothOut,
 }) {
-  final effectiveBarrierColor =
-      barrierColor ?? Colors.black.withValues(alpha: 0.5);
+  final effectiveBarrierColor = barrierColor ?? AppChromeColors.modalBarrier;
   final effectiveBarrierLabel =
       barrierLabel ??
       MaterialLocalizations.of(context).modalBarrierDismissLabel;

@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 助手设置页内子分段
@@ -153,7 +153,12 @@ class _AssistantSettingsTabState extends State<AssistantSettingsTab> {
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(segmentHPad, 12, segmentHPad, 14),
+                padding: EdgeInsets.fromLTRB(
+                  segmentHPad,
+                  AppSpacing.md,
+                  segmentHPad,
+                  14,
+                ),
                 child: AppSegmentedCardBar<AssistantSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,

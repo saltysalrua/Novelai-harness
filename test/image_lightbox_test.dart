@@ -6,9 +6,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 
 import 'helpers/localized_test_app.dart';
 import 'helpers/test_png_fixtures.dart';

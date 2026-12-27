@@ -37,7 +37,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
       radius: AppRadius.xl,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, AppSpacing.md, 14, AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -85,7 +85,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 onPressed: confirming ? null : onCancel,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: AppActionButton(
                   icon: Icons.history_rounded,

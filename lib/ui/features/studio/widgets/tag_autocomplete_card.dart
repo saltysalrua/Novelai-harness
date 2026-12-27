@@ -94,7 +94,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
           constraints: BoxConstraints(maxHeight: widget.maxHeight),
           child: ListView.separated(
             controller: _scrollController,
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             shrinkWrap: true,
             itemCount: widget.suggestions.length,
             separatorBuilder: (context, index) =>
@@ -126,7 +126,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                       category: item.category,
                       customLabel: item.customCategoryLabel,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
 
                     // 英文 Tag + 匹配高亮
                     Expanded(
@@ -347,7 +347,12 @@ class MobileTagAutocompleteBar extends StatelessWidget {
       children: [
         if (expanded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              0,
+              AppSpacing.sm,
+              6,
+            ),
             child: TagAutocompleteCard(
               suggestions: suggestions,
               selectedIndex: 0,
@@ -367,15 +372,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.cardBackground,
               border: Border(top: BorderSide(color: colors.borderDefault)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: context.isDarkMode ? 0.28 : 0.08,
-                  ),
-                  blurRadius: 10,
-                  offset: const Offset(0, -2),
-                ),
-              ],
+              boxShadow: AppShadows.upwardPopover(context.themeBrightness),
             ),
             child: Row(
               children: [
@@ -473,7 +470,10 @@ class _MobileTagChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.xs,
+      ),
       backgroundColor: colors.elevatedBackground,
       hoverColor: colors.mutedBackground.withValues(alpha: 0.8),
       borderColor: colors.borderSubtle,

@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 
 /// 自由画板的浮动覆层组：拖入高亮指示器、顶部居中工具坞与底部右下角退出/发送操作坞
@@ -85,7 +85,7 @@ class BoardFloatingOverlays extends StatelessWidget {
           bottom: 18,
           right: 18,
           child: AppFloatingDock(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(AppSpacing.xs),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -131,7 +131,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
     header: Row(
       children: [
         Icon(Icons.collections_outlined, size: 16, color: colors.primary),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Flexible(
           child: Text(
             l10n.history,
@@ -144,7 +144,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         AppBadge.pill(
           label: '${gallery.length}',
           variant: AppBadgeVariant.primary,
@@ -155,7 +155,12 @@ Future<void> showMobileBoardHistoryReferenceSheet(
     builder: (sheetContext) {
       if (gallery.isEmpty) {
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            28,
+          ),
           child: AppEmptyState(
             icon: Icons.photo_library_outlined,
             title: l10n.annotHistoryEmpty,

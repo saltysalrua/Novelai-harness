@@ -207,6 +207,158 @@ abstract final class AppShadows {
       ],
     };
   }
+
+  /// 选色器色块/滑块微弱贴边投影
+  static const List<BoxShadow> colorSwatchThumb = [
+    BoxShadow(color: Color(0x26000000), blurRadius: 2),
+  ];
+
+  /// 分段选择器滑块投影
+  static const List<BoxShadow> segmentedControlThumb = [
+    BoxShadow(color: Color(0x0F000000), blurRadius: 4, offset: Offset(0, 1)),
+  ];
+
+  /// 缩略图悬浮徽章微投影
+  static const List<BoxShadow> overlayBadge = [
+    BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  /// 开关圆形滑块投影
+  static const List<BoxShadow> toggleThumb = [
+    BoxShadow(color: Color(0x29000000), blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  /// 大画布图片卡片投影
+  static const List<BoxShadow> boardCard = [
+    BoxShadow(color: Color(0x42000000), blurRadius: 12, offset: Offset(0, 4)),
+  ];
+
+  /// 大画布悬浮工具栏/药丸投影
+  static const List<BoxShadow> boardToolbar = [
+    BoxShadow(color: Color(0x1F000000), blurRadius: 4, offset: Offset(0, 1)),
+  ];
+
+  /// 画布锚点/连线端口浅阴影 (Colors.black26, blurRadius: 3)
+  static const List<BoxShadow> overlayPinLight = [
+    BoxShadow(color: Colors.black26, blurRadius: 3),
+  ];
+
+  /// 画布锚点/标注徽章中阴影 (Colors.black38, blurRadius: 3)
+  static const List<BoxShadow> overlayPin = [
+    BoxShadow(color: Colors.black38, blurRadius: 3),
+  ];
+
+  /// 画布可拖拽手柄/徽章阴影 (Colors.black38, blurRadius: 4, offset: (0, 1))
+  static const List<BoxShadow> overlayHandle = [
+    BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1)),
+  ];
+
+  /// 局部修复手柄轻量阴影 (Colors.black26, blurRadius: 3, offset: (0, 1))
+  static const List<BoxShadow> inpaintHandle = [
+    BoxShadow(color: Colors.black26, blurRadius: 3, offset: Offset(0, 1)),
+  ];
+
+  /// 局部修复选区角点锚点阴影
+  static const List<BoxShadow> inpaintAnchor = [
+    BoxShadow(color: Color(0x7A000000), blurRadius: 4),
+  ];
+
+  /// 局部修复悬浮操作条阴影
+  static const List<BoxShadow> inpaintToolbar = [
+    BoxShadow(color: Color(0x47000000), blurRadius: 8, offset: Offset(0, 2)),
+  ];
+
+  /// 角色站位浮层拖拽锚点投影
+  static List<BoxShadow> overlayPinActive({required bool isDragging}) => [
+    BoxShadow(
+      color: const Color(0x80000000),
+      blurRadius: isDragging ? 10 : 6,
+      offset: const Offset(0, 2),
+    ),
+  ];
+
+  /// 向上弹出的自动补全浮层投影 (亮暗自适应)
+  static List<BoxShadow> upwardPopover(Brightness brightness) =>
+      switch (brightness) {
+        Brightness.light => const [
+          BoxShadow(
+            color: Color(0x14000000),
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
+        ],
+        Brightness.dark => const [
+          BoxShadow(
+            color: Color(0x47000000),
+            blurRadius: 10,
+            offset: Offset(0, -2),
+          ),
+        ],
+      };
+
+  /// 水印定位浮层选中态强调阴影
+  static List<BoxShadow> watermarkActive(Color primaryColor) => [
+    BoxShadow(
+      color: primaryColor.withValues(alpha: 0.2),
+      blurRadius: 8,
+      offset: const Offset(0, 2),
+    ),
+  ];
+
+  /// 水印定位浮层拖拽手柄投影
+  static const List<BoxShadow> watermarkHandle = [
+    BoxShadow(
+      color: AppChromeColors.overlayHandleShadow,
+      blurRadius: 4,
+      offset: Offset(0, 1),
+    ),
+  ];
+
+  /// 水印定位浮层 HUD 坐标条投影
+  static const List<BoxShadow> watermarkHud = [
+    BoxShadow(
+      color: AppChromeColors.overlayHandleShadow,
+      blurRadius: 6,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  /// 画布状态浮层强调色投影
+  static List<BoxShadow> accentFloating(Color primaryColor) => [
+    BoxShadow(
+      color: primaryColor.withValues(alpha: 0.12),
+      blurRadius: 12,
+      offset: const Offset(0, 3),
+    ),
+  ];
+
+  /// 生图流卡片阴影 (深色模式禁止彩色外发光与 spreadRadius)
+  static List<BoxShadow> streamCard({
+    required Color primaryColor,
+    required Brightness brightness,
+    required bool isSelected,
+    required bool compact,
+  }) {
+    final isDark = brightness == Brightness.dark;
+    if (compact) {
+      return [
+        BoxShadow(
+          color: isDark ? const Color(0x3D000000) : const Color(0x0F000000),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+      ];
+    }
+    return [
+      BoxShadow(
+        color: isSelected && !isDark
+            ? primaryColor.withValues(alpha: 0.12)
+            : (isDark ? const Color(0x52000000) : const Color(0x0D000000)),
+        blurRadius: isSelected ? 20 : 12,
+        offset: const Offset(0, 4),
+      ),
+    ];
+  }
 }
 
 /// 跨主题恒定的 UI 铬件、浮层遮罩与预主题降级色彩令牌
@@ -223,6 +375,30 @@ abstract final class AppChromeColors {
   static const Color bootFailureCardBackground = Color(0xFF232323);
   static const Color bootFailureCardBorder = Color(0xFF333333);
   static const Color bootFailureErrorText = Color(0xFFB5B5B0);
+
+  /// 跨主题固定中性基准色 (仅用于浮层遮罩、控件滑块、画布遮罩与暗底前景)
+  static const Color white = Colors.white;
+  static const Color white70 = Colors.white70;
+  static const Color white24 = Colors.white24;
+  static const Color black = Colors.black;
+  static const Color black26 = Colors.black26;
+  static const Color black38 = Colors.black38;
+  static const Color black54 = Colors.black54;
+  static const Color black87 = Colors.black87;
+
+  /// 模态遮罩、灯箱背景与暗底浮层前景/边框
+  static const Color modalBarrier = Color(0x80000000);
+  static const Color lightboxBarrier = Color(0xE6000000);
+  static const Color overlayBadgeBackdrop = Color(0xA6000000);
+  static const Color overlayPillBackdrop = Color(0xB8000000);
+  static const Color overlayGlassHighlight = Color(0x14FFFFFF);
+  static const Color overlaySubtleBorder = Color(0x1FFFFFFF);
+  static const Color overlayGridLine = Color(0x33FFFFFF);
+  static const Color overlayGuideLine = Color(0x40FFFFFF);
+  static const Color overlayHudBorder = Colors.white24;
+  static const Color onDarkOverlay = Colors.white;
+  static const Color onDarkOverlayMuted = Colors.white70;
+  static const Color controlThumb = Colors.white;
 
   /// 画布定位浮层半透明暗化遮罩、实时标签底色与手柄投影色
   static const Color overlayScrim = Color(0x38000000);

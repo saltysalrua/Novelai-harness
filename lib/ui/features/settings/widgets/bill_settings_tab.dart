@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -253,7 +253,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 10),
+              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -501,7 +501,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
     return SingleChildScrollView(
       controller: _modelScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -617,7 +617,7 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
 
     return SingleChildScrollView(
       controller: _imageScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 76),
+      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

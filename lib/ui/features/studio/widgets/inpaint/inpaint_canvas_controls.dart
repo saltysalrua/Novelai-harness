@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 /// 局部修复画板工具坞、费用标签与底部控制栏薄适配分部：
 /// 负责将 [StudioViewModel] 与画布本地 [ValueNotifier] 快照转换为纯参数 + 回调传入独立无状态组件。
