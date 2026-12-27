@@ -1,6 +1,8 @@
 /// 安全工具参数解析辅助函数（兼容弱类型 JSON 输入，避免直接强转崩溃）。
 library;
 
+import 'dart:async';
+
 /// 安全读取字符串参数（兼容 List / num / bool，空值返回空串并去首尾空白）。
 String parseTextArg(Object? raw) {
   return switch (raw) {
@@ -82,4 +84,17 @@ bool parseBoolArg(Object? raw, bool fallback) =>
 Map<String, dynamic>? parseMapArg(Object? raw) {
   if (raw is! Map) return null;
   return {for (final entry in raw.entries) entry.key.toString(): entry.value};
+}
+
+/// 为工具异步调用附加统一超时兜底，超时后抛出 [onTimeout] 构造的领域异常。
+Future<T> withToolTimeout<T>(
+  Future<T> future,
+  Duration timeout, {
+  required Exception Function() onTimeout,
+}) async {
+  try {
+    return await future.timeout(timeout);
+  } on TimeoutException {
+    throw onTimeout();
+  }
 }

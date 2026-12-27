@@ -255,21 +255,13 @@ class NovelAiGenerateTool extends AgentTool {
     AppConfig config,
     NaiGenerationParams params,
   ) async {
+    final persistence = config.imagePersistenceOptions;
     if (config.enableStreamPreview) {
       NaiGeneratedImage? resultImage;
       final stream = repository.generateStream(
         apiKey: config.novelAiKey,
         params: params,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
+        persistence: persistence,
       );
 
       await for (final p in stream) {
@@ -284,16 +276,7 @@ class NovelAiGenerateTool extends AgentTool {
     final generatedList = await repository.generate(
       apiKey: config.novelAiKey,
       params: params,
-      saveDir: config.saveDirectory,
-      enablePersistence: config.enableImagePersistence,
-      maxImages: config.maxPersistentImages,
-      autoSave: config.autoSaveImages,
-      imageSaveTemplate: config.imageSaveTemplate,
-      stripMetadata: config.stripMetadata,
-      enableWatermark: config.enableWatermark,
-      keepOriginalImage: config.keepOriginalImage,
-      watermarkConfig: config.watermarkConfig,
-      watermarkBytes: config.watermarkConfig.imageBytes,
+      persistence: persistence,
     );
     return generatedList.isNotEmpty ? generatedList.first : null;
   }
@@ -408,16 +391,7 @@ class NovelAiUpscaleTool extends AgentTool {
       final upscaled = await _repository.upscale(
         apiKey: config.novelAiKey,
         sourceImage: targetImage,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
+        persistence: config.imagePersistenceOptions,
       );
 
       _onUpscaled?.call(upscaled);

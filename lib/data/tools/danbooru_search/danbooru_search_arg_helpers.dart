@@ -214,12 +214,88 @@ typedef LocalTagSearcher =
       DanbooruTagCategory? category,
     });
 
-/// 工具执行超时兜底 (服务层已各自设了 60~120s 超时，这里再垫一层)
-Future<T> _withToolTimeout<T>(Future<T> future, Duration timeout) async {
-  try {
-    return await future.timeout(timeout);
-  } on TimeoutException {
-    throw const DanbooruSearchException('请求超时，请稍后重试或简化查询');
+DanbooruSearchException _danbooruTimeoutError() =>
+    const DanbooruSearchException('请求超时，请稍后重试或简化查询');
+
+/// 提取种子标签并按需经本地离线词典解析中文种子；空列表或全未解析时返回对应错误结果。
+Future<
+  ({
+    List<String> tags,
+    Map<String, String> resolvedSeeds,
+    List<String> unresolvedSeeds,
+    ToolResult? error,
+  })
+>
+_prepareSeedTags({
+  required String toolCallId,
+  required Map<String, dynamic> args,
+  required LocalTagSearcher? localSearcher,
+  required String emptyExample,
+  required String unresolvedActionLabel,
+}) async {
+  final rawSeeds = _extractSeedTags(args);
+  if (rawSeeds.isEmpty) {
+    return (
+      tags: const <String>[],
+      resolvedSeeds: const <String, String>{},
+      unresolvedSeeds: const <String>[],
+      error: ToolResult.error(
+        toolCallId: toolCallId,
+        content: '错误：种子标签列表不能为空（请通过 tags 传入英文标签列表，如 $emptyExample）。',
+      ),
+    );
+  }
+
+  var tags = rawSeeds;
+  var resolvedSeeds = const <String, String>{};
+  var unresolvedSeeds = const <String>[];
+  if (localSearcher != null && rawSeeds.any(_cjkPattern.hasMatch)) {
+    final resolved = await _resolveSeedsWithLocalDict(rawSeeds, localSearcher);
+    tags = resolved.seeds;
+    resolvedSeeds = resolved.resolved;
+    unresolvedSeeds = resolved.unresolved;
+    if (tags.isEmpty) {
+      return (
+        tags: const <String>[],
+        resolvedSeeds: resolvedSeeds,
+        unresolvedSeeds: unresolvedSeeds,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content:
+              '错误：种子标签 ${unresolvedSeeds.join(', ')} 均为中文且离线词典未能匹配到标准英文标签，'
+              '请先调用 danbooru_tags(action: "local") 查出标准英文标签后再$unresolvedActionLabel。',
+        ),
+      );
+    }
+  }
+
+  return (
+    tags: tags,
+    resolvedSeeds: resolvedSeeds,
+    unresolvedSeeds: unresolvedSeeds,
+    error: null,
+  );
+}
+
+/// 将中文种子解析、忽略与服务端拼写纠错信息统一写入结果头部的 [StringBuffer]。
+void _writeSeedAndCorrectionHeaders(
+  StringBuffer buffer, {
+  required Map<String, String> resolvedSeeds,
+  required List<String> unresolvedSeeds,
+  required Map<String, String> corrections,
+}) {
+  if (resolvedSeeds.isNotEmpty) {
+    buffer.writeln(
+      '已自动解析中文种子词: ${resolvedSeeds.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
+    );
+  }
+  if (unresolvedSeeds.isNotEmpty) {
+    buffer.writeln('已忽略未解析中文词: ${unresolvedSeeds.join(', ')}');
+  }
+  if (corrections.isNotEmpty) {
+    buffer.writeln(
+      '已自动纠错: ${corrections.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
+    );
   }
 }
 

@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -177,7 +177,7 @@ class LlmModelFetcher {
   }) async {
     final endpoint = calculateModelsEndpoint(baseUrl, protocol);
     if (endpoint.isEmpty) {
-      throw Exception('请先填写有效的 API 基础 URL');
+      throw const ModelCatalogException('请先填写有效的 API 基础 URL');
     }
 
     final uri = Uri.parse(endpoint);
@@ -206,29 +206,32 @@ class LlmModelFetcher {
       }
     }
 
-    http.Response response;
-    try {
-      response = await _client
-          .get(uri, headers: headers)
-          .timeout(const Duration(seconds: 12));
-    } catch (e) {
-      throw Exception('网络连接失败 ($endpoint): $e');
-    }
-
-    if (response.statusCode != 200) {
-      final errBody = utf8.decode(response.bodyBytes, allowMalformed: true);
-      throw Exception(
-        '服务端响应错误 (HTTP ${response.statusCode}): ${errBody.length > 200 ? errBody.substring(0, 200) : errBody}',
-      );
-    }
-
-    final dynamic decoded = jsonDecode(
-      utf8.decode(response.bodyBytes, allowMalformed: true),
+    final decoded = await getJsonWithStatusMapping<ModelCatalogException>(
+      client: _client,
+      uri: uri,
+      headers: headers,
+      timeout: const Duration(seconds: 12),
+      statusPrefixBuilder: (code) => '服务端响应错误 (HTTP $code)',
+      timeoutMessage: '网络连接失败 ($endpoint): 请求超时',
+      failurePrefix: '网络连接失败 ($endpoint)',
+      exceptionBuilder: (message, {statusCode}) =>
+          ModelCatalogException(message, statusCode: statusCode),
+      statusErrorBuilder: (statusCode, rawBody) {
+        final detail = extractHttpErrorMessage(
+          rawBody,
+          trimFallback: false,
+          maxFallbackLength: 200,
+        );
+        return ModelCatalogException(
+          '服务端响应错误 (HTTP $statusCode): $detail',
+          statusCode: statusCode,
+        );
+      },
     );
 
     final rawModels = _parseRawModels(decoded);
     if (rawModels.isEmpty) {
-      throw Exception('未能在返回数据中解析出模型列表');
+      throw const ModelCatalogException('未能在返回数据中解析出模型列表');
     }
 
     // 合成能力元数据并统计 models.dev 命中数 (以远端最新列表为准，自动去重并移除渠道已删模型)

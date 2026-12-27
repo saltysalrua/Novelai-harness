@@ -100,40 +100,6 @@ class AddPromptLibraryEntryTool extends AgentTool {
          },
        );
 
-  ({List<Map<String, dynamic>>? specs, ToolResult? error}) _normalizeSpecs(
-    String toolCallId,
-    Map<String, dynamic> args,
-  ) {
-    final rawSpecs = args['entries'];
-    final specs = <Map<String, dynamic>>[];
-    if (rawSpecs != null) {
-      if (rawSpecs is! List || rawSpecs.isEmpty) {
-        return (
-          specs: null,
-          error: ToolResult.error(
-            toolCallId: toolCallId,
-            content: 'entries 必须是非空对象数组。',
-          ),
-        );
-      }
-      for (final item in rawSpecs) {
-        if (item is! Map) {
-          return (
-            specs: null,
-            error: ToolResult.error(
-              toolCallId: toolCallId,
-              content: 'entries 必须是非空对象数组。',
-            ),
-          );
-        }
-        specs.add(item.cast<String, dynamic>());
-      }
-    } else {
-      specs.add(args);
-    }
-    return (specs: specs, error: null);
-  }
-
   ToolResult? _validateSpecsPreflight(
     String toolCallId,
     List<Map<String, dynamic>> specs, {
@@ -413,7 +379,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final normalized = _normalizeSpecs(toolCallId, args);
+    final normalized = _normalizeBatchSpecs(toolCallId, args, 'entries');
     if (normalized.error != null) return normalized.error!;
     final specs = normalized.specs!;
 

@@ -3,6 +3,48 @@ import 'dart:math' as math;
 import 'package:novelai_harness/core/harness/providers/context_overflow.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
+/// 单轮流式请求的聚合输出（供重试策略评估与助手消息落盘使用）
+class HarnessTurnStreamResult {
+  final StringBuffer _contentBuffer = StringBuffer();
+  final StringBuffer _thoughtsBuffer = StringBuffer();
+
+  String? thoughtSignature;
+  List<ReasoningRecord> reasoningRecords = const [];
+  TokenUsage? usage;
+  String? errorMessage;
+  bool errorTransient = false;
+  HarnessErrorCode? errorCode;
+  Duration? errorRetryAfter;
+  bool? errorServerShouldRetry;
+  String? truncatedReason;
+  final List<ToolCall> toolCalls = [];
+
+  String get content => _contentBuffer.toString();
+  String get thoughts => _thoughtsBuffer.toString();
+
+  void appendContent(String chunk) => _contentBuffer.write(chunk);
+  void appendThoughts(String chunk) => _thoughtsBuffer.write(chunk);
+}
+
+/// 单轮流式请求的重试退避与上下文压缩配置
+class HarnessRetryConfig {
+  final int maxRetryAttempts;
+  final Duration retryBaseDelay;
+  final Duration maxRetryDelay;
+  final math.Random random;
+  final bool compactionEnabled;
+  final int contextWindowTokens;
+
+  const HarnessRetryConfig({
+    required this.maxRetryAttempts,
+    required this.retryBaseDelay,
+    required this.maxRetryDelay,
+    required this.random,
+    required this.compactionEnabled,
+    required this.contextWindowTokens,
+  });
+}
+
 /// 单轮流式请求结束后的重试/收尾决策
 sealed class HarnessRetryDecision {
   const HarnessRetryDecision();
@@ -52,28 +94,14 @@ abstract final class HarnessRetryPolicy {
   /// 评估单轮流式响应结果，决定接受、强制压缩重试、退避重试或终止报错
   static HarnessRetryDecision evaluate({
     required int attempt,
-    required int maxRetryAttempts,
-    required Duration retryBaseDelay,
-    required Duration maxRetryDelay,
-    required math.Random random,
-    required bool compactionEnabled,
+    required HarnessRetryConfig config,
     required bool overflowRecoveryAttempted,
-    required int contextWindowTokens,
-    required String content,
-    required String thoughts,
-    required List<ToolCall> toolCalls,
-    required List<ReasoningRecord> reasoningRecords,
-    required TokenUsage? usage,
-    required String? truncatedReason,
-    required String? errorMessage,
-    required bool errorTransient,
-    required HarnessErrorCode? errorCode,
-    required Duration? errorRetryAfter,
-    required bool? errorServerShouldRetry,
+    required HarnessTurnStreamResult result,
   }) {
+    final errorMessage = result.errorMessage;
     // 1. 显式上下文溢出检测 + 单次「强制压缩并重试」兜底
     if (errorMessage != null && isExplicitContextOverflow(errorMessage)) {
-      if (compactionEnabled && !overflowRecoveryAttempted) {
+      if (config.compactionEnabled && !overflowRecoveryAttempted) {
         return HarnessCompactAndRetry(fallbackErrorMessage: errorMessage);
       }
       return HarnessGiveUp(
@@ -84,53 +112,53 @@ abstract final class HarnessRetryPolicy {
 
     // 2. 瞬态错误: 尊重服务端退避信号，否则本地指数退避 + 0–25% jitter 后重试
     if (errorMessage != null) {
-      if (errorServerShouldRetry == false) {
-        return HarnessGiveUp(reason: errorMessage, code: errorCode);
+      if (result.errorServerShouldRetry == false) {
+        return HarnessGiveUp(reason: errorMessage, code: result.errorCode);
       }
       final canRetry =
-          (errorTransient || errorServerShouldRetry == true) &&
-          attempt < maxRetryAttempts;
+          (result.errorTransient || result.errorServerShouldRetry == true) &&
+          attempt < config.maxRetryAttempts;
       if (canRetry) {
-        final serverDelay = errorRetryAfter;
-        if (serverDelay != null && serverDelay > maxRetryDelay) {
+        final serverDelay = result.errorRetryAfter;
+        if (serverDelay != null && serverDelay > config.maxRetryDelay) {
           return HarnessGiveUp(
             reason:
-                '服务端要求等待 ${serverDelay.inSeconds} 秒（超过上限 ${maxRetryDelay.inSeconds} 秒），已终止重试: $errorMessage',
-            code: errorCode,
+                '服务端要求等待 ${serverDelay.inSeconds} 秒（超过上限 ${config.maxRetryDelay.inSeconds} 秒），已终止重试: $errorMessage',
+            code: result.errorCode,
           );
         }
         final delay =
             serverDelay ??
             computeBackoffDelay(
               attempt: attempt,
-              retryBaseDelay: retryBaseDelay,
-              maxRetryDelay: maxRetryDelay,
-              random: random,
+              retryBaseDelay: config.retryBaseDelay,
+              maxRetryDelay: config.maxRetryDelay,
+              random: config.random,
             );
         return HarnessRetryWithDelay(delay: delay, reason: errorMessage);
       }
       return HarnessGiveUp(
-        reason: errorTransient
-            ? '连续 $maxRetryAttempts 次请求失败: $errorMessage'
+        reason: result.errorTransient
+            ? '连续 ${config.maxRetryAttempts} 次请求失败: $errorMessage'
             : errorMessage,
-        code: errorCode,
+        code: result.errorCode,
       );
     }
 
     final isEmptyResponse =
-        content.isEmpty &&
-        thoughts.isEmpty &&
-        toolCalls.isEmpty &&
-        reasoningRecords.isEmpty;
+        result.content.isEmpty &&
+        result.thoughts.isEmpty &&
+        result.toolCalls.isEmpty &&
+        result.reasoningRecords.isEmpty;
 
     // 3. 静默上下文溢出（例如输出 0 token 且输入接近/超过窗口上限）
     if (isEmptyResponse &&
         isSilentContextOverflow(
-          usage,
-          contextWindowTokens,
-          truncatedByLength: truncatedReason != null,
+          result.usage,
+          config.contextWindowTokens,
+          truncatedByLength: result.truncatedReason != null,
         )) {
-      if (compactionEnabled && !overflowRecoveryAttempted) {
+      if (config.compactionEnabled && !overflowRecoveryAttempted) {
         return const HarnessCompactAndRetry();
       }
       return const HarnessGiveUp(
@@ -141,17 +169,17 @@ abstract final class HarnessRetryPolicy {
 
     // 4. 空响应保护: 无正文无思考无工具调用视为异常响应，占用同一重试预算
     if (isEmptyResponse) {
-      if (attempt < maxRetryAttempts) {
+      if (attempt < config.maxRetryAttempts) {
         final delay = computeBackoffDelay(
           attempt: attempt,
-          retryBaseDelay: retryBaseDelay,
-          maxRetryDelay: maxRetryDelay,
-          random: random,
+          retryBaseDelay: config.retryBaseDelay,
+          maxRetryDelay: config.maxRetryDelay,
+          random: config.random,
         );
         return HarnessRetryWithDelay(delay: delay, reason: '模型返回空响应');
       }
       return HarnessGiveUp(
-        reason: '模型连续 $maxRetryAttempts 次返回空响应，请检查模型配置或稍后重试。',
+        reason: '模型连续 ${config.maxRetryAttempts} 次返回空响应，请检查模型配置或稍后重试。',
         code: HarnessErrorCode.modelRequestFailed,
       );
     }
