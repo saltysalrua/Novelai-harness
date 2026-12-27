@@ -183,7 +183,6 @@ class StreamingMarkdownBlockScanner {
 
   List<String> get committedBlocks => _committedBlocks;
   String get committedPrefix => _committedPrefix;
-  int get currentBlockStart => _currentBlockStart;
   int get tailBlockIndex => _tailBlockIndex;
 
   /// 累计扫描字符数（供单测验证增量扫描严格线性 O(N)）

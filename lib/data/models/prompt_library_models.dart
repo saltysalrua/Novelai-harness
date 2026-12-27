@@ -331,13 +331,6 @@ class PromptComboEntry {
   /// 是否支持负面提示词
   bool get supportsNegative => supportsNegativePrompt(category);
 
-  /// 是否包含结构化画风字段 (前缀 / 后缀 / 负面词)
-  bool get hasStyleFields =>
-      isStyle &&
-      (prefixPrompt.trim().isNotEmpty ||
-          suffixPrompt.trim().isNotEmpty ||
-          negativePrompt.trim().isNotEmpty);
-
   /// 画风有效前置词：优先返回 prefixPrompt；兼容旧版仅填写 prompt 的风格条目
   String get effectiveStylePrefix {
     final p = prefixPrompt.trim();

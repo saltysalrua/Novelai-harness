@@ -74,7 +74,6 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   DateTime? _lastSyncAt;
   DateTime? _lastAutoAttemptAt;
   CloudSyncResult? _lastSyncResult;
-  CloudSyncHealth? _lastHealth;
   String? _lastSyncError;
   int _dailyRequestsUsed = 0;
   int _lastWorkerProtocolVersion = 0;
@@ -88,18 +87,16 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   Timer? _autoSyncPeriodicTimer;
   Timer? _localConfigTrackTimer;
   bool _pendingAutoSync = false;
-  Duration _debounceDelay = const Duration(seconds: 8);
-  Duration _minAutoCooldown = const Duration(seconds: 30);
+  final Duration _debounceDelay = const Duration(seconds: 8);
+  final Duration _minAutoCooldown = const Duration(seconds: 30);
 
   CloudSyncConfig get syncConfig => _host.readConfig().cloudSyncConfig;
   bool get isSyncing => _isSyncing;
   bool get isTesting => _isTesting;
   bool get isCleaningUp => _isCleaningUp;
-  bool get isApplyingRemoteConfig => _isApplyingRemote;
   String? get syncStage => _syncStage;
   DateTime? get lastSyncAt => _lastSyncAt;
   CloudSyncResult? get lastSyncResult => _lastSyncResult;
-  CloudSyncHealth? get lastHealth => _lastHealth;
   String? get lastSyncError => _lastSyncError;
   int get dailyRequestsUsed => _dailyRequestsUsed;
   int get dailyRequestBudget => syncConfig.normalizedDailyRequestBudget;
@@ -117,15 +114,6 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
         cfg.isConfigured &&
         cfg.hasAnyEnabledScope &&
         cfg.resolveApiUri('/api/health') != null;
-  }
-
-  @visibleForTesting
-  void setAutoSyncTimingsForTest({
-    Duration? debounceDelay,
-    Duration? minCooldown,
-  }) {
-    if (debounceDelay != null) _debounceDelay = debounceDelay;
-    if (minCooldown != null) _minAutoCooldown = minCooldown;
   }
 
   Future<void> loadState() async {
@@ -189,7 +177,6 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     try {
       final health = await _syncService.testConnection(cfg);
       if (isAlive) {
-        _lastHealth = health;
         _lastWorkerProtocolVersion = health.protocolVersion;
         _lastSyncError = null;
         final state = await _libraryService.loadCloudSyncState();

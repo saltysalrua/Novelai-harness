@@ -283,9 +283,6 @@ class NaiGenerationParams {
     return vibeReferences.where((v) => v.isEffectiveFor(model)).toList();
   }
 
-  /// 是否存在激活的 Vibe Transfer 参考
-  bool get hasEffectiveVibeReferences => effectiveVibeReferences().isNotEmpty;
-
   /// 是否存在激活的图生图底图 (普通生图将走 action = img2img)
   bool get hasEffectiveImg2Img => img2imgReference?.isEffective ?? false;
 
@@ -401,27 +398,6 @@ class NaiGenerationParams {
     bool streaming = false,
     List<String>? preparedReferenceImages,
   }) => _encodeInfillApiBodyAsync(
-    sourceBytes: sourceBytes,
-    maskBytes: maskBytes,
-    requestWidth: requestWidth,
-    requestHeight: requestHeight,
-    strength: strength,
-    noise: noise,
-    streaming: streaming,
-    preparedReferenceImages: preparedReferenceImages,
-  );
-
-  /// 异步构建 Inpainting (局部重绘 / Infill) 请求体：大源图/蒙版在后台 Isolate 编码 Base64。
-  Future<Map<String, dynamic>> toInfillApiPayloadAsync({
-    required Uint8List sourceBytes,
-    required Uint8List maskBytes,
-    required int requestWidth,
-    required int requestHeight,
-    double strength = 0.70,
-    double noise = 0.00,
-    bool streaming = false,
-    List<String>? preparedReferenceImages,
-  }) => _buildInfillApiPayloadAsync(
     sourceBytes: sourceBytes,
     maskBytes: maskBytes,
     requestWidth: requestWidth,

@@ -333,20 +333,6 @@ class DanbooruSearchService {
 
   // ── 内部 ────────────────────────────────────────────────
 
-  /// 服务连通性探测 (HF Space 冷启动可能要数十秒唤醒)
-  Future<bool> healthCheck() async {
-    try {
-      final resp = await _client
-          .get(Uri.parse('$_baseUrl/health'))
-          .timeout(const Duration(seconds: 15));
-      if (resp.statusCode != 200) return false;
-      final j = jsonDecode(utf8.decode(resp.bodyBytes));
-      return j is Map && j['loaded'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   static bool _isTransientHttpStatus(int code) =>
       code == 429 ||
       code == 500 ||

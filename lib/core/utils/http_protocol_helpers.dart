@@ -1,17 +1,13 @@
 /// 纯 Dart HTTP 协议辅助模块（零 Flutter 依赖）。
 ///
 /// 供 Data 服务层与 Core Harness Provider 层共同复用：
-/// 1. 参数化 JSON/纯文本 HTTP 错误信息提取（严格保留各调用方的输出格式与截断规则）；
-/// 2. Google Interactions API `/interactions` 端点 URL 规范化。
+/// 参数化 JSON/纯文本 HTTP 错误信息提取（严格保留各调用方的输出格式与截断规则）。
 library;
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-
-export 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart'
-    show normalizeGoogleInteractionsEndpoint;
 
 /// 从已解码的 JSON 对象中提取错误信息，供不同协议按需配置匹配规则。
 String? extractJsonErrorMessage(
