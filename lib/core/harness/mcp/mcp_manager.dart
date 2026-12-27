@@ -263,12 +263,12 @@ class McpManager {
     if (client == null) {
       final state = await connectServer(serverId);
       if (state.status != McpConnectionStatus.connected) {
-        throw StateError(state.errorMessage ?? 'MCP 服务未连接。');
+        throw McpException(state.errorMessage ?? 'MCP 服务未连接。');
       }
       client = _clients[serverId];
     }
     if (client == null) {
-      throw StateError('MCP 服务未连接。');
+      throw const McpException('MCP 服务未连接。');
     }
     return client.callTool(originalToolName, args);
   }

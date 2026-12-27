@@ -1,5 +1,4 @@
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
-import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
 /// 单个作用域的健康统计
 class CloudSyncScopeHealth {
@@ -52,16 +51,6 @@ class CloudSyncHealth {
 
   bool get supportsV2Batch =>
       protocolVersion >= 2 && capabilities.contains('batch_v2');
-
-  PromptLibrarySyncHealth toLegacyHealth() => PromptLibrarySyncHealth(
-    namespace: namespace,
-    revision: revision,
-    activeEntries: activeEntries,
-    tombstoneEntries: tombstoneEntries,
-    imageCount: blobCount,
-    imageBytes: blobBytes,
-    serverTime: serverTime,
-  );
 
   factory CloudSyncHealth.fromJson(Map<String, dynamic> json) {
     final protocolVersion = (json['protocolVersion'] as num?)?.toInt() ?? 1;

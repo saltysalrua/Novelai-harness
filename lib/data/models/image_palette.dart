@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 /// 图片主色盘提取结果 (纯 Dart 数据模型，不依赖 Flutter)
 ///
 /// 由 [PaletteService] 基于 MD3 官方算法 (QuantizerCelebi + Score) 提取，
@@ -14,10 +12,6 @@ class ImagePalette {
   const ImagePalette({required this.seed, required this.colors});
 
   bool get isEmpty => colors.isEmpty;
-
-  /// UI 便捷转换：主色列表 → Color 集合
-  List<Color> get colorValues =>
-      colors.map((c) => Color(c.argb)).toList(growable: false);
 }
 
 /// 单个主色条目

@@ -179,9 +179,11 @@ void main() {
       final generated = (await repo.generate(
         apiKey: 'mock-only',
         params: const NaiGenerationParams(prompt: 'test', seed: 42),
-        saveDir: config.saveDirectory,
-        autoSave: autoSave,
-        imageSaveTemplate: '{date}/{seed}',
+        persistence: ImagePersistenceOptions(
+          saveDir: config.saveDirectory,
+          autoSave: autoSave,
+          imageSaveTemplate: '{date}/{seed}',
+        ),
       )).single;
       expect(generated.originalFilePath, isNotNull);
       expect(File(generated.originalFilePath!).existsSync(), isTrue);

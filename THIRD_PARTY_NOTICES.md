@@ -14,8 +14,7 @@
 | [yaml](https://pub.dev/packages/yaml) | `^3.1.3` | MIT | `SKILL.md` Frontmatter 解析 |
 | [image](https://pub.dev/packages/image) | `^4.3.0` | Apache-2.0 | 蒙版处理、水印合成、DCT 盲水印与图片缩放 |
 | [desktop_drop](https://pub.dev/packages/desktop_drop) | `^0.8.3` | MIT | 桌面端文件拖拽导入 |
-| [sqlite3](https://pub.dev/packages/sqlite3) | `^2.4.6` | MIT | SQLite 数据库绑定 |
-| [sqlite3_flutter_libs](https://pub.dev/packages/sqlite3_flutter_libs) | `^0.5.24` | MIT | 各平台 SQLite 原生库 |
+| [sqlite3](https://pub.dev/packages/sqlite3) | `^3.9.4` | MIT | SQLite 数据库绑定 |
 | [window_manager](https://pub.dev/packages/window_manager) | `^0.5.2` | MIT | 桌面端窗口尺寸、位置与无边框控制 |
 | [pasteboard](https://pub.dev/packages/pasteboard) | `^0.5.0` | MIT | 桌面端剪贴板图片与文件读写 |
 | [flutter_markdown_plus](https://pub.dev/packages/flutter_markdown_plus) | `^1.0.12` | BSD-3-Clause | 对话与文档 Markdown 渲染 |

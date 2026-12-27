@@ -243,8 +243,6 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   bool get canUndoMask => _maskHistory.canUndo;
   bool get canRedoMask => _maskHistory.canRedo;
 
-  /// 围绕当前底图生成的所有候选修复结果 (默认保留原底图，重绘不覆盖原图)
-  List<NaiGeneratedImage> get resultCandidates => _results.candidates;
   bool get hasResults => _results.hasResults;
   int get resultCount => _results.count;
   int get activeResultIndex => _results.activeIndex;
@@ -453,20 +451,6 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     _clearAiEditSession();
     await _host.updateConfig(_host.config.copyWith(imageEditModelId: modelId));
     notifyListeners();
-  }
-
-  /// AI 整图编辑的绘图模型信息 (未配置时返回 null，修复页信息卡展示用)
-  ({String providerName, String modelName, String modelId})?
-  get imageEditModelInfo {
-    final cfg = _host.config;
-    final provider = cfg.imageEditProvider;
-    if (provider == null) return null;
-    final model = cfg.imageEditModel;
-    return (
-      providerName: provider.name,
-      modelName: model?.name ?? cfg.imageEditModelId,
-      modelId: cfg.imageEditModelId,
-    );
   }
 
   /// 当前 AI 整图编辑供应商是否使用 Google Interactions 原生协议
@@ -859,6 +843,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         return;
       }
 
+      final persistence = config.imagePersistenceOptions;
       // 修复页也属于一次图像生成。连续点击修复时，必须沿用工作台的
       // seedMode/seedTiming，否则每次请求都会复用同一个种子。
       if (_host.generationParams.seedTiming == NaiSeedTiming.before) {
@@ -871,16 +856,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
 
         await for (final progress in stream) {
@@ -904,16 +880,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
         if (!isAlive) return;
         _host.applyGeneratedImage(result, wasViewingLatest: true);
@@ -994,22 +961,15 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         prompt: prompt,
         sourceImageBytes: sourceBytes,
         generationParams: _host.generationParams,
-        aspectRatio: _params.aiEditAspectRatio,
-        imageResolution: _params.aiEditResolution,
-        task: task,
-        transparentBackground: _params.aiEditTransparentBackground,
-        thinkingLevel: _params.aiEditThinkingLevel,
-        previousInteractionId: previousInteractionId,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
+        persistence: config.imagePersistenceOptions,
+        editOptions: AiImageEditOptions(
+          aspectRatio: _params.aiEditAspectRatio,
+          imageResolution: _params.aiEditResolution,
+          task: task,
+          transparentBackground: _params.aiEditTransparentBackground,
+          thinkingLevel: _params.aiEditThinkingLevel,
+          previousInteractionId: previousInteractionId,
+        ),
       );
       if (!isAlive) return;
 

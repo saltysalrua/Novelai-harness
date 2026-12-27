@@ -12,13 +12,6 @@ enum AnnotationToolMode {
 
   final String label;
   const AnnotationToolMode(this.label);
-
-  String localizedLabel(BuildContext context) {
-    return switch (this) {
-      AnnotationToolMode.rect => context.l10n.boardToolRect,
-      AnnotationToolMode.point => context.l10n.boardToolPoint,
-    };
-  }
 }
 
 /// 自由大画布顶部浮动工具坞 (漫游/圈选/图钉/便利贴/参考图/粘贴/适应视口)

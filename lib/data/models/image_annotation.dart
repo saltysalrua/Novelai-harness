@@ -188,18 +188,6 @@ class ImageAnnotation {
   Color get color =>
       kAnnotationPalette[colorIndex.clamp(0, kAnnotationPalette.length - 1)];
 
-  /// 归一化中心锚点位置 (用于绘制虚线弯曲引线)
-  Offset get centerNormalized {
-    switch (type) {
-      case AnnotationType.rect:
-        return rect?.center ?? const Offset(0.5, 0.5);
-      case AnnotationType.point:
-        return point ?? const Offset(0.5, 0.5);
-      case AnnotationType.global:
-        return const Offset(0.5, 0.5);
-    }
-  }
-
   /// 将归一化选区转换为对应图像真实像素的绝对 Rect
   Rect? toPixelRect(int imageWidth, int imageHeight) {
     if (type != AnnotationType.rect || rect == null) return null;
