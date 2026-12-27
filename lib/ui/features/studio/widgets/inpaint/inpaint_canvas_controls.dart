@@ -164,36 +164,47 @@ extension _InpaintCanvasControls on _InpaintRepairCanvasState {
     final activeResult = vm.inpaint.activeResult;
     final hasMask =
         inpaint.selectionRect != null || inpaint.brushStrokes.isNotEmpty;
-    final canSaveActiveResult = activeResult != null && activeResult.isUnsaved;
-
-    return InpaintCompactTopBar(
-      topSafeInset: _topSafeInset,
-      mode: inpaint.mode,
-      isAiEdit: isAiEdit,
-      isFree: !isAiEdit && _isCurrentOpusFree(vm, inpaint),
-      isExecuting: isExecuting,
-      hasImage: hasImage,
-      isReviewingResult: vm.inpaint.isReviewingResult,
-      canSaveActiveResult: canSaveActiveResult,
-      hasMask: hasMask,
-      canUndoMask: vm.inpaint.canUndoMask,
-      canRedoMask: vm.inpaint.canRedoMask,
-      maskVisibleListenable: _maskVisibleNotifier,
-      onExit: _resolveExitCallback(vm),
-      onToggleParams: widget.onToggleParams,
-      onUndoMask: vm.inpaint.undoMask,
-      onRedoMask: vm.inpaint.redoMask,
-      onToggleMaskVisibility: () =>
-          _maskVisibleNotifier.value = !_maskVisibleNotifier.value,
-      onClearMask: vm.inpaint.clearMask,
-      onSaveActiveResult: canSaveActiveResult
-          ? () {
-              if (vm.canvas.selectedImage?.id != activeResult.id) {
-                vm.canvas.selectImage(activeResult);
-              }
-              unawaited(saveOrExportSelectedCanvasImage(context, vm));
-            }
-          : null,
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: vm.canvas.savingImageIdsNotifier,
+      builder: (context, saving, _) {
+        // 修复候选是生成时的快照，保存完成后以图库中的最新状态为准。
+        final canSaveActiveResult =
+            activeResult != null &&
+            activeResult.isUnsaved &&
+            vm.canvas.gallery.any(
+              (image) => image.id == activeResult.id && image.isUnsaved,
+            );
+        return InpaintCompactTopBar(
+          isSavingActiveResult: saving.contains(activeResult?.id),
+          topSafeInset: _topSafeInset,
+          mode: inpaint.mode,
+          isAiEdit: isAiEdit,
+          isFree: !isAiEdit && _isCurrentOpusFree(vm, inpaint),
+          isExecuting: isExecuting,
+          hasImage: hasImage,
+          isReviewingResult: vm.inpaint.isReviewingResult,
+          canSaveActiveResult: canSaveActiveResult,
+          hasMask: hasMask,
+          canUndoMask: vm.inpaint.canUndoMask,
+          canRedoMask: vm.inpaint.canRedoMask,
+          maskVisibleListenable: _maskVisibleNotifier,
+          onExit: _resolveExitCallback(vm),
+          onToggleParams: widget.onToggleParams,
+          onUndoMask: vm.inpaint.undoMask,
+          onRedoMask: vm.inpaint.redoMask,
+          onToggleMaskVisibility: () =>
+              _maskVisibleNotifier.value = !_maskVisibleNotifier.value,
+          onClearMask: vm.inpaint.clearMask,
+          onSaveActiveResult: canSaveActiveResult
+              ? () {
+                  if (vm.canvas.selectedImage?.id != activeResult.id) {
+                    vm.canvas.selectImage(activeResult);
+                  }
+                  unawaited(saveOrExportSelectedCanvasImage(context, vm));
+                }
+              : null,
+        );
+      },
     );
   }
 

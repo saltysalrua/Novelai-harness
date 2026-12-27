@@ -10,8 +10,8 @@ Future<void> showChatModelThinkingPicker(
   return showAnchoredPopover<void>(
     context: anchorContext,
     preferAbove: preferAbove,
-    maxWidth: 340,
-    maxHeight: showPresets ? 480 : 420,
+    maxWidth: 360,
+    maxHeight: showPresets ? 520 : 460,
     builder: (_) => _ModelThinkingPickerSheet(
       viewModel: viewModel,
       showPresets: showPresets,
@@ -174,6 +174,8 @@ class _SessionUsageTooltipCache {
   final String? lastMessageId;
   final int usageEntryCount;
   final int usageSignature;
+  final String providerName;
+  final String modelName;
   final String providerBaseUrl;
   final LlmCacheAffinity cacheAffinity;
   final String localeName;
@@ -185,6 +187,8 @@ class _SessionUsageTooltipCache {
     required this.lastMessageId,
     required this.usageEntryCount,
     required this.usageSignature,
+    required this.providerName,
+    required this.modelName,
     required this.providerBaseUrl,
     required this.cacheAffinity,
     required this.localeName,
@@ -215,6 +219,8 @@ class _SessionUsageTooltipCache {
     required String? lastMessageId,
     required int usageEntryCount,
     required int usageSignature,
+    required String providerName,
+    required String modelName,
     required String providerBaseUrl,
     required LlmCacheAffinity cacheAffinity,
     required String localeName,
@@ -224,6 +230,8 @@ class _SessionUsageTooltipCache {
       this.lastMessageId == lastMessageId &&
       this.usageEntryCount == usageEntryCount &&
       this.usageSignature == usageSignature &&
+      this.providerName == providerName &&
+      this.modelName == modelName &&
       this.providerBaseUrl == providerBaseUrl &&
       this.cacheAffinity == cacheAffinity &&
       this.localeName == localeName;
@@ -414,7 +422,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
           style: presetStyle,
         );
 
-        return Tooltip(
+        return AppTooltip(
           message: _buildSessionUsageTooltip(context.l10n),
           child: Builder(
             builder: (triggerContext) => AppTactileSurface(
@@ -515,6 +523,8 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     final usageSignature = _SessionUsageTooltipCache.computeUsageSignature(
       usage,
     );
+    final providerName = activeProvider.name;
+    final modelName = activeProvider.activeModel.name;
     final providerBaseUrl = activeProvider.baseUrl;
     final cacheAffinity = activeProvider.activeModel.cacheConfig.affinity;
     final localeName = l10n.localeName;
@@ -527,6 +537,8 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
           lastMessageId: lastMessageId,
           usageEntryCount: usageEntryCount,
           usageSignature: usageSignature,
+          providerName: providerName,
+          modelName: modelName,
           providerBaseUrl: providerBaseUrl,
           cacheAffinity: cacheAffinity,
           localeName: localeName,
@@ -534,13 +546,17 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
       return cached.message;
     }
 
-    final message = buildChatSessionUsageTooltip(widget.viewModel, l10n);
+    final header = '$providerName · $modelName';
+    final usageSummary = buildChatSessionUsageTooltip(widget.viewModel, l10n);
+    final message = '$header\n$usageSummary';
     _sessionUsageTooltipCache = _SessionUsageTooltipCache(
       sessionId: sessionId,
       messageCount: messageCount,
       lastMessageId: lastMessageId,
       usageEntryCount: usageEntryCount,
       usageSignature: usageSignature,
+      providerName: providerName,
+      modelName: modelName,
       providerBaseUrl: providerBaseUrl,
       cacheAffinity: cacheAffinity,
       localeName: localeName,

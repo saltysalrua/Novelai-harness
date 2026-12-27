@@ -63,7 +63,6 @@
   "copy": "复制",
   "close": "关闭",
   "import": "导入",
-  "export": "导出",
   "settingsSectionAppearance": "外观",
   "settingsThemeMode": "主题模式",
   "themeModeSystem": "跟随系统",
@@ -72,25 +71,22 @@
   "settingsAccentSource": "强调色",
   "accentModeDefault": "默认蓝色",
   "accentModeAdaptive": "跟随图片",
-  "accentModeManual": "手动选择",
+  "accentModeManual": "手动",
   "settingsAccentVariant": "取色方案",
-  "accentVariantTonalSpot": "色斑 (默认)",
+  "accentVariantTonalSpot": "色调点（默认）",
   "accentVariantVibrant": "鲜艳",
   "accentVariantExpressive": "表现力",
-  "accentVariantContent": "忠实内容",
+  "accentVariantContent": "内容保真",
   "accentVariantNeutral": "中性",
   "accentVariantMonochrome": "单色",
   "accentVariantRainbow": "彩虹",
   "accentVariantFruitSalad": "水果沙拉",
   "settingsAccentSeed": "种子色",
   "settingsBackgroundMode": "背景色",
-  "backgroundModeDefault": "默认",
   "backgroundModeFollowAccent": "跟随强调色",
-  "backgroundModeCustom": "自定义",
   "settingsBackgroundLightColor": "亮色背景",
   "settingsBackgroundDarkColor": "深色背景",
   "settingsBackgroundColor": "画布背景色",
-  "settingsBackgroundReset": "恢复默认",
   "colorPickerTitle": "选择颜色",
   "colorPickerHue": "色相",
   "colorPickerSaturation": "饱和度",
@@ -98,7 +94,6 @@
   "colorPickerPresets": "预设颜色",
   "colorPickerHexInvalid": "色值格式无效，请输入 #RRGGBB",
   "settingsLanguage": "语言",
-  "localeSystem": "跟随系统",
   "localeChinese": "中文",
   "localeEnglish": "English",
   "settingsUiZoom": "界面缩放",
@@ -116,22 +111,22 @@
   },
   "settingsApiKeySetActiveTooltip": "切换为此 Key",
   "settingsApiKeyDeleteTooltip": "删除 Key",
-  "settingsFetchAllAccountInfo": "拉取点数与体力",
-  "settingsApiKeyFetchFailed": "拉取失败",
+  "settingsFetchAllAccountInfo": "刷新点数与体力",
+  "settingsApiKeyFetchFailed": "获取失败",
   "settingsSectionWebSearch": "网络搜索",
   "settingsAnySearchKeyTitle": "AnySearch API Key",
   "settingsImageSaveTemplateTitle": "图片命名模板",
   "settingsImageSaveTemplatePreview": "路径示例（相对于存储目录）",
   "settingsImageSaveInsertMacro": "插入宏",
   "settingsImageSavePreset": "套用示例",
-  "settingsImageSaveDefault": "默认命名",
-  "settingsImageSaveByDate": "按日期分目录",
-  "settingsImageSaveByModel": "按月份和模型分目录",
+  "settingsImageSaveDefault": "默认",
+  "settingsImageSaveByDate": "按日期",
+  "settingsImageSaveByModel": "按月份与模型",
   "settingsImageSaveInvalidMacro": "宏名称或日期格式无效，或花括号未配对。请从“插入宏”选择。",
   "settingsImageSaveInvalidPath": "请使用相对路径；不能含空目录、..、绝对路径、非法字符或使用 cache / board_refs 根子目录。",
   "settingsImageSaveTooLong": "模板最多 512 个字符，最多 7 层子目录。",
   "settingsSaveDirTitle": "本地存储目录",
-  "settingsAndroidSaveDirSubtitle": "图片与历史保存在应用可写目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。",
+  "settingsAndroidSaveDirSubtitle": "图片与历史保存在应用私有目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。",
   "settingsSaveDirHint": "存储路径...",
   "settingsChooseButton": "选择",
   "settingsAutoSaveTitle": "自动保存生成图片",
@@ -146,8 +141,8 @@
     }
   },
   "settingsStreamPreviewTitle": "实时生图预览",
-  "settingsImagePersistenceTitle": "图片历史持久化",
-  "settingsMaxImagesTitle": "可持久化图像上限",
+  "settingsImagePersistenceTitle": "重启后保留图片历史",
+  "settingsMaxImagesTitle": "历史图片保留上限",
   "settingsImageCount": "{count} 张",
   "@settingsImageCount": {
     "placeholders": {
@@ -157,7 +152,7 @@
     }
   },
   "settingsSectionTagAutocomplete": "Danbooru 标签补全",
-  "settingsTagAutocompleteTitle": "标签智能自动补全",
+  "settingsTagAutocompleteTitle": "标签自动补全",
   "settingsDictUpdateTitle": "词库在线更新",
   "settingsDictUpdateNowButton": "立即更新",
   "settingsDictAutoCheckTitle": "启动时自动检查更新",
@@ -212,11 +207,11 @@
   "settingsModelDisplayNameHint": "如 DeepSeek R1",
   "settingsModelId": "模型 ID",
   "settingsModelIdHint": "发送给 API 的模型标识",
-  "settingsModelTemperature": "温度 (Temperature)",
-  "settingsModelReasoning": "深度思考 (Reasoning)",
+  "settingsModelTemperature": "温度",
+  "settingsModelReasoning": "深度思考",
   "settingsModelThinkingEffort": "思考等级",
   "settingsModelMultimodal": "多模态 (图像输入)",
-  "settingsModelImageOutput": "图像输出 (绘图模型)",
+  "settingsModelImageOutput": "图像输出",
   "settingsModelContextWindow": "上下文窗口 (tokens)",
   "settingsModelMaxTokens": "最大输出 (tokens)",
   "settingsAdd": "添加",
@@ -230,7 +225,7 @@
     }
   },
   "settingsFetchModelsEnterBaseUrl": "请先填写有效的 API 基础 URL",
-  "settingsFetchModelsSuccess": "成功拉取 {count} 个模型",
+  "settingsFetchModelsSuccess": "已获取 {count} 个模型",
   "@settingsFetchModelsSuccess": {
     "placeholders": {
       "count": {
@@ -238,7 +233,7 @@
       }
     }
   },
-  "settingsFetchModelsSuccessWithEnriched": "成功拉取 {count} 个模型，{enrichedCount} 个已匹配 models.dev 元数据",
+  "settingsFetchModelsSuccessWithEnriched": "已获取 {count} 个模型，其中 {enrichedCount} 个已补全 models.dev 参数信息",
   "@settingsFetchModelsSuccessWithEnriched": {
     "placeholders": {
       "count": {
@@ -258,23 +253,21 @@
       }
     }
   },
-  "settingsSectionProviderSelection": "服务商选择",
-  "settingsSectionProviderProfile": "服务商信息与接口",
+  "settingsSectionProviderSelection": "供应商选择",
+  "settingsSectionProviderProfile": "供应商信息与接口",
   "settingsSectionModels": "模型列表",
-  "settingsSectionImageEdit": "AI 整图编辑",
-  "settingsNewProviderButton": "新建",
+  "settingsSectionImageEdit": "AI 图像编辑",
   "settingsDeleteCurrentProviderTooltip": "删除当前供应商",
   "settingsProviderName": "供应商名称",
   "settingsProviderNameHint": "如 DeepSeek / OpenAI / 本地 Ollama",
   "settingsApiEndpointAndProtocol": "API 接口与协议",
   "settingsLlmApiKeyTitle": "LLM API Key",
   "settingsThinkingParamFormat": "思考参数格式",
-  "settingsFetchingModels": "拉取中...",
-  "settingsFetchModelsOnline": "在线拉取模型",
-  "settingsImageEditModelTitle": "绘图模型",
-  "settingsDropdownNotConfigured": "未配置",
+  "settingsFetchingModels": "获取中...",
+  "settingsFetchModelsOnline": "在线获取模型",
+  "settingsImageEditModelTitle": "图像模型",
   "settingsDropdownNoModelSelected": "未选择模型",
-  "settingsImageEditUnrecognizedModel": "{modelId} (未识别为绘图模型)",
+  "settingsImageEditUnrecognizedModel": "{modelId}（未识别为图像模型）",
   "@settingsImageEditUnrecognizedModel": {
     "placeholders": {
       "modelId": {
@@ -288,11 +281,11 @@
   "settingsModelSortNameDesc": "名称 Z-A",
   "settingsModelSortContextDesc": "上下文从大到小",
   "settingsModelSortMaxTokensDesc": "最大输出从大到小",
-  "settingsModelSortThinkingFirst": "支持思考优先",
-  "settingsModelSortMultimodalFirst": "支持多模态优先",
-  "settingsModelSortImageOutputFirst": "绘图模型优先",
-  "settingsFilterImageOnly": "仅绘图模型",
-  "settingsFilterImageOnlyTooltip": "仅显示具备图像输出能力的模型 (如 nano banana / gpt-image)",
+  "settingsModelSortThinkingFirst": "思考优先",
+  "settingsModelSortMultimodalFirst": "多模态优先",
+  "settingsModelSortImageOutputFirst": "图像模型优先",
+  "settingsFilterImageOnly": "仅图像模型",
+  "settingsFilterImageOnlyTooltip": "仅显示支持图像输出的模型",
   "settingsModelCount": "{current} / {total} 个模型",
   "@settingsModelCount": {
     "placeholders": {
@@ -314,7 +307,6 @@
     }
   },
   "settingsBadgeBuiltin": "内置",
-  "settingsBadgeCustom": "自定义",
   "settingsSectionPresetSelection": "预设选择",
   "settingsSectionPresetProfile": "预设信息与系统提示词",
   "settingsSectionAvailableSkills": "可用技能",
@@ -322,7 +314,6 @@
   "settingsSectionModifiableParams": "可修改的参数",
   "presetBadgeActiveDefault": "当前默认",
   "presetSetAsActiveDefault": "设为当前默认",
-  "presetNewButton": "新建",
   "presetDeleteTooltip": "删除此预设",
   "presetDefaultCustomName": "自定义预设",
   "presetNewName": "新预设 {index}",
@@ -355,32 +346,23 @@
   "presetDisplayName": "预设显示名称",
   "presetDisplayNameHint": "如 V5 自然语言架构师",
   "presetDescription": "预设描述",
-  "presetDescriptionHint": "如 擅长 V5 自然语言散文提示词...",
-  "presetSystemPrompt": "系统提示词 (System Prompt - 作为对话首要根基指令)",
+  "presetDescriptionHint": "如：擅长 V5 自然语言提示词...",
+  "presetSystemPrompt": "系统提示词",
   "presetSystemPromptHint": "输入 AI 助手的核心人设与工作流指引...",
-  "presetImportSkill": "导入技能",
-  "presetNewSkill": "新建 Skill",
-  "presetNewCustomTool": "新建自定义工具",
   "presetParamPrompt": "提示词",
-  "presetParamNegativePrompt": "负向提示词",
-  "presetParamModel": "模型",
-  "presetParamResolution": "分辨率",
   "presetParamWidth": "宽度",
   "presetParamHeight": "高度",
-  "presetParamSteps": "步数",
-  "presetParamScale": "CFG",
+  "presetParamScale": "提示词引导",
   "presetParamCfgRescale": "CFG Rescale",
-  "presetParamSampler": "采样器",
-  "presetParamNoiseSchedule": "噪声调度",
   "presetParamQualityPreset": "质量标签",
   "presetParamCharacterAiPosition": "角色定位模式",
   "skillTooltipExport": "导出技能包 (.zip)",
-  "skillTooltipEdit": "查看与编辑 Skill",
-  "skillTooltipDelete": "删除 Skill",
+  "skillTooltipEdit": "查看与编辑技能",
+  "skillTooltipDelete": "删除技能",
   "skillNoDescription": "暂无描述",
   "skillDialogImportTitle": "导入技能",
-  "skillDialogNewTitle": "新建 Skill",
-  "skillDialogEditTitle": "编辑 Skill ({name})",
+  "skillDialogNewTitle": "新建技能",
+  "skillDialogEditTitle": "编辑技能 ({name})",
   "@skillDialogEditTitle": {
     "placeholders": {
       "name": {
@@ -392,10 +374,8 @@
   "skillEditorTabRaw": "SKILL.md 源码",
   "skillCopySkillMd": "复制 SKILL.md",
   "skillCopySuccess": "已复制标准 SKILL.md 内容至剪贴板",
-  "skillSave": "保存 Skill",
-  "skillFieldId": "标识",
+  "skillSave": "保存技能",
   "skillFieldIdHint": "如 v5-architect",
-  "skillFieldName": "名称",
   "skillFieldNameHint": "如 V5 自然语言架构师",
   "skillFieldDescription": "技能描述",
   "skillFieldDescriptionHint": "简要说明该技能擅长处理的任务场景...",
@@ -430,10 +410,9 @@
       }
     }
   },
-  "skillIdEmptyError": "Skill 标识 (ID) 不能为空",
+  "skillIdEmptyError": "技能标识不能为空",
   "toolTooltipEdit": "编辑工具",
   "toolTooltipInspectSchema": "查看 Schema",
-  "toolTooltipDelete": "删除自定义工具",
   "toolNoDescription": "暂无工具描述",
   "toolDialogSchemaTitle": "工具 Schema ({label})",
   "@toolDialogSchemaTitle": {
@@ -462,7 +441,7 @@
   "toolCopySchema": "复制 Schema",
   "toolCopySchemaSuccess": "已复制 Schema JSON 至剪贴板",
   "toolFieldOutputTemplate": "输出模板",
-  "toolFieldOutputTemplateHint": "如：已成功执行并构建结果：{placeholder}",
+  "toolFieldOutputTemplateHint": "如：执行完成，结果：{placeholder}",
   "@toolFieldOutputTemplateHint": {
     "placeholders": {
       "placeholder": {
@@ -471,7 +450,7 @@
     }
   },
   "toolSave": "保存工具",
-  "toolNameEmptyError": "工具名称 (Name) 不能为空",
+  "toolNameEmptyError": "工具名称不能为空",
   "toolSchemaParseError": "Schema JSON 解析失败: {error}",
   "@toolSchemaParseError": {
     "placeholders": {
@@ -483,26 +462,23 @@
   "settingsSaveButton": "保存设置",
   "settingsSectionModelAndSampler": "模型与采样器",
   "settingsDefaultModelTitle": "默认生图模型",
-  "settingsDefaultSamplerTitle": "默认采样算法",
+  "settingsDefaultSamplerTitle": "默认采样器",
   "settingsDefaultNoiseScheduleTitle": "默认噪声调度",
-  "settingsSectionDefaultStepsAndScale": "默认步数与引导强度",
-  "settingsDefaultStepsTitle": "默认步数 (Steps)",
-  "settingsDefaultScaleTitle": "默认 CFG Scale",
-  "settingsSectionAgentLoop": "助手循环",
-  "settingsAgentMaxTurnsTitle": "Agent 最大工具轮数",
+  "settingsSectionDefaultStepsAndScale": "默认步数与提示词引导",
+  "settingsDefaultStepsTitle": "步数",
+  "settingsDefaultScaleTitle": "提示词引导",
+  "settingsSectionAgentLoop": "执行限制",
+  "settingsAgentMaxTurnsTitle": "最大工具调用轮数",
   "settingsSectionUsageBill": "用量账单",
   "billPeriodToday": "今天",
   "billPeriodLast7Days": "近 7 天",
   "billPeriodLast30Days": "近 30 天",
-  "billPeriodAll": "全部",
   "billEmptyRecords": "该周期内暂无用量记录",
-  "billTableHeaderModel": "模型",
   "billTableHeaderRequests": "请求数",
   "billTableHeaderOutput": "输出",
   "billTableHeaderCacheRead": "缓存读",
   "billTableHeaderHitRate": "命中率",
   "billTableHeaderTotal": "总计",
-  "billTableTotalRow": "总计",
   "billTabModelUsage": "模型用量",
   "billTabImageStats": "生图统计",
   "billFilterAllProviders": "全部供应商",
@@ -526,18 +502,15 @@
   "billMetricImageTotal": "总生图数",
   "billMetricImageOpusFree": "Opus 免费",
   "billMetricImagePaidOrOther": "其他 / 需点数",
-  "billMetricImageTopSource": "主力来源",
+  "billMetricImageTopSource": "主要来源",
   "billTableHeaderCost": "金额",
   "billTableHeaderSource": "来源",
   "billTableHeaderCount": "次数",
   "billTableHeaderShare": "占比",
   "billCostUnpriced": "未定价",
   "billImageEmptyRecords": "该周期内暂无生图记录",
-  "billImageSourceNovelAi": "NovelAI",
   "billImageSourceInpaint": "局部修复",
   "billImageSourceUpscale": "官方超分",
-  "billImageSourceComfyUi": "ComfyUI",
-  "billImageSourceAiEdit": "AI 整图编辑",
   "billImageSourcePreview": "词库预览",
   "billImageCountUnit": "{count} 张",
   "@billImageCountUnit": {
@@ -547,13 +520,12 @@
       }
     }
   },
-  "paramsPageTitle": "参数设置",
   "paramsSectionModel": "模型",
   "paramsEffort": "算力",
-  "paramsEffortHigh": "通常",
-  "paramsEffortMedium": "节约",
-  "paramsEffortMediumHint": "锁定 14 步和 Euler Ancestral，不能改提示词引导重缩放，也不能改排除词或预设。正向提示词里的负权重仍然可用。",
-  "promptsMediumUcLocked": "节约档使用固定排除词。这里的内容会保留，切回通常后恢复。",
+  "paramsEffortHigh": "高",
+  "paramsEffortMedium": "中",
+  "paramsEffortMediumHint": "锁定 14 步与 Euler Ancestral，不支持调整提示词引导重缩放及自定义负面提示词；正向提示词中的负权重仍可用。",
+  "promptsMediumUcLocked": "中算力档使用固定负面提示词预设。此处内容会保留，切回高算力档后恢复。",
   "paramsSteps": "步数",
   "paramsPromptGuidance": "提示词引导强度",
   "paramsSectionSeed": "种子",
@@ -576,7 +548,7 @@
   "paramsSeedTimingAfter": "生成后",
   "paramsSectionSampler": "采样器",
   "paramsSeedModeGroup": "种子模式",
-  "paramsSeedTimingGroup": "生成控制",
+  "paramsSeedTimingGroup": "更新时机",
   "paramsSeedRandomizeNow": "立即随机种子",
   "paramsSeedResetRandom": "清空重置为随机 (-1)",
   "paramsSectionAdvanced": "高级设置",
@@ -589,7 +561,7 @@
   "resolutionOrientationLandscape": "横向",
   "resolutionOrientationPortrait": "纵向",
   "resolutionOrientationSquare": "正方形",
-  "resolutionOrientationSquareDisabled": "Square (Wallpaper 暂无 1:1 比例)",
+  "resolutionOrientationSquareDisabled": "正方形（Wallpaper 暂无 1:1 比例）",
   "resolutionSwapTooltip": "交换宽高",
   "watermarkPickImageFailed": "选择图片失败: {error}",
   "@watermarkPickImageFailed": {
@@ -604,9 +576,9 @@
   "watermarkPositionCenter": "居中",
   "watermarkPositionBottomLeft": "左下",
   "watermarkPositionBottomRight": "右下",
-  "watermarkSmartPositionApplied": "已按低信息区域智能选位",
+  "watermarkSmartPositionApplied": "已自动放置到细节最少的区域",
   "watermarkSmartPositionNoImage": "画板暂无图片，无法智能选位",
-  "watermarkPositionTitle": "水印位置",
+  "watermarkPositionTitle": "位置",
   "watermarkSmartPositionTooltip": "智能选位：分析当前画板图像，把水印放到细节最少的区域",
   "watermarkPositionPillTooltip": "在画板上拖动定位水印 (或按 ESC 退出)",
   "watermarkPositionPillLabel": "位置: {position}",
@@ -619,14 +591,13 @@
   },
   "watermarkAutoPosition": "自动选位",
   "watermarkAutoContrast": "自动对比度",
-  "watermarkScalePercent": "水印缩放 (%)",
+  "watermarkScalePercent": "缩放 (%)",
   "watermarkOpacityPercent": "不透明度 (%)",
   "watermarkMarginPercent": "边距比例 (%)",
   "watermarkBlindTitle": "盲水印",
-  "watermarkBlindSubtitle": "频域隐形水印，肉眼不可见；粘贴图片到元数据弹窗可提取",
-  "watermarkBlindEnable": "启用",
+  "watermarkBlindSubtitle": "不可见数字水印，可在元数据弹窗中提取",
   "watermarkBlindTextHint": "签名 / 版权信息文本",
-  "watermarkBlindStrength": "盲水印强度",
+  "watermarkBlindStrength": "强度",
   "watermarkLoadedImage": "已加载水印图片",
   "watermarkChangeImageTooltip": "更换图片",
   "watermarkClearImageTooltip": "清除水印图片",
@@ -651,27 +622,26 @@
     }
   },
   "promptsPageTitle": "提示词管理",
-  "promptsCorePromptHint": "输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair, masterpiece...",
+  "promptsCorePromptHint": "输入标签或自然语言描述，如：1girl, solo, silver hair, masterpiece...",
   "promptsSwitchToTabbedMode": "切换为标签页模式",
-  "promptsCustomUndesiredHint": "输入自定义排除词，如: bad hands, blurry, extra limbs...",
-  "promptsSwitchToStackedMode": "切换为垂直并排模式",
-  "promptsTabbedPromptHint": "输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair...",
+  "promptsCustomUndesiredHint": "输入自定义负面提示词，如：bad hands, blurry, extra limbs...",
+  "promptsSwitchToStackedMode": "切换为上下排列模式",
+  "promptsTabbedPromptHint": "输入标签或自然语言描述，如：1girl, solo, silver hair...",
   "promptsTabbedUndesiredHint": "排除不需要的特征与缺陷，如: lowres, bad anatomy, bad hands...",
   "promptsResizePromptTooltip": "拖动调整提示词输入区高度 (双击重置)",
   "promptsIncreaseWeightTooltip": "增加标签数值权重 (Ctrl+↑，格式 x.x::tag::)",
   "promptsDecreaseWeightTooltip": "降低标签数值权重 (Ctrl+↓，格式 x.x::tag::)",
   "promptsToggleDisabledTooltip": "切换禁用状态 (Ctrl+/)",
   "promptsFormatTooltip": "格式化与SD语法转换 (Ctrl+Shift+F)",
-  "promptsTagBrowserTooltip": "打开 Danbooru 标签灵感库",
+  "promptsTagBrowserTooltip": "打开 Danbooru 标签库",
   "charPromptDeckTabCharacter": "多角色提示词",
   "charPromptDeckTabAffixes": "固定词缀",
   "charPromptEnabled": "已启用",
   "charPromptDisabled": "已停用",
   "charPromptPositionAi": "AI 自动",
-  "charPromptPositionCustom": "自定义",
   "charPromptUnsupportedModel": "当前模型不支持角色提示词 (仅 V4 及以上模型生效)，下方配置将保留但不会参与生成。",
   "charPromptEmptyTitle": "暂无独立角色提示词",
-  "charPromptEmptyDescription": "点击右上角「添加角色」按钮即可开启多角色防串色隔离生图",
+  "charPromptEmptyDescription": "点击右上角「添加角色」分别配置每个角色的提示词与位置",
   "charPromptExitCanvasEditTooltip": "退出画板位置编辑",
   "charPromptEnterCanvasEditTooltip": "在中间画板编辑角色位置",
   "charPromptCanvasEditing": "编辑中",
@@ -702,13 +672,13 @@
   "charPromptNegativePromptHint": "角色负面提示词 (可选)，如: bad hands, blurry...",
   "charPromptResizeNegativeTooltip": "拖动调整负面提示词高度 (双击重置)",
   "affixResizePrefixTooltip": "拖动调整前置词高度 (双击重置)",
-  "affixResizeSuffixTooltip": "拖动调整后缀词高度 (双击重置)",
+  "affixResizeSuffixTooltip": "拖动调整后置词高度 (双击重置)",
   "affixSaveStyleLabel": "存为画风",
-  "affixSaveStyleTooltip": "将当前前缀词、后缀词和负面提示词保存为画风预设",
+  "affixSaveStyleTooltip": "将当前前置词、后置词和负面提示词保存为画风预设",
   "affixStylePresetsLabel": "画风库",
-  "affixStylePresetsTooltip": "从词库一键填入画风预设（前置词、后置词与负面词）",
+  "affixStylePresetsTooltip": "从词库应用画风预设（前置词、后置词与负面提示词）",
   "affixStylePresetsEmpty": "词库暂无风格条目，可先点击「存为画风」创建",
-  "affixSaveStyleEmptyNotice": "当前前置词、后缀词和负面提示词均为空",
+  "affixSaveStyleEmptyNotice": "当前前置词、后置词和负面提示词均为空",
   "affixAppliedStyleNotice": "已填入画风预设: {title}",
   "@affixAppliedStyleNotice": {
     "placeholders": {
@@ -720,60 +690,53 @@
   "bannedWordsTitle": "排除违禁词",
   "bannedWordsSubtitle": "仅对助手隐藏，不影响生图",
   "bannedWordsHint": "输入要对助手隐藏的词条，用逗号分隔...",
-  "annotHistoryTitle": "历史记录 ",
   "annotHistoryEmpty": "无图片",
-  "annotHistoryAddedAsReference": "已将历史图片添加为大画布参考图",
   "annotHistoryImportTooltip": "导入本地图片为参考图",
-  "annotHistoryImportImage": "导入图片",
   "inpaintPageTitle": "修复设置",
   "inpaintSectionMode": "修复模式",
-  "inpaintModeFocus": "焦点特写",
-  "inpaintModeStandard": "常规重绘",
-  "inpaintModeAiEdit": "AI 整图编辑",
+  "inpaintModeFocus": "焦点",
+  "inpaintModeStandard": "标准",
+  "inpaintModeAiEdit": "AI 编辑",
   "inpaintAiEditAspectRatio": "生图比例",
   "inpaintAiEditFollowSource": "跟随原图",
   "inpaintAiEditResolution": "生图分辨率",
-  "inpaintAiEditDefaultResolution": "默认",
   "inpaintAiEditTask": "任务模式",
-  "inpaintAiEditTaskEdit": "标准编辑",
-  "inpaintAiEditTaskUpscale": "直接超分",
+  "inpaintAiEditTaskEdit": "图像编辑",
+  "inpaintAiEditTaskUpscale": "超分放大",
   "inpaintAiEditTaskDecompose": "图层拆分",
   "inpaintAiEditTaskSvgLayering": "分层 SVG",
   "inpaintAiEditThinkingLevel": "思考强度",
-  "inpaintAiEditThinkingDefault": "默认",
-  "inpaintAiEditThinkingMinimal": "极简",
-  "inpaintAiEditThinkingMedium": "中等",
-  "inpaintAiEditThinkingHigh": "深度",
+  "inpaintAiEditThinkingMinimal": "极低",
+  "inpaintAiEditThinkingMedium": "中",
+  "inpaintAiEditThinkingHigh": "高",
   "inpaintAiEditTransparentBackground": "透明背景 (RGBA PNG)",
   "inpaintAiEditMultiTurn": "多轮连续编辑",
   "inpaintAiEditSessionActive": "已衔接上一轮",
   "inpaintAiEditResetSession": "重置会话",
   "inpaintDecomposeInstructionHint": "可选：描述需要拆分的图层，留空按默认拆出背景与透明前景...",
   "inpaintSvgInstructionHint": "可选：描述矢量排版或可编辑文字要求，留空按原图生成分层 SVG...",
-  "inpaintContextPadding": "外延上下文 (px)",
+  "inpaintContextPadding": "选区外扩 (px)",
   "inpaintStrength": "重绘强度",
-  "inpaintNoise": "附加噪声",
-  "inpaintSectionInstruction": "修改指令设置",
-  "inpaintSectionPrompt": "提示词设置",
-  "inpaintReuseMainPromptAsInstruction": "复用主工作台正向词作为指令",
-  "inpaintReuseMainPrompt": "复用主工作台正向词",
+  "inpaintNoise": "噪声",
+  "inpaintSectionInstruction": "修改指令",
+  "inpaintSectionPrompt": "提示词",
+  "inpaintReuseMainPromptAsInstruction": "复用工作台提示词作为指令",
+  "inpaintReuseMainPrompt": "复用工作台提示词",
   "inpaintCustomInstruction": "自定义修改指令",
-  "inpaintCustomPrompt": "修复专属正向词",
+  "inpaintCustomPrompt": "自定义提示词",
   "inpaintInstructionHint": "输入自然语言修改指令，如: 把背景换成夕阳下的海滩...",
-  "inpaintPromptHint": "输入修复专属正向提示词...",
-  "inpaintMainPrompt": "主工作台正向词",
-  "inpaintMainNegativePrompt": "主工作台负向词",
-  "inpaintReuseMainNegative": "复用主工作台负向词",
-  "inpaintCustomNegative": "修复专属负向词",
-  "inpaintNegativePromptHint": "输入修复专属负向提示词...",
-  "inpaintImageModel": "绘图模型",
-  "inpaintConsumeQuota": "消耗绘图模型额度",
+  "inpaintPromptHint": "输入自定义正向提示词...",
+  "inpaintMainPrompt": "工作台提示词",
+  "inpaintMainNegativePrompt": "工作台负面提示词",
+  "inpaintReuseMainNegative": "复用工作台负面提示词",
+  "inpaintCustomNegative": "自定义负面提示词",
+  "inpaintNegativePromptHint": "输入自定义负面提示词...",
+  "inpaintConsumeQuota": "消耗图像模型额度",
   "inpaintProvider": "供应商",
-  "inpaintModel": "模型",
-  "inpaintLatentFocusGeometry": "潜空间焦点几何",
+  "inpaintLatentFocusGeometry": "焦点重绘区域",
   "inpaintRequiresPoints": "需消耗点数",
   "inpaintTargetSelection": "目标选区",
-  "inpaintContextCrop": "上下文外延",
+  "inpaintContextCrop": "外扩裁剪区",
   "inpaintRequestResolution": "请求分辨率",
   "inpaintSupersample": "{scale}x 超采样",
   "@inpaintSupersample": {
@@ -793,7 +756,7 @@
   },
   "inpaintReusedPromptEmpty": "（内容为空，可至提示词管理页配置）",
   "inpaintOverlayEmptyHint": "生成或选择一张图片后即可开始局部修复",
-  "inpaintOverlayContextCrop": "上下文外延 +{padding}px",
+  "inpaintOverlayContextCrop": "外扩范围 +{padding}px",
   "@inpaintOverlayContextCrop": {
     "placeholders": {
       "padding": {
@@ -802,7 +765,7 @@
     }
   },
   "inpaintOverlayInProgress": "局部修复中...",
-  "inpaintOverlayAiEditHint": "AI 整图编辑 · 整张图片重绘，无需框选区域",
+  "inpaintOverlayAiEditHint": "AI 编辑 · 作用于整张图片，无需框选区域",
   "inpaintToolRect": "框选",
   "inpaintToolBrush": "画笔",
   "inpaintToolEraser": "橡皮",
@@ -813,14 +776,13 @@
   "inpaintAdoptAsSource": "设为底图",
   "inpaintAdoptedAsSource": "已设为新修复底图",
   "inpaintViewResult": "查看结果",
-  "inpaintEditMask": "改蒙版",
+  "inpaintEditMask": "编辑蒙版",
   "inpaintRetry": "重新修复",
   "inpaintDiscardResults": "收起结果",
   "inpaintPrevResult": "上一张结果",
   "inpaintNextResult": "下一张结果",
   "inpaintFreeShort": "免费",
   "inpaintPointsShort": "需点数",
-  "inpaintParamsToggleTooltip": "修复设置",
   "canvasImportedReference": "已导入参考图: {fileName}",
   "@canvasImportedReference": {
     "placeholders": {
@@ -860,16 +822,12 @@
   "paletteAppliedAccent": "已设为主题强调色",
   "paletteCopiedHex": "已复制色值",
   "paletteM3PreviewTitle": "MD3 取色方案预览",
-  "paletteM3PreviewLight": "亮色",
-  "paletteM3PreviewDark": "暗色",
   "paletteM3TokenPrimary": "主色",
-  "paletteM3TokenLight": "亮档",
-  "paletteM3TokenDark": "深档",
+  "paletteM3TokenLight": "浅色",
+  "paletteM3TokenDark": "深色",
   "paletteM3TokenTint": "底色",
   "canvasActionDeleteFromHistory": "从历史记录删除",
-  "canvasDeletedFromHistory": "已从历史记录删除图片",
   "canvasActionClearHistory": "清空历史记录",
-  "canvasClearedHistory": "已清空历史记录",
   "canvasClearHistoryAutoSaveMessage": "确定要清空画板历史中的 {count} 张图片吗？仅清空界面记录，本地已保存的图片文件会保留，此操作无法撤销。",
   "@canvasClearHistoryAutoSaveMessage": {
     "placeholders": {
@@ -889,7 +847,7 @@
   "canvasHistoryEmpty": "暂无历史",
   "canvasCopySeedTooltip": "点击复制随机种子",
   "canvasCopiedSeed": "已复制种子到剪贴板",
-  "canvasEnterAnnotationTooltip": "进入画板批注模式 (圈选/锚点/整图)",
+  "canvasEnterAnnotationTooltip": "进入批注模式（选区 / 图钉 / 整图）",
   "canvasAnnotate": "批注",
   "canvasAnnotateWithCount": "批注 ({count})",
   "@canvasAnnotateWithCount": {
@@ -922,9 +880,8 @@
   "metadataDialogTitle": "图像元数据读取",
   "metadataPromptTitle": "正向提示词",
   "metadataCopiedPrompt": "已复制正向提示词",
-  "metadataNegativePromptTitle": "负向提示词",
-  "metadataCopiedNegativePrompt": "已复制负向提示词",
-  "metadataDimensionAuto": "自动",
+  "metadataNegativePromptTitle": "负面提示词",
+  "metadataCopiedNegativePrompt": "已复制负面提示词",
   "metadataDimensions": "尺寸: {width} x {height}",
   "@metadataDimensions": {
     "placeholders": {
@@ -936,16 +893,7 @@
       }
     }
   },
-  "metadataCharacterPromptsTitle": "多角色提示词",
-  "metadataCharacterIndex": "角色 {index}",
-  "@metadataCharacterIndex": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "metadataNegativePrefix": "负向: {negative}",
+  "metadataNegativePrefix": "负面：{negative}",
   "@metadataNegativePrefix": {
     "placeholders": {
       "negative": {
@@ -954,16 +902,8 @@
     }
   },
   "metadataParametersTitle": "生成参数",
-  "metadataParamModel": "模型",
   "metadataParamUnknown": "未知",
-  "metadataParamSampler": "采样算法",
-  "metadataParamDefault": "默认",
-  "metadataParamSteps": "步数",
-  "metadataParamSeed": "种子 (Seed)",
-  "metadataParamSeedRandom": "随机",
-  "metadataParamNoiseSchedule": "噪声调度",
-  "metadataParamQualityPreset": "质量预设",
-  "metadataParamUcPreset": "UC 预设",
+  "metadataParamQualityPreset": "质量标签预设",
   "metadataParamTransparentBg": "透明背景",
   "metadataParamEnabled": "开启",
   "metadataRawJsonTitle": "原始元数据",
@@ -976,7 +916,7 @@
   "metadataImportSelection": "选择要填入的内容",
   "metadataImportSelectAll": "全选",
   "metadataImportSelectNone": "全不选",
-  "metadataImportQuality": "质量词开关与预设",
+  "metadataImportQuality": "质量标签与预设",
   "dockAbortWithSteps": "终止生成 ({current}/{total})",
   "@dockAbortWithSteps": {
     "placeholders": {
@@ -996,6 +936,15 @@
       }
     }
   },
+  "dockFree": "Free",
+  "dockAnlasAmount": "{amount} Anlas",
+  "@dockAnlasAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
   "dockGenerateNeedPoints": "生成图片 (需点数)",
   "dockNoAccountInfo": "未获取账号信息 (请检查 API Key)",
   "dockAiEditing": "AI 编辑中...",
@@ -1003,7 +952,7 @@
   "dockRefreshTooltip": "刷新体力与点数",
   "dockSwitchApiKeyTooltip": "切换 NovelAI Key",
   "dockSwitchApiKeyTitle": "切换账号",
-  "dockRefreshAllAccountsTooltip": "一键拉取全部账号点数与体力",
+  "dockRefreshAllAccountsTooltip": "刷新全部账号点数与体力",
   "dockManageApiKeys": "管理 API Key",
   "dockApiKeyEmptyHint": "未配置 Key",
   "sidebarTabParameters": "参数",
@@ -1014,7 +963,7 @@
   "sidebarExpandTooltip": "展开左侧栏",
   "promptResizeTooltip": "拖动调整高度 (双击重置)",
   "studioClipboardImageDefaultName": "剪贴板图片.png",
-  "boardPastedImage": "已粘贴图片至大画布",
+  "boardPastedImage": "已粘贴图片至批注画板",
   "boardImportedReferenceNamed": "已导入参考图: {name}",
   "@boardImportedReferenceNamed": {
     "placeholders": {
@@ -1023,18 +972,18 @@
       }
     }
   },
-  "boardAddedHistoryImage": "已将历史图片添加为大画布参考图",
+  "boardAddedHistoryImage": "已将历史图片添加为参考图",
   "boardDropInternalHint": "松开鼠标放置参考图",
   "boardDropExternalHint": "松开鼠标导入外部参考图",
   "boardExitAnnotation": "退出批注",
   "boardSendAllToAi": "发送批注",
   "boardWireMissedTarget": "未命中选区/图钉，已取消连线",
   "boardToolPan": "漫游",
-  "boardToolRect": "圈选选区",
-  "boardToolPoint": "图钉锚点",
-  "boardToolAddNote": "+ 便利贴",
+  "boardToolRect": "选区",
+  "boardToolPoint": "图钉",
+  "boardToolAddNote": "+ 便签",
   "boardToolAddImage": "+ 参考图",
-  "boardToolPasteImage": "粘贴图 ({shortcut})",
+  "boardToolPasteImage": "粘贴图片 ({shortcut})",
   "boardToolResetView": "适应视口",
   "boardImageCardMainTitle": "主图",
   "boardImageCardRefTitle": "参考图 ({width}x{height})",
@@ -1050,9 +999,8 @@
   },
   "boardImageCardRemoveTooltip": "移除参考图卡片",
   "boardImageResizeTooltip": "拖拽调节图片卡片大小 (按住 Shift 锁定宽高比)",
-  "boardImageSendToInpaint": "发送到修复",
   "boardAnnotationDeleteRect": "删除选区",
-  "boardAnnotationDeletePoint": "删除锚点",
+  "boardAnnotationDeletePoint": "删除图钉",
   "boardAnnotationResizeRect": "拖拽调节选区大小",
   "boardAnnotationSelectTooltip": "点击选中该批注",
   "boardWireDragSourceTooltip": "按住拖出连线到选区/图钉",
@@ -1079,7 +1027,6 @@
   "libraryImportJson": "导入词库 (JSON)",
   "libraryManageButton": "管理",
   "libraryNewCombo": "新建词组合",
-  "libraryCategoryAll": "全部",
   "libraryExportCopied": "已复制词库 JSON 到剪贴板（不含本机预览图与参考图路径，完整图片备份请使用云同步）",
   "libraryExportFailed": "导出失败: {error}",
   "@libraryExportFailed": {
@@ -1139,15 +1086,6 @@
     }
   },
   "libraryReturnToWorkbench": "返回工作台",
-  "libraryDeleteDialogTitle": "删除词组合",
-  "libraryDeleteDialogMessage": "确定要删除词组合「{title}」吗？此操作无法撤销。",
-  "@libraryDeleteDialogMessage": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "libraryDeletedCombo": "已删除词组合: {title}",
   "@libraryDeletedCombo": {
     "placeholders": {
@@ -1158,7 +1096,7 @@
   },
   "libraryEmptyTitle": "词库暂无条目",
   "libraryNoMatchingTitle": "没有匹配的词组合",
-  "libraryEmptyDescription": "点击右上角「新建词组合」创建您的第一个专属提示词组合",
+  "libraryEmptyDescription": "点击右上角「新建词组合」创建词库条目",
   "libraryNoMatchingDescription": "请尝试更换搜索词或分类筛选条件",
   "libraryResetFilter": "重置筛选条件",
   "libraryCardCopiedPrompt": "已复制「{title}」提示词到剪贴板",
@@ -1173,32 +1111,14 @@
   "libraryMenuReplacePrompt": "替换工作台提示词",
   "libraryMenuAddAsCharacter": "添加为多角色卡片",
   "libraryMenuSendToAgent": "发送到助手输入框",
-  "libraryMenuApplyStyleReplace": "一键填入画风 (覆盖词缀与负面词)",
-  "libraryMenuApplyStyleAppend": "追加到词缀与负面词",
-  "libraryMenuCopyPrompt": "复制提示词",
+  "libraryMenuApplyStyleReplace": "应用画风（覆盖词缀与负面提示词）",
+  "libraryMenuApplyStyleAppend": "追加到词缀与负面提示词",
   "libraryMenuEdit": "编辑",
   "libraryCardApply": "应用到工作台",
   "libraryCardApplyStyle": "应用画风",
-  "libraryCardSendToAgentTooltip": "发送到助手输入框",
-  "libraryApplyStyleSuccess": "已填入画风预设: {title}",
-  "@libraryApplyStyleSuccess": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "libraryCardAddAsCharacterTooltip": "添加为工作台多角色卡片",
   "libraryCardAddCharacter": "+ 角色",
   "libraryEditCustomCategoryOption": "自定义...",
-  "libraryEditPickImageFailed": "选择图片失败: {error}",
-  "@libraryEditPickImageFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "libraryEditAdoptedCanvasImage": "已采用当前画板图像作为预览图",
   "libraryEditCanvasNoImage": "画板当前暂无生成的图像",
   "libraryEditWorkspacePromptEmpty": "工作台主提示词为空",
@@ -1230,7 +1150,6 @@
     }
   },
   "libraryEditDialogTitleEdit": "编辑词组合",
-  "libraryEditDialogTitleNew": "新建词组合",
   "libraryEditFieldTitle": "组合名称",
   "libraryEditFieldTitleHint": "例如：赛博朋克猫耳少女 / 日系水彩插画",
   "libraryEditFieldCategory": "分类",
@@ -1238,18 +1157,17 @@
   "libraryEditFieldPrompt": "主提示词",
   "libraryEditFillFromPrompt": "填入工作台主词",
   "libraryEditFieldPromptHint": "输入正向提示词 (如: 1girl, hatsune miku, cybernetic...)",
-  "libraryEditFieldPrefix": "前置词 (Prefix)",
+  "libraryEditFieldPrefix": "前置词",
   "libraryEditFieldPrefixHint": "放置于主提示词最前的画风/画师前缀 (如: artist:..., watercolor style...)",
-  "libraryEditFieldSuffix": "后置词 (Suffix)",
+  "libraryEditFieldSuffix": "后置词",
   "libraryEditFieldSuffixHint": "放置于主提示词最后的画风后缀 (如: very aesthetic, soft lighting...)",
   "libraryEditFillAllStyleFromWorkbench": "从工作台填入画风",
-  "libraryEditWorkspaceStyleEmpty": "工作台前置词、后缀词和负面提示词均为空",
-  "libraryEditStyleContentEmpty": "请至少填写前置词、后缀词或负面提示词中的一项",
-  "libraryEditFieldNegative": "负面提示词",
+  "libraryEditWorkspaceStyleEmpty": "工作台前置词、后置词和负面提示词均为空",
+  "libraryEditStyleContentEmpty": "请至少填写前置词、后置词或负面提示词中的一项",
   "libraryEditCharacterOnlyBadge": "角色 / 风格可用",
-  "libraryEditFillFromNegative": "填入工作台负向词",
+  "libraryEditFillFromNegative": "填入工作台负面提示词",
   "libraryEditFieldNegativeHint": "角色/画风专有负面词 (如: worst quality, bad hands, mutated...)",
-  "libraryEditFieldTags": "检索标签 (Tags)",
+  "libraryEditFieldTags": "检索标签",
   "libraryEditFieldTagsHint": "用于快速筛选，用逗号分隔 (例如：miku, 水彩, 二次元, 赛博)",
   "libraryEditSaveButton": "保存修改",
   "libraryEditCreateButton": "创建词组合",
@@ -1265,7 +1183,7 @@
       }
     }
   },
-  "tagBrowserTitle": "Danbooru 标签灵感库",
+  "tagBrowserTitle": "Danbooru 标签库",
   "tagBrowserSearchHint": "输入英文或中文搜索 14万+ Danbooru 标签...",
   "tagBrowserAddedTag": "已添加标签: {tag}",
   "@tagBrowserAddedTag": {
@@ -1287,7 +1205,6 @@
     }
   },
   "tagBrowserNoMatchingTitle": "未找到匹配标签",
-  "chatSessionManagementTooltip": "会话管理",
   "chatModelNoVisionNotice": "当前模型不支持图片输入，请先切换到多模态模型",
   "chatMaxAttachmentsNotice": "一次最多附带 {count} 张图片",
   "@chatMaxAttachmentsNotice": {
@@ -1356,15 +1273,15 @@
     }
   },
   "chatThinkingProgress": "正在思考...",
-  "chatConceiving": "构思中...",
+  "chatConceiving": "处理中...",
   "chatRemoveAttachmentTooltip": "移除附件",
   "chatAddAttachmentTooltip": "添加附件",
   "rewindBackTooltip": "返回对话 (ESC)",
-  "rewindTitle": "回溯历史时刻",
+  "rewindTitle": "回溯对话",
   "rewindEscExit": "ESC 退出",
   "rewindEmptyTitle": "当前会话暂无历史对话轮次可回溯",
   "rewindBackAction": "返回对话",
-  "rewindLatestBadge": "(最新时刻)",
+  "rewindLatestBadge": "(最新)",
   "rewindSelectedTurn": "已选择第 #{index} 轮对话",
   "@rewindSelectedTurn": {
     "placeholders": {
@@ -1374,8 +1291,7 @@
     }
   },
   "rewindSelectPrompt": "请在上方列表中选择要回退的轮次",
-  "rewindCancelButton": "取消",
-  "rewindConfirmButton": "回到此时刻",
+  "rewindConfirmButton": "回到此处",
   "rewindDiscardSummary": "撤回后续 {count} 轮，此条消息放回输入框",
   "@rewindDiscardSummary": {
     "placeholders": {
@@ -1403,18 +1319,7 @@
   },
   "sessionRenameTitle": "重命名会话",
   "sessionRenameHint": "请输入会话新名称...",
-  "sessionSave": "保存",
-  "sessionCancel": "取消",
   "sessionDeleteTitle": "删除会话",
-  "sessionDeleteConfirm": "确定要永久删除会话 \"{title}\" 吗？此操作无法撤销。",
-  "@sessionDeleteConfirm": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "sessionDeleteConfirmButton": "删除",
   "sessionDateFormat": "{month}月{day}日 {time}",
   "@sessionDateFormat": {
     "placeholders": {
@@ -1429,7 +1334,6 @@
       }
     }
   },
-  "sessionBackTooltip": "返回对话",
   "sessionTitle": "会话管理",
   "sessionNew": "新建会话",
   "sessionSearchHint": "搜索历史会话...",
@@ -1437,7 +1341,6 @@
   "sessionEmptyTitle": "暂无历史会话记录",
   "sessionCurrentBadge": "当前",
   "sessionRenameAction": "重命名",
-  "sessionDeleteAction": "删除",
   "sessionMessageCount": "{count} 条",
   "@sessionMessageCount": {
     "placeholders": {
@@ -1446,16 +1349,12 @@
       }
     }
   },
-  "sessionGroupToday": "今天",
   "sessionGroupYesterday": "昨天",
-  "sessionGroupLast7Days": "近 7 天",
   "sessionGroupEarlier": "更早",
-  "sessionFilterAll": "全部",
   "sessionFilterEmpty": "空会话",
   "sessionInvertSelection": "反选",
   "askCardDefaultHeader": "向用户提问",
   "askCardPendingConfirm": "待确认",
-  "askCardCancel": "取消",
   "askCardSubmit": "提交回答",
   "askCardCustomInputHint": "输入自定义回答...",
   "askCardNextQuestion": "下一题",
@@ -1476,8 +1375,8 @@
   "tagCatCharacter": "角色",
   "tagCatMeta": "元数据",
   "llmProtocolOpenAiChat": "OpenAI 兼容 (/chat/completions)",
-  "llmProtocolOpenAiResponses": "Response (/responses)",
-  "llmProtocolAnthropicMessages": "Message (/messages)",
+  "llmProtocolOpenAiResponses": "OpenAI Responses (/responses)",
+  "llmProtocolAnthropicMessages": "Anthropic Messages (/messages)",
   "llmProtocolGoogleInteractions": "Google Interactions (/interactions)",
   "llmProtocolOpenAiImages": "图像生成 (/images/generations)",
   "thinkingFormatAuto": "自动 (按端点识别)",
@@ -1635,10 +1534,10 @@
       }
     }
   },
-  "vmChatProviderNotConfigured": "未配置 LLM 提供商，请在设置中添加提供商和 API Key。",
-  "vmChatApiKeyMissing": "当前 LLM 提供商未填写 API Key，请在设置中添加。",
+  "vmChatProviderNotConfigured": "未配置 LLM 供应商，请在设置中添加供应商和 API Key。",
+  "vmChatApiKeyMissing": "当前 LLM 供应商未填写 API Key，请在设置中添加。",
   "vmChatContextWindowInsufficient": "压缩后上下文仍超过模型的安全窗口。请释放旧回复、手动压缩，或切换到更大上下文窗口的模型。",
-  "vmChatModelRequestFailed": "模型请求失败。请检查提供商和模型设置后重试。",
+  "vmChatModelRequestFailed": "模型请求失败。请检查供应商和模型设置后重试。",
   "vmChatForceAborted": "已强制终止当前生成",
   "vmCostNoOpusQuota": "当前账号无 Opus 免费额度",
   "vmCostEstimate": "预计消耗 {cost} Anlas 点数",
@@ -1707,8 +1606,8 @@
     }
   },
   "vmAiEditNoImage": "未找到可供编辑的底图，请先选择或生成图片。",
-  "vmAiEditNoModel": "未配置 AI 整图编辑的绘图模型，请在设置 → Models 页选择绘图模型供应商与模型。",
-  "vmAiEditNoKey": "绘图模型供应商「{provider}」未配置 API Key，请先在设置中填写。",
+  "vmAiEditNoModel": "未配置 AI 编辑模型，请在设置 → 模型页选择供应商与图像模型。",
+  "vmAiEditNoKey": "图像模型供应商「{provider}」未配置 API Key，请先在设置中填写。",
   "@vmAiEditNoKey": {
     "placeholders": {
       "provider": {
@@ -1716,10 +1615,10 @@
       }
     }
   },
-  "vmAiEditEmptyPrompt": "请先输入 AI 整图编辑的修改指令 (修复页提示词设置，或关闭「复用主工作台正向词」后填写)。",
-  "vmAiEditRunning": "AI 整图编辑中 (绘图模型处理中，通常需要数十秒)...",
-  "vmAiEditDone": "AI 整图编辑完成",
-  "vmAiEditDoneLayers": "AI 整图编辑完成，已生成 {count} 个图层",
+  "vmAiEditEmptyPrompt": "请先输入 AI 编辑的修改指令（在修复页关闭「复用工作台提示词作为指令」后填写）。",
+  "vmAiEditRunning": "正在执行 AI 编辑...",
+  "vmAiEditDone": "AI 编辑完成",
+  "vmAiEditDoneLayers": "AI 编辑完成，已生成 {count} 个图层",
   "@vmAiEditDoneLayers": {
     "placeholders": {
       "count": {
@@ -1727,7 +1626,7 @@
       }
     }
   },
-  "vmAiEditDoneSvg": "AI 整图编辑完成，已导出 {count} 个 SVG 文件",
+  "vmAiEditDoneSvg": "AI 编辑完成，已导出 {count} 个 SVG 文件",
   "@vmAiEditDoneSvg": {
     "placeholders": {
       "count": {
@@ -1735,7 +1634,7 @@
       }
     }
   },
-  "vmAiEditDoneLayersAndSvg": "AI 整图编辑完成，已生成 {layers} 个图层并导出 {svgs} 个 SVG 文件",
+  "vmAiEditDoneLayersAndSvg": "AI 编辑完成，已生成 {layers} 个图层并导出 {svgs} 个 SVG 文件",
   "@vmAiEditDoneLayersAndSvg": {
     "placeholders": {
       "layers": {
@@ -1746,7 +1645,7 @@
       }
     }
   },
-  "vmAiEditFailed": "AI 整图编辑失败: {error}",
+  "vmAiEditFailed": "AI 编辑失败: {error}",
   "@vmAiEditFailed": {
     "placeholders": {
       "error": {
@@ -1764,29 +1663,21 @@
   },
   "vmSessionCreated": "已创建新会话",
   "vmSessionDeleted": "会话已删除",
-  "vmRewindChatAndParams": "已回到历史时刻，后续对话与参数修改已撤回",
-  "vmRewindChatOnly": "已回到历史时刻，后续对话与修改已撤回",
+  "vmRewindChatAndParams": "已回到该轮对话，后续对话与参数修改已撤回",
+  "vmRewindChatOnly": "已回到该轮对话，后续对话与修改已撤回",
   "vmRewindToInput": "已回到该条消息，内容已放回输入框。后续对话已撤回，不会自动发送",
   "vmRewindToInputWithParams": "已回到该条消息，内容已放回输入框。后续对话与参数修改已撤回，不会自动发送",
   "vmHistoryDeleted": "已从历史记录删除图片",
   "vmHistoryCleared": "已清空历史记录",
   "vmMetadataApplied": "已应用图片元数据至工作台",
-  "vmCharacterDefaultName": "角色 {index}",
-  "@vmCharacterDefaultName": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
   "vmNewCharacterName": "新角色",
   "slashHelpHeader": "快捷指令说明：",
   "slashDescHelp": "查看指令帮助列表",
   "slashDescParams": "查看工作台当前生效的生图参数",
   "slashDescPreset": "切换当前 Agent 预设",
-  "slashDescSkill": "按需加载并执行专业技能",
-  "slashDescSys": "注入中段系统指令 (下一轮生效，保提示词缓存)",
-  "slashDescNai": "快速生成插画，支持 --landscape/--portrait/--square/--wallpaper 方向标志",
+  "slashDescSkill": "按需加载并应用技能",
+  "slashDescSys": "追加系统指令（下一轮生效，保持缓存命中）",
+  "slashDescNai": "快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数",
   "slashDescUpscale": "超分放大当前图片",
   "slashDescTag": "查询 Danbooru 官方标签联想",
   "slashDescAccount": "查询账号等级与 V5 专属体力池",
@@ -1801,8 +1692,8 @@
   "slashArgsKeyword": "<关键词>",
   "slashArgsTitle": "<标题>",
   "slashArgsInstruction": "<指令>",
-  "slashSysUsage": "用法: /sys <系统指令>（将在下一轮生效，不击穿前序缓存）",
-  "slashSysActiveIntro": "当前生效的中段系统指令：",
+  "slashSysUsage": "用法: /sys <系统指令>（下一轮生效，不影响已有提示词缓存）",
+  "slashSysActiveIntro": "当前生效的系统指令：",
   "chatSystemInstructionLabel": "系统指令",
   "slashPresetListIntro": "可用预设列表：",
   "slashPresetUsage": "用法: /preset <预设名称或ID>",
@@ -1816,7 +1707,7 @@
   },
   "slashSkillListIntro": "可用技能列表：",
   "slashSkillUsage": "用法: /skill <技能名称或ID>",
-  "slashSkillLoaded": "【Skill 已载入】{name}\n{description}\n\n{systemPrompt}",
+  "slashSkillLoaded": "【技能已载入】{name}\n{description}\n\n{systemPrompt}",
   "@slashSkillLoaded": {
     "placeholders": {
       "name": {
@@ -1838,7 +1729,7 @@
       }
     }
   },
-  "slashCompactNoProvider": "未配置 LLM 提供商，无法压缩上下文。",
+  "slashCompactNoProvider": "未配置 LLM 供应商，无法压缩上下文。",
   "slashCompactEmpty": "当前对话为空，无需压缩上下文。",
   "slashCompactRunning": "正在压缩对话上下文...",
   "slashCompactNothing": "上下文没有可压缩的内容 (需要至少两轮对话)，或摘要生成失败。",
@@ -1856,7 +1747,7 @@
       }
     }
   },
-  "slashNewNoTitle": "已创建新会话，开始新的对话吧。",
+  "slashNewNoTitle": "已创建新会话。",
   "slashNewWithTitle": "已创建新会话: {title}",
   "@slashNewWithTitle": {
     "placeholders": {
@@ -1933,7 +1824,7 @@
       }
     }
   },
-  "slashAccountQuotaExhausted": "• V5 体力配额已透支，生图将按正常价消耗 Anlas",
+  "slashAccountQuotaExhausted": "• V5 体力已用完，生图将按标准价消耗 Anlas",
   "slashAccountFailed": "查询账号信息失败，请检查 API Key 设置。",
   "slashTagUsage": "用法: /tag <关键词> (例如: /tag silver)",
   "slashTagNotFound": "未找到与 \"{query}\" 相关的标签。",
@@ -1957,7 +1848,7 @@
   },
   "slashUpscaleDone": "已执行超分放大",
   "slashNaiUsage": "用法: /nai <提示词>",
-  "slashNaiDone": "插画已生成: {path}\n尺寸: {width}x{height}, 种子: {seed}",
+  "slashNaiDone": "图片已生成: {path}\n尺寸: {width}x{height}, 种子: {seed}",
   "@slashNaiDone": {
     "placeholders": {
       "path": {
@@ -1985,13 +1876,11 @@
   },
   "vmSlashParamsTitle": "工作台当前生图参数：",
   "promptTokenEstimated": "约",
-  "promptTokenEstimatedTooltip": "V3 使用 CLIP 启发式估算，仅作参考",
+  "promptTokenEstimatedTooltip": "V3 按近似规则估算，仅供参考",
   "promptTokenBreakdownPrompt": "提示词",
   "promptTokenBreakdownFixedAffixes": "固定词缀",
-  "promptTokenBreakdownQualityTags": "质量词",
   "promptTokenBreakdownCharacters": "角色",
   "promptTokenBreakdownNegativePrompt": "负面提示词",
-  "promptTokenBreakdownUcPreset": "UC 预设",
   "promptTokenBreakdownCharacterNegatives": "角色负面",
   "promptTokenFeatureLimited": "超过文字渲染支持上限，文字渲染功能受限",
   "promptTokenOverLimit": "超过模型 Token 上限，超出部分将被截断",
@@ -2035,7 +1924,6 @@
   "comfyBackendNovelAI": "NovelAI",
   "comfyBackendComfyUI": "ComfyUI",
   "comfyBridgeNoPanelHint": "工作流缺少 Prompt Panel 节点；需安装 PromptToolkit 插件并在 ComfyUI 画布中添加节点后保持浏览器画布打开",
-  "comfySamplerLabel": "采样器",
   "comfySchedulerLabel": "调度器",
   "comfyFollowWorkflow": "跟随工作流",
   "comfyOptionsPendingHint": "连接 ComfyUI 后自动获取可用采样器与调度器",
@@ -2048,17 +1936,14 @@
   "settingsComfyResolutionNodeHint": "Resolution Master 节点 ID",
   "settingsComfyParamsNodeHint": "Params Panel 节点 ID",
   "settingsCacheModeAuto": "自动",
-  "settingsCacheModeOff": "不发送缓存提示",
+  "settingsCacheModeOff": "不发送缓存标记",
   "settingsCacheAffinity": "会话亲和请求头",
   "settingsCachePolicy": "提示词缓存",
-  "settingsCacheTierOff": "关闭",
-  "settingsCacheTierStandard": "标准缓存（默认）",
-  "settingsCacheTierLong": "长保留（1h / 24h）",
+  "settingsCacheTierStandard": "标准（默认）",
+  "settingsCacheTierLong": "长效（1h / 24h）",
   "settingsCacheAdvanced": "高级缓存兼容",
-  "settingsCacheFormatOverride": "缓存格式覆写",
-  "settingsCacheAffinityAuto": "自动",
-  "settingsCacheAffinityDisabled": "关闭",
-  "chatQueueFollowUpTooltip": "当前任务结束后再顺延发送 (Enter)",
+  "settingsCacheFormatOverride": "指定缓存格式",
+  "chatQueueFollowUpTooltip": "当前回复完成后发送 (Enter)",
   "chatQueuePromoteTooltip": "在下一次工具调用结束后立即发送",
   "chatQueueSteerPendingBadge": "下轮工具后",
   "chatQueueRemoveTooltip": "取消排队",
@@ -2077,7 +1962,6 @@
   "windowRestore": "向下还原",
   "windowMaximize": "最大化",
   "settingsTabModels": "模型",
-  "settingsTabPresets": "预设",
   "settingsTabBill": "账单",
   "bootLoadFailedTitle": "启动配置加载失败",
   "bootLoadFailedHint": "图片存储目录不可用，请检查存储权限与剩余空间后重试。",
@@ -2102,11 +1986,22 @@
   "commonUnrecognizedOption": "未识别",
   "commonNoMatchingOptions": "无匹配选项",
   "commonResizeWidth": "左右拖动调整宽度（双击重置）",
+  "commonAll": "全部",
+  "commonDefault": "默认",
+  "commonCustom": "自定义",
+  "commonAuto": "自动",
+  "commonOff": "关闭",
+  "commonReset": "恢复默认",
+  "commonNew": "新建",
+  "commonBack": "返回",
+  "commonDownload": "下载",
+  "commonConnected": "已连接",
+  "commonNotConfigured": "未配置",
   "promptsTransparentBackground": "透明背景",
-  "promptsQualityTags": "质量词",
+  "promptsQualityTags": "质量标签",
   "skillFileUnreadable": "无法读取所选文件。",
   "promptsPositiveTitle": "正向提示词",
-  "promptsNegativeTitle": "负向提示词",
+  "promptsNegativeTitle": "负面提示词",
   "promptsPrefixBadge": "前缀",
   "promptsSuffixBadge": "后缀",
   "presetLevelStandard": "标准",
@@ -2236,7 +2131,7 @@
       }
     }
   },
-  "skillErrorYamlMapping": "SKILL.md 的 YAML 头必须是字段映射。",
+  "skillErrorYamlMapping": "SKILL.md 头部 YAML 必须是键值对格式。",
   "skillErrorYamlDepth": "SKILL.md YAML 嵌套过深或字段过多。",
   "skillErrorYamlKeys": "YAML 字段名必须是字符串。",
   "skillErrorYamlValue": "不支持的 YAML 值。",
@@ -2260,9 +2155,25 @@
   "referenceImageBadge": "参考图",
   "toolFallbackName": "工具",
   "chatCopyMessageTooltip": "复制内容",
-  "chatCopiedTooltip": "已复制",
   "chatEditAndRewindTooltip": "编辑并撤回后续对话",
   "chatRewindToHereTooltip": "回退到此回复",
+  "vmBranchSwitched": "已切换到该版本",
+  "vmSessionForked": "已分叉为新会话",
+  "chatBranchVersionLabel": "{index}/{count}",
+  "chatBranchVersionsTooltip": "其他版本",
+  "chatBranchPrevTooltip": "上一个版本",
+  "chatBranchNextTooltip": "下一个版本",
+  "chatForkSessionTooltip": "从此分叉为新会话",
+  "@chatBranchVersionLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatScrollToBottomTooltip": "回到底部",
   "settingsFrameRateLimit": "帧率上限",
   "frameRateUnlimited": "不限制（随显示器）",
@@ -2277,7 +2188,6 @@
   "inpaintExit": "退出修复",
   "canvasQuickGenerate": "生成",
   "canvasQuickAbort": "终止",
-  "libraryReturn": "返回",
   "canvasActionReadMetadata": "读取图片参数",
   "metadataNoParamsNotice": "未检测到生成参数，可尝试提取盲水印或作为参考图导入",
   "metadataPickImageFailed": "读取图片失败: {error}",
@@ -2294,8 +2204,6 @@
   "settingsModelSectionCache": "提示词缓存",
   "settingsModelSectionPricing": "单价 ($ / 1M tokens)",
   "settingsModelPriceInput": "输入",
-  "settingsModelPriceOutput": "输出",
-  "settingsModelPriceCacheRead": "缓存读",
   "settingsModelPriceCacheWrite": "缓存写",
   "settingsConfirmDeleteProviderTitle": "删除供应商",
   "settingsConfirmDeleteProviderMessage": "确定删除供应商「{name}」及其下的模型配置吗？",
@@ -2308,7 +2216,6 @@
   },
   "settingsEndpointCopied": "已复制完整接口地址",
   "presetDuplicateToEdit": "复制并自定义",
-  "presetCopyPrompt": "复制提示词",
   "presetCopiedPrompt": "已复制系统提示词",
   "presetConfirmDeleteTitle": "删除预设",
   "presetConfirmDeleteMessage": "确定删除预设「{name}」吗？",
@@ -2347,7 +2254,7 @@
   "toolFormatSchemaInvalid": "JSON 格式无效，无法格式化",
   "settingsLibrarySyncEndpointTitle": "同步服务地址",
   "settingsLibrarySyncEndpointHint": "https://your-worker.workers.dev",
-  "settingsLibrarySyncTokenTitle": "访问密钥 (Token)",
+  "settingsLibrarySyncTokenTitle": "访问令牌",
   "settingsLibrarySyncTokenHint": "在 Worker 中配置的 SYNC_TOKEN",
   "settingsLibrarySyncNamespaceTitle": "命名空间",
   "settingsLibrarySyncNamespaceHint": "default",
@@ -2458,9 +2365,7 @@
   "librarySyncForcePushConfirmMessage": "将用本地当前全部词条覆盖云端命名空间中的记录（云端多余条目会被标记删除）。确定继续吗？",
   "librarySyncForcePullConfirmTitle": "强制拉取覆盖本地",
   "librarySyncForcePullConfirmMessage": "将用云端词库完全替换本地当前词库，本地未同步的新增或修改将被覆盖且无法撤销。确定继续吗？",
-  "librarySyncStatusUnconfigured": "未配置",
   "librarySyncStatusConfigured": "已配置",
-  "librarySyncStatusConnected": "已连接",
   "librarySyncStatusError": "连接异常",
   "librarySyncConfigSection": "连接配置",
   "librarySyncConfigCollapsedHint": "展开可修改 Worker 地址、密钥或命名空间",
@@ -2489,10 +2394,8 @@
   "notificationCenterClearAll": "清空记录",
   "notificationCenterCopied": "已复制到剪贴板",
   "notificationSourceGeneration": "生图",
-  "notificationSourceInpaint": "局部修复",
   "notificationSourceAgent": "助手",
   "notificationSourceAccount": "账号",
-  "notificationSourceComfyUi": "ComfyUI",
   "notificationSourceStorage": "存储",
   "notificationSourceSystem": "系统",
   "vmAccountRefreshFailed": "刷新 NovelAI 账号信息失败：{error}",
@@ -2506,9 +2409,6 @@
   "settingsTabExtensions": "技能与 MCP",
   "extensionsSegmentSkills": "技能库",
   "extensionsSegmentMcp": "MCP 服务",
-  "skillFilterAll": "全部",
-  "skillFilterBuiltin": "内置",
-  "skillFilterCustom": "自定义",
   "skillFilterPackaged": "含资源包",
   "skillBadgeModified": "已修改",
   "skillResetDefault": "恢复默认",
@@ -2549,7 +2449,7 @@
       }
     }
   },
-  "skillResourceBinaryHint": "该资源为二进制文件（{bytes} 字节），已随技能包托管保存。",
+  "skillResourceBinaryHint": "该资源为二进制文件（{bytes} 字节），已随技能包保存。",
   "@skillResourceBinaryHint": {
     "placeholders": {
       "bytes": {
@@ -2565,7 +2465,6 @@
   "mcpExportJson": "复制 JSON",
   "mcpReconnectAll": "全部重连",
   "mcpEmptyTitle": "尚未配置 MCP 服务",
-  "mcpStatusConnected": "已连接",
   "mcpStatusConnecting": "连接中",
   "mcpStatusDisconnected": "未连接",
   "mcpStatusError": "连接失败",
@@ -2578,7 +2477,6 @@
     }
   },
   "mcpReconnect": "重连",
-  "mcpDialogNewTitle": "添加 MCP 服务",
   "mcpDialogEditTitle": "编辑 MCP 服务 · {name}",
   "@mcpDialogEditTitle": {
     "placeholders": {
@@ -2589,7 +2487,7 @@
   },
   "mcpFieldName": "服务名称",
   "mcpFieldNameHint": "例如：Filesystem / Context7 / 本地工具",
-  "mcpFieldId": "服务标识 (ID)",
+  "mcpFieldId": "服务标识",
   "mcpFieldIdHint": "用于工具前缀 mcp_<id>_<tool>，留空自动生成",
   "mcpFieldTransport": "传输协议",
   "mcpTransportHttp": "HTTP / SSE",
@@ -2598,7 +2496,7 @@
   "mcpFieldUrlHint": "https://example.com/mcp 或 http://127.0.0.1:3000/mcp",
   "mcpFieldHeaders": "HTTP 请求头（每行 Key: Value，可选）",
   "mcpFieldHeadersHint": "Authorization: Bearer your-token",
-  "mcpFieldCommand": "可执行命令 (command)",
+  "mcpFieldCommand": "启动命令",
   "mcpFieldCommandHint": "例如：npx / uvx / python / node",
   "mcpFieldArgs": "命令参数（每行一个参数，可选）",
   "mcpFieldArgsHint": "-y\n@modelcontextprotocol/server-filesystem\nD:/Workspace",
@@ -2646,7 +2544,7 @@
   "referenceTypeCharacterAndStyle": "角色与风格",
   "referenceTypeStyle": "风格",
   "referenceTypeOutfit": "服装",
-  "referencePreferSameOutfit": "倾向相同服装",
+  "referencePreferSameOutfit": "保持相同服装",
   "referenceStrength": "参考强度",
   "referenceFidelity": "保真度",
   "referenceCostPerGen": "+{cost} Anlas / 次",
@@ -2669,7 +2567,7 @@
       }
     }
   },
-  "paramsEffortForcedByReferenceHint": "精准参考需要通常档，移除或停用全部精准参考图后可切回节约档。",
+  "paramsEffortForcedByReferenceHint": "精准参考仅支持高算力档，移除或停用全部精准参考图后可切回中算力档。",
   "canvasActionSendToReference": "设为精准参考",
   "canvasAddedToReference": "已添加到精准参考",
   "vibeTabTitle": "Vibe Transfer",
@@ -2690,7 +2588,7 @@
     }
   },
   "vibeStatusUnsupported": "当前模型不支持",
-  "vibeStatusRawV3": "V3 原图直传",
+  "vibeStatusRawV3": "V3 原图",
   "vibeStatusMissingSource": "缺少原图",
   "vibeStatusEncoded": "已编码 (0 Anlas)",
   "vibeStatusNeedsEncode": "待编码 (+2 Anlas)",
@@ -2705,11 +2603,9 @@
   "pasteMetadataDetected": "检测到生成元数据",
   "pasteMetadataNone": "普通图片",
   "pasteActionReadMetadata": "读取图片元数据",
-  "pasteActionPrecise": "设为精准参考",
   "pasteActionPreciseUnsupportedSubtitle": "当前模型不支持，切换至 V5 / V4.5 后生效",
-  "pasteActionVibe": "设为 Vibe Transfer",
   "pasteActionVibeUnsupportedSubtitle": "V5 暂不支持，切换至 V4.5 / V4 / V3 后生效",
-  "pasteActionBoard": "导入大画布参考图",
+  "pasteActionBoard": "导入批注画板参考图",
   "referenceSaveToLibrary": "保存到词库",
   "referencePreferSameOutfitShort": "同服装",
   "libraryCardPreciseRefBadge": "精准参考 ×{count}",
@@ -2815,10 +2711,9 @@
   "libraryCategoryInbox": "待整理",
   "libraryInboxEmptyTitle": "待整理区为空",
   "libraryInboxEmptyDescription": "在画板或历史图片上右键「保存到词库待整理区」，可暂存主提示词、角色提示词与图片，后续交给助手统一整理。",
-  "libraryInboxAskAgentAll": "让助手整理全部",
-  "libraryInboxAskAgentOne": "让助手整理",
-  "libraryInboxManualConvert": "手动建词条",
-  "libraryInboxClearAll": "清空",
+  "libraryInboxAskAgentAll": "整理全部",
+  "libraryInboxAskAgentOne": "后台整理",
+  "libraryInboxManualConvert": "转为词条",
   "libraryInboxClearConfirmTitle": "清空待整理区",
   "libraryInboxClearConfirmMessage": "将删除待整理区内的全部 {count} 项，尚未转存为正式词条的暂存图也会被清理。",
   "@libraryInboxClearConfirmMessage": {
@@ -2855,8 +2750,8 @@
   "libraryInboxOrganizerSettings": "整理设置",
   "libraryInboxOrganizerModelTitle": "后台整理模型",
   "libraryInboxOrganizerProviderTitle": "整理供应商",
-  "libraryInboxOrganizerAutoRerunTitle": "分离后自动重跑预览图",
-  "libraryInboxOrganizerAutoRerunSubtitle": "拆出角色/服装/构图等条目后，后台分别重跑专属预览图（受免点保护，不改工作台）",
+  "libraryInboxOrganizerAutoRerunTitle": "拆分后自动重新生成预览图",
+  "libraryInboxOrganizerAutoRerunSubtitle": "拆出角色、服装、构图等条目后，后台分别生成预览图（遵循免点保护，不影响工作台）",
   "libraryInboxLogsTitle": "后台整理日志",
   "libraryInboxLogsEmpty": "暂无整理日志",
   "libraryInboxStopOrganizing": "停止整理",
@@ -2868,15 +2763,12 @@
   "libraryInboxMainPromptLabel": "主提示词（不含固定词缀）",
   "libraryInboxMainNegativeLabel": "主负面提示词",
   "libraryInboxCharactersLabel": "角色提示词",
-  "libraryInboxAddCharacter": "添加角色",
   "libraryInboxCharacterNameHint": "角色名称（可选）",
   "libraryInboxCharacterPromptHint": "角色正向提示词",
   "libraryInboxCharacterNegativeHint": "角色负面提示词（可选）",
   "libraryInboxSavedChanges": "已保存待整理项修改",
-  "libraryEditFieldCharacters": "多角色提示词",
   "libraryEditImportWorkspaceChars": "导入当前工作台角色",
   "libraryEditWorkspaceCharsEmpty": "当前工作台没有启用的角色提示词",
-  "libraryEditFieldLinkedEntries": "关联条目",
   "libraryEditAddLinkedEntry": "关联词条",
   "libraryEditLinkedEntryEmpty": "暂无其他可关联的词库条目",
   "libraryCardCharacterPromptBadge": "角色词 ×{count}",
@@ -2913,7 +2805,7 @@
     }
   },
   "settingsAgentImageRetentionTitle": "历史图片发送策略",
-  "settingsAgentImageRetentionPerTurn": "每轮折叠",
+  "settingsAgentImageRetentionPerTurn": "仅当前轮",
   "settingsAgentImageRetentionRecentCache": "保留近期（缓存优先）",
   "settingsAgentImageRetentionAlways": "始终保留",
   "settingsAgentRetainedImageCountTitle": "近期保留图片上限",
@@ -2928,7 +2820,7 @@
       }
     }
   },
-  "chatSessionCacheDriftCount": "短间隔归零 {count} 次",
+  "chatSessionCacheDriftCount": "缓存中断 {count} 次",
   "@chatSessionCacheDriftCount": {
     "placeholders": {
       "count": {
@@ -2936,13 +2828,12 @@
       }
     }
   },
-  "chatSessionCacheAffinityHint": "检测到连续请求缓存归零，建议为当前模型/供应商开启会话亲和头",
+  "chatSessionCacheAffinityHint": "检测到缓存频繁失效，建议为当前模型或供应商开启会话亲和请求头",
   "settingsDiscardChanges": "放弃更改",
   "settingsUnsavedChangesTitle": "未保存的更改",
   "settingsUnsavedChangesMessage": "当前有未保存的设置更改，确定放弃并关闭吗？",
   "settingsKeepEditing": "继续编辑",
   "libraryInboxOrganizerThinkingEffortTitle": "思考强度",
-  "libraryInboxOrganizerThinkingEffortDefault": "默认",
   "settingsProviderCacheDivergedHint": "有 {count} 个模型使用独立缓存配置",
   "@settingsProviderCacheDivergedHint": {
     "placeholders": {
@@ -3000,7 +2891,6 @@
       }
     }
   },
-  "librarySeriesDissolveConfirmTitle": "解散系列",
   "librarySeriesDissolveConfirmMessage": "确定解散系列「{name}」？词条本身不会被删除。",
   "@librarySeriesDissolveConfirmMessage": {
     "placeholders": {
@@ -3009,7 +2899,6 @@
       }
     }
   },
-  "librarySeriesAllBack": "全部",
   "librarySeriesAddMembers": "收录词条",
   "librarySentSeriesToAgent": "已将系列「{name}」发送到助手输入框",
   "@librarySentSeriesToAgent": {
@@ -3021,8 +2910,6 @@
   },
   "chatLibraryPickerTooltip": "关联词库 (@)",
   "chatLibraryPickerSearchHint": "搜索词条或系列…",
-  "chatLibraryPickerAll": "全部",
-  "chatLibraryPickerSeriesTab": "系列",
   "chatLibraryPickerEmpty": "暂无词库条目",
   "chatLibraryMentionSwitchForm": "切换同系列形态",
   "chatLibraryMentionWholeSeries": "引用整个系列（{count} 项）",
@@ -3037,7 +2924,6 @@
   "chatLibraryAutoLinkedLabel": "自动关联",
   "chatLibraryAutoLinkDismissTooltip": "本次不关联",
   "chatLibraryMentionRemoveTooltip": "移除关联",
-  "chatLibraryMentionBackToAll": "返回",
   "librarySortTooltip": "排序方式",
   "librarySortNewest": "最新创建",
   "librarySortOldest": "最早创建",
@@ -3082,14 +2968,9 @@
   "canvasAddedToImg2Img": "已设为图生图底图",
   "canvasSentToInpaint": "已导入到局部修复",
   "importImageDialogTitle": "导入图片",
-  "pasteActionImg2Img": "设为图生图",
   "pasteActionInpaint": "用于局部修复",
-  "metadataSendToImg2Img": "设为图生图",
-  "metadataSendToInpaint": "用于局部修复",
-  "inpaintImportImage": "导入图片",
   "pasteActionImportToCanvas": "放入画板",
   "canvasImportedToCanvas": "已放入画板",
-  "metadataImportToCanvas": "放入画板",
   "settingsSectionSemanticSearch": "语义检索与重排",
   "settingsSemanticPresetTitle": "快捷预设",
   "settingsSemanticEmbeddingEnable": "启用 Embedding 向量检索",
@@ -3137,7 +3018,6 @@
       }
     }
   },
-  "settingsSemanticSyncNow": "立即同步",
   "settingsSemanticSyncing": "同步中…",
   "settingsSemanticSyncDone": "同步完成：更新 {updated} 条，清理 {removed} 条",
   "@settingsSemanticSyncDone": {
@@ -3152,9 +3032,9 @@
   },
   "settingsDanbooruRemoteUrlTitle": "Danbooru 搜索地址",
   "settingsTagAutocompleteOnlineTitle": "补全时启用语义增强",
-  "settingsTagAutocompleteSemanticRouteLocal": "当前优先走本地向量包 (Embedding)",
-  "settingsTagAutocompleteSemanticRouteRemote": "当前走远程 Danbooru 搜索",
-  "settingsDanbooruRemoteUrlSubtitleLocalFirst": "搜词优先走本地向量包；此地址用于关联标签与画师推荐",
+  "settingsTagAutocompleteSemanticRouteLocal": "当前优先使用本地向量包 (Embedding)",
+  "settingsTagAutocompleteSemanticRouteRemote": "当前使用远程 Danbooru 搜索",
+  "settingsDanbooruRemoteUrlSubtitleLocalFirst": "标签搜索优先使用本地向量包；此地址用于关联标签与画师推荐",
   "settingsDanbooruRemoteUrlSubtitleRemote": "用于 Danbooru 语义搜词、关联标签与画师推荐",
   "settingsDanbooruVectorIndexTitle": "Danbooru 本地向量包",
   "settingsDanbooruVectorIndexNone": "未安装（使用远程搜索）",
@@ -3176,31 +3056,29 @@
     }
   },
   "settingsDanbooruVectorIndexImport": "导入文件",
-  "settingsDanbooruVectorIndexDownload": "下载",
   "settingsDanbooruVectorIndexDownloading": "下载中…",
   "settingsDanbooruVectorIndexRemove": "移除",
   "settingsDanbooruVectorPackDialogTitle": "选择 Danbooru 向量包",
   "settingsDanbooruVectorPackSelectButton": "选择下载",
   "settingsDanbooruVectorPackTier50k": "轻量 50k",
-  "settingsDanbooruVectorPackTier80k": "进阶 80k",
+  "settingsDanbooruVectorPackTier80k": "标准 80k",
   "settingsDanbooruVectorPackTierFull": "全量 182k",
   "settingsDanbooruVectorPackCustomUrlHint": "自定义直链 (.nhvec / .nhvec.gz)",
   "settingsDanbooruVectorPackInstalledBadge": "当前已安装",
   "settingsSectionImageStorage": "图片存储与导出",
-  "settingsTabCloudSync": "云同步",
   "cloudSyncSidebarLabel": "云同步",
   "cloudSyncSidebarTooltip": "全域云同步",
   "cloudSyncQuickSyncNow": "立即同步",
   "cloudSyncOpenSettings": "云同步设置",
   "cloudSyncConnectionSection": "Cloudflare Worker 连接",
-  "cloudSyncScopesSection": "同步内容选择",
+  "cloudSyncScopesSection": "同步内容",
   "cloudSyncAutoAndQuotaSection": "自动同步与免费额度保护",
   "cloudSyncMaintenanceSection": "覆盖与存储维护",
   "cloudSyncScopePromptLibrary": "词组合预设库",
   "cloudSyncScopePromptInbox": "词库待整理区",
   "cloudSyncScopeAgentBundle": "Agent 预设、自定义工具与技能包",
   "cloudSyncScopePreferences": "通用偏好、默认参数与主题水印",
-  "cloudSyncScopeUsageLedger": "Token 账单账本",
+  "cloudSyncScopeUsageLedger": "用量账单",
   "cloudSyncScopeProviderProfiles": "LLM 供应商、HTTP MCP 与语义搜索档案",
   "cloudSyncScopeSessions": "Agent 对话会话历史",
   "cloudSyncScopeLibraryVectors": "词库语义向量缓存",
@@ -3221,7 +3099,7 @@
       }
     }
   },
-  "cloudSyncRunGc": "清理孤儿文件",
+  "cloudSyncRunGc": "清理未引用文件",
   "cloudSyncGcDone": "已清理 {count} 个未引用云端文件",
   "@cloudSyncGcDone": {
     "placeholders": {
@@ -3334,7 +3212,6 @@
     }
   },
   "cloudSyncDiffActionUpload": "上传",
-  "cloudSyncDiffActionDownload": "下载",
   "cloudSyncDiffActionDeleteLocal": "删本地",
   "cloudSyncDiffActionDeleteRemote": "删云端",
   "cloudSyncDiffActionConflict": "冲突",
@@ -3342,19 +3219,18 @@
   "cloudSyncDiffKeepRemote": "保留云端",
   "cloudSyncDiffApply": "执行",
   "cloudSyncDiffSkip": "跳过",
-  "cloudSyncDiffBulkKeepLocal": "冲突全留本地",
-  "cloudSyncDiffBulkKeepRemote": "冲突全留云端",
+  "cloudSyncDiffBulkKeepLocal": "冲突全部保留本地",
+  "cloudSyncDiffBulkKeepRemote": "冲突全部保留云端",
   "cloudSyncDiffLocalSide": "本地",
   "cloudSyncDiffRemoteSide": "云端",
   "cloudSyncDiffNoMatchingItems": "当前筛选下无变更项",
   "cloudSyncHistoryButton": "同步记录",
   "cloudSyncHistoryTitle": "云同步记录",
   "cloudSyncHistoryEmpty": "暂无同步记录",
-  "cloudSyncHistoryModeAuto": "自动",
   "cloudSyncHistoryModeManual": "手动",
   "cloudSyncHistoryModeForcePush": "覆盖云端",
   "cloudSyncHistoryModeForcePull": "覆盖本地",
-  "cloudSyncPendingConflictsBanner": "自动同步检测到 {count} 处冲突已暂停覆盖，点击核对并选择保留哪边",
+  "cloudSyncPendingConflictsBanner": "自动同步检测到 {count} 处冲突，已暂停覆盖，请点击核对并选择保留版本",
   "@cloudSyncPendingConflictsBanner": {
     "placeholders": {
       "count": {
@@ -3381,7 +3257,6 @@
   "cloudSyncDiffCollapseAll": "收起全部",
   "cloudSyncDiffSearchHint": "搜索变更项...",
   "cloudSyncDiffWinningTag": "将保留",
-  "cloudSyncDiffEmptyValue": "无",
   "cloudSyncDiffConfirmWithCount": "确认同步 ({count})",
   "@cloudSyncDiffConfirmWithCount": {
     "placeholders": {
@@ -3435,7 +3310,6 @@
   "settingsMobileDockBehaviorTitle": "创作入口方式",
   "settingsMobileDockModeMerged": "合并长按",
   "settingsMobileDockModeExpanded": "平铺展开",
-  "settingsMobileDockReset": "恢复默认",
   "settingsMobileDockVisibleTitle": "已启用图标",
   "settingsMobileDockHiddenTitle": "未启用图标",
   "settingsMobileDockEmptyHint": "已隐藏全部快捷图标，仅保留右侧生成按钮",
@@ -3453,7 +3327,6 @@
   "settingsKeyFieldShowTooltip": "显示密钥",
   "settingsKeyFieldHideTooltip": "隐藏密钥",
   "settingsGroupCreation": "创作",
-  "settingsGroupAssistant": "助手",
   "settingsGroupApp": "应用",
   "settingsTabDrawing": "绘画",
   "settingsTabLibrarySearch": "词库与检索",
@@ -3510,33 +3383,47 @@
   "chatToolPipelineSteps": "批处理操作（{count} 步）",
   "@chatToolPipelineSteps": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "chatTimelineRunningStep": "正在{title}...",
   "@chatTimelineRunningStep": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "chatTimelineActionsWithErrors": "已执行 {total} 项操作（{errorCount} 项异常）",
   "@chatTimelineActionsWithErrors": {
     "placeholders": {
-      "total": {"type": "int"},
-      "errorCount": {"type": "int"}
+      "total": {
+        "type": "int"
+      },
+      "errorCount": {
+        "type": "int"
+      }
     }
   },
   "chatTimelineCompletedSingle": "已完成 · {title}",
   "@chatTimelineCompletedSingle": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "chatTimelineCompletedMultiple": "已执行 {total} 项操作 · {title}",
   "@chatTimelineCompletedMultiple": {
     "placeholders": {
-      "total": {"type": "int"},
-      "title": {"type": "String"}
+      "total": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
     }
   },
   "chatTimelineShowFullReasoning": "展开全部思考",
@@ -3544,7 +3431,9 @@
   "chatTimelineFooterErrors": "有 {errorCount} 项执行异常",
   "@chatTimelineFooterErrors": {
     "placeholders": {
-      "errorCount": {"type": "int"}
+      "errorCount": {
+        "type": "int"
+      }
     }
   },
   "chatTimelineFooterCompleted": "已完成",
@@ -3555,35 +3444,49 @@
   "organizerLogSummarizingLive": "正在汇总",
   "organizerLogReportTitle": "整理汇报",
   "organizerStatusStopRequested": "已请求停止整理…",
-  "organizerPreviewNoApiKey": "未配置 NovelAI API Key，无法自动重跑预览图。",
-  "organizerPreviewOpusProtected": "当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重跑并保留原预览图。",
+  "organizerPreviewNoApiKey": "未配置 NovelAI API Key，无法自动重新生成预览图。",
+  "organizerPreviewOpusProtected": "当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重新生成并保留原预览图。",
   "@organizerPreviewOpusProtected": {
     "placeholders": {
-      "cost": {"type": "int"}
+      "cost": {
+        "type": "int"
+      }
     }
   },
   "organizerPreviewWorkbenchClosed": "工作台已关闭，取消预览图保存。",
-  "organizerPreviewEmptyBytes": "预览图生成返回空字节。",
-  "organizerPreviewSaveFailed": "预览图落盘失败。",
+  "organizerPreviewEmptyBytes": "预览图生成结果为空。",
+  "organizerPreviewSaveFailed": "预览图保存失败。",
   "organizerPreviewEntryNotFound": "条目「{title}」已不存在。",
   "@organizerPreviewEntryNotFound": {
     "placeholders": {
-      "title": {"type": "String"}
+      "title": {
+        "type": "String"
+      }
     }
   },
   "organizerPreviewRegenerated": "已为「{title}」({id}) 重新生成专属预览图 ({width}x{height})。",
   "@organizerPreviewRegenerated": {
     "placeholders": {
-      "title": {"type": "String"},
-      "id": {"type": "String"},
-      "width": {"type": "int"},
-      "height": {"type": "int"}
+      "title": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
     }
   },
-  "organizerPreviewFailed": "重跑预览图失败：{error}",
+  "organizerPreviewFailed": "重新生成预览图失败：{error}",
   "@organizerPreviewFailed": {
     "placeholders": {
-      "error": {"type": "String"}
+      "error": {
+        "type": "String"
+      }
     }
   },
   "organizerStatusMissingApiKey": "整理未启动：模型未配置 API Key",
@@ -3591,56 +3494,73 @@
   "organizerLogMissingApiKeyDetail": "请先在设置中为「{modelLabel}」填写 API Key，或切换为已配置的模型。",
   "@organizerLogMissingApiKeyDetail": {
     "placeholders": {
-      "modelLabel": {"type": "String"}
+      "modelLabel": {
+        "type": "String"
+      }
     }
   },
   "organizerStatusOrganizingOne": "正在后台整理条目 {itemId}…",
   "@organizerStatusOrganizingOne": {
     "placeholders": {
-      "itemId": {"type": "String"}
+      "itemId": {
+        "type": "String"
+      }
     }
   },
   "organizerStatusOrganizingAll": "正在后台整理全部 {count} 项…",
   "@organizerStatusOrganizingAll": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
   "organizerLogTitleStarted": "后台整理已启动",
   "organizerLogModelSegment": "模型: {modelLabel}{suffix}",
   "@organizerLogModelSegment": {
     "placeholders": {
-      "modelLabel": {"type": "String"},
-      "suffix": {"type": "String"}
+      "modelLabel": {
+        "type": "String"
+      },
+      "suffix": {
+        "type": "String"
+      }
     }
   },
   "organizerLogFollowingMainSuffix": " (跟随主模型)",
   "organizerLogThinkingSegment": "思考: {effort}",
   "@organizerLogThinkingSegment": {
     "placeholders": {
-      "effort": {"type": "String"}
+      "effort": {
+        "type": "String"
+      }
     }
   },
   "organizerLogVisionSegment": "视觉: {mode}",
   "@organizerLogVisionSegment": {
     "placeholders": {
-      "mode": {"type": "String"}
+      "mode": {
+        "type": "String"
+      }
     }
   },
   "organizerLogVisionSupported": "支持",
   "organizerLogVisionTextOnly": "纯文本",
-  "organizerLogAutoRerunSegment": "自动重跑预览图: {state}",
+  "organizerLogAutoRerunSegment": "自动重新生成预览图: {state}",
   "@organizerLogAutoRerunSegment": {
     "placeholders": {
-      "state": {"type": "String"}
+      "state": {
+        "type": "String"
+      }
     }
   },
   "organizerLogEnabled": "开启",
-  "organizerLogDisabled": "关闭",
   "organizerLogPresetSegment": "附加预设: {name} (+内置规则)",
   "@organizerLogPresetSegment": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "organizerLogRulesBuiltInOnly": "规则: 仅内置规则",
@@ -3648,13 +3568,17 @@
   "organizerLogAllowedCategoriesSegment": "允许分类: {categories}",
   "@organizerLogAllowedCategoriesSegment": {
     "placeholders": {
-      "categories": {"type": "String"}
+      "categories": {
+        "type": "String"
+      }
     }
   },
   "organizerStatusCallingTool": "调用工具: {toolName}",
   "@organizerStatusCallingTool": {
     "placeholders": {
-      "toolName": {"type": "String"}
+      "toolName": {
+        "type": "String"
+      }
     }
   },
   "organizerLogVisualImageAttached": "[已附视觉图片]",
@@ -3663,8 +3587,12 @@
   "organizerLogRetryTitle": "自动重试 ({attempt}/{maxAttempts})",
   "@organizerLogRetryTitle": {
     "placeholders": {
-      "attempt": {"type": "int"},
-      "maxAttempts": {"type": "int"}
+      "attempt": {
+        "type": "int"
+      },
+      "maxAttempts": {
+        "type": "int"
+      }
     }
   },
   "organizerLogRuntimeErrorTitle": "运行异常",
@@ -3675,8 +3603,68 @@
   "organizerLogFinishSummary": "剩余待整理 {remainingInbox} 项 · 词库共 {totalEntries} 条。",
   "@organizerLogFinishSummary": {
     "placeholders": {
-      "remainingInbox": {"type": "int"},
-      "totalEntries": {"type": "int"}
+      "remainingInbox": {
+        "type": "int"
+      },
+      "totalEntries": {
+        "type": "int"
+      }
+    }
+  },
+  "chatProviderUseLastModel": "启用 · {model}",
+  "@chatProviderUseLastModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionModePad": "手写板",
+  "resolutionModeRatioMp": "比例像素",
+  "resolutionFavoriteAddTooltip": "收藏当前分辨率",
+  "resolutionFavoriteRemoveTooltip": "取消收藏",
+  "resolutionCustomRatioHint": "比例",
+  "resolutionTotalPixelsLabel": "总像素",
+  "resolutionRenameLabel": "设置备注名",
+  "resolutionRenameHint": "如：手机壁纸、横版封面",
+  "resolutionRemoveRecent": "移除记录",
+  "resolutionFavoriteToggle": "收藏分辨率",
+  "resolutionFavoritesSection": "收藏",
+  "resolutionRecentsSection": "近期",
+  "resolutionFavoritedToast": "已收藏 {size}",
+  "@resolutionFavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionUnfavoritedToast": "已取消收藏 {size}",
+  "@resolutionUnfavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionSetLabelAction": "设备注",
+  "commonUndo": "撤回",
+  "undoDeletedSession": "已删除会话「{title}」",
+  "@undoDeletedSession": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undoDeletedNote": "已删除便利贴",
+  "undoDeletedAnnotation": "已删除批注",
+  "undoDeletedCharacter": "已移除角色「{name}」",
+  "@undoDeletedCharacter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
     }
   }
 }

@@ -7,7 +7,8 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
-import 'package:novelai_harness/data/services/skia_image_codec.dart';
+import 'package:novelai_harness/data/services/export_image_decoder.dart';
+import 'package:novelai_harness/data/services/png_isolate_codec.dart';
 import 'package:pasteboard/pasteboard.dart';
 
 part 'image_metadata_png_codec.dart';
@@ -17,16 +18,6 @@ class ImageMetadataService {
   static const String _magicStealth = 'stealth_pngcomp';
   static const int _maxStealthDecodePixels = 0x1000000;
   static const int _maxStealthMetadataBytes = 4 * 1024 * 1024;
-  static const List<int> _pngSignature = [
-    0x89,
-    0x50,
-    0x4E,
-    0x47,
-    0x0D,
-    0x0A,
-    0x1A,
-    0x0A,
-  ];
 
   /// 从系统剪贴板读取图片字节 (优先读取文件路径以保留完整 PNG Chunks 与隐写元数据，其次读取纯位图)
   static Future<(Uint8List?, String?)> readClipboardImageAsync() async {
@@ -68,13 +59,7 @@ class ImageMetadataService {
   }
 
   /// 检查是否为有效的 PNG 文件头
-  static bool isPngHeader(Uint8List bytes) {
-    if (bytes.length < 8) return false;
-    for (var i = 0; i < 8; i++) {
-      if (bytes[i] != _pngSignature[i]) return false;
-    }
-    return true;
-  }
+  static bool isPngHeader(Uint8List bytes) => PngIsolateCodec.isPng(bytes);
 
   // ==================== 1. 元数据提取 ====================
 
@@ -132,7 +117,7 @@ class ImageMetadataService {
   /// 提取 PNG 文本块数据，同时支持 Latin-1 tEXt、UTF-8 iTXt 与 zTXt
   static Map<String, String> extractPngTextData(Uint8List bytes) {
     if (!isPngHeader(bytes)) return const {};
-    final chunks = _ImageMetadataPngCodec._parsePngChunks(bytes);
+    final chunks = PngIsolateCodec.chunks(bytes);
     final result = <String, String>{};
 
     for (final chunk in chunks) {
@@ -719,16 +704,31 @@ class ImageMetadataService {
   );
 
   static Future<Uint8List> stripPngMetadataAsync(Uint8List bytes) =>
-      _ImageMetadataPngCodec.stripPngMetadataAsync(bytes);
+      runIsolated(_stripMetadataIsolate, IsolateBytes(bytes));
 
   static bool pngMayHaveAlpha(Uint8List bytes) =>
-      _ImageMetadataPngCodec.pngMayHaveAlpha(bytes);
+      PngIsolateCodec.mayHaveAlpha(bytes);
 
-  static void clearAlphaLsbInPlace(Uint8List rgba) =>
-      _ImageMetadataPngCodec.clearAlphaLsbInPlace(rgba);
+  static void clearAlphaLsbInPlace(Uint8List rgba) {
+    for (var i = 3; i < rgba.length; i += 4) {
+      rgba[i] &= 0xFE;
+    }
+  }
+
+  /// NovelAI 不透明图用 254/255 携带隐写。返回 true 时编码器可丢弃整个 Alpha；
+  /// 存在真实透明像素时保留通道并只清最低位。
+  static bool stripStealthAlpha(Uint8List rgba) {
+    for (var i = 3; i < rgba.length; i += 4) {
+      if (rgba[i] < 254) {
+        clearAlphaLsbInPlace(rgba);
+        return false;
+      }
+    }
+    return true;
+  }
 
   static Uint8List stripPngTextChunks(Uint8List bytes) =>
-      _ImageMetadataPngCodec.stripPngTextChunks(bytes);
+      PngIsolateCodec.stripTextChunks(bytes);
 
   static Uint8List stripPngMetadata(Uint8List bytes) =>
       _ImageMetadataPngCodec.stripPngMetadata(bytes);

@@ -406,8 +406,35 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
   void _scheduleParameterSave() => workbench.scheduleParameterSave();
 
-  Future<void> flushPendingParameterSave() =>
-      workbench.flushPendingParameterSave();
+  Future<void> flushPendingParameterSave() async {
+    await workbench.flushPendingParameterSave();
+    final configTimer = _configSaveDebounceTimer;
+    if (_configDirty || (configTimer != null && configTimer.isActive)) {
+      configTimer?.cancel();
+      _configSaveDebounceTimer = null;
+      _configDirty = false;
+      final save = _lastConfigSave
+          .catchError((Object error, StackTrace stack) {
+            DiagnosticLogger.logError(
+              scope: 'StudioViewModel',
+              operation: 'flushDebouncedConfigPrev',
+              error: error,
+              stackTrace: stack,
+            );
+          })
+          .then((_) => _configService.saveConfig(_config));
+      _lastConfigSave = save.catchError((Object error, StackTrace stack) {
+        _configDirty = true;
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'flushDebouncedConfig',
+          error: error,
+          stackTrace: stack,
+        );
+      });
+      await save;
+    }
+  }
 
   void updatePrompt(String prompt) => workbench.updatePrompt(prompt);
 
@@ -430,10 +457,10 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
   String _noticeSourceTitle(AppNoticeSource source) => switch (source) {
     AppNoticeSource.generation => vmL10n.notificationSourceGeneration,
-    AppNoticeSource.inpaint => vmL10n.notificationSourceInpaint,
+    AppNoticeSource.inpaint => vmL10n.billImageSourceInpaint,
     AppNoticeSource.agent => vmL10n.notificationSourceAgent,
     AppNoticeSource.account => vmL10n.notificationSourceAccount,
-    AppNoticeSource.comfyUi => vmL10n.notificationSourceComfyUi,
+    AppNoticeSource.comfyUi => vmL10n.comfyBackendComfyUI,
     AppNoticeSource.storage => vmL10n.notificationSourceStorage,
     AppNoticeSource.system => vmL10n.notificationSourceSystem,
   };

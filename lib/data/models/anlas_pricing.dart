@@ -1,5 +1,8 @@
 /// NovelAI Anlas 计费公开常量（供 UI 展示预估费用与 [AnlasCalculator] 共享）
 abstract final class AnlasPricing {
+  /// Opus 免费像素数上限 (1024x1024)
+  static const int opusFreeMaxPixels = 1024 * 1024;
+
   /// 每张精准参考图每张生成图片的附加费用 (V5 与 V4.5 均为 5 Anlas)
   static const int preciseReferenceCostPerImage = 5;
 

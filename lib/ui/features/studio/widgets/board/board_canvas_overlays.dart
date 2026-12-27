@@ -134,7 +134,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
         const SizedBox(width: 8),
         Flexible(
           child: Text(
-            l10n.annotHistoryTitle.trim(),
+            l10n.history,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -211,10 +211,7 @@ Future<void> showMobileBoardHistoryReferenceSheet(
                   onTap: () {
                     viewModel.board.addImageNodeToBoard(item);
                     Navigator.of(sheetContext).pop();
-                    showCanvasSnackBar(
-                      context,
-                      l10n.annotHistoryAddedAsReference,
-                    );
+                    showCanvasSnackBar(context, l10n.boardAddedHistoryImage);
                   },
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   child: Container(

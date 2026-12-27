@@ -489,7 +489,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
             runSpacing: 8,
             children: [
               AppActionButton(
-                label: l10n.rewindCancelButton,
+                label: l10n.cancel,
                 variant: AppActionButtonVariant.ghost,
                 height: 32,
                 radius: AppRadius.pill,

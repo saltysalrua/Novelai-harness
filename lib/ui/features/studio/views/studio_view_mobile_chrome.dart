@@ -1,7 +1,7 @@
 part of 'studio_view.dart';
 
 /// 移动端 Stage A 顶部无背景毛玻璃悬浮控制栏 (3-Shape Layer 1 Pills)：
-/// 左：状态胶囊 (模型 · 免费/点数 · V5 体力)；
+/// 左：状态胶囊 (ComfyUI 或账号余额、V5 体力与免费状态)；
 /// 右：合并式工具胶囊 (词库 | 历史(多图时) · 通知 · 云同步 · 设置)，与桌面端顶条同源。
 class _MobileStageATopBar extends StatelessWidget {
   final StudioViewModel viewModel;
@@ -19,7 +19,9 @@ class _MobileStageATopBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildBar);
+
+  Widget _buildBar(BuildContext context, BoxConstraints constraints) {
     final colors = context.colors;
     final l10n = context.l10n;
 
@@ -29,7 +31,7 @@ class _MobileStageATopBar extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // 左侧：L1 毛玻璃状态胶囊 (左贴齐，超窄屏自动收缩省略)
+          // 左侧：L1 毛玻璃状态胶囊，免费 V5 优先保留体力。
           Flexible(
             child: _MobileStatusPill(
               viewModel: viewModel,
@@ -48,18 +50,30 @@ class _MobileStageATopBar extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppToolChip(
-                  key: const Key('mobile_nav_library'),
-                  icon: Icons.collections_bookmark_outlined,
-                  label: l10n.tabLibrary,
-                  tooltip: l10n.tabLibrary,
-                  variant: AppToolChipVariant.tinted,
-                  fontSize: 12,
-                  iconSize: 14,
-                  height: 30,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  radius: AppRadius.pill,
-                  onTap: onOpenLibrary,
+                ListenableBuilder(
+                  listenable: viewModel.canvas,
+                  builder: (context, _) {
+                    // 历史键占 30px，另有 2px 间距。极窄时收起词库文字，给账号状态留出空间。
+                    final historyWidth = viewModel.canvas.gallery.length > 1
+                        ? 32.0
+                        : 0.0;
+                    final iconOnly = constraints.maxWidth - historyWidth < 348;
+                    return AppToolChip(
+                      key: const Key('mobile_nav_library'),
+                      icon: Icons.collections_bookmark_outlined,
+                      label: iconOnly ? '' : l10n.tabLibrary,
+                      tooltip: l10n.tabLibrary,
+                      variant: AppToolChipVariant.tinted,
+                      fontSize: 12,
+                      iconSize: 14,
+                      height: 30,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: iconOnly ? AppSpacing.sm : 10,
+                      ),
+                      radius: AppRadius.pill,
+                      onTap: onOpenLibrary,
+                    );
+                  },
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 5),
@@ -193,7 +207,7 @@ class _MobileStageATopBar extends StatelessWidget {
                         radius: AppRadius.pill,
                         tooltip: l10n.canvasOpenHistoryTooltip,
                         onPressed: () {
-                          Tooltip.dismissAllToolTips();
+                          AppTooltipCoordinator.dismissAll();
                           viewModel.layout.setCanvasHistoryOpen(true);
                         },
                       ),
@@ -209,7 +223,7 @@ class _MobileStageATopBar extends StatelessWidget {
   }
 }
 
-/// 移动端 Stage A 顶部左侧状态胶囊 (实时监听模型、预估费用与账号体力 / ComfyUI 状态)
+/// 移动端 Stage A 顶部左侧状态胶囊 (实时监听账号信息、免费状态与 ComfyUI 连接状态)
 class _MobileStatusPill extends StatefulWidget {
   final StudioViewModel viewModel;
   final VoidCallback? onOpenSettings;
@@ -253,13 +267,12 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
         final l10n = context.l10n;
         final isComfy = viewModel.isComfyUiMode;
         final info = viewModel.accountInfo;
-        final cost = viewModel.estimatedGenerationCost;
-        final model = viewModel.params.model;
 
         final Color dotColor;
         final List<List<InlineSpan>> spanCandidates;
+        TextSpan? staminaSpan;
 
-        TextSpan sepSpan() => TextSpan(
+        final separator = TextSpan(
           text: ' · ',
           style: TextStyle(color: colors.textMuted),
         );
@@ -274,7 +287,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
           spanCandidates = [
             [
               TextSpan(
-                text: 'ComfyUI',
+                text: l10n.comfyBackendComfyUI,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: colors.textPrimary,
@@ -282,65 +295,54 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
               ),
             ],
           ];
+        } else if (info == null) {
+          dotColor = colors.textMuted;
+          spanCandidates = [
+            [
+              TextSpan(
+                text: '—',
+                semanticsLabel: l10n.dockNoAccountInfo,
+                style: TextStyle(color: colors.textSecondary),
+              ),
+            ],
+          ];
         } else {
-          final isFree = cost == 0;
-          dotColor = info == null
-              ? colors.textMuted
-              : (isFree ? colors.success : colors.warning);
-          final costText = isFree ? 'Free' : (cost > 0 ? '$cost' : 'Anlas');
-          final showStamina = info != null && model.isV5;
-
-          final modelSpan = TextSpan(
-            text: shortNaiModelLabel(model),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: colors.textPrimary,
-            ),
+          final isFree = viewModel.estimatedGenerationCost == 0;
+          dotColor = isFree ? colors.success : colors.warning;
+          final numberStyle = TextStyle(
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+            color: colors.textPrimary,
           );
-          final costSpan = TextSpan(
-            text: costText,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: isFree ? colors.success : colors.warning,
-            ),
+          final balance = l10n.dockAnlasAmount(info.totalAnlas);
+          final balanceSpan = TextSpan(text: balance, style: numberStyle);
+          final digitsSpan = TextSpan(
+            text: '${info.totalAnlas}',
+            semanticsLabel: balance,
+            style: numberStyle,
           );
-          final staminaSpan = showStamina
-              ? TextSpan(
-                  text: '${info.staminaPercent.toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: colors.textPrimary,
-                  ),
-                )
-              : null;
-
-          // 挤压优先级：额度百分比 > 付费点数 > 模型短名 > Free（绿点本身已表达免费状态）
-          if (staminaSpan != null) {
-            if (isFree) {
-              spanCandidates = [
-                [modelSpan, sepSpan(), costSpan, sepSpan(), staminaSpan],
-                [modelSpan, sepSpan(), staminaSpan],
-                [staminaSpan],
-              ];
-            } else {
-              spanCandidates = [
-                [modelSpan, sepSpan(), costSpan, sepSpan(), staminaSpan],
-                [costSpan, sepSpan(), staminaSpan],
-                [staminaSpan],
-              ];
-            }
-          } else if (isFree) {
-            spanCandidates = [
-              [modelSpan, sepSpan(), costSpan],
-              [modelSpan],
-            ];
-          } else {
-            spanCandidates = [
-              [modelSpan, sepSpan(), costSpan],
-              [costSpan],
-            ];
+          if (isFree && viewModel.params.model.isV5) {
+            staminaSpan = TextSpan(
+              text: '${info.staminaPercent.toStringAsFixed(0)}%',
+              style: numberStyle,
+            );
           }
+
+          // 免费 V5 的体力固定在最前面。剩余空间优先显示余额，最后才加 Free。
+          spanCandidates = [
+            if (isFree)
+              [
+                balanceSpan,
+                separator,
+                TextSpan(
+                  text: l10n.dockFree,
+                  style: numberStyle.copyWith(color: colors.success),
+                ),
+              ],
+            [balanceSpan],
+            [digitsSpan],
+            if (staminaSpan != null) const [],
+          ];
         }
 
         const baseTextStyle = TextStyle(fontSize: 11.5);
@@ -357,8 +359,10 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Flexible(
-                  child: Tooltip(
-                    message: isComfy ? 'ComfyUI' : l10n.dockRefreshTooltip,
+                  child: AppTooltip(
+                    message: isComfy
+                        ? l10n.comfyBackendComfyUI
+                        : l10n.dockRefreshTooltip,
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
                       hapticTier: AppHapticTier.light,
@@ -396,14 +400,18 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                                   final chosen = _pickFittingSpans(
                                     context,
                                     candidates: spanCandidates,
+                                    stamina: staminaSpan,
+                                    separator: separator,
                                     baseStyle: baseTextStyle,
                                     maxWidth: constraints.maxWidth,
                                   );
-                                  return Text.rich(
-                                    TextSpan(children: chosen),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: baseTextStyle,
+                                  return FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text.rich(
+                                      chosen,
+                                      maxLines: 1,
+                                      style: baseTextStyle,
+                                    ),
                                   );
                                 },
                               ),
@@ -422,7 +430,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                       color: colors.borderSubtle,
                     ),
                   ),
-                  Tooltip(
+                  AppTooltip(
                     message: l10n.dockSwitchApiKeyTooltip,
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
@@ -459,33 +467,45 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
     );
   }
 
-  /// 按当前可用宽度从高完整度到高优先级依次筛选首个不溢出的文案段，
-  /// 避免挤压时由右向左截断把 V5 额度百分比先吞掉、反倒留下 Free。
-  List<InlineSpan> _pickFittingSpans(
+  /// 体力按 100% 的宽度参与测量，避免 9% / 10% 或 99% / 100% 变化时切换文案。
+  TextSpan _pickFittingSpans(
     BuildContext context, {
     required List<List<InlineSpan>> candidates,
+    required TextSpan? stamina,
+    required TextSpan separator,
     required TextStyle baseStyle,
     required double maxWidth,
   }) {
-    if (candidates.length <= 1 || !maxWidth.isFinite || maxWidth <= 0) {
-      return candidates.first;
-    }
     final resolvedStyle = DefaultTextStyle.of(context).style.merge(baseStyle);
+    TextSpan label(List<InlineSpan> spans, {bool measure = false}) => TextSpan(
+      style: measure ? resolvedStyle : null,
+      children: [
+        if (stamina != null) ...[
+          measure ? TextSpan(text: '100%', style: stamina.style) : stamina,
+          if (spans.isNotEmpty) separator,
+        ],
+        ...spans,
+      ],
+    );
+
+    if (candidates.length <= 1 || !maxWidth.isFinite) {
+      return label(candidates.first);
+    }
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
 
     for (var i = 0; i < candidates.length - 1; i++) {
       final painter = TextPainter(
-        text: TextSpan(style: resolvedStyle, children: candidates[i]),
+        text: label(candidates[i], measure: true),
         maxLines: 1,
         textDirection: textDirection,
         textScaler: textScaler,
       )..layout();
       final fits = painter.width <= maxWidth + 0.5;
       painter.dispose();
-      if (fits) return candidates[i];
+      if (fits) return label(candidates[i]);
     }
-    return candidates.last;
+    return label(candidates.last);
   }
 }
 
@@ -598,7 +618,7 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
           Row(
             children: [
               Expanded(
-                child: Tooltip(
+                child: AppTooltip(
                   message: l10n.mobileTabCanvas,
                   child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_0'),
@@ -617,7 +637,7 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
                 ),
               ),
               Expanded(
-                child: Tooltip(
+                child: AppTooltip(
                   message: l10n.mobileTabChat,
                   child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_1'),
@@ -837,7 +857,12 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
 
     return Padding(
       key: const ValueKey('mobile_library_header'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.xs,
+      ),
       child: Row(
         children: [
           AppIconButton(

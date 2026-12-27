@@ -191,6 +191,42 @@ abstract final class ConfigSectionCodecs {
     );
   }
 
+  static List<ResolutionEntry> parseResolutionEntriesJson(
+    String? raw, {
+    required int maxCount,
+    bool forceFavorite = false,
+  }) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        final seen = <String>{};
+        final result = <ResolutionEntry>[];
+        for (final item in decoded) {
+          if (item is! Map) continue;
+          final parsed = ResolutionEntry.fromJson(
+            Map<String, dynamic>.from(item),
+          );
+          if (parsed == null) continue;
+          if (!seen.add(parsed.key)) continue;
+          result.add(
+            forceFavorite ? parsed.copyWith(isFavorite: true) : parsed,
+          );
+          if (result.length >= maxCount) break;
+        }
+        return List<ResolutionEntry>.unmodifiable(result);
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'parseResolutionEntriesJson',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    return const [];
+  }
+
   static List<String> parseStringListJson(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const [];
     try {
@@ -236,6 +272,16 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.resolution: config.defaultResolution.key,
       ConfigStorageKeys.customWidth: config.customWidth,
       ConfigStorageKeys.customHeight: config.customHeight,
+      ConfigStorageKeys.favoriteResolutions: config.favoriteResolutions.isEmpty
+          ? null
+          : jsonEncode(
+              config.favoriteResolutions.map((e) => e.toJson()).toList(),
+            ),
+      ConfigStorageKeys.recentResolutions: config.recentResolutions.isEmpty
+          ? null
+          : jsonEncode(
+              config.recentResolutions.map((e) => e.toJson()).toList(),
+            ),
       ConfigStorageKeys.steps: config.defaultSteps,
       ConfigStorageKeys.scale: config.defaultScale,
       ConfigStorageKeys.cfgRescale: config.defaultCfgRescale,

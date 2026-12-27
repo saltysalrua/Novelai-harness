@@ -385,7 +385,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                         : MainAxisAlignment.end,
                     children: [
                       AppActionButton(
-                        label: l10n.askCardCancel,
+                        label: l10n.cancel,
                         variant: AppActionButtonVariant.ghost,
                         height: 32,
                         radius: AppRadius.pill,

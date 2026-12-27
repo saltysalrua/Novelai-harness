@@ -270,7 +270,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       if (!mounted) return;
       showAppToast(
         context,
-        message: context.l10n.libraryEditPickImageFailed(e.toString()),
+        message: context.l10n.watermarkPickImageFailed(e.toString()),
         tone: AppToastTone.error,
         duration: AppToastDurations.short,
       );

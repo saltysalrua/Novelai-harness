@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_token_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
@@ -12,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_edit_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -278,11 +278,7 @@ class _TokenFooter extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 4, 12, 3),
           child: Align(
             alignment: Alignment.centerRight,
-            child: Tooltip(
-              message: _tooltipMessage(l10n),
-              waitDuration: AppMotionDurations.verySlow,
-              child: label,
-            ),
+            child: AppTooltip(message: _tooltipMessage(l10n), child: label),
           ),
         ),
         AppProgressBar(
@@ -312,13 +308,12 @@ class _TokenFooter extends StatelessWidget {
       PromptTokenBreakdownKind.prompt => l10n.promptTokenBreakdownPrompt,
       PromptTokenBreakdownKind.fixedAffixes =>
         l10n.promptTokenBreakdownFixedAffixes,
-      PromptTokenBreakdownKind.qualityTags =>
-        l10n.promptTokenBreakdownQualityTags,
+      PromptTokenBreakdownKind.qualityTags => l10n.promptsQualityTags,
       PromptTokenBreakdownKind.characters =>
         l10n.promptTokenBreakdownCharacters,
       PromptTokenBreakdownKind.negativePrompt =>
         l10n.promptTokenBreakdownNegativePrompt,
-      PromptTokenBreakdownKind.ucPreset => l10n.promptTokenBreakdownUcPreset,
+      PromptTokenBreakdownKind.ucPreset => l10n.promptsUcPreset,
       PromptTokenBreakdownKind.characterNegatives =>
         l10n.promptTokenBreakdownCharacterNegatives,
     };
@@ -342,9 +337,8 @@ class _QuickActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Tooltip(
+    return AppTooltip(
       message: tooltip,
-      waitDuration: AppMotionDurations.verySlow,
       child: AppTactileSurface(
         tier: AppTactileTier.micro,
         onTap: onTap,

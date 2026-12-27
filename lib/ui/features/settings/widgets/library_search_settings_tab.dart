@@ -512,8 +512,8 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
     final defaultEffortLabel =
         effectiveOrganizerModel != null &&
             effectiveOrganizerModel.supportsThinking
-        ? '${l10n.libraryInboxOrganizerThinkingEffortDefault} (${thinkingEffortLabelOf(l10n, effectiveOrganizerModel.defaultThinkingEffort)})'
-        : l10n.libraryInboxOrganizerThinkingEffortDefault;
+        ? '${l10n.commonDefault} (${thinkingEffortLabelOf(l10n, effectiveOrganizerModel.defaultThinkingEffort)})'
+        : l10n.commonDefault;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -49,66 +49,6 @@ void _markSeriesCovered(
   }
 }
 
-void _collectRawImplicitSeries({
-  required List<PromptComboEntry> entries,
-  required String proseOnly,
-  required Set<String> suppressedKeys,
-  required Set<String> coveredIds,
-  required Set<String> coveredSeriesKeys,
-  required List<ImplicitLibraryMatch> results,
-}) {
-  final multiEntrySeries =
-      groupEntriesBySeries(entries).where((g) => g.count >= 2).toList()
-        ..sort((a, b) => b.name.length.compareTo(a.name.length));
-
-  for (final group in multiEntrySeries) {
-    if (results.length >= 5) break;
-    final sKey = group.name.toLowerCase();
-    if (coveredSeriesKeys.contains(sKey)) continue;
-    if (suppressedKeys.contains('series:$sKey')) {
-      _markSeriesCovered(sKey, group, coveredSeriesKeys, coveredIds);
-      continue;
-    }
-    if (_matchesImplicitAlias(proseOnly, group.name)) {
-      _markSeriesCovered(sKey, group, coveredSeriesKeys, coveredIds);
-      results.add(ImplicitLibraryMatch.series(group));
-    }
-  }
-}
-
-void _collectRawImplicitCharacters({
-  required List<PromptComboEntry> entries,
-  required String proseOnly,
-  required Set<String> suppressedKeys,
-  required Set<String> coveredIds,
-  required List<ImplicitLibraryMatch> results,
-}) {
-  final characters = entries
-      .where((e) => e.isCharacter)
-      .toList(growable: false);
-  final aliasPairs = <({String alias, PromptComboEntry entry})>[];
-  for (final c in characters) {
-    if (coveredIds.contains(c.id)) continue;
-    for (final alias in _candidateAliasesForTitle(c.title)) {
-      aliasPairs.add((alias: alias, entry: c));
-    }
-  }
-  aliasPairs.sort((a, b) => b.alias.length.compareTo(a.alias.length));
-
-  for (final pair in aliasPairs) {
-    if (results.length >= 5) break;
-    if (coveredIds.contains(pair.entry.id)) continue;
-    if (suppressedKeys.contains('entry:${pair.entry.id}')) {
-      coveredIds.add(pair.entry.id);
-      continue;
-    }
-    if (_matchesImplicitAlias(proseOnly, pair.alias)) {
-      coveredIds.add(pair.entry.id);
-      results.add(ImplicitLibraryMatch.entry(pair.entry));
-    }
-  }
-}
-
 /// 提取用户消息中未显式 `@` 引用、但正文通过名称/系列名自动隐式关联到的词库项
 /// （同时供输入栏实时预览与 [resolveLibraryCharactersForMessage] 共用，保证前后端完全一致）。
 List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
@@ -117,48 +57,11 @@ List<ImplicitLibraryMatch> previewImplicitLibraryMatches(
   Set<String> suppressedKeys = const {},
   PromptLibraryMentionIndex? index,
 }) {
-  if (index != null) {
-    return index.previewImplicitLibraryMatches(
-      text,
-      suppressedKeys: suppressedKeys,
-    );
+  if (text.trim().isEmpty || (index == null && entries.isEmpty)) {
+    return const [];
   }
-  final trimmedText = text.trim();
-  if (trimmedText.isEmpty || entries.isEmpty) return const [];
-
-  final explicit = _collectExplicitMentions(
-    trimmedText,
-    resolveSeries: (token) => findSeriesGroupByMentionToken(token, entries),
-    resolveEntry: (token) => findCharacterByMentionToken(token, entries),
-  );
-
-  // 去掉显式 @[...] 标记后再做隐式名称扫描，避免显式卡片标题反过来触发其他条目的误匹配
-  final proseOnly = trimmedText
-      .replaceAll(bracketMentionRegex, ' ')
-      .toLowerCase();
-  if (proseOnly.trim().isEmpty) return const [];
-
-  final results = <ImplicitLibraryMatch>[];
-  final coveredIds = Set<String>.from(explicit.entryIds);
-  final coveredSeriesKeys = Set<String>.from(explicit.seriesKeys);
-
-  _collectRawImplicitSeries(
-    entries: entries,
-    proseOnly: proseOnly,
-    suppressedKeys: suppressedKeys,
-    coveredIds: coveredIds,
-    coveredSeriesKeys: coveredSeriesKeys,
-    results: results,
-  );
-  _collectRawImplicitCharacters(
-    entries: entries,
-    proseOnly: proseOnly,
-    suppressedKeys: suppressedKeys,
-    coveredIds: coveredIds,
-    results: results,
-  );
-
-  return results;
+  return (index ?? PromptLibraryMentionIndex(entries))
+      .previewImplicitLibraryMatches(text, suppressedKeys: suppressedKeys);
 }
 
 ({List<({PromptComboEntry entry, String via})> matched, Set<String> seenIds})

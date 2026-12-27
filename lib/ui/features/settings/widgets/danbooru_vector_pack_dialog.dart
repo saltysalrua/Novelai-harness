@@ -229,9 +229,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
               const SizedBox(width: 10),
               AppActionButton(
                 icon: Icons.cloud_download_rounded,
-                label: isDownloadingThis
-                    ? _progressText
-                    : l10n.settingsDanbooruVectorIndexDownload,
+                label: isDownloadingThis ? _progressText : l10n.commonDownload,
                 height: AppFormMetrics.toolbarHeight,
                 variant: installed
                     ? AppActionButtonVariant.outlined
@@ -286,7 +284,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 actionIcon: Icons.link_rounded,
                 actionLabel: isCustomDownloading
                     ? _progressText
-                    : l10n.settingsDanbooruVectorIndexDownload,
+                    : l10n.commonDownload,
                 actionLoading: isCustomDownloading,
                 onActionPressed: _isBusy
                     ? null

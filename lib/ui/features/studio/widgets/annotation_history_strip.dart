@@ -64,7 +64,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: l10n.annotHistoryTitle,
+                                  text: '${l10n.history} ',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -248,7 +248,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   viewModel.board.addImageNodeToBoard(item);
                                   showCanvasSnackBar(
                                     context,
-                                    l10n.annotHistoryAddedAsReference,
+                                    l10n.boardAddedHistoryImage,
                                   );
                                 },
                                 borderRadius: BorderRadius.circular(
@@ -302,7 +302,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              l10n.annotHistoryImportImage,
+                              l10n.importImageDialogTitle,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,

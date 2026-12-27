@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -13,23 +14,51 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 
-/// Notion 浅色风格与 2D 可视化交互手写板相结合的分辨率选择器
+part 'resolution_pad_ratio_section.dart';
+
+enum _ResolutionInputMode { pad, ratioMp }
+
+/// Notion 浅色风格与 2D 可视化交互手写板 + 比例像素模式相结合的分辨率选择器
 class ResolutionPadPicker extends StatefulWidget {
   final int width;
   final int height;
   final bool isOpusFree;
+  final bool showCostBadge;
+  final bool defaultOpusFreeLock;
+  final List<ResolutionEntry> favoriteResolutions;
+  final List<ResolutionEntry> recentResolutions;
   final ValueChanged<({int width, int height})> onChanged;
+  final VoidCallback? onToggleFavorite;
+  final void Function(int width, int height)? onToggleFavoriteEntry;
+  final void Function(int width, int height, String label)?
+  onRenameFavoriteEntry;
+  final void Function(int width, int height)? onRemoveRecentEntry;
 
   const ResolutionPadPicker({
     super.key,
     required this.width,
     required this.height,
     this.isOpusFree = false,
+    this.showCostBadge = true,
+    this.defaultOpusFreeLock = false,
+    this.favoriteResolutions = const [],
+    this.recentResolutions = const [],
     required this.onChanged,
+    this.onToggleFavorite,
+    this.onToggleFavoriteEntry,
+    this.onRenameFavoriteEntry,
+    this.onRemoveRecentEntry,
   });
 
   @override
@@ -42,6 +71,8 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 
   String? _dragMode; // 'corner', 'top', 'right', 'both'
   bool _hasDragPreview = false;
+  _ResolutionInputMode _inputMode = _ResolutionInputMode.pad;
+  bool _lockOpusFree = false;
 
   late final ValueNotifier<({int width, int height, bool isDragging})>
   _previewNotifier;
@@ -51,12 +82,15 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 
   late TextEditingController _widthController;
   late TextEditingController _heightController;
+  late TextEditingController _customRatioController;
   final FocusNode _widthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
+  final FocusNode _customRatioFocusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
+    _lockOpusFree = widget.defaultOpusFreeLock && widget.isOpusFree;
     _previewNotifier = ValueNotifier((
       width: widget.width,
       height: widget.height,
@@ -64,6 +98,9 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     ));
     _widthController = TextEditingController(text: '${widget.width}');
     _heightController = TextEditingController(text: '${widget.height}');
+    _customRatioController = TextEditingController(
+      text: ResolutionMath.formatAspectRatio(widget.width, widget.height),
+    );
   }
 
   @override
@@ -79,6 +116,14 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
       if (oldWidget.height != widget.height ||
           (!_heightFocusNode.hasFocus && _heightController.text != expectedH)) {
         _heightController.text = expectedH;
+      }
+      if ((oldWidget.width != widget.width ||
+              oldWidget.height != widget.height) &&
+          !_customRatioFocusNode.hasFocus) {
+        _customRatioController.text = ResolutionMath.formatAspectRatio(
+          widget.width,
+          widget.height,
+        );
       }
       final current = _previewNotifier.value;
       if (current.width != widget.width ||
@@ -98,9 +143,94 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _previewNotifier.dispose();
     _widthController.dispose();
     _heightController.dispose();
+    _customRatioController.dispose();
     _widthFocusNode.dispose();
     _heightFocusNode.dispose();
+    _customRatioFocusNode.dispose();
     super.dispose();
+  }
+
+  void _applyAspectRatio(double ratio) {
+    final currentMp = _lockOpusFree
+        ? (ResolutionMath.opusFreeMaxPixels / 1000000.0)
+        : (widget.width * widget.height) / 1000000.0;
+    final solved = ResolutionMath.solve(
+      aspectRatio: ratio,
+      targetMegapixels: currentMp,
+      clampToOpusFree: _lockOpusFree,
+    );
+    _applyDimensions(solved.width, solved.height);
+    if (!_customRatioFocusNode.hasFocus) {
+      _customRatioController.text = ResolutionMath.formatAspectRatio(
+        solved.width,
+        solved.height,
+      );
+    }
+  }
+
+  void _submitCustomRatio(String raw) {
+    final parsed = ResolutionMath.parseAspectRatio(raw);
+    if (parsed == null) {
+      _customRatioController.text = ResolutionMath.formatAspectRatio(
+        widget.width,
+        widget.height,
+      );
+      return;
+    }
+    _applyAspectRatio(parsed);
+  }
+
+  void _applyMegapixels(double targetMp) {
+    if (_lockOpusFree &&
+        targetMp * 1000000.0 > ResolutionMath.opusFreeMaxPixels) {
+      setState(() => _lockOpusFree = false);
+    }
+    final ratio = widget.width / widget.height;
+    final solved = ResolutionMath.solve(
+      aspectRatio: ratio,
+      targetMegapixels: targetMp,
+      clampToOpusFree: _lockOpusFree,
+    );
+    _applyDimensions(solved.width, solved.height);
+  }
+
+  void _previewMegapixels(double targetMp) {
+    final ratio = widget.width / widget.height;
+    final solved = ResolutionMath.solve(
+      aspectRatio: ratio,
+      targetMegapixels: targetMp,
+      clampToOpusFree: _lockOpusFree,
+    );
+    _widthController.text = '${solved.width}';
+    _heightController.text = '${solved.height}';
+    _previewNotifier.value = (
+      width: solved.width,
+      height: solved.height,
+      isDragging: true,
+    );
+  }
+
+  void _commitMegapixels(double targetMp) {
+    final ratio = widget.width / widget.height;
+    final solved = ResolutionMath.solve(
+      aspectRatio: ratio,
+      targetMegapixels: targetMp,
+      clampToOpusFree: _lockOpusFree,
+    );
+    _applyDimensions(solved.width, solved.height);
+  }
+
+  void _toggleOpusFreeLock(bool locked) {
+    setState(() => _lockOpusFree = locked);
+    if (locked &&
+        widget.width * widget.height > ResolutionMath.opusFreeMaxPixels) {
+      final solved = ResolutionMath.solve(
+        aspectRatio: widget.width / widget.height,
+        targetMegapixels: ResolutionMath.opusFreeMaxPixels / 1000000.0,
+        clampToOpusFree: true,
+      );
+      _applyDimensions(solved.width, solved.height);
+    }
   }
 
   void _applyDimensions(int w, int h) {
@@ -162,35 +292,23 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _applyDimensions(widget.height, widget.width);
   }
 
-  String _computeRatioAndMp(int w, int h) {
-    final mp = (w * h) / 1000000.0;
+  String _computeRatioAndMp(int w, int h) =>
+      ResolutionMath.formatAspectAndMp(w, h);
 
-    int gcd(int a, int b) => b == 0 ? a : gcd(b, a % b);
-    final g = gcd(w, h);
-    final ratioW = (w / g).round();
-    final ratioH = (h / g).round();
-
-    String ratioText = '$ratioW:$ratioH';
-    if ((ratioW == 13 && ratioH == 19) || (w == 832 && h == 1216)) {
-      ratioText = '13:19';
-    } else if (ratioW == 19 && ratioH == 13 || (w == 1216 && h == 832)) {
-      ratioText = '19:13';
-    } else if (ratioW == 17 && ratioH == 30) {
-      ratioText = '9:16';
-    }
-
-    return '$ratioText · ${mp.toStringAsFixed(2)}MP';
-  }
+  bool get _isCurrentFavorite => widget.favoriteResolutions.any(
+    (e) => e.width == widget.width && e.height == widget.height,
+  );
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final isFav = _isCurrentFavorite;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 标题行与 Opus 免费徽章
+        // 标题行 + 星标收藏 + Opus 免费/需点数徽章
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -202,12 +320,38 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 color: colors.textPrimary,
               ),
             ),
-            if (widget.isOpusFree)
-              AppBadge(
-                label: l10n.opusFree,
-                variant: AppBadgeVariant.success,
-                fontSize: 10,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.onToggleFavorite != null) ...[
+                  AppIconButton(
+                    key: const ValueKey('resolution_favorite_toggle_button'),
+                    icon: isFav
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    tooltip: isFav
+                        ? l10n.resolutionFavoriteRemoveTooltip
+                        : l10n.resolutionFavoriteAddTooltip,
+                    size: 26,
+                    iconSize: 16,
+                    variant: AppIconButtonVariant.ghost,
+                    iconColor: isFav ? colors.primary : colors.textMuted,
+                    onPressed: () => _handleToggleCurrentFavorite(context),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                if (widget.showCostBadge)
+                  AppBadge(
+                    label: widget.isOpusFree
+                        ? l10n.opusFree
+                        : l10n.inpaintPointsShort,
+                    variant: widget.isOpusFree
+                        ? AppBadgeVariant.success
+                        : AppBadgeVariant.warning,
+                    fontSize: 10,
+                  ),
+              ],
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -319,7 +463,30 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         ),
         const SizedBox(height: 8),
 
-        // 控制块 2：与控制块 1 紧邻放置的直接数值输入行 (高度 36，填满整行)
+        // 视图切换分段条：[ 手写板 | 比例像素 ]
+        AppSegmentedCardBar<_ResolutionInputMode>(
+          key: const ValueKey('resolution_mode_switcher'),
+          items: [
+            AppSegmentedItem<_ResolutionInputMode>(
+              key: const ValueKey('resolution_mode_pad'),
+              value: _ResolutionInputMode.pad,
+              label: l10n.resolutionModePad,
+            ),
+            AppSegmentedItem<_ResolutionInputMode>(
+              key: const ValueKey('resolution_mode_ratio_mp'),
+              value: _ResolutionInputMode.ratioMp,
+              label: l10n.resolutionModeRatioMp,
+            ),
+          ],
+          selectedValue: _inputMode,
+          expand: true,
+          itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          fontSize: 12,
+          onValueChanged: (mode) => setState(() => _inputMode = mode),
+        ),
+        const SizedBox(height: 8),
+
+        // 控制块 2：直接数值输入行 (两模式共用，高度 36，填满整行)
         Row(
           children: [
             // 宽度输入框 (带前缀 'W')
@@ -407,118 +574,124 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         ),
         const SizedBox(height: 10),
 
-        // 3. 位于两个控制行下方的完整 2D 交互画板 (1:1 正方形开阔画布)
-        AspectRatio(
-          aspectRatio: 1.0,
-          child: Container(
-            decoration: BoxDecoration(
-              color: colors.mutedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.borderDefault),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = constraints.biggest;
-                const margin = 6.0;
-                final side = min(
-                  size.width - margin * 2,
-                  size.height - margin * 2,
-                );
-                final origin = Offset(
-                  (size.width - side) / 2,
-                  size.height - (size.height - side) / 2,
-                );
+        // 3. 位于控制行下方的模式视图 (手写板 / 比例像素)
+        if (_inputMode == _ResolutionInputMode.pad)
+          AspectRatio(
+            aspectRatio: 1.0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.mutedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(color: colors.borderDefault),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final size = constraints.biggest;
+                  const margin = 6.0;
+                  final side = min(
+                    size.width - margin * 2,
+                    size.height - margin * 2,
+                  );
+                  final origin = Offset(
+                    (size.width - side) / 2,
+                    size.height - (size.height - side) / 2,
+                  );
 
-                return AppPanGestureRegion(
-                  key: const ValueKey('resolution_pan_surface'),
-                  onTapUp: (details) {
-                    final pos = details.localPosition;
-                    final handles = _getHandles(origin, side);
-                    if (_hit(pos, handles.corner, 18) ||
-                        _hit(pos, handles.top, 16) ||
-                        _hit(pos, handles.right, 16)) {
-                      return;
-                    }
-                    _handlePos(pos, origin, side, 'corner');
-                  },
-                  onPanDown: (details) {
-                    final pos = details.localPosition;
-                    final hd = _getHandles(origin, side);
-                    if (_hit(pos, hd.corner, 18)) {
-                      _dragMode = 'corner';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else if (_hit(pos, hd.top, 16)) {
-                      _dragMode = 'top';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else if (_hit(pos, hd.right, 16)) {
-                      _dragMode = 'right';
-                      _previewNotifier.value = (
-                        width: _width,
-                        height: _height,
-                        isDragging: true,
-                      );
-                    } else {
-                      _dragMode = 'corner';
-                      _handlePos(pos, origin, side, _dragMode!);
-                    }
-                  },
-                  onPanUpdate: (details) {
-                    if (_dragMode != null) {
-                      _handlePos(
-                        details.localPosition,
-                        origin,
-                        side,
-                        _dragMode!,
-                      );
-                    }
-                  },
-                  onPanEnd: (_) => _finishDrag(),
-                  onPanCancel: () => _finishDrag(cancelled: true),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          size: size,
-                          isComplex: true,
-                          painter: _ResolutionPadGridPainter(
-                            padMax: _padMax,
-                            origin: origin,
-                            side: side,
-                            colors: colors,
+                  return AppPanGestureRegion(
+                    key: const ValueKey('resolution_pan_surface'),
+                    onTapUp: (details) {
+                      final pos = details.localPosition;
+                      final handles = _getHandles(origin, side);
+                      if (_hit(pos, handles.corner, 18) ||
+                          _hit(pos, handles.top, 16) ||
+                          _hit(pos, handles.right, 16)) {
+                        return;
+                      }
+                      _handlePos(pos, origin, side, 'corner');
+                    },
+                    onPanDown: (details) {
+                      final pos = details.localPosition;
+                      final hd = _getHandles(origin, side);
+                      if (_hit(pos, hd.corner, 18)) {
+                        _dragMode = 'corner';
+                        _previewNotifier.value = (
+                          width: _width,
+                          height: _height,
+                          isDragging: true,
+                        );
+                      } else if (_hit(pos, hd.top, 16)) {
+                        _dragMode = 'top';
+                        _previewNotifier.value = (
+                          width: _width,
+                          height: _height,
+                          isDragging: true,
+                        );
+                      } else if (_hit(pos, hd.right, 16)) {
+                        _dragMode = 'right';
+                        _previewNotifier.value = (
+                          width: _width,
+                          height: _height,
+                          isDragging: true,
+                        );
+                      } else {
+                        _dragMode = 'corner';
+                        _handlePos(pos, origin, side, _dragMode!);
+                      }
+                    },
+                    onPanUpdate: (details) {
+                      if (_dragMode != null) {
+                        _handlePos(
+                          details.localPosition,
+                          origin,
+                          side,
+                          _dragMode!,
+                        );
+                      }
+                    },
+                    onPanEnd: (_) => _finishDrag(),
+                    onPanCancel: () => _finishDrag(cancelled: true),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            size: size,
+                            isComplex: true,
+                            painter: _ResolutionPadGridPainter(
+                              padMax: _padMax,
+                              origin: origin,
+                              side: side,
+                              colors: colors,
+                            ),
                           ),
                         ),
-                      ),
-                      // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          size: size,
-                          painter: _ResolutionPadSelectionPainter(
-                            previewListenable: _previewNotifier,
-                            padMax: _padMax,
-                            origin: origin,
-                            side: side,
-                            colors: colors,
+                        // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            size: size,
+                            painter: _ResolutionPadSelectionPainter(
+                              previewListenable: _previewNotifier,
+                              padMax: _padMax,
+                              origin: origin,
+                              side: side,
+                              colors: colors,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-        ),
+          )
+        else
+          _buildRatioMpPanel(context),
+
+        // 4. 收藏与近期使用记录条 (有记录时展示)
+        _buildSavedResolutionsStrip(context),
       ],
     );
   }

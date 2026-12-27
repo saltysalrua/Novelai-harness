@@ -218,6 +218,8 @@ abstract final class _CloudSyncDiffCodecs {
     'defaultResolution': '默认分辨率',
     'customWidth': '自定义宽度',
     'customHeight': '自定义高度',
+    'favoriteResolutions': '收藏分辨率',
+    'recentResolutions': '近期分辨率',
     'defaultSteps': '默认步数',
     'defaultScale': '默认 CFG',
     'defaultCfgRescale': '默认 CFG Rescale',

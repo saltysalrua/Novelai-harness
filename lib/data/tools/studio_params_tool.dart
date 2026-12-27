@@ -112,11 +112,47 @@ String buildCostEstimateStatus(NaiGenerationParams params) {
   return '超出免费区间 (预计 $cost Anlas)';
 }
 
+/// 格式化收藏与近期分辨率报表 (供 get_studio_parameters 按需读取，避免写入系统提示词击穿 Prompt Cache)
+String buildFavoriteResolutionsReport({
+  required List<ResolutionEntry> favorites,
+  required List<ResolutionEntry> recents,
+}) {
+  final buffer = StringBuffer();
+  if (favorites.isEmpty) {
+    buffer.writeln('• 收藏分辨率: (暂无)');
+  } else {
+    buffer.writeln('• 收藏分辨率 (${favorites.length} 项):');
+    for (final entry in favorites) {
+      final name = entry.label.isNotEmpty ? '${entry.label} · ' : '';
+      final opusText = entry.isOpusFree ? 'Opus 免费' : '需点数';
+      buffer.writeln(
+        '  - $name${entry.width}x${entry.height} '
+        '(${ResolutionMath.formatAspectAndMp(entry.width, entry.height)} · $opusText · 使用 ${entry.useCount} 次)',
+      );
+    }
+  }
+  final favKeys = {for (final f in favorites) f.key};
+  final nonFavRecents = recents.where((r) => !favKeys.contains(r.key)).toList();
+  if (nonFavRecents.isNotEmpty) {
+    buffer.writeln('• 近期常用分辨率 (${nonFavRecents.length} 项):');
+    for (final entry in nonFavRecents.take(6)) {
+      final opusText = entry.isOpusFree ? 'Opus 免费' : '需点数';
+      buffer.writeln(
+        '  - ${entry.width}x${entry.height} '
+        '(${ResolutionMath.formatAspectAndMp(entry.width, entry.height)} · $opusText · 使用 ${entry.useCount} 次)',
+      );
+    }
+  }
+  return buffer.toString().trimRight();
+}
+
 /// 构建工作台全部生图参数的可读报表 (get_studio_parameters 工具与 /params 指令共用)
 String buildStudioParamsReport(
   NaiGenerationParams params, {
   String title = '工作台全部生图参数：',
   StudioEffectivePrompts? effectivePrompts,
+  List<ResolutionEntry> favoriteResolutions = const [],
+  List<ResolutionEntry> recentResolutions = const [],
 }) {
   final effective =
       effectivePrompts ??
@@ -145,7 +181,8 @@ String buildStudioParamsReport(
     '• 实际生图后端: ${effective.backend}',
     '• 绘图模型: ${params.model.label} (${params.apiModelId})',
     if (params.supportsEffort) '• 算力: ${params.isMediumEffort ? '节约' : '通常'}',
-    '• 画面尺寸: ${params.width}x${params.height}',
+    '• 画面尺寸: ${params.width}x${params.height} '
+        '(${ResolutionMath.formatAspectAndMp(params.width, params.height)})',
     '• 采样步数: ${params.effectiveSteps} 步',
     '• CFG 强度: ${params.scale} (Rescale: ${params.effectiveCfgRescale})',
     '• 采样算法: ${params.effectiveSampler.label} (${params.effectiveSampler.id})',
@@ -174,6 +211,11 @@ String buildStudioParamsReport(
       params.img2imgReference != null) {
     report += '\n\n参考引导状态：\n${buildReferenceGuidesReport(params)}';
   }
+  if (favoriteResolutions.isNotEmpty || recentResolutions.isNotEmpty) {
+    report +=
+        '\n\n收藏与近期分辨率：\n'
+        '${buildFavoriteResolutionsReport(favorites: favoriteResolutions, recents: recentResolutions)}';
+  }
   return report;
 }
 
@@ -181,15 +223,19 @@ String buildStudioParamsReport(
 class NovelAiGetStudioParamsTool extends AgentTool {
   final CurrentParamsGetter getCurrentParams;
   final StudioEffectivePromptsResolver? resolveEffectivePrompts;
+  final List<ResolutionEntry> Function()? getFavoriteResolutions;
+  final List<ResolutionEntry> Function()? getRecentResolutions;
 
   NovelAiGetStudioParamsTool({
     required this.getCurrentParams,
     this.resolveEffectivePrompts,
+    this.getFavoriteResolutions,
+    this.getRecentResolutions,
   }) : super(
          name: 'get_studio_parameters',
          label: '读取参数',
          description:
-             '按需读取工作台当前生效的生图参数。可传入 keys 参数指定要查看的一个或多个参数字段；未指定 keys 或包含 "all" 时返回全部参数。',
+             '按需读取工作台当前生效的生图参数（含用户收藏与近期分辨率）。可传入 keys 参数指定要查看的一个或多个参数字段；未指定 keys 或包含 "all" 时返回全部参数。',
          parameters: const {
            'type': 'object',
            'properties': {
@@ -202,6 +248,7 @@ class NovelAiGetStudioParamsTool extends AgentTool {
                    'negative_prompt',
                    'model',
                    'resolution',
+                   'favorite_resolutions',
                    'width',
                    'height',
                    'steps',
@@ -223,7 +270,7 @@ class NovelAiGetStudioParamsTool extends AgentTool {
                  ],
                },
                'description':
-                   '要查询的参数键名列表（支持多选，如 ["prompt", "steps"]；留空或包含 "all" 则返回全部）',
+                   '要查询的参数键名列表（支持多选，如 ["prompt", "steps", "favorite_resolutions"]；留空或包含 "all" 则返回全部）',
              },
            },
          },
@@ -251,7 +298,12 @@ class NovelAiGetStudioParamsTool extends AgentTool {
     if (queryAll) {
       return ToolResult(
         toolCallId: toolCallId,
-        content: buildStudioParamsReport(params, effectivePrompts: effective),
+        content: buildStudioParamsReport(
+          params,
+          effectivePrompts: effective,
+          favoriteResolutions: getFavoriteResolutions?.call() ?? const [],
+          recentResolutions: getRecentResolutions?.call() ?? const [],
+        ),
       );
     }
 
@@ -324,7 +376,10 @@ class NovelAiGetStudioParamsTool extends AgentTool {
       }
     }
     if (requestedKeys.contains('resolution')) {
-      lines.add('• 画面尺寸: ${params.width}x${params.height}');
+      lines.add(
+        '• 画面尺寸: ${params.width}x${params.height} '
+        '(${ResolutionMath.formatAspectAndMp(params.width, params.height)})',
+      );
     } else {
       if (requestedKeys.contains('width')) {
         lines.add('• 宽度: ${params.width}');
@@ -332,6 +387,14 @@ class NovelAiGetStudioParamsTool extends AgentTool {
       if (requestedKeys.contains('height')) {
         lines.add('• 高度: ${params.height}');
       }
+    }
+    if (requestedKeys.contains('favorite_resolutions')) {
+      lines.add(
+        buildFavoriteResolutionsReport(
+          favorites: getFavoriteResolutions?.call() ?? const [],
+          recents: getRecentResolutions?.call() ?? const [],
+        ),
+      );
     }
     if (requestedKeys.contains('steps')) {
       lines.add('• 采样步数: ${params.effectiveSteps} 步');
@@ -401,17 +464,33 @@ class NovelAiUpdateParamsTool extends AgentTool {
   final CurrentParamsGetter getCurrentParams;
   final OnStudioParamsUpdate onUpdateParams;
   final ParamPermissionChecker? permissionChecker;
+  final bool Function()? getDefaultOpusFreeMode;
+  final List<ResolutionEntry> Function()? getFavoriteResolutions;
+  final Future<ResolutionEntry> Function({
+    required int width,
+    required int height,
+    String? label,
+  })?
+  onUpsertFavoriteResolution;
+  final Future<bool> Function(int width, int height)?
+  onRemoveFavoriteResolution;
+  final Future<void> Function(int width, int height)? onRecordRecentResolution;
 
   NovelAiUpdateParamsTool({
     required this.getCurrentParams,
     required this.onUpdateParams,
     this.permissionChecker,
+    this.getDefaultOpusFreeMode,
+    this.getFavoriteResolutions,
+    this.onUpsertFavoriteResolution,
+    this.onRemoveFavoriteResolution,
+    this.onRecordRecentResolution,
   }) : super(
          name: 'update_studio_parameters',
          label: '修改参数',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '增量修改工作台生图参数并实时同步 UI；只需传入要改的字段（如 prompt/negative_prompt/resolution/steps/scale），未传字段保持不变。',
+             '增量修改工作台生图参数并实时同步 UI；支持按比例/总像素量求解 64 对齐分辨率及管理收藏分辨率。只需传入要改的字段，未传字段保持不变。',
          parameters: {
            'type': 'object',
            'properties': {
@@ -437,6 +516,36 @@ class NovelAiUpdateParamsTool extends AgentTool {
                ],
                'description':
                    '分辨率预设：portrait(832x1216), landscape(1216x832), square(1024x1024), wallpaper(1920x1088)',
+             },
+             'aspect_ratio': {
+               'type': 'string',
+               'description':
+                   '目标宽高比，如 "16:9", "3:4", "2:3", "9:16" 或小数；按 megapixels 自动求解最贴近的 64 对齐尺寸',
+             },
+             'megapixels': {
+               'type': 'number',
+               'description':
+                   '目标总像素量（单位 MP，如 1.0, 1.5, 2.0）；省略时沿用当前总像素或 Opus 免费上限',
+             },
+             'keep_opus_free': {
+               'type': 'boolean',
+               'description':
+                   '按比例求解分辨率时是否锁定在 Opus 免费像素上限内 (≤ 1.05MP)；省略时跟随全局设置',
+             },
+             'favorite_resolution': {
+               'type': 'object',
+               'description': '使用、添加或移除用户收藏分辨率',
+               'properties': {
+                 'action': {
+                   'type': 'string',
+                   'enum': ['use', 'add', 'remove'],
+                   'description': 'use=切换到匹配收藏；add=收藏指定或当前尺寸；remove=移除匹配收藏',
+                 },
+                 'label': {'type': 'string', 'description': '收藏备注名，如 "手机壁纸"'},
+                 'width': {'type': 'integer', 'description': '可选宽度 (64 对齐)'},
+                 'height': {'type': 'integer', 'description': '可选高度 (64 对齐)'},
+               },
+               'required': ['action'],
              },
              'width': {
                'type': 'integer',
@@ -518,19 +627,36 @@ class NovelAiUpdateParamsTool extends AgentTool {
     NaiGenerationParams params,
     List<String> updatedEntries,
     List<String> blockedEntries,
+    String? validationError,
+    bool resolutionChanged,
   })
   _applyParamUpdates(NaiGenerationParams current, Map<String, dynamic> args) {
     final draft = _StudioParamUpdateDraft.fromParams(current);
 
     final mediumV5Locked = _applyPromptAndModelUpdates(draft, current, args);
-    _applyResolutionUpdates(draft, args);
+    final validationError = _applyResolutionUpdates(draft, args);
+    if (validationError != null) {
+      return (
+        params: current,
+        updatedEntries: const [],
+        blockedEntries: const [],
+        validationError: validationError,
+        resolutionChanged: false,
+      );
+    }
     _applySamplingUpdates(draft, args, mediumV5Locked: mediumV5Locked);
     _applyQualityAndCharacterUpdates(draft, args);
 
+    final nextParams = draft.toParams(current);
+    final resolutionChanged =
+        nextParams.width != current.width ||
+        nextParams.height != current.height;
     return (
-      params: draft.toParams(current),
+      params: nextParams,
       updatedEntries: draft.updatedEntries,
       blockedEntries: draft.blockedEntries,
+      validationError: null,
+      resolutionChanged: resolutionChanged,
     );
   }
 
@@ -583,11 +709,59 @@ class NovelAiUpdateParamsTool extends AgentTool {
     return mediumV5Locked;
   }
 
-  void _applyResolutionUpdates(
+  String? _applyResolutionUpdates(
     _StudioParamUpdateDraft draft,
     Map<String, dynamic> args,
   ) {
-    // 4. 分辨率 / 宽高
+    // 4. 分辨率 / 比例总像素 / 宽高
+    final rawFav = args['favorite_resolution'];
+    if (rawFav is Map) {
+      final action = parseOptionalStringArg(rawFav['action'])?.toLowerCase();
+      if (action == 'use') {
+        final canModifyResolution =
+            _isAllowed(PresetParamKeys.resolution) ||
+            (_isAllowed(PresetParamKeys.width) &&
+                _isAllowed(PresetParamKeys.height));
+        if (!canModifyResolution) {
+          draft.blockedEntries.add('分辨率');
+          return null;
+        }
+        final favorites = getFavoriteResolutions?.call() ?? const [];
+        final label = parseOptionalStringArg(rawFav['label']);
+        final reqW = parseNullableIntArg(rawFav['width']);
+        final reqH = parseNullableIntArg(rawFav['height']);
+        final matched = _matchFavoriteEntry(
+          favorites,
+          label: label,
+          width: reqW,
+          height: reqH,
+        );
+        if (matched == null) {
+          final available = favorites.isEmpty
+              ? '当前无收藏分辨率'
+              : favorites
+                    .map(
+                      (e) => e.label.isNotEmpty
+                          ? '${e.label}(${e.width}x${e.height})'
+                          : '${e.width}x${e.height}',
+                    )
+                    .join('、');
+          return '错误：未找到匹配的收藏分辨率（可用：$available）。';
+        }
+        draft.width = matched.width;
+        draft.height = matched.height;
+        final labelPrefix = matched.label.isNotEmpty
+            ? '${matched.label} · '
+            : '';
+        final opusText = matched.isOpusFree ? 'Opus 免费' : '需点数';
+        draft.updatedEntries.add(
+          '收藏分辨率: $labelPrefix${matched.width}x${matched.height} '
+          '(${ResolutionMath.formatAspectAndMp(matched.width, matched.height)} · $opusText)',
+        );
+        return null;
+      }
+    }
+
     if (args.containsKey('resolution_preset')) {
       if (_isAllowed(PresetParamKeys.resolution)) {
         final presetStr = parseOptionalStringArg(args['resolution_preset']);
@@ -602,7 +776,69 @@ class NovelAiUpdateParamsTool extends AgentTool {
       } else {
         draft.blockedEntries.add('分辨率预设');
       }
-      return;
+      return null;
+    }
+
+    final hasAspectRatio = args.containsKey('aspect_ratio');
+    final hasMegapixels = args.containsKey('megapixels');
+    if (hasAspectRatio || hasMegapixels) {
+      final canModifyResolution =
+          _isAllowed(PresetParamKeys.resolution) ||
+          (_isAllowed(PresetParamKeys.width) &&
+              _isAllowed(PresetParamKeys.height));
+      if (!canModifyResolution) {
+        draft.blockedEntries.add('分辨率');
+        return null;
+      }
+
+      double ratio = draft.width / draft.height;
+      if (hasAspectRatio) {
+        final rawRatio = parseOptionalStringArg(args['aspect_ratio']);
+        final parsedRatio = rawRatio == null
+            ? null
+            : ResolutionMath.parseAspectRatio(rawRatio);
+        if (parsedRatio == null) {
+          return '错误：无法解析宽高比 aspect_ratio="$rawRatio"，请传入如 "16:9"、"3:4" 或正数小数。';
+        }
+        ratio = parsedRatio;
+      }
+
+      final keepOpusFree =
+          parseNullableBoolArg(args['keep_opus_free']) ??
+          getDefaultOpusFreeMode?.call() ??
+          false;
+
+      double targetMp;
+      if (hasMegapixels) {
+        final parsedMp = parseNullableDoubleArg(args['megapixels']);
+        if (parsedMp == null || !parsedMp.isFinite || parsedMp <= 0) {
+          return '错误：无效的总像素量 megapixels="${args['megapixels']}"，请传入大于 0 的数字（单位 MP）。';
+        }
+        targetMp = parsedMp;
+      } else {
+        final currentMp = (draft.width * draft.height) / 1000000.0;
+        targetMp = keepOpusFree
+            ? (currentMp > ResolutionMath.opusFreeMaxPixels / 1000000.0
+                  ? ResolutionMath.opusFreeMaxPixels / 1000000.0
+                  : currentMp)
+            : currentMp;
+      }
+
+      final solved = ResolutionMath.solve(
+        aspectRatio: ratio,
+        targetMegapixels: targetMp,
+        clampToOpusFree: keepOpusFree,
+      );
+      draft.width = solved.width;
+      draft.height = solved.height;
+      final isFree =
+          solved.width * solved.height <= ResolutionMath.opusFreeMaxPixels;
+      draft.updatedEntries.add(
+        '画面尺寸: ${solved.width}x${solved.height} '
+        '(${ResolutionMath.formatAspectAndMp(solved.width, solved.height)} · '
+        '${isFree ? 'Opus 免费' : '需点数'})',
+      );
+      return null;
     }
 
     if (args.containsKey('width')) {
@@ -627,6 +863,35 @@ class NovelAiUpdateParamsTool extends AgentTool {
         draft.blockedEntries.add('高度');
       }
     }
+    return null;
+  }
+
+  ResolutionEntry? _matchFavoriteEntry(
+    List<ResolutionEntry> favorites, {
+    String? label,
+    int? width,
+    int? height,
+  }) {
+    final trimmed = label?.trim().toLowerCase() ?? '';
+    if (trimmed.isNotEmpty) {
+      for (final item in favorites) {
+        if (item.label.trim().toLowerCase() == trimmed) return item;
+      }
+      for (final item in favorites) {
+        if (item.label.trim().toLowerCase().contains(trimmed) ||
+            item.key.toLowerCase() == trimmed) {
+          return item;
+        }
+      }
+    }
+    if (width != null && height != null && width > 0 && height > 0) {
+      final w = ResolutionMath.snapTo64(width);
+      final h = ResolutionMath.snapTo64(height);
+      for (final item in favorites) {
+        if (item.width == w && item.height == h) return item;
+      }
+    }
+    return null;
   }
 
   void _applySamplingUpdates(
@@ -776,8 +1041,87 @@ class NovelAiUpdateParamsTool extends AgentTool {
 
     final current = getCurrentParams();
     final outcome = _applyParamUpdates(current, args);
-    final updatedEntries = outcome.updatedEntries;
+    if (outcome.validationError != null) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: outcome.validationError!,
+      );
+    }
+
+    final updatedEntries = List<String>.from(outcome.updatedEntries);
     final blockedEntries = outcome.blockedEntries;
+    final hasParamChanges = updatedEntries.isNotEmpty;
+
+    if (hasParamChanges) {
+      onUpdateParams(outcome.params);
+      if (outcome.resolutionChanged && onRecordRecentResolution != null) {
+        await onRecordRecentResolution!(
+          outcome.params.width,
+          outcome.params.height,
+        );
+      }
+    }
+
+    // 处理收藏分辨率的 add / remove 操作
+    final rawFav = args['favorite_resolution'];
+    if (rawFav is Map) {
+      final action = parseOptionalStringArg(rawFav['action'])?.toLowerCase();
+      final label = parseOptionalStringArg(rawFav['label']);
+      final reqW = parseNullableIntArg(rawFav['width']);
+      final reqH = parseNullableIntArg(rawFav['height']);
+
+      if (action == 'add') {
+        if (onUpsertFavoriteResolution == null) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: '错误：当前环境不支持收藏分辨率持久化。',
+          );
+        }
+        final targetW = ResolutionMath.snapTo64(reqW ?? outcome.params.width);
+        final targetH = ResolutionMath.snapTo64(reqH ?? outcome.params.height);
+        final saved = await onUpsertFavoriteResolution!(
+          width: targetW,
+          height: targetH,
+          label: label,
+        );
+        final nameText = saved.label.isNotEmpty ? '${saved.label} · ' : '';
+        updatedEntries.add(
+          '已收藏分辨率: $nameText${saved.width}x${saved.height} '
+          '(${ResolutionMath.formatAspectAndMp(saved.width, saved.height)})',
+        );
+      } else if (action == 'remove') {
+        if (onRemoveFavoriteResolution == null) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: '错误：当前环境不支持移除收藏分辨率。',
+          );
+        }
+        final favorites = getFavoriteResolutions?.call() ?? const [];
+        final matched = _matchFavoriteEntry(
+          favorites,
+          label: label,
+          width: reqW ?? outcome.params.width,
+          height: reqH ?? outcome.params.height,
+        );
+        if (matched == null) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: '错误：未找到要移除的收藏分辨率。',
+          );
+        }
+        await onRemoveFavoriteResolution!(matched.width, matched.height);
+        final nameText = matched.label.isNotEmpty ? '${matched.label} · ' : '';
+        updatedEntries.add(
+          '已移除收藏分辨率: $nameText${matched.width}x${matched.height}',
+        );
+      } else if (action != 'use') {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content:
+              '错误：不支持的 favorite_resolution.action="$action"，支持 use / add / remove。',
+        );
+      }
+    }
 
     if (updatedEntries.isEmpty) {
       if (blockedEntries.isNotEmpty) {
@@ -795,7 +1139,6 @@ class NovelAiUpdateParamsTool extends AgentTool {
       return ToolResult(toolCallId: toolCallId, content: '未修改任何参数（传入参数为空）。');
     }
 
-    onUpdateParams(outcome.params);
     return _formatUpdateSummary(toolCallId, updatedEntries, blockedEntries);
   }
 }

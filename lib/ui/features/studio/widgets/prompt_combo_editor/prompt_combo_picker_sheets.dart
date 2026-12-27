@@ -235,10 +235,7 @@ class _LinkedEntriesMultiPickerSheetState
               selectedValue: _category,
               onValueChanged: (v) => setState(() => _category = v),
               items: [
-                AppSegmentedItem<String>(
-                  value: _allKey,
-                  label: l10n.chatLibraryPickerAll,
-                ),
+                AppSegmentedItem<String>(value: _allKey, label: l10n.commonAll),
                 for (final cat in categories)
                   AppSegmentedItem<String>(
                     value: cat,

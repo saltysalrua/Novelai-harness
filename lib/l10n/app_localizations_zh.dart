@@ -113,9 +113,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get import => '导入';
 
   @override
-  String get export => '导出';
-
-  @override
   String get settingsSectionAppearance => '外观';
 
   @override
@@ -140,13 +137,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accentModeAdaptive => '跟随图片';
 
   @override
-  String get accentModeManual => '手动选择';
+  String get accentModeManual => '手动';
 
   @override
   String get settingsAccentVariant => '取色方案';
 
   @override
-  String get accentVariantTonalSpot => '色斑 (默认)';
+  String get accentVariantTonalSpot => '色调点（默认）';
 
   @override
   String get accentVariantVibrant => '鲜艳';
@@ -155,7 +152,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accentVariantExpressive => '表现力';
 
   @override
-  String get accentVariantContent => '忠实内容';
+  String get accentVariantContent => '内容保真';
 
   @override
   String get accentVariantNeutral => '中性';
@@ -176,13 +173,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackgroundMode => '背景色';
 
   @override
-  String get backgroundModeDefault => '默认';
-
-  @override
   String get backgroundModeFollowAccent => '跟随强调色';
-
-  @override
-  String get backgroundModeCustom => '自定义';
 
   @override
   String get settingsBackgroundLightColor => '亮色背景';
@@ -192,9 +183,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBackgroundColor => '画布背景色';
-
-  @override
-  String get settingsBackgroundReset => '恢复默认';
 
   @override
   String get colorPickerTitle => '选择颜色';
@@ -216,9 +204,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLanguage => '语言';
-
-  @override
-  String get localeSystem => '跟随系统';
 
   @override
   String get localeChinese => '中文';
@@ -253,10 +238,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsApiKeyDeleteTooltip => '删除 Key';
 
   @override
-  String get settingsFetchAllAccountInfo => '拉取点数与体力';
+  String get settingsFetchAllAccountInfo => '刷新点数与体力';
 
   @override
-  String get settingsApiKeyFetchFailed => '拉取失败';
+  String get settingsApiKeyFetchFailed => '获取失败';
 
   @override
   String get settingsSectionWebSearch => '网络搜索';
@@ -277,13 +262,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsImageSavePreset => '套用示例';
 
   @override
-  String get settingsImageSaveDefault => '默认命名';
+  String get settingsImageSaveDefault => '默认';
 
   @override
-  String get settingsImageSaveByDate => '按日期分目录';
+  String get settingsImageSaveByDate => '按日期';
 
   @override
-  String get settingsImageSaveByModel => '按月份和模型分目录';
+  String get settingsImageSaveByModel => '按月份与模型';
 
   @override
   String get settingsImageSaveInvalidMacro => '宏名称或日期格式无效，或花括号未配对。请从“插入宏”选择。';
@@ -300,7 +285,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAndroidSaveDirSubtitle =>
-      '图片与历史保存在应用可写目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。';
+      '图片与历史保存在应用私有目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。';
 
   @override
   String get settingsSaveDirHint => '存储路径...';
@@ -332,10 +317,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStreamPreviewTitle => '实时生图预览';
 
   @override
-  String get settingsImagePersistenceTitle => '图片历史持久化';
+  String get settingsImagePersistenceTitle => '重启后保留图片历史';
 
   @override
-  String get settingsMaxImagesTitle => '可持久化图像上限';
+  String get settingsMaxImagesTitle => '历史图片保留上限';
 
   @override
   String settingsImageCount(int count) {
@@ -346,7 +331,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSectionTagAutocomplete => 'Danbooru 标签补全';
 
   @override
-  String get settingsTagAutocompleteTitle => '标签智能自动补全';
+  String get settingsTagAutocompleteTitle => '标签自动补全';
 
   @override
   String get settingsDictUpdateTitle => '词库在线更新';
@@ -426,10 +411,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsModelIdHint => '发送给 API 的模型标识';
 
   @override
-  String get settingsModelTemperature => '温度 (Temperature)';
+  String get settingsModelTemperature => '温度';
 
   @override
-  String get settingsModelReasoning => '深度思考 (Reasoning)';
+  String get settingsModelReasoning => '深度思考';
 
   @override
   String get settingsModelThinkingEffort => '思考等级';
@@ -438,7 +423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsModelMultimodal => '多模态 (图像输入)';
 
   @override
-  String get settingsModelImageOutput => '图像输出 (绘图模型)';
+  String get settingsModelImageOutput => '图像输出';
 
   @override
   String get settingsModelContextWindow => '上下文窗口 (tokens)';
@@ -462,12 +447,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String settingsFetchModelsSuccess(int count) {
-    return '成功拉取 $count 个模型';
+    return '已获取 $count 个模型';
   }
 
   @override
   String settingsFetchModelsSuccessWithEnriched(int count, int enrichedCount) {
-    return '成功拉取 $count 个模型，$enrichedCount 个已匹配 models.dev 元数据';
+    return '已获取 $count 个模型，其中 $enrichedCount 个已补全 models.dev 参数信息';
   }
 
   @override
@@ -479,19 +464,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsSectionProviderSelection => '服务商选择';
+  String get settingsSectionProviderSelection => '供应商选择';
 
   @override
-  String get settingsSectionProviderProfile => '服务商信息与接口';
+  String get settingsSectionProviderProfile => '供应商信息与接口';
 
   @override
   String get settingsSectionModels => '模型列表';
 
   @override
-  String get settingsSectionImageEdit => 'AI 整图编辑';
-
-  @override
-  String get settingsNewProviderButton => '新建';
+  String get settingsSectionImageEdit => 'AI 图像编辑';
 
   @override
   String get settingsDeleteCurrentProviderTooltip => '删除当前供应商';
@@ -512,23 +494,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsThinkingParamFormat => '思考参数格式';
 
   @override
-  String get settingsFetchingModels => '拉取中...';
+  String get settingsFetchingModels => '获取中...';
 
   @override
-  String get settingsFetchModelsOnline => '在线拉取模型';
+  String get settingsFetchModelsOnline => '在线获取模型';
 
   @override
-  String get settingsImageEditModelTitle => '绘图模型';
-
-  @override
-  String get settingsDropdownNotConfigured => '未配置';
+  String get settingsImageEditModelTitle => '图像模型';
 
   @override
   String get settingsDropdownNoModelSelected => '未选择模型';
 
   @override
   String settingsImageEditUnrecognizedModel(String modelId) {
-    return '$modelId (未识别为绘图模型)';
+    return '$modelId（未识别为图像模型）';
   }
 
   @override
@@ -550,20 +529,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsModelSortMaxTokensDesc => '最大输出从大到小';
 
   @override
-  String get settingsModelSortThinkingFirst => '支持思考优先';
+  String get settingsModelSortThinkingFirst => '思考优先';
 
   @override
-  String get settingsModelSortMultimodalFirst => '支持多模态优先';
+  String get settingsModelSortMultimodalFirst => '多模态优先';
 
   @override
-  String get settingsModelSortImageOutputFirst => '绘图模型优先';
+  String get settingsModelSortImageOutputFirst => '图像模型优先';
 
   @override
-  String get settingsFilterImageOnly => '仅绘图模型';
+  String get settingsFilterImageOnly => '仅图像模型';
 
   @override
-  String get settingsFilterImageOnlyTooltip =>
-      '仅显示具备图像输出能力的模型 (如 nano banana / gpt-image)';
+  String get settingsFilterImageOnlyTooltip => '仅显示支持图像输出的模型';
 
   @override
   String settingsModelCount(int current, int total) {
@@ -580,9 +558,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsBadgeBuiltin => '内置';
-
-  @override
-  String get settingsBadgeCustom => '自定义';
 
   @override
   String get settingsSectionPresetSelection => '预设选择';
@@ -604,9 +579,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get presetSetAsActiveDefault => '设为当前默认';
-
-  @override
-  String get presetNewButton => '新建';
 
   @override
   String get presetDeleteTooltip => '删除此预设';
@@ -649,34 +621,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get presetDescription => '预设描述';
 
   @override
-  String get presetDescriptionHint => '如 擅长 V5 自然语言散文提示词...';
+  String get presetDescriptionHint => '如：擅长 V5 自然语言提示词...';
 
   @override
-  String get presetSystemPrompt => '系统提示词 (System Prompt - 作为对话首要根基指令)';
+  String get presetSystemPrompt => '系统提示词';
 
   @override
   String get presetSystemPromptHint => '输入 AI 助手的核心人设与工作流指引...';
 
   @override
-  String get presetImportSkill => '导入技能';
-
-  @override
-  String get presetNewSkill => '新建 Skill';
-
-  @override
-  String get presetNewCustomTool => '新建自定义工具';
-
-  @override
   String get presetParamPrompt => '提示词';
-
-  @override
-  String get presetParamNegativePrompt => '负向提示词';
-
-  @override
-  String get presetParamModel => '模型';
-
-  @override
-  String get presetParamResolution => '分辨率';
 
   @override
   String get presetParamWidth => '宽度';
@@ -685,19 +639,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get presetParamHeight => '高度';
 
   @override
-  String get presetParamSteps => '步数';
-
-  @override
-  String get presetParamScale => 'CFG';
+  String get presetParamScale => '提示词引导';
 
   @override
   String get presetParamCfgRescale => 'CFG Rescale';
-
-  @override
-  String get presetParamSampler => '采样器';
-
-  @override
-  String get presetParamNoiseSchedule => '噪声调度';
 
   @override
   String get presetParamQualityPreset => '质量标签';
@@ -709,10 +654,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillTooltipExport => '导出技能包 (.zip)';
 
   @override
-  String get skillTooltipEdit => '查看与编辑 Skill';
+  String get skillTooltipEdit => '查看与编辑技能';
 
   @override
-  String get skillTooltipDelete => '删除 Skill';
+  String get skillTooltipDelete => '删除技能';
 
   @override
   String get skillNoDescription => '暂无描述';
@@ -721,11 +666,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillDialogImportTitle => '导入技能';
 
   @override
-  String get skillDialogNewTitle => '新建 Skill';
+  String get skillDialogNewTitle => '新建技能';
 
   @override
   String skillDialogEditTitle(String name) {
-    return '编辑 Skill ($name)';
+    return '编辑技能 ($name)';
   }
 
   @override
@@ -741,16 +686,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillCopySuccess => '已复制标准 SKILL.md 内容至剪贴板';
 
   @override
-  String get skillSave => '保存 Skill';
-
-  @override
-  String get skillFieldId => '标识';
+  String get skillSave => '保存技能';
 
   @override
   String get skillFieldIdHint => '如 v5-architect';
-
-  @override
-  String get skillFieldName => '名称';
 
   @override
   String get skillFieldNameHint => '如 V5 自然语言架构师';
@@ -798,16 +737,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillImportedEnableHint => '技能已导入。内置预设只读，请复制预设后勾选此技能。';
 
   @override
-  String get skillIdEmptyError => 'Skill 标识 (ID) 不能为空';
+  String get skillIdEmptyError => '技能标识不能为空';
 
   @override
   String get toolTooltipEdit => '编辑工具';
 
   @override
   String get toolTooltipInspectSchema => '查看 Schema';
-
-  @override
-  String get toolTooltipDelete => '删除自定义工具';
 
   @override
   String get toolNoDescription => '暂无工具描述';
@@ -857,14 +793,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String toolFieldOutputTemplateHint(String placeholder) {
-    return '如：已成功执行并构建结果：$placeholder';
+    return '如：执行完成，结果：$placeholder';
   }
 
   @override
   String get toolSave => '保存工具';
 
   @override
-  String get toolNameEmptyError => '工具名称 (Name) 不能为空';
+  String get toolNameEmptyError => '工具名称不能为空';
 
   @override
   String toolSchemaParseError(String error) {
@@ -881,25 +817,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDefaultModelTitle => '默认生图模型';
 
   @override
-  String get settingsDefaultSamplerTitle => '默认采样算法';
+  String get settingsDefaultSamplerTitle => '默认采样器';
 
   @override
   String get settingsDefaultNoiseScheduleTitle => '默认噪声调度';
 
   @override
-  String get settingsSectionDefaultStepsAndScale => '默认步数与引导强度';
+  String get settingsSectionDefaultStepsAndScale => '默认步数与提示词引导';
 
   @override
-  String get settingsDefaultStepsTitle => '默认步数 (Steps)';
+  String get settingsDefaultStepsTitle => '步数';
 
   @override
-  String get settingsDefaultScaleTitle => '默认 CFG Scale';
+  String get settingsDefaultScaleTitle => '提示词引导';
 
   @override
-  String get settingsSectionAgentLoop => '助手循环';
+  String get settingsSectionAgentLoop => '执行限制';
 
   @override
-  String get settingsAgentMaxTurnsTitle => 'Agent 最大工具轮数';
+  String get settingsAgentMaxTurnsTitle => '最大工具调用轮数';
 
   @override
   String get settingsSectionUsageBill => '用量账单';
@@ -914,13 +850,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billPeriodLast30Days => '近 30 天';
 
   @override
-  String get billPeriodAll => '全部';
-
-  @override
   String get billEmptyRecords => '该周期内暂无用量记录';
-
-  @override
-  String get billTableHeaderModel => '模型';
 
   @override
   String get billTableHeaderRequests => '请求数';
@@ -936,9 +866,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get billTableHeaderTotal => '总计';
-
-  @override
-  String get billTableTotalRow => '总计';
 
   @override
   String get billTabModelUsage => '模型用量';
@@ -991,7 +918,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billMetricImagePaidOrOther => '其他 / 需点数';
 
   @override
-  String get billMetricImageTopSource => '主力来源';
+  String get billMetricImageTopSource => '主要来源';
 
   @override
   String get billTableHeaderCost => '金额';
@@ -1012,19 +939,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billImageEmptyRecords => '该周期内暂无生图记录';
 
   @override
-  String get billImageSourceNovelAi => 'NovelAI';
-
-  @override
   String get billImageSourceInpaint => '局部修复';
 
   @override
   String get billImageSourceUpscale => '官方超分';
-
-  @override
-  String get billImageSourceComfyUi => 'ComfyUI';
-
-  @override
-  String get billImageSourceAiEdit => 'AI 整图编辑';
 
   @override
   String get billImageSourcePreview => '词库预览';
@@ -1035,26 +953,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get paramsPageTitle => '参数设置';
-
-  @override
   String get paramsSectionModel => '模型';
 
   @override
   String get paramsEffort => '算力';
 
   @override
-  String get paramsEffortHigh => '通常';
+  String get paramsEffortHigh => '高';
 
   @override
-  String get paramsEffortMedium => '节约';
+  String get paramsEffortMedium => '中';
 
   @override
   String get paramsEffortMediumHint =>
-      '锁定 14 步和 Euler Ancestral，不能改提示词引导重缩放，也不能改排除词或预设。正向提示词里的负权重仍然可用。';
+      '锁定 14 步与 Euler Ancestral，不支持调整提示词引导重缩放及自定义负面提示词；正向提示词中的负权重仍可用。';
 
   @override
-  String get promptsMediumUcLocked => '节约档使用固定排除词。这里的内容会保留，切回通常后恢复。';
+  String get promptsMediumUcLocked => '中算力档使用固定负面提示词预设。此处内容会保留，切回高算力档后恢复。';
 
   @override
   String get paramsSteps => '步数';
@@ -1095,7 +1010,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paramsSeedModeGroup => '种子模式';
 
   @override
-  String get paramsSeedTimingGroup => '生成控制';
+  String get paramsSeedTimingGroup => '更新时机';
 
   @override
   String get paramsSeedRandomizeNow => '立即随机种子';
@@ -1134,8 +1049,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resolutionOrientationSquare => '正方形';
 
   @override
-  String get resolutionOrientationSquareDisabled =>
-      'Square (Wallpaper 暂无 1:1 比例)';
+  String get resolutionOrientationSquareDisabled => '正方形（Wallpaper 暂无 1:1 比例）';
 
   @override
   String get resolutionSwapTooltip => '交换宽高';
@@ -1161,13 +1075,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watermarkPositionBottomRight => '右下';
 
   @override
-  String get watermarkSmartPositionApplied => '已按低信息区域智能选位';
+  String get watermarkSmartPositionApplied => '已自动放置到细节最少的区域';
 
   @override
   String get watermarkSmartPositionNoImage => '画板暂无图片，无法智能选位';
 
   @override
-  String get watermarkPositionTitle => '水印位置';
+  String get watermarkPositionTitle => '位置';
 
   @override
   String get watermarkSmartPositionTooltip => '智能选位：分析当前画板图像，把水印放到细节最少的区域';
@@ -1187,7 +1101,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watermarkAutoContrast => '自动对比度';
 
   @override
-  String get watermarkScalePercent => '水印缩放 (%)';
+  String get watermarkScalePercent => '缩放 (%)';
 
   @override
   String get watermarkOpacityPercent => '不透明度 (%)';
@@ -1199,16 +1113,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watermarkBlindTitle => '盲水印';
 
   @override
-  String get watermarkBlindSubtitle => '频域隐形水印，肉眼不可见；粘贴图片到元数据弹窗可提取';
-
-  @override
-  String get watermarkBlindEnable => '启用';
+  String get watermarkBlindSubtitle => '不可见数字水印，可在元数据弹窗中提取';
 
   @override
   String get watermarkBlindTextHint => '签名 / 版权信息文本';
 
   @override
-  String get watermarkBlindStrength => '盲水印强度';
+  String get watermarkBlindStrength => '强度';
 
   @override
   String get watermarkLoadedImage => '已加载水印图片';
@@ -1237,21 +1148,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get promptsCorePromptHint =>
-      '输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair, masterpiece...';
+      '输入标签或自然语言描述，如：1girl, solo, silver hair, masterpiece...';
 
   @override
   String get promptsSwitchToTabbedMode => '切换为标签页模式';
 
   @override
   String get promptsCustomUndesiredHint =>
-      '输入自定义排除词，如: bad hands, blurry, extra limbs...';
+      '输入自定义负面提示词，如：bad hands, blurry, extra limbs...';
 
   @override
-  String get promptsSwitchToStackedMode => '切换为垂直并排模式';
+  String get promptsSwitchToStackedMode => '切换为上下排列模式';
 
   @override
   String get promptsTabbedPromptHint =>
-      '输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair...';
+      '输入标签或自然语言描述，如：1girl, solo, silver hair...';
 
   @override
   String get promptsTabbedUndesiredHint =>
@@ -1273,7 +1184,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptsFormatTooltip => '格式化与SD语法转换 (Ctrl+Shift+F)';
 
   @override
-  String get promptsTagBrowserTooltip => '打开 Danbooru 标签灵感库';
+  String get promptsTagBrowserTooltip => '打开 Danbooru 标签库';
 
   @override
   String get charPromptDeckTabCharacter => '多角色提示词';
@@ -1291,9 +1202,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get charPromptPositionAi => 'AI 自动';
 
   @override
-  String get charPromptPositionCustom => '自定义';
-
-  @override
   String get charPromptUnsupportedModel =>
       '当前模型不支持角色提示词 (仅 V4 及以上模型生效)，下方配置将保留但不会参与生成。';
 
@@ -1301,7 +1209,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get charPromptEmptyTitle => '暂无独立角色提示词';
 
   @override
-  String get charPromptEmptyDescription => '点击右上角「添加角色」按钮即可开启多角色防串色隔离生图';
+  String get charPromptEmptyDescription => '点击右上角「添加角色」分别配置每个角色的提示词与位置';
 
   @override
   String get charPromptExitCanvasEditTooltip => '退出画板位置编辑';
@@ -1377,25 +1285,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get affixResizePrefixTooltip => '拖动调整前置词高度 (双击重置)';
 
   @override
-  String get affixResizeSuffixTooltip => '拖动调整后缀词高度 (双击重置)';
+  String get affixResizeSuffixTooltip => '拖动调整后置词高度 (双击重置)';
 
   @override
   String get affixSaveStyleLabel => '存为画风';
 
   @override
-  String get affixSaveStyleTooltip => '将当前前缀词、后缀词和负面提示词保存为画风预设';
+  String get affixSaveStyleTooltip => '将当前前置词、后置词和负面提示词保存为画风预设';
 
   @override
   String get affixStylePresetsLabel => '画风库';
 
   @override
-  String get affixStylePresetsTooltip => '从词库一键填入画风预设（前置词、后置词与负面词）';
+  String get affixStylePresetsTooltip => '从词库应用画风预设（前置词、后置词与负面提示词）';
 
   @override
   String get affixStylePresetsEmpty => '词库暂无风格条目，可先点击「存为画风」创建';
 
   @override
-  String get affixSaveStyleEmptyNotice => '当前前置词、后缀词和负面提示词均为空';
+  String get affixSaveStyleEmptyNotice => '当前前置词、后置词和负面提示词均为空';
 
   @override
   String affixAppliedStyleNotice(String title) {
@@ -1412,19 +1320,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bannedWordsHint => '输入要对助手隐藏的词条，用逗号分隔...';
 
   @override
-  String get annotHistoryTitle => '历史记录 ';
-
-  @override
   String get annotHistoryEmpty => '无图片';
 
   @override
-  String get annotHistoryAddedAsReference => '已将历史图片添加为大画布参考图';
-
-  @override
   String get annotHistoryImportTooltip => '导入本地图片为参考图';
-
-  @override
-  String get annotHistoryImportImage => '导入图片';
 
   @override
   String get inpaintPageTitle => '修复设置';
@@ -1433,13 +1332,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintSectionMode => '修复模式';
 
   @override
-  String get inpaintModeFocus => '焦点特写';
+  String get inpaintModeFocus => '焦点';
 
   @override
-  String get inpaintModeStandard => '常规重绘';
+  String get inpaintModeStandard => '标准';
 
   @override
-  String get inpaintModeAiEdit => 'AI 整图编辑';
+  String get inpaintModeAiEdit => 'AI 编辑';
 
   @override
   String get inpaintAiEditAspectRatio => '生图比例';
@@ -1451,16 +1350,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintAiEditResolution => '生图分辨率';
 
   @override
-  String get inpaintAiEditDefaultResolution => '默认';
-
-  @override
   String get inpaintAiEditTask => '任务模式';
 
   @override
-  String get inpaintAiEditTaskEdit => '标准编辑';
+  String get inpaintAiEditTaskEdit => '图像编辑';
 
   @override
-  String get inpaintAiEditTaskUpscale => '直接超分';
+  String get inpaintAiEditTaskUpscale => '超分放大';
 
   @override
   String get inpaintAiEditTaskDecompose => '图层拆分';
@@ -1472,16 +1368,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintAiEditThinkingLevel => '思考强度';
 
   @override
-  String get inpaintAiEditThinkingDefault => '默认';
+  String get inpaintAiEditThinkingMinimal => '极低';
 
   @override
-  String get inpaintAiEditThinkingMinimal => '极简';
+  String get inpaintAiEditThinkingMedium => '中';
 
   @override
-  String get inpaintAiEditThinkingMedium => '中等';
-
-  @override
-  String get inpaintAiEditThinkingHigh => '深度';
+  String get inpaintAiEditThinkingHigh => '高';
 
   @override
   String get inpaintAiEditTransparentBackground => '透明背景 (RGBA PNG)';
@@ -1503,67 +1396,61 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintSvgInstructionHint => '可选：描述矢量排版或可编辑文字要求，留空按原图生成分层 SVG...';
 
   @override
-  String get inpaintContextPadding => '外延上下文 (px)';
+  String get inpaintContextPadding => '选区外扩 (px)';
 
   @override
   String get inpaintStrength => '重绘强度';
 
   @override
-  String get inpaintNoise => '附加噪声';
+  String get inpaintNoise => '噪声';
 
   @override
-  String get inpaintSectionInstruction => '修改指令设置';
+  String get inpaintSectionInstruction => '修改指令';
 
   @override
-  String get inpaintSectionPrompt => '提示词设置';
+  String get inpaintSectionPrompt => '提示词';
 
   @override
-  String get inpaintReuseMainPromptAsInstruction => '复用主工作台正向词作为指令';
+  String get inpaintReuseMainPromptAsInstruction => '复用工作台提示词作为指令';
 
   @override
-  String get inpaintReuseMainPrompt => '复用主工作台正向词';
+  String get inpaintReuseMainPrompt => '复用工作台提示词';
 
   @override
   String get inpaintCustomInstruction => '自定义修改指令';
 
   @override
-  String get inpaintCustomPrompt => '修复专属正向词';
+  String get inpaintCustomPrompt => '自定义提示词';
 
   @override
   String get inpaintInstructionHint => '输入自然语言修改指令，如: 把背景换成夕阳下的海滩...';
 
   @override
-  String get inpaintPromptHint => '输入修复专属正向提示词...';
+  String get inpaintPromptHint => '输入自定义正向提示词...';
 
   @override
-  String get inpaintMainPrompt => '主工作台正向词';
+  String get inpaintMainPrompt => '工作台提示词';
 
   @override
-  String get inpaintMainNegativePrompt => '主工作台负向词';
+  String get inpaintMainNegativePrompt => '工作台负面提示词';
 
   @override
-  String get inpaintReuseMainNegative => '复用主工作台负向词';
+  String get inpaintReuseMainNegative => '复用工作台负面提示词';
 
   @override
-  String get inpaintCustomNegative => '修复专属负向词';
+  String get inpaintCustomNegative => '自定义负面提示词';
 
   @override
-  String get inpaintNegativePromptHint => '输入修复专属负向提示词...';
+  String get inpaintNegativePromptHint => '输入自定义负面提示词...';
 
   @override
-  String get inpaintImageModel => '绘图模型';
-
-  @override
-  String get inpaintConsumeQuota => '消耗绘图模型额度';
+  String get inpaintConsumeQuota => '消耗图像模型额度';
 
   @override
   String get inpaintProvider => '供应商';
 
   @override
-  String get inpaintModel => '模型';
-
-  @override
-  String get inpaintLatentFocusGeometry => '潜空间焦点几何';
+  String get inpaintLatentFocusGeometry => '焦点重绘区域';
 
   @override
   String get inpaintRequiresPoints => '需消耗点数';
@@ -1572,7 +1459,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintTargetSelection => '目标选区';
 
   @override
-  String get inpaintContextCrop => '上下文外延';
+  String get inpaintContextCrop => '外扩裁剪区';
 
   @override
   String get inpaintRequestResolution => '请求分辨率';
@@ -1595,14 +1482,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String inpaintOverlayContextCrop(int padding) {
-    return '上下文外延 +${padding}px';
+    return '外扩范围 +${padding}px';
   }
 
   @override
   String get inpaintOverlayInProgress => '局部修复中...';
 
   @override
-  String get inpaintOverlayAiEditHint => 'AI 整图编辑 · 整张图片重绘，无需框选区域';
+  String get inpaintOverlayAiEditHint => 'AI 编辑 · 作用于整张图片，无需框选区域';
 
   @override
   String get inpaintToolRect => '框选';
@@ -1635,7 +1522,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintViewResult => '查看结果';
 
   @override
-  String get inpaintEditMask => '改蒙版';
+  String get inpaintEditMask => '编辑蒙版';
 
   @override
   String get inpaintRetry => '重新修复';
@@ -1654,9 +1541,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inpaintPointsShort => '需点数';
-
-  @override
-  String get inpaintParamsToggleTooltip => '修复设置';
 
   @override
   String canvasImportedReference(String fileName) {
@@ -1738,19 +1622,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paletteM3PreviewTitle => 'MD3 取色方案预览';
 
   @override
-  String get paletteM3PreviewLight => '亮色';
-
-  @override
-  String get paletteM3PreviewDark => '暗色';
-
-  @override
   String get paletteM3TokenPrimary => '主色';
 
   @override
-  String get paletteM3TokenLight => '亮档';
+  String get paletteM3TokenLight => '浅色';
 
   @override
-  String get paletteM3TokenDark => '深档';
+  String get paletteM3TokenDark => '深色';
 
   @override
   String get paletteM3TokenTint => '底色';
@@ -1759,13 +1637,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasActionDeleteFromHistory => '从历史记录删除';
 
   @override
-  String get canvasDeletedFromHistory => '已从历史记录删除图片';
-
-  @override
   String get canvasActionClearHistory => '清空历史记录';
-
-  @override
-  String get canvasClearedHistory => '已清空历史记录';
 
   @override
   String canvasClearHistoryAutoSaveMessage(int count) {
@@ -1787,7 +1659,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasCopiedSeed => '已复制种子到剪贴板';
 
   @override
-  String get canvasEnterAnnotationTooltip => '进入画板批注模式 (圈选/锚点/整图)';
+  String get canvasEnterAnnotationTooltip => '进入批注模式（选区 / 图钉 / 整图）';
 
   @override
   String get canvasAnnotate => '批注';
@@ -1848,13 +1720,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataCopiedPrompt => '已复制正向提示词';
 
   @override
-  String get metadataNegativePromptTitle => '负向提示词';
+  String get metadataNegativePromptTitle => '负面提示词';
 
   @override
-  String get metadataCopiedNegativePrompt => '已复制负向提示词';
-
-  @override
-  String get metadataDimensionAuto => '自动';
+  String get metadataCopiedNegativePrompt => '已复制负面提示词';
 
   @override
   String metadataDimensions(String width, String height) {
@@ -1862,50 +1731,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get metadataCharacterPromptsTitle => '多角色提示词';
-
-  @override
-  String metadataCharacterIndex(int index) {
-    return '角色 $index';
-  }
-
-  @override
   String metadataNegativePrefix(String negative) {
-    return '负向: $negative';
+    return '负面：$negative';
   }
 
   @override
   String get metadataParametersTitle => '生成参数';
 
   @override
-  String get metadataParamModel => '模型';
-
-  @override
   String get metadataParamUnknown => '未知';
 
   @override
-  String get metadataParamSampler => '采样算法';
-
-  @override
-  String get metadataParamDefault => '默认';
-
-  @override
-  String get metadataParamSteps => '步数';
-
-  @override
-  String get metadataParamSeed => '种子 (Seed)';
-
-  @override
-  String get metadataParamSeedRandom => '随机';
-
-  @override
-  String get metadataParamNoiseSchedule => '噪声调度';
-
-  @override
-  String get metadataParamQualityPreset => '质量预设';
-
-  @override
-  String get metadataParamUcPreset => 'UC 预设';
+  String get metadataParamQualityPreset => '质量标签预设';
 
   @override
   String get metadataParamTransparentBg => '透明背景';
@@ -1944,7 +1781,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataImportSelectNone => '全不选';
 
   @override
-  String get metadataImportQuality => '质量词开关与预设';
+  String get metadataImportQuality => '质量标签与预设';
 
   @override
   String dockAbortWithSteps(int current, int total) {
@@ -1954,6 +1791,14 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String dockGenerateWithCost(int cost) {
     return '生成图片 ($cost Anlas)';
+  }
+
+  @override
+  String get dockFree => 'Free';
+
+  @override
+  String dockAnlasAmount(int amount) {
+    return '$amount Anlas';
   }
 
   @override
@@ -1978,7 +1823,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dockSwitchApiKeyTitle => '切换账号';
 
   @override
-  String get dockRefreshAllAccountsTooltip => '一键拉取全部账号点数与体力';
+  String get dockRefreshAllAccountsTooltip => '刷新全部账号点数与体力';
 
   @override
   String get dockManageApiKeys => '管理 API Key';
@@ -2011,7 +1856,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studioClipboardImageDefaultName => '剪贴板图片.png';
 
   @override
-  String get boardPastedImage => '已粘贴图片至大画布';
+  String get boardPastedImage => '已粘贴图片至批注画板';
 
   @override
   String boardImportedReferenceNamed(String name) {
@@ -2019,7 +1864,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get boardAddedHistoryImage => '已将历史图片添加为大画布参考图';
+  String get boardAddedHistoryImage => '已将历史图片添加为参考图';
 
   @override
   String get boardDropInternalHint => '松开鼠标放置参考图';
@@ -2040,20 +1885,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boardToolPan => '漫游';
 
   @override
-  String get boardToolRect => '圈选选区';
+  String get boardToolRect => '选区';
 
   @override
-  String get boardToolPoint => '图钉锚点';
+  String get boardToolPoint => '图钉';
 
   @override
-  String get boardToolAddNote => '+ 便利贴';
+  String get boardToolAddNote => '+ 便签';
 
   @override
   String get boardToolAddImage => '+ 参考图';
 
   @override
   String boardToolPasteImage(String shortcut) {
-    return '粘贴图 ($shortcut)';
+    return '粘贴图片 ($shortcut)';
   }
 
   @override
@@ -2074,13 +1919,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get boardImageResizeTooltip => '拖拽调节图片卡片大小 (按住 Shift 锁定宽高比)';
 
   @override
-  String get boardImageSendToInpaint => '发送到修复';
-
-  @override
   String get boardAnnotationDeleteRect => '删除选区';
 
   @override
-  String get boardAnnotationDeletePoint => '删除锚点';
+  String get boardAnnotationDeletePoint => '删除图钉';
 
   @override
   String get boardAnnotationResizeRect => '拖拽调节选区大小';
@@ -2133,9 +1975,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryNewCombo => '新建词组合';
 
   @override
-  String get libraryCategoryAll => '全部';
-
-  @override
   String get libraryExportCopied =>
       '已复制词库 JSON 到剪贴板（不含本机预览图与参考图路径，完整图片备份请使用云同步）';
 
@@ -2181,14 +2020,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryReturnToWorkbench => '返回工作台';
 
   @override
-  String get libraryDeleteDialogTitle => '删除词组合';
-
-  @override
-  String libraryDeleteDialogMessage(String title) {
-    return '确定要删除词组合「$title」吗？此操作无法撤销。';
-  }
-
-  @override
   String libraryDeletedCombo(String title) {
     return '已删除词组合: $title';
   }
@@ -2200,7 +2031,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryNoMatchingTitle => '没有匹配的词组合';
 
   @override
-  String get libraryEmptyDescription => '点击右上角「新建词组合」创建您的第一个专属提示词组合';
+  String get libraryEmptyDescription => '点击右上角「新建词组合」创建词库条目';
 
   @override
   String get libraryNoMatchingDescription => '请尝试更换搜索词或分类筛选条件';
@@ -2226,13 +2057,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryMenuSendToAgent => '发送到助手输入框';
 
   @override
-  String get libraryMenuApplyStyleReplace => '一键填入画风 (覆盖词缀与负面词)';
+  String get libraryMenuApplyStyleReplace => '应用画风（覆盖词缀与负面提示词）';
 
   @override
-  String get libraryMenuApplyStyleAppend => '追加到词缀与负面词';
-
-  @override
-  String get libraryMenuCopyPrompt => '复制提示词';
+  String get libraryMenuApplyStyleAppend => '追加到词缀与负面提示词';
 
   @override
   String get libraryMenuEdit => '编辑';
@@ -2244,14 +2072,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryCardApplyStyle => '应用画风';
 
   @override
-  String get libraryCardSendToAgentTooltip => '发送到助手输入框';
-
-  @override
-  String libraryApplyStyleSuccess(String title) {
-    return '已填入画风预设: $title';
-  }
-
-  @override
   String get libraryCardAddAsCharacterTooltip => '添加为工作台多角色卡片';
 
   @override
@@ -2259,11 +2079,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryEditCustomCategoryOption => '自定义...';
-
-  @override
-  String libraryEditPickImageFailed(String error) {
-    return '选择图片失败: $error';
-  }
 
   @override
   String get libraryEditAdoptedCanvasImage => '已采用当前画板图像作为预览图';
@@ -2302,9 +2117,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryEditDialogTitleEdit => '编辑词组合';
 
   @override
-  String get libraryEditDialogTitleNew => '新建词组合';
-
-  @override
   String get libraryEditFieldTitle => '组合名称';
 
   @override
@@ -2327,14 +2139,14 @@ class AppLocalizationsZh extends AppLocalizations {
       '输入正向提示词 (如: 1girl, hatsune miku, cybernetic...)';
 
   @override
-  String get libraryEditFieldPrefix => '前置词 (Prefix)';
+  String get libraryEditFieldPrefix => '前置词';
 
   @override
   String get libraryEditFieldPrefixHint =>
       '放置于主提示词最前的画风/画师前缀 (如: artist:..., watercolor style...)';
 
   @override
-  String get libraryEditFieldSuffix => '后置词 (Suffix)';
+  String get libraryEditFieldSuffix => '后置词';
 
   @override
   String get libraryEditFieldSuffixHint =>
@@ -2344,26 +2156,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryEditFillAllStyleFromWorkbench => '从工作台填入画风';
 
   @override
-  String get libraryEditWorkspaceStyleEmpty => '工作台前置词、后缀词和负面提示词均为空';
+  String get libraryEditWorkspaceStyleEmpty => '工作台前置词、后置词和负面提示词均为空';
 
   @override
-  String get libraryEditStyleContentEmpty => '请至少填写前置词、后缀词或负面提示词中的一项';
-
-  @override
-  String get libraryEditFieldNegative => '负面提示词';
+  String get libraryEditStyleContentEmpty => '请至少填写前置词、后置词或负面提示词中的一项';
 
   @override
   String get libraryEditCharacterOnlyBadge => '角色 / 风格可用';
 
   @override
-  String get libraryEditFillFromNegative => '填入工作台负向词';
+  String get libraryEditFillFromNegative => '填入工作台负面提示词';
 
   @override
   String get libraryEditFieldNegativeHint =>
       '角色/画风专有负面词 (如: worst quality, bad hands, mutated...)';
 
   @override
-  String get libraryEditFieldTags => '检索标签 (Tags)';
+  String get libraryEditFieldTags => '检索标签';
 
   @override
   String get libraryEditFieldTagsHint => '用于快速筛选，用逗号分隔 (例如：miku, 水彩, 二次元, 赛博)';
@@ -2392,7 +2201,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get tagBrowserTitle => 'Danbooru 标签灵感库';
+  String get tagBrowserTitle => 'Danbooru 标签库';
 
   @override
   String get tagBrowserSearchHint => '输入英文或中文搜索 14万+ Danbooru 标签...';
@@ -2409,9 +2218,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tagBrowserNoMatchingTitle => '未找到匹配标签';
-
-  @override
-  String get chatSessionManagementTooltip => '会话管理';
 
   @override
   String get chatModelNoVisionNotice => '当前模型不支持图片输入，请先切换到多模态模型';
@@ -2487,7 +2293,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatThinkingProgress => '正在思考...';
 
   @override
-  String get chatConceiving => '构思中...';
+  String get chatConceiving => '处理中...';
 
   @override
   String get chatRemoveAttachmentTooltip => '移除附件';
@@ -2499,7 +2305,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewindBackTooltip => '返回对话 (ESC)';
 
   @override
-  String get rewindTitle => '回溯历史时刻';
+  String get rewindTitle => '回溯对话';
 
   @override
   String get rewindEscExit => 'ESC 退出';
@@ -2511,7 +2317,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewindBackAction => '返回对话';
 
   @override
-  String get rewindLatestBadge => '(最新时刻)';
+  String get rewindLatestBadge => '(最新)';
 
   @override
   String rewindSelectedTurn(int index) {
@@ -2522,10 +2328,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewindSelectPrompt => '请在上方列表中选择要回退的轮次';
 
   @override
-  String get rewindCancelButton => '取消';
-
-  @override
-  String get rewindConfirmButton => '回到此时刻';
+  String get rewindConfirmButton => '回到此处';
 
   @override
   String rewindDiscardSummary(int count) {
@@ -2552,29 +2355,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionRenameHint => '请输入会话新名称...';
 
   @override
-  String get sessionSave => '保存';
-
-  @override
-  String get sessionCancel => '取消';
-
-  @override
   String get sessionDeleteTitle => '删除会话';
-
-  @override
-  String sessionDeleteConfirm(String title) {
-    return '确定要永久删除会话 \"$title\" 吗？此操作无法撤销。';
-  }
-
-  @override
-  String get sessionDeleteConfirmButton => '删除';
 
   @override
   String sessionDateFormat(int month, int day, String time) {
     return '$month月$day日 $time';
   }
-
-  @override
-  String get sessionBackTooltip => '返回对话';
 
   @override
   String get sessionTitle => '会话管理';
@@ -2598,27 +2384,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionRenameAction => '重命名';
 
   @override
-  String get sessionDeleteAction => '删除';
-
-  @override
   String sessionMessageCount(int count) {
     return '$count 条';
   }
 
   @override
-  String get sessionGroupToday => '今天';
-
-  @override
   String get sessionGroupYesterday => '昨天';
 
   @override
-  String get sessionGroupLast7Days => '近 7 天';
-
-  @override
   String get sessionGroupEarlier => '更早';
-
-  @override
-  String get sessionFilterAll => '全部';
 
   @override
   String get sessionFilterEmpty => '空会话';
@@ -2631,9 +2405,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get askCardPendingConfirm => '待确认';
-
-  @override
-  String get askCardCancel => '取消';
 
   @override
   String get askCardSubmit => '提交回答';
@@ -2696,10 +2467,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmProtocolOpenAiChat => 'OpenAI 兼容 (/chat/completions)';
 
   @override
-  String get llmProtocolOpenAiResponses => 'Response (/responses)';
+  String get llmProtocolOpenAiResponses => 'OpenAI Responses (/responses)';
 
   @override
-  String get llmProtocolAnthropicMessages => 'Message (/messages)';
+  String get llmProtocolAnthropicMessages => 'Anthropic Messages (/messages)';
 
   @override
   String get llmProtocolGoogleInteractions =>
@@ -2855,17 +2626,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get vmChatProviderNotConfigured => '未配置 LLM 提供商，请在设置中添加提供商和 API Key。';
+  String get vmChatProviderNotConfigured => '未配置 LLM 供应商，请在设置中添加供应商和 API Key。';
 
   @override
-  String get vmChatApiKeyMissing => '当前 LLM 提供商未填写 API Key，请在设置中添加。';
+  String get vmChatApiKeyMissing => '当前 LLM 供应商未填写 API Key，请在设置中添加。';
 
   @override
   String get vmChatContextWindowInsufficient =>
       '压缩后上下文仍超过模型的安全窗口。请释放旧回复、手动压缩，或切换到更大上下文窗口的模型。';
 
   @override
-  String get vmChatModelRequestFailed => '模型请求失败。请检查提供商和模型设置后重试。';
+  String get vmChatModelRequestFailed => '模型请求失败。请检查供应商和模型设置后重试。';
 
   @override
   String get vmChatForceAborted => '已强制终止当前生成';
@@ -2950,41 +2721,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vmAiEditNoImage => '未找到可供编辑的底图，请先选择或生成图片。';
 
   @override
-  String get vmAiEditNoModel => '未配置 AI 整图编辑的绘图模型，请在设置 → Models 页选择绘图模型供应商与模型。';
+  String get vmAiEditNoModel => '未配置 AI 编辑模型，请在设置 → 模型页选择供应商与图像模型。';
 
   @override
   String vmAiEditNoKey(String provider) {
-    return '绘图模型供应商「$provider」未配置 API Key，请先在设置中填写。';
+    return '图像模型供应商「$provider」未配置 API Key，请先在设置中填写。';
   }
 
   @override
-  String get vmAiEditEmptyPrompt =>
-      '请先输入 AI 整图编辑的修改指令 (修复页提示词设置，或关闭「复用主工作台正向词」后填写)。';
+  String get vmAiEditEmptyPrompt => '请先输入 AI 编辑的修改指令（在修复页关闭「复用工作台提示词作为指令」后填写）。';
 
   @override
-  String get vmAiEditRunning => 'AI 整图编辑中 (绘图模型处理中，通常需要数十秒)...';
+  String get vmAiEditRunning => '正在执行 AI 编辑...';
 
   @override
-  String get vmAiEditDone => 'AI 整图编辑完成';
+  String get vmAiEditDone => 'AI 编辑完成';
 
   @override
   String vmAiEditDoneLayers(int count) {
-    return 'AI 整图编辑完成，已生成 $count 个图层';
+    return 'AI 编辑完成，已生成 $count 个图层';
   }
 
   @override
   String vmAiEditDoneSvg(int count) {
-    return 'AI 整图编辑完成，已导出 $count 个 SVG 文件';
+    return 'AI 编辑完成，已导出 $count 个 SVG 文件';
   }
 
   @override
   String vmAiEditDoneLayersAndSvg(int layers, int svgs) {
-    return 'AI 整图编辑完成，已生成 $layers 个图层并导出 $svgs 个 SVG 文件';
+    return 'AI 编辑完成，已生成 $layers 个图层并导出 $svgs 个 SVG 文件';
   }
 
   @override
   String vmAiEditFailed(String error) {
-    return 'AI 整图编辑失败: $error';
+    return 'AI 编辑失败: $error';
   }
 
   @override
@@ -2999,10 +2769,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vmSessionDeleted => '会话已删除';
 
   @override
-  String get vmRewindChatAndParams => '已回到历史时刻，后续对话与参数修改已撤回';
+  String get vmRewindChatAndParams => '已回到该轮对话，后续对话与参数修改已撤回';
 
   @override
-  String get vmRewindChatOnly => '已回到历史时刻，后续对话与修改已撤回';
+  String get vmRewindChatOnly => '已回到该轮对话，后续对话与修改已撤回';
 
   @override
   String get vmRewindToInput => '已回到该条消息，内容已放回输入框。后续对话已撤回，不会自动发送';
@@ -3021,11 +2791,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vmMetadataApplied => '已应用图片元数据至工作台';
 
   @override
-  String vmCharacterDefaultName(int index) {
-    return '角色 $index';
-  }
-
-  @override
   String get vmNewCharacterName => '新角色';
 
   @override
@@ -3041,14 +2806,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashDescPreset => '切换当前 Agent 预设';
 
   @override
-  String get slashDescSkill => '按需加载并执行专业技能';
+  String get slashDescSkill => '按需加载并应用技能';
 
   @override
-  String get slashDescSys => '注入中段系统指令 (下一轮生效，保提示词缓存)';
+  String get slashDescSys => '追加系统指令（下一轮生效，保持缓存命中）';
 
   @override
   String get slashDescNai =>
-      '快速生成插画，支持 --landscape/--portrait/--square/--wallpaper 方向标志';
+      '快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数';
 
   @override
   String get slashDescUpscale => '超分放大当前图片';
@@ -3093,10 +2858,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slashArgsInstruction => '<指令>';
 
   @override
-  String get slashSysUsage => '用法: /sys <系统指令>（将在下一轮生效，不击穿前序缓存）';
+  String get slashSysUsage => '用法: /sys <系统指令>（下一轮生效，不影响已有提示词缓存）';
 
   @override
-  String get slashSysActiveIntro => '当前生效的中段系统指令：';
+  String get slashSysActiveIntro => '当前生效的系统指令：';
 
   @override
   String get chatSystemInstructionLabel => '系统指令';
@@ -3124,7 +2889,7 @@ class AppLocalizationsZh extends AppLocalizations {
     String description,
     String systemPrompt,
   ) {
-    return '【Skill 已载入】$name\n$description\n\n$systemPrompt';
+    return '【技能已载入】$name\n$description\n\n$systemPrompt';
   }
 
   @override
@@ -3133,7 +2898,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get slashCompactNoProvider => '未配置 LLM 提供商，无法压缩上下文。';
+  String get slashCompactNoProvider => '未配置 LLM 供应商，无法压缩上下文。';
 
   @override
   String get slashCompactEmpty => '当前对话为空，无需压缩上下文。';
@@ -3150,7 +2915,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get slashNewNoTitle => '已创建新会话，开始新的对话吧。';
+  String get slashNewNoTitle => '已创建新会话。';
 
   @override
   String slashNewWithTitle(String title) {
@@ -3211,7 +2976,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get slashAccountQuotaExhausted => '• V5 体力配额已透支，生图将按正常价消耗 Anlas';
+  String get slashAccountQuotaExhausted => '• V5 体力已用完，生图将按标准价消耗 Anlas';
 
   @override
   String get slashAccountFailed => '查询账号信息失败，请检查 API Key 设置。';
@@ -3237,7 +3002,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String slashNaiDone(String path, int width, int height, int seed) {
-    return '插画已生成: $path\n尺寸: ${width}x$height, 种子: $seed';
+    return '图片已生成: $path\n尺寸: ${width}x$height, 种子: $seed';
   }
 
   @override
@@ -3255,7 +3020,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptTokenEstimated => '约';
 
   @override
-  String get promptTokenEstimatedTooltip => 'V3 使用 CLIP 启发式估算，仅作参考';
+  String get promptTokenEstimatedTooltip => 'V3 按近似规则估算，仅供参考';
 
   @override
   String get promptTokenBreakdownPrompt => '提示词';
@@ -3264,16 +3029,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptTokenBreakdownFixedAffixes => '固定词缀';
 
   @override
-  String get promptTokenBreakdownQualityTags => '质量词';
-
-  @override
   String get promptTokenBreakdownCharacters => '角色';
 
   @override
   String get promptTokenBreakdownNegativePrompt => '负面提示词';
-
-  @override
-  String get promptTokenBreakdownUcPreset => 'UC 预设';
 
   @override
   String get promptTokenBreakdownCharacterNegatives => '角色负面';
@@ -3332,9 +3091,6 @@ class AppLocalizationsZh extends AppLocalizations {
       '工作流缺少 Prompt Panel 节点；需安装 PromptToolkit 插件并在 ComfyUI 画布中添加节点后保持浏览器画布打开';
 
   @override
-  String get comfySamplerLabel => '采样器';
-
-  @override
   String get comfySchedulerLabel => '调度器';
 
   @override
@@ -3371,7 +3127,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCacheModeAuto => '自动';
 
   @override
-  String get settingsCacheModeOff => '不发送缓存提示';
+  String get settingsCacheModeOff => '不发送缓存标记';
 
   @override
   String get settingsCacheAffinity => '会话亲和请求头';
@@ -3380,28 +3136,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsCachePolicy => '提示词缓存';
 
   @override
-  String get settingsCacheTierOff => '关闭';
+  String get settingsCacheTierStandard => '标准（默认）';
 
   @override
-  String get settingsCacheTierStandard => '标准缓存（默认）';
-
-  @override
-  String get settingsCacheTierLong => '长保留（1h / 24h）';
+  String get settingsCacheTierLong => '长效（1h / 24h）';
 
   @override
   String get settingsCacheAdvanced => '高级缓存兼容';
 
   @override
-  String get settingsCacheFormatOverride => '缓存格式覆写';
+  String get settingsCacheFormatOverride => '指定缓存格式';
 
   @override
-  String get settingsCacheAffinityAuto => '自动';
-
-  @override
-  String get settingsCacheAffinityDisabled => '关闭';
-
-  @override
-  String get chatQueueFollowUpTooltip => '当前任务结束后再顺延发送 (Enter)';
+  String get chatQueueFollowUpTooltip => '当前回复完成后发送 (Enter)';
 
   @override
   String get chatQueuePromoteTooltip => '在下一次工具调用结束后立即发送';
@@ -3437,9 +3184,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsTabModels => '模型';
-
-  @override
-  String get settingsTabPresets => '预设';
 
   @override
   String get settingsTabBill => '账单';
@@ -3514,10 +3258,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonResizeWidth => '左右拖动调整宽度（双击重置）';
 
   @override
+  String get commonAll => '全部';
+
+  @override
+  String get commonDefault => '默认';
+
+  @override
+  String get commonCustom => '自定义';
+
+  @override
+  String get commonAuto => '自动';
+
+  @override
+  String get commonOff => '关闭';
+
+  @override
+  String get commonReset => '恢复默认';
+
+  @override
+  String get commonNew => '新建';
+
+  @override
+  String get commonBack => '返回';
+
+  @override
+  String get commonDownload => '下载';
+
+  @override
+  String get commonConnected => '已连接';
+
+  @override
+  String get commonNotConfigured => '未配置';
+
+  @override
   String get promptsTransparentBackground => '透明背景';
 
   @override
-  String get promptsQualityTags => '质量词';
+  String get promptsQualityTags => '质量标签';
 
   @override
   String get skillFileUnreadable => '无法读取所选文件。';
@@ -3526,7 +3303,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptsPositiveTitle => '正向提示词';
 
   @override
-  String get promptsNegativeTitle => '负向提示词';
+  String get promptsNegativeTitle => '负面提示词';
 
   @override
   String get promptsPrefixBadge => '前缀';
@@ -3745,7 +3522,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get skillErrorYamlMapping => 'SKILL.md 的 YAML 头必须是字段映射。';
+  String get skillErrorYamlMapping => 'SKILL.md 头部 YAML 必须是键值对格式。';
 
   @override
   String get skillErrorYamlDepth => 'SKILL.md YAML 嵌套过深或字段过多。';
@@ -3777,13 +3554,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatCopyMessageTooltip => '复制内容';
 
   @override
-  String get chatCopiedTooltip => '已复制';
-
-  @override
   String get chatEditAndRewindTooltip => '编辑并撤回后续对话';
 
   @override
   String get chatRewindToHereTooltip => '回退到此回复';
+
+  @override
+  String get vmBranchSwitched => '已切换到该版本';
+
+  @override
+  String get vmSessionForked => '已分叉为新会话';
+
+  @override
+  String chatBranchVersionLabel(int index, int count) {
+    return '$index/$count';
+  }
+
+  @override
+  String get chatBranchVersionsTooltip => '其他版本';
+
+  @override
+  String get chatBranchPrevTooltip => '上一个版本';
+
+  @override
+  String get chatBranchNextTooltip => '下一个版本';
+
+  @override
+  String get chatForkSessionTooltip => '从此分叉为新会话';
 
   @override
   String get chatScrollToBottomTooltip => '回到底部';
@@ -3807,9 +3604,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasQuickAbort => '终止';
-
-  @override
-  String get libraryReturn => '返回';
 
   @override
   String get canvasActionReadMetadata => '读取图片参数';
@@ -3841,12 +3635,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsModelPriceInput => '输入';
 
   @override
-  String get settingsModelPriceOutput => '输出';
-
-  @override
-  String get settingsModelPriceCacheRead => '缓存读';
-
-  @override
   String get settingsModelPriceCacheWrite => '缓存写';
 
   @override
@@ -3862,9 +3650,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get presetDuplicateToEdit => '复制并自定义';
-
-  @override
-  String get presetCopyPrompt => '复制提示词';
 
   @override
   String get presetCopiedPrompt => '已复制系统提示词';
@@ -3925,7 +3710,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'https://your-worker.workers.dev';
 
   @override
-  String get settingsLibrarySyncTokenTitle => '访问密钥 (Token)';
+  String get settingsLibrarySyncTokenTitle => '访问令牌';
 
   @override
   String get settingsLibrarySyncTokenHint => '在 Worker 中配置的 SYNC_TOKEN';
@@ -4034,13 +3819,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '将用云端词库完全替换本地当前词库，本地未同步的新增或修改将被覆盖且无法撤销。确定继续吗？';
 
   @override
-  String get librarySyncStatusUnconfigured => '未配置';
-
-  @override
   String get librarySyncStatusConfigured => '已配置';
-
-  @override
-  String get librarySyncStatusConnected => '已连接';
 
   @override
   String get librarySyncStatusError => '连接异常';
@@ -4099,16 +3878,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationSourceGeneration => '生图';
 
   @override
-  String get notificationSourceInpaint => '局部修复';
-
-  @override
   String get notificationSourceAgent => '助手';
 
   @override
   String get notificationSourceAccount => '账号';
-
-  @override
-  String get notificationSourceComfyUi => 'ComfyUI';
 
   @override
   String get notificationSourceStorage => '存储';
@@ -4129,15 +3902,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get extensionsSegmentMcp => 'MCP 服务';
-
-  @override
-  String get skillFilterAll => '全部';
-
-  @override
-  String get skillFilterBuiltin => '内置';
-
-  @override
-  String get skillFilterCustom => '自定义';
 
   @override
   String get skillFilterPackaged => '含资源包';
@@ -4185,7 +3949,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String skillResourceBinaryHint(int bytes) {
-    return '该资源为二进制文件（$bytes 字节），已随技能包托管保存。';
+    return '该资源为二进制文件（$bytes 字节），已随技能包保存。';
   }
 
   @override
@@ -4213,9 +3977,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpEmptyTitle => '尚未配置 MCP 服务';
 
   @override
-  String get mcpStatusConnected => '已连接';
-
-  @override
   String get mcpStatusConnecting => '连接中';
 
   @override
@@ -4233,9 +3994,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpReconnect => '重连';
 
   @override
-  String get mcpDialogNewTitle => '添加 MCP 服务';
-
-  @override
   String mcpDialogEditTitle(String name) {
     return '编辑 MCP 服务 · $name';
   }
@@ -4247,7 +4005,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpFieldNameHint => '例如：Filesystem / Context7 / 本地工具';
 
   @override
-  String get mcpFieldId => '服务标识 (ID)';
+  String get mcpFieldId => '服务标识';
 
   @override
   String get mcpFieldIdHint => '用于工具前缀 mcp_<id>_<tool>，留空自动生成';
@@ -4275,7 +4033,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpFieldHeadersHint => 'Authorization: Bearer your-token';
 
   @override
-  String get mcpFieldCommand => '可执行命令 (command)';
+  String get mcpFieldCommand => '启动命令';
 
   @override
   String get mcpFieldCommandHint => '例如：npx / uvx / python / node';
@@ -4383,7 +4141,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get referenceTypeOutfit => '服装';
 
   @override
-  String get referencePreferSameOutfit => '倾向相同服装';
+  String get referencePreferSameOutfit => '保持相同服装';
 
   @override
   String get referenceStrength => '参考强度';
@@ -4415,7 +4173,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paramsEffortForcedByReferenceHint =>
-      '精准参考需要通常档，移除或停用全部精准参考图后可切回节约档。';
+      '精准参考仅支持高算力档，移除或停用全部精准参考图后可切回中算力档。';
 
   @override
   String get canvasActionSendToReference => '设为精准参考';
@@ -4462,7 +4220,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vibeStatusUnsupported => '当前模型不支持';
 
   @override
-  String get vibeStatusRawV3 => 'V3 原图直传';
+  String get vibeStatusRawV3 => 'V3 原图';
 
   @override
   String get vibeStatusMissingSource => '缺少原图';
@@ -4508,21 +4266,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pasteActionReadMetadata => '读取图片元数据';
 
   @override
-  String get pasteActionPrecise => '设为精准参考';
-
-  @override
   String get pasteActionPreciseUnsupportedSubtitle =>
       '当前模型不支持，切换至 V5 / V4.5 后生效';
-
-  @override
-  String get pasteActionVibe => '设为 Vibe Transfer';
 
   @override
   String get pasteActionVibeUnsupportedSubtitle =>
       'V5 暂不支持，切换至 V4.5 / V4 / V3 后生效';
 
   @override
-  String get pasteActionBoard => '导入大画布参考图';
+  String get pasteActionBoard => '导入批注画板参考图';
 
   @override
   String get referenceSaveToLibrary => '保存到词库';
@@ -4652,16 +4404,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '在画板或历史图片上右键「保存到词库待整理区」，可暂存主提示词、角色提示词与图片，后续交给助手统一整理。';
 
   @override
-  String get libraryInboxAskAgentAll => '让助手整理全部';
+  String get libraryInboxAskAgentAll => '整理全部';
 
   @override
-  String get libraryInboxAskAgentOne => '让助手整理';
+  String get libraryInboxAskAgentOne => '后台整理';
 
   @override
-  String get libraryInboxManualConvert => '手动建词条';
-
-  @override
-  String get libraryInboxClearAll => '清空';
+  String get libraryInboxManualConvert => '转为词条';
 
   @override
   String get libraryInboxClearConfirmTitle => '清空待整理区';
@@ -4715,11 +4464,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryInboxOrganizerProviderTitle => '整理供应商';
 
   @override
-  String get libraryInboxOrganizerAutoRerunTitle => '分离后自动重跑预览图';
+  String get libraryInboxOrganizerAutoRerunTitle => '拆分后自动重新生成预览图';
 
   @override
   String get libraryInboxOrganizerAutoRerunSubtitle =>
-      '拆出角色/服装/构图等条目后，后台分别重跑专属预览图（受免点保护，不改工作台）';
+      '拆出角色、服装、构图等条目后，后台分别生成预览图（遵循免点保护，不影响工作台）';
 
   @override
   String get libraryInboxLogsTitle => '后台整理日志';
@@ -4755,9 +4504,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryInboxCharactersLabel => '角色提示词';
 
   @override
-  String get libraryInboxAddCharacter => '添加角色';
-
-  @override
   String get libraryInboxCharacterNameHint => '角色名称（可选）';
 
   @override
@@ -4770,16 +4516,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryInboxSavedChanges => '已保存待整理项修改';
 
   @override
-  String get libraryEditFieldCharacters => '多角色提示词';
-
-  @override
   String get libraryEditImportWorkspaceChars => '导入当前工作台角色';
 
   @override
   String get libraryEditWorkspaceCharsEmpty => '当前工作台没有启用的角色提示词';
-
-  @override
-  String get libraryEditFieldLinkedEntries => '关联条目';
 
   @override
   String get libraryEditAddLinkedEntry => '关联词条';
@@ -4834,7 +4574,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAgentImageRetentionTitle => '历史图片发送策略';
 
   @override
-  String get settingsAgentImageRetentionPerTurn => '每轮折叠';
+  String get settingsAgentImageRetentionPerTurn => '仅当前轮';
 
   @override
   String get settingsAgentImageRetentionRecentCache => '保留近期（缓存优先）';
@@ -4861,11 +4601,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatSessionCacheDriftCount(int count) {
-    return '短间隔归零 $count 次';
+    return '缓存中断 $count 次';
   }
 
   @override
-  String get chatSessionCacheAffinityHint => '检测到连续请求缓存归零，建议为当前模型/供应商开启会话亲和头';
+  String get chatSessionCacheAffinityHint => '检测到缓存频繁失效，建议为当前模型或供应商开启会话亲和请求头';
 
   @override
   String get settingsDiscardChanges => '放弃更改';
@@ -4881,9 +4621,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryInboxOrganizerThinkingEffortTitle => '思考强度';
-
-  @override
-  String get libraryInboxOrganizerThinkingEffortDefault => '默认';
 
   @override
   String settingsProviderCacheDivergedHint(int count) {
@@ -4962,15 +4699,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get librarySeriesDissolveConfirmTitle => '解散系列';
-
-  @override
   String librarySeriesDissolveConfirmMessage(String name) {
     return '确定解散系列「$name」？词条本身不会被删除。';
   }
-
-  @override
-  String get librarySeriesAllBack => '全部';
 
   @override
   String get librarySeriesAddMembers => '收录词条';
@@ -4985,12 +4716,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatLibraryPickerSearchHint => '搜索词条或系列…';
-
-  @override
-  String get chatLibraryPickerAll => '全部';
-
-  @override
-  String get chatLibraryPickerSeriesTab => '系列';
 
   @override
   String get chatLibraryPickerEmpty => '暂无词库条目';
@@ -5014,9 +4739,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatLibraryMentionRemoveTooltip => '移除关联';
-
-  @override
-  String get chatLibraryMentionBackToAll => '返回';
 
   @override
   String get librarySortTooltip => '排序方式';
@@ -5095,28 +4817,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importImageDialogTitle => '导入图片';
 
   @override
-  String get pasteActionImg2Img => '设为图生图';
-
-  @override
   String get pasteActionInpaint => '用于局部修复';
-
-  @override
-  String get metadataSendToImg2Img => '设为图生图';
-
-  @override
-  String get metadataSendToInpaint => '用于局部修复';
-
-  @override
-  String get inpaintImportImage => '导入图片';
 
   @override
   String get pasteActionImportToCanvas => '放入画板';
 
   @override
   String get canvasImportedToCanvas => '已放入画板';
-
-  @override
-  String get metadataImportToCanvas => '放入画板';
 
   @override
   String get settingsSectionSemanticSearch => '语义检索与重排';
@@ -5194,9 +4901,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get settingsSemanticSyncNow => '立即同步';
-
-  @override
   String get settingsSemanticSyncing => '同步中…';
 
   @override
@@ -5212,14 +4916,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsTagAutocompleteSemanticRouteLocal =>
-      '当前优先走本地向量包 (Embedding)';
+      '当前优先使用本地向量包 (Embedding)';
 
   @override
-  String get settingsTagAutocompleteSemanticRouteRemote => '当前走远程 Danbooru 搜索';
+  String get settingsTagAutocompleteSemanticRouteRemote => '当前使用远程 Danbooru 搜索';
 
   @override
   String get settingsDanbooruRemoteUrlSubtitleLocalFirst =>
-      '搜词优先走本地向量包；此地址用于关联标签与画师推荐';
+      '标签搜索优先使用本地向量包；此地址用于关联标签与画师推荐';
 
   @override
   String get settingsDanbooruRemoteUrlSubtitleRemote =>
@@ -5245,9 +4949,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDanbooruVectorIndexImport => '导入文件';
 
   @override
-  String get settingsDanbooruVectorIndexDownload => '下载';
-
-  @override
   String get settingsDanbooruVectorIndexDownloading => '下载中…';
 
   @override
@@ -5263,7 +4964,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsDanbooruVectorPackTier50k => '轻量 50k';
 
   @override
-  String get settingsDanbooruVectorPackTier80k => '进阶 80k';
+  String get settingsDanbooruVectorPackTier80k => '标准 80k';
 
   @override
   String get settingsDanbooruVectorPackTierFull => '全量 182k';
@@ -5277,9 +4978,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSectionImageStorage => '图片存储与导出';
-
-  @override
-  String get settingsTabCloudSync => '云同步';
 
   @override
   String get cloudSyncSidebarLabel => '云同步';
@@ -5297,7 +4995,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncConnectionSection => 'Cloudflare Worker 连接';
 
   @override
-  String get cloudSyncScopesSection => '同步内容选择';
+  String get cloudSyncScopesSection => '同步内容';
 
   @override
   String get cloudSyncAutoAndQuotaSection => '自动同步与免费额度保护';
@@ -5318,7 +5016,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncScopePreferences => '通用偏好、默认参数与主题水印';
 
   @override
-  String get cloudSyncScopeUsageLedger => 'Token 账单账本';
+  String get cloudSyncScopeUsageLedger => '用量账单';
 
   @override
   String get cloudSyncScopeProviderProfiles => 'LLM 供应商、HTTP MCP 与语义搜索档案';
@@ -5353,7 +5051,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get cloudSyncRunGc => '清理孤儿文件';
+  String get cloudSyncRunGc => '清理未引用文件';
 
   @override
   String cloudSyncGcDone(int count) {
@@ -5435,9 +5133,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncDiffActionUpload => '上传';
 
   @override
-  String get cloudSyncDiffActionDownload => '下载';
-
-  @override
   String get cloudSyncDiffActionDeleteLocal => '删本地';
 
   @override
@@ -5459,10 +5154,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncDiffSkip => '跳过';
 
   @override
-  String get cloudSyncDiffBulkKeepLocal => '冲突全留本地';
+  String get cloudSyncDiffBulkKeepLocal => '冲突全部保留本地';
 
   @override
-  String get cloudSyncDiffBulkKeepRemote => '冲突全留云端';
+  String get cloudSyncDiffBulkKeepRemote => '冲突全部保留云端';
 
   @override
   String get cloudSyncDiffLocalSide => '本地';
@@ -5483,9 +5178,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncHistoryEmpty => '暂无同步记录';
 
   @override
-  String get cloudSyncHistoryModeAuto => '自动';
-
-  @override
   String get cloudSyncHistoryModeManual => '手动';
 
   @override
@@ -5496,7 +5188,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String cloudSyncPendingConflictsBanner(int count) {
-    return '自动同步检测到 $count 处冲突已暂停覆盖，点击核对并选择保留哪边';
+    return '自动同步检测到 $count 处冲突，已暂停覆盖，请点击核对并选择保留版本';
   }
 
   @override
@@ -5527,9 +5219,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSyncDiffWinningTag => '将保留';
-
-  @override
-  String get cloudSyncDiffEmptyValue => '无';
 
   @override
   String cloudSyncDiffConfirmWithCount(int count) {
@@ -5587,9 +5276,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsMobileDockModeExpanded => '平铺展开';
 
   @override
-  String get settingsMobileDockReset => '恢复默认';
-
-  @override
   String get settingsMobileDockVisibleTitle => '已启用图标';
 
   @override
@@ -5639,9 +5325,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsGroupCreation => '创作';
-
-  @override
-  String get settingsGroupAssistant => '助手';
 
   @override
   String get settingsGroupApp => '应用';
@@ -5863,21 +5546,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get organizerStatusStopRequested => '已请求停止整理…';
 
   @override
-  String get organizerPreviewNoApiKey => '未配置 NovelAI API Key，无法自动重跑预览图。';
+  String get organizerPreviewNoApiKey => '未配置 NovelAI API Key，无法自动重新生成预览图。';
 
   @override
   String organizerPreviewOpusProtected(int cost) {
-    return '当前账号无法免点生成该预览图（预计消耗 $cost Anlas，已开启免点保护），已跳过重跑并保留原预览图。';
+    return '当前账号无法免点生成该预览图（预计消耗 $cost Anlas，已开启免点保护），已跳过重新生成并保留原预览图。';
   }
 
   @override
   String get organizerPreviewWorkbenchClosed => '工作台已关闭，取消预览图保存。';
 
   @override
-  String get organizerPreviewEmptyBytes => '预览图生成返回空字节。';
+  String get organizerPreviewEmptyBytes => '预览图生成结果为空。';
 
   @override
-  String get organizerPreviewSaveFailed => '预览图落盘失败。';
+  String get organizerPreviewSaveFailed => '预览图保存失败。';
 
   @override
   String organizerPreviewEntryNotFound(String title) {
@@ -5896,7 +5579,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String organizerPreviewFailed(String error) {
-    return '重跑预览图失败：$error';
+    return '重新生成预览图失败：$error';
   }
 
   @override
@@ -5949,14 +5632,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String organizerLogAutoRerunSegment(String state) {
-    return '自动重跑预览图: $state';
+    return '自动重新生成预览图: $state';
   }
 
   @override
   String get organizerLogEnabled => '开启';
-
-  @override
-  String get organizerLogDisabled => '关闭';
 
   @override
   String organizerLogPresetSegment(String name) {
@@ -6011,5 +5691,78 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String organizerLogFinishSummary(int remainingInbox, int totalEntries) {
     return '剩余待整理 $remainingInbox 项 · 词库共 $totalEntries 条。';
+  }
+
+  @override
+  String chatProviderUseLastModel(String model) {
+    return '启用 · $model';
+  }
+
+  @override
+  String get resolutionModePad => '手写板';
+
+  @override
+  String get resolutionModeRatioMp => '比例像素';
+
+  @override
+  String get resolutionFavoriteAddTooltip => '收藏当前分辨率';
+
+  @override
+  String get resolutionFavoriteRemoveTooltip => '取消收藏';
+
+  @override
+  String get resolutionCustomRatioHint => '比例';
+
+  @override
+  String get resolutionTotalPixelsLabel => '总像素';
+
+  @override
+  String get resolutionRenameLabel => '设置备注名';
+
+  @override
+  String get resolutionRenameHint => '如：手机壁纸、横版封面';
+
+  @override
+  String get resolutionRemoveRecent => '移除记录';
+
+  @override
+  String get resolutionFavoriteToggle => '收藏分辨率';
+
+  @override
+  String get resolutionFavoritesSection => '收藏';
+
+  @override
+  String get resolutionRecentsSection => '近期';
+
+  @override
+  String resolutionFavoritedToast(String size) {
+    return '已收藏 $size';
+  }
+
+  @override
+  String resolutionUnfavoritedToast(String size) {
+    return '已取消收藏 $size';
+  }
+
+  @override
+  String get resolutionSetLabelAction => '设备注';
+
+  @override
+  String get commonUndo => '撤回';
+
+  @override
+  String undoDeletedSession(String title) {
+    return '已删除会话「$title」';
+  }
+
+  @override
+  String get undoDeletedNote => '已删除便利贴';
+
+  @override
+  String get undoDeletedAnnotation => '已删除批注';
+
+  @override
+  String undoDeletedCharacter(String name) {
+    return '已移除角色「$name」';
   }
 }

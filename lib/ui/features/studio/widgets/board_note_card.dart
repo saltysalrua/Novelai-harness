@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
@@ -206,8 +207,22 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                       iconSize: 14,
                                       variant: AppIconButtonVariant.ghost,
                                       iconColor: colors.textMuted,
-                                      onPressed: () =>
-                                          controller.removeNoteNode(note.id),
+                                      onPressed: () {
+                                        final snapshot = controller
+                                            .softRemoveNoteNode(note.id);
+                                        if (snapshot == null) return;
+                                        showUndoToast(
+                                          context,
+                                          message: context.l10n.undoDeletedNote,
+                                          onUndo: () =>
+                                              controller.restoreNoteNode(
+                                                snapshot.note,
+                                                snapshot.index,
+                                              ),
+                                          onCommit:
+                                              controller.commitNoteRemoval,
+                                        );
+                                      },
                                     ),
                                   ],
                                 ),

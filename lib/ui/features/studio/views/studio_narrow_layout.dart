@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_keep_alive_page.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
@@ -249,16 +250,23 @@ class StudioNarrowLayout extends StatelessWidget {
                       color: context.colors.canvasBackground,
                       child: SafeArea(
                         bottom: false,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: Stack(
+                          fit: StackFit.expand,
                           children: [
-                            composerHeader,
-                            Expanded(
-                              child: ParameterCard(
-                                compact: true,
-                                viewModel: viewModel,
-                                activeTab: mobileComposerTab,
-                                onExitInpaint: onExitInpaintFromNarrow,
+                            ParameterCard(
+                              compact: true,
+                              topContentInset: 54,
+                              viewModel: viewModel,
+                              activeTab: mobileComposerTab,
+                              onExitInpaint: onExitInpaintFromNarrow,
+                            ),
+                            Positioned.fill(
+                              child: AppFloatingHeaderScrim(
+                                scrimHeight: 68,
+                                scrimColor: context.colors.canvasBackground,
+                                smooth: true,
+                                useSafeArea: false,
+                                header: composerHeader,
                               ),
                             ),
                           ],
@@ -305,16 +313,23 @@ class StudioNarrowLayout extends StatelessWidget {
                     color: context.colors.canvasBackground,
                     child: SafeArea(
                       bottom: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          libraryHeader,
-                          Expanded(
-                            child: PromptLibraryView(
-                              compact: true,
-                              viewModel: viewModel,
-                              onSentToChat: onLibrarySentToChat,
-                              onClose: onCloseMobileLibrary,
+                          PromptLibraryView(
+                            compact: true,
+                            topHeaderInset: 54,
+                            viewModel: viewModel,
+                            onSentToChat: onLibrarySentToChat,
+                            onClose: onCloseMobileLibrary,
+                          ),
+                          Positioned.fill(
+                            child: AppFloatingHeaderScrim(
+                              scrimHeight: 66,
+                              scrimColor: context.colors.canvasBackground,
+                              smooth: true,
+                              useSafeArea: false,
+                              header: libraryHeader,
                             ),
                           ),
                         ],

@@ -17,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -41,7 +42,7 @@ Future<void> showNovelAiKeySwitcher(
   bool useBottomSheet = false,
   VoidCallback? onManageApiKeys,
 }) async {
-  Tooltip.dismissAllToolTips();
+  AppTooltipCoordinator.dismissAll();
   if (useBottomSheet) {
     final l10n = anchorContext.l10n;
     final colors = anchorContext.colors;

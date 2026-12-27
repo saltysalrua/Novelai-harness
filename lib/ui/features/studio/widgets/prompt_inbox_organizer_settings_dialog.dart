@@ -181,8 +181,8 @@ class _PromptInboxOrganizerSettingsDialogState
         : '';
     final defaultEffortLabel =
         effectiveModel != null && effectiveModel.supportsThinking
-        ? '${l10n.libraryInboxOrganizerThinkingEffortDefault} (${thinkingEffortLabelOf(l10n, effectiveModel.defaultThinkingEffort)})'
-        : l10n.libraryInboxOrganizerThinkingEffortDefault;
+        ? '${l10n.commonDefault} (${thinkingEffortLabelOf(l10n, effectiveModel.defaultThinkingEffort)})'
+        : l10n.commonDefault;
     final validPresetId = presets.any((p) => p.id == _presetId)
         ? _presetId
         : '';

@@ -12,7 +12,9 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
@@ -271,38 +273,53 @@ class CanvasSaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Tooltip(
-      message: l10n.canvasSaveButtonTooltip,
-      child: AppTactilePressable(
-        tier: AppTactileTier.button,
-        hapticTier: AppHapticTier.light,
-        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
-        child: AppFloatingDock(
-          surface: AppFloatingDockSurface.glassPill,
-          radius: AppRadius.pill,
-          padding: EdgeInsets.zero,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.save_rounded, size: 16.5, color: colors.primary),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.canvasSaveImage,
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: viewModel.canvas.savingImageIdsNotifier,
+      builder: (context, saving, _) {
+        final busy = saving.contains(viewModel.canvas.selectedImage?.id);
+        return Tooltip(
+          message: l10n.canvasSaveButtonTooltip,
+          child: AppTactilePressable(
+            tier: AppTactileTier.button,
+            hapticTier: AppHapticTier.light,
+            focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+            enabled: !busy,
+            onTap: busy
+                ? null
+                : () => saveOrExportSelectedCanvasImage(context, viewModel),
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: EdgeInsets.zero,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: AppIconLabel(
+                  leading: busy
+                      ? SizedBox.square(
+                          dimension: 16.5,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.primary,
+                          ),
+                        )
+                      : Icon(
+                          Icons.save_rounded,
+                          size: 16.5,
+                          color: colors.primary,
+                        ),
+                  label: l10n.canvasSaveImage,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -409,7 +426,7 @@ class HistoryToggleButton extends StatelessWidget {
       variant: AppIconButtonVariant.glass,
       tooltip: context.l10n.canvasOpenHistoryTooltip,
       onPressed: () {
-        Tooltip.dismissAllToolTips();
+        AppTooltipCoordinator.dismissAll();
         onTap();
       },
     );
