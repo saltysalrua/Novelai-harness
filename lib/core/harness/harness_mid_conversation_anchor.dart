@@ -30,9 +30,6 @@ class HarnessMidConversationDelta {
 
   bool get isEmpty =>
       instructionText.isEmpty && addedTools.isEmpty && removedToolNames.isEmpty;
-
-  bool get hasToolChanges =>
-      addedTools.isNotEmpty || removedToolNames.isNotEmpty;
 }
 
 /// Interactions API 中段 system_input 缓存锚点与增量追踪器（纯 Dart）

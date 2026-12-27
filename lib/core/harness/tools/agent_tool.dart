@@ -128,14 +128,7 @@ class ToolRegistry {
 
   List<AgentTool> getAll() => List.unmodifiable(_tools.values);
 
-  List<CustomAgentTool> getCustomTools() =>
-      _tools.values.whereType<CustomAgentTool>().toList();
-
   List<String> get names => _tools.keys.toList();
-
-  List<Map<String, dynamic>> toOpenAiFunctionDefinitions() {
-    return _tools.values.map((t) => t.toOpenAiFunction()).toList();
-  }
 }
 
 /// 解析工具的单条 / 批量规格参数：未传数组时退化为当前顶层参数即单条规格。

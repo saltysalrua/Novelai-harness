@@ -515,7 +515,6 @@ class ConfigService extends _ConfigServiceCore
   static const double maxUiZoom = kMaxUiZoom;
 
   /// 帧率上限合法档位（0 = 不限制，正整数 = 目标 FPS）
-  static const List<int> supportedMaxFrameRates = kSupportedMaxFrameRates;
   static const int minFrameRate = kMinFrameRate;
   static const int maxFrameRateLimit = kMaxFrameRateLimit;
 

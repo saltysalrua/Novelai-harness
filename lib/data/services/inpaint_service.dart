@@ -17,24 +17,8 @@ import 'package:novelai_harness/data/services/skia_image_codec.dart';
 /// 3. 请求裁剪与等比超采样重编码
 /// 4. 生成补丁按蒙版无损回贴合成流水线 (外延上下文环保留原图像素)
 abstract final class InpaintService {
-  /// 官方对齐尺寸步长 (64 像素对齐)
-  static const int dimensionStep = kInpaintDimensionStep;
-
-  /// 焦点重绘默认潜空间像素预算 (1048576 像素 = 1024x1024，100% 享受 Opus 免费)
-  static const int focusedTargetAreaPixels = kInpaintFocusedTargetAreaPixels;
-
-  /// 请求区域最大像素上限 (3145728 像素)
-  static const int maxRequestAreaPixels = kInpaintMaxRequestAreaPixels;
-
   /// 潜空间网格尺寸 (8px 对应一个 latent 单元，请求尺寸为 64 倍数必然整除)
   static const int latentGridSize = kInpaintLatentGridSize;
-
-  /// 回贴合成蒙版的潜空间膨胀迭代数 (官方 4 格，覆盖服务端量化后的重绘区)
-  static const int latentDilationIterations = kInpaintLatentDilationIterations;
-
-  /// 合成蒙版羽化模糊半径与迭代 (官方 stack blur 20px × 2)
-  static const int compositeBlurRadius = kInpaintCompositeBlurRadius;
-  static const int compositeBlurIterations = kInpaintCompositeBlurIterations;
 
   static InpaintBounds _rectToBounds(Rect rect) =>
       (left: rect.left, top: rect.top, width: rect.width, height: rect.height);

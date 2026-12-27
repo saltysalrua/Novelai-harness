@@ -5796,9 +5796,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncHistoryButton => 'Sync History';
 
   @override
-  String get cloudSyncHistoryTitle => 'Cloud Sync History';
-
-  @override
   String get cloudSyncHistoryEmpty => 'No sync history yet';
 
   @override

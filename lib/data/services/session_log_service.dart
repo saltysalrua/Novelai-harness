@@ -8,8 +8,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/session_recorder.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/session_attachment_gc.dart';
@@ -349,8 +349,6 @@ class SessionLogService implements SessionRecorder {
 
   Future<SessionSnapshot?> loadSessionAsync(String sessionId) =>
       _loadSessionAsync(sessionId);
-
-  Future<SessionSnapshot?> loadLatestSessionAsync() => _loadSessionAsync(null);
 
   Future<SessionSnapshot?> _loadSessionAsync(String? sessionId) async {
     final directory = _baseDir?.path;

@@ -10063,12 +10063,6 @@ abstract class AppLocalizations {
   /// **'同步记录'**
   String get cloudSyncHistoryButton;
 
-  /// No description provided for @cloudSyncHistoryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'云同步记录'**
-  String get cloudSyncHistoryTitle;
-
   /// No description provided for @cloudSyncHistoryEmpty.
   ///
   /// In zh, this message translates to:

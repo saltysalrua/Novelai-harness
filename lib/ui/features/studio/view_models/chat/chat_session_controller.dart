@@ -9,10 +9,10 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
-import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/tools/novelai_tools.dart'
@@ -135,8 +135,6 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   bool get isChatStreaming => _isChatStreaming;
 
-  int get queuedSteeringCount => _harness.steeringQueueLength;
-  int get queuedFollowUpCount => _harness.followUpQueueLength;
   List<QueuedAgentInput> get queuedSteeringInputs =>
       _harness.queuedSteeringInputs;
   List<QueuedAgentInput> get queuedFollowUpInputs =>
@@ -163,11 +161,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   /// 流式对话瞬态文本控制器 (视图局部监听用)
   StreamingTextController get streamingText => _streamingText;
 
-  String get currentStreamingThoughts => _streamingText.thoughts;
   String get currentStreamingContent => _streamingText.content;
-
-  /// 流式请求重试提示 (流式气泡顶部展示)
-  String? get streamingRetryNotice => _streamingText.notice;
 
   /// 对话卡思考块全局展开开关 (Ctrl+O 切换)
   bool get isThinkingExpanded => _isThinkingExpanded;
@@ -207,16 +201,6 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 当前活跃会话 ID
   String? get currentSessionId => _sessionLog.currentSessionId;
-
-  /// 当前活跃会话元数据
-  SessionInfo? get currentSessionInfo {
-    final id = currentSessionId;
-    if (id == null) return null;
-    for (final s in _sessions) {
-      if (s.id == id) return s;
-    }
-    return null;
-  }
 
   AgentQuestionPrompt? get activeQuestionPrompt => _activeQuestionPrompt;
   ActiveQuestionView? get activeQuestionView => _activeQuestionView;
@@ -429,10 +413,6 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
     );
     _broadcastLocal();
   }
-
-  /// 兼容旧名：将词库角色引用 `@[标题] ` 插入到 Agent 输入框草稿。
-  void insertCharacterToChatInput(PromptComboEntry combo) =>
-      insertComboToChatInput(combo);
 
   /// 更新 Agent 对话草稿输入文本 (300ms 防抖落盘)
   void updateChatDraft(String draft) {

@@ -5477,9 +5477,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudSyncHistoryButton => '同步记录';
 
   @override
-  String get cloudSyncHistoryTitle => '云同步记录';
-
-  @override
   String get cloudSyncHistoryEmpty => '暂无同步记录';
 
   @override

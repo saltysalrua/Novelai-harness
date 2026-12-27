@@ -239,8 +239,6 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   bool get canUndoMask => _maskHistory.canUndo;
   bool get canRedoMask => _maskHistory.canRedo;
 
-  /// 围绕当前底图生成的所有候选修复结果 (默认保留原底图，重绘不覆盖原图)
-  List<NaiGeneratedImage> get resultCandidates => _results.candidates;
   bool get hasResults => _results.hasResults;
   int get resultCount => _results.count;
   int get activeResultIndex => _results.activeIndex;
@@ -449,20 +447,6 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
     _clearAiEditSession();
     await _host.updateConfig(_host.config.copyWith(imageEditModelId: modelId));
     notifyListeners();
-  }
-
-  /// AI 整图编辑的绘图模型信息 (未配置时返回 null，修复页信息卡展示用)
-  ({String providerName, String modelName, String modelId})?
-  get imageEditModelInfo {
-    final cfg = _host.config;
-    final provider = cfg.imageEditProvider;
-    if (provider == null) return null;
-    final model = cfg.imageEditModel;
-    return (
-      providerName: provider.name,
-      modelName: model?.name ?? cfg.imageEditModelId,
-      modelId: cfg.imageEditModelId,
-    );
   }
 
   /// 当前 AI 整图编辑供应商是否使用 Google Interactions 原生协议

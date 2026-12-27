@@ -4,13 +4,13 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_palette.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/data/services/palette_service.dart';
@@ -452,27 +452,6 @@ class CanvasGalleryController extends ChangeNotifier
     } catch (_) {
       return false;
     }
-  }
-
-  Future<void> setWatermarkImageBytes(Uint8List bytes, {String? path}) async {
-    final updated = _host.config.watermarkConfig.copyWith(
-      imageBytes: bytes,
-      imagePath: path,
-    );
-    _host.replaceConfigInMemory(
-      _host.config.copyWith(watermarkConfig: updated),
-    );
-    watermarkNotifier.value = updated;
-    _host.debounceSaveConfig();
-  }
-
-  Future<void> clearWatermarkImage() async {
-    final updated = _host.config.watermarkConfig.copyWith(clearImage: true);
-    _host.replaceConfigInMemory(
-      _host.config.copyWith(watermarkConfig: updated),
-    );
-    watermarkNotifier.value = updated;
-    _host.debounceSaveConfig();
   }
 
   // ------------------------- 保存 / 导出 / 外部导入 -------------------------

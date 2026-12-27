@@ -847,57 +847,6 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
   }
 }
 
-/// 兼容外框：需要独立弹窗查看同步历史时直接包装 [CloudSyncHistoryView]。
-class CloudSyncHistoryDialog extends StatelessWidget {
-  final List<CloudSyncHistoryRecord> history;
-  final int initialIndex;
-
-  const CloudSyncHistoryDialog({
-    super.key,
-    required this.history,
-    this.initialIndex = 0,
-  });
-
-  static Future<void> show(
-    BuildContext context, {
-    required List<CloudSyncHistoryRecord> history,
-    int initialIndex = 0,
-  }) {
-    return AppDialogScaffold.show<void>(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) =>
-          CloudSyncHistoryDialog(history: history, initialIndex: initialIndex),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final colors = context.colors;
-
-    if (history.isEmpty) {
-      return AppDialogScaffold(
-        title: l10n.cloudSyncHistoryTitle,
-        width: 480,
-        radius: AppRadius.xl,
-        minimalChrome: true,
-        body: CloudSyncHistoryView(history: history),
-      );
-    }
-
-    return AppDialogScaffold(
-      title: l10n.cloudSyncHistoryTitle,
-      width: 860,
-      maxHeight: 680,
-      radius: AppRadius.xl,
-      surfaceColor: colors.canvasBackground,
-      minimalChrome: true,
-      body: CloudSyncHistoryView(history: history, initialIndex: initialIndex),
-    );
-  }
-}
-
 class _HistoryRecordRowContent extends StatelessWidget {
   final CloudSyncHistoryRecord record;
   final String modeLabel;

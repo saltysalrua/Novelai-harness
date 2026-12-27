@@ -917,11 +917,6 @@ class StudioViewModel extends ChangeNotifier
     Set<MetadataImportField>? fields,
   }) => workbench.applyMetadataToWorkbench(metadata, fields: fields);
 
-  void clearStatus() {
-    _statusMessage = null;
-    notifyListeners();
-  }
-
   /// 通过窗口状态服务关闭当前桌面窗口（落盘几何后销毁）。
   Future<void> closeWindow() => WindowStateService.instance.closeWindow();
 

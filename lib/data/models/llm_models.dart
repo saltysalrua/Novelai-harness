@@ -1,10 +1,10 @@
 /// LLM 供应商与模型配置 (协议、思考强度、模型元数据与出厂目录)。
 library;
 
+import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
-import 'package:novelai_harness/data/models/llm_cache_config.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
-export 'package:novelai_harness/data/models/llm_cache_config.dart';
+export 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 export 'package:novelai_harness/data/models/llm_model_pricing.dart';
 
 part 'llm_provider_catalog.dart';
@@ -117,9 +117,6 @@ class LlmModelConfig {
 
   /// 是否具备多模态 / 图像视觉理解能力
   bool get isMultimodal => input.contains('image');
-
-  /// 是否为图像生成 / 编辑模型 (可执行 AI 整图编辑)
-  bool get isImageModel => imageOutput;
 
   /// 是否支持深度思考 / 推理扩展
   bool get supportsThinking => reasoning || supportedThinkingLevels.isNotEmpty;

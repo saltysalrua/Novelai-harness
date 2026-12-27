@@ -91,10 +91,6 @@ class TagDictionaryService {
   /// 当前活跃磁盘 SQLite 路径（供其他后台 Worker 以只读方式打开词典）
   String? get activeDbPath => _dbPath;
 
-  @visibleForTesting
-  bool get debugIsSearchWorkerRunning =>
-      _searchWorker != null && !_searchWorker!.isClosed;
-
   /// 是否已直接加载磁盘中已安装的在线更新词库
   bool get loadedFromInstalled => _loadedFromInstalled;
 

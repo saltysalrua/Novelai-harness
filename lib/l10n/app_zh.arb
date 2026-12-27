@@ -3348,7 +3348,6 @@
   "cloudSyncDiffRemoteSide": "云端",
   "cloudSyncDiffNoMatchingItems": "当前筛选下无变更项",
   "cloudSyncHistoryButton": "同步记录",
-  "cloudSyncHistoryTitle": "云同步记录",
   "cloudSyncHistoryEmpty": "暂无同步记录",
   "cloudSyncHistoryModeAuto": "自动",
   "cloudSyncHistoryModeManual": "手动",
