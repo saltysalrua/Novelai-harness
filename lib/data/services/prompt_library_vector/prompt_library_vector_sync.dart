@@ -261,7 +261,7 @@ class PromptLibraryVectorSyncCoordinator {
             removeDocCacheEntry(id);
           }
         } finally {
-          delStmt.dispose();
+          delStmt.close();
         }
       }
 
@@ -297,7 +297,7 @@ class PromptLibraryVectorSyncCoordinator {
             );
           }
         } finally {
-          upsertStmt.dispose();
+          upsertStmt.close();
         }
       }
       db.execute('COMMIT');

@@ -10,17 +10,19 @@ import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/clipboard_image_action_dialog.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/palette_inspector_dialog.dart';
 import 'package:pasteboard/pasteboard.dart';
@@ -376,6 +378,15 @@ Future<void> exportImageToCustomDirectory(
   BuildContext context,
   StudioViewModel viewModel,
   NaiGeneratedImage image,
+) => viewModel.canvas.runImageSave(
+  image.id,
+  () => _exportImageToCustomDirectory(context, viewModel, image),
+);
+
+Future<void> _exportImageToCustomDirectory(
+  BuildContext context,
+  StudioViewModel viewModel,
+  NaiGeneratedImage image,
 ) async {
   try {
     if (isMobilePlatform) {
@@ -474,22 +485,23 @@ Future<void> saveOrExportSelectedCanvasImage(
   BuildContext context,
   StudioViewModel viewModel,
 ) async {
+  final canvas = viewModel.canvas;
+  final image = canvas.selectedImage;
+  if (image == null || canvas.savingImageIdsNotifier.value.contains(image.id)) {
+    return;
+  }
   final l10n = context.l10n;
   if (viewModel.config.saveDirectory.isEmpty) {
-    final image = viewModel.canvas.selectedImage;
-    if (image == null) return;
     await exportImageToCustomDirectory(context, viewModel, image);
     return;
   }
 
-  final ok = await viewModel.canvas.saveCurrentImageToDisk();
+  final path = await canvas.saveImageToDisk(image);
   if (!context.mounted) return;
   showCanvasSnackBar(
     context,
-    ok
-        ? l10n.canvasSavedImage(
-            viewModel.canvas.selectedImage?.localFilePath ?? '',
-          )
+    path != null
+        ? l10n.canvasSavedImage(path)
         : (viewModel.errorMessage ?? l10n.canvasSaveFailed),
   );
 }
@@ -597,7 +609,9 @@ List<ContextMenuAction> buildImageContextMenuActions(
     ContextMenuItem(
       icon: Icons.drive_file_move_outlined,
       label: l10n.canvasSaveToFolder,
-      onTap: () => exportImageToCustomDirectory(context, viewModel, image),
+      onTap: viewModel.canvas.savingImageIdsNotifier.value.contains(image.id)
+          ? null
+          : () => exportImageToCustomDirectory(context, viewModel, image),
     ),
     const ContextMenuDivider(),
     ContextMenuItem(
@@ -659,11 +673,18 @@ List<ContextMenuAction> buildImageContextMenuActions(
       icon: Icons.delete_outline_rounded,
       label: l10n.canvasActionDeleteFromHistory,
       isDestructive: true,
-      onTap: () async {
-        await viewModel.canvas.deleteImageFromHistory(image.id);
-        if (context.mounted) {
-          showCanvasSnackBar(context, l10n.canvasDeletedFromHistory);
-        }
+      onTap: () {
+        final snapshot = viewModel.canvas.softDeleteImageFromHistory(image.id);
+        if (snapshot == null) return;
+        showUndoToast(
+          context,
+          message: l10n.vmHistoryDeleted,
+          onUndo: () => viewModel.canvas.restoreSoftDeletedImage(
+            image.id,
+            previousSelectedId: snapshot.previousSelectedId,
+          ),
+          onCommit: () => viewModel.canvas.commitSoftDeletedImage(image.id),
+        );
       },
     ),
     ContextMenuItem(
@@ -675,7 +696,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
         if (ok != true) return;
         await viewModel.canvas.clearImageHistory();
         if (context.mounted) {
-          showCanvasSnackBar(context, l10n.canvasClearedHistory);
+          showCanvasSnackBar(context, l10n.vmHistoryCleared);
         }
       },
     ),
@@ -767,7 +788,7 @@ Future<void> showMobileImageActionSheet(
     ),
     builder: (sheetContext) {
       return SingleChildScrollView(
-        padding: const EdgeInsets.only(top: 2, bottom: 8),
+        padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -776,7 +797,7 @@ Future<void> showMobileImageActionSheet(
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
-                    vertical: 4,
+                    vertical: AppSpacing.xs,
                   ),
                   child: Divider(height: 1, color: colors.borderSubtle),
                 )
@@ -805,7 +826,7 @@ Future<void> showMobileImageActionSheet(
                                       ? colors.coral
                                       : colors.textSecondary),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
                               action.label,

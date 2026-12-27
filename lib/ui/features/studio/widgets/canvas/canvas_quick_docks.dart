@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -80,7 +81,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
           currentStep: viewModel.liveCurrentStep,
           totalSteps: viewModel.liveTotalSteps,
           estimatedCost: estimatedCost,
-          compact: false,
+          forSemantics: true,
         );
         final label = resolveGenerateActionLabel(
           context,
@@ -94,10 +95,11 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
         const radius = AppRadius.pill;
         final fgColor = (!isGenerating && estimatedCost == 0)
             ? context.colors.onPrimary
-            : Colors.white;
+            : AppChromeColors.white;
 
         return Tooltip(
           message: fullTooltip,
+          excludeFromSemantics: true,
           child: Semantics(
             container: true,
             button: true,
@@ -159,15 +161,18 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                             ),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: compact ? 12.5 : 13,
-                              fontWeight: FontWeight.w600,
-                              color: fgColor,
-                              fontFeatures: isGenerating
-                                  ? const [FontFeature.tabularFigures()]
-                                  : null,
+                          ExcludeSemantics(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: compact ? 12.5 : 13,
+                                fontWeight: FontWeight.w600,
+                                color: fgColor,
+                                fontFeatures: isGenerating
+                                    ? const [FontFeature.tabularFigures()]
+                                    : null,
+                              ),
                             ),
                           ),
                         ],
@@ -234,7 +239,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
             onPressed: () {
-              Tooltip.dismissAllToolTips();
+              AppTooltipCoordinator.dismissAll();
               viewModel.layout.toggleLeftSidebarCollapsed();
             },
           ),
@@ -258,7 +263,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               expandSidebar: false,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Builder(
             builder: (buttonContext) => AppIconButton(
               key: const Key('canvas_collapsed_prompts_button'),
@@ -273,14 +278,14 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
               onPressed: () => _openCompactPromptPopover(buttonContext),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           NotificationBellButton(
             key: const Key('canvas_collapsed_notifications_button'),
             viewModel: viewModel,
             size: 30,
             iconSize: 16,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           AppIconButton(
             key: const Key('canvas_collapsed_settings_button'),
             icon: Icons.settings_outlined,

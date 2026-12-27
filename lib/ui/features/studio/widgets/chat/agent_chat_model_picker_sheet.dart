@@ -20,6 +20,8 @@ enum _ChatPickerSection { models, presets }
 class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   String _query = '';
   _ChatPickerSection _section = _ChatPickerSection.models;
+  String? _selectedProviderId;
+  String? _providerBeforeSearch;
   late Listenable _pickerListenable;
 
   Listenable _buildPickerListenable() =>
@@ -29,6 +31,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   void initState() {
     super.initState();
     _pickerListenable = _buildPickerListenable();
+    _selectedProviderId = widget.viewModel.config.activeLlmProvider.id;
   }
 
   @override
@@ -36,7 +39,35 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
       _pickerListenable = _buildPickerListenable();
+      _selectedProviderId = widget.viewModel.config.activeLlmProvider.id;
+      _providerBeforeSearch = null;
     }
+  }
+
+  void _handleQueryChanged(String raw) {
+    final nextQuery = raw.trim().toLowerCase();
+    setState(() {
+      final wasEmpty = _query.isEmpty;
+      final isNowEmpty = nextQuery.isEmpty;
+      _query = nextQuery;
+      if (_section == _ChatPickerSection.models &&
+          widget.viewModel.config.llmProviders.length > 1) {
+        if (wasEmpty && !isNowEmpty) {
+          _providerBeforeSearch = _selectedProviderId;
+          _selectedProviderId = null;
+        } else if (!wasEmpty && isNowEmpty && _selectedProviderId == null) {
+          _selectedProviderId = _providerBeforeSearch;
+          _providerBeforeSearch = null;
+        }
+      }
+    });
+  }
+
+  void _handleProviderFilterChanged(String? providerId) {
+    setState(() {
+      _selectedProviderId = providerId;
+      _providerBeforeSearch = null;
+    });
   }
 
   @override
@@ -46,6 +77,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
     return ListenableBuilder(
       listenable: _pickerListenable,
       builder: (context, _) {
+        final providers = widget.viewModel.config.llmProviders;
         final activeProvider = widget.viewModel.config.activeLlmProvider;
         final activeModel = activeProvider.activeModel;
         final currentEffort = widget.viewModel.currentThinkingEffort;
@@ -55,16 +87,53 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
         final showSectionTabs = widget.showPresets && presets.isNotEmpty;
         final isPresetsSection =
             showSectionTabs && _section == _ChatPickerSection.presets;
+        final hasMultipleProviders = providers.length > 1;
 
-        final filteredModels = _query.isEmpty
-            ? activeProvider.models
-            : activeProvider.models
-                  .where(
-                    (m) =>
-                        m.name.toLowerCase().contains(_query) ||
-                        m.id.toLowerCase().contains(_query),
-                  )
-                  .toList();
+        final effectiveProviderId = !hasMultipleProviders
+            ? activeProvider.id
+            : (_selectedProviderId != null &&
+                      providers.any((p) => p.id == _selectedProviderId)
+                  ? _selectedProviderId
+                  : (_selectedProviderId == null ? null : activeProvider.id));
+
+        final LlmProviderConfig? browsingProvider = effectiveProviderId == null
+            ? null
+            : providers.firstWhere((p) => p.id == effectiveProviderId);
+
+        final targetProviders = browsingProvider != null
+            ? <LlmProviderConfig>[browsingProvider]
+            : providers;
+
+        final providerGroups = <_PickerProviderGroup>[];
+        for (final provider in targetProviders) {
+          final providerMatched =
+              _query.isNotEmpty && provider.name.toLowerCase().contains(_query);
+          final matchedModels = _query.isEmpty || providerMatched
+              ? provider.models
+              : provider.models
+                    .where(
+                      (m) =>
+                          m.name.toLowerCase().contains(_query) ||
+                          m.id.toLowerCase().contains(_query),
+                    )
+                    .toList();
+          if (matchedModels.isNotEmpty) {
+            providerGroups.add((provider: provider, models: matchedModels));
+          }
+        }
+
+        final showGroupHeaders =
+            hasMultipleProviders &&
+            (effectiveProviderId == null || _query.isNotEmpty);
+
+        final showQuickSwitchProviderBar =
+            !isPresetsSection &&
+            hasMultipleProviders &&
+            _query.isEmpty &&
+            browsingProvider != null &&
+            browsingProvider.id != activeProvider.id &&
+            browsingProvider.models.isNotEmpty;
+
         final filteredPresets = _query.isEmpty
             ? presets
             : presets
@@ -76,7 +145,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   .toList();
 
         return Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,7 +156,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   onSectionChanged: (next) => setState(() => _section = next),
                   onClose: () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
               ],
               Row(
                 children: [
@@ -95,11 +164,10 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                     child: AppSearchField(
                       key: const ValueKey('chat_model_search_field'),
                       hintText: isPresetsSection
-                          ? l10n.settingsTabPresets
+                          ? l10n.assistantSegmentPresets
                           : l10n.settingsSearchModelHint,
                       debounceDuration: const Duration(milliseconds: 150),
-                      onChanged: (q) =>
-                          setState(() => _query = q.trim().toLowerCase()),
+                      onChanged: _handleQueryChanged,
                     ),
                   ),
                   if (!showSectionTabs) ...[
@@ -115,17 +183,55 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   ],
                 ],
               ),
+              if (!isPresetsSection && hasMultipleProviders) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppSegmentedPillBar<String?>(
+                  key: const ValueKey('chat_provider_filter_bar'),
+                  variant: AppPillVariant.soft,
+                  scrollable: true,
+                  spacing: 6,
+                  itemPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: AppSpacing.xs,
+                  ),
+                  selectedValue: effectiveProviderId,
+                  onValueChanged: _handleProviderFilterChanged,
+                  items: [
+                    AppSegmentedItem<String?>(
+                      key: const ValueKey('chat_provider_filter_all'),
+                      value: null,
+                      label: l10n.commonAll,
+                    ),
+                    for (final provider in providers)
+                      AppSegmentedItem<String?>(
+                        key: ValueKey('chat_provider_filter_${provider.id}'),
+                        value: provider.id,
+                        label: provider.name,
+                        badge: provider.id == activeProvider.id,
+                      ),
+                  ],
+                ),
+              ],
               if (!isPresetsSection &&
                   activeModel.supportsThinking &&
                   availableLevels.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.sm),
                 _ModelPickerThinkingBar(
                   availableLevels: availableLevels,
                   currentEffort: currentEffort,
                   onEffortChanged: widget.viewModel.setThinkingEffort,
                 ),
               ],
-              const SizedBox(height: 10),
+              if (showQuickSwitchProviderBar) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _QuickUseProviderRow(
+                  provider: browsingProvider,
+                  onTap: () => widget.viewModel.switchActiveProvider(
+                    browsingProvider.id,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
               Flexible(
                 child: isPresetsSection
                     ? _ModelPickerPresetList(
@@ -147,15 +253,63 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                         },
                       )
                     : _ModelPickerModelList(
-                        models: filteredModels,
+                        groups: providerGroups,
+                        activeProviderId: activeProvider.id,
                         activeModelId: activeModel.id,
-                        onSelectModel: widget.viewModel.switchActiveModel,
+                        showGroupHeaders: showGroupHeaders,
+                        onSelectModel: (providerId, modelId) => widget.viewModel
+                            .switchActiveProviderAndModel(providerId, modelId),
                       ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _QuickUseProviderRow extends StatelessWidget {
+  final LlmProviderConfig provider;
+  final VoidCallback onTap;
+
+  const _QuickUseProviderRow({required this.provider, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final lastModel = provider.activeModel;
+    return AppTactileSurface(
+      key: ValueKey('chat_provider_quick_use_${provider.id}'),
+      tier: AppTactileTier.row,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      backgroundColor: colors.primaryTint.withValues(alpha: 0.65),
+      hoverColor: colors.primaryTint,
+      borderColor: colors.primary.withValues(alpha: 0.25),
+      semanticButton: true,
+      child: Row(
+        children: [
+          Icon(Icons.bolt_rounded, size: 14, color: colors.primary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.chatProviderUseLastModel(lastModel.name),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.primary,
+              ),
+            ),
+          ),
+          Icon(Icons.arrow_forward_rounded, size: 14, color: colors.primary),
+        ],
+      ),
     );
   }
 }
@@ -188,7 +342,7 @@ class _ModelPickerSectionTabs extends StatelessWidget {
               AppSegmentedItem<_ChatPickerSection>(
                 key: const ValueKey('chat_picker_tab_presets'),
                 value: _ChatPickerSection.presets,
-                label: l10n.settingsTabPresets,
+                label: l10n.assistantSegmentPresets,
               ),
             ],
             selectedValue: section,
@@ -234,7 +388,10 @@ class _ModelPickerThinkingBar extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       key: const ValueKey('chat_thinking_selector'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -243,7 +400,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
       child: Row(
         children: [
           Icon(Icons.psychology_outlined, size: 15, color: colors.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: AppSegmentedCardBar<ThinkingEffort>(
               items: [

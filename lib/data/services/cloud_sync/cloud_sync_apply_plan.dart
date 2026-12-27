@@ -57,7 +57,7 @@ class _ApplyPlanRunner {
   final CloudSyncPlan plan;
   final _PreparedSyncContext ctx;
   final _CountingHttpClient client;
-  final CloudSyncLocalAdapter adapter;
+  final CloudSyncHost adapter;
   final Map<String, CloudSyncResolution> resolutions;
   final CloudSyncConflictPolicy conflictPolicy;
   final void Function(String msg) status;
@@ -572,10 +572,17 @@ class _ApplyPlanRunner {
   }) async {
     // 同步完成后对齐已落盘配置作用域的本地追踪基线，避免已同步项残留旧脏时间戳
     final skippedCompositeKeys = <String>{
+      for (final key in ctx.deferredSkillKeys)
+        '${CloudSyncScope.agentBundle.id}:$key',
       for (final item in recordedItems)
         if (item.appliedResolution == CloudSyncResolution.skip)
           '${item.scope.id}:${item.itemKey}',
     };
+    // 同一批次的其他文档可能已推送成功，不能用新版本号越过暂缓的云端技能。
+    if (ctx.deferredSkillKeys.isNotEmpty) {
+      final scopeId = CloudSyncScope.agentBundle.id;
+      nextRevisions[scopeId] = state.scopeRevisions[scopeId] ?? 0;
+    }
     final syncedConfigScopes = <String>{
       if (ctx.providerProfiles != null) CloudSyncScope.providerProfiles.id,
       if (ctx.preferences != null) CloudSyncScope.preferences.id,
@@ -690,7 +697,7 @@ extension _CloudSyncApplyPlanExt on CloudSyncService {
   /// 阶段二：按用户（或策略）裁决后的 [resolutions] 执行同步计划，不重复 pull
   Future<CloudSyncResult> _executeSyncPlan(
     CloudSyncPlan plan, {
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     Map<String, CloudSyncResolution> resolutions = const {},
     CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
     void Function(String stage)? onStatus,

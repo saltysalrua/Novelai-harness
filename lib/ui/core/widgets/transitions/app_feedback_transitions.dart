@@ -152,7 +152,7 @@ class _AppShimmerTextState extends State<AppShimmerText>
         child: Text(
           widget.text,
           style: (widget.style ?? const TextStyle()).copyWith(
-            color: Colors.white,
+            color: AppChromeColors.white,
           ),
           textAlign: widget.textAlign,
           maxLines: widget.maxLines,

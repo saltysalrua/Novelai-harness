@@ -44,7 +44,7 @@ abstract class _ConfigServiceCore {
   final ImageStorageDirectoryService _imageStorageDirectories;
   late final ConfigSecretCoordinator _secrets;
 
-  // 同一实例内所有 SharedPreferences 写入共用串行队列；生产代码共享 ConfigService.shared，
+  // 同一实例内所有 SharedPreferences 写入共用串行队列；生产代码共享 ConfigService.instance，
   // 从而跨窗口/配置/工作台参数串行落盘，同时保持测试实例隔离。
   Future<void> _writeQueue = Future<void>.value();
   final Set<String> _unconfirmedPreferenceKeys = <String>{};
@@ -140,6 +140,15 @@ abstract class _ConfigServiceCore {
           : ResolutionPreset.portrait,
       customWidth: prefs.getInt(ConfigStorageKeys.customWidth) ?? 832,
       customHeight: prefs.getInt(ConfigStorageKeys.customHeight) ?? 1216,
+      favoriteResolutions: ConfigSectionCodecs.parseResolutionEntriesJson(
+        prefs.getString(ConfigStorageKeys.favoriteResolutions),
+        maxCount: ResolutionEntry.maxFavorites,
+        forceFavorite: true,
+      ),
+      recentResolutions: ConfigSectionCodecs.parseResolutionEntriesJson(
+        prefs.getString(ConfigStorageKeys.recentResolutions),
+        maxCount: ResolutionEntry.maxRecents,
+      ),
       defaultSteps: prefs.getInt(ConfigStorageKeys.steps) ?? 28,
       defaultScale: nai.scale,
       defaultCfgRescale: nai.rescale,
@@ -505,7 +514,7 @@ class ConfigService extends _ConfigServiceCore
   ConfigService({super.imageStorageDirectoryService, super.secretStore});
 
   /// 应用内默认共享实例，确保窗口服务与 ViewModel 复用统一配置与写入队列。
-  static final ConfigService shared = ConfigService();
+  static final ConfigService instance = ConfigService();
 
   /// UI 缩放安全档位：钳到合法范围并防御 NaN/无穷 (损坏的持久化值回退 1.0)
   static double clampUiZoom(double value) => clampUiZoomValue(value);
@@ -515,7 +524,6 @@ class ConfigService extends _ConfigServiceCore
   static const double maxUiZoom = kMaxUiZoom;
 
   /// 帧率上限合法档位（0 = 不限制，正整数 = 目标 FPS）
-  static const List<int> supportedMaxFrameRates = kSupportedMaxFrameRates;
   static const int minFrameRate = kMinFrameRate;
   static const int maxFrameRateLimit = kMaxFrameRateLimit;
 

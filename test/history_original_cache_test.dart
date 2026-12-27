@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:path/path.dart' as p;
 
@@ -85,12 +85,7 @@ class _EditService extends ImageEditService {
     required String prompt,
     required Uint8List imageBytes,
     LlmProtocol protocol = LlmProtocol.openAiChat,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
+    AiImageEditOptions options = const AiImageEditOptions(),
     Duration timeout = const Duration(seconds: 300),
   }) async => ImageEditResult(images: [result]);
 }
@@ -160,34 +155,39 @@ void main() {
 
   for (final streaming in [false, true]) {
     test('生成 streaming=$streaming：导出加水印，重启大图及缩略图保持原图', () async {
+      final persistence = ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: _template,
+        enableWatermark: true,
+        watermarkBytes: watermark,
+        watermarkConfig: _watermark,
+        stripMetadata: true,
+      );
       final image = streaming
           ? (await repo
                     .generateStream(
                       apiKey: 'mock',
                       params: _params,
-                      saveDir: dir.path,
-                      imageSaveTemplate: _template,
-                      enableWatermark: true,
-                      watermarkBytes: watermark,
-                      watermarkConfig: _watermark,
-                      stripMetadata: true,
+                      persistence: persistence,
                     )
                     .last)
                 .generatedImage!
           : (await repo.generate(
               apiKey: 'mock',
               params: _params,
-              saveDir: dir.path,
-              imageSaveTemplate: _template,
-              enableWatermark: true,
-              watermarkBytes: watermark,
-              watermarkConfig: _watermark,
-              stripMetadata: true,
+              persistence: persistence,
             )).single;
       await expectOriginalAfterRestart(image);
     });
 
     test('修复 streaming=$streaming：重启仍读取无水印合成原图', () async {
+      final persistence = ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: _template,
+        enableWatermark: true,
+        watermarkBytes: watermark,
+        watermarkConfig: _watermark,
+      );
       final image = streaming
           ? (await repo
                     .generateInpaintStream(
@@ -197,11 +197,7 @@ void main() {
                         mode: InpaintMode.standard,
                       ),
                       generationParams: _params,
-                      saveDir: dir.path,
-                      imageSaveTemplate: _template,
-                      enableWatermark: true,
-                      watermarkBytes: watermark,
-                      watermarkConfig: _watermark,
+                      persistence: persistence,
                     )
                     .last)
                 .generatedImage!
@@ -210,11 +206,7 @@ void main() {
               sourceImageBytes: raw,
               inpaintParams: const InpaintParams(mode: InpaintMode.standard),
               generationParams: _params,
-              saveDir: dir.path,
-              imageSaveTemplate: _template,
-              enableWatermark: true,
-              watermarkBytes: watermark,
-              watermarkConfig: _watermark,
+              persistence: persistence,
             );
       expect(image.isInpainted, isTrue);
       await expectOriginalAfterRestart(image);
@@ -233,11 +225,13 @@ void main() {
       prompt: 'edit',
       sourceImageBytes: raw,
       generationParams: _params,
-      saveDir: dir.path,
-      imageSaveTemplate: _template,
-      enableWatermark: true,
-      watermarkBytes: watermark,
-      watermarkConfig: _watermark,
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: _template,
+        enableWatermark: true,
+        watermarkBytes: watermark,
+        watermarkConfig: _watermark,
+      ),
     );
     expect(image.isAiEdited, isTrue);
     expect(image.outputModel, 'mock');
@@ -246,14 +240,17 @@ void main() {
   });
 
   test('超分读取恢复后的原图，超分输出同样分离导出与原图', () async {
-    final source = (await repo.generate(
-      apiKey: 'mock',
-      params: _params,
+    final persistence = ImagePersistenceOptions(
       saveDir: dir.path,
       imageSaveTemplate: _template,
       enableWatermark: true,
       watermarkBytes: watermark,
       watermarkConfig: _watermark,
+    );
+    final source = (await repo.generate(
+      apiKey: 'mock',
+      params: _params,
+      persistence: persistence,
     )).single;
     final restarted = NovelAiRepository(service: service);
     final restored = (await restarted.loadPersistedHistory(
@@ -262,11 +259,7 @@ void main() {
     final image = await restarted.upscale(
       apiKey: 'mock',
       sourceImage: restored,
-      saveDir: dir.path,
-      imageSaveTemplate: _template,
-      enableWatermark: true,
-      watermarkBytes: watermark,
-      watermarkConfig: _watermark,
+      persistence: persistence,
     );
     expect(service.upscaleSource, source.bytes);
     await expectOriginalAfterRestart(image);
@@ -276,18 +269,19 @@ void main() {
     final source = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
-      autoSave: false,
+      persistence: ImagePersistenceOptions(saveDir: dir.path, autoSave: false),
     )).single;
     final restarted = NovelAiRepository();
     await restarted.loadPersistedHistory(saveDir: dir.path);
     final saved = (await restarted.saveUnsavedImageToDisk(
       imageId: source.id,
-      saveDir: dir.path,
-      imageSaveTemplate: _template,
-      enableWatermark: true,
-      watermarkBytes: watermark,
-      watermarkConfig: _watermark,
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: _template,
+        enableWatermark: true,
+        watermarkBytes: watermark,
+        watermarkConfig: _watermark,
+      ),
     ))!;
     expect(saved.isUnsaved, isFalse);
     expect(saved.originalFilePath, source.originalFilePath);
@@ -298,11 +292,13 @@ void main() {
     final source = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
-      imageSaveTemplate: _template,
-      enableWatermark: true,
-      watermarkBytes: watermark,
-      watermarkConfig: _watermark,
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: _template,
+        enableWatermark: true,
+        watermarkBytes: watermark,
+        watermarkConfig: _watermark,
+      ),
     )).single;
     await repo.saveBoardLayout(
       CanvasBoardData(
@@ -335,7 +331,7 @@ void main() {
     final source = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
+      persistence: ImagePersistenceOptions(saveDir: dir.path),
     )).single;
     await repo.savePersistedHistory(saveDir: dir.path, maxImages: 0);
     expect(File(source.originalFilePath!).existsSync(), isFalse);
@@ -344,7 +340,7 @@ void main() {
     final next = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
+      persistence: ImagePersistenceOptions(saveDir: dir.path),
     )).single;
     await repo.deleteImage(
       imageId: next.id,
@@ -388,10 +384,12 @@ void main() {
     final images = await repo.generate(
       apiKey: 'mock',
       params: _params.copyWith(seed: 42, nSamples: 3),
-      saveDir: dir.path,
-      imageSaveTemplate: '{seed}',
-      stripMetadata: true,
-      keepOriginalImage: true,
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: '{seed}',
+        stripMetadata: true,
+        keepOriginalImage: true,
+      ),
     );
     expect(images.map((image) => p.basename(image.localFilePath!)), [
       '42.png',
@@ -423,8 +421,10 @@ void main() {
     repo.addImageForTesting(source);
     final saved = (await repo.saveUnsavedImageToDisk(
       imageId: source.id,
-      saveDir: dir.path,
-      imageSaveTemplate: '{date:yyyy-MM-dd}/{seed}_{time}',
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: '{date:yyyy-MM-dd}/{seed}_{time}',
+      ),
     ))!;
     expect(
       saved.localFilePath,
@@ -432,8 +432,10 @@ void main() {
     );
     final again = (await repo.saveUnsavedImageToDisk(
       imageId: source.id,
-      saveDir: dir.path,
-      imageSaveTemplate: 'changed/{seed}',
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: 'changed/{seed}',
+      ),
     ))!;
     expect(again.localFilePath, saved.localFilePath);
     expect(File(saved.localFilePath!).existsSync(), isTrue);
@@ -444,16 +446,20 @@ void main() {
     final image = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
-      imageSaveTemplate: 'blocked/{seed}',
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: 'blocked/{seed}',
+      ),
     )).single;
     expect(image.isUnsaved, isTrue);
     expect(File(image.originalFilePath!).existsSync(), isTrue);
     expect(File(p.join(dir.path, 'blocked')).readAsStringSync(), 'keep');
     final saved = await repo.saveUnsavedImageToDisk(
       imageId: image.id,
-      saveDir: dir.path,
-      imageSaveTemplate: 'working/{seed}',
+      persistence: ImagePersistenceOptions(
+        saveDir: dir.path,
+        imageSaveTemplate: 'working/{seed}',
+      ),
     );
     expect(saved!.isUnsaved, isFalse);
     expect(p.dirname(saved.localFilePath!), p.join(dir.path, 'working'));
@@ -461,17 +467,20 @@ void main() {
 
   for (final autoSave in [false, true]) {
     test('ComfyUI autoSave=$autoSave：统一缓存、命名、手动导出及重启恢复', () async {
-      final image = await repo.recordComfyUiImage(
-        id: 'comfy_1',
-        bytes: raw,
-        params: _params.copyWith(width: 1024),
-        seed: 42,
+      final persistence = ImagePersistenceOptions(
         saveDir: dir.path,
         imageSaveTemplate: _template,
         autoSave: autoSave,
         enableWatermark: true,
         watermarkBytes: watermark,
         watermarkConfig: _watermark,
+      );
+      final image = await repo.recordComfyUiImage(
+        id: 'comfy_1',
+        bytes: raw,
+        params: _params.copyWith(width: 1024),
+        seed: 42,
+        persistence: persistence,
       );
       expect(image.params.width, 64);
       expect(image.outputModel, 'comfyui');
@@ -485,11 +494,7 @@ void main() {
           ? image
           : (await restarted.saveUnsavedImageToDisk(
               imageId: image.id,
-              saveDir: dir.path,
-              imageSaveTemplate: _template,
-              enableWatermark: true,
-              watermarkBytes: watermark,
-              watermarkConfig: _watermark,
+              persistence: persistence,
             ))!;
       expect(saved.isUnsaved, isFalse);
       await expectOriginalAfterRestart(saved);
@@ -500,7 +505,7 @@ void main() {
     final source = (await repo.generate(
       apiKey: 'mock',
       params: _params,
-      saveDir: dir.path,
+      persistence: ImagePersistenceOptions(saveDir: dir.path),
     )).single;
     File(source.originalFilePath!).deleteSync();
     final restarted = NovelAiRepository();

@@ -27,14 +27,14 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
                 ),
               AppActionButton(
                 icon: Icons.file_upload_outlined,
-                label: l10n.presetImportSkill,
+                label: l10n.skillDialogImportTitle,
                 iconSize: 14,
                 height: AppFormMetrics.toolbarHeight,
                 onPressed: _openImportSkillDialog,
               ),
               AppActionButton(
                 icon: Icons.add_rounded,
-                label: l10n.presetNewSkill,
+                label: l10n.skillDialogNewTitle,
                 height: AppFormMetrics.toolbarHeight,
                 onPressed: _openNewSkillDialog,
               ),
@@ -150,13 +150,16 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
               '${l10n.settingsSectionEnabledTools} ($enabledToolCount/${availableTools.length})',
           trailing: AppActionButton(
             icon: Icons.add_rounded,
-            label: l10n.presetNewCustomTool,
+            label: l10n.toolDialogNewTitle,
             height: AppFormMetrics.toolbarHeight,
             onPressed: _openNewToolDialog,
           ),
         ),
         AppSoftContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 9,
+          ),
           child: Row(
             children: [
               Icon(

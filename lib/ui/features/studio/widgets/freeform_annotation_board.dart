@@ -12,9 +12,9 @@ import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_surface.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board/board_floating_overlays.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/metadata_reader_dialog.dart';
@@ -62,8 +62,16 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     _wireDrag,
   ]);
   late final BoardLiveApi _liveApi = BoardLiveApi(_liveOverlays);
-  bool _isSpacePressed = false;
-  bool _isBoardDragging = false;
+  final ValueNotifier<bool> _isSpacePressedNotifier = ValueNotifier<bool>(
+    false,
+  );
+  final ValueNotifier<bool> _isBoardDraggingNotifier = ValueNotifier<bool>(
+    false,
+  );
+  late final Listenable _panCursorListenable = Listenable.merge([
+    _isSpacePressedNotifier,
+    _isBoardDraggingNotifier,
+  ]);
   final Set<int> _boardPointers = {};
 
   // 触摸/拖拽漫游与捏合缩放的手势基准 (对齐大图灯箱的手势状态机)：
@@ -113,6 +121,8 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _transformController.removeListener(_syncViewport);
     _imageViewport.dispose();
+    _isSpacePressedNotifier.dispose();
+    _isBoardDraggingNotifier.dispose();
     _isWireDragging.dispose();
     _wireDrag.dispose();
     _liveOverlays.dispose();
@@ -151,16 +161,31 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   }
 
   bool _handleGlobalKey(KeyEvent event) {
-    if (!mounted || !widget.viewModel.board.isAnnotatingImage) return false;
+    if (!mounted || !widget.viewModel.board.isAnnotatingImage) {
+      if (_isSpacePressedNotifier.value) {
+        _isSpacePressedNotifier.value = false;
+      }
+      return false;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.space) {
+      if (event is KeyUpEvent) {
+        if (_isSpacePressedNotifier.value) {
+          _isSpacePressedNotifier.value = false;
+          return true;
+        }
+        return false;
+      }
+      if (isEditingTextFocus()) return false;
+      if (event is KeyDownEvent || event is KeyRepeatEvent) {
+        if (!_isSpacePressedNotifier.value) {
+          _isSpacePressedNotifier.value = true;
+        }
+        return true;
+      }
+      return false;
+    }
     // 空格漫游与 Ctrl+V 粘贴仅在非文本输入状态下接管
     if (isEditingTextFocus()) return false;
-    if (event.logicalKey == LogicalKeyboardKey.space) {
-      final isDown = event is KeyDownEvent || event is KeyRepeatEvent;
-      if (_isSpacePressed != isDown) {
-        setState(() => _isSpacePressed = isDown);
-      }
-      return true;
-    }
     if (event is KeyDownEvent &&
         (HardwareKeyboard.instance.isControlPressed ||
             HardwareKeyboard.instance.isMetaPressed) &&
@@ -181,44 +206,37 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     return false;
   }
 
-  /// 鼠标滚轮以光标为不动点精准缩放 (Focal Point Zoom，对齐 ComfyUI / Miro)
+  /// 鼠标滚轮与触控板捏合以光标为不动点精准缩放 (Focal Point Zoom，对齐 ComfyUI / Miro)
   void _handlePointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
-    final scrollDelta = event.scrollDelta.dy;
-    if (scrollDelta == 0) return;
-
-    // 缩放步进：向上滚放大，向下滚缩小
-    final zoomFactor = scrollDelta < 0 ? 1.08 : 0.92;
-
-    final currentMatrix = _transformController.value;
-    final currentScale = currentMatrix.storage[0];
-    final targetScale = (currentScale * zoomFactor).clamp(
-      kBoardMinScale,
-      kBoardMaxScale,
-    );
-    final actualFactor = targetScale / currentScale;
-
-    if ((actualFactor - 1.0).abs() < 0.001) return;
-
-    final mousePos = event.localPosition;
-
-    // 计算鼠标光标在当前画布中的绝对坐标
-    final inverse = Matrix4.inverted(currentMatrix);
-    final boardPoint = MatrixUtils.transformPoint(inverse, mousePos);
-
-    // 以鼠标光标位置为不动点重新计算平移量
-    final newTx = mousePos.dx - boardPoint.dx * targetScale;
-    final newTy = mousePos.dy - boardPoint.dy * targetScale;
-
-    final newMatrix = Matrix4.identity()
-      ..storage[0] = targetScale
-      ..storage[5] = targetScale
-      ..storage[10] = 1.0
-      ..storage[12] = newTx
-      ..storage[13] = newTy
-      ..storage[15] = 1.0;
-
-    _transformController.value = newMatrix;
+    if (event is PointerScrollEvent) {
+      final scrollDelta = event.scrollDelta.dy;
+      if (!scrollDelta.isFinite || scrollDelta == 0) return;
+      GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+        if (!mounted) return;
+        // 缩放步进：向上滚放大，向下滚缩小
+        final zoomFactor = scrollDelta < 0 ? 1.08 : 0.92;
+        final currentScale = _transformController.value.storage[0];
+        final targetScale = (currentScale * zoomFactor).clamp(
+          kBoardMinScale,
+          kBoardMaxScale,
+        );
+        if ((targetScale / currentScale - 1.0).abs() < 0.001) return;
+        _transformController.value = _boardScaleAround(
+          targetScale,
+          event.localPosition,
+        );
+      });
+    } else if (event is PointerScaleEvent) {
+      if (!event.scale.isFinite || event.scale <= 0) return;
+      GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+        if (!mounted) return;
+        final currentScale = _transformController.value.storage[0];
+        _transformController.value = _boardScaleAround(
+          currentScale * event.scale,
+          event.localPosition,
+        );
+      });
+    }
   }
 
   void _centerViewport(Size viewSize) {
@@ -293,7 +311,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   /// 全画板双指手势开始：图片、便签与空白背景共用同一入口。
   void _handleBoardScaleStart(ScaleStartDetails details) {
     // Listener 的中键/右键/空格/漫游工具路径已接管平移时不重复应用
-    if (_isBoardDragging || _wireDrag.value != null) return;
+    if (_isBoardDraggingNotifier.value || _wireDrag.value != null) return;
     _lastViewportFocal = _viewportFocalOf(details.focalPoint);
     _lastGestureScale = 1;
     _gesturePointerCount = details.pointerCount;
@@ -302,7 +320,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   /// 双指捏合以质心为不动点缩放，质心移动即双指平移。
   /// 不丢弃微小增量，否则缓慢捏合时每帧都低于阈值会导致完全不缩放。
   void _handleBoardScaleUpdate(ScaleUpdateDetails details) {
-    if (_isBoardDragging || _wireDrag.value != null) return;
+    if (_isBoardDraggingNotifier.value || _wireDrag.value != null) return;
     if (!details.scale.isFinite || details.scale <= 0) return;
     final viewportFocal = _viewportFocalOf(details.focalPoint);
     if (_gesturePointerCount == details.pointerCount) {
@@ -468,6 +486,9 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
                             maxScale: kBoardMaxScale,
                             toolMode: _toolMode,
                             isPanMode: _isPanMode,
+                            isSpacePressed: _isSpacePressedNotifier,
+                            isBoardDragging: _isBoardDraggingNotifier,
+                            panCursorListenable: _panCursorListenable,
                             isWireDragging: _isWireDragging,
                             imageViewport: _imageViewport,
                             liveOverlays: _liveOverlays,
@@ -551,17 +572,17 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
     _boardPointers.add(e.pointer);
     if (_boardPointers.length > 1) {
       // 漫游工具也必须让双指交给 scale，而非叠加两份位移。
-      _isBoardDragging = false;
+      _isBoardDraggingNotifier.value = false;
     } else if (e.buttons == kSecondaryMouseButton ||
         e.buttons == kMiddleMouseButton ||
-        _isSpacePressed ||
+        _isSpacePressedNotifier.value ||
         _isPanMode) {
-      _isBoardDragging = true;
+      _isBoardDraggingNotifier.value = true;
     }
   }
 
   void _handleBoardPointerMove(PointerMoveEvent e) {
-    if (_isBoardDragging && _wireDrag.value == null) {
+    if (_isBoardDraggingNotifier.value && _wireDrag.value == null) {
       final currentMatrix = _transformController.value;
       final newMatrix = Matrix4.copy(currentMatrix);
       newMatrix.storage[12] += e.localDelta.dx;
@@ -572,7 +593,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
 
   void _handleBoardPointerUpOrCancel(PointerEvent e) {
     _boardPointers.remove(e.pointer);
-    _isBoardDragging = false;
+    _isBoardDraggingNotifier.value = false;
   }
 
   // ------------------------- 连线拖拽与落点命中 -------------------------

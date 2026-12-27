@@ -12,7 +12,9 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
@@ -39,7 +41,7 @@ BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
       : AppColorsExtension.light.borderDefault;
   final shadows = context != null
       ? context.shadowSubtle
-      : AppShadows.subtle(Colors.black, brightness: Brightness.light);
+      : AppShadows.subtle(AppChromeColors.black, brightness: Brightness.light);
 
   return BoxDecoration(
     color: bg,
@@ -87,10 +89,10 @@ class CanvasParamBadges extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           if (!image.isImportedReference) ...[
             _SeedCopyBadge(seed: image.seed, compact: false),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           if (viewModel != null)
             Tooltip(
@@ -271,38 +273,53 @@ class CanvasSaveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Tooltip(
-      message: l10n.canvasSaveButtonTooltip,
-      child: AppTactilePressable(
-        tier: AppTactileTier.button,
-        hapticTier: AppHapticTier.light,
-        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: () => saveOrExportSelectedCanvasImage(context, viewModel),
-        child: AppFloatingDock(
-          surface: AppFloatingDockSurface.glassPill,
-          radius: AppRadius.pill,
-          padding: EdgeInsets.zero,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.save_rounded, size: 16.5, color: colors.primary),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.canvasSaveImage,
+    return ValueListenableBuilder<Set<String>>(
+      valueListenable: viewModel.canvas.savingImageIdsNotifier,
+      builder: (context, saving, _) {
+        final busy = saving.contains(viewModel.canvas.selectedImage?.id);
+        return Tooltip(
+          message: l10n.canvasSaveButtonTooltip,
+          child: AppTactilePressable(
+            tier: AppTactileTier.button,
+            hapticTier: AppHapticTier.light,
+            focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+            enabled: !busy,
+            onTap: busy
+                ? null
+                : () => saveOrExportSelectedCanvasImage(context, viewModel),
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassPill,
+              radius: AppRadius.pill,
+              padding: EdgeInsets.zero,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: AppIconLabel(
+                  leading: busy
+                      ? SizedBox.square(
+                          dimension: 16.5,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.primary,
+                          ),
+                        )
+                      : Icon(
+                          Icons.save_rounded,
+                          size: 16.5,
+                          color: colors.primary,
+                        ),
+                  label: l10n.canvasSaveImage,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -337,13 +354,7 @@ class UnseenLatestBanner extends StatelessWidget {
           ),
           boxShadow: context.isDarkMode
               ? context.shadowElevated
-              : [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+              : AppShadows.accentFloating(colors.primary),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -361,7 +372,7 @@ class UnseenLatestBanner extends StatelessWidget {
                 color: colors.primary,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               context.l10n.canvasUnseenLatestBanner,
               style: TextStyle(
@@ -409,7 +420,7 @@ class HistoryToggleButton extends StatelessWidget {
       variant: AppIconButtonVariant.glass,
       tooltip: context.l10n.canvasOpenHistoryTooltip,
       onPressed: () {
-        Tooltip.dismissAllToolTips();
+        AppTooltipCoordinator.dismissAll();
         onTap();
       },
     );

@@ -77,7 +77,7 @@ String formatCloudSyncSummary(AppLocalizations l10n, CloudSyncResult result) {
 
 /// 格式化云同步历史记录的触发模式文案（供历史弹窗与快捷浮窗共用）
 String cloudSyncModeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-  if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
+  if (rec.isAuto) return l10n.commonAuto;
   return switch (rec.mode) {
     PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
     PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
@@ -263,7 +263,7 @@ class CloudSyncStatusCard extends StatelessWidget {
         ? (
             Icons.cloud_off_outlined,
             colors.warning,
-            l10n.librarySyncStatusUnconfigured,
+            l10n.commonNotConfigured,
             AppBadgeVariant.warning,
           )
         : hasError
@@ -369,7 +369,7 @@ class CloudSyncStatusCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: maxBadgeWidth),
                     child: AppBadge(
@@ -396,9 +396,12 @@ class CloudSyncStatusCard extends StatelessWidget {
 
           // 3. 配额进度与最近同步变更摘要
           if (isReady) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: colors.cardBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -605,7 +608,10 @@ class _SemanticAlertBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -615,7 +621,7 @@ class _SemanticAlertBox extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(icon, size: 15, color: accent),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
@@ -626,7 +632,10 @@ class _SemanticAlertBox extends StatelessWidget {
               ),
             ),
           ),
-          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -646,7 +655,10 @@ class CloudSyncWarningBanner extends StatelessWidget {
   const CloudSyncWarningBanner({
     super.key,
     required this.warnings,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: 10,
+      vertical: AppSpacing.sm,
+    ),
     this.margin,
     this.borderRadius = AppRadius.md,
     this.iconSize = 15,

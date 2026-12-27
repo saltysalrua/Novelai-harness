@@ -58,6 +58,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
 
     _isGenerating = true;
+    unawaited(workbench.recordRecentResolution(_params.width, _params.height));
     _liveProgressController.begin(_params.effectiveSteps, DateTime.now());
     _errorMessage = null;
     _statusMessage = vmL10n.vmGenRequesting(
@@ -73,16 +74,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         final stream = _repository.generateStream(
           apiKey: _config.novelAiKey,
           params: _params,
-          saveDir: _config.saveDirectory,
-          enablePersistence: _config.enableImagePersistence,
-          maxImages: _config.maxPersistentImages,
-          stripMetadata: _config.stripMetadata,
-          enableWatermark: _config.enableWatermark,
-          keepOriginalImage: _config.keepOriginalImage,
-          watermarkConfig: _config.watermarkConfig,
-          watermarkBytes: _config.watermarkConfig.imageBytes,
-          autoSave: _config.autoSaveImages,
-          imageSaveTemplate: _config.imageSaveTemplate,
+          persistence: _config.imagePersistenceOptions,
         );
 
         _generationSubscription = stream.listen(
@@ -156,16 +148,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         final results = await _repository.generate(
           apiKey: _config.novelAiKey,
           params: _params,
-          saveDir: _config.saveDirectory,
-          enablePersistence: _config.enableImagePersistence,
-          maxImages: _config.maxPersistentImages,
-          stripMetadata: _config.stripMetadata,
-          enableWatermark: _config.enableWatermark,
-          keepOriginalImage: _config.keepOriginalImage,
-          watermarkConfig: _config.watermarkConfig,
-          watermarkBytes: _config.watermarkConfig.imageBytes,
-          autoSave: _config.autoSaveImages,
-          imageSaveTemplate: _config.imageSaveTemplate,
+          persistence: _config.imagePersistenceOptions,
         );
 
         if (results.isNotEmpty) {
@@ -259,16 +242,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       final upscaled = await _repository.upscale(
         apiKey: _config.novelAiKey,
         sourceImage: source,
-        saveDir: _config.saveDirectory,
-        enablePersistence: _config.enableImagePersistence,
-        maxImages: _config.maxPersistentImages,
-        stripMetadata: _config.stripMetadata,
-        enableWatermark: _config.enableWatermark,
-        keepOriginalImage: _config.keepOriginalImage,
-        watermarkConfig: _config.watermarkConfig,
-        watermarkBytes: _config.watermarkConfig.imageBytes,
-        autoSave: _config.autoSaveImages,
-        imageSaveTemplate: _config.imageSaveTemplate,
+        persistence: _config.imagePersistenceOptions,
       );
       canvas.applyGeneratedImage(
         upscaled,
@@ -309,16 +283,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         apiKey: '',
         rtxScale: config.rtxUpscaleScale,
         sourceImage: image,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
+        persistence: config.imagePersistenceOptions,
       );
       if (_rtxDisposed) return;
       // 本地 RTX VSR 放大属于本地后处理，不计入 AI 生图统计
@@ -363,7 +328,7 @@ mixin _StudioGenerationMixin on _StudioCore {
   /// 刷新账号与体力信息（带代次校验，防止快速切换 Key 时旧响应回写覆盖新账号）
   @override
   Future<void> refreshAccountInfo({bool showError = false}) async {
-    final epoch = ++_accountRefreshEpoch;
+    final token = _accountRefreshGuard.next();
     final activeKeyId = _config.effectiveActiveNovelAiKeyId;
     final apiKey = _config.novelAiKey.trim();
     if (apiKey.isEmpty) {
@@ -385,14 +350,14 @@ mixin _StudioGenerationMixin on _StudioCore {
 
     try {
       final fetched = await _repository.fetchAccountInfo(apiKey: apiKey);
-      if (isDisposed || epoch != _accountRefreshEpoch) return;
+      if (!isAlive || !_accountRefreshGuard.isCurrent(token)) return;
       _accountInfo = fetched;
       if (activeKeyId.isNotEmpty) {
         _accountInfoByKeyId[activeKeyId] = fetched;
         _accountErrorByKeyId.remove(activeKeyId);
       }
     } catch (e) {
-      if (isDisposed || epoch != _accountRefreshEpoch) return;
+      if (!isAlive || !_accountRefreshGuard.isCurrent(token)) return;
       if (showError) {
         _accountInfo = null;
         if (activeKeyId.isNotEmpty) {
@@ -406,7 +371,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
       }
     } finally {
-      if (!isDisposed && epoch == _accountRefreshEpoch) {
+      if (isAlive && _accountRefreshGuard.isCurrent(token)) {
         _isLoadingAccount = false;
         notifyListeners();
       }
@@ -419,7 +384,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     final keys = _config.effectiveNovelAiKeys;
     if (keys.isEmpty) return;
 
-    final epoch = ++_refreshAllAccountsEpoch;
+    final token = _refreshAllAccountsGuard.next();
     _isRefreshingAllAccounts = true;
     for (final item in keys) {
       _accountErrorByKeyId.remove(item.id);
@@ -437,24 +402,24 @@ mixin _StudioGenerationMixin on _StudioCore {
           }
           try {
             final info = await _repository.fetchAccountInfo(apiKey: apiKey);
-            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
+            if (!isAlive || !_refreshAllAccountsGuard.isCurrent(token)) return;
             _accountInfoByKeyId[item.id] = info;
             _accountErrorByKeyId.remove(item.id);
             if (item.id == _config.effectiveActiveNovelAiKeyId) {
               _accountInfo = info;
             }
           } catch (e) {
-            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
+            if (!isAlive || !_refreshAllAccountsGuard.isCurrent(token)) return;
             _accountInfoByKeyId.remove(item.id);
             _accountErrorByKeyId[item.id] = '$e';
           }
-          if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
+          if (isAlive && _refreshAllAccountsGuard.isCurrent(token)) {
             notifyListeners();
           }
         }),
       );
     } finally {
-      if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
+      if (isAlive && _refreshAllAccountsGuard.isCurrent(token)) {
         _isRefreshingAllAccounts = false;
         notifyListeners();
       }

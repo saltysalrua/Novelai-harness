@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/resolution_pad_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

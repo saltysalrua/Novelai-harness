@@ -28,7 +28,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_cache_settings.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
@@ -248,7 +248,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           title: l10n.settingsSectionProviderSelection,
           trailing: AppActionButton(
             icon: Icons.add_rounded,
-            label: l10n.settingsNewProviderButton,
+            label: l10n.commonNew,
             height: AppFormMetrics.toolbarHeight,
             onPressed: () => setState(
               () => _draft.addNewProvider(
@@ -313,7 +313,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               : null,
         ),
         AppCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           radius: AppRadius.lg,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -402,7 +402,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
               final behaviorToggles = AppSoftContainer(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                  horizontal: AppSpacing.md,
                   vertical: 7,
                 ),
                 child: twoCol
@@ -419,7 +419,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                               }),
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: AppSpacing.lg),
                           Expanded(
                             child: _InlineSwitchItem(
                               key: const ValueKey('prompt_tool_use_toggle'),
@@ -444,7 +444,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                               _draft.notifyChanged();
                             }),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: AppSpacing.sm),
                           _InlineSwitchItem(
                             key: const ValueKey('prompt_tool_use_toggle'),
                             label: l10n.settingsPromptToolUse,
@@ -466,16 +466,16 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: nameField),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(child: keyField),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(flex: 6, child: urlField),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(flex: 4, child: protocolSelect),
                       ],
                     ),
@@ -485,10 +485,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     keyField,
                     const SizedBox(height: 10),
                     urlField,
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     protocolSelect,
                   ],
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
 
                   // 完整接口地址实时预览条 (局部监听，零表单重建)
                   ListenableBuilder(
@@ -547,7 +547,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 borderRadius: BorderRadius.circular(
                                   AppRadius.sm,
                                 ),
-                                padding: const EdgeInsets.all(4),
+                                padding: const EdgeInsets.all(AppSpacing.xs),
                                 semanticButton: true,
                                 child: Icon(
                                   Icons.copy_rounded,
@@ -560,14 +560,14 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
 
                   if (twoCol)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(flex: 4, child: protocolField),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpacing.md),
                         Expanded(
                           flex: 6,
                           child: Column(
@@ -590,7 +590,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     const SizedBox(height: 6),
                     behaviorToggles,
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   Builder(
                     builder: (context) {
                       final totalModels = _draft.currentProvider.models.length;
@@ -629,11 +629,13 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                             visible: divergentCount > 0,
                             enableBlur: false,
                             child: Padding(
-                              padding: const EdgeInsets.only(top: 8),
+                              padding: const EdgeInsets.only(
+                                top: AppSpacing.sm,
+                              ),
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 8,
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
                                   color: colors.primaryTint.withValues(
@@ -650,7 +652,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                       size: 15,
                                       color: colors.primary,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: AppSpacing.sm),
                                     Expanded(
                                       child: Text(
                                         l10n.settingsProviderCacheDivergedHint(
@@ -671,7 +673,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                       height: AppFormMetrics.toolbarHeight,
                                       variant: AppActionButtonVariant.primary,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
+                                        horizontal: AppSpacing.md,
                                       ),
                                       onPressed: () {
                                         final count = _draft
@@ -742,7 +744,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
             trigger: _fetchErrorShakeTrigger,
             child: Container(
               margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: _draft.isFetchingModels
                     ? colors.primaryTint
@@ -759,7 +764,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       gap: 1.5,
                       variant: AppMatrixDotVariant.scan,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: AppShimmerText(
                         text: l10n.settingsFetchingModels,
@@ -798,7 +803,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
             ),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AppSpacing.xs),
       ],
     );
   }

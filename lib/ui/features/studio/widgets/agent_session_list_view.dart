@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_chrome.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
@@ -176,7 +178,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   void _enterBatchWith(String id) {
     if (_busy) return;
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     setState(() {
       _selecting = true;
       _selectedIds
@@ -253,8 +255,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       context,
       title: l10n.sessionDeleteTitle,
       message: l10n.sessionDeleteBatchConfirm(ids.length),
-      confirmLabel: l10n.sessionDeleteConfirmButton,
-      cancelLabel: l10n.sessionCancel,
+      confirmLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
       isDestructive: true,
     );
     if (!mounted || confirmed != true) return;
@@ -277,8 +279,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       initialValue: session.title,
       hintText: l10n.sessionRenameHint,
       icon: Icons.edit_outlined,
-      confirmLabel: l10n.sessionSave,
-      cancelLabel: l10n.sessionCancel,
+      confirmLabel: l10n.save,
+      cancelLabel: l10n.cancel,
     );
     if (mounted && newName != null && newName.trim().isNotEmpty) {
       await _runAction(
@@ -289,17 +291,23 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   Future<void> _showDeleteConfirmDialog(SessionInfo session) async {
     final l10n = context.l10n;
-    final confirmed = await showAppConfirmDialog(
+    ({bool wasCurrent})? snapshot;
+    await _runAction(() async {
+      snapshot = await widget.controller.softDeleteSession(session.id);
+    });
+    if (!mounted || snapshot == null) return;
+    final restoredWasCurrent = snapshot!.wasCurrent;
+    showUndoToast(
       context,
-      title: l10n.sessionDeleteTitle,
-      message: l10n.sessionDeleteConfirm(session.title),
-      confirmLabel: l10n.sessionDeleteConfirmButton,
-      cancelLabel: l10n.sessionCancel,
-      isDestructive: true,
+      message: l10n.undoDeletedSession(session.title),
+      onUndo: () => unawaited(
+        widget.controller.restoreSoftDeletedSession(
+          session.id,
+          restoreActive: restoredWasCurrent,
+        ),
+      ),
+      onCommit: () => widget.controller.commitSoftDeletedSession(session.id),
     );
-    if (mounted && confirmed == true) {
-      await _runAction(() => widget.controller.deleteSession(session.id));
-    }
   }
 
   void _showSessionContextMenu(
@@ -319,7 +327,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         ),
         ContextMenuItem(
           icon: Icons.delete_outline_rounded,
-          label: l10n.sessionDeleteAction,
+          label: l10n.delete,
           isDestructive: true,
           onTap: _busy ? null : () => _showDeleteConfirmDialog(session),
         ),

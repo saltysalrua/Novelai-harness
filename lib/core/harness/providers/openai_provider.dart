@@ -7,7 +7,6 @@ import 'package:novelai_harness/core/harness/providers/google_interactions_provi
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/providers/openai_chat_completions_executor.dart';
-import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/protocol_stream_executors.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
@@ -23,9 +22,6 @@ part 'openai_provider_non_streaming.dart';
 /// OpenAI 兼容格式提供商 (兼容 DeepSeek, Qwen, Moonshot, OpenAI, Ollama, LocalAI 等)
 class OpenAiCompatibleProvider
     implements LlmProvider, LlmRequestOverhead, LlmMidConversationCapable {
-  static String? clampPromptCacheKey(String? key) =>
-      PromptCachePolicy.clampKey(key);
-
   final String baseUrl;
   final String apiKey;
   final String model;
@@ -72,7 +68,7 @@ class OpenAiCompatibleProvider
     EndpointCapabilityCache? capabilityCache,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
-       _capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
+       _capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
 
   @override
   void close() {

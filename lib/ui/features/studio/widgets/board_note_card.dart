@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
@@ -123,8 +124,8 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     color: colors.cardBackground,
                     shadowColor: context.isDarkMode
-                        ? Colors.black54
-                        : Colors.black26,
+                        ? AppChromeColors.black54
+                        : AppChromeColors.black26,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -158,7 +159,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                               child: Container(
                                 height: 28,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                  horizontal: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
                                   color: color.withValues(alpha: 0.20),
@@ -197,7 +198,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                         onPressed: () =>
                                             controller.disconnectNote(note.id),
                                       ),
-                                    const SizedBox(width: 4),
+                                    const SizedBox(width: AppSpacing.xs),
                                     AppIconButton(
                                       icon: Icons.close_rounded,
                                       tooltip:
@@ -206,8 +207,22 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                       iconSize: 14,
                                       variant: AppIconButtonVariant.ghost,
                                       iconColor: colors.textMuted,
-                                      onPressed: () =>
-                                          controller.removeNoteNode(note.id),
+                                      onPressed: () {
+                                        final snapshot = controller
+                                            .softRemoveNoteNode(note.id);
+                                        if (snapshot == null) return;
+                                        showUndoToast(
+                                          context,
+                                          message: context.l10n.undoDeletedNote,
+                                          onUndo: () =>
+                                              controller.restoreNoteNode(
+                                                snapshot.note,
+                                                snapshot.index,
+                                              ),
+                                          onCommit:
+                                              controller.commitNoteRemoval,
+                                        );
+                                      },
                                     ),
                                   ],
                                 ),
@@ -218,7 +233,12 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                           // 2. 便利贴文本编辑区 (填满卡片剩余高度，随缩放手柄调节)
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.sm,
+                                AppSpacing.xs,
+                                AppSpacing.sm,
+                                AppSpacing.sm,
+                              ),
                               child: TextField(
                                 controller: _textController,
                                 focusNode: _focusNode,

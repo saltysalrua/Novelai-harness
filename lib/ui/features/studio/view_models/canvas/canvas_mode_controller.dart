@@ -27,7 +27,6 @@ class CanvasModeController extends ChangeNotifier with SafeChangeNotifierMixin {
   CanvasInteractionMode _mode = CanvasInteractionMode.view;
 
   CanvasInteractionMode get mode => _mode;
-  bool get isViewing => _mode == CanvasInteractionMode.view;
   bool get isEditingWatermark =>
       _mode == CanvasInteractionMode.watermarkPosition;
   bool get isEditingCharacters =>
@@ -36,7 +35,7 @@ class CanvasModeController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   /// 进入指定交互模式；若原本已在相同模式则返回 `false`。
   bool enter(CanvasInteractionMode next) {
-    if (isDisposed || _mode == next) return false;
+    if (!isAlive || _mode == next) return false;
     _mode = next;
     notifyListeners();
     return true;
@@ -44,15 +43,7 @@ class CanvasModeController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   /// 退出指定交互模式（仅当当前正好处于 [target] 时回退为浏览态）。
   bool exit(CanvasInteractionMode target) {
-    if (isDisposed || _mode != target) return false;
-    _mode = CanvasInteractionMode.view;
-    notifyListeners();
-    return true;
-  }
-
-  /// 重置回浏览态。
-  bool resetToView() {
-    if (isDisposed || _mode == CanvasInteractionMode.view) return false;
+    if (!isAlive || _mode != target) return false;
     _mode = CanvasInteractionMode.view;
     notifyListeners();
     return true;

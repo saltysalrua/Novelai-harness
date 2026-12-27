@@ -7,34 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/window_controls.dart';
-
-/// 顶层壳层标题栏尾部插槽控制器
-///
-/// 供 macOS 根级 [CustomTitleBar] 在路由树之外动态挂载工作台状态条，
-/// 保持核心标题栏组件零业务耦合。
-class AppTitleBarTrailingController {
-  AppTitleBarTrailingController._();
-
-  static final AppTitleBarTrailingController instance =
-      AppTitleBarTrailingController._();
-
-  final ValueNotifier<WidgetBuilder?> trailing = ValueNotifier<WidgetBuilder?>(
-    null,
-  );
-
-  void setTrailing(WidgetBuilder? builder) {
-    if (!identical(trailing.value, builder)) {
-      trailing.value = builder;
-    }
-  }
-
-  void clear(WidgetBuilder? expected) {
-    if (expected == null || identical(trailing.value, expected)) {
-      trailing.value = null;
-    }
-  }
-}
+import 'package:novelai_harness/ui/core/widgets/window_controls_state.dart';
 
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
 class CustomTitleBar extends StatefulWidget implements PreferredSizeWidget {
@@ -104,7 +77,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                       size: 16,
                       color: colors.primary,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       'NovelAI Harness',
                       style: TextStyle(
@@ -206,7 +179,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
     if (_isPressed) {
       if (widget.isClose) {
         backgroundColor = AppChromeColors.windowsClosePressed;
-        iconColor = Colors.white;
+        iconColor = AppChromeColors.white;
       } else {
         backgroundColor = Color.alphaBlend(
           colors.borderHover,
@@ -217,7 +190,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
     } else if (_isHovered) {
       if (widget.isClose) {
         backgroundColor = AppChromeColors.windowsCloseHover;
-        iconColor = Colors.white;
+        iconColor = AppChromeColors.white;
       } else {
         backgroundColor = colors.borderHover;
         iconColor = colors.textPrimary;
@@ -264,7 +237,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
 
     return Tooltip(
       message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 600),
+      waitDuration: AppMotionDurations.tooltipChromeDelay,
       excludeFromSemantics: true,
       child: button,
     );

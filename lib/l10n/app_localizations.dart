@@ -290,12 +290,6 @@ abstract class AppLocalizations {
   /// **'导入'**
   String get import;
 
-  /// No description provided for @export.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出'**
-  String get export;
-
   /// No description provided for @settingsSectionAppearance.
   ///
   /// In zh, this message translates to:
@@ -347,7 +341,7 @@ abstract class AppLocalizations {
   /// No description provided for @accentModeManual.
   ///
   /// In zh, this message translates to:
-  /// **'手动选择'**
+  /// **'手动'**
   String get accentModeManual;
 
   /// No description provided for @settingsAccentVariant.
@@ -359,7 +353,7 @@ abstract class AppLocalizations {
   /// No description provided for @accentVariantTonalSpot.
   ///
   /// In zh, this message translates to:
-  /// **'色斑 (默认)'**
+  /// **'色调点（默认）'**
   String get accentVariantTonalSpot;
 
   /// No description provided for @accentVariantVibrant.
@@ -377,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @accentVariantContent.
   ///
   /// In zh, this message translates to:
-  /// **'忠实内容'**
+  /// **'内容保真'**
   String get accentVariantContent;
 
   /// No description provided for @accentVariantNeutral.
@@ -416,23 +410,11 @@ abstract class AppLocalizations {
   /// **'背景色'**
   String get settingsBackgroundMode;
 
-  /// No description provided for @backgroundModeDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get backgroundModeDefault;
-
   /// No description provided for @backgroundModeFollowAccent.
   ///
   /// In zh, this message translates to:
   /// **'跟随强调色'**
   String get backgroundModeFollowAccent;
-
-  /// No description provided for @backgroundModeCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get backgroundModeCustom;
 
   /// No description provided for @settingsBackgroundLightColor.
   ///
@@ -451,12 +433,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'画布背景色'**
   String get settingsBackgroundColor;
-
-  /// No description provided for @settingsBackgroundReset.
-  ///
-  /// In zh, this message translates to:
-  /// **'恢复默认'**
-  String get settingsBackgroundReset;
 
   /// No description provided for @colorPickerTitle.
   ///
@@ -499,12 +475,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'语言'**
   String get settingsLanguage;
-
-  /// No description provided for @localeSystem.
-  ///
-  /// In zh, this message translates to:
-  /// **'跟随系统'**
-  String get localeSystem;
 
   /// No description provided for @localeChinese.
   ///
@@ -569,13 +539,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsFetchAllAccountInfo.
   ///
   /// In zh, this message translates to:
-  /// **'拉取点数与体力'**
+  /// **'刷新点数与体力'**
   String get settingsFetchAllAccountInfo;
 
   /// No description provided for @settingsApiKeyFetchFailed.
   ///
   /// In zh, this message translates to:
-  /// **'拉取失败'**
+  /// **'获取失败'**
   String get settingsApiKeyFetchFailed;
 
   /// No description provided for @settingsSectionWebSearch.
@@ -617,19 +587,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImageSaveDefault.
   ///
   /// In zh, this message translates to:
-  /// **'默认命名'**
+  /// **'默认'**
   String get settingsImageSaveDefault;
 
   /// No description provided for @settingsImageSaveByDate.
   ///
   /// In zh, this message translates to:
-  /// **'按日期分目录'**
+  /// **'按日期'**
   String get settingsImageSaveByDate;
 
   /// No description provided for @settingsImageSaveByModel.
   ///
   /// In zh, this message translates to:
-  /// **'按月份和模型分目录'**
+  /// **'按月份与模型'**
   String get settingsImageSaveByModel;
 
   /// No description provided for @settingsImageSaveInvalidMacro.
@@ -659,7 +629,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAndroidSaveDirSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'图片与历史保存在应用可写目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。'**
+  /// **'图片与历史保存在应用私有目录，重启后保留。长按图片选择保存到文件夹可写入公共 Pictures 目录；开启同步导出到系统图库后自动保存也会写入。卸载应用会删除应用内图片。'**
   String get settingsAndroidSaveDirSubtitle;
 
   /// No description provided for @settingsSaveDirHint.
@@ -719,13 +689,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImagePersistenceTitle.
   ///
   /// In zh, this message translates to:
-  /// **'图片历史持久化'**
+  /// **'重启后保留图片历史'**
   String get settingsImagePersistenceTitle;
 
   /// No description provided for @settingsMaxImagesTitle.
   ///
   /// In zh, this message translates to:
-  /// **'可持久化图像上限'**
+  /// **'历史图片保留上限'**
   String get settingsMaxImagesTitle;
 
   /// No description provided for @settingsImageCount.
@@ -743,7 +713,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTagAutocompleteTitle.
   ///
   /// In zh, this message translates to:
-  /// **'标签智能自动补全'**
+  /// **'标签自动补全'**
   String get settingsTagAutocompleteTitle;
 
   /// No description provided for @settingsDictUpdateTitle.
@@ -887,13 +857,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsModelTemperature.
   ///
   /// In zh, this message translates to:
-  /// **'温度 (Temperature)'**
+  /// **'温度'**
   String get settingsModelTemperature;
 
   /// No description provided for @settingsModelReasoning.
   ///
   /// In zh, this message translates to:
-  /// **'深度思考 (Reasoning)'**
+  /// **'深度思考'**
   String get settingsModelReasoning;
 
   /// No description provided for @settingsModelThinkingEffort.
@@ -911,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsModelImageOutput.
   ///
   /// In zh, this message translates to:
-  /// **'图像输出 (绘图模型)'**
+  /// **'图像输出'**
   String get settingsModelImageOutput;
 
   /// No description provided for @settingsModelContextWindow.
@@ -953,13 +923,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsFetchModelsSuccess.
   ///
   /// In zh, this message translates to:
-  /// **'成功拉取 {count} 个模型'**
+  /// **'已获取 {count} 个模型'**
   String settingsFetchModelsSuccess(int count);
 
   /// No description provided for @settingsFetchModelsSuccessWithEnriched.
   ///
   /// In zh, this message translates to:
-  /// **'成功拉取 {count} 个模型，{enrichedCount} 个已匹配 models.dev 元数据'**
+  /// **'已获取 {count} 个模型，其中 {enrichedCount} 个已补全 models.dev 参数信息'**
   String settingsFetchModelsSuccessWithEnriched(int count, int enrichedCount);
 
   /// No description provided for @settingsEndpointUrlNotConfigured.
@@ -977,13 +947,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionProviderSelection.
   ///
   /// In zh, this message translates to:
-  /// **'服务商选择'**
+  /// **'供应商选择'**
   String get settingsSectionProviderSelection;
 
   /// No description provided for @settingsSectionProviderProfile.
   ///
   /// In zh, this message translates to:
-  /// **'服务商信息与接口'**
+  /// **'供应商信息与接口'**
   String get settingsSectionProviderProfile;
 
   /// No description provided for @settingsSectionModels.
@@ -995,14 +965,8 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionImageEdit.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑'**
+  /// **'AI 图像编辑'**
   String get settingsSectionImageEdit;
-
-  /// No description provided for @settingsNewProviderButton.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建'**
-  String get settingsNewProviderButton;
 
   /// No description provided for @settingsDeleteCurrentProviderTooltip.
   ///
@@ -1043,26 +1007,20 @@ abstract class AppLocalizations {
   /// No description provided for @settingsFetchingModels.
   ///
   /// In zh, this message translates to:
-  /// **'拉取中...'**
+  /// **'获取中...'**
   String get settingsFetchingModels;
 
   /// No description provided for @settingsFetchModelsOnline.
   ///
   /// In zh, this message translates to:
-  /// **'在线拉取模型'**
+  /// **'在线获取模型'**
   String get settingsFetchModelsOnline;
 
   /// No description provided for @settingsImageEditModelTitle.
   ///
   /// In zh, this message translates to:
-  /// **'绘图模型'**
+  /// **'图像模型'**
   String get settingsImageEditModelTitle;
-
-  /// No description provided for @settingsDropdownNotConfigured.
-  ///
-  /// In zh, this message translates to:
-  /// **'未配置'**
-  String get settingsDropdownNotConfigured;
 
   /// No description provided for @settingsDropdownNoModelSelected.
   ///
@@ -1073,7 +1031,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsImageEditUnrecognizedModel.
   ///
   /// In zh, this message translates to:
-  /// **'{modelId} (未识别为绘图模型)'**
+  /// **'{modelId}（未识别为图像模型）'**
   String settingsImageEditUnrecognizedModel(String modelId);
 
   /// No description provided for @settingsSearchModelHint.
@@ -1115,31 +1073,31 @@ abstract class AppLocalizations {
   /// No description provided for @settingsModelSortThinkingFirst.
   ///
   /// In zh, this message translates to:
-  /// **'支持思考优先'**
+  /// **'思考优先'**
   String get settingsModelSortThinkingFirst;
 
   /// No description provided for @settingsModelSortMultimodalFirst.
   ///
   /// In zh, this message translates to:
-  /// **'支持多模态优先'**
+  /// **'多模态优先'**
   String get settingsModelSortMultimodalFirst;
 
   /// No description provided for @settingsModelSortImageOutputFirst.
   ///
   /// In zh, this message translates to:
-  /// **'绘图模型优先'**
+  /// **'图像模型优先'**
   String get settingsModelSortImageOutputFirst;
 
   /// No description provided for @settingsFilterImageOnly.
   ///
   /// In zh, this message translates to:
-  /// **'仅绘图模型'**
+  /// **'仅图像模型'**
   String get settingsFilterImageOnly;
 
   /// No description provided for @settingsFilterImageOnlyTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'仅显示具备图像输出能力的模型 (如 nano banana / gpt-image)'**
+  /// **'仅显示支持图像输出的模型'**
   String get settingsFilterImageOnlyTooltip;
 
   /// No description provided for @settingsModelCount.
@@ -1165,12 +1123,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'内置'**
   String get settingsBadgeBuiltin;
-
-  /// No description provided for @settingsBadgeCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get settingsBadgeCustom;
 
   /// No description provided for @settingsSectionPresetSelection.
   ///
@@ -1213,12 +1165,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'设为当前默认'**
   String get presetSetAsActiveDefault;
-
-  /// No description provided for @presetNewButton.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建'**
-  String get presetNewButton;
 
   /// No description provided for @presetDeleteTooltip.
   ///
@@ -1289,13 +1235,13 @@ abstract class AppLocalizations {
   /// No description provided for @presetDescriptionHint.
   ///
   /// In zh, this message translates to:
-  /// **'如 擅长 V5 自然语言散文提示词...'**
+  /// **'如：擅长 V5 自然语言提示词...'**
   String get presetDescriptionHint;
 
   /// No description provided for @presetSystemPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'系统提示词 (System Prompt - 作为对话首要根基指令)'**
+  /// **'系统提示词'**
   String get presetSystemPrompt;
 
   /// No description provided for @presetSystemPromptHint.
@@ -1304,47 +1250,11 @@ abstract class AppLocalizations {
   /// **'输入 AI 助手的核心人设与工作流指引...'**
   String get presetSystemPromptHint;
 
-  /// No description provided for @presetImportSkill.
-  ///
-  /// In zh, this message translates to:
-  /// **'导入技能'**
-  String get presetImportSkill;
-
-  /// No description provided for @presetNewSkill.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建 Skill'**
-  String get presetNewSkill;
-
-  /// No description provided for @presetNewCustomTool.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建自定义工具'**
-  String get presetNewCustomTool;
-
   /// No description provided for @presetParamPrompt.
   ///
   /// In zh, this message translates to:
   /// **'提示词'**
   String get presetParamPrompt;
-
-  /// No description provided for @presetParamNegativePrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'负向提示词'**
-  String get presetParamNegativePrompt;
-
-  /// No description provided for @presetParamModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get presetParamModel;
-
-  /// No description provided for @presetParamResolution.
-  ///
-  /// In zh, this message translates to:
-  /// **'分辨率'**
-  String get presetParamResolution;
 
   /// No description provided for @presetParamWidth.
   ///
@@ -1358,16 +1268,10 @@ abstract class AppLocalizations {
   /// **'高度'**
   String get presetParamHeight;
 
-  /// No description provided for @presetParamSteps.
-  ///
-  /// In zh, this message translates to:
-  /// **'步数'**
-  String get presetParamSteps;
-
   /// No description provided for @presetParamScale.
   ///
   /// In zh, this message translates to:
-  /// **'CFG'**
+  /// **'提示词引导'**
   String get presetParamScale;
 
   /// No description provided for @presetParamCfgRescale.
@@ -1375,18 +1279,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'CFG Rescale'**
   String get presetParamCfgRescale;
-
-  /// No description provided for @presetParamSampler.
-  ///
-  /// In zh, this message translates to:
-  /// **'采样器'**
-  String get presetParamSampler;
-
-  /// No description provided for @presetParamNoiseSchedule.
-  ///
-  /// In zh, this message translates to:
-  /// **'噪声调度'**
-  String get presetParamNoiseSchedule;
 
   /// No description provided for @presetParamQualityPreset.
   ///
@@ -1409,13 +1301,13 @@ abstract class AppLocalizations {
   /// No description provided for @skillTooltipEdit.
   ///
   /// In zh, this message translates to:
-  /// **'查看与编辑 Skill'**
+  /// **'查看与编辑技能'**
   String get skillTooltipEdit;
 
   /// No description provided for @skillTooltipDelete.
   ///
   /// In zh, this message translates to:
-  /// **'删除 Skill'**
+  /// **'删除技能'**
   String get skillTooltipDelete;
 
   /// No description provided for @skillNoDescription.
@@ -1433,13 +1325,13 @@ abstract class AppLocalizations {
   /// No description provided for @skillDialogNewTitle.
   ///
   /// In zh, this message translates to:
-  /// **'新建 Skill'**
+  /// **'新建技能'**
   String get skillDialogNewTitle;
 
   /// No description provided for @skillDialogEditTitle.
   ///
   /// In zh, this message translates to:
-  /// **'编辑 Skill ({name})'**
+  /// **'编辑技能 ({name})'**
   String skillDialogEditTitle(String name);
 
   /// No description provided for @skillEditorTabStructured.
@@ -1469,26 +1361,14 @@ abstract class AppLocalizations {
   /// No description provided for @skillSave.
   ///
   /// In zh, this message translates to:
-  /// **'保存 Skill'**
+  /// **'保存技能'**
   String get skillSave;
-
-  /// No description provided for @skillFieldId.
-  ///
-  /// In zh, this message translates to:
-  /// **'标识'**
-  String get skillFieldId;
 
   /// No description provided for @skillFieldIdHint.
   ///
   /// In zh, this message translates to:
   /// **'如 v5-architect'**
   String get skillFieldIdHint;
-
-  /// No description provided for @skillFieldName.
-  ///
-  /// In zh, this message translates to:
-  /// **'名称'**
-  String get skillFieldName;
 
   /// No description provided for @skillFieldNameHint.
   ///
@@ -1571,7 +1451,7 @@ abstract class AppLocalizations {
   /// No description provided for @skillIdEmptyError.
   ///
   /// In zh, this message translates to:
-  /// **'Skill 标识 (ID) 不能为空'**
+  /// **'技能标识不能为空'**
   String get skillIdEmptyError;
 
   /// No description provided for @toolTooltipEdit.
@@ -1585,12 +1465,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'查看 Schema'**
   String get toolTooltipInspectSchema;
-
-  /// No description provided for @toolTooltipDelete.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除自定义工具'**
-  String get toolTooltipDelete;
 
   /// No description provided for @toolNoDescription.
   ///
@@ -1679,7 +1553,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolFieldOutputTemplateHint.
   ///
   /// In zh, this message translates to:
-  /// **'如：已成功执行并构建结果：{placeholder}'**
+  /// **'如：执行完成，结果：{placeholder}'**
   String toolFieldOutputTemplateHint(String placeholder);
 
   /// No description provided for @toolSave.
@@ -1691,7 +1565,7 @@ abstract class AppLocalizations {
   /// No description provided for @toolNameEmptyError.
   ///
   /// In zh, this message translates to:
-  /// **'工具名称 (Name) 不能为空'**
+  /// **'工具名称不能为空'**
   String get toolNameEmptyError;
 
   /// No description provided for @toolSchemaParseError.
@@ -1721,7 +1595,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDefaultSamplerTitle.
   ///
   /// In zh, this message translates to:
-  /// **'默认采样算法'**
+  /// **'默认采样器'**
   String get settingsDefaultSamplerTitle;
 
   /// No description provided for @settingsDefaultNoiseScheduleTitle.
@@ -1733,31 +1607,31 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionDefaultStepsAndScale.
   ///
   /// In zh, this message translates to:
-  /// **'默认步数与引导强度'**
+  /// **'默认步数与提示词引导'**
   String get settingsSectionDefaultStepsAndScale;
 
   /// No description provided for @settingsDefaultStepsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'默认步数 (Steps)'**
+  /// **'步数'**
   String get settingsDefaultStepsTitle;
 
   /// No description provided for @settingsDefaultScaleTitle.
   ///
   /// In zh, this message translates to:
-  /// **'默认 CFG Scale'**
+  /// **'提示词引导'**
   String get settingsDefaultScaleTitle;
 
   /// No description provided for @settingsSectionAgentLoop.
   ///
   /// In zh, this message translates to:
-  /// **'助手循环'**
+  /// **'执行限制'**
   String get settingsSectionAgentLoop;
 
   /// No description provided for @settingsAgentMaxTurnsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'Agent 最大工具轮数'**
+  /// **'最大工具调用轮数'**
   String get settingsAgentMaxTurnsTitle;
 
   /// No description provided for @settingsSectionUsageBill.
@@ -1784,23 +1658,11 @@ abstract class AppLocalizations {
   /// **'近 30 天'**
   String get billPeriodLast30Days;
 
-  /// No description provided for @billPeriodAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get billPeriodAll;
-
   /// No description provided for @billEmptyRecords.
   ///
   /// In zh, this message translates to:
   /// **'该周期内暂无用量记录'**
   String get billEmptyRecords;
-
-  /// No description provided for @billTableHeaderModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get billTableHeaderModel;
 
   /// No description provided for @billTableHeaderRequests.
   ///
@@ -1831,12 +1693,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'总计'**
   String get billTableHeaderTotal;
-
-  /// No description provided for @billTableTotalRow.
-  ///
-  /// In zh, this message translates to:
-  /// **'总计'**
-  String get billTableTotalRow;
 
   /// No description provided for @billTabModelUsage.
   ///
@@ -1937,7 +1793,7 @@ abstract class AppLocalizations {
   /// No description provided for @billMetricImageTopSource.
   ///
   /// In zh, this message translates to:
-  /// **'主力来源'**
+  /// **'主要来源'**
   String get billMetricImageTopSource;
 
   /// No description provided for @billTableHeaderCost.
@@ -1976,12 +1832,6 @@ abstract class AppLocalizations {
   /// **'该周期内暂无生图记录'**
   String get billImageEmptyRecords;
 
-  /// No description provided for @billImageSourceNovelAi.
-  ///
-  /// In zh, this message translates to:
-  /// **'NovelAI'**
-  String get billImageSourceNovelAi;
-
   /// No description provided for @billImageSourceInpaint.
   ///
   /// In zh, this message translates to:
@@ -1994,18 +1844,6 @@ abstract class AppLocalizations {
   /// **'官方超分'**
   String get billImageSourceUpscale;
 
-  /// No description provided for @billImageSourceComfyUi.
-  ///
-  /// In zh, this message translates to:
-  /// **'ComfyUI'**
-  String get billImageSourceComfyUi;
-
-  /// No description provided for @billImageSourceAiEdit.
-  ///
-  /// In zh, this message translates to:
-  /// **'AI 整图编辑'**
-  String get billImageSourceAiEdit;
-
   /// No description provided for @billImageSourcePreview.
   ///
   /// In zh, this message translates to:
@@ -2017,12 +1855,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 张'**
   String billImageCountUnit(int count);
-
-  /// No description provided for @paramsPageTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'参数设置'**
-  String get paramsPageTitle;
 
   /// No description provided for @paramsSectionModel.
   ///
@@ -2039,25 +1871,25 @@ abstract class AppLocalizations {
   /// No description provided for @paramsEffortHigh.
   ///
   /// In zh, this message translates to:
-  /// **'通常'**
+  /// **'高'**
   String get paramsEffortHigh;
 
   /// No description provided for @paramsEffortMedium.
   ///
   /// In zh, this message translates to:
-  /// **'节约'**
+  /// **'中'**
   String get paramsEffortMedium;
 
   /// No description provided for @paramsEffortMediumHint.
   ///
   /// In zh, this message translates to:
-  /// **'锁定 14 步和 Euler Ancestral，不能改提示词引导重缩放，也不能改排除词或预设。正向提示词里的负权重仍然可用。'**
+  /// **'锁定 14 步与 Euler Ancestral，不支持调整提示词引导重缩放及自定义负面提示词；正向提示词中的负权重仍可用。'**
   String get paramsEffortMediumHint;
 
   /// No description provided for @promptsMediumUcLocked.
   ///
   /// In zh, this message translates to:
-  /// **'节约档使用固定排除词。这里的内容会保留，切回通常后恢复。'**
+  /// **'中算力档使用固定负面提示词预设。此处内容会保留，切回高算力档后恢复。'**
   String get promptsMediumUcLocked;
 
   /// No description provided for @paramsSteps.
@@ -2135,7 +1967,7 @@ abstract class AppLocalizations {
   /// No description provided for @paramsSeedTimingGroup.
   ///
   /// In zh, this message translates to:
-  /// **'生成控制'**
+  /// **'更新时机'**
   String get paramsSeedTimingGroup;
 
   /// No description provided for @paramsSeedRandomizeNow.
@@ -2213,7 +2045,7 @@ abstract class AppLocalizations {
   /// No description provided for @resolutionOrientationSquareDisabled.
   ///
   /// In zh, this message translates to:
-  /// **'Square (Wallpaper 暂无 1:1 比例)'**
+  /// **'正方形（Wallpaper 暂无 1:1 比例）'**
   String get resolutionOrientationSquareDisabled;
 
   /// No description provided for @resolutionSwapTooltip.
@@ -2261,7 +2093,7 @@ abstract class AppLocalizations {
   /// No description provided for @watermarkSmartPositionApplied.
   ///
   /// In zh, this message translates to:
-  /// **'已按低信息区域智能选位'**
+  /// **'已自动放置到细节最少的区域'**
   String get watermarkSmartPositionApplied;
 
   /// No description provided for @watermarkSmartPositionNoImage.
@@ -2273,7 +2105,7 @@ abstract class AppLocalizations {
   /// No description provided for @watermarkPositionTitle.
   ///
   /// In zh, this message translates to:
-  /// **'水印位置'**
+  /// **'位置'**
   String get watermarkPositionTitle;
 
   /// No description provided for @watermarkSmartPositionTooltip.
@@ -2309,7 +2141,7 @@ abstract class AppLocalizations {
   /// No description provided for @watermarkScalePercent.
   ///
   /// In zh, this message translates to:
-  /// **'水印缩放 (%)'**
+  /// **'缩放 (%)'**
   String get watermarkScalePercent;
 
   /// No description provided for @watermarkOpacityPercent.
@@ -2333,14 +2165,8 @@ abstract class AppLocalizations {
   /// No description provided for @watermarkBlindSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'频域隐形水印，肉眼不可见；粘贴图片到元数据弹窗可提取'**
+  /// **'不可见数字水印，可在元数据弹窗中提取'**
   String get watermarkBlindSubtitle;
-
-  /// No description provided for @watermarkBlindEnable.
-  ///
-  /// In zh, this message translates to:
-  /// **'启用'**
-  String get watermarkBlindEnable;
 
   /// No description provided for @watermarkBlindTextHint.
   ///
@@ -2351,7 +2177,7 @@ abstract class AppLocalizations {
   /// No description provided for @watermarkBlindStrength.
   ///
   /// In zh, this message translates to:
-  /// **'盲水印强度'**
+  /// **'强度'**
   String get watermarkBlindStrength;
 
   /// No description provided for @watermarkLoadedImage.
@@ -2399,7 +2225,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptsCorePromptHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair, masterpiece...'**
+  /// **'输入标签或自然语言描述，如：1girl, solo, silver hair, masterpiece...'**
   String get promptsCorePromptHint;
 
   /// No description provided for @promptsSwitchToTabbedMode.
@@ -2411,19 +2237,19 @@ abstract class AppLocalizations {
   /// No description provided for @promptsCustomUndesiredHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入自定义排除词，如: bad hands, blurry, extra limbs...'**
+  /// **'输入自定义负面提示词，如：bad hands, blurry, extra limbs...'**
   String get promptsCustomUndesiredHint;
 
   /// No description provided for @promptsSwitchToStackedMode.
   ///
   /// In zh, this message translates to:
-  /// **'切换为垂直并排模式'**
+  /// **'切换为上下排列模式'**
   String get promptsSwitchToStackedMode;
 
   /// No description provided for @promptsTabbedPromptHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair...'**
+  /// **'输入标签或自然语言描述，如：1girl, solo, silver hair...'**
   String get promptsTabbedPromptHint;
 
   /// No description provided for @promptsTabbedUndesiredHint.
@@ -2465,7 +2291,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptsTagBrowserTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'打开 Danbooru 标签灵感库'**
+  /// **'打开 Danbooru 标签库'**
   String get promptsTagBrowserTooltip;
 
   /// No description provided for @charPromptDeckTabCharacter.
@@ -2498,12 +2324,6 @@ abstract class AppLocalizations {
   /// **'AI 自动'**
   String get charPromptPositionAi;
 
-  /// No description provided for @charPromptPositionCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get charPromptPositionCustom;
-
   /// No description provided for @charPromptUnsupportedModel.
   ///
   /// In zh, this message translates to:
@@ -2519,7 +2339,7 @@ abstract class AppLocalizations {
   /// No description provided for @charPromptEmptyDescription.
   ///
   /// In zh, this message translates to:
-  /// **'点击右上角「添加角色」按钮即可开启多角色防串色隔离生图'**
+  /// **'点击右上角「添加角色」分别配置每个角色的提示词与位置'**
   String get charPromptEmptyDescription;
 
   /// No description provided for @charPromptExitCanvasEditTooltip.
@@ -2663,7 +2483,7 @@ abstract class AppLocalizations {
   /// No description provided for @affixResizeSuffixTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'拖动调整后缀词高度 (双击重置)'**
+  /// **'拖动调整后置词高度 (双击重置)'**
   String get affixResizeSuffixTooltip;
 
   /// No description provided for @affixSaveStyleLabel.
@@ -2675,7 +2495,7 @@ abstract class AppLocalizations {
   /// No description provided for @affixSaveStyleTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'将当前前缀词、后缀词和负面提示词保存为画风预设'**
+  /// **'将当前前置词、后置词和负面提示词保存为画风预设'**
   String get affixSaveStyleTooltip;
 
   /// No description provided for @affixStylePresetsLabel.
@@ -2687,7 +2507,7 @@ abstract class AppLocalizations {
   /// No description provided for @affixStylePresetsTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'从词库一键填入画风预设（前置词、后置词与负面词）'**
+  /// **'从词库应用画风预设（前置词、后置词与负面提示词）'**
   String get affixStylePresetsTooltip;
 
   /// No description provided for @affixStylePresetsEmpty.
@@ -2699,7 +2519,7 @@ abstract class AppLocalizations {
   /// No description provided for @affixSaveStyleEmptyNotice.
   ///
   /// In zh, this message translates to:
-  /// **'当前前置词、后缀词和负面提示词均为空'**
+  /// **'当前前置词、后置词和负面提示词均为空'**
   String get affixSaveStyleEmptyNotice;
 
   /// No description provided for @affixAppliedStyleNotice.
@@ -2726,35 +2546,17 @@ abstract class AppLocalizations {
   /// **'输入要对助手隐藏的词条，用逗号分隔...'**
   String get bannedWordsHint;
 
-  /// No description provided for @annotHistoryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'历史记录 '**
-  String get annotHistoryTitle;
-
   /// No description provided for @annotHistoryEmpty.
   ///
   /// In zh, this message translates to:
   /// **'无图片'**
   String get annotHistoryEmpty;
 
-  /// No description provided for @annotHistoryAddedAsReference.
-  ///
-  /// In zh, this message translates to:
-  /// **'已将历史图片添加为大画布参考图'**
-  String get annotHistoryAddedAsReference;
-
   /// No description provided for @annotHistoryImportTooltip.
   ///
   /// In zh, this message translates to:
   /// **'导入本地图片为参考图'**
   String get annotHistoryImportTooltip;
-
-  /// No description provided for @annotHistoryImportImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'导入图片'**
-  String get annotHistoryImportImage;
 
   /// No description provided for @inpaintPageTitle.
   ///
@@ -2771,19 +2573,19 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintModeFocus.
   ///
   /// In zh, this message translates to:
-  /// **'焦点特写'**
+  /// **'焦点'**
   String get inpaintModeFocus;
 
   /// No description provided for @inpaintModeStandard.
   ///
   /// In zh, this message translates to:
-  /// **'常规重绘'**
+  /// **'标准'**
   String get inpaintModeStandard;
 
   /// No description provided for @inpaintModeAiEdit.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑'**
+  /// **'AI 编辑'**
   String get inpaintModeAiEdit;
 
   /// No description provided for @inpaintAiEditAspectRatio.
@@ -2804,12 +2606,6 @@ abstract class AppLocalizations {
   /// **'生图分辨率'**
   String get inpaintAiEditResolution;
 
-  /// No description provided for @inpaintAiEditDefaultResolution.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get inpaintAiEditDefaultResolution;
-
   /// No description provided for @inpaintAiEditTask.
   ///
   /// In zh, this message translates to:
@@ -2819,13 +2615,13 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintAiEditTaskEdit.
   ///
   /// In zh, this message translates to:
-  /// **'标准编辑'**
+  /// **'图像编辑'**
   String get inpaintAiEditTaskEdit;
 
   /// No description provided for @inpaintAiEditTaskUpscale.
   ///
   /// In zh, this message translates to:
-  /// **'直接超分'**
+  /// **'超分放大'**
   String get inpaintAiEditTaskUpscale;
 
   /// No description provided for @inpaintAiEditTaskDecompose.
@@ -2846,28 +2642,22 @@ abstract class AppLocalizations {
   /// **'思考强度'**
   String get inpaintAiEditThinkingLevel;
 
-  /// No description provided for @inpaintAiEditThinkingDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get inpaintAiEditThinkingDefault;
-
   /// No description provided for @inpaintAiEditThinkingMinimal.
   ///
   /// In zh, this message translates to:
-  /// **'极简'**
+  /// **'极低'**
   String get inpaintAiEditThinkingMinimal;
 
   /// No description provided for @inpaintAiEditThinkingMedium.
   ///
   /// In zh, this message translates to:
-  /// **'中等'**
+  /// **'中'**
   String get inpaintAiEditThinkingMedium;
 
   /// No description provided for @inpaintAiEditThinkingHigh.
   ///
   /// In zh, this message translates to:
-  /// **'深度'**
+  /// **'高'**
   String get inpaintAiEditThinkingHigh;
 
   /// No description provided for @inpaintAiEditTransparentBackground.
@@ -2909,7 +2699,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintContextPadding.
   ///
   /// In zh, this message translates to:
-  /// **'外延上下文 (px)'**
+  /// **'选区外扩 (px)'**
   String get inpaintContextPadding;
 
   /// No description provided for @inpaintStrength.
@@ -2921,31 +2711,31 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintNoise.
   ///
   /// In zh, this message translates to:
-  /// **'附加噪声'**
+  /// **'噪声'**
   String get inpaintNoise;
 
   /// No description provided for @inpaintSectionInstruction.
   ///
   /// In zh, this message translates to:
-  /// **'修改指令设置'**
+  /// **'修改指令'**
   String get inpaintSectionInstruction;
 
   /// No description provided for @inpaintSectionPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'提示词设置'**
+  /// **'提示词'**
   String get inpaintSectionPrompt;
 
   /// No description provided for @inpaintReuseMainPromptAsInstruction.
   ///
   /// In zh, this message translates to:
-  /// **'复用主工作台正向词作为指令'**
+  /// **'复用工作台提示词作为指令'**
   String get inpaintReuseMainPromptAsInstruction;
 
   /// No description provided for @inpaintReuseMainPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'复用主工作台正向词'**
+  /// **'复用工作台提示词'**
   String get inpaintReuseMainPrompt;
 
   /// No description provided for @inpaintCustomInstruction.
@@ -2957,7 +2747,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintCustomPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'修复专属正向词'**
+  /// **'自定义提示词'**
   String get inpaintCustomPrompt;
 
   /// No description provided for @inpaintInstructionHint.
@@ -2969,49 +2759,43 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintPromptHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入修复专属正向提示词...'**
+  /// **'输入自定义正向提示词...'**
   String get inpaintPromptHint;
 
   /// No description provided for @inpaintMainPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'主工作台正向词'**
+  /// **'工作台提示词'**
   String get inpaintMainPrompt;
 
   /// No description provided for @inpaintMainNegativePrompt.
   ///
   /// In zh, this message translates to:
-  /// **'主工作台负向词'**
+  /// **'工作台负面提示词'**
   String get inpaintMainNegativePrompt;
 
   /// No description provided for @inpaintReuseMainNegative.
   ///
   /// In zh, this message translates to:
-  /// **'复用主工作台负向词'**
+  /// **'复用工作台负面提示词'**
   String get inpaintReuseMainNegative;
 
   /// No description provided for @inpaintCustomNegative.
   ///
   /// In zh, this message translates to:
-  /// **'修复专属负向词'**
+  /// **'自定义负面提示词'**
   String get inpaintCustomNegative;
 
   /// No description provided for @inpaintNegativePromptHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入修复专属负向提示词...'**
+  /// **'输入自定义负面提示词...'**
   String get inpaintNegativePromptHint;
-
-  /// No description provided for @inpaintImageModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'绘图模型'**
-  String get inpaintImageModel;
 
   /// No description provided for @inpaintConsumeQuota.
   ///
   /// In zh, this message translates to:
-  /// **'消耗绘图模型额度'**
+  /// **'消耗图像模型额度'**
   String get inpaintConsumeQuota;
 
   /// No description provided for @inpaintProvider.
@@ -3020,16 +2804,10 @@ abstract class AppLocalizations {
   /// **'供应商'**
   String get inpaintProvider;
 
-  /// No description provided for @inpaintModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get inpaintModel;
-
   /// No description provided for @inpaintLatentFocusGeometry.
   ///
   /// In zh, this message translates to:
-  /// **'潜空间焦点几何'**
+  /// **'焦点重绘区域'**
   String get inpaintLatentFocusGeometry;
 
   /// No description provided for @inpaintRequiresPoints.
@@ -3047,7 +2825,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintContextCrop.
   ///
   /// In zh, this message translates to:
-  /// **'上下文外延'**
+  /// **'外扩裁剪区'**
   String get inpaintContextCrop;
 
   /// No description provided for @inpaintRequestResolution.
@@ -3083,7 +2861,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintOverlayContextCrop.
   ///
   /// In zh, this message translates to:
-  /// **'上下文外延 +{padding}px'**
+  /// **'外扩范围 +{padding}px'**
   String inpaintOverlayContextCrop(int padding);
 
   /// No description provided for @inpaintOverlayInProgress.
@@ -3095,7 +2873,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintOverlayAiEditHint.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑 · 整张图片重绘，无需框选区域'**
+  /// **'AI 编辑 · 作用于整张图片，无需框选区域'**
   String get inpaintOverlayAiEditHint;
 
   /// No description provided for @inpaintToolRect.
@@ -3161,7 +2939,7 @@ abstract class AppLocalizations {
   /// No description provided for @inpaintEditMask.
   ///
   /// In zh, this message translates to:
-  /// **'改蒙版'**
+  /// **'编辑蒙版'**
   String get inpaintEditMask;
 
   /// No description provided for @inpaintRetry.
@@ -3199,12 +2977,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'需点数'**
   String get inpaintPointsShort;
-
-  /// No description provided for @inpaintParamsToggleTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'修复设置'**
-  String get inpaintParamsToggleTooltip;
 
   /// No description provided for @canvasImportedReference.
   ///
@@ -3356,18 +3128,6 @@ abstract class AppLocalizations {
   /// **'MD3 取色方案预览'**
   String get paletteM3PreviewTitle;
 
-  /// No description provided for @paletteM3PreviewLight.
-  ///
-  /// In zh, this message translates to:
-  /// **'亮色'**
-  String get paletteM3PreviewLight;
-
-  /// No description provided for @paletteM3PreviewDark.
-  ///
-  /// In zh, this message translates to:
-  /// **'暗色'**
-  String get paletteM3PreviewDark;
-
   /// No description provided for @paletteM3TokenPrimary.
   ///
   /// In zh, this message translates to:
@@ -3377,13 +3137,13 @@ abstract class AppLocalizations {
   /// No description provided for @paletteM3TokenLight.
   ///
   /// In zh, this message translates to:
-  /// **'亮档'**
+  /// **'浅色'**
   String get paletteM3TokenLight;
 
   /// No description provided for @paletteM3TokenDark.
   ///
   /// In zh, this message translates to:
-  /// **'深档'**
+  /// **'深色'**
   String get paletteM3TokenDark;
 
   /// No description provided for @paletteM3TokenTint.
@@ -3398,23 +3158,11 @@ abstract class AppLocalizations {
   /// **'从历史记录删除'**
   String get canvasActionDeleteFromHistory;
 
-  /// No description provided for @canvasDeletedFromHistory.
-  ///
-  /// In zh, this message translates to:
-  /// **'已从历史记录删除图片'**
-  String get canvasDeletedFromHistory;
-
   /// No description provided for @canvasActionClearHistory.
   ///
   /// In zh, this message translates to:
   /// **'清空历史记录'**
   String get canvasActionClearHistory;
-
-  /// No description provided for @canvasClearedHistory.
-  ///
-  /// In zh, this message translates to:
-  /// **'已清空历史记录'**
-  String get canvasClearedHistory;
 
   /// No description provided for @canvasClearHistoryAutoSaveMessage.
   ///
@@ -3449,7 +3197,7 @@ abstract class AppLocalizations {
   /// No description provided for @canvasEnterAnnotationTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'进入画板批注模式 (圈选/锚点/整图)'**
+  /// **'进入批注模式（选区 / 图钉 / 整图）'**
   String get canvasEnterAnnotationTooltip;
 
   /// No description provided for @canvasAnnotate.
@@ -3563,20 +3311,14 @@ abstract class AppLocalizations {
   /// No description provided for @metadataNegativePromptTitle.
   ///
   /// In zh, this message translates to:
-  /// **'负向提示词'**
+  /// **'负面提示词'**
   String get metadataNegativePromptTitle;
 
   /// No description provided for @metadataCopiedNegativePrompt.
   ///
   /// In zh, this message translates to:
-  /// **'已复制负向提示词'**
+  /// **'已复制负面提示词'**
   String get metadataCopiedNegativePrompt;
-
-  /// No description provided for @metadataDimensionAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get metadataDimensionAuto;
 
   /// No description provided for @metadataDimensions.
   ///
@@ -3584,22 +3326,10 @@ abstract class AppLocalizations {
   /// **'尺寸: {width} x {height}'**
   String metadataDimensions(String width, String height);
 
-  /// No description provided for @metadataCharacterPromptsTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'多角色提示词'**
-  String get metadataCharacterPromptsTitle;
-
-  /// No description provided for @metadataCharacterIndex.
-  ///
-  /// In zh, this message translates to:
-  /// **'角色 {index}'**
-  String metadataCharacterIndex(int index);
-
   /// No description provided for @metadataNegativePrefix.
   ///
   /// In zh, this message translates to:
-  /// **'负向: {negative}'**
+  /// **'负面：{negative}'**
   String metadataNegativePrefix(String negative);
 
   /// No description provided for @metadataParametersTitle.
@@ -3608,65 +3338,17 @@ abstract class AppLocalizations {
   /// **'生成参数'**
   String get metadataParametersTitle;
 
-  /// No description provided for @metadataParamModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型'**
-  String get metadataParamModel;
-
   /// No description provided for @metadataParamUnknown.
   ///
   /// In zh, this message translates to:
   /// **'未知'**
   String get metadataParamUnknown;
 
-  /// No description provided for @metadataParamSampler.
-  ///
-  /// In zh, this message translates to:
-  /// **'采样算法'**
-  String get metadataParamSampler;
-
-  /// No description provided for @metadataParamDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get metadataParamDefault;
-
-  /// No description provided for @metadataParamSteps.
-  ///
-  /// In zh, this message translates to:
-  /// **'步数'**
-  String get metadataParamSteps;
-
-  /// No description provided for @metadataParamSeed.
-  ///
-  /// In zh, this message translates to:
-  /// **'种子 (Seed)'**
-  String get metadataParamSeed;
-
-  /// No description provided for @metadataParamSeedRandom.
-  ///
-  /// In zh, this message translates to:
-  /// **'随机'**
-  String get metadataParamSeedRandom;
-
-  /// No description provided for @metadataParamNoiseSchedule.
-  ///
-  /// In zh, this message translates to:
-  /// **'噪声调度'**
-  String get metadataParamNoiseSchedule;
-
   /// No description provided for @metadataParamQualityPreset.
   ///
   /// In zh, this message translates to:
-  /// **'质量预设'**
+  /// **'质量标签预设'**
   String get metadataParamQualityPreset;
-
-  /// No description provided for @metadataParamUcPreset.
-  ///
-  /// In zh, this message translates to:
-  /// **'UC 预设'**
-  String get metadataParamUcPreset;
 
   /// No description provided for @metadataParamTransparentBg.
   ///
@@ -3743,7 +3425,7 @@ abstract class AppLocalizations {
   /// No description provided for @metadataImportQuality.
   ///
   /// In zh, this message translates to:
-  /// **'质量词开关与预设'**
+  /// **'质量标签与预设'**
   String get metadataImportQuality;
 
   /// No description provided for @dockAbortWithSteps.
@@ -3757,6 +3439,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'生成图片 ({cost} Anlas)'**
   String dockGenerateWithCost(int cost);
+
+  /// No description provided for @dockFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'Free'**
+  String get dockFree;
+
+  /// No description provided for @dockAnlasAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{amount} Anlas'**
+  String dockAnlasAmount(int amount);
 
   /// No description provided for @dockGenerateNeedPoints.
   ///
@@ -3803,7 +3497,7 @@ abstract class AppLocalizations {
   /// No description provided for @dockRefreshAllAccountsTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'一键拉取全部账号点数与体力'**
+  /// **'刷新全部账号点数与体力'**
   String get dockRefreshAllAccountsTooltip;
 
   /// No description provided for @dockManageApiKeys.
@@ -3869,7 +3563,7 @@ abstract class AppLocalizations {
   /// No description provided for @boardPastedImage.
   ///
   /// In zh, this message translates to:
-  /// **'已粘贴图片至大画布'**
+  /// **'已粘贴图片至批注画板'**
   String get boardPastedImage;
 
   /// No description provided for @boardImportedReferenceNamed.
@@ -3881,7 +3575,7 @@ abstract class AppLocalizations {
   /// No description provided for @boardAddedHistoryImage.
   ///
   /// In zh, this message translates to:
-  /// **'已将历史图片添加为大画布参考图'**
+  /// **'已将历史图片添加为参考图'**
   String get boardAddedHistoryImage;
 
   /// No description provided for @boardDropInternalHint.
@@ -3923,19 +3617,19 @@ abstract class AppLocalizations {
   /// No description provided for @boardToolRect.
   ///
   /// In zh, this message translates to:
-  /// **'圈选选区'**
+  /// **'选区'**
   String get boardToolRect;
 
   /// No description provided for @boardToolPoint.
   ///
   /// In zh, this message translates to:
-  /// **'图钉锚点'**
+  /// **'图钉'**
   String get boardToolPoint;
 
   /// No description provided for @boardToolAddNote.
   ///
   /// In zh, this message translates to:
-  /// **'+ 便利贴'**
+  /// **'+ 便签'**
   String get boardToolAddNote;
 
   /// No description provided for @boardToolAddImage.
@@ -3947,7 +3641,7 @@ abstract class AppLocalizations {
   /// No description provided for @boardToolPasteImage.
   ///
   /// In zh, this message translates to:
-  /// **'粘贴图 ({shortcut})'**
+  /// **'粘贴图片 ({shortcut})'**
   String boardToolPasteImage(String shortcut);
 
   /// No description provided for @boardToolResetView.
@@ -3980,12 +3674,6 @@ abstract class AppLocalizations {
   /// **'拖拽调节图片卡片大小 (按住 Shift 锁定宽高比)'**
   String get boardImageResizeTooltip;
 
-  /// No description provided for @boardImageSendToInpaint.
-  ///
-  /// In zh, this message translates to:
-  /// **'发送到修复'**
-  String get boardImageSendToInpaint;
-
   /// No description provided for @boardAnnotationDeleteRect.
   ///
   /// In zh, this message translates to:
@@ -3995,7 +3683,7 @@ abstract class AppLocalizations {
   /// No description provided for @boardAnnotationDeletePoint.
   ///
   /// In zh, this message translates to:
-  /// **'删除锚点'**
+  /// **'删除图钉'**
   String get boardAnnotationDeletePoint;
 
   /// No description provided for @boardAnnotationResizeRect.
@@ -4094,12 +3782,6 @@ abstract class AppLocalizations {
   /// **'新建词组合'**
   String get libraryNewCombo;
 
-  /// No description provided for @libraryCategoryAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get libraryCategoryAll;
-
   /// No description provided for @libraryExportCopied.
   ///
   /// In zh, this message translates to:
@@ -4160,18 +3842,6 @@ abstract class AppLocalizations {
   /// **'返回工作台'**
   String get libraryReturnToWorkbench;
 
-  /// No description provided for @libraryDeleteDialogTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除词组合'**
-  String get libraryDeleteDialogTitle;
-
-  /// No description provided for @libraryDeleteDialogMessage.
-  ///
-  /// In zh, this message translates to:
-  /// **'确定要删除词组合「{title}」吗？此操作无法撤销。'**
-  String libraryDeleteDialogMessage(String title);
-
   /// No description provided for @libraryDeletedCombo.
   ///
   /// In zh, this message translates to:
@@ -4193,7 +3863,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEmptyDescription.
   ///
   /// In zh, this message translates to:
-  /// **'点击右上角「新建词组合」创建您的第一个专属提示词组合'**
+  /// **'点击右上角「新建词组合」创建词库条目'**
   String get libraryEmptyDescription;
 
   /// No description provided for @libraryNoMatchingDescription.
@@ -4241,20 +3911,14 @@ abstract class AppLocalizations {
   /// No description provided for @libraryMenuApplyStyleReplace.
   ///
   /// In zh, this message translates to:
-  /// **'一键填入画风 (覆盖词缀与负面词)'**
+  /// **'应用画风（覆盖词缀与负面提示词）'**
   String get libraryMenuApplyStyleReplace;
 
   /// No description provided for @libraryMenuApplyStyleAppend.
   ///
   /// In zh, this message translates to:
-  /// **'追加到词缀与负面词'**
+  /// **'追加到词缀与负面提示词'**
   String get libraryMenuApplyStyleAppend;
-
-  /// No description provided for @libraryMenuCopyPrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制提示词'**
-  String get libraryMenuCopyPrompt;
 
   /// No description provided for @libraryMenuEdit.
   ///
@@ -4274,18 +3938,6 @@ abstract class AppLocalizations {
   /// **'应用画风'**
   String get libraryCardApplyStyle;
 
-  /// No description provided for @libraryCardSendToAgentTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'发送到助手输入框'**
-  String get libraryCardSendToAgentTooltip;
-
-  /// No description provided for @libraryApplyStyleSuccess.
-  ///
-  /// In zh, this message translates to:
-  /// **'已填入画风预设: {title}'**
-  String libraryApplyStyleSuccess(String title);
-
   /// No description provided for @libraryCardAddAsCharacterTooltip.
   ///
   /// In zh, this message translates to:
@@ -4303,12 +3955,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'自定义...'**
   String get libraryEditCustomCategoryOption;
-
-  /// No description provided for @libraryEditPickImageFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择图片失败: {error}'**
-  String libraryEditPickImageFailed(String error);
 
   /// No description provided for @libraryEditAdoptedCanvasImage.
   ///
@@ -4370,12 +4016,6 @@ abstract class AppLocalizations {
   /// **'编辑词组合'**
   String get libraryEditDialogTitleEdit;
 
-  /// No description provided for @libraryEditDialogTitleNew.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建词组合'**
-  String get libraryEditDialogTitleNew;
-
   /// No description provided for @libraryEditFieldTitle.
   ///
   /// In zh, this message translates to:
@@ -4421,7 +4061,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEditFieldPrefix.
   ///
   /// In zh, this message translates to:
-  /// **'前置词 (Prefix)'**
+  /// **'前置词'**
   String get libraryEditFieldPrefix;
 
   /// No description provided for @libraryEditFieldPrefixHint.
@@ -4433,7 +4073,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEditFieldSuffix.
   ///
   /// In zh, this message translates to:
-  /// **'后置词 (Suffix)'**
+  /// **'后置词'**
   String get libraryEditFieldSuffix;
 
   /// No description provided for @libraryEditFieldSuffixHint.
@@ -4451,20 +4091,14 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEditWorkspaceStyleEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'工作台前置词、后缀词和负面提示词均为空'**
+  /// **'工作台前置词、后置词和负面提示词均为空'**
   String get libraryEditWorkspaceStyleEmpty;
 
   /// No description provided for @libraryEditStyleContentEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'请至少填写前置词、后缀词或负面提示词中的一项'**
+  /// **'请至少填写前置词、后置词或负面提示词中的一项'**
   String get libraryEditStyleContentEmpty;
-
-  /// No description provided for @libraryEditFieldNegative.
-  ///
-  /// In zh, this message translates to:
-  /// **'负面提示词'**
-  String get libraryEditFieldNegative;
 
   /// No description provided for @libraryEditCharacterOnlyBadge.
   ///
@@ -4475,7 +4109,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEditFillFromNegative.
   ///
   /// In zh, this message translates to:
-  /// **'填入工作台负向词'**
+  /// **'填入工作台负面提示词'**
   String get libraryEditFillFromNegative;
 
   /// No description provided for @libraryEditFieldNegativeHint.
@@ -4487,7 +4121,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEditFieldTags.
   ///
   /// In zh, this message translates to:
-  /// **'检索标签 (Tags)'**
+  /// **'检索标签'**
   String get libraryEditFieldTags;
 
   /// No description provided for @libraryEditFieldTagsHint.
@@ -4541,7 +4175,7 @@ abstract class AppLocalizations {
   /// No description provided for @tagBrowserTitle.
   ///
   /// In zh, this message translates to:
-  /// **'Danbooru 标签灵感库'**
+  /// **'Danbooru 标签库'**
   String get tagBrowserTitle;
 
   /// No description provided for @tagBrowserSearchHint.
@@ -4567,12 +4201,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未找到匹配标签'**
   String get tagBrowserNoMatchingTitle;
-
-  /// No description provided for @chatSessionManagementTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'会话管理'**
-  String get chatSessionManagementTooltip;
 
   /// No description provided for @chatModelNoVisionNotice.
   ///
@@ -4703,7 +4331,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatConceiving.
   ///
   /// In zh, this message translates to:
-  /// **'构思中...'**
+  /// **'处理中...'**
   String get chatConceiving;
 
   /// No description provided for @chatRemoveAttachmentTooltip.
@@ -4727,7 +4355,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewindTitle.
   ///
   /// In zh, this message translates to:
-  /// **'回溯历史时刻'**
+  /// **'回溯对话'**
   String get rewindTitle;
 
   /// No description provided for @rewindEscExit.
@@ -4751,7 +4379,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewindLatestBadge.
   ///
   /// In zh, this message translates to:
-  /// **'(最新时刻)'**
+  /// **'(最新)'**
   String get rewindLatestBadge;
 
   /// No description provided for @rewindSelectedTurn.
@@ -4766,16 +4394,10 @@ abstract class AppLocalizations {
   /// **'请在上方列表中选择要回退的轮次'**
   String get rewindSelectPrompt;
 
-  /// No description provided for @rewindCancelButton.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消'**
-  String get rewindCancelButton;
-
   /// No description provided for @rewindConfirmButton.
   ///
   /// In zh, this message translates to:
-  /// **'回到此时刻'**
+  /// **'回到此处'**
   String get rewindConfirmButton;
 
   /// No description provided for @rewindDiscardSummary.
@@ -4814,47 +4436,17 @@ abstract class AppLocalizations {
   /// **'请输入会话新名称...'**
   String get sessionRenameHint;
 
-  /// No description provided for @sessionSave.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存'**
-  String get sessionSave;
-
-  /// No description provided for @sessionCancel.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消'**
-  String get sessionCancel;
-
   /// No description provided for @sessionDeleteTitle.
   ///
   /// In zh, this message translates to:
   /// **'删除会话'**
   String get sessionDeleteTitle;
 
-  /// No description provided for @sessionDeleteConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'确定要永久删除会话 \"{title}\" 吗？此操作无法撤销。'**
-  String sessionDeleteConfirm(String title);
-
-  /// No description provided for @sessionDeleteConfirmButton.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除'**
-  String get sessionDeleteConfirmButton;
-
   /// No description provided for @sessionDateFormat.
   ///
   /// In zh, this message translates to:
   /// **'{month}月{day}日 {time}'**
   String sessionDateFormat(int month, int day, String time);
-
-  /// No description provided for @sessionBackTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回对话'**
-  String get sessionBackTooltip;
 
   /// No description provided for @sessionTitle.
   ///
@@ -4898,23 +4490,11 @@ abstract class AppLocalizations {
   /// **'重命名'**
   String get sessionRenameAction;
 
-  /// No description provided for @sessionDeleteAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除'**
-  String get sessionDeleteAction;
-
   /// No description provided for @sessionMessageCount.
   ///
   /// In zh, this message translates to:
   /// **'{count} 条'**
   String sessionMessageCount(int count);
-
-  /// No description provided for @sessionGroupToday.
-  ///
-  /// In zh, this message translates to:
-  /// **'今天'**
-  String get sessionGroupToday;
 
   /// No description provided for @sessionGroupYesterday.
   ///
@@ -4922,23 +4502,11 @@ abstract class AppLocalizations {
   /// **'昨天'**
   String get sessionGroupYesterday;
 
-  /// No description provided for @sessionGroupLast7Days.
-  ///
-  /// In zh, this message translates to:
-  /// **'近 7 天'**
-  String get sessionGroupLast7Days;
-
   /// No description provided for @sessionGroupEarlier.
   ///
   /// In zh, this message translates to:
   /// **'更早'**
   String get sessionGroupEarlier;
-
-  /// No description provided for @sessionFilterAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get sessionFilterAll;
 
   /// No description provided for @sessionFilterEmpty.
   ///
@@ -4963,12 +4531,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'待确认'**
   String get askCardPendingConfirm;
-
-  /// No description provided for @askCardCancel.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消'**
-  String get askCardCancel;
 
   /// No description provided for @askCardSubmit.
   ///
@@ -5093,13 +4655,13 @@ abstract class AppLocalizations {
   /// No description provided for @llmProtocolOpenAiResponses.
   ///
   /// In zh, this message translates to:
-  /// **'Response (/responses)'**
+  /// **'OpenAI Responses (/responses)'**
   String get llmProtocolOpenAiResponses;
 
   /// No description provided for @llmProtocolAnthropicMessages.
   ///
   /// In zh, this message translates to:
-  /// **'Message (/messages)'**
+  /// **'Anthropic Messages (/messages)'**
   String get llmProtocolAnthropicMessages;
 
   /// No description provided for @llmProtocolGoogleInteractions.
@@ -5357,13 +4919,13 @@ abstract class AppLocalizations {
   /// No description provided for @vmChatProviderNotConfigured.
   ///
   /// In zh, this message translates to:
-  /// **'未配置 LLM 提供商，请在设置中添加提供商和 API Key。'**
+  /// **'未配置 LLM 供应商，请在设置中添加供应商和 API Key。'**
   String get vmChatProviderNotConfigured;
 
   /// No description provided for @vmChatApiKeyMissing.
   ///
   /// In zh, this message translates to:
-  /// **'当前 LLM 提供商未填写 API Key，请在设置中添加。'**
+  /// **'当前 LLM 供应商未填写 API Key，请在设置中添加。'**
   String get vmChatApiKeyMissing;
 
   /// No description provided for @vmChatContextWindowInsufficient.
@@ -5375,7 +4937,7 @@ abstract class AppLocalizations {
   /// No description provided for @vmChatModelRequestFailed.
   ///
   /// In zh, this message translates to:
-  /// **'模型请求失败。请检查提供商和模型设置后重试。'**
+  /// **'模型请求失败。请检查供应商和模型设置后重试。'**
   String get vmChatModelRequestFailed;
 
   /// No description provided for @vmChatForceAborted.
@@ -5525,55 +5087,55 @@ abstract class AppLocalizations {
   /// No description provided for @vmAiEditNoModel.
   ///
   /// In zh, this message translates to:
-  /// **'未配置 AI 整图编辑的绘图模型，请在设置 → Models 页选择绘图模型供应商与模型。'**
+  /// **'未配置 AI 编辑模型，请在设置 → 模型页选择供应商与图像模型。'**
   String get vmAiEditNoModel;
 
   /// No description provided for @vmAiEditNoKey.
   ///
   /// In zh, this message translates to:
-  /// **'绘图模型供应商「{provider}」未配置 API Key，请先在设置中填写。'**
+  /// **'图像模型供应商「{provider}」未配置 API Key，请先在设置中填写。'**
   String vmAiEditNoKey(String provider);
 
   /// No description provided for @vmAiEditEmptyPrompt.
   ///
   /// In zh, this message translates to:
-  /// **'请先输入 AI 整图编辑的修改指令 (修复页提示词设置，或关闭「复用主工作台正向词」后填写)。'**
+  /// **'请先输入 AI 编辑的修改指令（在修复页关闭「复用工作台提示词作为指令」后填写）。'**
   String get vmAiEditEmptyPrompt;
 
   /// No description provided for @vmAiEditRunning.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑中 (绘图模型处理中，通常需要数十秒)...'**
+  /// **'正在执行 AI 编辑...'**
   String get vmAiEditRunning;
 
   /// No description provided for @vmAiEditDone.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑完成'**
+  /// **'AI 编辑完成'**
   String get vmAiEditDone;
 
   /// No description provided for @vmAiEditDoneLayers.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑完成，已生成 {count} 个图层'**
+  /// **'AI 编辑完成，已生成 {count} 个图层'**
   String vmAiEditDoneLayers(int count);
 
   /// No description provided for @vmAiEditDoneSvg.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑完成，已导出 {count} 个 SVG 文件'**
+  /// **'AI 编辑完成，已导出 {count} 个 SVG 文件'**
   String vmAiEditDoneSvg(int count);
 
   /// No description provided for @vmAiEditDoneLayersAndSvg.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑完成，已生成 {layers} 个图层并导出 {svgs} 个 SVG 文件'**
+  /// **'AI 编辑完成，已生成 {layers} 个图层并导出 {svgs} 个 SVG 文件'**
   String vmAiEditDoneLayersAndSvg(int layers, int svgs);
 
   /// No description provided for @vmAiEditFailed.
   ///
   /// In zh, this message translates to:
-  /// **'AI 整图编辑失败: {error}'**
+  /// **'AI 编辑失败: {error}'**
   String vmAiEditFailed(String error);
 
   /// No description provided for @vmSessionSwitched.
@@ -5597,13 +5159,13 @@ abstract class AppLocalizations {
   /// No description provided for @vmRewindChatAndParams.
   ///
   /// In zh, this message translates to:
-  /// **'已回到历史时刻，后续对话与参数修改已撤回'**
+  /// **'已回到该轮对话，后续对话与参数修改已撤回'**
   String get vmRewindChatAndParams;
 
   /// No description provided for @vmRewindChatOnly.
   ///
   /// In zh, this message translates to:
-  /// **'已回到历史时刻，后续对话与修改已撤回'**
+  /// **'已回到该轮对话，后续对话与修改已撤回'**
   String get vmRewindChatOnly;
 
   /// No description provided for @vmRewindToInput.
@@ -5635,12 +5197,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已应用图片元数据至工作台'**
   String get vmMetadataApplied;
-
-  /// No description provided for @vmCharacterDefaultName.
-  ///
-  /// In zh, this message translates to:
-  /// **'角色 {index}'**
-  String vmCharacterDefaultName(int index);
 
   /// No description provided for @vmNewCharacterName.
   ///
@@ -5675,19 +5231,19 @@ abstract class AppLocalizations {
   /// No description provided for @slashDescSkill.
   ///
   /// In zh, this message translates to:
-  /// **'按需加载并执行专业技能'**
+  /// **'按需加载并应用技能'**
   String get slashDescSkill;
 
   /// No description provided for @slashDescSys.
   ///
   /// In zh, this message translates to:
-  /// **'注入中段系统指令 (下一轮生效，保提示词缓存)'**
+  /// **'追加系统指令（下一轮生效，保持缓存命中）'**
   String get slashDescSys;
 
   /// No description provided for @slashDescNai.
   ///
   /// In zh, this message translates to:
-  /// **'快速生成插画，支持 --landscape/--portrait/--square/--wallpaper 方向标志'**
+  /// **'快速生成图片，支持 --landscape/--portrait/--square/--wallpaper 方向参数'**
   String get slashDescNai;
 
   /// No description provided for @slashDescUpscale.
@@ -5777,13 +5333,13 @@ abstract class AppLocalizations {
   /// No description provided for @slashSysUsage.
   ///
   /// In zh, this message translates to:
-  /// **'用法: /sys <系统指令>（将在下一轮生效，不击穿前序缓存）'**
+  /// **'用法: /sys <系统指令>（下一轮生效，不影响已有提示词缓存）'**
   String get slashSysUsage;
 
   /// No description provided for @slashSysActiveIntro.
   ///
   /// In zh, this message translates to:
-  /// **'当前生效的中段系统指令：'**
+  /// **'当前生效的系统指令：'**
   String get slashSysActiveIntro;
 
   /// No description provided for @chatSystemInstructionLabel.
@@ -5825,7 +5381,7 @@ abstract class AppLocalizations {
   /// No description provided for @slashSkillLoaded.
   ///
   /// In zh, this message translates to:
-  /// **'【Skill 已载入】{name}\n{description}\n\n{systemPrompt}'**
+  /// **'【技能已载入】{name}\n{description}\n\n{systemPrompt}'**
   String slashSkillLoaded(String name, String description, String systemPrompt);
 
   /// No description provided for @slashSkillNotFound.
@@ -5837,7 +5393,7 @@ abstract class AppLocalizations {
   /// No description provided for @slashCompactNoProvider.
   ///
   /// In zh, this message translates to:
-  /// **'未配置 LLM 提供商，无法压缩上下文。'**
+  /// **'未配置 LLM 供应商，无法压缩上下文。'**
   String get slashCompactNoProvider;
 
   /// No description provided for @slashCompactEmpty.
@@ -5867,7 +5423,7 @@ abstract class AppLocalizations {
   /// No description provided for @slashNewNoTitle.
   ///
   /// In zh, this message translates to:
-  /// **'已创建新会话，开始新的对话吧。'**
+  /// **'已创建新会话。'**
   String get slashNewNoTitle;
 
   /// No description provided for @slashNewWithTitle.
@@ -5957,7 +5513,7 @@ abstract class AppLocalizations {
   /// No description provided for @slashAccountQuotaExhausted.
   ///
   /// In zh, this message translates to:
-  /// **'• V5 体力配额已透支，生图将按正常价消耗 Anlas'**
+  /// **'• V5 体力已用完，生图将按标准价消耗 Anlas'**
   String get slashAccountQuotaExhausted;
 
   /// No description provided for @slashAccountFailed.
@@ -5999,7 +5555,7 @@ abstract class AppLocalizations {
   /// No description provided for @slashNaiDone.
   ///
   /// In zh, this message translates to:
-  /// **'插画已生成: {path}\n尺寸: {width}x{height}, 种子: {seed}'**
+  /// **'图片已生成: {path}\n尺寸: {width}x{height}, 种子: {seed}'**
   String slashNaiDone(String path, int width, int height, int seed);
 
   /// No description provided for @slashNaiDoneFallback.
@@ -6029,7 +5585,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptTokenEstimatedTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'V3 使用 CLIP 启发式估算，仅作参考'**
+  /// **'V3 按近似规则估算，仅供参考'**
   String get promptTokenEstimatedTooltip;
 
   /// No description provided for @promptTokenBreakdownPrompt.
@@ -6044,12 +5600,6 @@ abstract class AppLocalizations {
   /// **'固定词缀'**
   String get promptTokenBreakdownFixedAffixes;
 
-  /// No description provided for @promptTokenBreakdownQualityTags.
-  ///
-  /// In zh, this message translates to:
-  /// **'质量词'**
-  String get promptTokenBreakdownQualityTags;
-
   /// No description provided for @promptTokenBreakdownCharacters.
   ///
   /// In zh, this message translates to:
@@ -6061,12 +5611,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'负面提示词'**
   String get promptTokenBreakdownNegativePrompt;
-
-  /// No description provided for @promptTokenBreakdownUcPreset.
-  ///
-  /// In zh, this message translates to:
-  /// **'UC 预设'**
-  String get promptTokenBreakdownUcPreset;
 
   /// No description provided for @promptTokenBreakdownCharacterNegatives.
   ///
@@ -6164,12 +5708,6 @@ abstract class AppLocalizations {
   /// **'工作流缺少 Prompt Panel 节点；需安装 PromptToolkit 插件并在 ComfyUI 画布中添加节点后保持浏览器画布打开'**
   String get comfyBridgeNoPanelHint;
 
-  /// No description provided for @comfySamplerLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'采样器'**
-  String get comfySamplerLabel;
-
   /// No description provided for @comfySchedulerLabel.
   ///
   /// In zh, this message translates to:
@@ -6245,7 +5783,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCacheModeOff.
   ///
   /// In zh, this message translates to:
-  /// **'不发送缓存提示'**
+  /// **'不发送缓存标记'**
   String get settingsCacheModeOff;
 
   /// No description provided for @settingsCacheAffinity.
@@ -6260,22 +5798,16 @@ abstract class AppLocalizations {
   /// **'提示词缓存'**
   String get settingsCachePolicy;
 
-  /// No description provided for @settingsCacheTierOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get settingsCacheTierOff;
-
   /// No description provided for @settingsCacheTierStandard.
   ///
   /// In zh, this message translates to:
-  /// **'标准缓存（默认）'**
+  /// **'标准（默认）'**
   String get settingsCacheTierStandard;
 
   /// No description provided for @settingsCacheTierLong.
   ///
   /// In zh, this message translates to:
-  /// **'长保留（1h / 24h）'**
+  /// **'长效（1h / 24h）'**
   String get settingsCacheTierLong;
 
   /// No description provided for @settingsCacheAdvanced.
@@ -6287,25 +5819,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsCacheFormatOverride.
   ///
   /// In zh, this message translates to:
-  /// **'缓存格式覆写'**
+  /// **'指定缓存格式'**
   String get settingsCacheFormatOverride;
-
-  /// No description provided for @settingsCacheAffinityAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get settingsCacheAffinityAuto;
-
-  /// No description provided for @settingsCacheAffinityDisabled.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get settingsCacheAffinityDisabled;
 
   /// No description provided for @chatQueueFollowUpTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'当前任务结束后再顺延发送 (Enter)'**
+  /// **'当前回复完成后发送 (Enter)'**
   String get chatQueueFollowUpTooltip;
 
   /// No description provided for @chatQueuePromoteTooltip.
@@ -6373,12 +5893,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'模型'**
   String get settingsTabModels;
-
-  /// No description provided for @settingsTabPresets.
-  ///
-  /// In zh, this message translates to:
-  /// **'预设'**
-  String get settingsTabPresets;
 
   /// No description provided for @settingsTabBill.
   ///
@@ -6524,6 +6038,72 @@ abstract class AppLocalizations {
   /// **'左右拖动调整宽度（双击重置）'**
   String get commonResizeWidth;
 
+  /// No description provided for @commonAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get commonAll;
+
+  /// No description provided for @commonDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认'**
+  String get commonDefault;
+
+  /// No description provided for @commonCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义'**
+  String get commonCustom;
+
+  /// No description provided for @commonAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get commonAuto;
+
+  /// No description provided for @commonOff.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get commonOff;
+
+  /// No description provided for @commonReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get commonReset;
+
+  /// No description provided for @commonNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建'**
+  String get commonNew;
+
+  /// No description provided for @commonBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get commonBack;
+
+  /// No description provided for @commonDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get commonDownload;
+
+  /// No description provided for @commonConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已连接'**
+  String get commonConnected;
+
+  /// No description provided for @commonNotConfigured.
+  ///
+  /// In zh, this message translates to:
+  /// **'未配置'**
+  String get commonNotConfigured;
+
   /// No description provided for @promptsTransparentBackground.
   ///
   /// In zh, this message translates to:
@@ -6533,7 +6113,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptsQualityTags.
   ///
   /// In zh, this message translates to:
-  /// **'质量词'**
+  /// **'质量标签'**
   String get promptsQualityTags;
 
   /// No description provided for @skillFileUnreadable.
@@ -6551,7 +6131,7 @@ abstract class AppLocalizations {
   /// No description provided for @promptsNegativeTitle.
   ///
   /// In zh, this message translates to:
-  /// **'负向提示词'**
+  /// **'负面提示词'**
   String get promptsNegativeTitle;
 
   /// No description provided for @promptsPrefixBadge.
@@ -6953,7 +6533,7 @@ abstract class AppLocalizations {
   /// No description provided for @skillErrorYamlMapping.
   ///
   /// In zh, this message translates to:
-  /// **'SKILL.md 的 YAML 头必须是字段映射。'**
+  /// **'SKILL.md 头部 YAML 必须是键值对格式。'**
   String get skillErrorYamlMapping;
 
   /// No description provided for @skillErrorYamlDepth.
@@ -7010,12 +6590,6 @@ abstract class AppLocalizations {
   /// **'复制内容'**
   String get chatCopyMessageTooltip;
 
-  /// No description provided for @chatCopiedTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'已复制'**
-  String get chatCopiedTooltip;
-
   /// No description provided for @chatEditAndRewindTooltip.
   ///
   /// In zh, this message translates to:
@@ -7027,6 +6601,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'回退到此回复'**
   String get chatRewindToHereTooltip;
+
+  /// No description provided for @vmBranchSwitched.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换到该版本'**
+  String get vmBranchSwitched;
+
+  /// No description provided for @vmSessionForked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已分叉为新会话'**
+  String get vmSessionForked;
+
+  /// No description provided for @chatBranchVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{index}/{count}'**
+  String chatBranchVersionLabel(int index, int count);
+
+  /// No description provided for @chatBranchVersionsTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他版本'**
+  String get chatBranchVersionsTooltip;
+
+  /// No description provided for @chatBranchPrevTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'上一个版本'**
+  String get chatBranchPrevTooltip;
+
+  /// No description provided for @chatBranchNextTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一个版本'**
+  String get chatBranchNextTooltip;
+
+  /// No description provided for @chatForkSessionTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'从此分叉为新会话'**
+  String get chatForkSessionTooltip;
 
   /// No description provided for @chatScrollToBottomTooltip.
   ///
@@ -7069,12 +6685,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'终止'**
   String get canvasQuickAbort;
-
-  /// No description provided for @libraryReturn.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回'**
-  String get libraryReturn;
 
   /// No description provided for @canvasActionReadMetadata.
   ///
@@ -7130,18 +6740,6 @@ abstract class AppLocalizations {
   /// **'输入'**
   String get settingsModelPriceInput;
 
-  /// No description provided for @settingsModelPriceOutput.
-  ///
-  /// In zh, this message translates to:
-  /// **'输出'**
-  String get settingsModelPriceOutput;
-
-  /// No description provided for @settingsModelPriceCacheRead.
-  ///
-  /// In zh, this message translates to:
-  /// **'缓存读'**
-  String get settingsModelPriceCacheRead;
-
   /// No description provided for @settingsModelPriceCacheWrite.
   ///
   /// In zh, this message translates to:
@@ -7171,12 +6769,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'复制并自定义'**
   String get presetDuplicateToEdit;
-
-  /// No description provided for @presetCopyPrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制提示词'**
-  String get presetCopyPrompt;
 
   /// No description provided for @presetCopiedPrompt.
   ///
@@ -7283,7 +6875,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLibrarySyncTokenTitle.
   ///
   /// In zh, this message translates to:
-  /// **'访问密钥 (Token)'**
+  /// **'访问令牌'**
   String get settingsLibrarySyncTokenTitle;
 
   /// No description provided for @settingsLibrarySyncTokenHint.
@@ -7455,23 +7047,11 @@ abstract class AppLocalizations {
   /// **'将用云端词库完全替换本地当前词库，本地未同步的新增或修改将被覆盖且无法撤销。确定继续吗？'**
   String get librarySyncForcePullConfirmMessage;
 
-  /// No description provided for @librarySyncStatusUnconfigured.
-  ///
-  /// In zh, this message translates to:
-  /// **'未配置'**
-  String get librarySyncStatusUnconfigured;
-
   /// No description provided for @librarySyncStatusConfigured.
   ///
   /// In zh, this message translates to:
   /// **'已配置'**
   String get librarySyncStatusConfigured;
-
-  /// No description provided for @librarySyncStatusConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接'**
-  String get librarySyncStatusConnected;
 
   /// No description provided for @librarySyncStatusError.
   ///
@@ -7581,12 +7161,6 @@ abstract class AppLocalizations {
   /// **'生图'**
   String get notificationSourceGeneration;
 
-  /// No description provided for @notificationSourceInpaint.
-  ///
-  /// In zh, this message translates to:
-  /// **'局部修复'**
-  String get notificationSourceInpaint;
-
   /// No description provided for @notificationSourceAgent.
   ///
   /// In zh, this message translates to:
@@ -7598,12 +7172,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'账号'**
   String get notificationSourceAccount;
-
-  /// No description provided for @notificationSourceComfyUi.
-  ///
-  /// In zh, this message translates to:
-  /// **'ComfyUI'**
-  String get notificationSourceComfyUi;
 
   /// No description provided for @notificationSourceStorage.
   ///
@@ -7640,24 +7208,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'MCP 服务'**
   String get extensionsSegmentMcp;
-
-  /// No description provided for @skillFilterAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get skillFilterAll;
-
-  /// No description provided for @skillFilterBuiltin.
-  ///
-  /// In zh, this message translates to:
-  /// **'内置'**
-  String get skillFilterBuiltin;
-
-  /// No description provided for @skillFilterCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get skillFilterCustom;
 
   /// No description provided for @skillFilterPackaged.
   ///
@@ -7734,7 +7284,7 @@ abstract class AppLocalizations {
   /// No description provided for @skillResourceBinaryHint.
   ///
   /// In zh, this message translates to:
-  /// **'该资源为二进制文件（{bytes} 字节），已随技能包托管保存。'**
+  /// **'该资源为二进制文件（{bytes} 字节），已随技能包保存。'**
   String skillResourceBinaryHint(int bytes);
 
   /// No description provided for @skillManageLibraryButton.
@@ -7785,12 +7335,6 @@ abstract class AppLocalizations {
   /// **'尚未配置 MCP 服务'**
   String get mcpEmptyTitle;
 
-  /// No description provided for @mcpStatusConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接'**
-  String get mcpStatusConnected;
-
   /// No description provided for @mcpStatusConnecting.
   ///
   /// In zh, this message translates to:
@@ -7821,12 +7365,6 @@ abstract class AppLocalizations {
   /// **'重连'**
   String get mcpReconnect;
 
-  /// No description provided for @mcpDialogNewTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加 MCP 服务'**
-  String get mcpDialogNewTitle;
-
   /// No description provided for @mcpDialogEditTitle.
   ///
   /// In zh, this message translates to:
@@ -7848,7 +7386,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpFieldId.
   ///
   /// In zh, this message translates to:
-  /// **'服务标识 (ID)'**
+  /// **'服务标识'**
   String get mcpFieldId;
 
   /// No description provided for @mcpFieldIdHint.
@@ -7902,7 +7440,7 @@ abstract class AppLocalizations {
   /// No description provided for @mcpFieldCommand.
   ///
   /// In zh, this message translates to:
-  /// **'可执行命令 (command)'**
+  /// **'启动命令'**
   String get mcpFieldCommand;
 
   /// No description provided for @mcpFieldCommandHint.
@@ -8106,7 +7644,7 @@ abstract class AppLocalizations {
   /// No description provided for @referencePreferSameOutfit.
   ///
   /// In zh, this message translates to:
-  /// **'倾向相同服装'**
+  /// **'保持相同服装'**
   String get referencePreferSameOutfit;
 
   /// No description provided for @referenceStrength.
@@ -8160,7 +7698,7 @@ abstract class AppLocalizations {
   /// No description provided for @paramsEffortForcedByReferenceHint.
   ///
   /// In zh, this message translates to:
-  /// **'精准参考需要通常档，移除或停用全部精准参考图后可切回节约档。'**
+  /// **'精准参考仅支持高算力档，移除或停用全部精准参考图后可切回中算力档。'**
   String get paramsEffortForcedByReferenceHint;
 
   /// No description provided for @canvasActionSendToReference.
@@ -8244,7 +7782,7 @@ abstract class AppLocalizations {
   /// No description provided for @vibeStatusRawV3.
   ///
   /// In zh, this message translates to:
-  /// **'V3 原图直传'**
+  /// **'V3 原图'**
   String get vibeStatusRawV3;
 
   /// No description provided for @vibeStatusMissingSource.
@@ -8331,23 +7869,11 @@ abstract class AppLocalizations {
   /// **'读取图片元数据'**
   String get pasteActionReadMetadata;
 
-  /// No description provided for @pasteActionPrecise.
-  ///
-  /// In zh, this message translates to:
-  /// **'设为精准参考'**
-  String get pasteActionPrecise;
-
   /// No description provided for @pasteActionPreciseUnsupportedSubtitle.
   ///
   /// In zh, this message translates to:
   /// **'当前模型不支持，切换至 V5 / V4.5 后生效'**
   String get pasteActionPreciseUnsupportedSubtitle;
-
-  /// No description provided for @pasteActionVibe.
-  ///
-  /// In zh, this message translates to:
-  /// **'设为 Vibe Transfer'**
-  String get pasteActionVibe;
 
   /// No description provided for @pasteActionVibeUnsupportedSubtitle.
   ///
@@ -8358,7 +7884,7 @@ abstract class AppLocalizations {
   /// No description provided for @pasteActionBoard.
   ///
   /// In zh, this message translates to:
-  /// **'导入大画布参考图'**
+  /// **'导入批注画板参考图'**
   String get pasteActionBoard;
 
   /// No description provided for @referenceSaveToLibrary.
@@ -8580,26 +8106,20 @@ abstract class AppLocalizations {
   /// No description provided for @libraryInboxAskAgentAll.
   ///
   /// In zh, this message translates to:
-  /// **'让助手整理全部'**
+  /// **'整理全部'**
   String get libraryInboxAskAgentAll;
 
   /// No description provided for @libraryInboxAskAgentOne.
   ///
   /// In zh, this message translates to:
-  /// **'让助手整理'**
+  /// **'后台整理'**
   String get libraryInboxAskAgentOne;
 
   /// No description provided for @libraryInboxManualConvert.
   ///
   /// In zh, this message translates to:
-  /// **'手动建词条'**
+  /// **'转为词条'**
   String get libraryInboxManualConvert;
-
-  /// No description provided for @libraryInboxClearAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'清空'**
-  String get libraryInboxClearAll;
 
   /// No description provided for @libraryInboxClearConfirmTitle.
   ///
@@ -8694,13 +8214,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryInboxOrganizerAutoRerunTitle.
   ///
   /// In zh, this message translates to:
-  /// **'分离后自动重跑预览图'**
+  /// **'拆分后自动重新生成预览图'**
   String get libraryInboxOrganizerAutoRerunTitle;
 
   /// No description provided for @libraryInboxOrganizerAutoRerunSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'拆出角色/服装/构图等条目后，后台分别重跑专属预览图（受免点保护，不改工作台）'**
+  /// **'拆出角色、服装、构图等条目后，后台分别生成预览图（遵循免点保护，不影响工作台）'**
   String get libraryInboxOrganizerAutoRerunSubtitle;
 
   /// No description provided for @libraryInboxLogsTitle.
@@ -8769,12 +8289,6 @@ abstract class AppLocalizations {
   /// **'角色提示词'**
   String get libraryInboxCharactersLabel;
 
-  /// No description provided for @libraryInboxAddCharacter.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加角色'**
-  String get libraryInboxAddCharacter;
-
   /// No description provided for @libraryInboxCharacterNameHint.
   ///
   /// In zh, this message translates to:
@@ -8799,12 +8313,6 @@ abstract class AppLocalizations {
   /// **'已保存待整理项修改'**
   String get libraryInboxSavedChanges;
 
-  /// No description provided for @libraryEditFieldCharacters.
-  ///
-  /// In zh, this message translates to:
-  /// **'多角色提示词'**
-  String get libraryEditFieldCharacters;
-
   /// No description provided for @libraryEditImportWorkspaceChars.
   ///
   /// In zh, this message translates to:
@@ -8816,12 +8324,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'当前工作台没有启用的角色提示词'**
   String get libraryEditWorkspaceCharsEmpty;
-
-  /// No description provided for @libraryEditFieldLinkedEntries.
-  ///
-  /// In zh, this message translates to:
-  /// **'关联条目'**
-  String get libraryEditFieldLinkedEntries;
 
   /// No description provided for @libraryEditAddLinkedEntry.
   ///
@@ -8916,7 +8418,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAgentImageRetentionPerTurn.
   ///
   /// In zh, this message translates to:
-  /// **'每轮折叠'**
+  /// **'仅当前轮'**
   String get settingsAgentImageRetentionPerTurn;
 
   /// No description provided for @settingsAgentImageRetentionRecentCache.
@@ -8964,13 +8466,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatSessionCacheDriftCount.
   ///
   /// In zh, this message translates to:
-  /// **'短间隔归零 {count} 次'**
+  /// **'缓存中断 {count} 次'**
   String chatSessionCacheDriftCount(int count);
 
   /// No description provided for @chatSessionCacheAffinityHint.
   ///
   /// In zh, this message translates to:
-  /// **'检测到连续请求缓存归零，建议为当前模型/供应商开启会话亲和头'**
+  /// **'检测到缓存频繁失效，建议为当前模型或供应商开启会话亲和请求头'**
   String get chatSessionCacheAffinityHint;
 
   /// No description provided for @settingsDiscardChanges.
@@ -9002,12 +8504,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'思考强度'**
   String get libraryInboxOrganizerThinkingEffortTitle;
-
-  /// No description provided for @libraryInboxOrganizerThinkingEffortDefault.
-  ///
-  /// In zh, this message translates to:
-  /// **'默认'**
-  String get libraryInboxOrganizerThinkingEffortDefault;
 
   /// No description provided for @settingsProviderCacheDivergedHint.
   ///
@@ -9141,23 +8637,11 @@ abstract class AppLocalizations {
   /// **'已解散系列「{name}」'**
   String librarySeriesDissolvedToast(String name);
 
-  /// No description provided for @librarySeriesDissolveConfirmTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'解散系列'**
-  String get librarySeriesDissolveConfirmTitle;
-
   /// No description provided for @librarySeriesDissolveConfirmMessage.
   ///
   /// In zh, this message translates to:
   /// **'确定解散系列「{name}」？词条本身不会被删除。'**
   String librarySeriesDissolveConfirmMessage(String name);
-
-  /// No description provided for @librarySeriesAllBack.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get librarySeriesAllBack;
 
   /// No description provided for @librarySeriesAddMembers.
   ///
@@ -9182,18 +8666,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'搜索词条或系列…'**
   String get chatLibraryPickerSearchHint;
-
-  /// No description provided for @chatLibraryPickerAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get chatLibraryPickerAll;
-
-  /// No description provided for @chatLibraryPickerSeriesTab.
-  ///
-  /// In zh, this message translates to:
-  /// **'系列'**
-  String get chatLibraryPickerSeriesTab;
 
   /// No description provided for @chatLibraryPickerEmpty.
   ///
@@ -9236,12 +8708,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'移除关联'**
   String get chatLibraryMentionRemoveTooltip;
-
-  /// No description provided for @chatLibraryMentionBackToAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回'**
-  String get chatLibraryMentionBackToAll;
 
   /// No description provided for @librarySortTooltip.
   ///
@@ -9387,35 +8853,11 @@ abstract class AppLocalizations {
   /// **'导入图片'**
   String get importImageDialogTitle;
 
-  /// No description provided for @pasteActionImg2Img.
-  ///
-  /// In zh, this message translates to:
-  /// **'设为图生图'**
-  String get pasteActionImg2Img;
-
   /// No description provided for @pasteActionInpaint.
   ///
   /// In zh, this message translates to:
   /// **'用于局部修复'**
   String get pasteActionInpaint;
-
-  /// No description provided for @metadataSendToImg2Img.
-  ///
-  /// In zh, this message translates to:
-  /// **'设为图生图'**
-  String get metadataSendToImg2Img;
-
-  /// No description provided for @metadataSendToInpaint.
-  ///
-  /// In zh, this message translates to:
-  /// **'用于局部修复'**
-  String get metadataSendToInpaint;
-
-  /// No description provided for @inpaintImportImage.
-  ///
-  /// In zh, this message translates to:
-  /// **'导入图片'**
-  String get inpaintImportImage;
 
   /// No description provided for @pasteActionImportToCanvas.
   ///
@@ -9428,12 +8870,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已放入画板'**
   String get canvasImportedToCanvas;
-
-  /// No description provided for @metadataImportToCanvas.
-  ///
-  /// In zh, this message translates to:
-  /// **'放入画板'**
-  String get metadataImportToCanvas;
 
   /// No description provided for @settingsSectionSemanticSearch.
   ///
@@ -9573,12 +9009,6 @@ abstract class AppLocalizations {
   /// **'已索引 {indexed} / {total} 条'**
   String settingsSemanticLibraryIndexStats(int indexed, int total);
 
-  /// No description provided for @settingsSemanticSyncNow.
-  ///
-  /// In zh, this message translates to:
-  /// **'立即同步'**
-  String get settingsSemanticSyncNow;
-
   /// No description provided for @settingsSemanticSyncing.
   ///
   /// In zh, this message translates to:
@@ -9606,19 +9036,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTagAutocompleteSemanticRouteLocal.
   ///
   /// In zh, this message translates to:
-  /// **'当前优先走本地向量包 (Embedding)'**
+  /// **'当前优先使用本地向量包 (Embedding)'**
   String get settingsTagAutocompleteSemanticRouteLocal;
 
   /// No description provided for @settingsTagAutocompleteSemanticRouteRemote.
   ///
   /// In zh, this message translates to:
-  /// **'当前走远程 Danbooru 搜索'**
+  /// **'当前使用远程 Danbooru 搜索'**
   String get settingsTagAutocompleteSemanticRouteRemote;
 
   /// No description provided for @settingsDanbooruRemoteUrlSubtitleLocalFirst.
   ///
   /// In zh, this message translates to:
-  /// **'搜词优先走本地向量包；此地址用于关联标签与画师推荐'**
+  /// **'标签搜索优先使用本地向量包；此地址用于关联标签与画师推荐'**
   String get settingsDanbooruRemoteUrlSubtitleLocalFirst;
 
   /// No description provided for @settingsDanbooruRemoteUrlSubtitleRemote.
@@ -9656,12 +9086,6 @@ abstract class AppLocalizations {
   /// **'导入文件'**
   String get settingsDanbooruVectorIndexImport;
 
-  /// No description provided for @settingsDanbooruVectorIndexDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载'**
-  String get settingsDanbooruVectorIndexDownload;
-
   /// No description provided for @settingsDanbooruVectorIndexDownloading.
   ///
   /// In zh, this message translates to:
@@ -9695,7 +9119,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDanbooruVectorPackTier80k.
   ///
   /// In zh, this message translates to:
-  /// **'进阶 80k'**
+  /// **'标准 80k'**
   String get settingsDanbooruVectorPackTier80k;
 
   /// No description provided for @settingsDanbooruVectorPackTierFull.
@@ -9721,12 +9145,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片存储与导出'**
   String get settingsSectionImageStorage;
-
-  /// No description provided for @settingsTabCloudSync.
-  ///
-  /// In zh, this message translates to:
-  /// **'云同步'**
-  String get settingsTabCloudSync;
 
   /// No description provided for @cloudSyncSidebarLabel.
   ///
@@ -9761,7 +9179,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncScopesSection.
   ///
   /// In zh, this message translates to:
-  /// **'同步内容选择'**
+  /// **'同步内容'**
   String get cloudSyncScopesSection;
 
   /// No description provided for @cloudSyncAutoAndQuotaSection.
@@ -9803,7 +9221,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncScopeUsageLedger.
   ///
   /// In zh, this message translates to:
-  /// **'Token 账单账本'**
+  /// **'用量账单'**
   String get cloudSyncScopeUsageLedger;
 
   /// No description provided for @cloudSyncScopeProviderProfiles.
@@ -9869,7 +9287,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncRunGc.
   ///
   /// In zh, this message translates to:
-  /// **'清理孤儿文件'**
+  /// **'清理未引用文件'**
   String get cloudSyncRunGc;
 
   /// No description provided for @cloudSyncGcDone.
@@ -9979,12 +9397,6 @@ abstract class AppLocalizations {
   /// **'上传'**
   String get cloudSyncDiffActionUpload;
 
-  /// No description provided for @cloudSyncDiffActionDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载'**
-  String get cloudSyncDiffActionDownload;
-
   /// No description provided for @cloudSyncDiffActionDeleteLocal.
   ///
   /// In zh, this message translates to:
@@ -10030,13 +9442,13 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncDiffBulkKeepLocal.
   ///
   /// In zh, this message translates to:
-  /// **'冲突全留本地'**
+  /// **'冲突全部保留本地'**
   String get cloudSyncDiffBulkKeepLocal;
 
   /// No description provided for @cloudSyncDiffBulkKeepRemote.
   ///
   /// In zh, this message translates to:
-  /// **'冲突全留云端'**
+  /// **'冲突全部保留云端'**
   String get cloudSyncDiffBulkKeepRemote;
 
   /// No description provided for @cloudSyncDiffLocalSide.
@@ -10063,23 +9475,11 @@ abstract class AppLocalizations {
   /// **'同步记录'**
   String get cloudSyncHistoryButton;
 
-  /// No description provided for @cloudSyncHistoryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'云同步记录'**
-  String get cloudSyncHistoryTitle;
-
   /// No description provided for @cloudSyncHistoryEmpty.
   ///
   /// In zh, this message translates to:
   /// **'暂无同步记录'**
   String get cloudSyncHistoryEmpty;
-
-  /// No description provided for @cloudSyncHistoryModeAuto.
-  ///
-  /// In zh, this message translates to:
-  /// **'自动'**
-  String get cloudSyncHistoryModeAuto;
 
   /// No description provided for @cloudSyncHistoryModeManual.
   ///
@@ -10102,7 +9502,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudSyncPendingConflictsBanner.
   ///
   /// In zh, this message translates to:
-  /// **'自动同步检测到 {count} 处冲突已暂停覆盖，点击核对并选择保留哪边'**
+  /// **'自动同步检测到 {count} 处冲突，已暂停覆盖，请点击核对并选择保留版本'**
   String cloudSyncPendingConflictsBanner(int count);
 
   /// No description provided for @cloudSyncResolveConflictsButton.
@@ -10158,12 +9558,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'将保留'**
   String get cloudSyncDiffWinningTag;
-
-  /// No description provided for @cloudSyncDiffEmptyValue.
-  ///
-  /// In zh, this message translates to:
-  /// **'无'**
-  String get cloudSyncDiffEmptyValue;
 
   /// No description provided for @cloudSyncDiffConfirmWithCount.
   ///
@@ -10254,12 +9648,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'平铺展开'**
   String get settingsMobileDockModeExpanded;
-
-  /// No description provided for @settingsMobileDockReset.
-  ///
-  /// In zh, this message translates to:
-  /// **'恢复默认'**
-  String get settingsMobileDockReset;
 
   /// No description provided for @settingsMobileDockVisibleTitle.
   ///
@@ -10362,12 +9750,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'创作'**
   String get settingsGroupCreation;
-
-  /// No description provided for @settingsGroupAssistant.
-  ///
-  /// In zh, this message translates to:
-  /// **'助手'**
-  String get settingsGroupAssistant;
 
   /// No description provided for @settingsGroupApp.
   ///
@@ -10786,13 +10168,13 @@ abstract class AppLocalizations {
   /// No description provided for @organizerPreviewNoApiKey.
   ///
   /// In zh, this message translates to:
-  /// **'未配置 NovelAI API Key，无法自动重跑预览图。'**
+  /// **'未配置 NovelAI API Key，无法自动重新生成预览图。'**
   String get organizerPreviewNoApiKey;
 
   /// No description provided for @organizerPreviewOpusProtected.
   ///
   /// In zh, this message translates to:
-  /// **'当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重跑并保留原预览图。'**
+  /// **'当前账号无法免点生成该预览图（预计消耗 {cost} Anlas，已开启免点保护），已跳过重新生成并保留原预览图。'**
   String organizerPreviewOpusProtected(int cost);
 
   /// No description provided for @organizerPreviewWorkbenchClosed.
@@ -10804,13 +10186,13 @@ abstract class AppLocalizations {
   /// No description provided for @organizerPreviewEmptyBytes.
   ///
   /// In zh, this message translates to:
-  /// **'预览图生成返回空字节。'**
+  /// **'预览图生成结果为空。'**
   String get organizerPreviewEmptyBytes;
 
   /// No description provided for @organizerPreviewSaveFailed.
   ///
   /// In zh, this message translates to:
-  /// **'预览图落盘失败。'**
+  /// **'预览图保存失败。'**
   String get organizerPreviewSaveFailed;
 
   /// No description provided for @organizerPreviewEntryNotFound.
@@ -10833,7 +10215,7 @@ abstract class AppLocalizations {
   /// No description provided for @organizerPreviewFailed.
   ///
   /// In zh, this message translates to:
-  /// **'重跑预览图失败：{error}'**
+  /// **'重新生成预览图失败：{error}'**
   String organizerPreviewFailed(String error);
 
   /// No description provided for @organizerStatusMissingApiKey.
@@ -10911,7 +10293,7 @@ abstract class AppLocalizations {
   /// No description provided for @organizerLogAutoRerunSegment.
   ///
   /// In zh, this message translates to:
-  /// **'自动重跑预览图: {state}'**
+  /// **'自动重新生成预览图: {state}'**
   String organizerLogAutoRerunSegment(String state);
 
   /// No description provided for @organizerLogEnabled.
@@ -10919,12 +10301,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'开启'**
   String get organizerLogEnabled;
-
-  /// No description provided for @organizerLogDisabled.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭'**
-  String get organizerLogDisabled;
 
   /// No description provided for @organizerLogPresetSegment.
   ///
@@ -11015,6 +10391,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'剩余待整理 {remainingInbox} 项 · 词库共 {totalEntries} 条。'**
   String organizerLogFinishSummary(int remainingInbox, int totalEntries);
+
+  /// No description provided for @chatProviderUseLastModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 · {model}'**
+  String chatProviderUseLastModel(String model);
+
+  /// No description provided for @resolutionModePad.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写板'**
+  String get resolutionModePad;
+
+  /// No description provided for @resolutionModeRatioMp.
+  ///
+  /// In zh, this message translates to:
+  /// **'比例像素'**
+  String get resolutionModeRatioMp;
+
+  /// No description provided for @resolutionFavoriteAddTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏当前分辨率'**
+  String get resolutionFavoriteAddTooltip;
+
+  /// No description provided for @resolutionFavoriteRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏'**
+  String get resolutionFavoriteRemoveTooltip;
+
+  /// No description provided for @resolutionCustomRatioHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'比例'**
+  String get resolutionCustomRatioHint;
+
+  /// No description provided for @resolutionTotalPixelsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'总像素'**
+  String get resolutionTotalPixelsLabel;
+
+  /// No description provided for @resolutionRenameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置备注名'**
+  String get resolutionRenameLabel;
+
+  /// No description provided for @resolutionRenameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如：手机壁纸、横版封面'**
+  String get resolutionRenameHint;
+
+  /// No description provided for @resolutionRemoveRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录'**
+  String get resolutionRemoveRecent;
+
+  /// No description provided for @resolutionFavoriteToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏分辨率'**
+  String get resolutionFavoriteToggle;
+
+  /// No description provided for @resolutionFavoritesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get resolutionFavoritesSection;
+
+  /// No description provided for @resolutionRecentsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'近期'**
+  String get resolutionRecentsSection;
+
+  /// No description provided for @resolutionFavoritedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已收藏 {size}'**
+  String resolutionFavoritedToast(String size);
+
+  /// No description provided for @resolutionUnfavoritedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消收藏 {size}'**
+  String resolutionUnfavoritedToast(String size);
+
+  /// No description provided for @resolutionSetLabelAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备注'**
+  String get resolutionSetLabelAction;
+
+  /// No description provided for @commonUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤回'**
+  String get commonUndo;
+
+  /// No description provided for @undoDeletedSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除会话「{title}」'**
+  String undoDeletedSession(String title);
+
+  /// No description provided for @undoDeletedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除便利贴'**
+  String get undoDeletedNote;
+
+  /// No description provided for @undoDeletedAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除批注'**
+  String get undoDeletedAnnotation;
+
+  /// No description provided for @undoDeletedCharacter.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移除角色「{name}」'**
+  String undoDeletedCharacter(String name);
 }
 
 class _AppLocalizationsDelegate

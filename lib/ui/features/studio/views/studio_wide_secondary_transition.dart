@@ -2,9 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_title_bar_trailing_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
-import 'package:novelai_harness/ui/core/widgets/resizable_split_view.dart';
+import 'package:novelai_harness/ui/core/widgets/resizable_three_split_view.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/annotation_history_strip.dart';
@@ -115,7 +117,10 @@ class StudioWideLayout extends StatelessWidget {
                           viewModel: viewModel,
                           activeTab: viewModel.layout.activeSidebarTab,
                         ),
-                        centerChild: ImageCanvasCard(viewModel: viewModel),
+                        centerChild: AppToastCenterAnchor(
+                          active: !isLibraryTab,
+                          child: ImageCanvasCard(viewModel: viewModel),
+                        ),
                         rightChild: viewModel.board.isAnnotatingImage
                             ? AnnotationHistoryStrip(viewModel: viewModel)
                             : AgentChatCard(

@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
@@ -111,7 +112,9 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                       visible: showDivider,
                       hiddenScale: 1.0,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                        ),
                         child: Container(
                           width: 1,
                           height: 18,
@@ -326,26 +329,30 @@ class _MobileDockSlotWidget extends StatelessWidget {
         return AppMorphVisibility(
           visible: img != null && img.isUnsaved,
           leadingGap: leadingGap,
-          child: AppIconButton(
-            key: const Key('mobile_canvas_save_button'),
-            icon: Icons.download_rounded,
-            size: 36,
-            iconSize: 18.5,
-            radius: AppRadius.pill,
-            variant: AppIconButtonVariant.ghost,
-            iconColor: colors.primary,
-            backgroundColor: colors.primaryTint,
-            tooltip: l10n.save,
-            onPressed: img != null
-                ? () {
-                    if (viewModel.canvas.selectedImage?.id != img.id) {
-                      viewModel.canvas.selectImage(img);
+          child: ValueListenableBuilder<Set<String>>(
+            valueListenable: viewModel.canvas.savingImageIdsNotifier,
+            builder: (context, saving, _) => AppAsyncIconButton(
+              isLoading: saving.contains(img?.id),
+              key: const Key('mobile_canvas_save_button'),
+              icon: Icons.download_rounded,
+              size: 36,
+              iconSize: 18.5,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.ghost,
+              iconColor: colors.primary,
+              backgroundColor: colors.primaryTint,
+              tooltip: l10n.save,
+              onPressed: img != null
+                  ? () {
+                      if (viewModel.canvas.selectedImage?.id != img.id) {
+                        viewModel.canvas.selectImage(img);
+                      }
+                      unawaited(
+                        saveOrExportSelectedCanvasImage(context, viewModel),
+                      );
                     }
-                    unawaited(
-                      saveOrExportSelectedCanvasImage(context, viewModel),
-                    );
-                  }
-                : null,
+                  : null,
+            ),
           ),
         );
       case MobileDockItem.more:

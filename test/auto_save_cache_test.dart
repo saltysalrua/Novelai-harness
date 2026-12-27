@@ -41,11 +41,13 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        enablePersistence: true,
-        enableWatermark: true,
-        watermarkBytes: watermarkPng,
-        autoSave: false,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          enablePersistence: true,
+          enableWatermark: true,
+          watermarkBytes: watermarkPng,
+          autoSave: false,
+        ),
       );
 
       expect(results, hasLength(1));
@@ -75,8 +77,10 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        autoSave: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          autoSave: true,
+        ),
       );
 
       final image = results.first;
@@ -152,7 +156,7 @@ void main() {
 
       final saved = await repo.saveUnsavedImageToDisk(
         imageId: 'u1',
-        saveDir: saveDir.path,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
       );
 
       expect(saved, isNotNull);
@@ -168,7 +172,7 @@ void main() {
       // 重复保存直接返回不再写文件
       final again = await repo.saveUnsavedImageToDisk(
         imageId: 'u1',
-        saveDir: saveDir.path,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
       );
       expect(again!.isUnsaved, isFalse);
       expect(again.localFilePath, equals(saved.localFilePath));
@@ -195,9 +199,11 @@ void main() {
 
       final saved = await repo.saveUnsavedImageToDisk(
         imageId: 'u2',
-        saveDir: saveDir.path,
-        stripMetadata: true,
-        keepOriginalImage: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          stripMetadata: true,
+          keepOriginalImage: true,
+        ),
       );
 
       expect(saved, isNotNull);
@@ -307,6 +313,72 @@ void main() {
   });
 
   group('StudioViewModel.saveCurrentImageToDisk', () {
+    test('手动保存连点只写一份脱敏成品，图库与本地一致且不改原图', () async {
+      final vm = StudioViewModel(
+        repository: repo,
+        initialConfig: AppConfig(
+          saveDirectory: saveDir.path,
+          stripMetadata: true,
+        ),
+      );
+      addTearDown(vm.dispose);
+      final png = encodeSolidTestPng(width: 64, height: 64, a: 254);
+      final image = NaiGeneratedImage(
+        id: 'manual-save',
+        bytes: png,
+        params: _params,
+        seed: 42,
+        isOpusFree: false,
+        isUnsaved: true,
+        createdAt: DateTime.now(),
+      );
+      repo.addImageForTesting(image);
+      vm.canvas.selectImage(image);
+      final gallery = <Uint8List>[];
+      repo.galleryExportFn = (bytes, _) async => gallery.add(bytes);
+
+      final saves = await Future.wait([
+        vm.canvas.saveCurrentImageToDisk(),
+        vm.canvas.saveCurrentImageToDisk(),
+      ]);
+
+      expect(saves.first, isTrue);
+      expect(gallery, hasLength(1));
+      final saved = repo.history.single;
+      expect(gallery.single[25], 2);
+      expect(await File(saved.localFilePath!).readAsBytes(), gallery.single);
+      expect(await File(saved.originalFilePath!).readAsBytes(), png);
+      expect(
+        saveDir.listSync().whereType<File>().where(
+          (f) => f.path.endsWith('.png'),
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('保存期间插入新图，落盘结果只回写原记录', () async {
+      final original = NaiGeneratedImage(
+        id: 'original',
+        bytes: kTestPngBytes,
+        params: _params,
+        seed: 42,
+        isOpusFree: false,
+        isUnsaved: true,
+        createdAt: DateTime.now(),
+      );
+      repo.addImageForTesting(original);
+      repo.galleryExportFn = (_, _) async {
+        repo.addImageForTesting(original.copyWith(id: 'newer'));
+      };
+      await repo.saveUnsavedImageToDisk(
+        imageId: original.id,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
+      );
+      expect(repo.history.map((image) => image.id), ['newer', 'original']);
+      expect(repo.history.first.isUnsaved, isTrue);
+      expect(repo.history.last.isUnsaved, isFalse);
+    });
+
     test('保存当前选中未保存图片并更新选中状态', () async {
       SharedPreferences.setMockInitialValues({});
       final sessionBase = Directory.systemTemp.createTempSync(

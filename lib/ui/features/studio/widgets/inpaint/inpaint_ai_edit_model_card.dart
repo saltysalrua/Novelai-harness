@@ -52,7 +52,7 @@ class InpaintAiEditModelCard extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              l10n.inpaintImageModel,
+              l10n.settingsImageEditModelTitle,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -77,15 +77,12 @@ class InpaintAiEditModelCard extends StatelessWidget {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           AppDropdown<String>(
             value: selectedProviderId,
             variant: AppDropdownVariant.compact,
             items: [
-              AppDropdownItem(
-                value: '',
-                label: l10n.settingsDropdownNotConfigured,
-              ),
+              AppDropdownItem(value: '', label: l10n.commonNotConfigured),
               ...providers.map(
                 (p) => AppDropdownItem(value: p.id, label: p.name),
               ),
@@ -94,14 +91,14 @@ class InpaintAiEditModelCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            l10n.inpaintModel,
+            l10n.paramsSectionModel,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           AppDropdown<String>(
             value: selectedModelId,
             enabled: selectedProviderId.isNotEmpty,

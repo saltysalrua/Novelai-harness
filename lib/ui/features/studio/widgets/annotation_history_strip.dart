@@ -49,8 +49,8 @@ class AnnotationHistoryStrip extends StatelessWidget {
                   semanticButton: true,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
                       border: Border(
@@ -64,7 +64,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             TextSpan(
                               children: [
                                 TextSpan(
-                                  text: l10n.annotHistoryTitle,
+                                  text: '${l10n.history} ',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
@@ -104,9 +104,10 @@ class AnnotationHistoryStrip extends StatelessWidget {
                           isCompact: true,
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(AppSpacing.sm),
                           itemCount: gallery.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 8),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.sm),
                           itemBuilder: (context, index) {
                             final item = gallery[index];
                             final isSelected = item.id == selectedId;
@@ -248,7 +249,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   viewModel.board.addImageNodeToBoard(item);
                                   showCanvasSnackBar(
                                     context,
-                                    l10n.annotHistoryAddedAsReference,
+                                    l10n.boardAddedHistoryImage,
                                   );
                                 },
                                 borderRadius: BorderRadius.circular(
@@ -302,7 +303,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              l10n.annotHistoryImportImage,
+                              l10n.importImageDialogTitle,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,

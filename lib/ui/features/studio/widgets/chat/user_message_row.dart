@@ -2,21 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/message_branch_switcher.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 
 /// 用户通过 `/sys` 注入的中段系统指令卡片
 class SystemInstructionRow extends StatelessWidget {
   final AgentMessage message;
   final ValueChanged<String>? onRewind;
 
-  const SystemInstructionRow({super.key, required this.message, this.onRewind});
+  /// 同一位置的其他版本（编辑 / 重发产生）；为 null 时该消息只有一个版本
+  final SessionBranchInfo? branch;
+
+  /// 切换到指定兄弟版本（条目 ID）
+  final ValueChanged<String>? onSwitchBranch;
+
+  /// 从此条消息分叉出独立会话
+  final VoidCallback? onFork;
+
+  const SystemInstructionRow({
+    super.key,
+    required this.message,
+    this.onRewind,
+    this.branch,
+    this.onSwitchBranch,
+    this.onFork,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +49,10 @@ class SystemInstructionRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -55,7 +76,7 @@ class SystemInstructionRow extends StatelessWidget {
                       color: colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     message.content,
                     style: TextStyle(
@@ -68,21 +89,37 @@ class SystemInstructionRow extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Align(
               alignment: Alignment.centerRight,
-              child: MessageActionBar(
-                hoveredListenable: hoveredListenable,
-                copyText: message.content,
-                copyKey: ValueKey('sys_msg_copy_${message.id}'),
-                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
-                rewindKey: ValueKey('sys_msg_rewind_${message.id}'),
-                rewindIcon: Icons.history_rounded,
-                rewindIconSize: 16.5,
-                rewindTooltip: l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
-                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
-                restAlpha: 0.65,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (branch != null && onSwitchBranch != null)
+                    MessageBranchSwitcher(
+                      branch: branch!,
+                      onSwitchTo: onSwitchBranch!,
+                    ),
+                  MessageActionBar(
+                    hoveredListenable: hoveredListenable,
+                    copyText: message.content,
+                    copyKey: ValueKey('sys_msg_copy_${message.id}'),
+                    copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                    copiedTooltip: l10n?.commonCopied ?? '已复制',
+                    rewindKey: ValueKey('sys_msg_rewind_${message.id}'),
+                    rewindIcon: Icons.history_rounded,
+                    rewindIconSize: 16.5,
+                    rewindTooltip:
+                        l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                    onRewind: onRewind != null
+                        ? () => onRewind!(message.id)
+                        : null,
+                    forkKey: ValueKey('sys_msg_fork_${message.id}'),
+                    forkTooltip: l10n?.chatForkSessionTooltip,
+                    onFork: onFork,
+                    restAlpha: 0.65,
+                  ),
+                ],
               ),
             ),
           ],
@@ -99,12 +136,24 @@ class UserMessageRow extends StatelessWidget {
   final List<PromptComboEntry> libraryEntries;
   final PromptLibraryMentionIndex? mentionIndex;
 
+  /// 同一位置的其他版本（编辑 / 重发产生）；为 null 时该消息只有一个版本
+  final SessionBranchInfo? branch;
+
+  /// 切换到指定兄弟版本（条目 ID）
+  final ValueChanged<String>? onSwitchBranch;
+
+  /// 从此条消息分叉出独立会话
+  final VoidCallback? onFork;
+
   const UserMessageRow({
     super.key,
     required this.message,
     this.onRewind,
     this.libraryEntries = const [],
     this.mentionIndex,
+    this.branch,
+    this.onSwitchBranch,
+    this.onFork,
   });
 
   @override
@@ -176,19 +225,37 @@ class UserMessageRow extends StatelessWidget {
               ),
             ),
             if (message.content.isNotEmpty || onRewind != null) ...[
-              const SizedBox(height: 4),
-              MessageActionBar(
-                hoveredListenable: hoveredListenable,
-                copyText: message.content.isNotEmpty ? message.content : null,
-                copyKey: ValueKey('user_msg_copy_${message.id}'),
-                copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
-                rewindKey: ValueKey('user_msg_rewind_${message.id}'),
-                rewindIcon: Icons.edit_outlined,
-                rewindIconSize: 16,
-                rewindTooltip: l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
-                onRewind: onRewind != null ? () => onRewind!(message.id) : null,
-                restAlpha: 0.68,
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (branch != null && onSwitchBranch != null)
+                    MessageBranchSwitcher(
+                      branch: branch!,
+                      onSwitchTo: onSwitchBranch!,
+                    ),
+                  MessageActionBar(
+                    hoveredListenable: hoveredListenable,
+                    copyText: message.content.isNotEmpty
+                        ? message.content
+                        : null,
+                    copyKey: ValueKey('user_msg_copy_${message.id}'),
+                    copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                    copiedTooltip: l10n?.commonCopied ?? '已复制',
+                    rewindKey: ValueKey('user_msg_rewind_${message.id}'),
+                    rewindIcon: Icons.edit_outlined,
+                    rewindIconSize: 16,
+                    rewindTooltip:
+                        l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                    onRewind: onRewind != null
+                        ? () => onRewind!(message.id)
+                        : null,
+                    forkKey: ValueKey('user_msg_fork_${message.id}'),
+                    forkTooltip: l10n?.chatForkSessionTooltip,
+                    onFork: onFork,
+                    restAlpha: 0.68,
+                  ),
+                ],
               ),
             ],
           ],

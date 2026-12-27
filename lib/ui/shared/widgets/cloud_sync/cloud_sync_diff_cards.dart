@@ -99,7 +99,7 @@ class _DiffItemCard extends StatelessWidget {
         );
       }
       return (
-        l10n.cloudSyncDiffActionDownload,
+        l10n.commonDownload,
         Icons.cloud_download_outlined,
         AppBadgeVariant.success,
       );
@@ -112,7 +112,7 @@ class _DiffItemCard extends StatelessWidget {
         AppBadgeVariant.primary,
       ),
       CloudSyncDiffAction.download => (
-        l10n.cloudSyncDiffActionDownload,
+        l10n.commonDownload,
         Icons.cloud_download_outlined,
         AppBadgeVariant.success,
       ),
@@ -168,7 +168,10 @@ class _DiffItemCard extends StatelessWidget {
             tier: AppTactileTier.row,
             onTap: hasDetails ? onToggleExpand : null,
             hoverColor: colors.mutedBackground.withValues(alpha: 0.45),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 9,
+            ),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final stackControls = constraints.maxWidth < 520;
@@ -193,7 +196,7 @@ class _DiffItemCard extends StatelessWidget {
                             color: colors.textMuted,
                           ),
                         ],
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
                             item.title,
@@ -244,7 +247,7 @@ class _DiffItemCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       infoBlock,
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       Align(alignment: Alignment.centerRight, child: controls),
                     ],
                   );
@@ -264,7 +267,12 @@ class _DiffItemCard extends StatelessWidget {
             _DeferredDiffDetailsPanel(
               expanded: expanded,
               builder: (context) => Container(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  10,
+                ),
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
                   border: Border(top: BorderSide(color: colors.borderSubtle)),
@@ -362,7 +370,7 @@ class _DiffItemCard extends StatelessWidget {
       children: [
         if (item.localUpdatedAt != null || item.remoteUpdatedAt != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: Wrap(
               spacing: 14,
               runSpacing: 4,
@@ -408,14 +416,14 @@ class _DiffItemCard extends StatelessWidget {
                     color: colors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 LayoutBuilder(
                   builder: (context, c) {
                     final localBox = _DiffValueBox(
                       icon: Icons.laptop_mac_rounded,
                       sideLabel: l10n.cloudSyncDiffLocalSide,
                       value:
-                          diffs[idx].localValue ?? l10n.cloudSyncDiffEmptyValue,
+                          diffs[idx].localValue ?? l10n.chatThinkingEffortNone,
                       isEmpty: diffs[idx].localValue == null,
                       isSelected: isLocalWinning,
                       isDestructive: isLocalDestructive,
@@ -430,8 +438,7 @@ class _DiffItemCard extends StatelessWidget {
                       icon: Icons.cloud_outlined,
                       sideLabel: l10n.cloudSyncDiffRemoteSide,
                       value:
-                          diffs[idx].remoteValue ??
-                          l10n.cloudSyncDiffEmptyValue,
+                          diffs[idx].remoteValue ?? l10n.chatThinkingEffortNone,
                       isEmpty: diffs[idx].remoteValue == null,
                       isSelected: isRemoteWinning,
                       isDestructive: isRemoteDestructive,
@@ -456,7 +463,7 @@ class _DiffItemCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: localBox),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(child: remoteBox),
                       ],
                     );
@@ -515,7 +522,7 @@ class _DiffValueBox extends StatelessWidget {
     final header = Row(
       children: [
         Icon(icon, size: 12, color: accentColor),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpacing.xs),
         Text(
           sideLabel,
           style: TextStyle(
@@ -562,12 +569,15 @@ class _DiffValueBox extends StatelessWidget {
               tier: AppTactileTier.micro,
               onTap: onSelectHeader,
               child: Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                 child: header,
               ),
             )
           else
-            Padding(padding: const EdgeInsets.only(bottom: 4), child: header),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: header,
+            ),
           SelectableText(
             value,
             style: TextStyle(

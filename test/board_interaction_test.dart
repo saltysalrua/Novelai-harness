@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
@@ -383,7 +383,7 @@ void main() {
     testWidgets('便利贴可添加与删除', (tester) async {
       final vm = await _pumpBoard(tester);
 
-      await tester.tap(find.byTooltip('+ 便利贴'));
+      await tester.tap(find.byTooltip('+ 便签'));
       await tester.pump();
       expect(vm.board.boardData.noteNodes.length, 1);
       expect(find.byType(BoardNoteCard), findsOneWidget);

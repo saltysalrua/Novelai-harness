@@ -82,6 +82,48 @@ mixin _StudioHarnessMixin on _StudioCore {
     notifyListeners();
   }
 
+  /// 原子切换当前生效的供应商与模型 (单次落盘与重建 Harness)
+  void switchActiveProviderAndModel(String providerId, String modelId) {
+    LlmProviderConfig? targetProvider;
+    for (final p in _config.llmProviders) {
+      if (p.id == providerId) {
+        targetProvider = p;
+        break;
+      }
+    }
+    if (targetProvider == null) return;
+    LlmModelConfig? targetModel;
+    for (final m in targetProvider.models) {
+      if (m.id == modelId) {
+        targetModel = m;
+        break;
+      }
+    }
+    if (targetModel == null) return;
+
+    if (_config.activeLlmProviderId == providerId &&
+        targetProvider.activeModelId == modelId) {
+      return;
+    }
+
+    final updatedProviders = _config.llmProviders
+        .map((p) => p.id == providerId ? p.copyWith(activeModelId: modelId) : p)
+        .toList();
+
+    _config = _config.copyWith(
+      llmProviders: updatedProviders,
+      activeLlmProviderId: providerId,
+    );
+    _currentThinkingEffort = targetModel.defaultThinkingEffort;
+
+    unawaited(_configService.saveConfig(_config));
+    _syncChangeBus.markDirty(SyncChangeSource.config);
+    _sessionLog.recordModelChange(providerId, modelId);
+    _setupHarnessAndTools();
+    chat.notifyMessagesChanged();
+    notifyListeners();
+  }
+
   /// 立即持久化 LLM 供应商列表 (设置对话框在线拉取后写盘，避免忘记点保存丢失)
   Future<void> persistLlmProviders(
     List<LlmProviderConfig> providers,
@@ -322,13 +364,6 @@ mixin _StudioHarnessMixin on _StudioCore {
       await _discardSkillPackage(old);
     }
   });
-
-  /// 从标准 SKILL.md 导入技能
-  Future<Skill> importSkillFromMd(String mdContent, {String? defaultId}) async {
-    final skill = Skill.fromSkillMd(mdContent, defaultId: defaultId);
-    await saveCustomSkill(skill);
-    return skill;
-  }
 
   // ------------------------- 自定义工具管理 -------------------------
 

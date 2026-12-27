@@ -23,7 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:pasteboard/pasteboard.dart';
@@ -41,8 +41,13 @@ part 'reference/precise_reference_cards.dart';
 /// - **图生图**：上传单张底图并调整变化强度与噪声量，可一键同步画布分辨率。
 class PreciseReferencePage extends StatefulWidget {
   final StudioViewModel viewModel;
+  final double topContentInset;
 
-  const PreciseReferencePage({super.key, required this.viewModel});
+  const PreciseReferencePage({
+    super.key,
+    required this.viewModel,
+    this.topContentInset = 0,
+  });
 
   @override
   State<PreciseReferencePage> createState() => _PreciseReferencePageState();
@@ -287,10 +292,74 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               final vibeCount = vm.workbench.effectiveVibeReferenceCount;
               final hasImg2Img = vm.workbench.hasEffectiveImg2Img;
 
+              final tabs = AppSegmentedCardBar<int>(
+                items: [
+                  AppSegmentedItem<int>(
+                    key: const Key('reference_subtab_precise'),
+                    value: 0,
+                    label: l10n.referenceSubTabPrecise,
+                    tooltip: l10n.tabReference,
+                    badgeLabel: preciseCount > 0 ? '$preciseCount' : null,
+                  ),
+                  AppSegmentedItem<int>(
+                    key: const Key('reference_subtab_vibe'),
+                    value: 1,
+                    label: l10n.referenceSubTabVibe,
+                    tooltip: l10n.vibeTabTitle,
+                    badgeLabel: vibeCount > 0 ? '$vibeCount' : null,
+                  ),
+                  AppSegmentedItem<int>(
+                    key: const Key('reference_subtab_img2img'),
+                    value: 2,
+                    label: l10n.img2imgTabTitle,
+                    tooltip: l10n.img2imgTabTitle,
+                    badge: hasImg2Img,
+                  ),
+                ],
+                selectedValue: subTab,
+                expand: true,
+                itemPadding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 5,
+                ),
+                fontSize: 12,
+                onValueChanged: vm.workbench.setReferenceSubTab,
+              );
+              // 窄屏让分段栏随内容滚入悬浮头部，宽屏仍固定在面板顶部。
+              final scrollTabs = widget.topContentInset > 0;
+              final pages = AppPageStack(
+                index: subTab,
+                itemCount: 3,
+                itemBuilder: (context, index) {
+                  final body = switch (index) {
+                    0 => _buildPreciseBody(context, vm),
+                    1 => _buildVibeBody(context, vm),
+                    _ => _buildImg2ImgBody(context, vm),
+                  };
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      scrollTabs ? AppSpacing.lg + widget.topContentInset : 0,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    child: scrollTabs
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              tabs,
+                              const SizedBox(height: AppSpacing.md),
+                              body,
+                            ],
+                          )
+                        : body,
+                  );
+                },
+              );
+              if (scrollTabs) return pages;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. 顶部固定子功能切换：精准参考 ↔ Vibe ↔ 图生图
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
@@ -298,62 +367,9 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                       AppSpacing.lg,
                       AppSpacing.md,
                     ),
-                    child: AppSegmentedCardBar<int>(
-                      items: [
-                        AppSegmentedItem<int>(
-                          key: const Key('reference_subtab_precise'),
-                          value: 0,
-                          label: l10n.referenceSubTabPrecise,
-                          tooltip: l10n.tabReference,
-                          badgeLabel: preciseCount > 0 ? '$preciseCount' : null,
-                        ),
-                        AppSegmentedItem<int>(
-                          key: const Key('reference_subtab_vibe'),
-                          value: 1,
-                          label: l10n.referenceSubTabVibe,
-                          tooltip: l10n.vibeTabTitle,
-                          badgeLabel: vibeCount > 0 ? '$vibeCount' : null,
-                        ),
-                        AppSegmentedItem<int>(
-                          key: const Key('reference_subtab_img2img'),
-                          value: 2,
-                          label: l10n.img2imgTabTitle,
-                          tooltip: l10n.img2imgTabTitle,
-                          badge: hasImg2Img,
-                        ),
-                      ],
-                      selectedValue: subTab,
-                      expand: true,
-                      itemPadding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 5,
-                      ),
-                      fontSize: 12,
-                      onValueChanged: vm.workbench.setReferenceSubTab,
-                    ),
+                    child: tabs,
                   ),
-
-                  // 2. 独立保活三槽页签：复用工作台标准水平轻滑动效，
-                  //    杜绝跨页 Column 错位复用触发 AppStaggerReveal 逐级向上缩。
-                  Expanded(
-                    child: AppPageStack(
-                      index: subTab,
-                      itemCount: 3,
-                      itemBuilder: (context, index) => SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          0,
-                          AppSpacing.lg,
-                          AppSpacing.lg,
-                        ),
-                        child: switch (index) {
-                          0 => _buildPreciseBody(context, vm),
-                          1 => _buildVibeBody(context, vm),
-                          _ => _buildImg2ImgBody(context, vm),
-                        },
-                      ),
-                    ),
-                  ),
+                  Expanded(child: pages),
                 ],
               );
             },
@@ -479,7 +495,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           children: [
             Expanded(child: PageHeader(title: l10n.tabReference)),
             if (extraCost > 0 && !vm.isComfyUiMode) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.referenceCostPerGen(extraCost),
                 variant: AppBadgeVariant.warning,
@@ -625,7 +641,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           children: [
             Expanded(child: PageHeader(title: l10n.vibeTabTitle)),
             if (totalExtraCost > 0 && !vm.isComfyUiMode) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.referenceCostPerGen(totalExtraCost),
                 variant: AppBadgeVariant.warning,
@@ -699,7 +715,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         // V4 / V4.5 全局强度归一化开关 (仅编码式 Vibe 且存在条目时显示)
         if (vibes.isNotEmpty && model.usesEncodedVibeTransfer) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
+            ),
             decoration: BoxDecoration(
               color: colors.mutedBackground.withValues(alpha: 0.45),
               borderRadius: BorderRadius.circular(AppRadius.md),

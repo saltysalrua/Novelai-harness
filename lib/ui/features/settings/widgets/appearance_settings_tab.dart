@@ -3,7 +3,7 @@ import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -82,7 +82,7 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab> {
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
+          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -239,7 +239,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             items: [
               AppSegmentedItem(
                 value: AppBackgroundMode.defaultNotion,
-                label: l10n.backgroundModeDefault,
+                label: l10n.commonDefault,
               ),
               AppSegmentedItem(
                 value: AppBackgroundMode.followAccent,
@@ -247,7 +247,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
               ),
               AppSegmentedItem(
                 value: AppBackgroundMode.custom,
-                label: l10n.backgroundModeCustom,
+                label: l10n.commonCustom,
               ),
             ],
             onValueChanged: (mode) =>
@@ -275,7 +275,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       presets: kLightBackgroundPresets,
                       hasCustomValue: _draft.customLightBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundLightColor,
-                      resetTooltip: l10n.settingsBackgroundReset,
+                      resetTooltip: l10n.commonReset,
                       onSelectPreset: (color) => mutateDraft(() {
                         _draft.customLightBackgroundColor =
                             color.toARGB32() ==
@@ -320,7 +320,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       presets: kDarkBackgroundPresets,
                       hasCustomValue: _draft.customDarkBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundDarkColor,
-                      resetTooltip: l10n.settingsBackgroundReset,
+                      resetTooltip: l10n.commonReset,
                       onSelectPreset: (color) => mutateDraft(() {
                         _draft.customDarkBackgroundColor =
                             color.toARGB32() ==
@@ -360,7 +360,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             value: _draft.localePreference,
             items: AppLocalePreference.values,
             labelOf: (locale) => switch (locale) {
-              AppLocalePreference.system => l10n.localeSystem,
+              AppLocalePreference.system => l10n.themeModeSystem,
               AppLocalePreference.zh => l10n.localeChinese,
               AppLocalePreference.en => l10n.localeEnglish,
             },

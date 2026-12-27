@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -15,7 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
@@ -117,7 +118,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       return;
     }
     if (widget.compact && _selectedCheckpointIndex != index) {
-      unawaited(HapticFeedback.selectionClick());
+      AppHaptics.selection();
     }
     setState(() => _selectedCheckpointIndex = index);
   }
@@ -248,9 +249,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
                     padding: EdgeInsets.fromLTRB(
-                      12,
+                      AppSpacing.md,
                       topReserve,
-                      12,
+                      AppSpacing.md,
                       bottomReserve,
                     ),
                   ),
@@ -261,7 +262,12 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               stops: const [0.0, 0.74, 1.0],
               midStopAlpha: 0.92,
               header: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
                 child: Row(
                   children: [
                     AppIconButton(
@@ -324,7 +330,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
                   child: RewindCompactFloatingDock(
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
@@ -383,7 +389,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                   variant: AppIconButtonVariant.ghost,
                   onPressed: _confirming ? null : widget.onBack,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Row(
                     children: [
@@ -428,14 +434,14 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     );
 
     final footerContent = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (hasSelection || hasCheckpoints)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -489,11 +495,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
             runSpacing: 8,
             children: [
               AppActionButton(
-                label: l10n.rewindCancelButton,
+                label: l10n.cancel,
                 variant: AppActionButtonVariant.ghost,
                 height: 32,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 onPressed: _confirming ? null : widget.onBack,
               ),
               AppActionButton(
@@ -544,9 +550,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                         checkpoints: checkpoints,
                         selectedIndex: selectedIndex,
                         padding: EdgeInsets.fromLTRB(
-                          12,
+                          AppSpacing.md,
                           topReserve + 6,
-                          12,
+                          AppSpacing.md,
                           animatedBottomReserve + 10,
                         ),
                       ),

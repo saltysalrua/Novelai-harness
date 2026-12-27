@@ -146,7 +146,7 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.primary =>
         visuallyActive ? colors.onPrimary : colors.textMuted,
       AppActionButtonVariant.danger =>
-        visuallyActive ? Colors.white : colors.textMuted,
+        visuallyActive ? AppChromeColors.white : colors.textMuted,
       AppActionButtonVariant.ghost =>
         visuallyActive
             ? (_isHovered && enabled
@@ -170,7 +170,7 @@ class _AppActionButtonState extends State<AppActionButton> {
         visuallyActive
             ? (_isHovered && enabled
                   ? Color.alphaBlend(
-                      Colors.black.withValues(alpha: 0.08),
+                      AppChromeColors.black.withValues(alpha: 0.08),
                       colors.error,
                     )
                   : colors.error)
@@ -214,11 +214,22 @@ class _AppActionButtonState extends State<AppActionButton> {
     if (widget.isLoading || widget.icon != null) {
       final Widget rawIcon;
       if (widget.isLoading) {
+        final dotSize = (widget.iconSize * 0.15).clamp(1.2, 3.0);
+        final gap = (widget.iconSize * 0.10).clamp(0.8, 2.0);
         rawIcon = SizedBox(
           key: const ValueKey('loading'),
           width: widget.iconSize,
           height: widget.iconSize,
-          child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground),
+          child: Center(
+            child: AppMatrixDotLoader(
+              variant: AppMatrixDotVariant.orbit,
+              rounded: true,
+              dotSize: dotSize,
+              gap: gap,
+              activeColor: foreground,
+              baseColor: foreground.withValues(alpha: 0.28),
+            ),
+          ),
         );
       } else if (_isDoneIcon(widget.icon)) {
         rawIcon = AppSuccessCheck(
@@ -269,8 +280,11 @@ class _AppActionButtonState extends State<AppActionButton> {
     final effectivePadding =
         widget.padding ??
         (widget.height != null
-            ? const EdgeInsets.symmetric(horizontal: 12)
-            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8));
+            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ));
 
     final innerContent = leading != null
         ? AppIconLabel(
@@ -315,14 +329,14 @@ class _AppActionButtonState extends State<AppActionButton> {
       child: surface,
     );
 
-    if (enabled) {
-      button = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: button,
-      );
-    }
+    button = MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: enabled ? (_) => setState(() => _isHovered = true) : null,
+      onExit: (_) {
+        if (_isHovered) setState(() => _isHovered = false);
+      },
+      child: button,
+    );
 
     return Semantics(
       container: true,

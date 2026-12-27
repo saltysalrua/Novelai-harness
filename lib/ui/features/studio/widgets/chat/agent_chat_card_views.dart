@@ -22,9 +22,9 @@ extension _AgentChatCardViews on AgentChatCardState {
             child: _buildChatMessageStage(
               floatingChrome: true,
               listPadding: EdgeInsets.fromLTRB(
-                12,
+                AppSpacing.md,
                 topReserve,
-                12,
+                AppSpacing.md,
                 bottomReserve,
               ),
               scrollButtonBottom: mediaPadding.bottom + 98.0,
@@ -86,7 +86,12 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('mobile_chat_floating_header'),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        0,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -97,11 +102,11 @@ extension _AgentChatCardViews on AgentChatCardState {
             size: 36,
             iconSize: 18,
             radius: AppRadius.pill,
-            tooltip: l10n.chatSessionManagementTooltip,
+            tooltip: l10n.sessionTitle,
             variant: AppIconButtonVariant.glass,
             onPressed: () => _switchView(_AgentCardView.sessions),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
 
           // 中间一体化无底色大按钮：双行清晰展示预设 + 模型/思考，整块点击一站式切换
           Expanded(
@@ -120,8 +125,8 @@ extension _AgentChatCardViews on AgentChatCardState {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   semanticLabel: '${currentPreset.name} ${activeModel.name}',
                   semanticButton: true,
@@ -198,7 +203,7 @@ extension _AgentChatCardViews on AgentChatCardState {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
 
           // 右侧：回溯 + 新建会话毛玻璃胶囊 (L1 Pill, 36px)
           AppFloatingDock(
@@ -345,7 +350,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(10, 8, 16, 2),
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.lg, 2),
       child: Row(
         children: [
           AppIconButton(
@@ -354,7 +359,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             size: 30,
             iconSize: 17,
             radius: AppRadius.pill,
-            tooltip: l10n.chatSessionManagementTooltip,
+            tooltip: l10n.sessionTitle,
             variant: AppIconButtonVariant.ghost,
             onPressed: () => _switchView(_AgentCardView.sessions),
           ),
@@ -369,7 +374,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             variant: AppIconButtonVariant.ghost,
             onPressed: openRewindView,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           AppIconButton(
             key: const ValueKey('chat_new_session_button'),
             icon: Icons.maps_ugc_rounded,
@@ -648,7 +653,7 @@ extension _AgentChatCardViews on AgentChatCardState {
     final list = ListView.builder(
       key: ValueKey(widget.viewModel.chat.currentSessionId),
       controller: _scrollController,
-      padding: padding ?? const EdgeInsets.all(12),
+      padding: padding ?? const EdgeInsets.all(AppSpacing.md),
       // 提高预渲染视口，配合 Widget 缓存让快速滚动不逐帧解析 Markdown
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       addAutomaticKeepAlives: true,
@@ -711,6 +716,8 @@ extension _AgentChatCardViews on AgentChatCardState {
         final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
         final mentionIndex = widget.viewModel.library.mentionIndex;
+        final chat = widget.viewModel.chat;
+        final branch = chat.messageBranchAt(index);
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&
@@ -718,6 +725,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             cached.thinkingExpanded == thinkingExpanded &&
             cached.isMergedToolResult == isHidden &&
             cached.isActiveTool == isActiveTurn &&
+            identical(cached.branch, branch) &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
                 (identical(cached.libraryEntries, libraryEntries) &&
@@ -738,6 +746,10 @@ extension _AgentChatCardViews on AgentChatCardState {
           libraryEntries: libraryEntries,
           mentionIndex: mentionIndex,
           onRewind: _handleRewindMessage,
+          branch: chat.messageBranchAt(index),
+          onSwitchBranch: (entryId) =>
+              unawaited(chat.switchMessageBranch(index, entryId)),
+          onFork: () => unawaited(chat.forkSessionFromMessage(message.id)),
         );
         if (_messageWidgetCache.length >= _maxCachedMessages &&
             !_messageWidgetCache.containsKey(message.id)) {

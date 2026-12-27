@@ -65,7 +65,7 @@ void main() {
     );
     await tester.tap(find.text('结构化编辑'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存 Skill'));
+    await tester.tap(find.text('保存技能'));
     await tester.pumpAndSettle();
     expect(saved!.id, 'renamed');
     expect(saved!.description, 'first second');
@@ -119,12 +119,12 @@ void main() {
         },
       );
       await tester.enterText(find.byType(TextField), '---\nname: [\n---\nbody');
-      await tester.tap(find.text('保存 Skill'));
+      await tester.tap(find.text('保存技能'));
       await tester.pumpAndSettle();
       expect(calls, 0);
       expect(find.byType(SkillEditorDialog), findsOneWidget);
       await tester.enterText(find.byType(TextField), _skill.toSkillMd());
-      await tester.tap(find.text('保存 Skill'));
+      await tester.tap(find.text('保存技能'));
       await tester.pumpAndSettle();
       expect(calls, 1);
       expect(find.byType(SkillEditorDialog), findsOneWidget);

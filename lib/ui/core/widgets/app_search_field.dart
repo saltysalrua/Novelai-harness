@@ -203,7 +203,7 @@ class _AppSearchFieldState extends State<AppSearchField>
     final colors = context.colors;
     final effectiveHint =
         widget.hintText ?? context.maybeL10n?.commonSearchHint ?? '搜索…';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
     final showDissolveOverlay =
         !_reduceMotion && _clearingText.isNotEmpty && _isDissolving;
 

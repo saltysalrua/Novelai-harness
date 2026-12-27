@@ -567,7 +567,7 @@ class _SemanticSearchSettingsSectionState
                       icon: Icons.sync_rounded,
                       label: _syncingVectors
                           ? l10n.settingsSemanticSyncing
-                          : l10n.settingsSemanticSyncNow,
+                          : l10n.cloudSyncQuickSyncNow,
                       height: AppFormMetrics.controlHeight,
                       isLoading: _syncingVectors,
                       onPressed: _syncingVectors ? null : _syncLibraryVectors,

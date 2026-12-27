@@ -12,7 +12,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/localized_test_app.dart';
@@ -278,16 +278,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('回溯历史时刻'), findsOneWidget);
+    expect(find.text('回溯对话'), findsOneWidget);
     await tester.tap(find.text('#2'));
     // 列表项同时有双击确认，单击要等双击窗口结束才会选中。
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('已选择第 #'), findsOneWidget);
-    await tester.tap(find.text('回到此时刻'));
+    await tester.tap(find.text('回到此处'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('回溯历史时刻'), findsNothing);
+    expect(find.text('回溯对话'), findsNothing);
     expect(viewModel.chat.isChatStreaming, isFalse);
     expect(viewModel.chat.messages.map((m) => m.id), [
       'keep_user',

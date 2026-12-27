@@ -11,23 +11,41 @@ import 'package:novelai_harness/data/services/novelai/byte_frame_buffer.dart';
 import 'package:novelai_harness/data/services/novelai/novelai_zip_extractor.dart';
 
 /// 解析 NovelAI HTTP 状态码为可读异常
-Exception parseNovelAiHttpError(http.Response response, String defaultPrefix) {
+NovelAiException parseNovelAiHttpError(
+  http.Response response,
+  String defaultPrefix,
+) {
   final status = response.statusCode;
   final body = response.body;
 
   if (status == 401) {
-    return Exception('$defaultPrefix: API Key 无效或已过期 (HTTP 401)');
+    return NovelAiException(
+      '$defaultPrefix: API Key 无效或已过期 (HTTP 401)',
+      statusCode: status,
+    );
   }
   if (status == 402) {
-    return Exception('$defaultPrefix: Anlas 点数不足或需要激活订阅 (HTTP 402)');
+    return NovelAiException(
+      '$defaultPrefix: Anlas 点数不足或需要激活订阅 (HTTP 402)',
+      statusCode: status,
+    );
   }
   if (status == 429) {
-    return Exception('$defaultPrefix: 官方并发超限，请稍后重试 (HTTP 429)');
+    return NovelAiException(
+      '$defaultPrefix: 官方并发超限，请稍后重试 (HTTP 429)',
+      statusCode: status,
+    );
   }
   if (status == 400) {
-    return Exception('$defaultPrefix: 参数校验失败 (HTTP 400): $body');
+    return NovelAiException(
+      '$defaultPrefix: 参数校验失败 (HTTP 400): $body',
+      statusCode: status,
+    );
   }
-  return Exception('$defaultPrefix (HTTP $status): $body');
+  return NovelAiException(
+    '$defaultPrefix (HTTP $status): $body',
+    statusCode: status,
+  );
 }
 
 /// NovelAI Msgpack 流式生图/重绘执行器

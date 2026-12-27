@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
+import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
@@ -61,7 +62,7 @@ class OpenAiChatCompletionsExecutor {
     required this.emitNonStreamingChat,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
     this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
+  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
 
   static bool isSafetyFinishReason(String? reason) {
     final lower = reason?.trim().toLowerCase();
@@ -375,7 +376,7 @@ class OpenAiChatCompletionsExecutor {
     if (promptParser != null) {
       if (state.promptParseError != null) throw state.promptParseError!;
       if (!state.streamCompleted) {
-        throw StateError('提示词工具调用响应流提前结束，未执行。');
+        throw const LlmStreamException('提示词工具调用响应流提前结束，未执行。');
       }
       if (state.finishReason == 'length' ||
           isSafetyFinishReason(state.finishReason)) {

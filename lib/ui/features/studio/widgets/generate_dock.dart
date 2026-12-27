@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_status_strip.dart';
 
-/// 左侧面板底部常驻操作坞：可选状态条 (窄屏/独立使用时展示) + 主操作按钮
+/// 左侧面板底部常驻操作坞：可选状态条与主操作按钮
 ///
 /// 桌面宽屏下账号/点数/V5 体力与 ComfyUI 状态条已移至顶部标题栏，
 /// 此处仅保留主操作按钮；修复页签下为「开始修复」(执行局部修复)，
@@ -20,7 +20,7 @@ class GenerateDock extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool compact;
 
-  /// 是否在按钮上方展示内嵌状态条（桌面宽屏传 false，窄屏/独立渲染默认 true）
+  /// 独立渲染时可显示状态条，工作台已有顶部状态入口。
   final bool showStatusStrip;
 
   const GenerateDock({
@@ -58,14 +58,18 @@ class _GenerateDockState extends State<GenerateDock> {
     }
   }
 
-  String _buildButtonLabel(BuildContext context, int cost) =>
-      resolveGenerateActionLabel(
-        context,
-        isGenerating: widget.viewModel.isGenerating,
-        currentStep: widget.viewModel.liveCurrentStep,
-        totalSteps: widget.viewModel.liveTotalSteps,
-        estimatedCost: cost,
-      );
+  String _buildButtonLabel(
+    BuildContext context,
+    int cost, {
+    bool forSemantics = false,
+  }) => resolveGenerateActionLabel(
+    context,
+    isGenerating: widget.viewModel.isGenerating,
+    currentStep: widget.viewModel.liveCurrentStep,
+    totalSteps: widget.viewModel.liveTotalSteps,
+    estimatedCost: cost,
+    forSemantics: forSemantics,
+  );
 
   Color _buildButtonColor(BuildContext context, int cost) =>
       resolveGenerateActionColor(
@@ -102,10 +106,10 @@ class _GenerateDockState extends State<GenerateDock> {
 
         return Container(
           padding: EdgeInsets.fromLTRB(
-            compact ? AppSpacing.md : 12,
+            compact ? AppSpacing.md : AppSpacing.md,
             compact ? AppSpacing.sm : (showStatusStrip ? 6 : 8),
-            compact ? AppSpacing.md : 12,
-            compact ? AppSpacing.sm : 12,
+            compact ? AppSpacing.md : AppSpacing.md,
+            compact ? AppSpacing.sm : AppSpacing.md,
           ),
           color: compact ? colors.canvasBackground : colors.cardBackground,
           child: Column(
@@ -113,7 +117,7 @@ class _GenerateDockState extends State<GenerateDock> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (showStatusStrip) ...[
-                // 窄屏/独立渲染下的顶部状态条：ComfyUI Bridge 状态 / 账号点数与 V5 体力
+                // 独立渲染时展示 ComfyUI Bridge 状态或账号信息
                 StudioStatusStrip(
                   viewModel: viewModel,
                   variant: StudioStatusStripVariant.dock,
@@ -132,7 +136,7 @@ class _GenerateDockState extends State<GenerateDock> {
                       (isInpaintTab ||
                           (!viewModel.isGenerating && estimatedCost == 0))
                       ? colors.onPrimary
-                      : Colors.white;
+                      : AppChromeColors.white;
                   final VoidCallback? onTap = isInpaintTab
                       ? (isRepairing || viewModel.isGenerating
                             ? null
@@ -205,12 +209,20 @@ class _GenerateDockState extends State<GenerateDock> {
                                 textAlign: TextAlign.center,
                               );
                             }
-                            return AppTextSwap(
-                              text: label,
-                              style: labelStyle.copyWith(color: effectiveFg),
-                              textAlign: TextAlign.center,
-                              alignment: Alignment.center,
-                              enableBlur: false,
+                            return Semantics(
+                              label: _buildButtonLabel(
+                                context,
+                                estimatedCost,
+                                forSemantics: true,
+                              ),
+                              excludeSemantics: true,
+                              child: AppTextSwap(
+                                text: label,
+                                style: labelStyle.copyWith(color: effectiveFg),
+                                textAlign: TextAlign.center,
+                                alignment: Alignment.center,
+                                enableBlur: false,
+                              ),
                             );
                           },
                         );
@@ -236,7 +248,7 @@ class _GenerateDockState extends State<GenerateDock> {
                           minHeight: compact ? 44 : 38,
                         ),
                         padding: EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: AppSpacing.md,
                           vertical: compact ? 10 : 8,
                         ),
                         decoration: BoxDecoration(
@@ -251,7 +263,7 @@ class _GenerateDockState extends State<GenerateDock> {
                           mainAxisSize: MainAxisSize.max,
                           children: [
                             iconWidget,
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpacing.sm),
                             Flexible(child: labelWidget),
                           ],
                         ),

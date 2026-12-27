@@ -29,6 +29,9 @@ class AppNumberSlider extends StatefulWidget {
   /// 输入提交或滑块手势结束时回调；拖动预览仅更新组件内部状态。
   final ValueChanged<double> onChanged;
 
+  /// 滑块拖动过程中的实时预览回调（不替代松手提交 [onChanged]，用于驱动局部 ValueNotifier 预览）。
+  final ValueChanged<double>? onPreviewChanged;
+
   /// 为 false 时锁定输入和滑块，用于算力档位强制参数。
   final bool enabled;
 
@@ -51,6 +54,7 @@ class AppNumberSlider extends StatefulWidget {
     this.allowNegativeInput = false,
     this.uncapInput = false,
     required this.onChanged,
+    this.onPreviewChanged,
   });
 
   /// 整型滑块便捷工厂
@@ -216,7 +220,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
               width: 64,
               height: 36,
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               enabled: widget.enabled,
               isFocused: _isFocused,
               child: TextField(
@@ -277,6 +281,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                         AppHaptics.selection();
                         setState(() => _dragValue = rounded);
                         _controller.text = _format(rounded);
+                        widget.onPreviewChanged?.call(rounded);
                       },
                       onChangeEnd: () {
                         final committed = _dragValue;
@@ -298,7 +303,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                       data: SliderTheme.of(context).copyWith(
                         activeTrackColor: colors.primary,
                         inactiveTrackColor: colors.mutedBackground,
-                        thumbColor: Colors.white,
+                        thumbColor: AppChromeColors.white,
                         overlayColor: colors.primary.withValues(alpha: 0.12),
                         trackHeight: 4,
                         thumbShape: const RoundSliderThumbShape(
@@ -322,6 +327,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                                 AppHaptics.selection();
                                 setState(() => _dragValue = rounded);
                                 _controller.text = _format(rounded);
+                                widget.onPreviewChanged?.call(rounded);
                               }
                             : null,
                         onChangeEnd: widget.enabled
@@ -631,7 +637,7 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       ..addOval(Rect.fromCircle(center: thumbCenter, radius: thumbRadius));
     canvas.drawShadow(
       thumbPath,
-      Colors.black.withValues(alpha: 0.25),
+      AppChromeColors.black.withValues(alpha: 0.25),
       2.0,
       true,
     );
@@ -639,7 +645,9 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       thumbCenter,
       thumbRadius,
       Paint()
-        ..color = enabled ? Colors.white : Colors.white.withValues(alpha: 0.6),
+        ..color = enabled
+            ? AppChromeColors.white
+            : AppChromeColors.white.withValues(alpha: 0.6),
     );
     if (focused) {
       canvas.drawCircle(

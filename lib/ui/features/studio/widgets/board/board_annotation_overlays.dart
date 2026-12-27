@@ -7,8 +7,9 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
@@ -94,7 +95,7 @@ class _BoardRectAnnotationOverlayState
               actions: [
                 ContextMenuItem(
                   icon: Icons.auto_fix_high_outlined,
-                  label: context.l10n.boardImageSendToInpaint,
+                  label: context.l10n.canvasActionSendToInpaint,
                   onTap: () => widget.viewModel.inpaint.sendAnnotation(
                     imgNode.image,
                     ann,
@@ -155,8 +156,26 @@ class _BoardRectAnnotationOverlayState
               top: 4,
               child: _AnnotationDeleteChip(
                 tooltip: context.l10n.boardAnnotationDeleteRect,
-                onDelete: () => widget.viewModel.board
-                    .removeAnnotationFromImageNode(imgNode.id, ann.id),
+                onDelete: () {
+                  final board = widget.viewModel.board;
+                  final snapshot = board.softRemoveAnnotationFromImageNode(
+                    imgNode.id,
+                    ann.id,
+                  );
+                  if (snapshot == null) return;
+                  showUndoToast(
+                    context,
+                    message: context.l10n.undoDeletedAnnotation,
+                    onUndo: () => board.restoreAnnotationToImageNode(
+                      imgNode.id,
+                      annotation: snapshot.annotation,
+                      index: snapshot.index,
+                      previousNotes: snapshot.previousNotes,
+                      previousLinks: snapshot.previousLinks,
+                    ),
+                    onCommit: () => board.commitAnnotationRemoval(imgNode.id),
+                  );
+                },
               ),
             ),
 
@@ -246,12 +265,10 @@ class _BoardRectAnnotationOverlayState
               width: handleSize,
               height: handleSize,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppChromeColors.white,
                 shape: BoxShape.circle,
                 border: Border.all(color: color, width: 2.2),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black38, blurRadius: 3),
-                ],
+                boxShadow: AppShadows.overlayPin,
               ),
             ),
           ),
@@ -432,8 +449,27 @@ class _BoardPointAnnotationOverlayState
               top: 4,
               child: _AnnotationDeleteChip(
                 tooltip: context.l10n.boardAnnotationDeletePoint,
-                onDelete: () => widget.viewModel.board
-                    .removeAnnotationFromImageNode(widget.imageNode.id, ann.id),
+                onDelete: () {
+                  final board = widget.viewModel.board;
+                  final snapshot = board.softRemoveAnnotationFromImageNode(
+                    widget.imageNode.id,
+                    ann.id,
+                  );
+                  if (snapshot == null) return;
+                  showUndoToast(
+                    context,
+                    message: context.l10n.undoDeletedAnnotation,
+                    onUndo: () => board.restoreAnnotationToImageNode(
+                      widget.imageNode.id,
+                      annotation: snapshot.annotation,
+                      index: snapshot.index,
+                      previousNotes: snapshot.previousNotes,
+                      previousLinks: snapshot.previousLinks,
+                    ),
+                    onCommit: () =>
+                        board.commitAnnotationRemoval(widget.imageNode.id),
+                  );
+                },
               ),
             ),
         ],
@@ -490,19 +526,13 @@ class _PinPortBadge extends StatelessWidget {
           width: isActive ? 26 : 22,
           height: isActive ? 26 : 22,
           decoration: BoxDecoration(
-            color: isActive ? Colors.white : color,
+            color: isActive ? AppChromeColors.white : color,
             shape: BoxShape.circle,
             border: Border.all(
-              color: isActive ? color : Colors.white,
+              color: isActive ? color : AppChromeColors.white,
               width: isActive ? 2.5 : 1.8,
             ),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black38,
-                blurRadius: 4,
-                offset: Offset(0, 1),
-              ),
-            ],
+            boxShadow: AppShadows.overlayHandle,
           ),
           alignment: Alignment.center,
           child: Text(
@@ -510,7 +540,7 @@ class _PinPortBadge extends StatelessWidget {
             style: TextStyle(
               fontSize: isActive ? 12 : 11,
               fontWeight: FontWeight.w800,
-              color: isActive ? color : Colors.white,
+              color: isActive ? color : AppChromeColors.white,
             ),
           ),
         ),
@@ -538,16 +568,10 @@ class _AnnotationDeleteChip extends StatelessWidget {
           width: 18,
           height: 18,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppChromeColors.white,
             shape: BoxShape.circle,
             border: Border.all(color: context.colors.error, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.38),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
+            boxShadow: AppShadows.overlayHandle,
           ),
           child: Icon(
             Icons.close_rounded,
@@ -571,7 +595,7 @@ class BoardWireSourcePort extends StatelessWidget {
   const BoardWireSourcePort({
     super.key,
     required this.color,
-    this.fillColor = Colors.white,
+    this.fillColor = AppChromeColors.white,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
@@ -598,9 +622,7 @@ class BoardWireSourcePort extends StatelessWidget {
                 color: fillColor,
                 shape: BoxShape.circle,
                 border: Border.all(color: color, width: 2.5),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black26, blurRadius: 3),
-                ],
+                boxShadow: AppShadows.overlayPinLight,
               ),
             ),
           ),

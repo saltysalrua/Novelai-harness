@@ -6,31 +6,37 @@ import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 /// 封装 `TagDictionaryService` 与 `DanbooruSearchService`，
 /// 使提示词编辑器、标签自动补全浮层与标签浏览器不直接依赖底层服务。
 class TagSearchController {
-  const TagSearchController();
+  TagSearchController({
+    TagDictionaryService? tagDictionaryService,
+    DanbooruSearchService? danbooruSearchService,
+  }) : _tagDictionaryService =
+           tagDictionaryService ?? TagDictionaryService.instance,
+       _danbooruSearchService =
+           danbooruSearchService ?? DanbooruSearchService.instance;
 
-  static const TagSearchController shared = TagSearchController();
+  final TagDictionaryService _tagDictionaryService;
+  final DanbooruSearchService _danbooruSearchService;
 
-  int get dictionaryRevision => TagDictionaryService.instance.revision;
+  int get dictionaryRevision => _tagDictionaryService.revision;
 
   DanbooruTagCategory? categoryOf(String name) =>
-      TagDictionaryService.instance.categoryOf(name);
+      _tagDictionaryService.categoryOf(name);
 
   Future<List<TagSuggestion>> searchOfflineTags(
     String query, {
     int limit = 8,
-  }) => TagDictionaryService.instance.search(query, limit: limit);
+  }) => _tagDictionaryService.search(query, limit: limit);
 
-  bool isCjkQuery(String query) =>
-      DanbooruSearchService.instance.isCjkQuery(query);
+  bool isCjkQuery(String query) => _danbooruSearchService.isCjkQuery(query);
 
   bool get isOnlineSemanticEnabled =>
-      DanbooruSearchService.instance.autocompleteOnlineSemanticEnabled;
+      _danbooruSearchService.autocompleteOnlineSemanticEnabled;
 
   Future<List<TagSuggestion>> searchOnlineTags(
     String query, {
     int limit = 8,
   }) async {
-    final online = await DanbooruSearchService.instance.searchTags(
+    final online = await _danbooruSearchService.searchTags(
       query,
       limit: limit,
       useSegmentation: false,

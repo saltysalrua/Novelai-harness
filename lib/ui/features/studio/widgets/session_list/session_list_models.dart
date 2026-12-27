@@ -134,7 +134,7 @@ List<SessionFilterOption> buildSessionFilterOptions(
   final options = <SessionFilterOption>[
     SessionFilterOption(
       filter: const SessionFilter.all(),
-      label: l10n.sessionFilterAll,
+      label: l10n.commonAll,
       count: allSessions.length,
     ),
   ];
@@ -148,11 +148,11 @@ List<SessionFilterOption> buildSessionFilterOptions(
   }
 
   addIfUseful(const SessionFilter.empty(), l10n.sessionFilterEmpty, emptyCount);
-  addIfUseful(const SessionFilter.today(), l10n.sessionGroupToday, todayCount);
+  addIfUseful(const SessionFilter.today(), l10n.billPeriodToday, todayCount);
   if (last7Count > todayCount) {
     addIfUseful(
       const SessionFilter.last7Days(),
-      l10n.sessionGroupLast7Days,
+      l10n.billPeriodLast7Days,
       last7Count,
     );
   }
@@ -216,9 +216,9 @@ List<SessionInfo> filterSessions(
 
 String sessionBucketLabel(AppLocalizations l10n, SessionTimeBucket bucket) =>
     switch (bucket) {
-      SessionTimeBucket.today => l10n.sessionGroupToday,
+      SessionTimeBucket.today => l10n.billPeriodToday,
       SessionTimeBucket.yesterday => l10n.sessionGroupYesterday,
-      SessionTimeBucket.last7Days => l10n.sessionGroupLast7Days,
+      SessionTimeBucket.last7Days => l10n.billPeriodLast7Days,
       SessionTimeBucket.earlier => l10n.sessionGroupEarlier,
     };
 

@@ -40,8 +40,8 @@ part 'cloud_sync/cloud_sync_prepare_providers.dart';
 part 'cloud_sync/cloud_sync_preview_scopes.dart';
 part 'cloud_sync_plan_helpers.dart';
 
-/// 全域云同步本地数据宿主适配器（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
-abstract interface class CloudSyncLocalAdapter {
+/// 全域云同步本地数据宿主接口（解耦 ViewModel 与底层服务，便于纯 Dart 单测注入）
+abstract interface class CloudSyncHost {
   AppConfig readConfig();
   Future<void> applyConfig(AppConfig nextConfig);
   UsageLedgerService? get usageLedger;
@@ -322,7 +322,7 @@ class CloudSyncService {
   /// 阶段一：拉取云端增量并构建差异与冲突预览计划（零本地写入、零远端写入）
   Future<CloudSyncPlan> previewSync(
     CloudSyncConfig config, {
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     bool isAuto = false,
     void Function(String stage)? onStatus,
@@ -447,7 +447,7 @@ class CloudSyncService {
   /// 阶段二：按用户（或策略）裁决后的 [resolutions] 执行同步计划，不重复 pull
   Future<CloudSyncResult> applySyncPlan(
     CloudSyncPlan plan, {
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     Map<String, CloudSyncResolution> resolutions = const {},
     CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
     void Function(String stage)? onStatus,
@@ -462,7 +462,7 @@ class CloudSyncService {
   /// 一步式全域云同步（单飞锁防并发重入，内部组合 previewSync + applySyncPlan）
   Future<CloudSyncResult> sync(
     CloudSyncConfig config, {
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     bool isAuto = false,
     CloudSyncConflictPolicy? conflictPolicy,
@@ -508,7 +508,7 @@ class CloudSyncService {
 
   Future<CloudSyncResult> _fallbackLegacyV1Sync({
     required CloudSyncConfig config,
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     required PromptLibrarySyncMode mode,
     required CloudSyncState state,
     required int initialRequests,

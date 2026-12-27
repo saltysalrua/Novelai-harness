@@ -219,8 +219,8 @@ class _AppBadgeState extends State<AppBadge>
         colors.borderSubtle,
       ),
       AppBadgeVariant.dark => (
-        Colors.black.withValues(alpha: 0.65),
-        Colors.white,
+        AppChromeColors.overlayBadgeBackdrop,
+        AppChromeColors.white,
         null,
       ),
     };
@@ -276,34 +276,42 @@ class _AppBadgeState extends State<AppBadge>
       animation: _controller,
       builder: (context, child) {
         final v = _controller.value;
-        if (v >= 1.0) return child!;
+        final double scale;
+        final Offset offset;
+        final double opacity;
 
-        // 03-notification-badge: 250ms 位移、500ms 弹性缩放 (仅空间变换)、400ms 安全淡入
-        final slideFrac = (v / 0.52).clamp(0.0, 1.0);
-        final fadeFrac = (v / 0.80).clamp(0.0, 1.0);
-        final slideT = AppMotionCurves.smoothOut
-            .transform(slideFrac)
-            .clamp(0.0, 1.0);
-        final popT = AppMotionCurves.bounce.transform(v);
-        final fadeT = AppMotionCurves.smoothOut
-            .transform(fadeFrac)
-            .clamp(0.0, 1.0);
+        if (v >= 1.0) {
+          scale = 1.0;
+          offset = Offset.zero;
+          opacity = 1.0;
+        } else {
+          // 03-notification-badge: 250ms 位移、500ms 弹性缩放 (仅空间变换)、400ms 安全淡入
+          final slideFrac = (v / 0.52).clamp(0.0, 1.0);
+          final fadeFrac = (v / 0.80).clamp(0.0, 1.0);
+          final slideT = AppMotionCurves.smoothOut
+              .transform(slideFrac)
+              .clamp(0.0, 1.0);
+          final popT = AppMotionCurves.bounce.transform(v);
+          final fadeT = AppMotionCurves.smoothOut
+              .transform(fadeFrac)
+              .clamp(0.0, 1.0);
 
-        final startScale = _isCountUpdate ? 0.72 : 0.0;
-        final startOffset = _isCountUpdate
-            ? const Offset(-2.0, 3.0)
-            : _appearOffset;
-        final startOpacity = _isCountUpdate ? 0.5 : 0.0;
+          final startScale = _isCountUpdate ? 0.72 : 0.0;
+          final startOffset = _isCountUpdate
+              ? const Offset(-2.0, 3.0)
+              : _appearOffset;
+          final startOpacity = _isCountUpdate ? 0.5 : 0.0;
 
-        final scale = startScale + (1.0 - startScale) * popT;
-        final offset = Offset(
-          startOffset.dx * (1.0 - slideT),
-          startOffset.dy * (1.0 - slideT),
-        );
-        final opacity = (startOpacity + (1.0 - startOpacity) * fadeT).clamp(
-          0.0,
-          1.0,
-        );
+          scale = startScale + (1.0 - startScale) * popT;
+          offset = Offset(
+            startOffset.dx * (1.0 - slideT),
+            startOffset.dy * (1.0 - slideT),
+          );
+          opacity = (startOpacity + (1.0 - startOpacity) * fadeT).clamp(
+            0.0,
+            1.0,
+          );
+        }
 
         return Opacity(
           opacity: opacity,

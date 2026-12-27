@@ -17,6 +17,8 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -41,7 +43,7 @@ Future<void> showNovelAiKeySwitcher(
   bool useBottomSheet = false,
   VoidCallback? onManageApiKeys,
 }) async {
-  Tooltip.dismissAllToolTips();
+  AppTooltipCoordinator.dismissAll();
   if (useBottomSheet) {
     final l10n = anchorContext.l10n;
     final colors = anchorContext.colors;
@@ -158,7 +160,12 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
 
         return Padding(
           padding: isBottomSheet
-              ? const EdgeInsets.fromLTRB(12, 4, 12, 14)
+              ? const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  14,
+                )
               : const EdgeInsets.all(6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -166,7 +173,12 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
             children: [
               if (!isBottomSheet)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 2, 2, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    2,
+                    2,
+                    AppSpacing.xs,
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -308,9 +320,15 @@ class _KeySwitcherOptionRow extends StatelessWidget {
             SizedBox(
               width: 10,
               height: 10,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+              child: Center(
+                child: AppMatrixDotLoader(
+                  variant: AppMatrixDotVariant.orbit,
+                  rounded: true,
+                  dotSize: 1.5,
+                  gap: 1.0,
+                  activeColor: colors.primary,
+                  baseColor: colors.primary.withValues(alpha: 0.25),
+                ),
               ),
             ),
             if (maskedKey.isNotEmpty) ...[
@@ -400,7 +418,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           if (isSelected)
             Icon(Icons.check_rounded, size: 15, color: colors.primary),
         ],

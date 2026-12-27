@@ -115,10 +115,6 @@ class QwenPromptTokenEncoder implements PromptTokenEncoder {
     return _fromParsed(parsed);
   }
 
-  /// 用已经解压的资产文本构造 (测试与离线校验使用)。
-  static QwenPromptTokenEncoder fromAssetText(String assetText) =>
-      _parse(assetText);
-
   /// 用 gzip 压缩的资产字节构造 (测试与离线校验使用，绕过 rootBundle)。
   static QwenPromptTokenEncoder fromBytes(List<int> compressedBytes) {
     final text = utf8.decode(GZipCodec().decode(compressedBytes));

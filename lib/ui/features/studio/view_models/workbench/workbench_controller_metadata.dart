@@ -29,7 +29,7 @@ mixin _WorkbenchMetadataMixin on _WorkbenchControllerCore {
       for (var i = 0; i < metadata.characterPrompts.length; i++)
         NaiCharacterPrompt(
           id: 'char_${now}_$i',
-          name: _host.l10n.vmCharacterDefaultName(i + 1),
+          name: _host.l10n.charPromptDefaultName(i + 1),
           prompt: metadata.characterPrompts[i],
           negativePrompt: i < metadata.characterNegativePrompts.length
               ? metadata.characterNegativePrompts[i]

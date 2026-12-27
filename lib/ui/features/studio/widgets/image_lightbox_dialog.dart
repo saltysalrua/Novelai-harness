@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart'
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
@@ -25,7 +27,7 @@ void showImageLightbox(
     unawaited(
       showAppModalDialog<void>(
         context: context,
-        barrierColor: Colors.black.withValues(alpha: 0.9),
+        barrierColor: AppChromeColors.lightboxBarrier,
         barrierDismissible: true,
         builder: (ctx) => ImageLightboxDialog(
           bytes: null,
@@ -42,7 +44,7 @@ void showImageLightboxBytes(BuildContext context, Uint8List bytes) {
   unawaited(
     showAppModalDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.9),
+      barrierColor: AppChromeColors.lightboxBarrier,
       barrierDismissible: true,
       builder: (ctx) => ImageLightboxDialog(bytes: bytes),
     ),
@@ -58,7 +60,7 @@ void showImageLightboxLoader(
   unawaited(
     showAppModalDialog<void>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.9),
+      barrierColor: AppChromeColors.lightboxBarrier,
       barrierDismissible: true,
       builder: (ctx) => ImageLightboxDialog(bytes: bytes, loader: loader),
     ),
@@ -401,8 +403,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                             dotSize: 4.5,
                             gap: 3.5,
                             variant: AppMatrixDotVariant.orbit,
-                            baseColor: Colors.white.withValues(alpha: 0.25),
-                            activeColor: Colors.white70,
+                            baseColor: AppChromeColors.overlayGuideLine,
+                            activeColor: AppChromeColors.onDarkOverlayMuted,
                           ),
                         ),
                       ),
@@ -420,9 +422,9 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     size: 42,
                     iconSize: 26,
                     variant: AppIconButtonVariant.elevated,
-                    backgroundColor: Colors.black.withValues(alpha: 0.5),
-                    borderColor: Colors.white.withValues(alpha: 0.12),
-                    iconColor: Colors.white,
+                    backgroundColor: AppChromeColors.modalBarrier,
+                    borderColor: AppChromeColors.overlaySubtleBorder,
+                    iconColor: AppChromeColors.white,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),

@@ -4,7 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 
 /// 应用视觉主题与调色板 (Notion 风格暖纸本极简工作台)
 ///
@@ -20,19 +20,12 @@ class AppTheme {
   static const Color skyTint = Color(0xFFE6F3FE); // Ghost CTA bg / 浅蓝底
   static const Color signalBlue = Color(0xFF097FE8);
   static const Color skyWash = Color(0xFF62AEF0);
-  static const Color midnightInk = Color(0xFF02093A);
 
-  static const Color inkBlack = Color(0xFF000000);
   static const Color charcoal = Color(0xFF111111);
   static const Color graphite = Color(0xFF615D59);
-  static const Color slate = Color(0xFF696969);
   static const Color stone = Color(0xFF757575);
 
-  static const Color marigold = Color(0xFFFFB110);
   static const Color coral = Color(0xFFF64932);
-  static const Color saffron = Color(0xFFE89D01);
-  static const Color vermillion = Color(0xFFE32D14);
-  static const Color mocha = Color(0xFFB18164);
 
   static const Color success = Color(0xFF0F9960);
   static const Color warning = Color(0xFFD9822B);
@@ -42,9 +35,6 @@ class AppTheme {
   // --- 语义映射 ---
   static const Color background = paperWarmth;
   static const Color surface = pureWhite;
-  static const Color surfaceElevated = Color(0xFFFAFAF9);
-  static const Color surfaceMuted = Color(0xFFF0EFEB);
-  static const Color surfaceVariant = paperWarmth;
   static const Color border = Color(
     0x14000000,
   ); // 1px hairline border (rgba(0,0,0,0.08))

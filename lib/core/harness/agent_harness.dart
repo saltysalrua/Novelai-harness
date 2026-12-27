@@ -139,10 +139,6 @@ class AgentHarness {
     return removed;
   }
 
-  void clearQueuedInputs() {
-    if (_inputQueue.clear()) onContextChanged?.call();
-  }
-
   String? _compactionSummary;
   String? _compactedMemorySnapshot;
   final Set<String> _collapsedImageMessageIds = {};
@@ -455,30 +451,34 @@ class AgentHarness {
             overflowRecoveryAttempted: overflowRecoveryAttempted,
           );
           yield* HarnessTurnStreamer.runTurnWithRetry(
-            provider: provider!,
-            buildRequestMessages: () => _buildRequestMessages(
-              systemPrompt,
-              includeTurnDeltas: useMidConv,
+            request: HarnessTurnRequest(
+              provider: provider!,
+              buildRequestMessages: () => _buildRequestMessages(
+                systemPrompt,
+                includeTurnDeltas: useMidConv,
+              ),
+              activeTools: activeTools,
+              toolsForTurn: toolsForTurn,
+              wrapUpMode: wrapUpMode,
+              useMidConv: useMidConv,
+              temperature: temperature,
+              promptCacheKey: recorder?.sessionId,
+              providerLabel: providerLabel,
+              sendEpoch: _sendEpoch,
+              nextReplySequence: () => ++_replySequence,
             ),
-            activeTools: activeTools,
-            toolsForTurn: toolsForTurn,
-            wrapUpMode: wrapUpMode,
-            useMidConv: useMidConv,
-            temperature: temperature,
-            promptCacheKey: recorder?.sessionId,
-            providerLabel: providerLabel,
-            sendEpoch: _sendEpoch,
-            maxRetryAttempts: maxRetryAttempts,
-            retryBaseDelay: retryBaseDelay,
-            maxRetryDelay: maxRetryDelay,
-            retryRandom: _retryRandom,
-            compactionEnabled: compactionEnabled,
-            contextWindowTokens: contextWindowTokens,
+            retryConfig: HarnessRetryConfig(
+              maxRetryAttempts: maxRetryAttempts,
+              retryBaseDelay: retryBaseDelay,
+              maxRetryDelay: maxRetryDelay,
+              random: _retryRandom,
+              compactionEnabled: compactionEnabled,
+              contextWindowTokens: contextWindowTokens,
+            ),
             isCancelled: () => run.isCancelled,
             wrapCancellable: run.events,
             waitCancellable: run.wait,
             forceCompact: () => compactContext(force: true),
-            nextReplySequence: () => ++_replySequence,
             onCancelledPartial: (partial) {
               _messages.add(partial);
               recorder?.recordMessage(partial);
@@ -689,7 +689,12 @@ class AgentHarness {
     recorder?.rewindToMessageCount(keepCount);
     final keptIds = {for (final m in _messages) m.id};
     _collapsedImageMessageIds.retainAll(keptIds);
-    if (keepCount <= _contextStartIndex) {
+    // 在 onContextChanged 重新保存之前恢复共同前缀，避免把旧分支的笔记带入新版本。
+    if (recorder case final SessionCheckpointReader reader) {
+      final checkpoint = reader.loadContextState();
+      _resetCompaction();
+      restoreContextState(checkpoint);
+    } else if (keepCount <= _contextStartIndex) {
       _resetCompaction();
     } else {
       _anchor.resetIfAnyDeltaDropped(keptIds);

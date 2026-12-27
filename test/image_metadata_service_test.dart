@@ -7,6 +7,32 @@ import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 
+// NovelAI stealth_pngcomp 按列写入 Alpha 的最低位，长度以位为单位。
+img.Image _imageWithStealth(List<int> compressed) {
+  final payload = Uint8List.fromList([
+    ...utf8.encode('stealth_pngcomp'),
+    ...(ByteData(4)..setUint32(0, compressed.length * 8)).buffer.asUint8List(),
+    ...compressed,
+  ]);
+  const height = 64;
+  final width = (payload.length * 8 + height - 1) ~/ height;
+  final image = img.Image(width: width, height: height, numChannels: 4);
+  for (var i = 0; i < width * height; i++) {
+    final bit = i < payload.length * 8
+        ? (payload[i ~/ 8] >> (7 - i % 8)) & 1
+        : 1;
+    image.setPixelRgba(
+      i ~/ height,
+      i % height,
+      i * 17 % 256,
+      i * 31 % 256,
+      i % 256,
+      254 | bit,
+    );
+  }
+  return image;
+}
+
 void main() {
   _registerBoundedDecompressionTests();
   group('ImageMetadataService Tests', () {
@@ -148,6 +174,86 @@ void main() {
         strippedPng,
       );
       expect(textDataAfter.isEmpty, isTrue);
+    });
+
+    test('脱敏移除隐写和文本，五种 PNG 滤镜均保留原始 RGB', () async {
+      const secret = '{"prompt":"private"}';
+      final image = _imageWithStealth(gzip.encode(utf8.encode(secret)))
+        ..textData = {'Comment': secret};
+      for (final filter in img.PngFilter.values) {
+        final png = img.encodePng(image, filter: filter);
+        expect(ImageMetadataService.extractStealthMetadataText(png), secret);
+        expect(ImageMetadataService.extractPngTextData(png)['Comment'], secret);
+        final clean = await ImageMetadataService.stripPngMetadataAsync(png);
+        expect(clean[25], 2, reason: filter.name);
+        expect(ImageMetadataService.extractStealthMetadataText(clean), isNull);
+        expect(ImageMetadataService.extractPngTextData(clean), isEmpty);
+        expect(
+          img.decodePng(clean)!.getBytes(),
+          image.getBytes(order: img.ChannelOrder.rgb),
+          reason: filter.name,
+        );
+      }
+    });
+
+    test('真实透明 PNG 脱敏只清除 Alpha 最低位，保留非预乘颜色', () async {
+      final image = img.Image(width: 4, height: 1, numChannels: 4);
+      for (final (x, alpha) in [0, 1, 127, 255].indexed) {
+        image.setPixelRgba(x, 0, 11, 73, 231, alpha);
+      }
+      final clean = await ImageMetadataService.stripPngMetadataAsync(
+        img.encodePng(image),
+      );
+      expect(clean[25], 6);
+      expect(img.decodePng(clean)!.getBytes(), [
+        11,
+        73,
+        231,
+        0,
+        11,
+        73,
+        231,
+        0,
+        11,
+        73,
+        231,
+        126,
+        11,
+        73,
+        231,
+        254,
+      ]);
+    });
+
+    test('无 Alpha 的 PNG 脱敏时原样保留压缩图像块', () async {
+      final image = img.Image(width: 23, height: 19);
+      img.fill(image, color: img.ColorRgb8(64, 80, 99));
+      final original = img.encodePng(image, filter: img.PngFilter.up);
+      image.textData = {'Comment': 'private'};
+      expect(
+        await ImageMetadataService.stripPngMetadataAsync(
+          img.encodePng(image, filter: img.PngFilter.up),
+        ),
+        original,
+      );
+    });
+
+    test('JPEG 与有损 WebP 在后台脱敏后输出可读 PNG', () async {
+      final image = img.Image(width: 9, height: 7);
+      img.fill(image, color: img.ColorRgb8(40, 100, 180));
+      // Pillow 编码的 9×7 有损 WebP，像素 RGB(40, 100, 180)。
+      final webp = base64Decode(
+        'UklGRj4AAABXRUJQVlA4IDIAAAAQAgCdASoJAAcAAIAIJaACdLoB+AH6AAPIAP77Gcv/uPFFI0mf9x5f/nYgm/wf/nMgAA==',
+      );
+      for (final input in [img.encodeJpg(image), webp]) {
+        final result = await ImageMetadataService.stripPngMetadataAsync(input);
+        final decoded = img.decodePng(result)!;
+        expect((decoded.width, decoded.height), (9, 7));
+        final pixel = decoded.getPixel(4, 3);
+        expect(pixel.r, closeTo(40, 3));
+        expect(pixel.g, closeTo(100, 3));
+        expect(pixel.b, closeTo(180, 3));
+      }
     });
 
     test('ImageMetadataResult JSON serialization roundtrip', () {
@@ -802,31 +908,7 @@ void _registerBoundedDecompressionTests() {
       final bombRaw = Uint8List(targetBytes)..fillRange(0, targetBytes, 0x42);
       final gzBomb = Uint8List.fromList(gzip.encode(bombRaw));
 
-      final magic = utf8.encode('stealth_pngcomp');
-      final bitLenBytes = ByteData(4)..setInt32(0, gzBomb.length * 8);
-      final payload = Uint8List.fromList([
-        ...magic,
-        ...bitLenBytes.buffer.asUint8List(),
-        ...gzBomb,
-      ]);
-
-      // Need width * height >= payload.length * 8 bits
-      final totalBits = payload.length * 8;
-      const height = 256;
-      final width = (totalBits + height - 1) ~/ height;
-      final stealthImg = img.Image(
-        width: width,
-        height: height,
-        numChannels: 4,
-      );
-      for (var bitIndex = 0; bitIndex < totalBits; bitIndex++) {
-        final byte = payload[bitIndex ~/ 8];
-        final bit = (byte >> (7 - (bitIndex % 8))) & 1;
-        final x = bitIndex ~/ height;
-        final y = bitIndex % height;
-        stealthImg.setPixelRgba(x, y, 0, 0, 0, 254 | bit);
-      }
-
+      final stealthImg = _imageWithStealth(gzBomb);
       final pngBytes = Uint8List.fromList(img.encodePng(stealthImg));
       expect(ImageMetadataService.extractStealthMetadataText(pngBytes), isNull);
     });

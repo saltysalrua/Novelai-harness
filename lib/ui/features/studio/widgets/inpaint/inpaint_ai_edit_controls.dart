@@ -190,7 +190,7 @@ class InpaintAiEditControls extends StatelessWidget {
                     'minimal' => l10n.inpaintAiEditThinkingMinimal,
                     'medium' => l10n.inpaintAiEditThinkingMedium,
                     'high' => l10n.inpaintAiEditThinkingHigh,
-                    _ => l10n.inpaintAiEditThinkingDefault,
+                    _ => l10n.commonDefault,
                   },
                   iconOf: (_) => Icons.psychology_outlined,
                   onChanged: viewModel.inpaint.setAiEditThinkingLevel,
@@ -247,8 +247,7 @@ class InpaintAiEditControls extends StatelessWidget {
                     ? inpaint.aiEditResolution
                     : '',
                 items: AiEditOptions.uiResolutions,
-                labelOf: (v) =>
-                    v.isEmpty ? l10n.inpaintAiEditDefaultResolution : v,
+                labelOf: (v) => v.isEmpty ? l10n.commonDefault : v,
                 iconOf: (_) => Icons.photo_size_select_actual_outlined,
                 onChanged: viewModel.inpaint.setAiEditResolution,
               ),

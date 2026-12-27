@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
   Widget _buildOverlayBody(BuildContext context) {
@@ -34,7 +34,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 children: [
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxl,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -46,9 +48,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                               color: context.colors.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           AppActionButton(
-                            label: l10n.inpaintImportImage,
+                            label: l10n.importImageDialogTitle,
                             icon: Icons.add_photo_alternate_outlined,
                             variant: AppActionButtonVariant.outlined,
                             onPressed: () =>
@@ -410,15 +412,17 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                       cropCanvasRect != null)
                                                   ? cropCanvasRect
                                                   : imageRect,
-                                              child: ClipRRect(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.sm,
-                                                    ),
-                                                child: AppBoundedImage(
-                                                  bytes: bytes,
-                                                  fit: BoxFit.contain,
-                                                  cacheWidth: 256,
+                                              child: RepaintBoundary(
+                                                child: ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppRadius.sm,
+                                                      ),
+                                                  child: AppBoundedImage(
+                                                    bytes: bytes,
+                                                    fit: BoxFit.contain,
+                                                    cacheWidth: 256,
+                                                  ),
                                                 ),
                                               ),
                                             );
@@ -432,110 +436,114 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                 if (isFocus && !isReviewing)
                                   Positioned.fill(
                                     child: IgnorePointer(
-                                      child: ListenableBuilder(
-                                        listenable: _viewportOverlayListenable,
-                                        builder: (context, _) {
-                                          if (!_maskVisibleNotifier.value) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          final liveEffectiveSel =
-                                              _liveEffectiveSelNorm(inpaint);
-                                          final cropNormRect =
-                                              _liveContextCropNorm(
-                                                liveEffectiveSel,
-                                                srcW,
-                                                srcH,
-                                              );
-                                          if (cropNormRect == null) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          final cropSceneRect = Rect.fromLTWH(
-                                            imageRect.left +
-                                                cropNormRect.left *
-                                                    imageRect.width,
-                                            imageRect.top +
-                                                cropNormRect.top *
-                                                    imageRect.height,
-                                            cropNormRect.width *
-                                                imageRect.width,
-                                            cropNormRect.height *
-                                                imageRect.height,
-                                          );
-                                          final cropViewportRect =
-                                              MatrixUtils.transformRect(
-                                                _transformController.value,
-                                                cropSceneRect,
-                                              );
-                                          return Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              Positioned.fromRect(
-                                                key: const ValueKey(
-                                                  'inpaint-crop-frame',
-                                                ),
-                                                rect: cropViewportRect,
-                                                child: DecoratedBox(
-                                                  decoration: BoxDecoration(
-                                                    border: Border.all(
-                                                      color: context
-                                                          .colors
-                                                          .primary
-                                                          .withValues(
-                                                            alpha: 0.45,
-                                                          ),
-                                                      width: 1.2,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          AppRadius.sm,
-                                                        ),
+                                      child: RepaintBoundary(
+                                        child: ListenableBuilder(
+                                          listenable:
+                                              _viewportOverlayListenable,
+                                          builder: (context, _) {
+                                            if (!_maskVisibleNotifier.value) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            final liveEffectiveSel =
+                                                _liveEffectiveSelNorm(inpaint);
+                                            final cropNormRect =
+                                                _liveContextCropNorm(
+                                                  liveEffectiveSel,
+                                                  srcW,
+                                                  srcH,
+                                                );
+                                            if (cropNormRect == null) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            final cropSceneRect = Rect.fromLTWH(
+                                              imageRect.left +
+                                                  cropNormRect.left *
+                                                      imageRect.width,
+                                              imageRect.top +
+                                                  cropNormRect.top *
+                                                      imageRect.height,
+                                              cropNormRect.width *
+                                                  imageRect.width,
+                                              cropNormRect.height *
+                                                  imageRect.height,
+                                            );
+                                            final cropViewportRect =
+                                                MatrixUtils.transformRect(
+                                                  _transformController.value,
+                                                  cropSceneRect,
+                                                );
+                                            return Stack(
+                                              clipBehavior: Clip.none,
+                                              children: [
+                                                Positioned.fromRect(
+                                                  key: const ValueKey(
+                                                    'inpaint-crop-frame',
                                                   ),
-                                                  child: Align(
-                                                    alignment:
-                                                        Alignment.topLeft,
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 5,
-                                                            vertical: 2,
-                                                          ),
-                                                      decoration: BoxDecoration(
+                                                  rect: cropViewportRect,
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      border: Border.all(
                                                         color: context
                                                             .colors
-                                                            .primary,
-                                                        borderRadius:
-                                                            const BorderRadius.only(
-                                                              topLeft:
-                                                                  Radius.circular(
-                                                                    3,
-                                                                  ),
-                                                              bottomRight:
-                                                                  Radius.circular(
-                                                                    3,
-                                                                  ),
+                                                            .primary
+                                                            .withValues(
+                                                              alpha: 0.45,
                                                             ),
+                                                        width: 1.2,
                                                       ),
-                                                      child: Text(
-                                                        l10n.inpaintOverlayContextCrop(
-                                                          inpaint.contextPadding
-                                                              .round(),
-                                                        ),
-                                                        style: TextStyle(
-                                                          fontSize: 9,
-                                                          fontWeight:
-                                                              FontWeight.w600,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            AppRadius.sm,
+                                                          ),
+                                                    ),
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.topLeft,
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 5,
+                                                              vertical: 2,
+                                                            ),
+                                                        decoration: BoxDecoration(
                                                           color: context
                                                               .colors
-                                                              .onPrimary,
+                                                              .primary,
+                                                          borderRadius:
+                                                              const BorderRadius.only(
+                                                                topLeft:
+                                                                    Radius.circular(
+                                                                      3,
+                                                                    ),
+                                                                bottomRight:
+                                                                    Radius.circular(
+                                                                      3,
+                                                                    ),
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          l10n.inpaintOverlayContextCrop(
+                                                            inpaint
+                                                                .contextPadding
+                                                                .round(),
+                                                          ),
+                                                          style: TextStyle(
+                                                            fontSize: 9,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: context
+                                                                .colors
+                                                                .onPrimary,
+                                                          ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
                                                 ),
-                                              ),
-                                            ],
-                                          );
-                                        },
+                                              ],
+                                            );
+                                          },
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -584,49 +592,51 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                     tool == InpaintTool.rect &&
                                     !inpaint.hasEffectiveBrushMask)
                                   Positioned.fill(
-                                    child: ListenableBuilder(
-                                      listenable: _cornerHandlesListenable,
-                                      builder: (context, _) {
-                                        if (!_maskVisibleNotifier.value ||
-                                            _isPanModeNotifier.value ||
-                                            _isSpacePressedNotifier.value) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final displaySelNorm =
-                                            _currentDisplaySelNorm(
-                                              inpaint,
-                                              tool,
-                                            );
-                                        if (displaySelNorm == null) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        final displaySelScene = Rect.fromLTWH(
-                                          imageRect.left +
-                                              displaySelNorm.left *
-                                                  imageRect.width,
-                                          imageRect.top +
-                                              displaySelNorm.top *
-                                                  imageRect.height,
-                                          displaySelNorm.width *
-                                              imageRect.width,
-                                          displaySelNorm.height *
-                                              imageRect.height,
-                                        );
-                                        final displaySelViewport =
-                                            MatrixUtils.transformRect(
-                                              _transformController.value,
-                                              displaySelScene,
-                                            );
-                                        return Stack(
-                                          clipBehavior: Clip.none,
-                                          children: _buildCornerHandles(
-                                            imageRect,
-                                            displaySelNorm,
-                                            displaySelViewport,
-                                            _activeHandleNotifier.value,
-                                          ),
-                                        );
-                                      },
+                                    child: RepaintBoundary(
+                                      child: ListenableBuilder(
+                                        listenable: _cornerHandlesListenable,
+                                        builder: (context, _) {
+                                          if (!_maskVisibleNotifier.value ||
+                                              _isPanModeNotifier.value ||
+                                              _isSpacePressedNotifier.value) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          final displaySelNorm =
+                                              _currentDisplaySelNorm(
+                                                inpaint,
+                                                tool,
+                                              );
+                                          if (displaySelNorm == null) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          final displaySelScene = Rect.fromLTWH(
+                                            imageRect.left +
+                                                displaySelNorm.left *
+                                                    imageRect.width,
+                                            imageRect.top +
+                                                displaySelNorm.top *
+                                                    imageRect.height,
+                                            displaySelNorm.width *
+                                                imageRect.width,
+                                            displaySelNorm.height *
+                                                imageRect.height,
+                                          );
+                                          final displaySelViewport =
+                                              MatrixUtils.transformRect(
+                                                _transformController.value,
+                                                displaySelScene,
+                                              );
+                                          return Stack(
+                                            clipBehavior: Clip.none,
+                                            children: _buildCornerHandles(
+                                              imageRect,
+                                              displaySelNorm,
+                                              displaySelViewport,
+                                              _activeHandleNotifier.value,
+                                            ),
+                                          );
+                                        },
+                                      ),
                                     ),
                                   ),
 
@@ -710,8 +720,16 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                       ),
                     ] else ...[
                       // 7. 桌面端顶部浮动工具坞 (主工具栏精简不截断，笔刷滑条以二级迷你胶囊折在正下方)
-                      Positioned(
+                      AnimatedPositioned(
                         key: const ValueKey('inpaint-dock'),
+                        duration: AppMotion.resolveDuration(
+                          context,
+                          AppMotionDurations.fast,
+                        ),
+                        curve: AppMotion.resolveCurve(
+                          context,
+                          AppMotionCurves.smoothOut,
+                        ),
                         top: 14,
                         left: vm.layout.isLeftSidebarCollapsed ? 60 : edge,
                         right: edge,
@@ -975,7 +993,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 width: 14,
                 height: 14,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppChromeColors.white,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: activeHandleIndex == corner
@@ -983,13 +1001,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                         : context.colors.primary,
                     width: 2.2,
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 3,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
+                  boxShadow: AppShadows.inpaintHandle,
                 ),
               ),
             ),

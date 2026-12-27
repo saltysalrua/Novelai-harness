@@ -12,13 +12,6 @@ enum AnnotationToolMode {
 
   final String label;
   const AnnotationToolMode(this.label);
-
-  String localizedLabel(BuildContext context) {
-    return switch (this) {
-      AnnotationToolMode.rect => context.l10n.boardToolRect,
-      AnnotationToolMode.point => context.l10n.boardToolPoint,
-    };
-  }
 }
 
 /// 自由大画布顶部浮动工具坞 (漫游/圈选/图钉/便利贴/参考图/粘贴/适应视口)
@@ -52,7 +45,10 @@ class BoardAnnotationToolbar extends StatelessWidget {
     final l10n = context.l10n;
 
     return AppFloatingDock(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 5,
+      ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -64,14 +60,14 @@ class BoardAnnotationToolbar extends StatelessWidget {
               isSelected: isPanMode,
               onTap: onPanModeToggled,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             BoardToolbarItem(
               icon: Icons.crop_square_rounded,
               label: l10n.boardToolRect,
               isSelected: !isPanMode && toolMode == AnnotationToolMode.rect,
               onTap: () => onToolModeChanged(AnnotationToolMode.rect),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             BoardToolbarItem(
               icon: Icons.push_pin_outlined,
               label: l10n.boardToolPoint,
@@ -87,7 +83,7 @@ class BoardAnnotationToolbar extends StatelessWidget {
               isSelected: false,
               onTap: onAddNote,
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             BoardToolbarItem(
               icon: Icons.add_photo_alternate_outlined,
               label: l10n.boardToolAddImage,
@@ -95,16 +91,16 @@ class BoardAnnotationToolbar extends StatelessWidget {
               onTap: onImportImage,
             ),
             if (onPickHistoryReference != null) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               BoardToolbarItem(
                 key: const Key('board_pick_history_ref_button'),
                 icon: Icons.collections_outlined,
-                label: l10n.annotHistoryTitle.trim(),
+                label: l10n.history,
                 isSelected: false,
                 onTap: onPickHistoryReference!,
               ),
             ],
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             BoardToolbarItem(
               icon: Icons.content_paste_rounded,
               label: l10n.boardToolPasteImage(

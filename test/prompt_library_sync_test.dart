@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_manager.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
@@ -1686,6 +1687,195 @@ void main() {
         expect(piRestored, piJsonl);
       },
     );
+
+    group('Missing skill package', () {
+      const cfg = CloudSyncConfig(
+        endpoint: 'https://sync.example.com',
+        token: 'v2-token',
+        namespace: 'default',
+        enabledScopes: {CloudSyncScope.agentBundle},
+      );
+      const skill = Skill(
+        id: 'reference',
+        name: 'Reference',
+        description: 'desc',
+        systemPrompt: 'read notes',
+      );
+      final files = {
+        'ref/a.txt': utf8.encode('first'),
+        'ref/b.txt': utf8.encode('second'),
+        'scripts/__init__.py': Uint8List(0),
+      };
+      late _FakeV2CloudSyncServer server;
+      late SkillPackageService packages;
+      late Skill installed;
+      late _TestCloudSyncAdapter adapter;
+      late CloudSyncService service;
+
+      setUp(() async {
+        final root = await Directory.systemTemp.createTemp('cs_skill_');
+        final library = PromptLibraryService.instance;
+        library.setCustomStorageDirectory(root.path);
+        addTearDown(() async {
+          library.setCustomStorageDirectory(null);
+          await root.delete(recursive: true);
+        });
+        packages = SkillPackageService(
+          rootDirectory: () async => Directory('${root.path}/skills'),
+        );
+        installed = await packages.install(
+          SkillPackage(skill: skill, files: files),
+          skill,
+        );
+        adapter = _TestCloudSyncAdapter(
+          config: AppConfig(customSkills: [installed]),
+          skillPackageService: packages,
+        );
+        server = _FakeV2CloudSyncServer(expectedToken: cfg.token);
+        service = CloudSyncService(
+          libraryService: library,
+          httpClient: server.client,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+      });
+
+      test(
+        'auto-sync restores resources without replacing the cloud copy',
+        () async {
+          await service.sync(cfg, adapter: adapter);
+          final revision = server.scopeRevs['default::agent_bundle'];
+          await packages.deletePackage(installed);
+          final errors = <String>[];
+          DiagnosticLogger.setSink(
+            (
+              message, {
+              required scope,
+              required operation,
+              required sanitizedError,
+              stackTrace,
+            }) => errors.add(message),
+          );
+          addTearDown(() => DiagnosticLogger.setSink(null));
+
+          final result = await service.sync(
+            cfg,
+            adapter: adapter,
+            isAuto: true,
+          );
+          expect(result.totalPushed, 0);
+          expect(server.scopeRevs['default::agent_bundle'], revision);
+          expect(errors, isEmpty);
+          final restored = adapter.config.customSkills.single;
+          for (final file in files.entries) {
+            expect(await packages.readResource(restored, file.key), file.value);
+          }
+          expect(
+            (await service.sync(cfg, adapter: adapter)).hasChanges,
+            isFalse,
+          );
+        },
+      );
+
+      test(
+        'no backup leaves the skill local and other documents sync',
+        () async {
+          await packages.deletePackage(installed);
+          const preset = AgentPreset(
+            id: 'working',
+            name: 'Working',
+            description: 'desc',
+            systemPrompt: 'test',
+            isBuiltin: false,
+          );
+          adapter.config = adapter.config.copyWith(presets: [preset]);
+          final result = await service.sync(
+            cfg,
+            adapter: adapter,
+            isAuto: true,
+          );
+          expect(result.warnings, hasLength(1));
+          expect(server.docsByNsScope['default::agent_bundle']!.keys, [
+            'preset:working',
+          ]);
+          expect(
+            adapter.config.customSkills.single.toJson(),
+            installed.toJson(),
+          );
+          await expectLater(
+            service.sync(
+              cfg,
+              adapter: adapter,
+              mode: PromptLibrarySyncMode.forcePush,
+            ),
+            throwsA(isA<PromptLibrarySyncException>()),
+          );
+        },
+      );
+
+      test(
+        'a skipped cloud edit is still available after local repair',
+        () async {
+          await service.sync(cfg, adapter: adapter);
+          const scope = 'default::agent_bundle';
+          final remote = server.docsByNsScope[scope]!['skill:reference']!;
+          final payload = remote['payload'] as Map<String, dynamic>;
+          payload['systemPrompt'] = 'updated on another device';
+          remote['revision'] = server.scopeRevs[scope] =
+              server.scopeRevs[scope]! + 1;
+          await packages.deletePackage(installed);
+          adapter.config = adapter.config.copyWith(
+            customSkills: [
+              installed.copyWith(systemPrompt: 'unsynced local edit'),
+            ],
+          );
+          await service.sync(cfg, adapter: adapter, isAuto: true);
+          expect(
+            adapter.config.customSkills.single.systemPrompt,
+            'unsynced local edit',
+          );
+          final restored = await packages.install(
+            SkillPackage(skill: skill, files: files),
+            skill,
+          );
+          adapter.config = adapter.config.copyWith(customSkills: [restored]);
+          await service.sync(cfg, adapter: adapter, isAuto: true);
+          expect(
+            adapter.config.customSkills.single.systemPrompt,
+            'updated on another device',
+          );
+        },
+      );
+
+      test(
+        'a missing cloud blob never installs a partial replacement',
+        () async {
+          await service.sync(cfg, adapter: adapter);
+          await packages.deletePackage(installed);
+          final lost = server.blobs.entries.first;
+          server.blobs.remove(lost.key);
+          final result = await service.sync(
+            cfg,
+            adapter: adapter,
+            isAuto: true,
+          );
+          expect(result.totalPulled, 0);
+          expect(
+            result.items.single.appliedResolution,
+            CloudSyncResolution.skip,
+          );
+          expect(
+            adapter.config.customSkills.single.toJson(),
+            installed.toJson(),
+          );
+          server.blobs[lost.key] = lost.value;
+          await service.sync(cfg, adapter: adapter, isAuto: true);
+          final restored = adapter.config.customSkills.single;
+          for (final file in files.entries) {
+            expect(await packages.readResource(restored, file.key), file.value);
+          }
+        },
+      );
+    });
 
     test(
       'CloudSyncService v2 batch syncs all 7 new scopes across devices, short-circuits unchanged sync to 1 HTTP request, honors scope selection and daily budget guard',
@@ -4228,7 +4418,7 @@ void main() {
   });
 }
 
-class _TestCloudSyncAdapter implements CloudSyncLocalAdapter {
+class _TestCloudSyncAdapter implements CloudSyncHost {
   _TestCloudSyncAdapter({
     required this.config,
     this.usageLedger,

@@ -154,19 +154,6 @@ class AppAccentController {
     );
   }
 
-  /// 手动模式：立即应用种子色 (持久化由调用方经 updateConfig 落盘)
-  void applyManualSeed(Color seed) {
-    final current = state.value;
-    state.value = AccentThemeState(
-      mode: AppAccentMode.manual,
-      variant: current.variant,
-      seed: seed,
-      backgroundMode: current.backgroundMode,
-      customLightBackground: current.customLightBackground,
-      customDarkBackground: current.customDarkBackground,
-    );
-  }
-
   /// 测试辅助：复位为出厂默认蓝
   @visibleForTesting
   void resetForTest() {

@@ -29,18 +29,18 @@ class TagAutocompleteAnchor extends StatefulWidget {
   /// 是否在建议项中显示中文释义 (设置项控制)
   final bool showTranslation;
 
-  /// 离线词典查询回调（未注入时默认走 TagSearchController.shared）
+  /// 离线词典查询回调（未注入时默认走 TagSearchController）
   final Future<List<TagSuggestion>> Function(String query, {int limit})?
   onSearchOfflineTags;
 
-  /// 在线语义检索回调（未注入时默认走 TagSearchController.shared）
+  /// 在线语义检索回调（未注入时默认走 TagSearchController）
   final Future<List<TagSuggestion>> Function(String query, {int limit})?
   onSearchOnlineTags;
 
-  /// 在线语义检索开关检查（未注入时默认走 TagSearchController.shared）
+  /// 在线语义检索开关检查（未注入时默认走 TagSearchController）
   final bool Function()? isOnlineSemanticEnabled;
 
-  /// 中日韩查询判定（未注入时默认走 TagSearchController.shared）
+  /// 中日韩查询判定（未注入时默认走 TagSearchController）
   final bool Function(String query)? isCjkQuery;
 
   const TagAutocompleteAnchor({
@@ -207,7 +207,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
 
   Future<void> _searchAndShow(String query, int epoch) async {
     if (!_isCurrentSearch(epoch)) return;
-    const tagSearch = TagSearchController.shared;
+    final tagSearch = TagSearchController();
 
     // 1) 离线词库立即可用：前缀/别名/中文释义匹配
     final offline =

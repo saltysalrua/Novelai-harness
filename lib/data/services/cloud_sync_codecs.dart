@@ -9,10 +9,10 @@ import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -239,6 +239,12 @@ class CloudSyncCodecs {
       'defaultResolution': config.defaultResolution.key,
       'customWidth': config.customWidth,
       'customHeight': config.customHeight,
+      'favoriteResolutions': config.favoriteResolutions
+          .map((e) => e.toJson())
+          .toList(),
+      'recentResolutions': config.recentResolutions
+          .map((e) => e.toJson())
+          .toList(),
       'defaultSteps': config.defaultSteps,
       'defaultScale': config.defaultScale,
       'defaultCfgRescale': config.defaultCfgRescale,
@@ -328,6 +334,23 @@ class CloudSyncCodecs {
               .toList(growable: false)
         : base.inboxOrganizerExcludedCategories;
 
+    final rawFavorites = payload['favoriteResolutions'];
+    final nextFavorites = rawFavorites is List
+        ? _parseSyncedResolutionList(
+            rawFavorites,
+            maxCount: ResolutionEntry.maxFavorites,
+            forceFavorite: true,
+          )
+        : base.favoriteResolutions;
+
+    final rawRecents = payload['recentResolutions'];
+    final nextRecents = rawRecents is List
+        ? _parseSyncedResolutionList(
+            rawRecents,
+            maxCount: ResolutionEntry.maxRecents,
+          )
+        : base.recentResolutions;
+
     final hasLightBg = payload.containsKey('customLightBackgroundColor');
     final nextLightBg = payload['customLightBackgroundColor'] as String?;
     final hasDarkBg = payload.containsKey('customDarkBackgroundColor');
@@ -350,6 +373,8 @@ class CloudSyncCodecs {
           (payload['customWidth'] as num?)?.toInt() ?? base.customWidth,
       customHeight:
           (payload['customHeight'] as num?)?.toInt() ?? base.customHeight,
+      favoriteResolutions: nextFavorites,
+      recentResolutions: nextRecents,
       defaultSteps:
           (payload['defaultSteps'] as num?)?.toInt() ?? base.defaultSteps,
       defaultScale:
@@ -724,4 +749,22 @@ class CloudSyncCodecs {
     Map<String, dynamic>? local,
     Map<String, dynamic>? remote,
   ) => _CloudSyncDiffCodecs.diffInboxItem(local, remote);
+
+  static List<ResolutionEntry> _parseSyncedResolutionList(
+    List<dynamic> rawList, {
+    required int maxCount,
+    bool forceFavorite = false,
+  }) {
+    final seen = <String>{};
+    final result = <ResolutionEntry>[];
+    for (final item in rawList) {
+      if (item is! Map) continue;
+      final parsed = ResolutionEntry.fromJson(Map<String, dynamic>.from(item));
+      if (parsed == null) continue;
+      if (!seen.add(parsed.key)) continue;
+      result.add(forceFavorite ? parsed.copyWith(isFavorite: true) : parsed);
+      if (result.length >= maxCount) break;
+    }
+    return List<ResolutionEntry>.unmodifiable(result);
+  }
 }

@@ -20,7 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 /// 图片元数据读取与查看弹窗：
@@ -131,19 +131,24 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       verticalMarginDesktop: 40.0,
       hasPreview: hasImage,
       singlePaneBuilder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 18),
+        padding: const EdgeInsets.fromLTRB(22, AppSpacing.lg, 22, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildTopHeader(context),
             Expanded(child: _buildDetailsScroll(context, meta)),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildBottomActionButtons(context, meta),
           ],
         ),
       ),
       narrowBuilder: (context, constraints) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -151,7 +156,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             Expanded(
               child: SingleChildScrollView(
                 controller: _detailsScrollController,
-                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -177,7 +182,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             _buildBottomActionButtons(context, meta),
           ],
         ),
@@ -201,7 +206,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       ),
       // 右侧一体式参数详情与选择回填
       detailPane: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 16, 20, 18),
+        padding: const EdgeInsets.fromLTRB(
+          14,
+          AppSpacing.lg,
+          AppSpacing.xl,
+          18,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -251,7 +261,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         AppIconButton(
           icon: Icons.close_rounded,
           size: 28,
@@ -295,7 +305,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   Widget _buildDetailsScroll(BuildContext context, ImageMetadataResult meta) {
     return SingleChildScrollView(
       controller: _detailsScrollController,
-      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      padding: const EdgeInsets.only(top: 10, bottom: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: _buildDetailSections(context, meta),
@@ -313,11 +323,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     return [
       // 1. 来源软件 + 尺寸摘要 (无边框轻量行)
       _buildSummaryRow(context, meta),
-      const SizedBox(height: 12),
+      const SizedBox(height: AppSpacing.md),
 
       if (!meta.hasData) ...[
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -329,7 +342,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                 size: 16,
                 color: colors.textMuted,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   l10n.metadataNoParamsNotice,
@@ -339,7 +352,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
       ],
 
       // 2. 可选回填字段 (去外框，保留简洁交互胶囊)
@@ -359,7 +372,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           borderColor: Colors.transparent,
           onCopy: () => _copyText(meta.prompt, l10n.metadataCopiedPrompt),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
       ],
 
       // 4. 负向提示词
@@ -374,19 +387,19 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           onCopy: () =>
               _copyText(meta.negativePrompt, l10n.metadataCopiedNegativePrompt),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
       ],
 
       // 5. 多角色提示词
       if (meta.characterPrompts.isNotEmpty) ...[
         _buildCharacterPromptsSection(context, meta),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
       ],
 
       // 6. 生成参数网格 (有生成数据时展示)
       if (meta.hasData) ...[
         _buildParametersSection(context, meta),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
       ],
 
       // 7. 原始 JSON 折叠面板
@@ -398,12 +411,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   Widget _buildSummaryRow(BuildContext context, ImageMetadataResult meta) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final widthStr = meta.width != null
-        ? '${meta.width}'
-        : l10n.metadataDimensionAuto;
-    final heightStr = meta.height != null
-        ? '${meta.height}'
-        : l10n.metadataDimensionAuto;
+    final widthStr = meta.width != null ? '${meta.width}' : l10n.commonAuto;
+    final heightStr = meta.height != null ? '${meta.height}' : l10n.commonAuto;
 
     return Wrap(
       spacing: 8,
@@ -412,7 +421,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       children: [
         if (meta.software.isNotEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: 3,
+            ),
             decoration: BoxDecoration(
               color: colors.primaryTint,
               borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -427,7 +439,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ),
           ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 3,
+          ),
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -453,17 +468,17 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     String labelOf(MetadataImportField field) => switch (field) {
       MetadataImportField.prompt => l10n.metadataPromptTitle,
       MetadataImportField.negativePrompt => l10n.metadataNegativePromptTitle,
-      MetadataImportField.characters => l10n.metadataCharacterPromptsTitle,
-      MetadataImportField.model => l10n.metadataParamModel,
+      MetadataImportField.characters => l10n.charPromptDeckTabCharacter,
+      MetadataImportField.model => l10n.paramsSectionModel,
       MetadataImportField.resolution => l10n.resolutionTitle,
-      MetadataImportField.sampler => l10n.metadataParamSampler,
-      MetadataImportField.steps => l10n.metadataParamSteps,
+      MetadataImportField.sampler => l10n.paramsSectionSampler,
+      MetadataImportField.steps => l10n.paramsSteps,
       MetadataImportField.scale => 'CFG Scale',
       MetadataImportField.cfgRescale => 'CFG Rescale',
-      MetadataImportField.seed => l10n.metadataParamSeed,
-      MetadataImportField.noiseSchedule => l10n.metadataParamNoiseSchedule,
+      MetadataImportField.seed => l10n.paramsSectionSeed,
+      MetadataImportField.noiseSchedule => l10n.paramsSectionNoiseSchedule,
       MetadataImportField.quality => l10n.metadataImportQuality,
-      MetadataImportField.ucPreset => l10n.metadataParamUcPreset,
+      MetadataImportField.ucPreset => l10n.promptsUcPreset,
       MetadataImportField.transparentBackground =>
         l10n.metadataParamTransparentBg,
     };
@@ -535,7 +550,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionTitle(text: l10n.metadataCharacterPromptsTitle),
+        _SectionTitle(text: l10n.charPromptDeckTabCharacter),
         const SizedBox(height: 6),
         ...List.generate(meta.characterPrompts.length, (idx) {
           final prompt = meta.characterPrompts[idx];
@@ -553,20 +568,20 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.metadataCharacterIndex(idx + 1),
+                  l10n.charPromptDefaultName(idx + 1),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color: colors.primary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 SelectableText(
                   prompt,
                   style: TextStyle(fontSize: 12, color: colors.textPrimary),
                 ),
                 if (neg.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: AppSpacing.xs),
                   SelectableText(
                     l10n.metadataNegativePrefix(neg),
                     style: TextStyle(fontSize: 11, color: colors.textSecondary),
@@ -588,17 +603,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     final l10n = context.l10n;
     final items = <_ParamItem>[
       _ParamItem(
-        l10n.metadataParamModel,
+        l10n.paramsSectionModel,
         meta.model ?? l10n.metadataParamUnknown,
       ),
-      _ParamItem(
-        l10n.metadataParamSampler,
-        meta.sampler ?? l10n.metadataParamDefault,
-      ),
-      _ParamItem(
-        l10n.metadataParamSteps,
-        meta.steps != null ? '${meta.steps}' : '28',
-      ),
+      _ParamItem(l10n.paramsSectionSampler, meta.sampler ?? l10n.commonDefault),
+      _ParamItem(l10n.paramsSteps, meta.steps != null ? '${meta.steps}' : '28'),
       _ParamItem(
         'CFG Scale',
         meta.scale != null ? '${meta.scale}' : '5.0',
@@ -607,16 +616,16 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       if (meta.cfgRescale != null && meta.cfgRescale! > 0)
         _ParamItem('CFG Rescale', '${meta.cfgRescale}', isMonospace: true),
       _ParamItem(
-        l10n.metadataParamSeed,
-        meta.seed != null ? '${meta.seed}' : l10n.metadataParamSeedRandom,
+        l10n.paramsSectionSeed,
+        meta.seed != null ? '${meta.seed}' : l10n.paramsSeedModeRandomShort,
         isMonospace: true,
       ),
       if (meta.noiseSchedule != null)
-        _ParamItem(l10n.metadataParamNoiseSchedule, meta.noiseSchedule!),
+        _ParamItem(l10n.paramsSectionNoiseSchedule, meta.noiseSchedule!),
       if (meta.qualityPreset != null)
         _ParamItem(l10n.metadataParamQualityPreset, meta.qualityPreset!),
       if (meta.ucPreset != null)
-        _ParamItem(l10n.metadataParamUcPreset, meta.ucPreset!),
+        _ParamItem(l10n.promptsUcPreset, meta.ucPreset!),
       if (meta.transparentBackground == true)
         _ParamItem(l10n.metadataParamTransparentBg, l10n.metadataParamEnabled),
     ];
@@ -627,7 +636,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         _SectionTitle(text: l10n.metadataParametersTitle),
         const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 6,
+          ),
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -654,7 +666,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       initiallyExpanded: false,
       isCard: false,
       headerPadding: const EdgeInsets.symmetric(vertical: 6),
-      contentPadding: const EdgeInsets.only(top: 4),
+      contentPadding: const EdgeInsets.only(top: AppSpacing.xs),
       trailing: AppIconButton(
         icon: Icons.copy_rounded,
         size: 26,
@@ -695,7 +707,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     final hasWatermark = _blindResult!.isNotEmpty;
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 9,
+      ),
       decoration: BoxDecoration(
         color: hasWatermark ? colors.primaryTint : colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -767,7 +782,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.add_photo_alternate_outlined,
-          label: l10n.metadataImportToCanvas,
+          label: l10n.pasteActionImportToCanvas,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
@@ -789,7 +804,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.transform_outlined,
-          label: l10n.metadataSendToImg2Img,
+          label: l10n.canvasActionSendToImg2Img,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
@@ -813,7 +828,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.auto_fix_high_outlined,
-          label: l10n.metadataSendToInpaint,
+          label: l10n.pasteActionInpaint,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
@@ -927,7 +942,10 @@ class _InlineTextLink extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       hoverColor: colors.primaryTint.withValues(alpha: 0.6),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: 2,
+      ),
       semanticLabel: label,
       semanticButton: true,
       child: Text(

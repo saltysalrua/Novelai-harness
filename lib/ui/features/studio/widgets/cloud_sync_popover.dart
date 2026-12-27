@@ -175,7 +175,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  l10n.settingsTabCloudSync,
+                  l10n.librarySyncButton,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -199,7 +199,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                 ],
                 AppIconButton(
                   key: const Key('cloud_sync_popover_settings_button'),
@@ -304,11 +304,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
             AppBadgeVariant.primary,
           )
         : !isReady
-        ? (
-            colors.warning,
-            l10n.librarySyncStatusUnconfigured,
-            AppBadgeVariant.warning,
-          )
+        ? (colors.warning, l10n.commonNotConfigured, AppBadgeVariant.warning)
         : hasError
         ? (colors.error, l10n.librarySyncStatusError, AppBadgeVariant.error)
         : ctrl.lastWorkerProtocolVersion == 1
@@ -333,14 +329,17 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         : lastSyncText;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+      padding: const EdgeInsets.fromLTRB(14, AppSpacing.xs, 14, 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. 轻盈单卡状态摘要（无嵌套卡片、高信噪比两行）
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 10,
+            ),
             decoration: BoxDecoration(
               color: colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -365,7 +364,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                         shape: BoxShape.circle,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         hostLabel,
@@ -379,14 +378,14 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                       ),
                     ),
                     if (cfg.canSyncSecretsE2ee) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Icon(
                         Icons.lock_outline_rounded,
                         size: 12.5,
                         color: colors.textMuted,
                       ),
                     ],
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 112),
                       child: AppBadge(
@@ -399,7 +398,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.xs),
                 Padding(
                   padding: const EdgeInsets.only(left: 15),
                   child: Text(
@@ -417,7 +416,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                   visible: syncing,
                   enableBlur: false,
                   child: const Padding(
-                    padding: EdgeInsets.only(top: 8),
+                    padding: EdgeInsets.only(top: AppSpacing.sm),
                     child: AppProgressBar(value: null, height: 2.5),
                   ),
                 ),
@@ -430,7 +429,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
             visible: hasError,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -492,7 +491,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
             visible: !hasError && ctrl.isAutoPausedByFailures,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Text(
                 l10n.cloudSyncAutoPausedBanner,
                 style: TextStyle(fontSize: 11.5, color: colors.warning),
@@ -502,7 +501,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
 
           // 3. 自动同步快捷开关
           if (isReady) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             AppSettingTile.switchTile(
               key: const Key('cloud_sync_quick_auto_switch'),
               title: l10n.settingsLibrarySyncAutoTitle,

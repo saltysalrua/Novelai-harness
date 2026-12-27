@@ -3,8 +3,8 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 
 /// 统一标准卡片外壳与选区包装器 (Standard Card Shell)
 ///
@@ -238,26 +238,24 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
       child: inner,
     );
 
-    if (isInteractive) {
-      content = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => _setHovered(true),
-        onExit: (_) => _setHovered(false),
-        child: AppContextMenuRegion(
-          onShow: widget.onContextMenu,
-          child: AppTactilePressable(
-            tier: AppTactileTier.card,
-            hapticTier: AppHapticTier.light,
-            enabled: widget.onTap != null,
-            focusBorderRadius: borderRadius,
-            semanticButton: widget.onTap != null ? true : null,
-            semanticSelected: widget.onTap != null ? widget.isSelected : null,
-            onTap: widget.onTap,
-            child: content,
-          ),
+    content = MouseRegion(
+      cursor: isInteractive ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: isInteractive ? (_) => _setHovered(true) : null,
+      onExit: (_) => _setHovered(false),
+      child: AppContextMenuRegion(
+        onShow: widget.onContextMenu,
+        child: AppTactilePressable(
+          tier: AppTactileTier.card,
+          hapticTier: AppHapticTier.light,
+          enabled: widget.onTap != null,
+          focusBorderRadius: borderRadius,
+          semanticButton: widget.onTap != null ? true : null,
+          semanticSelected: widget.onTap != null ? widget.isSelected : null,
+          onTap: widget.onTap,
+          child: content,
         ),
-      );
-    }
+      ),
+    );
 
     if (widget.margin != null) {
       content = Padding(padding: widget.margin!, child: content);

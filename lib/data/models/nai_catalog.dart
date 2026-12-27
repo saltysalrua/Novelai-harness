@@ -99,9 +99,6 @@ enum NaiModel {
     _ => null,
   };
 
-  /// Native 噪声调度是否可选 (官网仅在 v3 及更早提供)
-  bool get allowsNativeNoiseSchedule => !isV4OrAbove;
-
   /// 多角色提示词数量上限 (官方文档: V5 为 22、V4/V4.5 为 6，v3 不支持)
   int get maxCharacterPrompts => isV5 ? 22 : (isV4OrAbove ? 6 : 0);
 
@@ -160,15 +157,6 @@ enum NaiModel {
       this == NaiModel.v45Curated ||
       this == NaiModel.v4Full ||
       this == NaiModel.v4Curated;
-
-  /// 官方 `.naiv4vibe` 文件 `encodings` 字典中的模型键名
-  String? get vibeEncodingKey => switch (this) {
-    NaiModel.v45Full => 'v4-5full',
-    NaiModel.v45Curated => 'v4-5curated',
-    NaiModel.v4Full => 'v4full',
-    NaiModel.v4Curated => 'v4curated',
-    _ => null,
-  };
 
   /// 从 `.naiv4vibe` 的模型键或模型 ID 解析对应的 [NaiModel]
   static NaiModel? fromVibeEncodingKey(String key) => switch (key.trim()) {

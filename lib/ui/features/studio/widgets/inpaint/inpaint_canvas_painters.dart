@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 enum _RectDragMode { none, marquee, move }
 
@@ -81,7 +81,7 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.6
-        ..color = Colors.black.withValues(alpha: 0.45)
+        ..color = AppChromeColors.black.withValues(alpha: 0.45)
         ..isAntiAlias = true,
     );
     canvas.drawCircle(
@@ -90,14 +90,14 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
-        ..color = isEraser ? Colors.white : maskColor
+        ..color = isEraser ? AppChromeColors.white : maskColor
         ..isAntiAlias = true,
     );
     // 中心精准准星小点
     canvas.drawCircle(
       center,
       1.6,
-      Paint()..color = isEraser ? Colors.white : maskColor,
+      Paint()..color = isEraser ? AppChromeColors.white : maskColor,
     );
 
     if (pixelLabel != null) {
@@ -107,7 +107,7 @@ class _BrushCursorPainter extends CustomPainter {
           style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: AppChromeColors.white,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -123,7 +123,7 @@ class _BrushCursorPainter extends CustomPainter {
             pillRect,
             const Radius.circular(AppRadius.md),
           ),
-          Paint()..color = Colors.black.withValues(alpha: 0.72),
+          Paint()..color = AppChromeColors.overlayPillBackdrop,
         );
         tp.paint(canvas, Offset(pillRect.left + 6, pillRect.top + 3));
       } finally {
@@ -244,7 +244,7 @@ class _InpaintMaskPainter extends CustomPainter {
         ..fillType = ui.PathFillType.evenOdd;
       canvas.drawPath(
         dimPath,
-        Paint()..color = Colors.black.withValues(alpha: 0.28),
+        Paint()..color = AppChromeColors.black.withValues(alpha: 0.28),
       );
     }
 
@@ -262,7 +262,7 @@ class _InpaintMaskPainter extends CustomPainter {
         final shortSide = math.min(size.width, size.height);
         final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
         final Color strokeColor = liveStrokeIsEraser
-            ? Colors.black
+            ? AppChromeColors.black
             : maskColor.withValues(alpha: 0.42);
         final BlendMode strokeBlend = liveStrokeIsEraser
             ? BlendMode.clear
@@ -418,119 +418,112 @@ class _CompareSplitOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return IgnorePointer(
-      child: ListenableBuilder(
-        listenable: listenable,
-        builder: (context, _) {
-          final split = splitNotifier.value.clamp(0.0, 1.0);
-          final matrix = transformController.value;
-          final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
-          final splitSceneX = imageRect.left + split * imageRect.width;
-          final splitViewportX = MatrixUtils.transformPoint(
-            matrix,
-            Offset(splitSceneX, imageRect.top),
-          ).dx;
+    return RepaintBoundary(
+      child: IgnorePointer(
+        child: ListenableBuilder(
+          listenable: listenable,
+          builder: (context, _) {
+            final split = splitNotifier.value.clamp(0.0, 1.0);
+            final matrix = transformController.value;
+            final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
+            final splitSceneX = imageRect.left + split * imageRect.width;
+            final splitViewportX = MatrixUtils.transformPoint(
+              matrix,
+              Offset(splitSceneX, imageRect.top),
+            ).dx;
 
-          final visibleTop = imgViewport.top.clamp(0.0, canvasSize.height);
-          final visibleBottom = imgViewport.bottom.clamp(
-            0.0,
-            canvasSize.height,
-          );
-          final lineHeight = visibleBottom - visibleTop;
-          if (lineHeight <= 4.0) return const SizedBox.shrink();
+            final visibleTop = imgViewport.top.clamp(0.0, canvasSize.height);
+            final visibleBottom = imgViewport.bottom.clamp(
+              0.0,
+              canvasSize.height,
+            );
+            final lineHeight = visibleBottom - visibleTop;
+            if (lineHeight <= 4.0) return const SizedBox.shrink();
 
-          final handleY = visibleTop + lineHeight / 2;
-          final leftWidth = splitViewportX - imgViewport.left;
-          final rightWidth = imgViewport.right - splitViewportX;
-          final labelTop = visibleTop + 8.0;
+            final handleY = visibleTop + lineHeight / 2;
+            final leftWidth = splitViewportX - imgViewport.left;
+            final rightWidth = imgViewport.right - splitViewportX;
+            final labelTop = visibleTop + 8.0;
 
-          Widget cornerBadge(String text) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.56),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-            ),
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          );
-
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // 垂直分隔线 (白色主线 + 深色外投影，明暗图均清晰可见)
-              Positioned(
-                left: splitViewportX - 1.0,
-                top: visibleTop,
-                width: 2.0,
-                height: lineHeight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.48),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
+            Widget cornerBadge(String text) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppChromeColors.black.withValues(alpha: 0.56),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(
+                  color: AppChromeColors.white.withValues(alpha: 0.22),
                 ),
               ),
-
-              // 中央圆形拉帘手柄
-              Positioned(
-                left: splitViewportX - 16,
-                top: handleY - 16,
-                width: 32,
-                height: 32,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.cardBackground,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.primary, width: 1.8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.compare_arrows_rounded,
-                    size: 16,
-                    color: colors.primary,
-                  ),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppChromeColors.white,
                 ),
               ),
+            );
 
-              // 左侧「原图」小标
-              if (leftWidth >= 56 && lineHeight >= 52)
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // 垂直分隔线 (白色主线 + 深色外投影，明暗图均清晰可见)
                 Positioned(
-                  left: math.max(8.0, imgViewport.left + 8.0),
-                  top: labelTop,
-                  child: cornerBadge(beforeLabel),
+                  left: splitViewportX - 1.0,
+                  top: visibleTop,
+                  width: 2.0,
+                  height: lineHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppChromeColors.white,
+                      boxShadow: AppShadows.inpaintAnchor,
+                    ),
+                  ),
                 ),
 
-              // 右侧「结果」小标
-              if (rightWidth >= 56 && lineHeight >= 52)
+                // 中央圆形拉帘手柄
                 Positioned(
-                  right: math.max(
-                    8.0,
-                    canvasSize.width - imgViewport.right + 8.0,
+                  left: splitViewportX - 16,
+                  top: handleY - 16,
+                  width: 32,
+                  height: 32,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.cardBackground,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.primary, width: 1.8),
+                      boxShadow: AppShadows.inpaintToolbar,
+                    ),
+                    child: Icon(
+                      Icons.compare_arrows_rounded,
+                      size: 16,
+                      color: colors.primary,
+                    ),
                   ),
-                  top: labelTop,
-                  child: cornerBadge(afterLabel),
                 ),
-            ],
-          );
-        },
+
+                // 左侧「原图」小标
+                if (leftWidth >= 56 && lineHeight >= 52)
+                  Positioned(
+                    left: math.max(8.0, imgViewport.left + 8.0),
+                    top: labelTop,
+                    child: cornerBadge(beforeLabel),
+                  ),
+
+                // 右侧「结果」小标
+                if (rightWidth >= 56 && lineHeight >= 52)
+                  Positioned(
+                    right: math.max(
+                      8.0,
+                      canvasSize.width - imgViewport.right + 8.0,
+                    ),
+                    top: labelTop,
+                    child: cornerBadge(afterLabel),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -279,7 +279,7 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
         // 1. 无占用时直接原子替换到目标路径
         final db1 = sqlite3.open(tmp1);
         db1.execute('CREATE TABLE t (v INT); INSERT INTO t VALUES (1);');
-        db1.dispose();
+        db1.close();
 
         final active1 = await TagDictionaryService.replaceDbFileSafely(
           tmp1,
@@ -296,7 +296,7 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
         try {
           final db2 = sqlite3.open(tmp2);
           db2.execute('CREATE TABLE t (v INT); INSERT INTO t VALUES (2);');
-          db2.dispose();
+          db2.close();
 
           final active2 = await TagDictionaryService.replaceDbFileSafely(
             tmp2,
@@ -312,10 +312,10 @@ hatsune_miku\t144505\t初音未来\tmiku_hatsune\t4
           try {
             expect(verifyDb.select('SELECT v FROM t').first['v'], equals(2));
           } finally {
-            verifyDb.dispose();
+            verifyDb.close();
           }
         } finally {
-          lockedHandle.dispose();
+          lockedHandle.close();
         }
       } finally {
         try {
@@ -377,7 +377,7 @@ fox_girl\t146313\t狐狸女孩,狐娘\tkitsune_girl\t0
         expect(plan3, contains('VIRTUAL TABLE INDEX'));
         expect(plan3, isNot(contains('SCAN t')));
       } finally {
-        db.dispose();
+        db.close();
       }
     });
 
@@ -435,7 +435,7 @@ quote_test\t100\t引号测试\t"quoted"\t0
         final quoted = queryTagDatabaseForTest(db, '"quoted"', limit: 5);
         expect(quoted.any((r) => r.tag == 'quote test'), isTrue);
       } finally {
-        db.dispose();
+        db.close();
       }
     });
 
@@ -475,7 +475,7 @@ quote_test\t100\t引号测试\t"quoted"\t0
         // 索引化查询应远快于 86ms+ 的全表扫描基线
         expect(medianMs, lessThan(25.0));
       } finally {
-        db.dispose();
+        db.close();
       }
     });
 
@@ -502,7 +502,7 @@ quote_test\t100\t引号测试\t"quoted"\t0
           buildTagDatabaseFromTsvForTest(db, '1girl\t100\t1个女孩\t\t0\n');
           db.execute('DROP TABLE IF EXISTS meta');
         } finally {
-          db.dispose();
+          db.close();
         }
 
         final opened = TagDictionaryService.instance
@@ -576,7 +576,7 @@ white_dress\t420000\t白裙\t\t0
         expect(hitMulti, isNotEmpty);
         expect(hitMulti.first.tag, 'white hair');
       } finally {
-        db.dispose();
+        db.close();
       }
     });
 
@@ -612,7 +612,7 @@ white_dress\t420000\t白裙\t\t0
         final medianMs = timingsUs[timingsUs.length ~/ 2] / 1000.0;
         expect(medianMs, lessThan(10.0));
       } finally {
-        db.dispose();
+        db.close();
       }
     });
 
@@ -652,7 +652,7 @@ white_dress\t420000\t白裙\t\t0
             ]),
           );
         } finally {
-          db.dispose();
+          db.close();
         }
       },
     );

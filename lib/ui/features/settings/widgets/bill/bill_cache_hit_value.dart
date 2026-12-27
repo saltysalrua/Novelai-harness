@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 账单页缓存命中率上报完整度
@@ -85,7 +86,7 @@ class BillCacheHitValue extends StatelessWidget {
     return Tooltip(
       message: reason,
       triggerMode: TooltipTriggerMode.tap,
-      waitDuration: const Duration(milliseconds: 200),
+      waitDuration: AppMotionDurations.tooltipTapDelay,
       showDuration: const Duration(seconds: 4),
       preferBelow: false,
       child: MouseRegion(

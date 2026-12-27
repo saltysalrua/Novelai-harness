@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
+import 'package:novelai_harness/data/services/export_image_decoder.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:novelai_harness/data/services/png_isolate_codec.dart';
 import 'package:novelai_harness/data/services/rgba_pixel_ops.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
@@ -20,53 +22,34 @@ part 'watermark_blind_dct.dart';
 /// 3. 盲水印 (Koch-Zhao DCT 频域隐形水印，肉眼不可见，可带载荷提取)；
 /// 4. 统一导出处理管道 (水印 -> 元数据抹除 -> 盲水印嵌入)。
 ///
-/// 架构：Skia 编解码只发生在根 isolate (`decodeToRawRgba`/`encodeRawRgbaToPng`)，
-/// 纯像素运算 (缩放/选位/合成/DCT) 在 compute isolate 内以 flat RGBA 字节执行。
+/// 导出从压缩字节到成品 PNG 全部在同一个后台 isolate 完成。
 class WatermarkService {
   // ==================== 1. 可见水印合成 ====================
 
-  /// 合成可见水印，返回合成后的 PNG 字节
-  ///
-  /// 根 isolate Skia 解码 → compute 纯像素合成 → 根 isolate Skia 编码；
-  /// 任一图片解码失败时原样返回。
+  /// 仅合成可见水印。任一图片解码失败时原样返回。
   static Future<Uint8List> applyWatermarkAsync({
     required Uint8List imageBytes,
     required Uint8List watermarkBytes,
     required WatermarkConfig config,
-  }) async {
-    final baseImage = await decodeToRawRgba(imageBytes);
-    final watermarkImage = await decodeToRawRgba(watermarkBytes);
-
-    if (baseImage == null || watermarkImage == null) {
-      return imageBytes;
-    }
-
-    final outRgba = await runIsolated(
-      _applyWatermarkIsolate,
-      _WatermarkTaskArgs(
-        base: IsolateBytes(baseImage.rgba),
-        baseWidth: baseImage.width,
-        baseHeight: baseImage.height,
-        wm: IsolateBytes(watermarkImage.rgba),
-        wmWidth: watermarkImage.width,
-        wmHeight: watermarkImage.height,
-        config: config,
-      ),
-    );
-    return encodeRawRgbaToPng(outRgba, baseImage.width, baseImage.height);
-  }
+  }) => processExportImage(
+    rawBytes: imageBytes,
+    stripMetadata: false,
+    enableWatermark: true,
+    watermarkConfig: config.copyWith(blindEnabled: false),
+    watermarkBytes: watermarkBytes,
+  );
 
   /// 可见水印纯像素合成 (compute isolate 内执行)：
   /// 缩放水印 (预乘插值防光晕) → 选位 (固定/智能) → 自动对比度 → 不透明度 → alpha 混合
-  static Uint8List _applyWatermarkPixels(
-    _WatermarkTaskArgs args, {
-    Uint8List? base,
-  }) {
-    final baseRgba = base ?? args.base.materialize();
-    final wmRgba = args.wm.materialize();
-    final config = args.config;
-    final imgW = args.baseWidth;
-    final imgH = args.baseHeight;
+  static void _applyWatermarkPixels(
+    ExportPixels base,
+    ExportPixels watermark,
+    WatermarkConfig config,
+  ) {
+    final baseRgba = base.rgba;
+    final wmRgba = watermark.rgba;
+    final imgW = base.width;
+    final imgH = base.height;
     final shortSide = math.min(imgW, imgH);
 
     // 边距与水印目标尺寸计算 (与画板交互层算法一致)
@@ -74,7 +57,7 @@ class WatermarkService {
     final targetWmW = math
         .max(1, ((shortSide * config.scalePercent) / 100.0).round())
         .clamp(1, imgW);
-    final wmAspect = args.wmHeight / args.wmWidth;
+    final wmAspect = watermark.height / watermark.width;
     // 高度做 contain 钳制，避免超高水印溢出底图 (与画板预览一致)
     var targetWmH = math.max(1, (targetWmW * wmAspect).round());
     var fittedWmW = targetWmW;
@@ -86,8 +69,8 @@ class WatermarkService {
     // 缩放水印 (预乘 alpha 后插值，避免透明底 RGB 垃圾值渗入边缘形成光晕)
     final resizedWmRgba = resizeRgbaCubicAlphaAware(
       wmRgba,
-      args.wmWidth,
-      args.wmHeight,
+      watermark.width,
+      watermark.height,
       fittedWmW,
       targetWmH,
     );
@@ -135,10 +118,9 @@ class WatermarkService {
       }
     }
 
-    final out = baseRgba;
     // 合成水印 (BlendMode.alpha 语义，透明底与原图正常混合，不会盖掉背景)
     blendAlphaRect(
-      out,
+      baseRgba,
       imgW,
       imgH,
       resizedWmRgba,
@@ -147,7 +129,6 @@ class WatermarkService {
       dstX: dstX,
       dstY: dstY,
     );
-    return out;
   }
 
   /// 自动对比度：统计水印覆盖区域的背景平均亮度，把水印向反色方向偏移
@@ -360,48 +341,20 @@ class WatermarkService {
   ///
   /// 载荷为 [text]；[strength] 1~5 控制频域扰动幅度 (越高越抗压缩)。
   /// 图像容量不足或解码失败时原样返回。
-  /// 根 isolate Skia 解码 → compute 纯像素 DCT 嵌入 → 根 isolate Skia 编码。
   static Future<Uint8List> embedBlindWatermarkAsync(
     Uint8List imageBytes, {
     required String text,
     int strength = 3,
-  }) async {
-    if (text.isEmpty) return imageBytes;
-    final image = await decodeToRawRgba(imageBytes);
-    if (image == null) return imageBytes;
+  }) => _export(
+    imageBytes,
+    stripMetadata: false,
+    payload: _WatermarkBlindCodec._buildBlindPayload(text),
+    strength: strength,
+  );
 
-    final payload = _WatermarkBlindCodec._buildBlindPayload(text);
-    if (payload == null) return imageBytes;
-
-    final outRgba = await runIsolated(
-      _embedBlindIsolate,
-      _BlindEmbedTask(
-        image: IsolateBytes(image.rgba),
-        width: image.width,
-        height: image.height,
-        payload: payload,
-        strength: strength.clamp(1, 5),
-      ),
-    );
-    if (outRgba == null) return imageBytes;
-    return encodeRawRgbaToPng(outRgba, image.width, image.height);
-  }
-
-  /// 从图像字节提取盲水印文本，无水印或校验失败返回 null
-  static Future<String?> extractBlindWatermarkAsync(
-    Uint8List imageBytes,
-  ) async {
-    final image = await decodeToRawRgba(imageBytes);
-    if (image == null) return null;
-    return runIsolated(
-      _extractBlindIsolate,
-      _BlindExtractTask(
-        image: IsolateBytes(image.rgba),
-        width: image.width,
-        height: image.height,
-      ),
-    );
-  }
+  /// 从图像字节提取盲水印文本，无水印或校验失败返回 null。
+  static Future<String?> extractBlindWatermarkAsync(Uint8List imageBytes) =>
+      runIsolated(_extractBlindIsolate, IsolateBytes(imageBytes));
 
   // ==================== 4. 统一导出处理管道 ====================
 
@@ -424,134 +377,108 @@ class WatermarkService {
     final payload = watermarkConfig?.blindEnabled == true
         ? _WatermarkBlindCodec._buildBlindPayload(blindText)
         : null;
-    if (!visible && payload == null) {
+    return _export(
+      rawBytes,
+      stripMetadata: stripMetadata,
+      visible: visible
+          ? (
+              bytes: IsolateBytes(watermarkBytes),
+              config: watermarkConfig.copyWith(clearImage: true),
+            )
+          : null,
+      payload: payload,
+      strength: watermarkConfig?.blindStrength ?? 3,
+    );
+  }
+
+  static Future<Uint8List> _export(
+    Uint8List rawBytes, {
+    required bool stripMetadata,
+    required Uint8List? payload,
+    required int strength,
+    ({IsolateBytes bytes, WatermarkConfig config})? visible,
+  }) async {
+    if (visible == null && payload == null) {
       return stripMetadata
           ? ImageMetadataService.stripPngMetadataAsync(rawBytes)
           : rawBytes;
     }
-    final base = await decodeToRawRgba(rawBytes);
-    if (base == null) return rawBytes;
-    final wm = visible ? await decodeToRawRgba(watermarkBytes) : null;
-    final transfer = IsolateBytes(base.rgba);
-    final result = await runIsolated(
-      _processExportPixels,
-      _ExportPixelTask(
-        base: transfer,
-        width: base.width,
-        height: base.height,
-        visible: wm == null
-            ? null
-            : _WatermarkTaskArgs(
-                base: transfer,
-                baseWidth: base.width,
-                baseHeight: base.height,
-                wm: IsolateBytes(wm.rgba),
-                wmWidth: wm.width,
-                wmHeight: wm.height,
-                config: watermarkConfig!,
-              ),
-        stripMetadata: stripMetadata,
-        clearAlpha: ImageMetadataService.pngMayHaveAlpha(rawBytes),
-        payload: payload,
-        strength: (watermarkConfig?.blindStrength ?? 3).clamp(1, 5),
-      ),
-    );
-    // 一次解码、一次像素任务、一次编码；每个阶段的语义顺序不变。
-    return result == null
-        ? rawBytes
-        : encodeRawRgbaToPng(result, base.width, base.height);
+    final result = await runIsolated(_processExportPixels, (
+      base: IsolateBytes(rawBytes),
+      visible: visible,
+      stripMetadata: stripMetadata,
+      payload: payload,
+      strength: strength.clamp(1, 5),
+    ));
+    return result ?? rawBytes;
   }
 }
 
-class _ExportPixelTask {
-  final IsolateBytes base;
-  final int width, height, strength;
-  final _WatermarkTaskArgs? visible;
-  final bool stripMetadata, clearAlpha;
-  final Uint8List? payload;
-  const _ExportPixelTask({
-    required this.base,
-    required this.width,
-    required this.height,
-    required this.visible,
-    required this.stripMetadata,
-    required this.clearAlpha,
-    required this.payload,
-    required this.strength,
-  });
-}
-
-Uint8List? _processExportPixels(_ExportPixelTask task) {
-  var rgba = task.base.materialize();
+Uint8List? _processExportPixels(
+  ({
+    IsolateBytes base,
+    ({IsolateBytes bytes, WatermarkConfig config})? visible,
+    bool stripMetadata,
+    Uint8List? payload,
+    int strength,
+  })
+  task,
+) {
+  final ExportPixels image;
+  try {
+    image = decodeExportPixels(task.base.materialize());
+  } catch (error, stackTrace) {
+    // 请求脱敏时不能把仍含提示词的原图当作导出成功。
+    if (task.stripMetadata) rethrow;
+    DiagnosticLogger.logError(
+      scope: 'WatermarkService',
+      operation: 'processExportPixels.decode',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return null;
+  }
   var changed = false;
   if (task.visible case final visible?) {
     try {
-      rgba = WatermarkService._applyWatermarkPixels(visible, base: rgba);
+      final watermark = decodeExportPixels(visible.bytes.materialize());
+      WatermarkService._applyWatermarkPixels(image, watermark, visible.config);
       changed = true;
-    } catch (e, st) {
-      /* 与原管线相同：可见水印失败不阻断后续处理 */
+    } catch (error, stackTrace) {
+      // 可见水印失败不阻断脱敏或盲水印。
       DiagnosticLogger.logError(
         scope: 'WatermarkService',
         operation: 'processExportPixels.visibleWatermark',
-        error: e,
-        stackTrace: st,
+        error: error,
+        stackTrace: stackTrace,
       );
     }
   }
-  if (task.stripMetadata) {
-    if (changed || task.clearAlpha) {
-      ImageMetadataService.clearAlphaLsbInPlace(rgba);
-    }
-    changed = true; // 最终编码同时清除所有元数据块。
-  }
+  final rgb =
+      task.stripMetadata && ImageMetadataService.stripStealthAlpha(image.rgba);
   if (task.payload case final payload?) {
     try {
-      changed =
-          _WatermarkBlindCodec._embedBlindBits(
-            rgba,
-            task.width,
-            task.height,
-            payload,
-            task.strength,
-          ) ||
-          changed;
-    } catch (e, st) {
-      /* 容量不足/处理失败不影响已有结果 */
+      final embedded = _WatermarkBlindCodec._embedBlindBits(
+        image.rgba,
+        image.width,
+        image.height,
+        payload,
+        task.strength,
+      );
+      changed = changed || embedded;
+    } catch (error, stackTrace) {
       DiagnosticLogger.logError(
         scope: 'WatermarkService',
         operation: 'processExportPixels.blindWatermark',
-        error: e,
-        stackTrace: st,
+        error: error,
+        stackTrace: stackTrace,
       );
     }
   }
-  return changed ? rgba : null;
+  return changed || task.stripMetadata
+      ? PngIsolateCodec.encode(image, rgb: rgb)
+      : null;
 }
-
-// ==================== Isolate 入口与参数对象 ====================
-
-class _WatermarkTaskArgs {
-  final IsolateBytes base;
-  final int baseWidth;
-  final int baseHeight;
-  final IsolateBytes wm;
-  final int wmWidth;
-  final int wmHeight;
-  final WatermarkConfig config;
-
-  const _WatermarkTaskArgs({
-    required this.base,
-    required this.baseWidth,
-    required this.baseHeight,
-    required this.wm,
-    required this.wmWidth,
-    required this.wmHeight,
-    required this.config,
-  });
-}
-
-Uint8List _applyWatermarkIsolate(_WatermarkTaskArgs args) =>
-    WatermarkService._applyWatermarkPixels(args);
 
 class _SmartPositionArgs {
   final IsolateBytes base;

@@ -5,11 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
-import 'package:novelai_harness/data/services/prompt_library_mention.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -749,6 +749,75 @@ void main() {
         expect(ctxNoShort, isNull);
       },
     );
+
+    test('角色隐式关联：形态括注单独出现不触发，与主名共现时用于同主名形态消歧', () {
+      final now = DateTime(2026, 1, 1);
+      PromptComboEntry character(
+        String id,
+        String title, {
+        String series = '',
+      }) => PromptComboEntry(
+        id: id,
+        title: title,
+        category: '角色',
+        series: series,
+        prompt: '$id, 1girl',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final entries = [
+        character('a_default', '爱丽丝 (普通)'),
+        character('a_swimsuit', '爱丽丝 (泳装)'),
+        character('miku', 'Hatsune Miku (初音未来)'),
+        character('rin', '镜音铃'),
+        character('miku2', '未来'),
+        character('girl', '少女'),
+      ];
+      final index = PromptLibraryMentionIndex(entries);
+
+      List<String> implicitKeys(String text) {
+        final indexed = previewImplicitLibraryMatches(
+          text,
+          entries,
+          index: index,
+        );
+        final unindexed = previewImplicitLibraryMatches(text, entries);
+        expect(
+          indexed.map((m) => m.key).toList(),
+          unindexed.map((m) => m.key).toList(),
+          reason: 'indexed 与无索引路径必须一致: $text',
+        );
+        return indexed.map((m) => m.key).toList();
+      }
+
+      // 单独出现的通用形态词不得误关联
+      expect(implicitKeys('画一个普通的女孩子'), isEmpty);
+      expect(implicitKeys('帮我换成泳装'), isEmpty);
+      expect(resolveLibraryCharactersForMessage('画一个普通的女孩子', entries), isNull);
+
+      // 只写主名时关联该主名的全部形态
+      expect(implicitKeys('帮我画爱丽丝'), ['entry:a_default', 'entry:a_swimsuit']);
+
+      // 主名 + 形态词共现时只在同主名形态间消歧
+      expect(implicitKeys('帮我画爱丽丝，要泳装'), ['entry:a_swimsuit']);
+      expect(implicitKeys('爱丽丝 普通版本'), ['entry:a_default']);
+
+      // 主名为外文、括注为中文译名时括注仍是独立别名
+      expect(implicitKeys('画初音未来'), ['entry:miku']);
+      expect(implicitKeys('画 hatsune miku'), ['entry:miku']);
+
+      // 不相关的其他角色不受形态词干扰
+      expect(implicitKeys('镜音铃穿泳装'), ['entry:rin']);
+
+      // 两字中文名嵌在普通词组里不触发，独立出现或重复出现才触发
+      expect(implicitKeys('谈谈未来的计划'), isEmpty);
+      expect(implicitKeys('帮我画未来'), ['entry:miku2']);
+      expect(implicitKeys('未来，就画未来吧'), ['entry:miku2']);
+
+      // 通用描述词：只有正文几乎只有它时才触发
+      expect(implicitKeys('画一个少女'), isEmpty);
+      expect(implicitKeys('少女'), ['entry:girl']);
+    });
 
     test(
       'ChatMentionTextController encodes/decodes inline atomic tokens without drift',

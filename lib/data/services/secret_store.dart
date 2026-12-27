@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart'
     show MissingPluginException, PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// 敏感凭证存储抽象边界，隔离 API Key / Token 与普通应用偏好配置。
 abstract interface class SecretStore {
@@ -173,45 +172,6 @@ class FlutterSecureStorageSecretStore implements SecretStore {
       rethrow;
     } on PlatformException catch (error) {
       throw _wrapPlatformException('delete', error);
-    }
-  }
-}
-
-/// 旧版基于 SharedPreferences 的明文凭证存储实现，仅保留用于兼容引用，严禁作为生产默认存储。
-@Deprecated(
-  'Use FlutterSecureStorageSecretStore for production credential storage.',
-)
-class SharedPreferencesSecretStore implements SecretStore {
-  const SharedPreferencesSecretStore();
-
-  @override
-  Future<String?> read(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(key);
-  }
-
-  @override
-  Future<Map<String, String>> readAll() async {
-    final prefs = await SharedPreferences.getInstance();
-    return <String, String>{
-      for (final key in prefs.getKeys())
-        if (prefs.get(key) case final String value) key: value,
-    };
-  }
-
-  @override
-  Future<void> write(String key, String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setString(key, value)) {
-      throw StateError('密钥保存失败: $key');
-    }
-  }
-
-  @override
-  Future<void> delete(String key) async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.remove(key)) {
-      throw StateError('密钥删除失败: $key');
     }
   }
 }

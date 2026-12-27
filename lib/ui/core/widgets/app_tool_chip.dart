@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 工具坞按钮视觉呈现风格
 enum AppToolChipVariant {
@@ -80,7 +81,10 @@ class AppToolChip extends StatefulWidget {
     this.variant = AppToolChipVariant.filled,
     this.iconSize = 14.0,
     this.fontSize = 12.0,
-    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.sm,
+      vertical: 6,
+    ),
     this.radius = 6.0,
     this.height,
     this.unselectedBackgroundColor,
@@ -217,31 +221,29 @@ class _AppToolChipState extends State<AppToolChip> {
           : labelChild,
     );
 
-    if (isEnabled) {
-      content = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
+    content = Opacity(
+      opacity: (!isEnabled && isSelected) ? 0.58 : 1.0,
+      child: MouseRegion(
+        cursor: isEnabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: isEnabled ? (_) => setState(() => _isHovered = true) : null,
+        onExit: (_) {
+          if (_isHovered) setState(() => _isHovered = false);
+        },
         child: AppTactilePressable(
           tier: AppTactileTier.button,
           pressScale: 0.92,
           maxTiltDeg: 9.0,
           hapticTier: widget.hapticTier,
+          enabled: isEnabled,
           focusBorderRadius: BorderRadius.circular(widget.radius),
-          onTap: _handleTap,
+          onTap: isEnabled ? _handleTap : null,
           child: content,
         ),
-      );
-    } else if (isSelected) {
-      content = Opacity(opacity: 0.58, child: content);
-    }
+      ),
+    );
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      content = Tooltip(
-        message: widget.tooltip!,
-        waitDuration: AppMotionDurations.verySlow,
-        child: content,
-      );
+      content = AppTooltip(message: widget.tooltip!, child: content);
     }
 
     return content;

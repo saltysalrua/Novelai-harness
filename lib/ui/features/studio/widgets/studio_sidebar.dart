@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -107,7 +108,7 @@ class _StudioSidebarState extends State<StudioSidebar>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
     final hasMeasured = hasPillRect;
 
     final Color indicatorBg = isDark
@@ -141,7 +142,7 @@ class _StudioSidebarState extends State<StudioSidebar>
               tooltip: l10n.sidebarCollapseTooltip,
               semanticsLabel: l10n.sidebarCollapse,
               onPressed: () {
-                Tooltip.dismissAllToolTips();
+                AppTooltipCoordinator.dismissAll();
                 widget.onToggleCollapse?.call();
               },
             ),
@@ -347,8 +348,16 @@ class _StudioSidebarState extends State<StudioSidebar>
         child: IntrinsicWidth(
           child: Container(
             constraints: const BoxConstraints(minWidth: 62),
-            margin: const EdgeInsets.fromLTRB(8, 8, 0, 8),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+            margin: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              0,
+              AppSpacing.sm,
+            ),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: AppSpacing.sm,
+            ),
             clipBehavior: Clip.antiAlias,
             decoration: ShapeDecoration(
               color: colors.cardBackground,
@@ -432,7 +441,7 @@ class _StudioSidebarState extends State<StudioSidebar>
         container: true,
         button: true,
         selected: isSelected,
-        child: Tooltip(
+        child: AppTooltip(
           message: tooltip,
           excludeFromSemantics: true,
           child: Stack(

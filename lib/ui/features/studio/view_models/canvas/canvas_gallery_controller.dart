@@ -4,19 +4,20 @@ import 'dart:ui' show Color;
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_palette.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/data/services/palette_service.dart';
 import 'package:novelai_harness/data/services/watermark_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
@@ -61,8 +62,14 @@ class CanvasGalleryController extends ChangeNotifier
     required this._repository,
     required WatermarkConfig initialWatermarkConfig,
     CanvasModeController? canvasMode,
+    PaletteService? paletteService,
+    AppAccentController? accentController,
+    MediaStoreService? mediaStoreService,
   }) : _canvasMode = canvasMode ?? CanvasModeController(),
        _ownsCanvasMode = canvasMode == null,
+       _paletteService = paletteService ?? PaletteService.instance,
+       _accentController = accentController ?? AppAccentController.instance,
+       _mediaStoreService = mediaStoreService ?? MediaStoreService.instance,
        watermarkNotifier = ValueNotifier<WatermarkConfig>(
          initialWatermarkConfig,
        ) {
@@ -74,17 +81,28 @@ class CanvasGalleryController extends ChangeNotifier
   final NovelAiRepository _repository;
   final CanvasModeController _canvasMode;
   final bool _ownsCanvasMode;
+  final PaletteService _paletteService;
+  final AppAccentController _accentController;
+  final MediaStoreService _mediaStoreService;
+  final AsyncRequestGuard _accentExtractGuard = AsyncRequestGuard();
 
   NaiGeneratedImage? _selectedImage;
   bool _hasUnseenLatest = false;
+  final Set<String> _softDeletedImageIds = <String>{};
 
   /// 当前选中图片 ID 局部通知器：供卡片边框、底部操作坞等细粒度订阅
   final ValueNotifier<String?> selectedImageIdNotifier = ValueNotifier<String?>(
     null,
   );
 
-  /// 自适应取色：最近一次已提取主色的图片 id (去重，避免重复 Isolate 提取)
-  String? _lastAccentImageId;
+  /// 保存/另存为按图片互斥，切换选图后仍能保存其他图片。
+  final savingImageIdsNotifier = ValueNotifier<Set<String>>(const {});
+
+  /// 自适应取色：最近一次已成功应用主色的图片 id（仅在通过校验并应用成功后更新）
+  String? _appliedAccentImageId;
+
+  /// 自适应取色：当前在途（含防抖待发与异步提取中）的目标图片 id
+  String? _inFlightAccentImageId;
   Timer? _accentDebounceTimer;
 
   /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层。
@@ -109,7 +127,11 @@ class CanvasGalleryController extends ChangeNotifier
       gallery.isEmpty ||
       _selectedImage == null ||
       _selectedImage?.id == gallery.first.id;
-  List<NaiGeneratedImage> get gallery => _repository.history;
+  List<NaiGeneratedImage> get gallery => _softDeletedImageIds.isEmpty
+      ? _repository.history
+      : _repository.history
+            .where((img) => !_softDeletedImageIds.contains(img.id))
+            .toList(growable: false);
 
   /// 历史大图完整字节缓存通知器：避免大图加载逐帧触发 notifyListeners() 全局重建
   ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
@@ -125,8 +147,7 @@ class CanvasGalleryController extends ChangeNotifier
   // ------------------------- 内部广播 -------------------------
 
   void _broadcastLocal() {
-    if (isDisposed) return;
-    super.notifyListeners();
+    notifyListeners();
   }
 
   // ------------------------- 字节缓存与按需加载 -------------------------
@@ -252,6 +273,63 @@ class CanvasGalleryController extends ChangeNotifier
     _broadcastLocal();
   }
 
+  /// 软删除历史记录中的单张图片（用于限时撤回弹窗；到期前不删磁盘与大画布节点）
+  ({String? previousSelectedId})? softDeleteImageFromHistory(String imageId) {
+    final currentGallery = gallery;
+    final deletedIndex = currentGallery.indexWhere((img) => img.id == imageId);
+    if (deletedIndex < 0) return null;
+
+    final previousSelectedId = _selectedImage?.id;
+    final wasSelected = previousSelectedId == imageId;
+    _softDeletedImageIds.add(imageId);
+
+    final remaining = gallery;
+    if (wasSelected) {
+      if (remaining.isNotEmpty) {
+        final nextIndex = deletedIndex < remaining.length
+            ? deletedIndex
+            : remaining.length - 1;
+        _selectedImage = remaining[nextIndex];
+        selectedImageIdNotifier.value = _selectedImage?.id;
+        unawaited(ensureImageLoaded(_selectedImage!));
+        scheduleAdaptiveAccent(_selectedImage!);
+      } else {
+        _selectedImage = null;
+        selectedImageIdNotifier.value = null;
+      }
+    }
+
+    if (remaining.isEmpty ||
+        (_selectedImage != null && _selectedImage!.id == remaining.first.id)) {
+      _hasUnseenLatest = false;
+    }
+    _broadcastLocal();
+    return (previousSelectedId: previousSelectedId);
+  }
+
+  /// 撤回软删除的单张历史图片
+  void restoreSoftDeletedImage(String imageId, {String? previousSelectedId}) {
+    if (!_softDeletedImageIds.remove(imageId)) return;
+    if (previousSelectedId == imageId || _selectedImage == null) {
+      for (final img in _repository.history) {
+        if (img.id == imageId) {
+          _selectedImage = img;
+          selectedImageIdNotifier.value = img.id;
+          unawaited(ensureImageLoaded(img));
+          scheduleAdaptiveAccent(img);
+          break;
+        }
+      }
+    }
+    _broadcastLocal();
+  }
+
+  /// 提交软删除的单张历史图片（真正从仓库、磁盘与大画布移除）
+  Future<void> commitSoftDeletedImage(String imageId) async {
+    if (!_softDeletedImageIds.remove(imageId)) return;
+    await deleteImageFromHistory(imageId);
+  }
+
   /// 从历史记录中删除单张图片并同步持久化
   Future<void> deleteImageFromHistory(String imageId) async {
     final deletedIndex = gallery.indexWhere((img) => img.id == imageId);
@@ -316,7 +394,11 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 清空自适应取色去重缓存（强调色模式/方案切换时重取当前选中图）
   void resetAdaptiveAccentCache() {
-    _lastAccentImageId = null;
+    _appliedAccentImageId = null;
+    _inFlightAccentImageId = null;
+    _accentDebounceTimer?.cancel();
+    _accentDebounceTimer = null;
+    _accentExtractGuard.invalidate();
     final current = _selectedImage;
     if (current != null) {
       scheduleAdaptiveAccent(current);
@@ -325,15 +407,33 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 自适应取色：后台提取指定图片主色并注入主题强调色 (350ms 防抖 + 优先缩略图)
   ///
-  /// 仅 accentMode == adaptive 时生效；按图片 id 去重 (含 LRU 缓存)，
+  /// 仅 accentMode == adaptive 时生效；区分“已成功应用主色的图片”与“在途取色图片”，
   /// 快速滑停多张图时取消前一次任务；优先读取轻量缩略图字节避免加载数 MB 原图。
   void scheduleAdaptiveAccent(NaiGeneratedImage image) {
+    if (!isAlive) return;
     if (_host.config.accentMode != AppAccentMode.adaptive) return;
-    if (_lastAccentImageId == image.id) return;
+    if (_appliedAccentImageId == image.id) {
+      _accentDebounceTimer?.cancel();
+      _accentDebounceTimer = null;
+      _inFlightAccentImageId = null;
+      _accentExtractGuard.invalidate();
+      return;
+    }
+    if (_inFlightAccentImageId == image.id) return;
     _accentDebounceTimer?.cancel();
+    final token = _accentExtractGuard.next();
+    _inFlightAccentImageId = image.id;
     _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
-      if (isDisposed || _selectedImage?.id != image.id) return;
-      _lastAccentImageId = image.id;
+      _accentDebounceTimer = null;
+      if (!isAlive ||
+          !_accentExtractGuard.isCurrent(token) ||
+          _host.config.accentMode != AppAccentMode.adaptive ||
+          _selectedImage?.id != image.id) {
+        if (_accentExtractGuard.isCurrent(token)) {
+          _inFlightAccentImageId = null;
+        }
+        return;
+      }
       unawaited(() async {
         try {
           final thumb = image.thumbnailBytes;
@@ -342,14 +442,26 @@ class CanvasGalleryController extends ChangeNotifier
               : (image.bytes.isNotEmpty
                     ? image.bytes
                     : (await ensureImageLoaded(image) ?? Uint8List(0)));
+          if (!isAlive ||
+              !_accentExtractGuard.isCurrent(token) ||
+              _host.config.accentMode != AppAccentMode.adaptive ||
+              _selectedImage?.id != image.id) {
+            return;
+          }
           if (bytes.isEmpty) return;
-          final palette = await PaletteService.instance.extract(
+          final palette = await _paletteService.extract(
             bytes,
             cacheKey: image.id,
           );
           if (palette == null) return;
-          if (isDisposed || _selectedImage?.id != image.id) return;
-          AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
+          if (!isAlive ||
+              !_accentExtractGuard.isCurrent(token) ||
+              _host.config.accentMode != AppAccentMode.adaptive ||
+              _selectedImage?.id != image.id) {
+            return;
+          }
+          _accentController.applyAdaptiveSeed(Color(palette.seed));
+          _appliedAccentImageId = image.id;
         } catch (e, st) {
           // 取色失败静默降级：保持当前主题不变
           DiagnosticLogger.logError(
@@ -358,6 +470,10 @@ class CanvasGalleryController extends ChangeNotifier
             error: e,
             stackTrace: st,
           );
+        } finally {
+          if (_accentExtractGuard.isCurrent(token)) {
+            _inFlightAccentImageId = null;
+          }
         }
       }());
     });
@@ -379,14 +495,14 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 全局配置变更时同步水印通知器
   void syncWatermarkFromConfig(WatermarkConfig config) {
-    if (isDisposed) return;
+    if (!isAlive) return;
     if (watermarkNotifier.value != config) {
       watermarkNotifier.value = config;
     }
   }
 
   void setEditingWatermarkPosition(bool editing) {
-    if (isDisposed || isEditingWatermarkPosition == editing) return;
+    if (!isAlive || isEditingWatermarkPosition == editing) return;
     _wasEditingWatermark = editing;
     if (editing) {
       _canvasMode.enter(CanvasInteractionMode.watermarkPosition);
@@ -454,82 +570,81 @@ class CanvasGalleryController extends ChangeNotifier
     }
   }
 
-  Future<void> setWatermarkImageBytes(Uint8List bytes, {String? path}) async {
-    final updated = _host.config.watermarkConfig.copyWith(
-      imageBytes: bytes,
-      imagePath: path,
-    );
-    _host.replaceConfigInMemory(
-      _host.config.copyWith(watermarkConfig: updated),
-    );
-    watermarkNotifier.value = updated;
-    _host.debounceSaveConfig();
-  }
-
-  Future<void> clearWatermarkImage() async {
-    final updated = _host.config.watermarkConfig.copyWith(clearImage: true);
-    _host.replaceConfigInMemory(
-      _host.config.copyWith(watermarkConfig: updated),
-    );
-    watermarkNotifier.value = updated;
-    _host.debounceSaveConfig();
-  }
-
   // ------------------------- 保存 / 导出 / 外部导入 -------------------------
 
-  /// 手动保存当前选中的未保存 (缓存) 图片到本地存储目录 (可指定自定义目录)。
+  /// 从点击（包括挑选目录）到写入结束都持有该 ID，异常和取消也会释放。
+  Future<T?> runImageSave<T>(String imageId, Future<T> Function() save) async {
+    if (!isAlive || savingImageIdsNotifier.value.contains(imageId)) {
+      return null;
+    }
+    savingImageIdsNotifier.value = {...savingImageIdsNotifier.value, imageId};
+    try {
+      return await save();
+    } finally {
+      if (isAlive) {
+        savingImageIdsNotifier.value = {...savingImageIdsNotifier.value}
+          ..remove(imageId);
+      }
+    }
+  }
+
   Future<bool> saveCurrentImageToDisk({String? customDir}) async {
     final image = _selectedImage;
-    if (image == null || !image.isUnsaved) return false;
+    return image != null &&
+        await saveImageToDisk(image, customDir: customDir) != null;
+  }
 
-    await ensureImageLoaded(image);
-
+  /// 仓储把一次导出产生的字节同时交给本地目录和图库。返回本次保存的路径，
+  /// 不依赖异步操作结束时的画板选图。
+  Future<String?> saveImageToDisk(
+    NaiGeneratedImage image, {
+    String? customDir,
+  }) => runImageSave<String?>(image.id, () async {
+    if (!image.isUnsaved) return null;
+    final config = _host.config;
     final targetDir = (customDir != null && customDir.isNotEmpty)
         ? customDir
-        : _host.config.saveDirectory;
+        : config.saveDirectory;
     if (targetDir.isEmpty) {
       _host.reportError(
         _host.l10n.vmGenNoSaveDir,
         source: AppNoticeSource.generation,
       );
-      return false;
+      return null;
     }
 
     try {
       final saved = await _repository.saveUnsavedImageToDisk(
         imageId: image.id,
-        imageSaveTemplate: _host.config.imageSaveTemplate,
-        saveDir: targetDir,
-        enablePersistence: _host.config.enableImagePersistence,
-        maxImages: _host.config.maxPersistentImages,
-        stripMetadata: _host.config.stripMetadata,
-        enableWatermark: _host.config.enableWatermark,
-        keepOriginalImage: _host.config.keepOriginalImage,
-        watermarkConfig: _host.config.watermarkConfig,
-        watermarkBytes: _host.config.watermarkConfig.imageBytes,
-        fallbackBytes: image.bytes.isNotEmpty ? image.bytes : null,
+        persistence: config.imagePersistenceOptions.copyWith(
+          saveDir: targetDir,
+        ),
+        fallbackBytes: getImageBytes(image),
       );
-      if (saved == null) {
+      if (!isAlive) return null;
+      if (saved == null || saved.localFilePath == null) {
         _host.reportError(
           _host.l10n.vmGenSaveFailedNoTarget,
           source: AppNoticeSource.generation,
         );
-        return false;
+        return null;
       }
       if (_selectedImage?.id == saved.id) {
         _selectedImage = saved;
       }
       _host.setStatusMessage(_host.l10n.vmGenSavedTo(saved.localFilePath!));
       _broadcastLocal();
-      return true;
+      return saved.localFilePath;
     } catch (e) {
-      _host.reportError(
-        _host.l10n.vmGenSaveFailed('$e'),
-        source: AppNoticeSource.generation,
-      );
-      return false;
+      if (isAlive) {
+        _host.reportError(
+          _host.l10n.vmGenSaveFailed('$e'),
+          source: AppNoticeSource.generation,
+        );
+      }
+      return null;
     }
-  }
+  });
 
   /// 导出任意图片到指定文件夹 (由原生文件选择器挑选)。
   Future<bool> exportImageToDirectory(
@@ -582,22 +697,25 @@ class CanvasGalleryController extends ChangeNotifier
     NaiGeneratedImage image, {
     bool raw = false,
   }) async {
+    final config = _host.config;
     final bytes = await ensureImageLoaded(image) ?? image.bytes;
-    final rawBytes = image.isImportedReference
-        ? bytes
-        : ImageMetadataService.embedNovelAiMetadata(
-            pngBytes: bytes,
-            params: image.params,
-            seed: image.seed,
-          );
-    if (raw) return rawBytes;
-
-    return WatermarkService.processExportImage(
-      rawBytes: rawBytes,
-      stripMetadata: _host.config.stripMetadata,
-      enableWatermark: _host.config.enableWatermark,
-      watermarkConfig: _host.config.watermarkConfig,
-      watermarkBytes: _host.config.watermarkConfig.imageBytes,
+    if (bytes.isEmpty) return bytes;
+    if (!raw) {
+      final exported = await WatermarkService.processExportImage(
+        rawBytes: bytes,
+        stripMetadata: config.stripMetadata,
+        enableWatermark: config.enableWatermark,
+        watermarkConfig: config.watermarkConfig,
+        watermarkBytes: config.watermarkConfig.imageBytes,
+      );
+      // 需要脱敏或已重编码时，跳过原先会被丢弃的整图元数据写入。
+      if (config.stripMetadata || !identical(exported, bytes)) return exported;
+    }
+    if (image.isImportedReference) return bytes;
+    return ImageMetadataService.embedNovelAiMetadata(
+      pngBytes: bytes,
+      params: image.params,
+      seed: image.seed,
     );
   }
 
@@ -608,7 +726,7 @@ class CanvasGalleryController extends ChangeNotifier
   }) async {
     if (bytes.isEmpty) return null;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (isDisposed) return null;
+    if (!isAlive) return null;
 
     final imported = await _repository.importImageToCanvas(
       bytes: bytes,
@@ -619,7 +737,7 @@ class CanvasGalleryController extends ChangeNotifier
       enablePersistence: _host.config.enableImagePersistence,
       maxImages: _host.config.maxPersistentImages,
     );
-    if (isDisposed) return null;
+    if (!isAlive) return null;
 
     _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     if (_host.activeSidebarTab == StudioSidebarTab.inpaint) {
@@ -632,7 +750,7 @@ class CanvasGalleryController extends ChangeNotifier
   // ------------------------- 画板/元数据/剪贴板/图库服务门面 -------------------------
 
   Future<ImagePalette?> extractPalette(Uint8List bytes, {String? cacheKey}) =>
-      PaletteService.instance.extract(bytes, cacheKey: cacheKey);
+      _paletteService.extract(bytes, cacheKey: cacheKey);
 
   Future<(Uint8List?, String?)> readClipboardImage() =>
       ImageMetadataService.readClipboardImageAsync();
@@ -643,36 +761,36 @@ class CanvasGalleryController extends ChangeNotifier
   Future<String?> extractBlindWatermark(Uint8List bytes) =>
       WatermarkService.extractBlindWatermarkAsync(bytes);
 
-  bool get isMediaStoreSupported => MediaStoreService.instance.isSupported;
+  bool get isMediaStoreSupported => _mediaStoreService.isSupported;
 
   Future<void> copyImageToAndroidClipboard(Uint8List bytes) =>
-      MediaStoreService.instance.copyImageToClipboard(bytes);
+      _mediaStoreService.copyImageToClipboard(bytes);
 
   Future<String> saveImageToAndroidDirectory(
     Uint8List bytes,
     String treeUri,
     String relativePath,
-  ) => MediaStoreService.instance.saveImageToDirectory(
-    bytes,
-    treeUri,
-    relativePath,
-  );
+  ) => _mediaStoreService.saveImageToDirectory(bytes, treeUri, relativePath);
 
   Future<String> saveImageToAndroidGallery(
     Uint8List bytes,
     String fileName, {
     required String subDir,
-  }) => MediaStoreService.instance.saveImage(bytes, fileName, subDir: subDir);
+  }) => _mediaStoreService.saveImage(bytes, fileName, subDir: subDir);
 
   @override
   void dispose() {
     markDisposed();
+    _accentExtractGuard.invalidate();
     _accentDebounceTimer?.cancel();
+    _accentDebounceTimer = null;
+    _inFlightAccentImageId = null;
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
     }
     selectedImageIdNotifier.dispose();
+    savingImageIdsNotifier.dispose();
     watermarkNotifier.dispose();
     super.dispose();
   }

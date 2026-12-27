@@ -8,16 +8,17 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_bottom_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_history_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sidebar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 
 /// 中间画板卡片：垂直图像流 + 可收起历史侧边栏 + 浮动徽章/横幅 + 角色位置交互画板 + 外部图片拖拽与粘贴导入
 class ImageCanvasCard extends StatefulWidget {
@@ -69,6 +70,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late final AnimationController _buttonController;
   late final AnimationController _collapsedDockController;
   late final CurvedAnimation _historyOpacityCurve;
+  late final ReverseAnimation _topOverlayOpacityAnimation;
   late final CurvedAnimation _buttonCurve;
   late final CurvedAnimation _collapsedDockCurve;
   late final Listenable _buttonRevealListenable;
@@ -109,6 +111,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       curve: AppMotionCurves.smoothOut,
       reverseCurve: AppMotionCurves.closeEaseReverse,
     );
+    _topOverlayOpacityAnimation = ReverseAnimation(_historyOpacityCurve);
     _buttonCurve = AppMotion.curvedAnimation(
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
@@ -314,7 +317,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   }
 
   void _setHistoryOpen(bool isOpen) {
-    Tooltip.dismissAllToolTips();
+    AppTooltipCoordinator.dismissAll();
     if (_isHistoryOpen != isOpen) {
       setState(() => _isHistoryOpen = isOpen);
     }
@@ -491,6 +494,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
             child: AppFloatingDockBlurScope(
               suspendBlur: _blurMotionController,
               controller: _blurMotionController,
+              blurPills: false,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -574,7 +578,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       left: 0,
                       right: 0,
                       child: CanvasTopOverlayWrapper(
-                        historyController: _historyController,
+                        historyOpacityCurve: _historyOpacityCurve,
+                        opacityAnimation: _topOverlayOpacityAnimation,
                         compact: widget.compact,
                         child: widget.topOverlay!,
                       ),
@@ -597,7 +602,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   if (widget.compact)
                     Positioned.fill(
                       child: CanvasHistoryScrimOverlay(
-                        historyController: _historyController,
+                        historyOpacityCurve: _historyOpacityCurve,
                         onDismiss: () => _setHistoryOpen(false),
                       ),
                     ),

@@ -205,7 +205,7 @@ class InboxOrganizerController extends ChangeNotifier
       if (!isAlive) return;
       _liveStreamVersion.value++;
       if (hasListeners) {
-        super.notifyListeners();
+        notifyListeners();
       }
     });
   }
@@ -228,7 +228,7 @@ class InboxOrganizerController extends ChangeNotifier
       _liveStreamVersion.value++;
     }
     if ((statusChanged || logsChanged || liveChanged) && hasListeners) {
-      super.notifyListeners();
+      notifyListeners();
     }
   }
 
@@ -523,7 +523,7 @@ class InboxOrganizerController extends ChangeNotifier
             : l10n.organizerLogVisionTextOnly,
       ),
       l10n.organizerLogAutoRerunSegment(
-        autoRerun ? l10n.organizerLogEnabled : l10n.organizerLogDisabled,
+        autoRerun ? l10n.organizerLogEnabled : l10n.commonOff,
       ),
       if (selectedPreset != null)
         l10n.organizerLogPresetSegment(selectedPreset.name)

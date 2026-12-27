@@ -48,7 +48,10 @@ class BillImageTable extends StatelessWidget {
     TextStyle? style,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.sm,
+      ),
       child: Text(
         text,
         textAlign: align,
@@ -66,7 +69,7 @@ class BillImageTable extends StatelessWidget {
       children: [
         _textCell(
           colors,
-          l10n.billTableHeaderModel,
+          l10n.paramsSectionModel,
           align: TextAlign.left,
           style: style,
         ),
@@ -119,7 +122,10 @@ class BillImageTable extends StatelessWidget {
         ),
         _textCell(colors, row.opusFreeCount > 0 ? '${row.opusFreeCount}' : '-'),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: AppSpacing.sm,
+          ),
           child: _ShareBarCell(
             share: totalCount > 0 ? row.count / totalCount : 0,
           ),
@@ -138,7 +144,7 @@ class BillImageTable extends StatelessWidget {
       children: [
         _textCell(
           colors,
-          l10n.billTableTotalRow,
+          l10n.billTableHeaderTotal,
           align: TextAlign.left,
           style: bold,
         ),
@@ -209,7 +215,7 @@ class _ShareBarCell extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         SizedBox(
           width: 42,
           child: Text(

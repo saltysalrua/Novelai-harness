@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:novelai_harness/data/models/llm_cache_config.dart';
+import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -78,10 +78,7 @@ class ModelCacheSettings extends StatelessWidget {
           scrollable: true,
           onValueChanged: _selectTier,
           items: [
-            AppSegmentedItem(
-              value: _CacheTier.off,
-              label: l10n.settingsCacheTierOff,
-            ),
+            AppSegmentedItem(value: _CacheTier.off, label: l10n.commonOff),
             AppSegmentedItem(
               value: _CacheTier.standard,
               label: l10n.settingsCacheTierStandard,
@@ -127,8 +124,8 @@ class ModelCacheSettings extends StatelessWidget {
           height: AppFormMetrics.controlHeight,
           isExpanded: true,
           labelOf: (affinity) => switch (affinity) {
-            LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
-            LlmCacheAffinity.disabled => l10n.settingsCacheAffinityDisabled,
+            LlmCacheAffinity.off => l10n.commonAuto,
+            LlmCacheAffinity.disabled => l10n.commonOff,
             LlmCacheAffinity.openai => 'OpenAI',
             LlmCacheAffinity.openrouter => 'OpenRouter',
           },
@@ -149,7 +146,12 @@ class ModelCacheSettings extends StatelessWidget {
                 horizontal: 10,
                 vertical: 6,
               ),
-              contentPadding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              contentPadding: const EdgeInsets.fromLTRB(
+                10,
+                AppSpacing.xs,
+                10,
+                AppSpacing.sm,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

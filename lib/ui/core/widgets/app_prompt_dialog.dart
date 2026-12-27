@@ -124,7 +124,12 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
       barrierDismissible: widget.barrierDismissible,
       onClose: widget.barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.md,
+        ),
         child: AppErrorShake(
           controller: _shakeController,
           child: TextField(
@@ -145,7 +150,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
                   '请输入内容…',
               hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
+                horizontal: AppSpacing.md,
                 vertical: 10,
               ),
               filled: true,
@@ -192,7 +197,10 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
         AppActionButton(
           label: widget.confirmLabel ?? context.maybeL10n?.confirm ?? '确定',
           variant: AppActionButtonVariant.primary,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: AppSpacing.sm,
+          ),
           onPressed: _handleSubmit,
         ),
       ],

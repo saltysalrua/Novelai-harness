@@ -8,21 +8,20 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/app_controllers_sync.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/locale/web_document_lang.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
-import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/app_title_bar_trailing_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_view.dart';
 import 'package:window_manager/window_manager.dart';
-
-/// 全局 Navigator Key，供 ViewModel 等无 context 环境弹出对话框 (如 AI 提问)
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
@@ -66,7 +65,7 @@ Future<void> main() async {
   if (isDesktop) {
     final desktopSetup = await Future.wait<Object?>([
       windowManager.ensureInitialized(),
-      ConfigService.shared.loadWindowState(),
+      ConfigService.instance.loadWindowState(),
       bootConfigFuture,
     ]);
     final windowState =
@@ -137,13 +136,9 @@ Future<({AppConfig? config, Object? error})> _loadAndSyncBootConfig({
 }) async {
   try {
     final bootConfig = tolerateStorageDirectoryFailure
-        ? await ConfigService.shared.loadConfigTolerant()
-        : await ConfigService.shared.loadConfig();
-    AppThemeModeController.instance.syncFromConfig(bootConfig);
-    AppAccentController.instance.syncFromConfig(bootConfig);
-    AppLocaleController.instance.syncFromConfig(bootConfig);
-    AppUiZoomController.instance.syncFromConfig(bootConfig);
-    AppFrameRateController.instance.syncFromConfig(bootConfig);
+        ? await ConfigService.instance.loadConfigTolerant()
+        : await ConfigService.instance.loadConfig();
+    syncAppControllersFromConfig(bootConfig);
     return (config: bootConfig, error: null);
   } catch (error, stackTrace) {
     DiagnosticLogger.logError(
@@ -359,7 +354,6 @@ class NovelAiHarnessApp extends StatelessWidget {
               builder: (context, locale, _) {
                 return MaterialApp(
                   title: 'NovelAI Harness',
-                  navigatorKey: navigatorKey,
                   locale: locale,
                   scrollBehavior: const _AppScrollBehavior(),
                   theme: AppTheme.lightThemeFor(accent),

@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 浅色模式下参考图顶栏与缩放手柄的深炭色标识铬
@@ -65,7 +65,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   // 卡片本地拖拽增量 (经 Transform.translate 合批渲染，零逐帧 setState)
   final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
-  bool _isCardDragging = false;
+  final ValueNotifier<bool> _isCardDragging = ValueNotifier<bool>(false);
 
   // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，拖拽期间冻结 cacheWidth)
   final ValueNotifier<Size?> _liveCardSize = ValueNotifier<Size?>(null);
@@ -80,6 +80,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
   void dispose() {
     _creatingSelection.dispose();
     _dragDelta.dispose();
+    _isCardDragging.dispose();
     _liveCardSize.dispose();
     super.dispose();
   }
@@ -161,7 +162,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
                 _BoardImageCardHeader(
                   imageNode: imgNode,
-                  onPanStart: () => _isCardDragging = true,
+                  isDragging: _isCardDragging,
+                  onPanStart: () => _isCardDragging.value = true,
                   onPanUpdate: _updateCardDrag,
                   onPanEnd: _commitCardDrag,
                   onStartWire: () => widget.onStartWireFromImage(
@@ -178,17 +180,11 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.black,
+                      color: AppChromeColors.black,
                       borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(AppRadius.md),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.26),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      boxShadow: AppShadows.boardCard,
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: LayoutBuilder(
@@ -284,7 +280,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
   }
 
   void _updateCardDrag(Offset delta) {
-    if (!_isCardDragging) return;
+    if (!_isCardDragging.value) return;
     final nextDelta = _dragDelta.value + delta;
     _dragDelta.value = nextDelta;
     widget.live.setNodeOffset(
@@ -295,8 +291,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   /// 卡片拖拽结束：一次性提交到 ViewModel 并清空本地实时位置
   void _commitCardDrag() {
-    if (!_isCardDragging && _dragDelta.value == Offset.zero) return;
-    _isCardDragging = false;
+    if (!_isCardDragging.value && _dragDelta.value == Offset.zero) return;
+    _isCardDragging.value = false;
     final delta = _dragDelta.value;
     if (delta != Offset.zero) {
       widget.viewModel.board.moveImageNode(
@@ -433,6 +429,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
 /// 图片卡片顶部拖拽条：支持整体拖拽移动、参考图拉线端口与关闭按钮
 class _BoardImageCardHeader extends StatelessWidget {
   final CanvasImageNode imageNode;
+  final ValueListenable<bool> isDragging;
   final VoidCallback onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
@@ -443,6 +440,7 @@ class _BoardImageCardHeader extends StatelessWidget {
 
   const _BoardImageCardHeader({
     required this.imageNode,
+    required this.isDragging,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
@@ -459,10 +457,16 @@ class _BoardImageCardHeader extends StatelessWidget {
     final isDark = context.isDarkMode;
     final headerForeground = isMain
         ? colors.onPrimary
-        : (isDark ? colors.textPrimary : Colors.white);
+        : (isDark ? colors.textPrimary : AppChromeColors.white);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.grab,
+    return ValueListenableBuilder<bool>(
+      valueListenable: isDragging,
+      builder: (context, dragging, child) => MouseRegion(
+        cursor: dragging
+            ? SystemMouseCursors.grabbing
+            : SystemMouseCursors.grab,
+        child: child,
+      ),
       child: GestureDetector(
         onPanStart: (_) => onPanStart(),
         onPanUpdate: (details) => onPanUpdate(details.delta),
@@ -470,7 +474,7 @@ class _BoardImageCardHeader extends StatelessWidget {
         onPanCancel: onPanEnd,
         child: Container(
           height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             color: isMain
                 ? colors.primary
@@ -480,13 +484,7 @@ class _BoardImageCardHeader extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadius.md),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
+            boxShadow: AppShadows.boardToolbar,
           ),
           child: Row(
             children: [
@@ -529,7 +527,9 @@ class _BoardImageCardHeader extends StatelessWidget {
                   size: 24,
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
-                  iconColor: isDark ? colors.textSecondary : Colors.white70,
+                  iconColor: isDark
+                      ? colors.textSecondary
+                      : AppChromeColors.onDarkOverlayMuted,
                   onPressed: onRemove,
                 ),
             ],

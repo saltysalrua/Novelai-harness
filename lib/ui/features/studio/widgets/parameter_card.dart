@@ -4,23 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/generate_dock.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/precise_reference_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompts_page.dart';
@@ -35,6 +32,7 @@ class ParameterCard extends StatelessWidget {
   final bool compact;
   final bool connectedLeft;
   final VoidCallback? onExitInpaint;
+  final double topContentInset;
 
   const ParameterCard({
     super.key,
@@ -43,6 +41,7 @@ class ParameterCard extends StatelessWidget {
     this.compact = false,
     this.connectedLeft = false,
     this.onExitInpaint,
+    this.topContentInset = 0,
   });
 
   @override
@@ -86,9 +85,18 @@ class ParameterCard extends StatelessWidget {
                       index: pageIndex,
                       itemCount: 4,
                       itemBuilder: (context, index) => switch (index) {
-                        0 => ParametersPage(viewModel: viewModel),
-                        1 => PromptsPage(viewModel: viewModel),
-                        2 => PreciseReferencePage(viewModel: viewModel),
+                        0 => ParametersPage(
+                          viewModel: viewModel,
+                          topContentInset: topContentInset,
+                        ),
+                        1 => PromptsPage(
+                          viewModel: viewModel,
+                          topContentInset: topContentInset,
+                        ),
+                        2 => PreciseReferencePage(
+                          viewModel: viewModel,
+                          topContentInset: topContentInset,
+                        ),
                         _ =>
                           compact
                               ? MobileUnifiedInpaintWorkspace(
@@ -115,11 +123,11 @@ class ParameterCard extends StatelessWidget {
               ),
             ),
 
-            // 底部常驻操作面板 (宽屏仅保留主按钮，状态条已移至标题栏；窄屏保留内嵌状态条)
+            // 状态已在工作台顶部展示，底部仅保留主按钮。
             GenerateDock(
               viewModel: viewModel,
               compact: compact,
-              showStatusStrip: compact,
+              showStatusStrip: false,
             ),
           ],
         ),
@@ -242,87 +250,102 @@ class MobileUnifiedInpaintWorkspaceState
               child: ColoredBox(
                 color: colors.canvasBackground,
                 child: SafeArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      // 顶部无底悬浮返回栏：毛玻璃正圆返回键 + 修复设置标题 + 账号/体力胶囊 + 导入键
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-                        child: Row(
-                          children: [
-                            AppIconButton(
-                              key: const Key('mobile_inpaint_params_close'),
-                              icon: Icons.arrow_back_rounded,
-                              tooltip: l10n.close,
-                              size: 36,
-                              iconSize: 18,
-                              radius: AppRadius.pill,
-                              variant: AppIconButtonVariant.glass,
-                              onPressed: _closeParams,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: AppIconLabel(
-                                leading: Icon(
-                                  Icons.tune_rounded,
-                                  size: 17,
-                                  color: colors.primary,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)，底部柔和渐隐过渡到操作栏
+                          Expanded(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: InpaintPage(
+                                    viewModel: vm,
+                                    showHeader: false,
+                                    topContentInset: 54,
+                                  ),
                                 ),
-                                label: l10n.inpaintPageTitle,
-                                gap: 6,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.textPrimary,
+                                const Positioned(
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
+                                  child: AppEdgeScrim(
+                                    side: AppEdgeScrimSide.bottom,
+                                    height: AppEdgeScrim.heightMd,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                            _CompactInpaintAccountChip(viewModel: vm),
-                            const SizedBox(width: 6),
-                            AppIconButton(
-                              icon: Icons.add_photo_alternate_outlined,
-                              tooltip: l10n.inpaintImportImage,
-                              size: 36,
-                              iconSize: 17.5,
-                              radius: AppRadius.pill,
-                              variant: AppIconButtonVariant.glass,
-                              onPressed: () {
-                                _closeParams();
-                                unawaited(
-                                  pickAndImportImageForInpaint(context, vm),
-                                );
-                              },
+                          ),
+
+                          // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
+                          _CompactInpaintSheetActionBar(viewModel: vm),
+                        ],
+                      ),
+                      Positioned.fill(
+                        child: AppFloatingHeaderScrim(
+                          scrimHeight: 68,
+                          scrimColor: colors.canvasBackground,
+                          smooth: true,
+                          useSafeArea: false,
+                          header: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                              AppSpacing.md,
+                              6,
                             ),
-                          ],
+                            child: Row(
+                              children: [
+                                AppIconButton(
+                                  key: const Key('mobile_inpaint_params_close'),
+                                  icon: Icons.arrow_back_rounded,
+                                  tooltip: l10n.close,
+                                  size: 36,
+                                  iconSize: 18,
+                                  radius: AppRadius.pill,
+                                  variant: AppIconButtonVariant.glass,
+                                  onPressed: _closeParams,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: AppIconLabel(
+                                    leading: Icon(
+                                      Icons.tune_rounded,
+                                      size: 17,
+                                      color: colors.primary,
+                                    ),
+                                    label: l10n.inpaintPageTitle,
+                                    gap: 6,
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                AppIconButton(
+                                  icon: Icons.add_photo_alternate_outlined,
+                                  tooltip: l10n.importImageDialogTitle,
+                                  size: 36,
+                                  iconSize: 17.5,
+                                  radius: AppRadius.pill,
+                                  variant: AppIconButtonVariant.glass,
+                                  onPressed: () {
+                                    _closeParams();
+                                    unawaited(
+                                      pickAndImportImageForInpaint(context, vm),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-
-                      // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)，底部柔和渐隐过渡到操作栏
-                      Expanded(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Positioned.fill(
-                              child: InpaintPage(
-                                viewModel: vm,
-                                showHeader: false,
-                              ),
-                            ),
-                            const Positioned(
-                              bottom: 0,
-                              left: 0,
-                              right: 0,
-                              child: AppEdgeScrim(
-                                side: AppEdgeScrimSide.bottom,
-                                height: AppEdgeScrim.heightMd,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
-                      _CompactInpaintSheetActionBar(viewModel: vm),
                     ],
                   ),
                 ),
@@ -388,7 +411,12 @@ class _CompactInpaintSheetActionBarState
         final hasImage = vm.inpaint.sourceImage != null;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            6,
+            AppSpacing.lg,
+            10,
+          ),
           color: colors.cardBackground,
           child: AppActionButton(
             key: const Key('mobile_inpaint_sheet_start_button'),
@@ -411,73 +439,6 @@ class _CompactInpaintSheetActionBarState
             onPressed: (!hasImage || isExecuting || vm.isGenerating)
                 ? null
                 : () => vm.inpaint.executeInpaint(),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// 移动端修复参数抽屉顶栏内的精简账号/体力胶囊 (点击即可刷新，平时零占用主画布空间)
-class _CompactInpaintAccountChip extends StatefulWidget {
-  final StudioViewModel viewModel;
-
-  const _CompactInpaintAccountChip({required this.viewModel});
-
-  @override
-  State<_CompactInpaintAccountChip> createState() =>
-      _CompactInpaintAccountChipState();
-}
-
-class _CompactInpaintAccountChipState
-    extends State<_CompactInpaintAccountChip> {
-  late Listenable _listenable;
-
-  @override
-  void initState() {
-    super.initState();
-    _listenable = Listenable.merge([
-      widget.viewModel,
-      widget.viewModel.workbench,
-    ]);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CompactInpaintAccountChip oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewModel != widget.viewModel) {
-      _listenable = Listenable.merge([
-        widget.viewModel,
-        widget.viewModel.workbench,
-      ]);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final viewModel = widget.viewModel;
-    return ListenableBuilder(
-      listenable: _listenable,
-      builder: (context, _) {
-        if (viewModel.isComfyUiMode) return const SizedBox.shrink();
-        final info = viewModel.accountInfo;
-        if (info == null) return const SizedBox.shrink();
-        final showStamina = viewModel.params.model.isV5;
-        final text = showStamina
-            ? '${info.totalAnlas} · V5 ${info.staminaPercent.toStringAsFixed(0)}%'
-            : '${info.totalAnlas} Anlas';
-        return Tooltip(
-          message: context.l10n.dockRefreshTooltip,
-          child: AppTactilePressable(
-            tier: AppTactileTier.micro,
-            hapticTier: AppHapticTier.light,
-            focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-            onTap: () => viewModel.refreshAccountInfo(showError: true),
-            child: AppBadge.pill(
-              label: text,
-              variant: AppBadgeVariant.neutral,
-              fontSize: 10.5,
-            ),
           ),
         );
       },

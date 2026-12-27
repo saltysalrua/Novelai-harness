@@ -5,11 +5,12 @@ import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
 
 part 'app_segmented_cards.dart';
@@ -112,7 +113,10 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
     this.variant = AppPillVariant.solid,
     this.scrollable = false,
     this.spacing = 6.0,
-    this.itemPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    this.itemPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 5,
+    ),
     this.expand = false,
     this.radius = AppRadius.pill,
     this.minHeight = 0,
@@ -352,22 +356,28 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
+    final canHorizontalDrag =
+        widget.onValueChanged != null && widget.items.length > 1;
     Widget result = stack;
     if (widget.scrollable) {
       result = _DesktopHorizontalScroller(child: result);
-    } else if (widget.onValueChanged != null && widget.items.length > 1) {
+    } else {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: _handleHorizontalDragUpdate,
-        onHorizontalDragEnd: _handleHorizontalDragEnd,
+        onHorizontalDragUpdate: canHorizontalDrag
+            ? _handleHorizontalDragUpdate
+            : null,
+        onHorizontalDragEnd: canHorizontalDrag
+            ? _handleHorizontalDragEnd
+            : null,
         child: result,
       );
     }
 
-    if (widget.onValueChanged == null) {
-      return Opacity(opacity: 0.58, child: result);
-    }
-    return result;
+    return Opacity(
+      opacity: widget.onValueChanged == null ? 0.58 : 1.0,
+      child: result,
+    );
   }
 
   /// expand 模式下用 Expanded 均分
@@ -515,7 +525,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                 else if (item.icon != null)
                   Icon(item.icon, size: 13, color: currentFg),
                 if (item.badge) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Container(
                     width: 5,
                     height: 5,
@@ -549,24 +559,24 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
-    if (isEnabled) {
-      pill = MouseRegion(
-        onEnter: (_) {
-          if (!isSelected && _hoveredIndex != index) {
-            setState(() => _hoveredIndex = index);
-          }
-        },
-        onExit: (_) {
-          if (_hoveredIndex == index) {
-            setState(() => _hoveredIndex = null);
-          }
-        },
-        child: pill,
-      );
-    }
+    pill = MouseRegion(
+      onEnter: isEnabled
+          ? (_) {
+              if (!isSelected && _hoveredIndex != index) {
+                setState(() => _hoveredIndex = index);
+              }
+            }
+          : null,
+      onExit: (_) {
+        if (_hoveredIndex == index) {
+          setState(() => _hoveredIndex = null);
+        }
+      },
+      child: pill,
+    );
 
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
-      pill = Tooltip(message: item.tooltip!, child: pill);
+      pill = AppTooltip(message: item.tooltip!, child: pill);
     }
 
     return Semantics(

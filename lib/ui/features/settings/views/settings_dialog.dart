@@ -22,6 +22,7 @@ import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -85,7 +86,7 @@ class SettingsDialog extends StatefulWidget {
     StudioViewModel viewModel, {
     int initialTabIndex = drawingTabIndex,
   }) async {
-    Tooltip.dismissAllToolTips();
+    AppTooltipCoordinator.dismissAll();
     bool isStudioLeftCollapsed = false;
     try {
       isStudioLeftCollapsed = viewModel.layout.isLeftSidebarCollapsed;
@@ -155,7 +156,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ],
     ),
     _SettingsNavGroup(
-      labelOf: (l10n) => l10n.settingsGroupAssistant,
+      labelOf: (l10n) => l10n.settingsTabAssistant,
       tabIndices: const [
         SettingsDialog.modelsTabIndex,
         SettingsDialog.assistantTabIndex,
@@ -182,7 +183,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         SettingsDialog.extensionsTabIndex => l10n.settingsTabExtensions,
         SettingsDialog.appearanceTabIndex => l10n.settingsTabAppearance,
         SettingsDialog.billTabIndex => l10n.settingsTabBill,
-        SettingsDialog.cloudSyncTabIndex => l10n.settingsTabCloudSync,
+        SettingsDialog.cloudSyncTabIndex => l10n.librarySyncButton,
         _ => l10n.settings,
       };
 
@@ -741,7 +742,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   _buildHorizontalTabs(context),
                   Expanded(
                     child: Container(
-                      margin: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                      margin: const EdgeInsets.fromLTRB(
+                        AppSpacing.sm,
+                        AppSpacing.xs,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                      ),
                       decoration: BoxDecoration(
                         color: colors.cardBackground,
                         borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -753,7 +759,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         children: [
                           if (narrowSegmentBar != null)
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                10,
+                                AppSpacing.lg,
+                                AppSpacing.xs,
+                              ),
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: narrowSegmentBar,

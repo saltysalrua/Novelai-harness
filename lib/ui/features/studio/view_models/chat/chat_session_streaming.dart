@@ -1,6 +1,17 @@
 part of 'chat_session_controller.dart';
 
 mixin _ChatSessionStreamingMixin on _ChatSessionCore {
+  String? _libraryContext(String text, Set<String> suppressedKeys) {
+    final index = _host.promptLibraryMentionIndex;
+    return resolveLibraryCharactersForMessage(
+      text,
+      index.entries,
+      index: index,
+      sanitizeText: _host.params.textForAgent,
+      suppressedImplicitKeys: suppressedKeys,
+    );
+  }
+
   /// 在对话流运行中排入纠偏（steering）或顺延（follow-up）输入。
   /// 未在运行时返回 false，调用方可退回常规 [sendChatMessage]。
   bool enqueueChatMessage(
@@ -20,12 +31,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       );
       return false;
     }
-    final llmContext = resolveLibraryCharactersForMessage(
-      trimmed,
-      _host.promptLibraryEntries,
-      sanitizeText: _host.params.textForAgent,
-      suppressedImplicitKeys: suppressedImplicitLibraryKeys,
-    );
+    final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
     if (steering) {
       _harness.enqueueSteering(trimmed, images: images, llmContext: llmContext);
     } else {
@@ -117,11 +123,9 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     final attemptReasons = <String>[];
 
     try {
-      final llmContext = resolveLibraryCharactersForMessage(
+      final llmContext = _libraryContext(
         trimmed,
-        _host.promptLibraryEntries,
-        sanitizeText: _host.params.textForAgent,
-        suppressedImplicitKeys: suppressedImplicitLibraryKeys,
+        suppressedImplicitLibraryKeys,
       );
       final stream = _harness.send(
         trimmed,
@@ -155,7 +159,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   }
 
   void _handleHarnessEvent(HarnessEvent event, List<String> attemptReasons) {
-    if (isDisposed) return;
+    if (!isAlive) return;
     if (event is ThoughtDeltaEvent) {
       if (_streamingAssistantMsgId != null) {
         _streamingText.appendThoughts(event.delta);
@@ -236,7 +240,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     _chatCompletion = null;
     _isChatStreaming = false;
     _streamingAssistantMsgId = null;
-    if (!isDisposed) {
+    if (isAlive) {
       _streamingText.reset();
       // 先提交最终气泡与停止键状态，不等会话目录扫描/日志落盘。
       unawaited(_configService.saveActiveSessionId(currentSessionId));
@@ -261,7 +265,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     } else {
       _isChatStreaming = false;
     }
-    if (isDisposed) return;
+    if (!isAlive) return;
     _host.setStatusMessage(_host.l10n.vmChatForceAborted);
     _broadcastLocal();
   }

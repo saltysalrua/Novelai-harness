@@ -21,8 +21,6 @@ class BoardWireDragState {
     Offset? currentBoardPos,
   }) : currentBoardPos = currentBoardPos ?? startBoardPos;
 
-  bool get isFromNote => noteId != null;
-
   BoardWireDragState withCurrent(Offset pos) => BoardWireDragState(
     noteId: noteId,
     imageId: imageId,
@@ -173,14 +171,12 @@ class BoardCardResizeHandle extends StatelessWidget {
             width: 18,
             height: 18,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppChromeColors.white,
               borderRadius: const BorderRadius.only(
                 bottomRight: Radius.circular(AppRadius.smMd),
               ),
               border: Border.all(color: color, width: 1.8),
-              boxShadow: const [
-                BoxShadow(color: Colors.black26, blurRadius: 3),
-              ],
+              boxShadow: AppShadows.overlayPinLight,
             ),
             child: Icon(
               Icons.signal_cellular_alt_rounded,

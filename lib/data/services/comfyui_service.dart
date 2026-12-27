@@ -8,11 +8,10 @@
 library;
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/comfyui_models.dart';
 
 /// ComfyUI AI Bridge 通信服务 (无状态，可按 baseUrl 随时重建)。
@@ -177,31 +176,76 @@ class ComfyUiService {
 
   // ------------------------- HTTP 基础设施 -------------------------
 
+  ComfyUiBridgeException _buildStatusError(int statusCode, String rawBody) {
+    final detail = extractHttpErrorMessage(
+      rawBody,
+      acceptTopLevelMessage: false,
+      emptyFallback: '',
+    );
+    return ComfyUiBridgeException(
+      detail.isEmpty || detail == rawBody.trim()
+          ? (rawBody.trim().startsWith('{') && detail.isNotEmpty
+                ? detail
+                : 'HTTP $statusCode')
+          : detail,
+    );
+  }
+
   Future<Map<String, dynamic>> _getJson(
     String path,
     Duration timeout, [
     Map<String, String>? query,
   ]) async {
-    final response = await _run(
-      () => _httpClient.get(_uri(path, query)),
-      timeout,
+    final decoded = await getJsonWithStatusMapping<ComfyUiBridgeException>(
+      client: _httpClient,
+      uri: _uri(path, query),
+      timeout: timeout,
+      statusPrefixBuilder: (code) => 'HTTP $code',
+      invalidJsonMessage: '响应不是有效的 JSON 对象',
+      timeoutMessage: '连接 $baseUrl 超时',
+      failurePrefix: '无法连接 $baseUrl',
+      exceptionBuilder: (message, {statusCode}) =>
+          ComfyUiBridgeException(message),
+      expectJsonObject: true,
+      timeoutExceptionBuilder: () =>
+          ComfyUiBridgeException('连接 $baseUrl 超时', isConnectionError: true),
+      clientExceptionBuilder: (e) => ComfyUiBridgeException(
+        '无法连接 $baseUrl (${e.message})',
+        isConnectionError: true,
+      ),
+      statusErrorBuilder: _buildStatusError,
+      formatExceptionBuilder: (_, _) =>
+          const ComfyUiBridgeException('响应不是有效的 JSON 对象'),
     );
-    return _decodeJsonBody(response);
+    return decoded! as Map<String, dynamic>;
   }
 
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> body,
-  ) async {
-    final response = await _run(
-      () => _httpClient.post(
-        _uri(path),
-        headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode(body),
+  ) {
+    return postJsonObjectWithStatusMapping<ComfyUiBridgeException>(
+      client: _httpClient,
+      uri: _uri(path),
+      headers: const {'Content-Type': 'application/json'},
+      body: body,
+      timeout: const Duration(seconds: 8),
+      statusPrefixBuilder: (code) => 'HTTP $code',
+      invalidJsonMessage: '响应不是有效的 JSON 对象',
+      timeoutMessage: '连接 $baseUrl 超时',
+      failurePrefix: '无法连接 $baseUrl',
+      exceptionBuilder: (message, {statusCode}) =>
+          ComfyUiBridgeException(message),
+      timeoutExceptionBuilder: () =>
+          ComfyUiBridgeException('连接 $baseUrl 超时', isConnectionError: true),
+      clientExceptionBuilder: (e) => ComfyUiBridgeException(
+        '无法连接 $baseUrl (${e.message})',
+        isConnectionError: true,
       ),
-      const Duration(seconds: 8),
+      statusErrorBuilder: _buildStatusError,
+      formatExceptionBuilder: (_, _) =>
+          const ComfyUiBridgeException('响应不是有效的 JSON 对象'),
     );
-    return _decodeJsonBody(response);
   }
 
   /// 执行请求并统一把连接层异常翻译成 [ComfyUiBridgeException]
@@ -219,27 +263,5 @@ class ComfyUiService {
         isConnectionError: true,
       );
     }
-  }
-
-  Map<String, dynamic> _decodeJsonBody(http.Response response) {
-    if (response.statusCode != 200) {
-      var detail = '';
-      if (response.body.isNotEmpty) {
-        try {
-          final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-          if (decoded is Map<String, dynamic> && decoded['error'] is String) {
-            detail = decoded['error'] as String;
-          }
-        } catch (_) {}
-      }
-      throw ComfyUiBridgeException(
-        detail.isEmpty ? 'HTTP ${response.statusCode}' : detail,
-      );
-    }
-    try {
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is Map<String, dynamic>) return decoded;
-    } catch (_) {}
-    throw const ComfyUiBridgeException('响应不是有效的 JSON 对象');
   }
 }

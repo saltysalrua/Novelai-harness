@@ -49,34 +49,15 @@ class DanbooruRelatedTagsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final rawSeeds = _extractSeedTags(args);
-    if (rawSeeds.isEmpty) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '错误：种子标签列表不能为空（请通过 tags 传入英文标签列表，如 ["maid", "twintails"]）。',
-      );
-    }
-
-    var tags = rawSeeds;
-    var resolvedSeeds = const <String, String>{};
-    var unresolvedSeeds = const <String>[];
-    if (_localSearcher != null && rawSeeds.any(_cjkPattern.hasMatch)) {
-      final resolved = await _resolveSeedsWithLocalDict(
-        rawSeeds,
-        _localSearcher,
-      );
-      tags = resolved.seeds;
-      resolvedSeeds = resolved.resolved;
-      unresolvedSeeds = resolved.unresolved;
-      if (tags.isEmpty) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content:
-              '错误：种子标签 ${unresolvedSeeds.join(', ')} 均为中文且离线词典未能匹配到标准英文标签，'
-              '请先调用 danbooru_tags(action: "local") 查出标准英文标签后再查关联推荐。',
-        );
-      }
-    }
+    final prepared = await _prepareSeedTags(
+      toolCallId: toolCallId,
+      args: args,
+      localSearcher: _localSearcher,
+      emptyExample: '["maid", "twintails"]',
+      unresolvedActionLabel: '查关联推荐',
+    );
+    if (prepared.error != null) return prepared.error!;
+    final tags = prepared.tags;
 
     final limit = _parseIntArg(args['limit'], 8).clamp(1, 30);
     final includeWiki = _parseBoolArg(args['include_wiki'], false);
@@ -84,7 +65,7 @@ class DanbooruRelatedTagsTool extends AgentTool {
 
     try {
       final corrections = <String, String>{};
-      final results = await _withToolTimeout(
+      final results = await withToolTimeout(
         _service.relatedTags(
           tags,
           limit: limit,
@@ -92,6 +73,7 @@ class DanbooruRelatedTagsTool extends AgentTool {
           corrections: corrections,
         ),
         const Duration(seconds: 70),
+        onTimeout: _danbooruTimeoutError,
       );
 
       if (results.isEmpty) {
@@ -105,19 +87,12 @@ class DanbooruRelatedTagsTool extends AgentTool {
 
       final buffer = StringBuffer();
       buffer.writeln('关联推荐（种子: ${tags.join(', ')}）：');
-      if (resolvedSeeds.isNotEmpty) {
-        buffer.writeln(
-          '已自动解析中文种子词: ${resolvedSeeds.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
-        );
-      }
-      if (unresolvedSeeds.isNotEmpty) {
-        buffer.writeln('已忽略未解析中文词: ${unresolvedSeeds.join(', ')}');
-      }
-      if (corrections.isNotEmpty) {
-        buffer.writeln(
-          '已自动纠错: ${corrections.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
-        );
-      }
+      _writeSeedAndCorrectionHeaders(
+        buffer,
+        resolvedSeeds: prepared.resolvedSeeds,
+        unresolvedSeeds: prepared.unresolvedSeeds,
+        corrections: corrections,
+      );
       for (final r in results.take(limit)) {
         final zh = r.cnHead;
         buffer.writeln(

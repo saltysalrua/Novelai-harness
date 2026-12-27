@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -23,6 +24,7 @@ class InpaintCompactTopBar extends StatelessWidget {
   final bool hasImage;
   final bool isReviewingResult;
   final bool canSaveActiveResult;
+  final bool isSavingActiveResult;
   final bool hasMask;
   final bool canUndoMask;
   final bool canRedoMask;
@@ -45,6 +47,7 @@ class InpaintCompactTopBar extends StatelessWidget {
     required this.hasImage,
     required this.isReviewingResult,
     required this.canSaveActiveResult,
+    required this.isSavingActiveResult,
     required this.hasMask,
     required this.canUndoMask,
     required this.canRedoMask,
@@ -179,7 +182,7 @@ class InpaintCompactTopBar extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
 
           // 右：合并毛玻璃动作胶囊 (全 3px 同心内边距，与左胶囊 38px 严格等高齐平)
           if (hasImage && !isAiEdit && !isReviewingResult)
@@ -253,8 +256,9 @@ class InpaintCompactTopBar extends StatelessWidget {
               surface: AppFloatingDockSurface.glassPill,
               radius: AppRadius.pill,
               padding: const EdgeInsets.all(3),
-              child: AppIconButton(
+              child: AppAsyncIconButton(
                 key: const Key('inpaint_save_result_button'),
+                isLoading: isSavingActiveResult,
                 icon: Icons.download_rounded,
                 tooltip: l10n.save,
                 size: 30,
@@ -325,7 +329,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                         size: 13.5,
                         color: colors.primary,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         '${(scale * 100).round()}%',
                         style: TextStyle(
@@ -431,7 +435,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
           // 1. 条件浮现二级胶囊 (修复对比应用 / 笔刷尺寸，二者互斥永不堆叠；执行中由底部主按钮承载进度，不重复显示状态条)
           if (!isExecuting && hasImage && resultReviewPill != null) ...[
             resultReviewPill!,
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
           ] else if (showBrushSize)
             ValueListenableBuilder<bool>(
               valueListenable: isPanModeListenable,
@@ -442,7 +446,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                 slideOffset: AppMotionDistances.micro,
                 enableBlur: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                   child: InpaintBrushSizePill(
                     isEraser: activeTool == InpaintTool.eraser,
                     brushRadius: brushRadius,
@@ -536,7 +540,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                           AppIconButton(
                             key: const Key('inpaint_mobile_import_button'),
                             icon: Icons.add_photo_alternate_outlined,
-                            tooltip: l10n.inpaintImportImage,
+                            tooltip: l10n.importImageDialogTitle,
                             size: 36,
                             iconSize: 18.5,
                             radius: AppRadius.pill,
@@ -545,7 +549,9 @@ class InpaintCompactBottomStack extends StatelessWidget {
                           ),
                         ],
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.xs,
+                          ),
                           child: Container(
                             width: 1,
                             height: 18,
@@ -555,7 +561,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                         AppIconButton(
                           key: const Key('mobile_inpaint_params_toggle'),
                           icon: Icons.tune_rounded,
-                          tooltip: l10n.inpaintParamsToggleTooltip,
+                          tooltip: l10n.inpaintPageTitle,
                           size: 36,
                           iconSize: 18.5,
                           radius: AppRadius.pill,

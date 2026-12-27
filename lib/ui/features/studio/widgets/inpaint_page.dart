@@ -21,11 +21,13 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 class InpaintPage extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool showHeader;
+  final double topContentInset;
 
   const InpaintPage({
     super.key,
     required this.viewModel,
     this.showHeader = true,
+    this.topContentInset = 0,
   });
 
   @override
@@ -127,7 +129,8 @@ class _InpaintPageState extends State<InpaintPage> {
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.lg,
-            widget.showHeader ? AppSpacing.lg : AppSpacing.md,
+            (widget.showHeader ? AppSpacing.lg : AppSpacing.md) +
+                widget.topContentInset,
             AppSpacing.lg,
             AppSpacing.lg,
           ),
@@ -220,9 +223,9 @@ class _InpaintPageState extends State<InpaintPage> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             AppActionButton(
-              label: l10n.inpaintImportImage,
+              label: l10n.importImageDialogTitle,
               icon: Icons.add_photo_alternate_outlined,
               variant: AppActionButtonVariant.outlined,
               onPressed: () => pickAndImportImageForInpaint(context, vm),

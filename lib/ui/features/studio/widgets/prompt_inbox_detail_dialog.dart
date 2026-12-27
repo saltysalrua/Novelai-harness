@@ -9,7 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 
 class _InboxCharacterDraft {
@@ -217,7 +217,12 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
       onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.lg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -258,7 +263,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 contentPadding: const EdgeInsets.all(10),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             AppFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
             const SizedBox(height: 6),
             TextField(
@@ -287,11 +292,11 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 ),
                 AppActionButton(
                   icon: Icons.person_add_alt_1_outlined,
-                  label: l10n.libraryInboxAddCharacter,
+                  label: l10n.charPromptAddCharacter,
                   variant: AppActionButtonVariant.outlined,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 4,
+                    vertical: AppSpacing.xs,
                   ),
                   onPressed: () {
                     setState(() => _characters.add(_InboxCharacterDraft()));
@@ -299,7 +304,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             for (var i = 0; i < _characters.length; i++) ...[
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -332,7 +337,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: TextField(
                             controller: _characters[i].nameController,
@@ -369,7 +374,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     TextField(
                       controller: _characters[i].promptController,
                       minLines: 2,
@@ -383,7 +388,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         context,
                         hintText: l10n.libraryInboxCharacterPromptHint,
                         fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(8),
+                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -400,7 +405,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         context,
                         hintText: l10n.libraryInboxCharacterNegativeHint,
                         fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(8),
+                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
                       ),
                     ),
                   ],

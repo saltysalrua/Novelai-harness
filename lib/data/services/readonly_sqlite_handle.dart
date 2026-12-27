@@ -20,7 +20,6 @@ class ReadonlySqliteHandle {
       <String, PreparedStatement>{};
 
   Database? get database => _db;
-  String? get openedPath => _openedPath;
   bool get isOpen => _db != null;
   Map<String, PreparedStatement> get statementCache => _stmtCache;
 
@@ -39,7 +38,7 @@ class ReadonlySqliteHandle {
       return opened;
     } catch (_) {
       try {
-        opened.dispose();
+        opened.close();
       } catch (e, st) {
         DiagnosticLogger.logError(
           scope: logScope,
@@ -67,7 +66,7 @@ class ReadonlySqliteHandle {
   void close() {
     for (final stmt in _stmtCache.values) {
       try {
-        stmt.dispose();
+        stmt.close();
       } catch (e, st) {
         DiagnosticLogger.logError(
           scope: logScope,
@@ -79,7 +78,7 @@ class ReadonlySqliteHandle {
     }
     _stmtCache.clear();
     try {
-      _db?.dispose();
+      _db?.close();
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: logScope,

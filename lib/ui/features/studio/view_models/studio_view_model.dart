@@ -17,7 +17,7 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -29,6 +29,7 @@ import 'package:novelai_harness/data/services/local_file_picker_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart';
 import 'package:novelai_harness/data/services/models_dev_catalog.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
+import 'package:novelai_harness/data/services/palette_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_sync_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -37,19 +38,20 @@ import 'package:novelai_harness/data/services/rtx_upscale_service.dart';
 import 'package:novelai_harness/data/services/secret_store.dart';
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
+import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
-import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
+import 'package:novelai_harness/ui/core/app_controllers_sync.dart';
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/models/app_banner_models.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
+import 'package:novelai_harness/ui/core/pending_undo_registry.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
-import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
-import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
@@ -64,6 +66,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/slash_command_dis
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/cloud_sync_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/workbench_controller.dart';
 import 'package:path/path.dart' as p;
 
@@ -110,10 +113,46 @@ class StudioViewModel extends ChangeNotifier
     CloudSyncService? cloudSyncService,
     SkillPackageService? skillPackageService,
     LocalFilePickerService? filePickerService,
+    MediaStoreService? mediaStoreService,
+    DanbooruSearchService? danbooruSearchService,
+    TagDictionaryService? tagDictionaryService,
+    TagDictionaryUpdateService? tagDictionaryUpdateService,
+    DanbooruVectorIndexService? danbooruVectorIndexService,
+    WindowStateService? windowStateService,
+    PromptTokenCounterService? promptTokenCounterService,
+    PromptLibraryVectorService? promptLibraryVectorService,
+    ModelsDevCatalog? modelsDevCatalog,
+    PendingUndoRegistry? pendingUndoRegistry,
+    PaletteService? paletteService,
+    AppUiZoomController? uiZoomController,
+    AppAccentController? accentController,
+    TagSearchController? tagSearchController,
     String? sessionLogBaseDir,
   }) {
     _filePickerService = filePickerService ?? LocalFilePickerService.instance;
-    _configService = configService ?? ConfigService.shared;
+    _configService = configService ?? ConfigService.instance;
+    _mediaStoreService = mediaStoreService ?? MediaStoreService.instance;
+    _danbooruSearchService =
+        danbooruSearchService ?? DanbooruSearchService.instance;
+    _tagDictionaryUpdateService =
+        tagDictionaryUpdateService ?? TagDictionaryUpdateService.instance;
+    _danbooruVectorIndexService =
+        danbooruVectorIndexService ?? DanbooruVectorIndexService.instance;
+    _windowStateService = windowStateService ?? WindowStateService.instance;
+    _promptTokenCounterService =
+        promptTokenCounterService ?? PromptTokenCounterService.instance;
+    _promptLibraryVectorService =
+        promptLibraryVectorService ?? PromptLibraryVectorService.instance;
+    _modelsDevCatalog = modelsDevCatalog ?? ModelsDevCatalog.instance;
+    _pendingUndoRegistry = pendingUndoRegistry ?? PendingUndoRegistry.instance;
+    final resolvedTagDictionaryService =
+        tagDictionaryService ?? TagDictionaryService.instance;
+    final resolvedTagSearchController =
+        tagSearchController ??
+        TagSearchController(
+          tagDictionaryService: resolvedTagDictionaryService,
+          danbooruSearchService: _danbooruSearchService,
+        );
     _initialConfig = initialConfig;
     if (initialConfig != null) {
       _config = initialConfig;
@@ -143,7 +182,7 @@ class StudioViewModel extends ChangeNotifier
     _mcpManager = McpManager(
       httpClient: _llmHttpClient,
       onStateChanged: () {
-        if (isDisposed) return;
+        if (!isAlive) return;
         _syncMcpToolsToRegistry();
         mcpStateNotifier.value++;
       },
@@ -181,6 +220,7 @@ class StudioViewModel extends ChangeNotifier
     layout = LayoutController(
       host: _StudioLayoutHost(this),
       configService: _configService,
+      uiZoomController: uiZoomController,
     );
     // ComfyUI 模式独立领域控制器
     comfyUi = ComfyUiController(
@@ -193,6 +233,8 @@ class StudioViewModel extends ChangeNotifier
       configService: _configService,
       repository: _repository,
       canvasMode: canvasMode,
+      tagSearchController: resolvedTagSearchController,
+      promptTokenCounterService: _promptTokenCounterService,
     );
     // 词组合预设库与待整理区后台整理独立领域控制器
     library = PromptLibraryController(
@@ -202,10 +244,12 @@ class StudioViewModel extends ChangeNotifier
       syncService: resolvedSyncService,
       syncChangeBus: _syncChangeBus,
       delegateAutoSyncToHost: !_useLegacyLibrarySyncOnly,
+      tagDictionaryService: resolvedTagDictionaryService,
+      vectorService: _promptLibraryVectorService,
     );
     // 全域云同步独立领域控制器（纯下游单向订阅 _syncChangeBus）
     cloudSync = CloudSyncController(
-      adapter: _StudioCloudSyncAdapter(this),
+      host: _StudioCloudSyncHost(this),
       libraryService: resolvedLibraryService,
       syncService: resolvedCloudSyncService,
       syncChangeBus: _useLegacyLibrarySyncOnly ? null : _syncChangeBus,
@@ -243,12 +287,15 @@ class StudioViewModel extends ChangeNotifier
       repository: _repository,
       initialWatermarkConfig: _config.watermarkConfig,
       canvasMode: canvasMode,
+      paletteService: paletteService,
+      accentController: accentController,
+      mediaStoreService: _mediaStoreService,
     );
   }
 
   /// 安卓公共图库导出钩子
   void _syncGalleryExportHook() {
-    final mediaStore = MediaStoreService.instance;
+    final mediaStore = _mediaStoreService;
     if (!mediaStore.isSupported || !_config.androidGalleryExport) {
       _repository.galleryExportFn = null;
       return;
@@ -292,11 +339,11 @@ class StudioViewModel extends ChangeNotifier
         }
       }
     }
-    if (isDisposed) return;
+    if (!isAlive) return;
 
     canvas.syncWatermarkFromConfig(_config.watermarkConfig);
     _syncVmLocale();
-    DanbooruSearchService.instance.applyConfig(_config.semanticSearch);
+    _danbooruSearchService.applyConfig(_config.semanticSearch);
     if (storageDegraded) {
       reportError(
         vmL10n.bootStorageFallbackBanner,
@@ -318,7 +365,7 @@ class StudioViewModel extends ChangeNotifier
 
     // 阶段 1：单次读取全部布局、草稿与工作台参数，尽快呈现正确工作台骨架。
     final bootPrefs = await _configService.loadStudioBootPrefs(_config);
-    if (isDisposed) return;
+    if (!isAlive) return;
 
     layout.restoreLayout(
       splitLeftWidth: bootPrefs.splitLeftWidth,
@@ -366,7 +413,7 @@ class StudioViewModel extends ChangeNotifier
           _usageLedger.init(baseDir: sessionDir),
           _notificationLog.init(baseDir: sessionDir),
         ]);
-        if (isDisposed) return;
+        if (!isAlive) return;
         _notifyNotificationChanged();
 
         final restored =
@@ -405,7 +452,7 @@ class StudioViewModel extends ChangeNotifier
         maxImages: _config.maxPersistentImages,
         includeThumbnails: false,
       );
-      if (isDisposed) return;
+      if (!isAlive) return;
 
       canvas.selectInitialHistoryImageIfEmpty();
 
@@ -418,7 +465,7 @@ class StudioViewModel extends ChangeNotifier
 
       // 恢复大画布布局 (节点位置尺寸/便利贴/连线/视口)
       final restoredBoard = await _repository.loadBoardLayout(saveDir: saveDir);
-      if (!isDisposed &&
+      if (isAlive &&
           restoredBoard != null &&
           (restoredBoard.imageNodes.isNotEmpty ||
               restoredBoard.noteNodes.isNotEmpty)) {
@@ -433,7 +480,7 @@ class StudioViewModel extends ChangeNotifier
       library.load(),
       cloudSync.loadState(),
     ]);
-    if (isDisposed) return;
+    if (!isAlive) return;
 
     notifyListeners();
 
@@ -445,8 +492,8 @@ class StudioViewModel extends ChangeNotifier
     // 后台应用已安装的在线词库并按开关静默检查更新 (24 小时节流，不阻塞启动)
     if (!TagDictionaryUpdateService.shouldSkipStartupBackgroundSync) {
       unawaited(() async {
-        await TagDictionaryUpdateService.instance.applyInstalledAtStartup();
-        await TagDictionaryUpdateService.instance.maybeAutoUpdate(
+        await _tagDictionaryUpdateService.applyInstalledAtStartup();
+        await _tagDictionaryUpdateService.maybeAutoUpdate(
           enabled: _config.enableTagDictionaryAutoUpdate,
         );
       }());
@@ -472,7 +519,7 @@ class StudioViewModel extends ChangeNotifier
     required bool storageDegraded,
   }) async {
     final tasks = <Future<Object?>>[
-      DanbooruVectorIndexService.instance.cleanupStaleTempFiles(),
+      _danbooruVectorIndexService.cleanupStaleTempFiles(),
       if (_sessionLog.isInitialized) _sessionLog.cleanupStaleTempFiles(),
       if (_sessionLog.isInitialized) _sessionLog.pruneOrphanedAttachments(),
       if (supportsRtxUpscale) RtxUpscaleService.cleanupStaleTempDirs(),
@@ -490,7 +537,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// Android 首次启动时引导申请图片/存储运行时权限（非阻塞：拒绝仍可正常进入）。
   Future<void> _promptAndroidStoragePermissionOnce() async {
-    final mediaStore = MediaStoreService.instance;
+    final mediaStore = _mediaStoreService;
     if (!mediaStore.isSupported) return;
     try {
       if (await mediaStore.hasStoragePermission()) return;
@@ -599,7 +646,7 @@ class StudioViewModel extends ChangeNotifier
       }
       return;
     }
-    _accountRefreshEpoch++;
+    _accountRefreshGuard.invalidate();
     await updateConfig(
       _config.copyWith(novelAiKeys: keys, activeNovelAiKeyId: keyId),
     );
@@ -615,21 +662,17 @@ class StudioViewModel extends ChangeNotifier
           newConfig.saveDirectory,
         ),
       );
-      if (isDisposed) return;
+      if (!isAlive) return;
     }
     _config = newConfig;
     canvas.syncWatermarkFromConfig(newConfig.watermarkConfig);
     _syncGalleryExportHook();
-    AppThemeModeController.instance.syncFromConfig(newConfig);
-    AppAccentController.instance.syncFromConfig(newConfig);
+    syncAppControllersFromConfig(newConfig);
     if (oldConfig.accentMode != newConfig.accentMode ||
         oldConfig.accentVariant != newConfig.accentVariant) {
       canvas.resetAdaptiveAccentCache();
     }
-    AppLocaleController.instance.syncFromConfig(newConfig);
     _syncVmLocale();
-    AppUiZoomController.instance.syncFromConfig(newConfig);
-    AppFrameRateController.instance.syncFromConfig(newConfig);
     if (newConfig.comfyUiEnabled != oldConfig.comfyUiEnabled ||
         newConfig.comfyUiBaseUrl != oldConfig.comfyUiBaseUrl) {
       if (newConfig.comfyUiEnabled) {
@@ -642,7 +685,7 @@ class StudioViewModel extends ChangeNotifier
       comfyUi.notifyConfigChanged();
     }
     if (newConfig.semanticSearch != oldConfig.semanticSearch) {
-      DanbooruSearchService.instance.applyConfig(newConfig.semanticSearch);
+      _danbooruSearchService.applyConfig(newConfig.semanticSearch);
       if (newConfig.semanticSearch.isEmbeddingReady) {
         library.scheduleVectorSync();
       }
@@ -656,14 +699,14 @@ class StudioViewModel extends ChangeNotifier
     try {
       await _lastConfigSave;
     } on SecretStoreException catch (error) {
-      if (isDisposed) return;
+      if (!isAlive) return;
       reportError(
         error.message,
         source: AppNoticeSource.storage,
         level: AppNoticeLevel.warning,
       );
     }
-    if (isDisposed) return;
+    if (!isAlive) return;
 
     var needsPostSaveNotify = false;
 
@@ -708,7 +751,7 @@ class StudioViewModel extends ChangeNotifier
             saveDir: newConfig.saveDirectory,
             maxImages: newConfig.maxPersistentImages,
           );
-          if (isDisposed) return;
+          if (!isAlive) return;
           canvas.selectInitialHistoryImageIfEmpty();
         } else {
           await _repository.savePersistedHistory(
@@ -716,14 +759,14 @@ class StudioViewModel extends ChangeNotifier
             maxImages: newConfig.maxPersistentImages,
             enabled: true,
           );
-          if (isDisposed) return;
+          if (!isAlive) return;
         }
       } else {
         await _repository.trimHistory(
           maxImages: newConfig.maxPersistentImages,
           saveDir: newConfig.saveDirectory,
         );
-        if (isDisposed) return;
+        if (!isAlive) return;
         if (!newConfig.enableImagePersistence &&
             newConfig.saveDirectory.isNotEmpty) {
           board.discardLayout();
@@ -762,7 +805,7 @@ class StudioViewModel extends ChangeNotifier
 
     if (keyChanged && _config.novelAiKey.trim().isNotEmpty) {
       await refreshAccountInfo(showError: true);
-      if (isDisposed) return;
+      if (!isAlive) return;
     }
 
     final cloudSyncConfigChanged =
@@ -845,6 +888,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 关闭前冲刷工作台、布局、全局配置与对话日志，不能只 cancel 防抖计时器。
   Future<void> flushPendingSaves({bool waitForImageLoads = true}) async {
+    await _pendingUndoRegistry.flushAll();
     if (_isRtxUpscaling) {
       _repository.cancelRtxUpscale();
       await _rtxOperation;
@@ -890,6 +934,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 全部落盘成功后、真正销毁窗口前的资源回收：终止 MCP 子进程避免残留。
   Future<void> prepareForDestroy() async {
+    await _pendingUndoRegistry.flushAll();
     await _mcpManager.dispose();
   }
 
@@ -919,21 +964,16 @@ class StudioViewModel extends ChangeNotifier
     Set<MetadataImportField>? fields,
   }) => workbench.applyMetadataToWorkbench(metadata, fields: fields);
 
-  void clearStatus() {
-    _statusMessage = null;
-    notifyListeners();
-  }
-
   /// 通过窗口状态服务关闭当前桌面窗口（落盘几何后销毁）。
-  Future<void> closeWindow() => WindowStateService.instance.closeWindow();
+  Future<void> closeWindow() => _windowStateService.closeWindow();
 
   /// 绑定桌面窗口关闭/销毁前的生命周期钩子。
   void attachWindowLifecycle({
     required Future<void> Function() beforeClose,
     required Future<void> Function() beforeDestroy,
   }) {
-    WindowStateService.instance.beforeClose = beforeClose;
-    WindowStateService.instance.beforeDestroy = beforeDestroy;
+    _windowStateService.beforeClose = beforeClose;
+    _windowStateService.beforeDestroy = beforeDestroy;
   }
 
   /// 仅当当前钩子仍指向本视图回调时解绑，避免误清已切换的新实例。
@@ -941,26 +981,21 @@ class StudioViewModel extends ChangeNotifier
     required Future<void> Function() beforeClose,
     required Future<void> Function() beforeDestroy,
   }) {
-    if (WindowStateService.instance.beforeClose == beforeClose) {
-      WindowStateService.instance.beforeClose = null;
+    if (_windowStateService.beforeClose == beforeClose) {
+      _windowStateService.beforeClose = null;
     }
-    if (WindowStateService.instance.beforeDestroy == beforeDestroy) {
-      WindowStateService.instance.beforeDestroy = null;
+    if (_windowStateService.beforeDestroy == beforeDestroy) {
+      _windowStateService.beforeDestroy = null;
     }
   }
 
   /// 内存告警或应用切后台时协调驱逐可重建的内存缓存与常驻向量 Worker。
   void evictMemoryCaches() {
-    PromptTokenCounterService.instance.evictAll();
+    _promptTokenCounterService.evictAll();
     evictDecodedImageByteCache();
     _repository.evictImageCache();
-    PromptLibraryVectorService.instance.releaseMemoryCache();
-    unawaited(DanbooruVectorIndexService.instance.releaseMemoryCache());
-  }
-
-  /// 领域控制器宿主回调专用：借用全局广播刷新 UI。
-  void _notifyFromBoard() {
-    notifyListeners();
+    _promptLibraryVectorService.releaseMemoryCache();
+    unawaited(_danbooruVectorIndexService.releaseMemoryCache());
   }
 
   @override

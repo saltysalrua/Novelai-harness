@@ -136,7 +136,7 @@ class InpaintResultReviewPill extends StatelessWidget {
     }
 
     Widget divider() => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
       child: Container(width: 1, height: 16, color: colors.borderDefault),
     );
 
@@ -146,7 +146,10 @@ class InpaintResultReviewPill extends StatelessWidget {
         key: const ValueKey('inpaint-result-review-pill'),
         surface: surface,
         radius: AppRadius.pill,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 5,
+          vertical: AppSpacing.xs,
+        ),
         enableBlur: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -215,7 +218,7 @@ class InpaintResultReviewPill extends StatelessWidget {
                 radius: AppRadius.pill,
                 onTap: onEditMask,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
             ],
             AppActionButton(
               key: const Key('inpaint_adopt_result_button'),

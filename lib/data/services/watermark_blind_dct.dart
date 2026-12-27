@@ -378,55 +378,24 @@ abstract final class _WatermarkBlindCodec {
   }
 }
 
-class _BlindEmbedTask {
-  final IsolateBytes image;
-  final int width;
-  final int height;
-  final Uint8List payload;
-  final int strength;
-
-  const _BlindEmbedTask({
-    required this.image,
-    required this.width,
-    required this.height,
-    required this.payload,
-    required this.strength,
-  });
-}
-
-/// 容量不足时返回 null (调用方原样返回原图)
-Uint8List? _embedBlindIsolate(_BlindEmbedTask args) {
-  final rgba = args.image.materialize();
-  final ok = _WatermarkBlindCodec._embedBlindBits(
-    rgba,
-    args.width,
-    args.height,
-    args.payload,
-    args.strength,
-  );
-  return ok ? rgba : null;
-}
-
-class _BlindExtractTask {
-  final IsolateBytes image;
-  final int width;
-  final int height;
-
-  const _BlindExtractTask({
-    required this.image,
-    required this.width,
-    required this.height,
-  });
-}
-
-String? _extractBlindIsolate(_BlindExtractTask args) {
-  final bits = _WatermarkBlindCodec._extractBlindBits(
-    args.image.materialize(),
-    args.width,
-    args.height,
-  );
-  if (bits == null) return null;
-  return _WatermarkBlindCodec._decodeBlindPayload(bits);
+String? _extractBlindIsolate(IsolateBytes bytes) {
+  try {
+    final image = decodeExportPixels(bytes.materialize());
+    final bits = _WatermarkBlindCodec._extractBlindBits(
+      image.rgba,
+      image.width,
+      image.height,
+    );
+    return bits == null ? null : _WatermarkBlindCodec._decodeBlindPayload(bits);
+  } catch (error, stackTrace) {
+    DiagnosticLogger.logError(
+      scope: 'WatermarkService',
+      operation: 'extractBlindWatermark',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return null;
+  }
 }
 
 /// 盲水印系数对选择用的确定性 PRNG (xorshift32)

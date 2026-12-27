@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -28,9 +29,14 @@ class CharacterPositionOverlay extends StatefulWidget {
 }
 
 class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
-  String? _draggingId;
-  double _dragX = 0.5;
-  double _dragY = 0.5;
+  final ValueNotifier<({String id, double x, double y})?> _dragState =
+      ValueNotifier(null);
+
+  @override
+  void dispose() {
+    _dragState.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,10 +76,25 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
                 canvasSize,
               ),
 
-            // 自由拖拽时的百分比浮签
-            if (params.model.supportsFreeCharacterPositioning &&
-                _draggingId != null)
-              _buildDragTooltip(canvasSize),
+            // 自由拖拽时的百分比浮签 (局部 ValueListenableBuilder，不重建底层网格)
+            if (params.model.supportsFreeCharacterPositioning)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child:
+                      ValueListenableBuilder<
+                        ({String id, double x, double y})?
+                      >(
+                        valueListenable: _dragState,
+                        builder: (context, drag, _) {
+                          if (drag == null) return const SizedBox.shrink();
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [_buildDragTooltip(canvasSize, drag)],
+                          );
+                        },
+                      ),
+                ),
+              ),
           ],
         );
       },
@@ -119,51 +140,63 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 5x5 网格
-        Column(
-          children: [
-            for (var row = 0; row < 5; row++)
-              Expanded(
-                child: Row(
-                  children: [
-                    for (var col = 0; col < 5; col++)
-                      Expanded(
-                        child: _GridCellTile(
-                          col: col,
-                          row: row,
-                          isSelectedCell:
-                              selectedChar.id.isNotEmpty &&
-                              selectedCol == col &&
-                              selectedRow == row,
-                          onTap: () {
-                            if (selectedChar.id.isNotEmpty) {
-                              viewModel.workbench.updateCharacterCoordinates(
-                                selectedChar.id,
-                                col / 4.0,
-                                row / 4.0,
-                              );
-                            }
-                          },
+        // 5x5 网格 (独立 RepaintBoundary，锚点拖拽时不重绘)
+        RepaintBoundary(
+          child: Column(
+            children: [
+              for (var row = 0; row < 5; row++)
+                Expanded(
+                  child: Row(
+                    children: [
+                      for (var col = 0; col < 5; col++)
+                        Expanded(
+                          child: _GridCellTile(
+                            col: col,
+                            row: row,
+                            isSelectedCell:
+                                selectedChar.id.isNotEmpty &&
+                                selectedCol == col &&
+                                selectedRow == row,
+                            onTap: () {
+                              if (selectedChar.id.isNotEmpty) {
+                                viewModel.workbench.updateCharacterCoordinates(
+                                  selectedChar.id,
+                                  col / 4.0,
+                                  row / 4.0,
+                                );
+                              }
+                            },
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
 
-        // 锚点渲染
-        for (var i = 0; i < enabledCharacters.length; i++) ...[
-          _buildAnchor(
-            viewModel,
-            enabledCharacters[i],
-            i,
-            enabledCharacters.length,
-            selectedId,
-            canvasSize,
-            isGridMode: true,
+        // 锚点渲染 (作用域 ValueListenableBuilder，仅拖拽锚点更新)
+        Positioned.fill(
+          child: ValueListenableBuilder<({String id, double x, double y})?>(
+            valueListenable: _dragState,
+            builder: (context, drag, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var i = 0; i < enabledCharacters.length; i++)
+                  _buildAnchor(
+                    viewModel,
+                    enabledCharacters[i],
+                    i,
+                    enabledCharacters.length,
+                    selectedId,
+                    canvasSize,
+                    drag: drag,
+                    isGridMode: true,
+                  ),
+              ],
+            ),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -181,32 +214,53 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // 三分参考线
-        Center(
-          child: Container(
-            width: 1,
-            color: Colors.white.withValues(alpha: 0.2),
-          ),
-        ),
-        Center(
-          child: Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.2),
+        // 三分参考线 (独立 RepaintBoundary，锚点拖拽时不重绘)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: RepaintBoundary(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 1,
+                      color: AppChromeColors.overlayGridLine,
+                    ),
+                  ),
+                  Center(
+                    child: Container(
+                      height: 1,
+                      color: AppChromeColors.overlayGridLine,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
 
-        // 锚点渲染
-        for (var i = 0; i < enabledCharacters.length; i++) ...[
-          _buildAnchor(
-            viewModel,
-            enabledCharacters[i],
-            i,
-            enabledCharacters.length,
-            selectedId,
-            canvasSize,
-            isGridMode: false,
+        // 锚点渲染 (作用域 ValueListenableBuilder，仅拖拽锚点更新)
+        Positioned.fill(
+          child: ValueListenableBuilder<({String id, double x, double y})?>(
+            valueListenable: _dragState,
+            builder: (context, drag, _) => Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var i = 0; i < enabledCharacters.length; i++)
+                  _buildAnchor(
+                    viewModel,
+                    enabledCharacters[i],
+                    i,
+                    enabledCharacters.length,
+                    selectedId,
+                    canvasSize,
+                    drag: drag,
+                    isGridMode: false,
+                  ),
+              ],
+            ),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -220,10 +274,11 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     int total,
     String? selectedId,
     Size canvasSize, {
+    required ({String id, double x, double y})? drag,
     required bool isGridMode,
   }) {
     final isSelected = character.id == (selectedId ?? '');
-    final isDragging = _draggingId == character.id;
+    final isDragging = drag?.id == character.id;
 
     double posX = character.useCustomPosition
         ? character.positionX
@@ -232,9 +287,9 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
         ? character.positionY
         : character.resolveCenter(index, total).y;
 
-    if (isDragging) {
-      posX = _dragX;
-      posY = _dragY;
+    if (isDragging && drag != null) {
+      posX = drag.x;
+      posY = drag.y;
     }
 
     final diameter = isDragging ? 38.0 : (isSelected ? 34.0 : 28.0);
@@ -242,9 +297,9 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     double centerY;
 
     if (isGridMode) {
-      if (isDragging) {
-        final col = (_dragX * 5).floor().clamp(0, 4);
-        final row = (_dragY * 5).floor().clamp(0, 4);
+      if (isDragging && drag != null) {
+        final col = (drag.x * 5).floor().clamp(0, 4);
+        final row = (drag.y * 5).floor().clamp(0, 4);
         centerX = (col + 0.5) / 5.0 * canvasSize.width;
         centerY = (row + 0.5) / 5.0 * canvasSize.height;
       } else {
@@ -268,27 +323,26 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
         behavior: HitTestBehavior.opaque,
         onPanStart: (_) {
           viewModel.workbench.selectCharacterId(character.id);
-          setState(() {
-            _draggingId = character.id;
-            _dragX = posX;
-            _dragY = posY;
-          });
+          _dragState.value = (id: character.id, x: posX, y: posY);
         },
         onPanUpdate: (details) {
-          setState(() {
-            _dragX = (_dragX + details.delta.dx / canvasSize.width).clamp(
+          final current = _dragState.value;
+          if (current == null || current.id != character.id) return;
+          _dragState.value = (
+            id: character.id,
+            x: (current.x + details.delta.dx / canvasSize.width).clamp(
               0.0,
               1.0,
-            );
-            _dragY = (_dragY + details.delta.dy / canvasSize.height).clamp(
+            ),
+            y: (current.y + details.delta.dy / canvasSize.height).clamp(
               0.0,
               1.0,
-            );
-          });
+            ),
+          );
         },
         onPanEnd: (_) =>
             _commitDrag(viewModel, character, isGridMode: isGridMode),
-        onPanCancel: () => setState(() => _draggingId = null),
+        onPanCancel: () => _dragState.value = null,
         child: _AnchorCircle(
           index: index + 1,
           diameter: diameter,
@@ -306,10 +360,12 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     NaiCharacterPrompt character, {
     required bool isGridMode,
   }) {
-    if (_draggingId != character.id) return;
+    final drag = _dragState.value;
+    if (drag == null || drag.id != character.id) return;
+    _dragState.value = null;
     if (isGridMode) {
-      final col = (_dragX * 5).floor().clamp(0, 4);
-      final row = (_dragY * 5).floor().clamp(0, 4);
+      final col = (drag.x * 5).floor().clamp(0, 4);
+      final row = (drag.y * 5).floor().clamp(0, 4);
       viewModel.workbench.updateCharacterCoordinates(
         character.id,
         col / 4.0,
@@ -318,18 +374,20 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
     } else {
       viewModel.workbench.updateCharacterCoordinates(
         character.id,
-        _dragX,
-        _dragY,
+        drag.x,
+        drag.y,
       );
     }
-    setState(() => _draggingId = null);
   }
 
   // ==================== 拖动坐标浮签 ====================
 
-  Widget _buildDragTooltip(Size canvasSize) {
-    final centerX = _dragX * canvasSize.width;
-    final centerY = _dragY * canvasSize.height;
+  Widget _buildDragTooltip(
+    Size canvasSize,
+    ({String id, double x, double y}) drag,
+  ) {
+    final centerX = drag.x * canvasSize.width;
+    final centerY = drag.y * canvasSize.height;
 
     return Positioned(
       left: (centerX - 40).clamp(0.0, math.max(0.0, canvasSize.width - 80)),
@@ -338,14 +396,14 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.85),
+            color: AppChromeColors.black.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: Colors.white24),
+            border: Border.all(color: AppChromeColors.overlayHudBorder),
           ),
           child: Text(
-            '${(_dragX * 100).toInt()}% , ${(_dragY * 100).toInt()}%',
+            '${(drag.x * 100).toInt()}% , ${(drag.y * 100).toInt()}%',
             style: const TextStyle(
-              color: Colors.white,
+              color: AppChromeColors.white,
               fontSize: 11,
               fontFamily: AppTheme.monoFontFamily,
               fontFamilyFallback: AppTheme.monoFontFamilyFallback,
@@ -360,7 +418,7 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
 
 // ==================== 5x5 网格单元格 ====================
 
-class _GridCellTile extends StatelessWidget {
+class _GridCellTile extends StatefulWidget {
   final int col;
   final int row;
   final bool isSelectedCell;
@@ -374,20 +432,42 @@ class _GridCellTile extends StatelessWidget {
   });
 
   @override
+  State<_GridCellTile> createState() => _GridCellTileState();
+}
+
+class _GridCellTileState extends State<_GridCellTile> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        decoration: BoxDecoration(
-          color: isSelectedCell
-              ? Colors.white.withValues(alpha: 0.22)
-              : Colors.transparent,
-          border: Border.all(
-            color: isSelectedCell
-                ? Colors.white.withValues(alpha: 0.95)
-                : Colors.white.withValues(alpha: 0.14),
-            width: isSelectedCell ? 2.0 : 0.8,
+    final isSelected = widget.isSelectedCell;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: AppMotion.resolveDuration(
+            context,
+            AppMotionDurations.micro,
+          ),
+          curve: AppMotion.resolveCurve(context, AppMotionCurves.smoothOut),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppChromeColors.white.withValues(alpha: 0.22)
+                : (_isHovered
+                      ? AppChromeColors.white.withValues(alpha: 0.1)
+                      : Colors.transparent),
+            border: Border.all(
+              color: isSelected
+                  ? AppChromeColors.white.withValues(alpha: 0.95)
+                  : (_isHovered
+                        ? AppChromeColors.white.withValues(alpha: 0.34)
+                        : AppChromeColors.white.withValues(alpha: 0.14)),
+              width: isSelected ? 2.0 : 0.8,
+            ),
           ),
         ),
       ),
@@ -416,33 +496,42 @@ class _AnchorCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Container(
-        width: diameter,
-        height: diameter,
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : color,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isSelected ? color : Colors.white,
-            width: isSelected ? 2.5 : 2.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: isDragging ? 10 : 6,
-              offset: const Offset(0, 2),
+    final duration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.micro,
+    );
+    final curve = AppMotion.resolveCurve(context, AppMotionCurves.smoothOut);
+
+    return MouseRegion(
+      cursor: isDragging
+          ? SystemMouseCursors.grabbing
+          : SystemMouseCursors.grab,
+      child: Tooltip(
+        message: tooltip,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: curve,
+          width: diameter,
+          height: diameter,
+          decoration: BoxDecoration(
+            color: isSelected ? AppChromeColors.white : color,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isSelected ? color : AppChromeColors.white,
+              width: isSelected ? 2.5 : 2.0,
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          '$index',
-          style: TextStyle(
-            fontSize: diameter * 0.42,
-            fontWeight: FontWeight.w800,
-            color: isSelected ? color : Colors.white,
+            boxShadow: AppShadows.overlayPinActive(isDragging: isDragging),
+          ),
+          alignment: Alignment.center,
+          child: AnimatedDefaultTextStyle(
+            duration: duration,
+            curve: curve,
+            style: TextStyle(
+              fontSize: diameter * 0.42,
+              fontWeight: FontWeight.w800,
+              color: isSelected ? color : AppChromeColors.white,
+            ),
+            child: Text('$index'),
           ),
         ),
       ),

@@ -286,11 +286,9 @@ class _AppSkeletonRevealState extends State<AppSkeletonReveal>
   }
 
   Widget _applyOptionalBlur(double sigma, Widget target) {
-    if (!widget.enableBlur || sigma <= 0.05) {
-      return target;
-    }
     final clamped = sigma.clamp(0.0, 24.0);
     return ImageFiltered(
+      enabled: widget.enableBlur && clamped > 0.05,
       imageFilter: ImageFilter.blur(sigmaX: clamped, sigmaY: clamped),
       child: target,
     );
@@ -305,9 +303,6 @@ class _AppSkeletonRevealState extends State<AppSkeletonReveal>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
-        if (_controller.isCompleted && widget.isLoaded) {
-          return widget.child;
-        }
         if (_controller.isDismissed && !widget.isLoaded) {
           return widget.skeleton;
         }
@@ -322,12 +317,14 @@ class _AppSkeletonRevealState extends State<AppSkeletonReveal>
           children: [
             if (skelOpacity > 0.005)
               IgnorePointer(
+                key: const ValueKey<String>('skeleton'),
                 child: Opacity(
                   opacity: skelOpacity,
                   child: _applyOptionalBlur(skelSigma, widget.skeleton),
                 ),
               ),
             Opacity(
+              key: const ValueKey<String>('content'),
               opacity: t,
               child: _applyOptionalBlur(contentSigma, widget.child),
             ),

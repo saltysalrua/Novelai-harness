@@ -19,7 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
@@ -139,7 +139,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     if (!cfg.isConfigured) {
       setState(() {
         _statusIsSuccess = false;
-        _statusMessage = l10n.librarySyncStatusUnconfigured;
+        _statusMessage = l10n.commonNotConfigured;
       });
       return;
     }
@@ -279,7 +279,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: AppSegmentedCardBar<CloudSyncSettingsSegment>(
@@ -317,7 +317,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                           (hPad - 14).clamp(0.0, double.infinity),
                           topPad,
                           (hPad - 16).clamp(0.0, double.infinity),
-                          12,
+                          AppSpacing.md,
                         ),
                         child: CloudSyncHistoryView(
                           history: widget.viewModel.cloudSync.history,

@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
 import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
 import 'package:novelai_harness/data/services/prompt_library/prompt_library_sync_metadata_store.dart';
 

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -176,7 +176,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     _hoveredIndex = null;
     _isClosing = false;
     _isMenuVisible = true;
-    unawaited(HapticFeedback.mediumImpact());
+    AppHaptics.medium();
     if (!_overlayController.isShowing) {
       _overlayController.show();
     }
@@ -222,7 +222,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       unawaited(_closeMenu());
       return;
     }
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     widget.onSelect?.call(null);
   }
 
@@ -245,7 +245,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final hit = _hitTestOptionIndex(pos);
     if (hit != _hoveredIndex) {
       if (hit != null) {
-        unawaited(HapticFeedback.selectionClick());
+        AppHaptics.selection();
       }
       setState(() => _hoveredIndex = hit);
     }
@@ -340,20 +340,18 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   }
 
   void _selectOptionByTap(StudioSidebarTab tab) {
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     unawaited(_closeMenu(immediate: true));
     widget.onSelect?.call(tab);
   }
 
   Widget _buildOverlay(BuildContext context) {
-    final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final measured = _measureInOverlay();
     final overlaySize = measured.overlaySize;
     final triggerRect = measured.triggerRect.isEmpty
         ? _triggerRectInOverlay
         : measured.triggerRect;
-    final estimatedWidth = widget.options.length * 80.0 + 18.0;
+    final estimatedWidth = widget.options.length * 80.0 + 10.0;
     final left = (triggerRect.left - 6.0).clamp(
       _screenMargin,
       (overlaySize.width - estimatedWidth - _screenMargin).clamp(
@@ -385,61 +383,36 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
         Positioned(
           left: left,
           bottom: bottom,
-          child: AnimatedBuilder(
-            animation: _animController,
-            builder: (context, child) {
-              final raw = _animController.value.clamp(0.0, 1.0);
-              final curved = _openCurve.value.clamp(0.0, 1.0);
-              final scale = 0.92 + 0.08 * curved;
-              final translateY = 8.0 * (1.0 - curved);
-              return Opacity(
-                opacity: raw,
-                child: Transform.translate(
+          child: FadeTransition(
+            opacity: _animController,
+            child: AnimatedBuilder(
+              animation: _openCurve,
+              builder: (context, child) {
+                final curved = _openCurve.value.clamp(0.0, 1.0);
+                final scale = 0.92 + 0.08 * curved;
+                final translateY = AppMotionDistances.base * (1.0 - curved);
+                return Transform.translate(
                   offset: Offset(0, translateY),
                   child: Transform.scale(
                     scale: scale,
                     alignment: Alignment.bottomLeft,
                     child: child,
                   ),
-                ),
-              );
-            },
-            child: AppFloatingDock(
-              key: _popupKey,
-              surface: AppFloatingDockSurface.glassDock,
-              radius: AppRadius.pill,
-              padding: const EdgeInsets.all(4),
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: colors.mutedBackground.withValues(alpha: 0.72),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  border: Border.all(
-                    color: colors.borderSubtle.withValues(alpha: 0.8),
-                  ),
-                ),
+                );
+              },
+              child: AppFloatingDock(
+                key: _popupKey,
+                surface: AppFloatingDockSurface.glassDock,
+                radius: AppRadius.pill,
+                padding: const EdgeInsets.all(AppSpacing.xs),
                 child: AppSlidingSelectionBar(
                   selectedIndex: activeSliderIndex,
                   spacing: 2,
                   indicatorDecorationBuilder: (context, _) {
-                    final selectedBg = isDark
-                        ? Color.alphaBlend(
-                            Colors.white.withValues(alpha: 0.10),
-                            colors.mutedBackground,
-                          )
-                        : colors.cardBackground;
+                    final colors = context.colors;
                     return BoxDecoration(
-                      color: selectedBg,
+                      color: colors.primaryTint,
                       borderRadius: BorderRadius.circular(AppRadius.pill),
-                      boxShadow: !isDark
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.06),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ]
-                          : null,
                     );
                   },
                   children: [
@@ -544,6 +517,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final active = _activeOption;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final isHighlighted = _isMenuVisible && !_isClosing;
     final iconColor =
         isHighlighted ||
@@ -574,7 +548,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
           onLongPressEnd: _handleLongPressEnd,
           onLongPressCancel: _handleLongPressCancel,
           child: AnimatedScale(
-            scale: (_isPressed || isHighlighted) ? 0.92 : 1.0,
+            scale: (!reduceMotion && (_isPressed || isHighlighted))
+                ? 0.92
+                : 1.0,
             duration: AppMotion.resolveDuration(
               context,
               AppMotionDurations.mobileDockPressScale,
