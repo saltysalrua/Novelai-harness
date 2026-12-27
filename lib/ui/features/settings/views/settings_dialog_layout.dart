@@ -43,7 +43,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
               title: l10n.settings,
               tooltip: l10n.close,
               onTap: () {
-                Tooltip.dismissAllToolTips();
+                AppTooltipCoordinator.dismissAll();
                 unawaited(_handleExitRequest());
               },
             ),
@@ -272,12 +272,9 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     final trailingSegment = isNarrow ? null : _buildHeaderSegmentBar(context);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        isNarrow ? 12 : 32,
-        isNarrow ? 10 : 16,
-        isNarrow ? 12 : 32,
-        isNarrow ? 8 : 8,
-      ),
+      padding: isNarrow
+          ? const EdgeInsets.all(AppSpacing.md)
+          : const EdgeInsets.fromLTRB(32, AppSpacing.lg, 32, AppSpacing.sm),
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: isNarrow ? 0 : 36),
         child: Row(
@@ -294,7 +291,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                     vertical: 6,
                   ),
                   onTap: () {
-                    Tooltip.dismissAllToolTips();
+                    AppTooltipCoordinator.dismissAll();
                     unawaited(_handleExitRequest());
                   },
                 ),
@@ -448,7 +445,7 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
       container: true,
       button: true,
       label: widget.tooltip,
-      child: Tooltip(
+      child: AppTooltip(
         message: widget.tooltip,
         excludeFromSemantics: true,
         child: Material(

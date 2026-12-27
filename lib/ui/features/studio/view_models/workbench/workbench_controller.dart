@@ -21,12 +21,15 @@ part 'workbench_controller_metadata.dart';
 part 'workbench_controller_characters.dart';
 part 'workbench_controller_references.dart';
 part 'workbench_controller_img2img.dart';
+part 'workbench_controller_resolutions.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
 abstract interface class WorkbenchHost {
   AppConfig get config;
   InpaintParams get inpaintParams;
   AppLocalizations get l10n;
+  Future<void> updateConfig(AppConfig newConfig);
+  void updateConfigDebounced(AppConfig newConfig);
 
   Uint8List? getImageBytes(NaiGeneratedImage image);
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
@@ -56,7 +59,8 @@ class WorkbenchController extends ChangeNotifier
         _WorkbenchMetadataMixin,
         _WorkbenchCharactersMixin,
         _WorkbenchReferencesMixin,
-        _WorkbenchImg2ImgMixin {
+        _WorkbenchImg2ImgMixin,
+        _WorkbenchResolutionsMixin {
   WorkbenchController({
     required WorkbenchHost host,
     required ConfigService configService,

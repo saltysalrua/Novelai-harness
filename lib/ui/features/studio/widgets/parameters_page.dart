@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -13,8 +14,13 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 /// 侧边栏页面一：参数设置 (模型 / 分辨率 / 采样属性 / 高级选项)
 class ParametersPage extends StatefulWidget {
   final StudioViewModel viewModel;
+  final double topContentInset;
 
-  const ParametersPage({super.key, required this.viewModel});
+  const ParametersPage({
+    super.key,
+    required this.viewModel,
+    this.topContentInset = 0,
+  });
 
   @override
   State<ParametersPage> createState() => _ParametersPageState();
@@ -80,9 +86,11 @@ class _ParametersPageState extends State<ParametersPage> {
         final params = viewModel.params;
 
         return ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(
+            AppSpacing.lg,
+          ).copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
-            PageHeader(title: l10n.paramsPageTitle),
+            PageHeader(title: l10n.tabParameters),
             const SizedBox(height: 16),
             AppSegmentedCardBar<String>(
               items: [
@@ -109,9 +117,20 @@ class _ParametersPageState extends State<ParametersPage> {
               width: params.width,
               height: params.height,
               isOpusFree: params.isOpusFree,
-              onChanged: (dims) => viewModel.updateParams(
-                params.copyWith(width: dims.width, height: dims.height),
-              ),
+              showCostBadge: !viewModel.isComfyUiMode,
+              defaultOpusFreeLock: viewModel.config.opusFreeMode,
+              favoriteResolutions: viewModel.workbench.favoriteResolutions,
+              recentResolutions: viewModel.workbench.recentResolutions,
+              onChanged: (dims) =>
+                  viewModel.workbench.applyResolution(dims.width, dims.height),
+              onToggleFavorite: () => viewModel.workbench
+                  .toggleFavoriteResolution(params.width, params.height),
+              onToggleFavoriteEntry: (w, h) =>
+                  viewModel.workbench.toggleFavoriteResolution(w, h),
+              onRenameFavoriteEntry: (w, h, label) =>
+                  viewModel.workbench.renameFavoriteResolution(w, h, label),
+              onRemoveRecentEntry: (w, h) =>
+                  viewModel.workbench.removeRecentResolution(w, h),
             ),
             const SizedBox(height: 18),
             AppNumberSlider.integer(

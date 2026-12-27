@@ -10,6 +10,8 @@ abstract final class ConfigStorageKeys {
   static const String resolution = 'novelai_resolution';
   static const String customWidth = 'novelai_custom_width';
   static const String customHeight = 'novelai_custom_height';
+  static const String favoriteResolutions = 'novelai_favorite_resolutions_json';
+  static const String recentResolutions = 'novelai_recent_resolutions_json';
   static const String steps = 'novelai_steps';
   static const String scale = 'novelai_scale';
   static const String cfgRescale = 'novelai_cfg_rescale';

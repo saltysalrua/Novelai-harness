@@ -572,10 +572,17 @@ class _ApplyPlanRunner {
   }) async {
     // 同步完成后对齐已落盘配置作用域的本地追踪基线，避免已同步项残留旧脏时间戳
     final skippedCompositeKeys = <String>{
+      for (final key in ctx.deferredSkillKeys)
+        '${CloudSyncScope.agentBundle.id}:$key',
       for (final item in recordedItems)
         if (item.appliedResolution == CloudSyncResolution.skip)
           '${item.scope.id}:${item.itemKey}',
     };
+    // 同一批次的其他文档可能已推送成功，不能用新版本号越过暂缓的云端技能。
+    if (ctx.deferredSkillKeys.isNotEmpty) {
+      final scopeId = CloudSyncScope.agentBundle.id;
+      nextRevisions[scopeId] = state.scopeRevisions[scopeId] ?? 0;
+    }
     final syncedConfigScopes = <String>{
       if (ctx.providerProfiles != null) CloudSyncScope.providerProfiles.id,
       if (ctx.preferences != null) CloudSyncScope.preferences.id,

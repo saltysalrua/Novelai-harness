@@ -70,7 +70,7 @@ class SkillCard extends StatelessWidget {
               ? (isOverridden
                     ? l10n.skillBadgeModified
                     : l10n.settingsBadgeBuiltin)
-              : l10n.settingsBadgeCustom,
+              : l10n.commonCustom,
           variant: skill.isBuiltin
               ? (isOverridden
                     ? AppBadgeVariant.primary

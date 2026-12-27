@@ -48,7 +48,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                           ),
                           const SizedBox(height: 12),
                           AppActionButton(
-                            label: l10n.inpaintImportImage,
+                            label: l10n.importImageDialogTitle,
                             icon: Icons.add_photo_alternate_outlined,
                             variant: AppActionButtonVariant.outlined,
                             onPressed: () =>

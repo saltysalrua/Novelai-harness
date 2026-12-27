@@ -74,8 +74,8 @@ void main() {
         await tester.tap(styleChip);
         await tester.pumpAndSettle();
 
-        expect(find.text('前置词 (Prefix)'), findsOneWidget);
-        expect(find.text('后置词 (Suffix)'), findsOneWidget);
+        expect(find.text('前置词'), findsOneWidget);
+        expect(find.text('后置词'), findsOneWidget);
         expect(find.text('负面提示词'), findsOneWidget);
 
         // 切换到“服装”，前置词/后置词与负面提示词均隐藏
@@ -84,7 +84,7 @@ void main() {
         await tester.tap(attireChip);
         await tester.pumpAndSettle();
 
-        expect(find.text('前置词 (Prefix)'), findsNothing);
+        expect(find.text('前置词'), findsNothing);
         expect(find.text('负面提示词'), findsNothing);
         expect(find.text('角色 / 风格可用'), findsNothing);
 

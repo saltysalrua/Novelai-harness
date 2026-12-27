@@ -533,8 +533,8 @@ void main() {
     updated = (await service.listSessions()).firstWhere(
       (s) => s.id == first.id,
     );
-    expect(updated.messageCount, 1);
-    expect(updated.preview, '会话一');
+    // 非破坏性回溯：旧条目仍保留在文件中，列表统计的是文件内全部消息
+    expect(updated.messageCount, 3);
     await service.renameSession(first.id, '缓存后的改名');
     expect(
       (await service.listSessions()).firstWhere((s) => s.id == first.id).title,
@@ -588,33 +588,278 @@ void main() {
     },
   );
 
-  test('rewindToMessageCount truncates session entries in JSONL', () async {
-    service.recordMessage(userMsg('第一轮提问'));
-    service.recordMessage(assistantMsg(content: '第一轮回答'));
-    service.recordMessage(userMsg('第二轮提问'));
-    service.recordMessage(assistantMsg(content: '第二轮回答'));
+  test(
+    'rewindToMessageCount keeps old entries and appends new ones as sibling branches',
+    () async {
+      service.recordMessage(userMsg('第一轮提问'));
+      service.recordMessage(assistantMsg(content: '第一轮回答'));
+      service.recordMessage(userMsg('第二轮提问'));
+      service.recordMessage(assistantMsg(content: '第二轮回答'));
+      await service.flush();
+
+      expect(service.loadLatestSession()!.messages.length, equals(4));
+      final secondQuestionEntry = service.entryIdForMessage(2)!;
+
+      // 回溯至保留前 2 条消息：文件不截断，只是叶子移到「第一轮回答」
+      service.rewindToMessageCount(2);
+      await service.flush();
+
+      final lines = service.currentSessionFile!.readAsLinesSync();
+      expect(lines.length, equals(5));
+      final snapshot = service.loadLatestSession();
+      expect(snapshot, isNotNull);
+      expect(snapshot!.messages.length, equals(2));
+      expect(snapshot.messages[0].content, equals('第一轮提问'));
+      expect(snapshot.messages[1].content, equals('第一轮回答'));
+
+      // 在回溯后的位置写入新消息：它与旧「第二轮提问」同父，互为版本分支
+      service.recordMessage(userMsg('新的第二轮提问'));
+      service.recordMessage(assistantMsg(content: '新的第二轮回答'));
+      await service.flush();
+      expect(service.currentSessionFile!.readAsLinesSync().length, equals(7));
+
+      final updatedSnapshot = service.loadLatestSession();
+      expect(updatedSnapshot!.messages.length, equals(4));
+      expect(updatedSnapshot.messages[2].content, equals('新的第二轮提问'));
+      expect(updatedSnapshot.messages[3].content, equals('新的第二轮回答'));
+
+      final branch = service.branchInfoForMessage(2)!;
+      expect(branch.hasSiblings, isTrue);
+      expect(branch.count, equals(2));
+      expect(branch.index, equals(1));
+      expect(branch.siblingPreviews[0], equals('第二轮提问'));
+      expect(branch.siblingEntryIds[0], equals(secondQuestionEntry));
+      // 助手回复跟随所属的用户消息，其兄弟由各自的父节点决定
+      expect(service.branchInfoForMessage(0)!.hasSiblings, isFalse);
+
+      // 切回旧分支：叶子落到该子树最近一条路径的末端，后续对话一并恢复
+      expect(service.switchLeafToEntry(secondQuestionEntry), isNotNull);
+      await service.flush();
+      final switched = service.loadLatestSession()!;
+      expect(switched.messages.map((m) => m.content).toList(), [
+        '第一轮提问',
+        '第一轮回答',
+        '第二轮提问',
+        '第二轮回答',
+      ]);
+
+      // 重启后叶子指针随 .context.json 恢复，仍停留在切换后的分支
+      service.saveContextState({'marker': 'x'});
+      await service.flush();
+      final restarted = SessionLogService();
+      final restored = await restarted.initAndLoadLatest(baseDir: tempDir.path);
+      expect(restored.contextState, equals({'marker': 'x'}));
+      expect(restored.snapshot!.messages.length, equals(4));
+      expect(restored.snapshot!.messages[2].content, equals('第二轮提问'));
+
+      // 编辑首条消息（保留 0 条）后重启：叶子停留在根之前，不得回退到文件末尾；
+      // 随后发送的新消息成为新的根
+      service.rewindToMessageCount(0);
+      await service.flush();
+      final restartedAgain = SessionLogService();
+      final empty = await restartedAgain.initAndLoadLatest(
+        baseDir: tempDir.path,
+      );
+      expect(empty.snapshot, isNull);
+      expect(restartedAgain.activePathEntries, isEmpty);
+      restartedAgain.recordMessage(userMsg('重新开头'));
+      await restartedAgain.flush();
+      expect(
+        restartedAgain.loadLatestSession()!.messages.single.content,
+        equals('重新开头'),
+      );
+      await restartedAgain.flush();
+    },
+  );
+
+  test('模型和思考强度条目不隔断首条及中途编辑的消息版本', () async {
+    service.recordModelChange('local', 'first');
+    service.recordThinkingLevelChange('high');
+    service.recordMessage(userMsg('旧开头'));
+    final original = service.entryIdForMessage(0)!;
+    service.rewindToMessageCount(0);
+    service.recordMessage(userMsg('新开头'));
+    expect(service.branchInfoForMessage(0)!.siblingPreviews, ['旧开头', '新开头']);
+    service.recordModelChange('local', 'other');
+    service.recordMessage(userMsg('旧问题'));
+    service.rewindToMessageCount(1);
+    service.recordThinkingLevelChange('low');
+    service.recordMessage(userMsg('新问题'));
     await service.flush();
-
-    expect(service.loadLatestSession()!.messages.length, equals(4));
-
-    // 回溯截断至保留前 2 条消息 (即第一轮提问 + 回答)
-    service.rewindToMessageCount(2);
-    await service.flush();
-
-    final snapshot = service.loadLatestSession();
-    expect(snapshot, isNotNull);
-    expect(snapshot!.messages.length, equals(2));
-    expect(snapshot.messages[0].content, equals('第一轮提问'));
-    expect(snapshot.messages[1].content, equals('第一轮回答'));
-
-    // 继续在回溯后的位置写入新消息，验证链条延续正常
-    service.recordMessage(userMsg('新的第二轮提问'));
-    await service.flush();
-
-    final updatedSnapshot = service.loadLatestSession();
-    expect(updatedSnapshot!.messages.length, equals(3));
-    expect(updatedSnapshot.messages[2].content, equals('新的第二轮提问'));
+    final resumed = SessionLogService();
+    await resumed.init(baseDir: tempDir.path);
+    expect(resumed.branchInfoForMessage(1)!.siblingPreviews, ['旧问题', '新问题']);
+    resumed.switchLeafToEntry(original);
+    final old = await resumed.loadLatestSessionAsync();
+    expect(old!.messages.single.content, '旧开头');
+    expect(old.thinkingLevel, 'high');
   });
+
+  test('切换分支可恢复各自的笔记，分叉仅继承共同前缀的检查点', () async {
+    final harness = AgentHarness(tools: ToolRegistry(), recorder: service);
+    addTearDown(harness.dispose);
+    harness.onContextChanged = () =>
+        service.saveContextState(harness.exportContextState());
+    harness.addSystemInstruction('共同历史');
+    harness.memory.addNote('共同笔记');
+    harness.memoryChanged();
+    final first = harness.addSystemInstruction('分支 A');
+    final oldId = service.entryIdForMessage(1)!;
+    harness.memory.addNote('仅 A 可见');
+    harness.memoryChanged();
+    harness.rewindBeforeMessage(first.id);
+    harness.addSystemInstruction('分支 B');
+    harness.memory.addNote('仅 B 可见');
+    harness.memoryChanged();
+    final newId = service.entryIdForMessage(1)!;
+    await service.flush();
+    final resumed = SessionLogService();
+    await resumed.initAndLoadLatest(baseDir: tempDir.path);
+    Future<void> restore(String id) async {
+      final snapshot = await resumed.loadBranchAsync(id);
+      harness.setMessages(snapshot!.messages);
+      harness.restoreContextState(resumed.loadContextState());
+    }
+
+    await restore(oldId);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 A 可见']);
+    await restore(newId);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 B 可见']);
+    await resumed.flush();
+    final restarted = SessionLogService();
+    final active = await restarted.initAndLoadLatest(baseDir: tempDir.path);
+    expect(active.snapshot!.messages.last.content, '分支 B');
+    harness.setMessages(active.snapshot!.messages);
+    harness.restoreContextState(active.contextState);
+    expect(harness.memory.notes.values, ['共同笔记', '仅 B 可见']);
+    final fork = await resumed.forkSessionFromMessage(0);
+    final snapshot = await resumed.loadSessionAsync(fork!);
+    harness.setMessages(snapshot!.messages);
+    harness.restoreContextState(resumed.loadContextState());
+    expect(harness.memory.notes.values, ['共同笔记']);
+  });
+
+  test('迟到的分叉不得覆盖之后的新会话', () async {
+    service.recordMessage(userMsg('来源'));
+    await service.flush();
+    final pending = service.forkSessionFromMessage(0);
+    service.startNewSession();
+    final current = service.currentSessionId;
+    await pending;
+    expect(service.currentSessionId, current);
+  });
+
+  test('同步读取只使用目标会话的叶子，显式空分支不会回到文件尾', () async {
+    service.recordMessage(userMsg('开头'));
+    service.recordMessage(assistantMsg(content: '回答'));
+    final source = service.currentSessionId!;
+    await service.forkSessionFromMessage(0);
+    await service.flush();
+    expect(service.loadSession(source)!.messages.length, 2);
+    service.rewindToMessageCount(0);
+    await service.flush();
+    expect(service.loadSession(source), isNull);
+    expect(service.activePathEntries, isEmpty);
+    expect(await service.loadSessionAsync(source), isNull);
+    expect(service.loadSession(source), isNull);
+  });
+
+  for (final hasId in [true, false]) {
+    test('无 parentId 的旧日志按文件顺序续写和分叉 (hasId=$hasId)', () async {
+      final source = await service.createSession();
+      final file = service.currentSessionFile!;
+      for (final text in ['一', '二', '三']) {
+        final row = jsonEncode({
+          'type': 'message',
+          if (hasId) 'id': 'id_$text',
+          'message': {'role': 'user', 'content': text},
+        });
+        file.writeAsStringSync('$row\n', mode: FileMode.append);
+      }
+      final before = file.readAsStringSync();
+      final loaded = await service.loadSessionAsync(source.id);
+      expect(loaded?.messages.map((m) => m.content), ['一', '二', '三']);
+      expect(file.readAsStringSync(), before);
+      service.rewindToMessageCount(1);
+      service.recordMessage(userMsg('新二'));
+      final updated = await service.loadSessionAsync(source.id);
+      expect(updated!.messages.map((m) => m.content), ['一', '新二']);
+      expect(service.branchInfoForMessage(1)!.siblingPreviews, ['二', '新二']);
+      final fork = await service.forkSessionFromMessage(1);
+      final copy = await service.loadSessionAsync(fork!);
+      expect(copy!.messages.map((m) => m.content), ['一', '新二']);
+    });
+  }
+
+  test('重启接管空会话后，首条目不得挂在 session 头 id 下，分支路径仍按叶子解析', () async {
+    // 空会话 (只有文件头) -> 模拟重启接管 -> 再写入
+    await service.createSession();
+    final restarted = SessionLogService();
+    await restarted.initAndLoadLatest(baseDir: tempDir.path);
+    restarted.recordMessage(userMsg('甲'));
+    restarted.recordMessage(assistantMsg(content: '回甲'));
+    restarted.recordMessage(userMsg('乙'));
+    restarted.recordMessage(assistantMsg(content: '回乙'));
+    await restarted.flush();
+    restarted.rewindToMessageCount(2);
+    restarted.recordMessage(userMsg('丙'));
+    await restarted.flush();
+
+    final lines = restarted.currentSessionFile!.readAsLinesSync();
+    final first = jsonDecode(lines[1]) as Map<String, dynamic>;
+    expect(first['parentId'], isNull);
+
+    // 重新加载：叶子在「丙」而非文件末尾的兄弟「乙 / 回乙」
+    final reloaded = SessionLogService();
+    final snapshot = await reloaded.initAndLoadLatest(baseDir: tempDir.path);
+    expect(snapshot.snapshot!.messages.map((m) => m.content).toList(), [
+      '甲',
+      '回甲',
+      '丙',
+    ]);
+    expect(reloaded.branchInfoForMessage(2)!.count, equals(2));
+  });
+
+  test(
+    'forkSessionFromMessage copies the active path into a new session',
+    () async {
+      service.recordMessage(userMsg('第一轮提问'));
+      service.recordMessage(assistantMsg(content: '第一轮回答'));
+      service.recordMessage(userMsg('第二轮提问'));
+      service.recordMessage(assistantMsg(content: '第二轮回答'));
+      await service.flush();
+      final sourceId = service.currentSessionId!;
+
+      final forkedId = await service.forkSessionFromMessage(2);
+      expect(forkedId, isNotNull);
+      expect(forkedId, isNot(equals(sourceId)));
+      expect(service.currentSessionId, equals(forkedId));
+
+      final forked = service.loadLatestSession()!;
+      expect(forked.messages.map((m) => m.content).toList(), [
+        '第一轮提问',
+        '第一轮回答',
+        '第二轮提问',
+      ]);
+      final header =
+          jsonDecode(service.currentSessionFile!.readAsLinesSync().first)
+              as Map<String, dynamic>;
+      expect(header['parentSession'], isNotNull);
+      expect((await service.listSessions()).length, equals(2));
+
+      // 分叉会话内继续对话不会影响来源会话
+      service.recordMessage(userMsg('分叉后的新消息'));
+      await service.flush();
+      expect(service.loadLatestSession()!.messages.length, equals(4));
+      service.loadSession(sourceId);
+      expect(service.loadLatestSession()!.messages.length, equals(4));
+      expect(service.loadLatestSession()!.messages[2].content, equals('第二轮提问'));
+
+      // 不存在的下标不产生新文件
+      expect(await service.forkSessionFromMessage(99), isNull);
+      expect((await service.listSessions()).length, equals(2));
+    },
+  );
 
   test(
     'deduplicates consecutive identical model_change and thinking_level_change across restarts',

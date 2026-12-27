@@ -256,7 +256,7 @@ class WatermarkPadPicker extends StatelessWidget {
           Row(
             children: [
               Text(
-                l10n.watermarkBlindEnable,
+                l10n.charPromptEnable,
                 style: TextStyle(fontSize: 12, color: colors.textPrimary),
               ),
               const Spacer(),

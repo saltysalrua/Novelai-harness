@@ -120,6 +120,15 @@ abstract interface class StudioToolAssemblerHost {
   void removeVibeReference(String id);
   void clearVibeReferences();
   void setNormalizeVibeStrength(bool value);
+  List<ResolutionEntry> get favoriteResolutions;
+  List<ResolutionEntry> get recentResolutions;
+  Future<ResolutionEntry> upsertFavoriteResolution({
+    required int width,
+    required int height,
+    String? label,
+  });
+  Future<bool> removeFavoriteResolution(int width, int height);
+  Future<void> recordRecentResolution(int width, int height);
   void requestGlobalNotify();
 }
 
@@ -269,6 +278,8 @@ class StudioToolAssembler {
           params,
           isComfyUi: host.isComfyUiMode,
         ),
+        getFavoriteResolutions: () => host.favoriteResolutions,
+        getRecentResolutions: () => host.recentResolutions,
       ),
     );
     registry.register(
@@ -277,6 +288,11 @@ class StudioToolAssembler {
         onUpdateParams: host.updateParams,
         permissionChecker: (key) =>
             harness.currentPreset.isParamModifiable(key),
+        getDefaultOpusFreeMode: () => host.config.opusFreeMode,
+        getFavoriteResolutions: () => host.favoriteResolutions,
+        onUpsertFavoriteResolution: host.upsertFavoriteResolution,
+        onRemoveFavoriteResolution: host.removeFavoriteResolution,
+        onRecordRecentResolution: host.recordRecentResolution,
       ),
     );
     registry.register(

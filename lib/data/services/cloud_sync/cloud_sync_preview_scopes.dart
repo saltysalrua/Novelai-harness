@@ -29,6 +29,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     _PreparedDocScope? preparedInbox;
     _PreparedPreferencesScope? preparedPrefs;
     _PreparedDocScope? preparedAgentBundle;
+    final deferredSkillKeys = <String>{};
     _PreparedUsageLedgerScope? preparedLedger;
     _PreparedProviderProfilesScope? preparedProviders;
     _PreparedDocScope? preparedSessions;
@@ -82,6 +83,8 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
                 localTrackDigests: localTrackDigests,
                 skillPkgSvc: adapter.skillPackageService,
                 state: initialState,
+                warnings: scopeWarnings,
+                deferredSkillKeys: deferredSkillKeys,
                 nowUtc: nowUtc,
                 clockOffsetMs: clockOffsetMs,
               );
@@ -192,6 +195,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
         promptInbox: preparedInbox,
         preferences: preparedPrefs,
         agentBundle: preparedAgentBundle,
+        deferredSkillKeys: deferredSkillKeys,
         usageLedger: preparedLedger,
         providerProfiles: preparedProviders,
         sessions: preparedSessions,

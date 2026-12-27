@@ -99,7 +99,7 @@ class _DiffItemCard extends StatelessWidget {
         );
       }
       return (
-        l10n.cloudSyncDiffActionDownload,
+        l10n.commonDownload,
         Icons.cloud_download_outlined,
         AppBadgeVariant.success,
       );
@@ -112,7 +112,7 @@ class _DiffItemCard extends StatelessWidget {
         AppBadgeVariant.primary,
       ),
       CloudSyncDiffAction.download => (
-        l10n.cloudSyncDiffActionDownload,
+        l10n.commonDownload,
         Icons.cloud_download_outlined,
         AppBadgeVariant.success,
       ),
@@ -415,7 +415,7 @@ class _DiffItemCard extends StatelessWidget {
                       icon: Icons.laptop_mac_rounded,
                       sideLabel: l10n.cloudSyncDiffLocalSide,
                       value:
-                          diffs[idx].localValue ?? l10n.cloudSyncDiffEmptyValue,
+                          diffs[idx].localValue ?? l10n.chatThinkingEffortNone,
                       isEmpty: diffs[idx].localValue == null,
                       isSelected: isLocalWinning,
                       isDestructive: isLocalDestructive,
@@ -430,8 +430,7 @@ class _DiffItemCard extends StatelessWidget {
                       icon: Icons.cloud_outlined,
                       sideLabel: l10n.cloudSyncDiffRemoteSide,
                       value:
-                          diffs[idx].remoteValue ??
-                          l10n.cloudSyncDiffEmptyValue,
+                          diffs[idx].remoteValue ?? l10n.chatThinkingEffortNone,
                       isEmpty: diffs[idx].remoteValue == null,
                       isSelected: isRemoteWinning,
                       isDestructive: isRemoteDestructive,

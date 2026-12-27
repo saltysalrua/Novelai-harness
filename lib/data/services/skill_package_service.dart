@@ -18,6 +18,10 @@ class SkillPackageService {
   static const maxFileBytes = 8 * 1024 * 1024;
   static const maxFiles = 512;
   static const maxInstructionBytes = 256 * 1024;
+  static const missingPackageError = SkillFormatException(
+    SkillFormatError.missingPackage,
+    '技能包文件缺失，请重新导入。',
+  );
 
   /// 标准规范：小写字母、数字与连字符，不能以连字符开头或结尾。
   static final RegExp skillIdPattern = kSkillIdPattern;
@@ -539,10 +543,7 @@ class SkillPackageService {
     final directory = Directory(p.join(root.path, id));
     if (await FileSystemEntity.type(directory.path, followLinks: false) !=
         FileSystemEntityType.directory) {
-      throw const SkillFormatException(
-        SkillFormatError.missingPackage,
-        '技能包文件缺失，请重新导入。',
-      );
+      throw missingPackageError;
     }
     if (!p.isWithin(
       await root.resolveSymbolicLinks(),

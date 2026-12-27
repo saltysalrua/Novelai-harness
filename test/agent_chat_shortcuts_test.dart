@@ -337,7 +337,7 @@ void main() {
         await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
         await tester.pump();
         expect(abortCount, 1);
-        expect(find.text('回溯历史时刻'), findsNothing);
+        expect(find.text('回溯对话'), findsNothing);
       });
     });
 
@@ -377,7 +377,7 @@ void main() {
         await tester.pumpAndSettle();
         final promptField = find.widgetWithText(
           TextField,
-          '输入核心提示词或自然语言散文描述，如: 1girl, solo, silver hair, masterpiece...',
+          '输入标签或自然语言描述，如：1girl, solo, silver hair, masterpiece...',
         );
         await tester.tap(promptField.first);
         await tester.pump();

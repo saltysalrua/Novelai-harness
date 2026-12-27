@@ -223,16 +223,16 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
         BillPeriod.today => l10n.billPeriodToday,
         BillPeriod.last7d => l10n.billPeriodLast7Days,
         BillPeriod.last30d => l10n.billPeriodLast30Days,
-        BillPeriod.all => l10n.billPeriodAll,
+        BillPeriod.all => l10n.commonAll,
       };
 
   String _imageSourceLabel(AppLocalizations l10n, String source) =>
       switch (source) {
-        ImageGenSource.novelai => l10n.billImageSourceNovelAi,
+        ImageGenSource.novelai => l10n.comfyBackendNovelAI,
         ImageGenSource.inpaint => l10n.billImageSourceInpaint,
         ImageGenSource.upscale => l10n.billImageSourceUpscale,
-        ImageGenSource.comfyui => l10n.billImageSourceComfyUi,
-        ImageGenSource.aiEdit => l10n.billImageSourceAiEdit,
+        ImageGenSource.comfyui => l10n.comfyBackendComfyUI,
+        ImageGenSource.aiEdit => l10n.inpaintModeAiEdit,
         ImageGenSource.preview => l10n.billImageSourcePreview,
         _ => source,
       };

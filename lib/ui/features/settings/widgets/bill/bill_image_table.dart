@@ -66,7 +66,7 @@ class BillImageTable extends StatelessWidget {
       children: [
         _textCell(
           colors,
-          l10n.billTableHeaderModel,
+          l10n.paramsSectionModel,
           align: TextAlign.left,
           style: style,
         ),
@@ -138,7 +138,7 @@ class BillImageTable extends StatelessWidget {
       children: [
         _textCell(
           colors,
-          l10n.billTableTotalRow,
+          l10n.billTableHeaderTotal,
           align: TextAlign.left,
           style: bold,
         ),

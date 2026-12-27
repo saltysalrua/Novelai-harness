@@ -6,6 +6,7 @@ import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -44,6 +45,15 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 回溯/编辑该消息的回调
   final ValueChanged<String>? onRewind;
 
+  /// 同一位置的其他版本；为 null 时该消息只有一个版本，不渲染版本切换器
+  final SessionBranchInfo? branch;
+
+  /// 切换到指定兄弟版本（条目 ID）
+  final ValueChanged<String>? onSwitchBranch;
+
+  /// 从此条消息分叉出独立会话
+  final VoidCallback? onFork;
+
   /// 是否播放新消息入场动效 (仅实时新入列消息开启，历史与滚动复用保持静止)
   final bool animateEntry;
 
@@ -65,6 +75,9 @@ class AgentChatMessageItem extends StatefulWidget {
     this.processSteps = const [],
     this.isMergedToolResult = false,
     this.onRewind,
+    this.branch,
+    this.onSwitchBranch,
+    this.onFork,
     this.animateEntry = false,
     this.isActiveTool = false,
     this.libraryEntries = const [],
@@ -149,6 +162,9 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
         content = SystemInstructionRow(
           message: message,
           onRewind: widget.onRewind,
+          branch: widget.branch,
+          onSwitchBranch: widget.onSwitchBranch,
+          onFork: widget.onFork,
         );
       case AgentRole.user:
         content = UserMessageRow(
@@ -156,6 +172,9 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
           onRewind: widget.onRewind,
           libraryEntries: widget.libraryEntries,
           mentionIndex: widget.mentionIndex,
+          branch: widget.branch,
+          onSwitchBranch: widget.onSwitchBranch,
+          onFork: widget.onFork,
         );
       case AgentRole.tool:
         if (widget.isMergedToolResult) return const SizedBox.shrink();
@@ -169,6 +188,9 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
           processSteps: widget.processSteps,
           onRewind: widget.onRewind,
           isActiveTool: widget.isActiveTool,
+          branch: widget.branch,
+          onSwitchBranch: widget.onSwitchBranch,
+          onFork: widget.onFork,
         );
     }
     if (_entryController == null) {

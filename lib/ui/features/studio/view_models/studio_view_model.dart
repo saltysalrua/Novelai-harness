@@ -17,7 +17,7 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
-import 'package:novelai_harness/data/models/prompt_library_models.dart';
+import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -48,6 +48,7 @@ import 'package:novelai_harness/ui/core/app_controllers_sync.dart';
 import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/models/app_banner_models.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
+import 'package:novelai_harness/ui/core/pending_undo_registry.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
@@ -121,6 +122,7 @@ class StudioViewModel extends ChangeNotifier
     PromptTokenCounterService? promptTokenCounterService,
     PromptLibraryVectorService? promptLibraryVectorService,
     ModelsDevCatalog? modelsDevCatalog,
+    PendingUndoRegistry? pendingUndoRegistry,
     PaletteService? paletteService,
     AppUiZoomController? uiZoomController,
     AppAccentController? accentController,
@@ -142,6 +144,7 @@ class StudioViewModel extends ChangeNotifier
     _promptLibraryVectorService =
         promptLibraryVectorService ?? PromptLibraryVectorService.instance;
     _modelsDevCatalog = modelsDevCatalog ?? ModelsDevCatalog.instance;
+    _pendingUndoRegistry = pendingUndoRegistry ?? PendingUndoRegistry.instance;
     final resolvedTagDictionaryService =
         tagDictionaryService ?? TagDictionaryService.instance;
     final resolvedTagSearchController =
@@ -883,6 +886,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 关闭前冲刷工作台、布局、全局配置与对话日志，不能只 cancel 防抖计时器。
   Future<void> flushPendingSaves({bool waitForImageLoads = true}) async {
+    await _pendingUndoRegistry.flushAll();
     if (_isRtxUpscaling) {
       _repository.cancelRtxUpscale();
       await _rtxOperation;
@@ -928,6 +932,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 全部落盘成功后、真正销毁窗口前的资源回收：终止 MCP 子进程避免残留。
   Future<void> prepareForDestroy() async {
+    await _pendingUndoRegistry.flushAll();
     await _mcpManager.dispose();
   }
 

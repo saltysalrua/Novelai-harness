@@ -103,7 +103,7 @@ class MobileDockSettingsSection extends StatelessWidget {
               : AppActionButton(
                   key: const Key('settings_mobile_dock_reset_button'),
                   icon: Icons.restart_alt_rounded,
-                  label: l10n.settingsMobileDockReset,
+                  label: l10n.commonReset,
                   variant: AppActionButtonVariant.ghost,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,

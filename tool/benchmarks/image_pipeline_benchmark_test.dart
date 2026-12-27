@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,8 +9,43 @@ import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
-IsolateBytes _legacyStrip(IsolateBytes bytes) =>
-    IsolateBytes(ImageMetadataService.stripPngMetadata(bytes.materialize()));
+// 保留迁移前的根 isolate Skia 往返路径作为对照。
+Uint8List _legacyClearAlpha(IsolateBytes bytes) {
+  final rgba = bytes.materialize();
+  ImageMetadataService.clearAlphaLsbInPlace(rgba);
+  return rgba;
+}
+
+Future<Uint8List> _legacyStrip(Uint8List bytes) async {
+  final image = (await decodeToRawRgba(bytes))!;
+  final rgba = await runIsolated(_legacyClearAlpha, IsolateBytes(image.rgba));
+  return encodeRawRgbaToPng(rgba, image.width, image.height);
+}
+
+// 定时器仅近似衡量根 isolate 响应间隔，不代表真实渲染帧耗时。
+Future<String> _measure(Future<Uint8List> Function() action) async {
+  final clock = Stopwatch()..start();
+  var last = 0;
+  var longest = 0;
+  void sample() {
+    final now = clock.elapsedMicroseconds;
+    if (now - last > longest) longest = now - last;
+    last = now;
+  }
+
+  final timer = Timer.periodic(
+    const Duration(milliseconds: 4),
+    (_) => sample(),
+  );
+  try {
+    final bytes = await action();
+    sample();
+    return '${clock.elapsedMilliseconds}ms, maxGap=${(longest / 1000).toStringAsFixed(1)}ms, ${bytes.length} bytes';
+  } finally {
+    timer.cancel();
+  }
+}
+
 Uint8List _legacyThumb(IsolateBytes bytes) {
   final image = img.decodeImage(bytes.materialize())!;
   final aspect = image.width / image.height;
@@ -33,7 +69,7 @@ Future<Uint8List> _fixture(int w, int h) async {
       rgba[i] = x & 255;
       rgba[i + 1] = y & 255;
       rgba[i + 2] = (x ^ y) & 255;
-      rgba[i + 3] = 255;
+      rgba[i + 3] = x < 16 ? 254 | (y & 1) : 255;
     }
   }
   return encodeRawRgbaToPng(rgba, w, h);
@@ -44,14 +80,12 @@ void main() {
   test('同进程合成图基准（非 Release；不作为性能门禁）', () async {
     for (final size in [(832, 1216), (3328, 4864)]) {
       final bytes = await _fixture(size.$1, size.$2);
-      final old = Stopwatch()..start();
-      await runIsolated(_legacyStrip, IsolateBytes(bytes));
-      old.stop();
-      final current = Stopwatch()..start();
-      await ImageMetadataService.stripPngMetadataAsync(bytes);
-      current.stop();
+      final old = await _measure(() => _legacyStrip(bytes));
+      final current = await _measure(
+        () => ImageMetadataService.stripPngMetadataAsync(bytes),
+      );
       stdout.writeln(
-        'STRIP ${size.$1}x${size.$2}: old=${old.elapsedMilliseconds}ms new=${current.elapsedMilliseconds}ms',
+        'STRIP ${size.$1}x${size.$2}: Skia=[$old] isolate=[$current]',
       );
     }
     final dir = await Directory.systemTemp.createTemp('nai_thumb_bench_');

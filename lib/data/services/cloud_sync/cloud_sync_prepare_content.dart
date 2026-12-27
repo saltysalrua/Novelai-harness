@@ -1,5 +1,13 @@
 part of '../cloud_sync_service.dart';
 
+// 空文件有确定的内容，不需要在只接收非空数据的 Blob 接口上传输。
+final _emptySkillResourceHash = CloudSyncCodecs.sha256Bytes(Uint8List(0));
+
+List<String> _skillBlobHashes(Map<String, String> hashes) => hashes.values
+    .where((hash) => hash != _emptySkillResourceHash)
+    .toSet()
+    .toList(growable: false);
+
 /// 阶段一预览作用域准备：词库 / 待整理区 / 偏好 / Agent 套件 / 用量账本
 extension _CloudSyncPrepareContentExt on CloudSyncService {
   Future<_PreparedPromptLibraryScope> _preparePromptLibraryScope({
@@ -493,12 +501,16 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required Map<String, String> localTrackDigests,
     required SkillPackageService? skillPkgSvc,
     required CloudSyncState state,
+    required List<String> warnings,
+    required Set<String> deferredSkillKeys,
     required DateTime nowUtc,
     required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.agentBundle.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
+    final remoteMap = {for (final doc in remoteDocs) doc.docKey: doc};
+    final baseDocs = state.baseDocPayloads[scopeId] ?? const {};
     final prevDigests = Map<String, String>.from(
       state.pushedDocDigests[scopeId] ?? const {},
     );
@@ -519,10 +531,12 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     }
 
     final preparedSkillFingerprints = <String, SkillResourceFingerprint>{};
+    final incompleteSkills = <String>{};
     final skillResourceSourcesByHash =
         <String, ({Skill skill, String relPath, String ext})>{};
     for (final skill in localConfig.customSkills) {
       if (skill.isBuiltin) continue;
+      final key = 'skill:${skill.id}';
       final resourceHashes = await _prepareSkillResources(
         skill: skill,
         skillPkgSvc: skillPkgSvc,
@@ -530,13 +544,47 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         preparedFingerprints: preparedSkillFingerprints,
         sourcesByHash: skillResourceSourcesByHash,
       );
+      if (resourceHashes.length != skill.resourcePaths.length &&
+          mode != PromptLibrarySyncMode.forcePull) {
+        // 托管文件丢失不代表用户删除了技能。禁止上传残缺清单或生成删除墓碑。
+        final warning =
+            '${skill.name} · ${SkillPackageService.missingPackageError.message}';
+        if (mode == PromptLibrarySyncMode.forcePush) {
+          // replace 会删除未提交的文档，不能只从推送列表中移除这个技能。
+          throw PromptLibrarySyncException(warning);
+        }
+        incompleteSkills.add(key);
+        final remote = remoteMap[key];
+        final source = skillPkgSvc == null
+            ? null
+            : _skillRestoreSource(
+                skill: skill,
+                localHashes: resourceHashes,
+                remote: remote,
+                base: usedCursor ? baseDocs[key] : null,
+                prevDigest: prevDigests[key],
+                updatedAt:
+                    DateTime.tryParse(
+                      state.pushedDocUpdatedAt['$scopeId:$key'] ?? '',
+                    ) ??
+                    state.lastSyncAt ??
+                    nowUtc,
+              );
+        if (source == null) {
+          if (remoteMap.remove(key) != null) deferredSkillKeys.add(key);
+          warnings.add(warning);
+        } else {
+          remoteMap[key] = source;
+        }
+        continue;
+      }
       builder.addDoc(
-        docKey: 'skill:${skill.id}',
+        docKey: key,
         payload: CloudSyncCodecs.encodeCustomSkillDoc(
           skill,
           resourceBlobHashes: resourceHashes,
         ),
-        blobHashes: resourceHashes.values.toSet().toList(growable: false),
+        blobHashes: _skillBlobHashes(resourceHashes),
       );
     }
 
@@ -549,7 +597,9 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         effectiveTombs[prevKey] = nowUtc;
       }
     }
-    for (final activeKey in builder.localDocs.keys) {
+    for (final activeKey in builder.localDocs.keys.followedBy(
+      incompleteSkills,
+    )) {
       effectiveTombs.remove(activeKey);
     }
 
@@ -564,14 +614,51 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       prevDigests: prevDigests,
       baseTombstones: effectiveTombs,
       remoteDocs: remoteDocs,
+      remoteDocsMapOverride: remoteMap,
       skillResourceFingerprints: preparedSkillFingerprints,
       skillResourceSourcesByHash: skillResourceSourcesByHash,
-      baseDocPayloads: state.baseDocPayloads[scopeId] ?? const {},
+      baseDocPayloads: baseDocs,
       localReliableTsByKey: builder.localReliableTsByKey,
       clockOffsetMs: clockOffsetMs,
       allowStructuredMerge: true,
       describeItem: _describeAgentBundleItem,
     );
+  }
+
+  // 增量拉取不返回未变动的文档，可用上次已确认的清单规划下载。
+  // 只补回缺失文件，不覆盖本地编辑或其他版本的资源。
+  CloudSyncDocumentRecord? _skillRestoreSource({
+    required Skill skill,
+    required Map<String, String> localHashes,
+    required CloudSyncDocumentRecord? remote,
+    required Map<String, dynamic>? base,
+    required String? prevDigest,
+    required DateTime updatedAt,
+  }) {
+    final payload = remote?.payload ?? base;
+    if (payload == null || remote?.isDeleted == true) return null;
+    final digest = CloudSyncCodecs.stableJsonDigest(payload);
+    if (remote == null && digest != prevDigest) return null;
+    final hashes = CloudSyncCodecs.decodeCustomSkillDoc(
+      payload,
+    ).resourceBlobHashes;
+    if (hashes.length != skill.resourcePaths.length ||
+        !skill.resourcePaths.every(hashes.containsKey) ||
+        localHashes.entries.any((e) => hashes[e.key] != e.value)) {
+      return null;
+    }
+    final local = CloudSyncCodecs.encodeCustomSkillDoc(
+      skill,
+      resourceBlobHashes: hashes,
+    );
+    if (CloudSyncCodecs.stableJsonDigest(local) != digest) return null;
+    return remote ??
+        CloudSyncDocumentRecord(
+          docKey: 'skill:${skill.id}',
+          payload: payload,
+          blobHashes: _skillBlobHashes(hashes),
+          updatedAt: updatedAt,
+        );
   }
 
   Future<Map<String, String>> _prepareSkillResources({
@@ -583,56 +670,47 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     sourcesByHash,
   }) async {
     final resourceHashes = <String, String>{};
-    if (skillPkgSvc == null ||
-        skill.packageId == null ||
-        skill.resourcePaths.isEmpty) {
-      return resourceHashes;
-    }
+    if (skillPkgSvc == null || skill.packageId == null) return resourceHashes;
     for (final relPath in skill.resourcePaths) {
       try {
         final fpKey = '${skill.packageId}::$relPath';
         final stat = await skillPkgSvc.statResource(skill, relPath);
-        String? hash;
-        if (stat != null &&
-            stat.size > 0 &&
-            stat.size <= CloudSyncService._maxBlobBytes) {
-          final modMs = stat.modified.toUtc().millisecondsSinceEpoch;
-          final cached = state.skillResourceFingerprints[fpKey];
-          if (cached != null &&
-              cached.matches(sizeBytes: stat.size, modifiedMs: modMs)) {
-            hash = cached.sha256;
-            preparedFingerprints[fpKey] = cached;
-          } else {
-            final bytes = await skillPkgSvc.readResource(skill, relPath);
-            if (bytes.isNotEmpty &&
-                bytes.length <= CloudSyncService._maxBlobBytes) {
-              hash = await CloudSyncCodecs.sha256BytesAsync(bytes);
-              preparedFingerprints[fpKey] = SkillResourceFingerprint(
-                sizeBytes: stat.size,
-                modifiedMs: modMs,
-                sha256: hash,
-              );
-            }
-          }
-        } else if (stat == null) {
-          final bytes = await skillPkgSvc.readResource(skill, relPath);
-          if (bytes.isNotEmpty &&
-              bytes.length <= CloudSyncService._maxBlobBytes) {
-            hash = await CloudSyncCodecs.sha256BytesAsync(bytes);
-          }
+        if (stat == null || stat.size > CloudSyncService._maxBlobBytes) {
+          continue;
         }
-        if (hash != null) {
-          resourceHashes[relPath] = hash;
-          final ext = p.extension(relPath).replaceAll('.', '').toLowerCase();
-          sourcesByHash.putIfAbsent(
-            hash,
-            () => (
-              skill: skill,
-              relPath: relPath,
-              ext: ext.isNotEmpty ? ext : 'bin',
-            ),
+        if (stat.size == 0) {
+          resourceHashes[relPath] = _emptySkillResourceHash;
+          continue;
+        }
+        final modMs = stat.modified.toUtc().millisecondsSinceEpoch;
+        final cached = state.skillResourceFingerprints[fpKey];
+        final String hash;
+        if (cached != null &&
+            cached.matches(sizeBytes: stat.size, modifiedMs: modMs)) {
+          hash = cached.sha256;
+          preparedFingerprints[fpKey] = cached;
+        } else {
+          final bytes = await skillPkgSvc.readResource(skill, relPath);
+          if (bytes.isEmpty || bytes.length > CloudSyncService._maxBlobBytes) {
+            continue;
+          }
+          hash = await CloudSyncCodecs.sha256BytesAsync(bytes);
+          preparedFingerprints[fpKey] = SkillResourceFingerprint(
+            sizeBytes: stat.size,
+            modifiedMs: modMs,
+            sha256: hash,
           );
         }
+        resourceHashes[relPath] = hash;
+        final ext = p.extension(relPath).replaceAll('.', '').toLowerCase();
+        sourcesByHash.putIfAbsent(
+          hash,
+          () => (
+            skill: skill,
+            relPath: relPath,
+            ext: ext.isNotEmpty ? ext : 'bin',
+          ),
+        );
       } catch (error, stackTrace) {
         DiagnosticLogger.logError(
           scope: 'CloudSyncPrepareContent',

@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
 
 part 'app_segmented_cards.dart';
@@ -566,7 +567,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     }
 
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
-      pill = Tooltip(message: item.tooltip!, child: pill);
+      pill = AppTooltip(message: item.tooltip!, child: pill);
     }
 
     return Semantics(

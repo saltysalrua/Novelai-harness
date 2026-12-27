@@ -140,6 +140,15 @@ abstract class _ConfigServiceCore {
           : ResolutionPreset.portrait,
       customWidth: prefs.getInt(ConfigStorageKeys.customWidth) ?? 832,
       customHeight: prefs.getInt(ConfigStorageKeys.customHeight) ?? 1216,
+      favoriteResolutions: ConfigSectionCodecs.parseResolutionEntriesJson(
+        prefs.getString(ConfigStorageKeys.favoriteResolutions),
+        maxCount: ResolutionEntry.maxFavorites,
+        forceFavorite: true,
+      ),
+      recentResolutions: ConfigSectionCodecs.parseResolutionEntriesJson(
+        prefs.getString(ConfigStorageKeys.recentResolutions),
+        maxCount: ResolutionEntry.maxRecents,
+      ),
       defaultSteps: prefs.getInt(ConfigStorageKeys.steps) ?? 28,
       defaultScale: nai.scale,
       defaultCfgRescale: nai.rescale,

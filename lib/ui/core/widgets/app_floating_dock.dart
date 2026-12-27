@@ -79,21 +79,24 @@ class AppFloatingDockBlurScope extends InheritedWidget {
   /// 为 true 时临时关闭实时 BackdropFilter，切回非模糊半透明降级材质
   final ValueListenable<bool> suspendBlur;
 
+  /// 关闭后，悬浮胶囊始终保留半透明底色，不随滚动启停背景模糊。
+  final bool blurPills;
+
   /// 可选控制器引用，供深层子画布 (如局部修复/自由批注画板) 上报运动事件
   final AppFloatingDockMotionController? controller;
 
   const AppFloatingDockBlurScope({
     super.key,
     required this.suspendBlur,
+    this.blurPills = true,
     this.controller,
     required super.child,
   });
 
-  /// 查找最近的暂停状态监听源；无作用域时返回 null
-  static ValueListenable<bool>? maybeOf(BuildContext context) {
+  /// 查找最近的模糊设置及暂停状态。
+  static AppFloatingDockBlurScope? maybeOf(BuildContext context) {
     return context
-        .dependOnInheritedWidgetOfExactType<AppFloatingDockBlurScope>()
-        ?.suspendBlur;
+        .dependOnInheritedWidgetOfExactType<AppFloatingDockBlurScope>();
   }
 
   /// 查找最近的运动控制器 (不建立 InheritedWidget 依赖，适合事件回调内调用)
@@ -108,6 +111,7 @@ class AppFloatingDockBlurScope extends InheritedWidget {
   @override
   bool updateShouldNotify(covariant AppFloatingDockBlurScope oldWidget) {
     return oldWidget.suspendBlur != suspendBlur ||
+        oldWidget.blurPills != blurPills ||
         oldWidget.controller != controller;
   }
 }
@@ -190,30 +194,25 @@ class AppFloatingDock extends StatelessWidget {
     };
     final isGlassSurface = surface != AppFloatingDockSurface.card;
     final shouldBlur = enableBlur ?? isGlassSurface;
-    // 移动端与显式 opt-out 彻底关闭实时 BackdropFilter，消除高频 saveLayer 高斯模糊开销
-    final canUseRealBlur = isDesktop && shouldBlur;
+    final useDesktopGlass = isDesktop && shouldBlur;
+    final scope = useDesktopGlass
+        ? AppFloatingDockBlurScope.maybeOf(context)
+        : null;
+    final blurEnabled =
+        useDesktopGlass &&
+        (surface != AppFloatingDockSurface.glassPill ||
+            (scope?.blurPills ?? true));
+    final suspendBlur = blurEnabled ? scope?.suspendBlur : null;
 
     final dockChild = Material(type: MaterialType.transparency, child: child);
 
-    if (!canUseRealBlur) {
-      return _buildDock(
-        context,
-        brightness: theme.brightness,
-        shouldBlur: shouldBlur,
-        canUseRealBlur: false,
-        useRealBlur: false,
-        dockChild: dockChild,
-      );
-    }
-
-    final suspendBlur = AppFloatingDockBlurScope.maybeOf(context);
     if (suspendBlur == null) {
       return _buildDock(
         context,
         brightness: theme.brightness,
         shouldBlur: shouldBlur,
-        canUseRealBlur: true,
-        useRealBlur: true,
+        useDesktopGlass: useDesktopGlass,
+        useRealBlur: blurEnabled,
         dockChild: dockChild,
       );
     }
@@ -225,7 +224,7 @@ class AppFloatingDock extends StatelessWidget {
         context,
         brightness: theme.brightness,
         shouldBlur: shouldBlur,
-        canUseRealBlur: true,
+        useDesktopGlass: true,
         useRealBlur: !isSuspended,
         dockChild: cachedChild!,
       ),
@@ -236,7 +235,7 @@ class AppFloatingDock extends StatelessWidget {
     BuildContext context, {
     required Brightness brightness,
     required bool shouldBlur,
-    required bool canUseRealBlur,
+    required bool useDesktopGlass,
     required bool useRealBlur,
     required Widget dockChild,
   }) {
@@ -249,47 +248,56 @@ class AppFloatingDock extends StatelessWidget {
           AppFloatingDockSurface.card => 12.0,
         };
     final isDark = brightness == Brightness.dark;
-    // 桌面端运动暂停模糊仅短暂关闭引擎层 BackdropFilter 采样，底色透明度与阴影预设
-    // 始终跟随静态的 canUseRealBlur，避免每次滚轮/拖拽出现阴影骤缩或底色闪跳。
-    final effectiveBg =
+    // 桌面玻璃的底色与阴影独立于背景采样，保持静止与运动时的材质一致。
+    final rawBg =
         backgroundColor ??
         switch (surface) {
           AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
-            alpha: canUseRealBlur
+            alpha: useDesktopGlass
                 ? (isDark ? 0.80 : 0.86)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
-            alpha: canUseRealBlur
+            alpha: useDesktopGlass
                 ? (isDark ? 0.90 : 0.93)
                 : (isDark ? 0.90 : 0.94),
           ),
           AppFloatingDockSurface.card =>
             shouldBlur
                 ? colors.cardBackground.withValues(
-                    alpha: canUseRealBlur ? 0.88 : (isDark ? 0.90 : 0.94),
+                    alpha: useDesktopGlass ? 0.88 : (isDark ? 0.90 : 0.94),
                   )
                 : colors.cardBackground,
-        };
-    final effectiveBorder =
-        borderColor ??
-        switch (surface) {
-          AppFloatingDockSurface.glassPill ||
-          AppFloatingDockSurface.glassDock => AppGlass.border(brightness),
-          AppFloatingDockSurface.card => colors.borderDefault,
         };
     final effectiveShadows =
         shadows ??
         switch (surface) {
           AppFloatingDockSurface.glassPill =>
-            canUseRealBlur
+            useDesktopGlass
                 ? AppGlass.pillShadows(brightness)
                 : AppGlass.mobilePillShadows(brightness),
           AppFloatingDockSurface.glassDock =>
-            canUseRealBlur
+            useDesktopGlass
                 ? AppGlass.dockShadows(brightness)
                 : AppGlass.mobileDockShadows(brightness),
           AppFloatingDockSurface.card => context.shadowElevated,
+        };
+    // 移动端没有实时背景采样。半透明填充与阴影叠加时，Skia / Impeller
+    // 会把阴影透过填充混合到圆角边缘，形成黑边。先把表面和画布预混合为
+    // 不透明颜色，再绘制阴影，确保阴影只落在表面外侧。
+    final effectiveBg =
+        !useDesktopGlass && effectiveShadows.isNotEmpty && rawBg.a < 1.0
+        ? Color.alphaBlend(rawBg, colors.canvasBackground)
+        : rawBg;
+    final effectiveBorder =
+        borderColor ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill ||
+          AppFloatingDockSurface.glassDock =>
+            !useDesktopGlass && !isDark
+                ? colors.borderSubtle
+                : AppGlass.border(brightness),
+          AppFloatingDockSurface.card => colors.borderDefault,
         };
     final borderRadius = BorderRadius.circular(radius);
 
@@ -299,12 +307,12 @@ class AppFloatingDock extends StatelessWidget {
         color: effectiveBg,
         borderRadius: borderRadius,
         border: Border.all(color: effectiveBorder),
-        boxShadow: canUseRealBlur ? null : effectiveShadows,
+        boxShadow: useDesktopGlass ? null : effectiveShadows,
       ),
       child: dockChild,
     );
 
-    if (canUseRealBlur) {
+    if (useDesktopGlass) {
       final filter = ImageFilter.blur(
         sigmaX: effectiveSigma,
         sigmaY: effectiveSigma,

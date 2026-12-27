@@ -29,6 +29,9 @@ class AppNumberSlider extends StatefulWidget {
   /// 输入提交或滑块手势结束时回调；拖动预览仅更新组件内部状态。
   final ValueChanged<double> onChanged;
 
+  /// 滑块拖动过程中的实时预览回调（不替代松手提交 [onChanged]，用于驱动局部 ValueNotifier 预览）。
+  final ValueChanged<double>? onPreviewChanged;
+
   /// 为 false 时锁定输入和滑块，用于算力档位强制参数。
   final bool enabled;
 
@@ -51,6 +54,7 @@ class AppNumberSlider extends StatefulWidget {
     this.allowNegativeInput = false,
     this.uncapInput = false,
     required this.onChanged,
+    this.onPreviewChanged,
   });
 
   /// 整型滑块便捷工厂
@@ -277,6 +281,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                         AppHaptics.selection();
                         setState(() => _dragValue = rounded);
                         _controller.text = _format(rounded);
+                        widget.onPreviewChanged?.call(rounded);
                       },
                       onChangeEnd: () {
                         final committed = _dragValue;
@@ -322,6 +327,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                                 AppHaptics.selection();
                                 setState(() => _dragValue = rounded);
                                 _controller.text = _format(rounded);
+                                widget.onPreviewChanged?.call(rounded);
                               }
                             : null,
                         onChangeEnd: widget.enabled

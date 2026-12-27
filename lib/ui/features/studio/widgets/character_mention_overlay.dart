@@ -384,7 +384,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
           borderRadius: BorderRadius.circular(AppRadius.sm),
           hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          semanticLabel: l10n.chatLibraryMentionBackToAll,
+          semanticLabel: l10n.commonBack,
           semanticButton: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -396,7 +396,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
               ),
               const SizedBox(width: 4),
               Text(
-                l10n.chatLibraryMentionBackToAll,
+                l10n.commonBack,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -442,12 +442,12 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
       items: [
         AppSegmentedItem<String>(
           value: _kAllFilterSentinel,
-          label: l10n.chatLibraryPickerAll,
+          label: l10n.commonAll,
         ),
         if (widget.hasSeries)
           AppSegmentedItem<String>(
             value: kMentionFilterSeries,
-            label: l10n.chatLibraryPickerSeriesTab,
+            label: l10n.librarySeriesLabel,
             icon: Icons.layers_outlined,
           ),
         for (final cat in widget.availableCategories)

@@ -119,6 +119,158 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     }
   }
 
+  /// 软删除图片节点上的批注（返回恢复快照，到期由 [commitAnnotationRemoval] 落盘）
+  ({
+    ImageAnnotation annotation,
+    int index,
+    List<CanvasNoteNode> previousNotes,
+    List<CanvasImageLink> previousLinks,
+  })?
+  softRemoveAnnotationFromImageNode(String imageNodeId, String annotationId) {
+    if (_boardData == null) return null;
+    ImageAnnotation? removed;
+    var removedIndex = -1;
+    final previousNotes = List<CanvasNoteNode>.of(_boardData!.noteNodes);
+    final previousLinks = List<CanvasImageLink>.of(_boardData!.imageLinks);
+
+    final updatedNodes = _boardData!.imageNodes.map((node) {
+      if (node.id == imageNodeId) {
+        final idx = node.annotations.indexWhere((a) => a.id == annotationId);
+        if (idx >= 0) {
+          removed = node.annotations[idx];
+          removedIndex = idx;
+          final updatedList = List<ImageAnnotation>.of(node.annotations)
+            ..removeAt(idx);
+          return node.copyWith(annotations: updatedList);
+        }
+      }
+      return node;
+    }).toList();
+
+    if (removed == null) return null;
+
+    final updatedNotes = _boardData!.noteNodes.map((n) {
+      if (n.targetImageId == imageNodeId &&
+          n.targetAnnotationId == annotationId) {
+        return n.copyWith(clearConnection: true);
+      }
+      return n;
+    }).toList();
+
+    final updatedLinks = _boardData!.imageLinks
+        .where(
+          (l) =>
+              !(l.targetImageId == imageNodeId &&
+                  l.targetAnnotationId == annotationId),
+        )
+        .toList();
+
+    _boardData = _boardData!.copyWith(
+      imageNodes: updatedNodes,
+      noteNodes: updatedNotes,
+      imageLinks: updatedLinks,
+    );
+    if (_activeAnnotationId == annotationId) {
+      _activeAnnotationId = null;
+    }
+    notifyListeners();
+    return (
+      annotation: removed!,
+      index: removedIndex,
+      previousNotes: previousNotes,
+      previousLinks: previousLinks,
+    );
+  }
+
+  /// 撤回软删除的批注
+  void restoreAnnotationToImageNode(
+    String imageNodeId, {
+    required ImageAnnotation annotation,
+    required int index,
+    required List<CanvasNoteNode> previousNotes,
+    required List<CanvasImageLink> previousLinks,
+  }) {
+    if (_boardData == null) return;
+    final updatedNodes = _boardData!.imageNodes.map((node) {
+      if (node.id == imageNodeId &&
+          !node.annotations.any((a) => a.id == annotation.id)) {
+        final list = List<ImageAnnotation>.of(node.annotations);
+        list.insert(index.clamp(0, list.length), annotation);
+        return node.copyWith(annotations: list);
+      }
+      return node;
+    }).toList();
+
+    // 仅恢复原连接到该批注且当前仍存在的便签连线与参考图连线
+    final currentNoteMap = {for (final n in _boardData!.noteNodes) n.id: n};
+    final restoredNoteConnections = {
+      for (final n in previousNotes)
+        if (n.targetImageId == imageNodeId &&
+            n.targetAnnotationId == annotation.id)
+          n.id: n,
+    };
+    final updatedNotes = _boardData!.noteNodes.map((n) {
+      final prev = restoredNoteConnections[n.id];
+      if (prev != null && n.targetAnnotationId == null) {
+        return n.copyWith(
+          targetImageId: prev.targetImageId,
+          targetAnnotationId: prev.targetAnnotationId,
+        );
+      }
+      return n;
+    }).toList();
+
+    final existingLinkKeys = {
+      for (final l in _boardData!.imageLinks)
+        '${l.sourceImageId}:${l.targetImageId}:${l.targetAnnotationId}',
+    };
+    final restoredLinks = [
+      ..._boardData!.imageLinks,
+      for (final l in previousLinks)
+        if (l.targetImageId == imageNodeId &&
+            l.targetAnnotationId == annotation.id &&
+            !existingLinkKeys.contains(
+              '${l.sourceImageId}:${l.targetImageId}:${l.targetAnnotationId}',
+            ))
+          l,
+    ];
+    if (currentNoteMap.isNotEmpty) {
+      _boardData = _boardData!.copyWith(
+        imageNodes: updatedNodes,
+        noteNodes: updatedNotes,
+        imageLinks: restoredLinks,
+      );
+    } else {
+      _boardData = _boardData!.copyWith(
+        imageNodes: updatedNodes,
+        imageLinks: restoredLinks,
+      );
+    }
+    _activeAnnotationId = annotation.id;
+    notifyListeners();
+  }
+
+  /// 提交批注删除（落盘大画布与主图持久化批注索引）
+  Future<void> commitAnnotationRemoval(String imageNodeId) async {
+    if (_boardData == null) return;
+    _scheduleBoardSave();
+    CanvasImageNode? targetNode;
+    for (final node in _boardData!.imageNodes) {
+      if (node.id == imageNodeId) {
+        targetNode = node;
+        break;
+      }
+    }
+    if (targetNode != null && targetNode.isMain) {
+      await _repository.updateImageAnnotations(
+        imageId: targetNode.image.id,
+        annotations: targetNode.annotations,
+        saveDir: _host.boardSaveDirectory,
+        enablePersistence: _host.boardImagePersistenceEnabled,
+      );
+    }
+  }
+
   /// 删除图片节点上的批注
   Future<void> removeAnnotationFromImageNode(
     String imageNodeId,
@@ -273,6 +425,34 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     if (broadcast) {
       notifyListeners();
     }
+    _scheduleBoardSave();
+  }
+
+  /// 软删除便利贴（返回恢复快照，到期时调用 [commitNoteRemoval] 落盘）
+  ({CanvasNoteNode note, int index})? softRemoveNoteNode(String noteId) {
+    if (_boardData == null) return null;
+    final idx = _boardData!.noteNodes.indexWhere((node) => node.id == noteId);
+    if (idx < 0) return null;
+    final removed = _boardData!.noteNodes[idx];
+    final updated = List<CanvasNoteNode>.of(_boardData!.noteNodes)
+      ..removeAt(idx);
+    _boardData = _boardData!.copyWith(noteNodes: updated);
+    notifyListeners();
+    return (note: removed, index: idx);
+  }
+
+  /// 撤回软删除的便利贴
+  void restoreNoteNode(CanvasNoteNode note, int index) {
+    if (_boardData == null) return;
+    if (_boardData!.noteNodes.any((n) => n.id == note.id)) return;
+    final updated = List<CanvasNoteNode>.of(_boardData!.noteNodes);
+    updated.insert(index.clamp(0, updated.length), note);
+    _boardData = _boardData!.copyWith(noteNodes: updated);
+    notifyListeners();
+  }
+
+  /// 提交便利贴删除（调度大画布落盘）
+  void commitNoteRemoval() {
     _scheduleBoardSave();
   }
 

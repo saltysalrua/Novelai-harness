@@ -42,7 +42,8 @@ class ChatSessionController extends ChangeNotifier
         _ChatSessionCore,
         _ChatSessionStreamingMixin,
         _ChatSessionPromptsMixin,
-        _ChatSessionHistoryMixin {
+        _ChatSessionHistoryMixin,
+        _ChatSessionBranchMixin {
   ChatSessionController({
     required ChatSessionHost host,
     required AgentHarness harness,
@@ -101,6 +102,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 已保存的会话列表
   List<SessionInfo> _sessions = [];
+  final Set<String> _softDeletedSessionIds = <String>{};
 
   /// 本会话内各模型 (provider/model) 的累计 Token 用量 (悬停模型选择器时展示)
   Map<String, TokenUsage> _sessionModelUsage = {};
@@ -204,7 +206,11 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   AgentPreset get currentPreset => _harness.currentPreset;
 
   /// 已保存的全部会话列表
-  List<SessionInfo> get sessions => List.unmodifiable(_sessions);
+  List<SessionInfo> get sessions => _softDeletedSessionIds.isEmpty
+      ? List.unmodifiable(_sessions)
+      : List.unmodifiable(
+          _sessions.where((s) => !_softDeletedSessionIds.contains(s.id)),
+        );
 
   /// 当前活跃会话 ID
   String? get currentSessionId => _sessionLog.currentSessionId;

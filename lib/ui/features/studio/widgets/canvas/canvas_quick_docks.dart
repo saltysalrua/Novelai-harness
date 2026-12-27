@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -80,7 +81,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
           currentStep: viewModel.liveCurrentStep,
           totalSteps: viewModel.liveTotalSteps,
           estimatedCost: estimatedCost,
-          compact: false,
+          forSemantics: true,
         );
         final label = resolveGenerateActionLabel(
           context,
@@ -98,6 +99,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
 
         return Tooltip(
           message: fullTooltip,
+          excludeFromSemantics: true,
           child: Semantics(
             container: true,
             button: true,
@@ -159,15 +161,18 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                             ),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: compact ? 12.5 : 13,
-                              fontWeight: FontWeight.w600,
-                              color: fgColor,
-                              fontFeatures: isGenerating
-                                  ? const [FontFeature.tabularFigures()]
-                                  : null,
+                          ExcludeSemantics(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: compact ? 12.5 : 13,
+                                fontWeight: FontWeight.w600,
+                                color: fgColor,
+                                fontFeatures: isGenerating
+                                    ? const [FontFeature.tabularFigures()]
+                                    : null,
+                              ),
                             ),
                           ),
                         ],
@@ -234,7 +239,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
             onPressed: () {
-              Tooltip.dismissAllToolTips();
+              AppTooltipCoordinator.dismissAll();
               viewModel.layout.toggleLeftSidebarCollapsed();
             },
           ),
