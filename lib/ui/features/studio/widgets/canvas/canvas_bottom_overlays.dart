@@ -139,8 +139,8 @@ class CanvasCollapsedLeftOverlay extends StatelessWidget {
           ignoring: !isCollapsed,
           child: TooltipVisibility(
             visible: interactive,
-            child: Opacity(
-              opacity: t,
+            child: FadeTransition(
+              opacity: collapsedDockCurve,
               child: Transform.translate(
                 offset: Offset(-8.0 * (1.0 - t), 0),
                 child: Transform.scale(
