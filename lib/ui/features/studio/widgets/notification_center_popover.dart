@@ -130,10 +130,10 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
   String _sourceLabel(AppLocalizations l10n, AppNoticeSource source) =>
       switch (source) {
         AppNoticeSource.generation => l10n.notificationSourceGeneration,
-        AppNoticeSource.inpaint => l10n.notificationSourceInpaint,
+        AppNoticeSource.inpaint => l10n.billImageSourceInpaint,
         AppNoticeSource.agent => l10n.notificationSourceAgent,
         AppNoticeSource.account => l10n.notificationSourceAccount,
-        AppNoticeSource.comfyUi => l10n.notificationSourceComfyUi,
+        AppNoticeSource.comfyUi => l10n.comfyBackendComfyUI,
         AppNoticeSource.storage => l10n.notificationSourceStorage,
         AppNoticeSource.system => l10n.notificationSourceSystem,
       };

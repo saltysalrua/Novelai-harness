@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
@@ -162,7 +163,7 @@ class CanvasCollapsedLeftOverlay extends StatelessWidget {
               variant: AppIconButtonVariant.glass,
               tooltip: context.l10n.sidebarExpandTooltip,
               onPressed: () {
-                Tooltip.dismissAllToolTips();
+                AppTooltipCoordinator.dismissAll();
                 viewModel.layout.toggleLeftSidebarCollapsed();
               },
             )

@@ -15,7 +15,6 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/repositories/board_layout_store.dart': 2,
   'lib/data/repositories/novelai/novelai_history_store.dart': 3,
   'lib/data/services/atomic_file_writer.dart': 4,
-  'lib/data/services/cloud_sync/cloud_sync_apply_scopes.dart': 1,
   'lib/data/services/cloud_sync_crypto.dart': 1,
   'lib/data/services/cloud_sync_service.dart': 2,
   'lib/data/services/danbooru_vector/danbooru_vector_bundle_downloader.dart': 3,

@@ -175,7 +175,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  l10n.settingsTabCloudSync,
+                  l10n.librarySyncButton,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -304,11 +304,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
             AppBadgeVariant.primary,
           )
         : !isReady
-        ? (
-            colors.warning,
-            l10n.librarySyncStatusUnconfigured,
-            AppBadgeVariant.warning,
-          )
+        ? (colors.warning, l10n.commonNotConfigured, AppBadgeVariant.warning)
         : hasError
         ? (colors.error, l10n.librarySyncStatusError, AppBadgeVariant.error)
         : ctrl.lastWorkerProtocolVersion == 1

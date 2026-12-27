@@ -64,9 +64,9 @@ void main() {
 
       // 验证顶部工具栏按键
       expect(find.byTooltip('漫游'), findsOneWidget);
-      expect(find.byTooltip('圈选选区'), findsOneWidget);
-      expect(find.byTooltip('图钉锚点'), findsOneWidget);
-      expect(find.byTooltip('+ 便利贴'), findsOneWidget);
+      expect(find.byTooltip('选区'), findsOneWidget);
+      expect(find.byTooltip('图钉'), findsOneWidget);
+      expect(find.byTooltip('+ 便签'), findsOneWidget);
       expect(find.byTooltip('适应视口'), findsOneWidget);
 
       // 验证主图卡片标识
@@ -77,7 +77,7 @@ void main() {
       expect(find.text('发送批注'), findsOneWidget);
 
       // 点击 '+ 便利贴' 添加一张新便利贴
-      await tester.tap(find.byTooltip('+ 便利贴'));
+      await tester.tap(find.byTooltip('+ 便签'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 150));
 

@@ -171,18 +171,21 @@ class NovelAiUpscaleFlow {
       existingOriginalPath:
           existingPath != null &&
               NovelAiHistoryStore.isCacheFilePath(saveDir, existingPath) &&
-              File(existingPath).existsSync()
+              await File(existingPath).exists()
           ? existingPath
           : null,
     );
     if (files.isUnsaved) return null;
-    final updated = image.copyWith(
+    // 等待导出、图库写入期间历史可能插入新图、更新批注或被清空。
+    final currentIndex = history.indexWhere((entry) => entry.id == imageId);
+    if (currentIndex < 0) return null;
+    final updated = history[currentIndex].copyWith(
       bytes: rawBytes,
       localFilePath: files.filePath,
       originalFilePath: files.originalFilePath,
       isUnsaved: false,
     );
-    history[index] = historyStore.historySnapshot(updated);
+    history[currentIndex] = historyStore.historySnapshot(updated);
     historyStore.cacheImageBytes(updated.id, rawBytes);
 
     if (persistence.enablePersistence) {

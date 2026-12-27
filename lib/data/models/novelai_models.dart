@@ -29,4 +29,5 @@ export 'package:novelai_harness/data/models/nai_precise_reference.dart';
 export 'package:novelai_harness/data/models/nai_prompt_presets.dart';
 export 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 export 'package:novelai_harness/data/models/novelai_exception.dart';
+export 'package:novelai_harness/data/models/resolution_math.dart';
 export 'package:novelai_harness/data/models/tag_models.dart';

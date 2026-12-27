@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/sliding_pill_indicator_mixin.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -141,7 +142,7 @@ class _StudioSidebarState extends State<StudioSidebar>
               tooltip: l10n.sidebarCollapseTooltip,
               semanticsLabel: l10n.sidebarCollapse,
               onPressed: () {
-                Tooltip.dismissAllToolTips();
+                AppTooltipCoordinator.dismissAll();
                 widget.onToggleCollapse?.call();
               },
             ),
@@ -432,7 +433,7 @@ class _StudioSidebarState extends State<StudioSidebar>
         container: true,
         button: true,
         selected: isSelected,
-        child: Tooltip(
+        child: AppTooltip(
           message: tooltip,
           excludeFromSemantics: true,
           child: Stack(

@@ -56,7 +56,8 @@ class _StudioChatSessionHost implements ChatSessionHost {
   AppLocalizations get l10n => _vm.vmL10n;
 
   @override
-  List<PromptComboEntry> get promptLibraryEntries => _vm.library.entries;
+  PromptLibraryMentionIndex get promptLibraryMentionIndex =>
+      _vm.library.mentionIndex;
 
   @override
   ThinkingEffort get currentThinkingEffort => _vm._currentThinkingEffort;
@@ -343,6 +344,13 @@ class _StudioInpaintHost implements InpaintControllerHost {
   bool get isGenerating => _vm._isGenerating;
 
   @override
+  void applySeedMutationBefore() => _vm._applySeedMutationBefore();
+
+  @override
+  void applySeedMutationAfter(int generatedSeed) =>
+      _vm._applySeedMutationAfter(generatedSeed);
+
+  @override
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image) =>
       _vm.canvas.ensureImageLoaded(image);
 
@@ -596,6 +604,33 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
       _vm.workbench.setNormalizeVibeStrength(value);
 
   @override
+  List<ResolutionEntry> get favoriteResolutions =>
+      _vm.workbench.favoriteResolutions;
+
+  @override
+  List<ResolutionEntry> get recentResolutions =>
+      _vm.workbench.recentResolutions;
+
+  @override
+  Future<ResolutionEntry> upsertFavoriteResolution({
+    required int width,
+    required int height,
+    String? label,
+  }) => _vm.workbench.upsertFavoriteResolution(
+    width: width,
+    height: height,
+    label: label,
+  );
+
+  @override
+  Future<bool> removeFavoriteResolution(int width, int height) =>
+      _vm.workbench.removeFavoriteResolution(width, height);
+
+  @override
+  Future<void> recordRecentResolution(int width, int height) =>
+      _vm.workbench.recordRecentResolution(width, height);
+
+  @override
   void notifyHost() => _vm._notifyFromBoard();
 }
 
@@ -613,6 +648,15 @@ class _StudioWorkbenchHost implements WorkbenchControllerHost {
 
   @override
   AppLocalizations get l10n => _vm.vmL10n;
+
+  @override
+  Future<void> updateConfig(AppConfig newConfig) => _vm.updateConfig(newConfig);
+
+  @override
+  void updateConfigDebounced(AppConfig newConfig) {
+    _vm._config = newConfig;
+    _vm._debounceSaveConfig();
+  }
 
   @override
   Uint8List? getImageBytes(NaiGeneratedImage image) =>

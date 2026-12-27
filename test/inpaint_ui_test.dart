@@ -46,12 +46,12 @@ void main() {
       );
 
       expect(find.text('修复设置'), findsOneWidget);
-      expect(find.text('焦点特写'), findsOneWidget);
-      expect(find.text('常规重绘'), findsOneWidget);
-      expect(find.text('潜空间焦点几何'), findsOneWidget);
-      expect(find.text('外延上下文 (px)'), findsOneWidget);
+      expect(find.text('焦点'), findsOneWidget);
+      expect(find.text('标准'), findsOneWidget);
+      expect(find.text('焦点重绘区域'), findsOneWidget);
+      expect(find.text('选区外扩 (px)'), findsOneWidget);
       expect(find.text('重绘强度'), findsOneWidget);
-      expect(find.text('附加噪声'), findsOneWidget);
+      expect(find.text('噪声'), findsOneWidget);
       // 原子组件验证
       expect(find.byType(AppSegmentedCardBar<InpaintMode>), findsOneWidget);
       expect(find.byType(AppCollapsibleSection), findsOneWidget);
@@ -61,7 +61,7 @@ void main() {
       // 执行入口统一在左侧生成坞，修复页不再携带「开始修复」按钮
       expect(find.text('开始修复'), findsNothing);
 
-      await tester.tap(find.text('常规重绘'));
+      await tester.tap(find.text('标准'));
       await tester.pumpAndSettle();
 
       expect(viewModel.inpaint.params.mode, InpaintMode.standard);
@@ -89,7 +89,7 @@ void main() {
       // 选区与蒙版由 CustomPaint 绘制 (非 Text widget)
       expect(find.byType(CustomPaint), findsAtLeastNWidgets(1));
       // 无选区无描边：不画默认选区框与外延虚线框
-      expect(find.text('上下文外延 +64px'), findsNothing);
+      expect(find.text('外扩范围 +64px'), findsNothing);
       expect(viewModel.inpaint.params.selectionRect, isNull);
 
       // 框选出一个选区后，外延虚线框出现
@@ -99,13 +99,13 @@ void main() {
       await tester.pump();
       await marquee.up();
       await tester.pumpAndSettle();
-      expect(find.text('上下文外延 +64px'), findsOneWidget);
+      expect(find.text('外扩范围 +64px'), findsOneWidget);
 
       // 清除蒙版后选区框彻底消失 (不再弹回默认居中框)
       await tester.tap(find.text('清除蒙版'));
       await tester.pumpAndSettle();
       expect(viewModel.inpaint.params.selectionRect, isNull);
-      expect(find.text('上下文外延 +64px'), findsNothing);
+      expect(find.text('外扩范围 +64px'), findsNothing);
     });
 
     testWidgets('框选工具：空白处拖拽新建选区，选区内拖拽移动选区', (tester) async {
@@ -316,7 +316,7 @@ void main() {
       await brush.up();
       await tester.pumpAndSettle();
 
-      final label = find.text('上下文外延 +64px');
+      final label = find.text('外扩范围 +64px');
       expect(label, findsOneWidget);
       final labelPos = tester.getTopLeft(label);
 
@@ -452,7 +452,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. 开启复用时，应展示复用链接预览卡，不展示 PromptEditorCard
-      expect(find.text('已复用 主工作台正向词'), findsOneWidget);
+      expect(find.text('已复用 工作台提示词'), findsOneWidget);
       expect(find.text('masterpiece, 1girl'), findsOneWidget);
       expect(find.byType(PromptEditorCard), findsNothing);
 
@@ -461,7 +461,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(PromptEditorCard), findsOneWidget);
-      expect(find.text('修复专属正向词'), findsOneWidget);
+      expect(find.text('自定义提示词'), findsOneWidget);
 
       // 3. 切换为 AI 整图编辑模式，标题与 PromptEditorCard 提示文案切换
       viewModel.inpaint.setMode(InpaintMode.aiEdit);

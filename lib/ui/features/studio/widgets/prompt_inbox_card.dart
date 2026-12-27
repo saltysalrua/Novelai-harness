@@ -69,7 +69,7 @@ class PromptInboxCard extends StatelessWidget {
         if (item.toCopyableText().isNotEmpty)
           ContextMenuItem(
             icon: Icons.copy_outlined,
-            label: l10n.libraryMenuCopyPrompt,
+            label: l10n.canvasActionCopyPrompt,
             onTap: () => _copyToClipboard(context),
           ),
         ContextMenuItem(
@@ -257,7 +257,7 @@ class PromptInboxCard extends StatelessWidget {
                       const SizedBox(width: 2),
                       AppIconButton(
                         icon: Icons.copy_outlined,
-                        tooltip: l10n.libraryMenuCopyPrompt,
+                        tooltip: l10n.canvasActionCopyPrompt,
                         size: compact ? 26 : 28,
                         iconSize: compact ? 13.5 : 14.5,
                         radius: AppRadius.sm,

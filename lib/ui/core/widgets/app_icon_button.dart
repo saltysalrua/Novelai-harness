@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// [AppIconButton] 的视觉变体
@@ -311,7 +312,7 @@ class _AppIconButtonState extends State<AppIconButton> {
     button = AppMinHitTarget(minWidth: 24.0, minHeight: 24.0, child: button);
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      button = Tooltip(
+      button = AppTooltip(
         message: widget.tooltip!,
         excludeFromSemantics: true,
         child: button,

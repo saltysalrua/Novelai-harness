@@ -9,7 +9,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         Text(
           _isEdit
               ? context.l10n.libraryEditDialogTitleEdit
-              : context.l10n.libraryEditDialogTitleNew,
+              : context.l10n.libraryNewCombo,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
@@ -382,7 +382,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _FieldLabel(text: l10n.libraryEditFieldNegative),
+                        _FieldLabel(text: l10n.metadataNegativePromptTitle),
                         const SizedBox(width: 8),
                         Text(
                           l10n.libraryEditCharacterOnlyBadge,
@@ -499,8 +499,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           children: [
             _FieldLabel(
               text: _characterDrafts.isEmpty
-                  ? l10n.libraryEditFieldCharacters
-                  : '${l10n.libraryEditFieldCharacters} (${_characterDrafts.length})',
+                  ? l10n.charPromptDeckTabCharacter
+                  : '${l10n.charPromptDeckTabCharacter} (${_characterDrafts.length})',
             ),
             Wrap(
               spacing: 6,
@@ -520,7 +520,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                 ),
                 AppToolChip(
                   icon: Icons.person_add_alt_1_outlined,
-                  label: l10n.libraryInboxAddCharacter,
+                  label: l10n.charPromptAddCharacter,
                   variant: AppToolChipVariant.tinted,
                   fontSize: 11,
                   iconSize: 12.5,
@@ -795,8 +795,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
       children: [
         _FieldLabel(
           text: selectedEntries.isEmpty
-              ? l10n.libraryEditFieldLinkedEntries
-              : '${l10n.libraryEditFieldLinkedEntries} (${selectedEntries.length})',
+              ? l10n.chatLibraryMentionLinkedEntries
+              : '${l10n.chatLibraryMentionLinkedEntries} (${selectedEntries.length})',
         ),
         const SizedBox(height: 6),
         if (linkableEntries.isEmpty && selectedEntries.isEmpty)

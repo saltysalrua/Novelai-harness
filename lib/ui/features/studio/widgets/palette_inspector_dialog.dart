@@ -270,9 +270,9 @@ class _PaletteInspectorDialogState extends State<PaletteInspectorDialog> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        _M3PreviewRow(label: l10n.paletteM3PreviewLight, tokens: light),
+        _M3PreviewRow(label: l10n.themeModeLight, tokens: light),
         const SizedBox(height: AppSpacing.sm),
-        _M3PreviewRow(label: l10n.paletteM3PreviewDark, tokens: dark),
+        _M3PreviewRow(label: l10n.themeModeDark, tokens: dark),
       ],
     );
   }

@@ -395,8 +395,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('图片历史持久化'), findsOneWidget);
-      expect(find.text('可持久化图像上限'), findsOneWidget);
+      expect(find.text('重启后保留图片历史'), findsOneWidget);
+      expect(find.text('历史图片保留上限'), findsOneWidget);
       expect(find.text('50 张'), findsOneWidget);
 
       await tester.ensureVisible(find.text('50 张'));
@@ -429,7 +429,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('可持久化图像上限'), findsNothing);
+      expect(find.text('历史图片保留上限'), findsNothing);
     });
 
     testWidgets(

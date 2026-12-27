@@ -32,6 +32,12 @@ class AppConfig {
   final ResolutionPreset defaultResolution;
   final int customWidth;
   final int customHeight;
+
+  /// 用户收藏的优选分辨率列表 (上限 24 条)
+  final List<ResolutionEntry> favoriteResolutions;
+
+  /// 近期使用过的分辨率记录 (LRU 上限 12 条)
+  final List<ResolutionEntry> recentResolutions;
   final int defaultSteps;
   final double defaultScale;
   final double defaultCfgRescale;
@@ -286,6 +292,8 @@ class AppConfig {
     this.defaultResolution = ResolutionPreset.portrait,
     this.customWidth = 832,
     this.customHeight = 1216,
+    this.favoriteResolutions = const [],
+    this.recentResolutions = const [],
     this.defaultSteps = 28,
     this.defaultScale = 5.0,
     this.defaultCfgRescale = 0.0,
@@ -384,6 +392,8 @@ class AppConfig {
     ResolutionPreset? defaultResolution,
     int? customWidth,
     int? customHeight,
+    List<ResolutionEntry>? favoriteResolutions,
+    List<ResolutionEntry>? recentResolutions,
     int? defaultSteps,
     double? defaultScale,
     double? defaultCfgRescale,
@@ -510,6 +520,8 @@ class AppConfig {
       defaultResolution: defaultResolution ?? this.defaultResolution,
       customWidth: customWidth ?? this.customWidth,
       customHeight: customHeight ?? this.customHeight,
+      favoriteResolutions: favoriteResolutions ?? this.favoriteResolutions,
+      recentResolutions: recentResolutions ?? this.recentResolutions,
       defaultSteps: defaultSteps ?? this.defaultSteps,
       defaultScale: defaultScale ?? this.defaultScale,
       defaultCfgRescale: defaultCfgRescale ?? this.defaultCfgRescale,

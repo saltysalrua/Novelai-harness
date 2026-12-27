@@ -413,6 +413,59 @@ void main() {
       expect(await WatermarkService.extractBlindWatermarkAsync(bytes), isNull);
     });
 
+    test('可见水印、脱敏和 DCT 盲水印同时启用时保留两种水印', () async {
+      final base = img.Image(width: 256, height: 256, numChannels: 4);
+      img.fill(base, color: img.ColorRgba8(100, 120, 160, 255));
+      base.textData = {'Comment': '{"prompt":"private"}'};
+      const config = WatermarkConfig(
+        enabled: true,
+        opacity: 1,
+        marginPercent: 0,
+        scalePercent: 25,
+        blindEnabled: true,
+        blindText: '署名-42',
+      );
+      final exported = await WatermarkService.processExportImage(
+        rawBytes: img.encodePng(base),
+        stripMetadata: true,
+        enableWatermark: true,
+        watermarkConfig: config,
+        watermarkBytes: watermarkImageBytes,
+      );
+      final pixel = img.decodePng(exported)!.getPixel(230, 230);
+      expect(pixel.r, greaterThan(220));
+      expect(pixel.g, lessThan(35));
+      expect(ImageMetadataService.extractPngTextData(exported), isEmpty);
+      expect(
+        await WatermarkService.extractBlindWatermarkAsync(exported),
+        config.blindText,
+      );
+    });
+
+    test('脱敏时解码失败不得回退输出未经处理的原图', () async {
+      // 数据不足的 RGBA PNG，仍携带可读的私密文本块。
+      final image = img.Image(width: 32, height: 32, numChannels: 4)
+        ..textData = {'Comment': 'private'};
+      final bytes = img.encodePng(image);
+      final text = ImageMetadataService.extractPngTextData(bytes);
+      expect(text['Comment'], 'private');
+      // IHDR 承诺的像素数多于实际解压得到的像素数。
+      final bad = Uint8List.fromList(bytes);
+      ByteData.sublistView(bad).setUint32(20, 33);
+      for (final visible in [false, true]) {
+        await expectLater(
+          WatermarkService.processExportImage(
+            rawBytes: bad,
+            stripMetadata: true,
+            enableWatermark: visible,
+            watermarkBytes: watermarkImageBytes,
+            watermarkConfig: const WatermarkConfig(enabled: true),
+          ),
+          throwsA(isA<FormatException>()),
+        );
+      }
+    });
+
     test('blind watermark insufficient capacity returns original', () async {
       // 8x8 图只有一个块，容量不足
       final image = img.Image(width: 8, height: 8);

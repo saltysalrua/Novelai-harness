@@ -407,17 +407,20 @@ class NovelAiHistoryStore {
             watermarkBytes.isNotEmpty) ||
         (watermarkConfig?.blindEnabled == true &&
             (watermarkConfig?.blindText.trim().isNotEmpty ?? false));
+    // 自动和手动保存共用此出口。本地文件与 SAF / MediaStore 直接使用同一份成品，
+    // 缓存和可选的 _raw 副本始终保存未经处理的源图。
+    final source = rawBytes is Uint8List
+        ? rawBytes
+        : Uint8List.fromList(rawBytes);
     final fileBytes = needsProcessing
         ? await WatermarkService.processExportImage(
-            rawBytes: rawBytes is Uint8List
-                ? rawBytes
-                : Uint8List.fromList(rawBytes),
+            rawBytes: source,
             stripMetadata: persistence.stripMetadata,
             enableWatermark: persistence.enableWatermark,
             watermarkConfig: watermarkConfig,
             watermarkBytes: watermarkBytes,
           )
-        : rawBytes;
+        : source;
     String? filePath;
     final relativePath = ImageSavePathService.resolve(
       persistence.imageSaveTemplate,
@@ -440,10 +443,7 @@ class NovelAiHistoryStore {
     final galleryExport = galleryExportFn;
     if (galleryExport != null) {
       try {
-        await galleryExport(
-          fileBytes is Uint8List ? fileBytes : Uint8List.fromList(fileBytes),
-          relativePath,
-        );
+        await galleryExport(fileBytes, relativePath);
       } catch (error, stackTrace) {
         DiagnosticLogger.logError(
           scope: 'NovelAiRepository',

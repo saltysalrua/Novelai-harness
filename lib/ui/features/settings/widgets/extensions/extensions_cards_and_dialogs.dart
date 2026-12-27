@@ -27,7 +27,7 @@ class _McpServerCard extends StatelessWidget {
 
     final (statusLabel, statusVariant) = switch (state.status) {
       McpConnectionStatus.connected => (
-        '${l10n.mcpStatusConnected} · ${l10n.mcpToolsCount(state.tools.length)}',
+        '${l10n.commonConnected} · ${l10n.mcpToolsCount(state.tools.length)}',
         AppBadgeVariant.success,
       ),
       McpConnectionStatus.connecting => (

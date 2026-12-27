@@ -267,28 +267,24 @@ String resolveGenerateActionLabel(
   required int totalSteps,
   required int estimatedCost,
   bool compact = false,
+  bool forSemantics = false,
 }) {
   final l10n = context.l10n;
+  final useShortLabel = compact && !forSemantics;
   if (isGenerating) {
     if (totalSteps > 0 && currentStep > 0) {
-      return compact
+      return useShortLabel
           ? '$currentStep/$totalSteps'
           : l10n.dockAbortWithSteps(currentStep, totalSteps);
     }
-    return compact ? l10n.canvasQuickAbort : l10n.abortGeneration;
+    return useShortLabel ? l10n.canvasQuickAbort : l10n.abortGeneration;
   }
-  if (compact) {
-    return estimatedCost > 0
-        ? '${l10n.canvasQuickGenerate} ($estimatedCost)'
-        : l10n.canvasQuickGenerate;
-  }
-  if (estimatedCost > 0) {
-    return l10n.dockGenerateWithCost(estimatedCost);
-  }
-  if (estimatedCost < 0) {
-    return l10n.dockGenerateNeedPoints;
-  }
-  return l10n.generateImage;
+  return switch (estimatedCost) {
+    0 => useShortLabel ? l10n.canvasQuickGenerate : l10n.generateImage,
+    < 0 => forSemantics ? l10n.dockGenerateNeedPoints : l10n.inpaintPointsShort,
+    _ when forSemantics => l10n.dockGenerateWithCost(estimatedCost),
+    _ => useShortLabel ? '$estimatedCost' : l10n.dockAnlasAmount(estimatedCost),
+  };
 }
 
 /// 统一生成操作按钮主色 (GenerateDock 与画板快捷生成按钮共用)

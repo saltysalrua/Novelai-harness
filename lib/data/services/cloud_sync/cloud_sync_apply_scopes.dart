@@ -740,9 +740,6 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           recordBaseDocPayload(scopeId, d.docKey, d.payload);
         }
       }
-      for (final d in resolved.pulledActive) {
-        recordBaseDocPayload(scopeId, d.docKey, d.payload);
-      }
       for (final delKey in resolved.deletedLocalKeys) {
         removeBaseDocPayload(scopeId, delKey);
       }
@@ -808,22 +805,34 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
 
       if (!resolved.hadSkippedRemote) nextRevisions[scopeId] = ab.remoteRev;
       nextTombstones[scopeId] = resolved.nextTombstones;
-      scopeSummaries[CloudSyncScope.agentBundle] = CloudSyncScopeSummary(
-        scope: CloudSyncScope.agentBundle,
-        pushed: resolved.pushedActiveCount,
-        pulled: resolved.pulledActive.length,
-        deletedLocal: resolved.deletedLocalKeys.length,
-        deletedRemote: resolved.deletedRemoteCount,
-        revision: resolved.hadSkippedRemote
-            ? (ab.prevCursor ?? 0)
-            : ab.remoteRev,
-        unchanged: resolved.isNoop,
-      );
+      nextDigests[scopeId] = resolved.nextDigests;
+
+      void summarize({int skipped = 0}) {
+        final pulled = resolved.pulledActive.length - skipped;
+        scopeSummaries[CloudSyncScope.agentBundle] = CloudSyncScopeSummary(
+          scope: CloudSyncScope.agentBundle,
+          pushed: resolved.pushedActiveCount,
+          pulled: pulled,
+          deletedLocal: resolved.deletedLocalKeys.length,
+          deletedRemote: resolved.deletedRemoteCount,
+          revision:
+              resolved.hadSkippedRemote ||
+                  skipped > 0 ||
+                  ctx.deferredSkillKeys.isNotEmpty
+              ? (ab.prevCursor ?? 0)
+              : ab.remoteRev,
+          unchanged:
+              pulled == 0 &&
+              resolved.toPush.isEmpty &&
+              resolved.deletedLocalKeys.isEmpty,
+        );
+      }
+
+      summarize();
 
       if (resolved.pulledActive.isNotEmpty ||
           resolved.deletedLocalKeys.isNotEmpty ||
           mode == PromptLibrarySyncMode.forcePull) {
-        configChanged = true;
         configPostDownloadApplies[CloudSyncScope
             .agentBundle] = (blobReader) async {
           final customPresetsMap = <String, AgentPreset>{
@@ -844,9 +853,8 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                 sItem.id: sItem,
           };
 
+          final skippedSkills = <String>{};
           for (final doc in resolved.pulledActive) {
-            nextUpdatedAt['$scopeId:${doc.docKey}'] = doc.updatedAt
-                .toIso8601String();
             if (doc.docKey.startsWith('preset:')) {
               try {
                 final parsed = AgentPreset.fromJson(
@@ -874,58 +882,14 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                 );
               }
             } else if (doc.docKey.startsWith('skill:')) {
+              Skill? skill;
               try {
-                final decoded = CloudSyncCodecs.decodeCustomSkillDoc(
-                  doc.payload,
+                skill = await _installPulledSkill(
+                  doc,
+                  ab,
+                  blobReader,
+                  skillPkgSvc,
                 );
-                var skill = decoded.skill;
-                if (skillPkgSvc != null &&
-                    decoded.resourceBlobHashes.isNotEmpty) {
-                  final files = <String, Uint8List>{
-                    'SKILL.md': Uint8List.fromList(
-                      utf8.encode(skill.toSkillMd()),
-                    ),
-                  };
-                  for (final e in decoded.resourceBlobHashes.entries) {
-                    var bytes =
-                        await blobReader.readBytes(e.value) ??
-                        ab.localBlobs[e.value]?.bytes;
-                    if (bytes == null) {
-                      final src = ab.skillResourceSourcesByHash[e.value];
-                      if (src != null) {
-                        try {
-                          bytes = await skillPkgSvc.readResource(
-                            src.skill,
-                            src.relPath,
-                          );
-                        } catch (error, stackTrace) {
-                          DiagnosticLogger.logError(
-                            scope: 'CloudSyncApplyScopes',
-                            operation: 'readLocalSkillResource',
-                            error: error,
-                            stackTrace: stackTrace,
-                          );
-                        }
-                      }
-                    }
-                    if (bytes != null) {
-                      files[e.key] = bytes;
-                    }
-                  }
-                  final prevSkill = customSkillsMap[skill.id];
-                  final installed = await skillPkgSvc.install(
-                    SkillPackage(skill: skill, files: files),
-                    skill,
-                  );
-                  if (prevSkill?.packageId != null &&
-                      prevSkill!.packageId != installed.packageId) {
-                    try {
-                      await skillPkgSvc.deletePackage(prevSkill);
-                    } catch (_) {}
-                  }
-                  skill = installed;
-                }
-                customSkillsMap[skill.id] = skill;
               } catch (error, stackTrace) {
                 DiagnosticLogger.logError(
                   scope: 'CloudSyncApplyScopes',
@@ -934,9 +898,47 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
                   stackTrace: stackTrace,
                 );
               }
+              if (skill == null) {
+                skippedSkills.add(doc.docKey);
+                warnings.add(
+                  '${doc.payload['name'] ?? doc.docKey} · ${SkillPackageService.missingPackageError.message}',
+                );
+                continue;
+              }
+              // 配置尚未提交，旧包还可能是其他资源的读取源。由启动时的孤儿清理统一回收。
+              customSkillsMap[skill.id] = skill;
+            }
+            nextUpdatedAt['$scopeId:${doc.docKey}'] = doc.updatedAt
+                .toIso8601String();
+            recordBaseDocPayload(scopeId, doc.docKey, doc.payload);
+          }
+
+          if (skippedSkills.isNotEmpty) {
+            // 下载不完整时保留原摘要和游标，下次同步仍能拿到这份文档。
+            nextRevisions[scopeId] = ab.prevCursor ?? 0;
+            for (final key in skippedSkills) {
+              resolved.nextDigests.remove(key);
+              if (ab.prevDigests[key] case final previous?) {
+                resolved.nextDigests[key] = previous;
+              }
+            }
+            for (var i = 0; i < recordedItems.length; i++) {
+              final item = recordedItems[i];
+              if (item.scope == ab.scope &&
+                  skippedSkills.contains(item.itemKey)) {
+                recordedItems[i] = item.copyWith(
+                  appliedResolution: CloudSyncResolution.skip,
+                );
+              }
+            }
+            summarize(skipped: skippedSkills.length);
+            if (skippedSkills.length == resolved.pulledActive.length &&
+                resolved.deletedLocalKeys.isEmpty) {
+              return;
             }
           }
 
+          configChanged = true;
           final mergedPresets = CloudSyncCodecs.mergeCustomPresets(
             currentPresets: workingConfig.presets,
             incomingCustomPresets: customPresetsMap.values.toList(
@@ -954,13 +956,40 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             customTools: customToolsMap.values.toList(growable: false),
             customSkills: customSkillsMap.values.toList(growable: false),
           );
-          nextDigests[scopeId] = resolved.nextDigests;
         };
-      } else if (resolved.toPush.isNotEmpty ||
-          mode == PromptLibrarySyncMode.forcePush) {
-        nextDigests[scopeId] = resolved.nextDigests;
       }
     }
+  }
+
+  Future<Skill?> _installPulledSkill(
+    CloudSyncDocumentRecord doc,
+    _PreparedDocScope ab,
+    _SyncBlobReader blobReader,
+    SkillPackageService? packages,
+  ) async {
+    final (:skill, :resourceBlobHashes) = CloudSyncCodecs.decodeCustomSkillDoc(
+      doc.payload,
+    );
+    if (!skill.resourcePaths.every(resourceBlobHashes.containsKey)) return null;
+    if (resourceBlobHashes.isEmpty) return skill;
+    if (packages == null) return null;
+    final files = <String, Uint8List>{};
+    for (final entry in resourceBlobHashes.entries) {
+      final hash = entry.value;
+      if (hash == _emptySkillResourceHash) {
+        files[entry.key] = Uint8List(0);
+        continue;
+      }
+      var bytes =
+          await blobReader.readBytes(hash) ?? ab.localBlobs[hash]?.bytes;
+      final src = ab.skillResourceSourcesByHash[hash];
+      if (bytes == null && src != null) {
+        bytes = await packages.readResource(src.skill, src.relPath);
+      }
+      if (bytes == null) return null;
+      files[entry.key] = bytes;
+    }
+    return packages.install(SkillPackage(skill: skill, files: files), skill);
   }
 
   Future<void> _applyUsageLedgerScope() async {

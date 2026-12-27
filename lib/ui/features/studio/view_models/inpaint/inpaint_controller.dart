@@ -179,6 +179,10 @@ abstract interface class InpaintControllerHost {
   NaiGeneratedImage? get selectedImage;
   bool get isGenerating;
 
+  /// 复用工作台生图的种子控制，确保连续修复遵循 seedMode/seedTiming。
+  void applySeedMutationBefore();
+  void applySeedMutationAfter(int generatedSeed);
+
   Future<Uint8List?> ensureImageLoaded(NaiGeneratedImage image);
   Future<void> updateConfig(AppConfig newConfig);
   void scheduleParameterSave();
@@ -856,6 +860,12 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
       }
 
       final persistence = config.imagePersistenceOptions;
+      // 修复页也属于一次图像生成。连续点击修复时，必须沿用工作台的
+      // seedMode/seedTiming，否则每次请求都会复用同一个种子。
+      if (_host.generationParams.seedTiming == NaiSeedTiming.before) {
+        _host.applySeedMutationBefore();
+      }
+
       if (config.enableStreamPreview) {
         final stream = _repository.generateInpaintStream(
           apiKey: config.novelAiKey,
@@ -873,6 +883,9 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
             if (_sourceImage?.id == target.id) {
               _recordResultCandidate(result);
             }
+            if (_host.generationParams.seedTiming == NaiSeedTiming.after) {
+              _host.applySeedMutationAfter(result.seed);
+            }
           } else if (!progress.isFinal && progress.previewImage != null) {
             _previewBytes = progress.previewImage;
           }
@@ -889,6 +902,9 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         _host.applyGeneratedImage(result, wasViewingLatest: true);
         if (_sourceImage?.id == target.id) {
           _recordResultCandidate(result);
+        }
+        if (_host.generationParams.seedTiming == NaiSeedTiming.after) {
+          _host.applySeedMutationAfter(result.seed);
         }
       }
 

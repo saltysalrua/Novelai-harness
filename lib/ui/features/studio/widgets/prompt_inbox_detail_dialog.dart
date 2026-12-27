@@ -287,7 +287,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 ),
                 AppActionButton(
                   icon: Icons.person_add_alt_1_outlined,
-                  label: l10n.libraryInboxAddCharacter,
+                  label: l10n.charPromptAddCharacter,
                   variant: AppActionButtonVariant.outlined,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,

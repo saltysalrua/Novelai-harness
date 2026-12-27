@@ -550,8 +550,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         pushedIcon: Icons.cloud_upload_outlined,
         pulledIcon: Icons.cloud_download_outlined,
         pushedLabel: '${l10n.cloudSyncDiffActionUpload} ${effective.upload}',
-        pulledLabel:
-            '${l10n.cloudSyncDiffActionDownload} ${effective.download}',
+        pulledLabel: '${l10n.commonDownload} ${effective.download}',
         deletedLabel: l10n.cloudSyncDiffFilterDelete(effective.delete),
         spacing: 10,
         runSpacing: 4,

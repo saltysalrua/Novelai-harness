@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
@@ -26,6 +27,7 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -57,6 +59,9 @@ class PromptLibraryView extends StatefulWidget {
   /// 窄屏移动端紧凑模式：贴边全屏画布、合并顶部工具条并与双列高密度瀑布流协同。
   final bool compact;
 
+  /// 窄屏全屏返回栏预留的顶部内容空间。
+  final double topHeaderInset;
+
   const PromptLibraryView({
     super.key,
     required this.viewModel,
@@ -65,6 +70,7 @@ class PromptLibraryView extends StatefulWidget {
     this.connectedLeft = false,
     this.onExpandSidebar,
     this.compact = false,
+    this.topHeaderInset = 0,
   });
 
   @override
@@ -384,7 +390,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     widget.viewModel.library.applyCombo(combo, replace: replace, asStyle: true);
     showAppToast(
       context,
-      message: l10n.libraryApplyStyleSuccess(combo.title),
+      message: l10n.affixAppliedStyleNotice(combo.title),
       tone: AppToastTone.success,
       duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
@@ -643,7 +649,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final l10n = context.l10n;
     final ok = await showAppConfirmDialog(
       context,
-      title: l10n.librarySeriesDissolveConfirmTitle,
+      title: l10n.libraryMenuDissolveSeries,
       message: l10n.librarySeriesDissolveConfirmMessage(seriesName),
       confirmLabel: l10n.libraryMenuDissolveSeries,
       cancelLabel: l10n.cancel,
@@ -696,27 +702,16 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
   }
 
-  Future<void> _confirmDelete(PromptComboEntry combo) async {
+  void _confirmDelete(PromptComboEntry combo) {
     final l10n = context.l10n;
-    final ok = await showAppConfirmDialog(
+    final lib = widget.viewModel.library;
+    if (!lib.softDeleteEntry(combo.id)) return;
+    showUndoToast(
       context,
-      title: l10n.libraryDeleteDialogTitle,
-      message: l10n.libraryDeleteDialogMessage(combo.title),
-      confirmLabel: l10n.delete,
-      cancelLabel: l10n.cancel,
-      isDestructive: true,
+      message: l10n.libraryDeletedCombo(combo.title),
+      onUndo: () => lib.restoreSoftDeletedEntry(combo.id),
+      onCommit: () => lib.commitSoftDeletedEntry(combo.id),
     );
-
-    if (ok == true) {
-      await widget.viewModel.library.deleteEntry(combo.id);
-      if (!mounted) return;
-      showAppToast(
-        context,
-        message: l10n.libraryDeletedCombo(combo.title),
-        tone: AppToastTone.info,
-        duration: AppToastDurations.brief,
-      );
-    }
   }
 
   void _askAgentToOrganizeInbox({PromptInboxItem? item}) {
@@ -761,14 +756,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
   }
 
-  Future<void> _deleteInboxItem(PromptInboxItem item) async {
-    await widget.viewModel.library.deleteInboxItem(item.id);
-    if (!mounted) return;
-    showAppToast(
+  void _deleteInboxItem(PromptInboxItem item) {
+    final lib = widget.viewModel.library;
+    if (!lib.softDeleteInboxItem(item.id)) return;
+    showUndoToast(
       context,
       message: context.l10n.libraryInboxDeleted,
-      tone: AppToastTone.info,
-      duration: AppToastDurations.brief,
+      onUndo: () => lib.restoreSoftDeletedInboxItem(item.id),
+      onCommit: () => lib.commitSoftDeletedInboxItem(item.id),
     );
   }
 
@@ -872,6 +867,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.topHeaderInset > 0)
+                SizedBox(height: widget.topHeaderInset),
               // 1. 开放式顶栏与内联分类筛选 (同一画布，零分隔线、零套壳)
               _buildHeader(context, allEntries.length),
               _buildCategoryBar(
@@ -904,27 +901,43 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
               ),
               _buildOrganizerStatusOrLogs(context),
 
-              // 2. 瀑布流画廊主体
+              // 搜索与分类栏固定，画廊在实际滚动边缘渐隐。
               Expanded(
-                child: _isInboxSelected
-                    ? (filteredInbox.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildInboxEmptyState(
-                                context,
-                                allInboxItems.isEmpty,
-                              );
-                            }()
-                          : _buildInboxMasonryGallery(filteredInbox))
-                    : (filtered.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildEmptyState(
-                                context,
-                                allEntries.isEmpty,
-                              );
-                            }()
-                          : _buildMasonryGallery(filtered)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _isInboxSelected
+                        ? (filteredInbox.isEmpty
+                              ? () {
+                                  _isVirtualizationActive = false;
+                                  return _buildInboxEmptyState(
+                                    context,
+                                    allInboxItems.isEmpty,
+                                  );
+                                }()
+                              : _buildInboxMasonryGallery(filteredInbox))
+                        : (filtered.isEmpty
+                              ? () {
+                                  _isVirtualizationActive = false;
+                                  return _buildEmptyState(
+                                    context,
+                                    allEntries.isEmpty,
+                                  );
+                                }()
+                              : _buildMasonryGallery(filtered)),
+                    if (widget.topHeaderInset > 0)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: AppEdgeScrim.smooth(
+                          side: AppEdgeScrimSide.top,
+                          height: AppEdgeScrim.heightXs,
+                          scrimColor: colors.canvasBackground,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),

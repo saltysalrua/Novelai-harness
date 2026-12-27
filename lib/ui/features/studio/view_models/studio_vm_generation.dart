@@ -58,6 +58,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
 
     _isGenerating = true;
+    unawaited(workbench.recordRecentResolution(_params.width, _params.height));
     _liveProgressController.begin(_params.effectiveSteps, DateTime.now());
     _errorMessage = null;
     _statusMessage = vmL10n.vmGenRequesting(

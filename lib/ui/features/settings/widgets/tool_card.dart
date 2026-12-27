@@ -44,9 +44,7 @@ class ToolCard extends StatelessWidget {
       width: width,
       headerTrailing: [
         AppBadge(
-          label: tool.isBuiltin
-              ? l10n.settingsBadgeBuiltin
-              : l10n.settingsBadgeCustom,
+          label: tool.isBuiltin ? l10n.settingsBadgeBuiltin : l10n.commonCustom,
           variant: tool.isBuiltin
               ? AppBadgeVariant.neutral
               : AppBadgeVariant.success,
@@ -75,7 +73,7 @@ class ToolCard extends StatelessWidget {
             variant: AppIconButtonVariant.ghost,
             size: 26,
             iconSize: 14,
-            tooltip: l10n.toolTooltipDelete,
+            tooltip: l10n.toolConfirmDeleteTitle,
             onPressed: onDelete,
           ),
       ],

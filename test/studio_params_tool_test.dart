@@ -265,4 +265,178 @@ void main() {
       },
     );
   });
+
+  group('ResolutionMath & ResolutionEntry', () {
+    test('solve enforces 64px alignment and bounds across aspect ratios', () {
+      for (final preset in ResolutionMath.uiAspectPresets) {
+        for (final mp in const [0.5, 1.0, 1.5, 2.0, 3.1]) {
+          final solved = ResolutionMath.solve(
+            aspectRatio: preset.w / preset.h,
+            targetMegapixels: mp,
+          );
+          expect(solved.width % 64, 0);
+          expect(solved.height % 64, 0);
+          expect(solved.width, inInclusiveRange(64, 2048));
+          expect(solved.height, inInclusiveRange(64, 2048));
+          final targetRatio = preset.w / preset.h;
+          final actualRatio = solved.width / solved.height;
+          expect(
+            (actualRatio - targetRatio).abs() / targetRatio,
+            lessThan(0.12),
+          );
+        }
+      }
+    });
+
+    test('solve with clampToOpusFree never exceeds 1,048,576 pixels', () {
+      for (final ratioStr in const [
+        '1:1',
+        '16:9',
+        '9:16',
+        '2:3',
+        '21:9',
+        '1:8',
+      ]) {
+        final ratio = ResolutionMath.parseAspectRatio(ratioStr)!;
+        final solved = ResolutionMath.solve(
+          aspectRatio: ratio,
+          targetMegapixels: 2.5,
+          clampToOpusFree: true,
+        );
+        expect(solved.width % 64, 0);
+        expect(solved.height % 64, 0);
+        expect(
+          solved.width * solved.height,
+          lessThanOrEqualTo(ResolutionMath.opusFreeMaxPixels),
+        );
+      }
+    });
+
+    test('parseAspectRatio and formatAspectAndMp round-trip cleanly', () {
+      expect(ResolutionMath.parseAspectRatio('16:9'), closeTo(16 / 9, 1e-6));
+      expect(ResolutionMath.parseAspectRatio('3/4'), closeTo(0.75, 1e-6));
+      expect(ResolutionMath.parseAspectRatio('1.5'), closeTo(1.5, 1e-6));
+      expect(ResolutionMath.parseAspectRatio('bad'), isNull);
+      expect(ResolutionMath.formatAspectAndMp(832, 1216), '13:19 · 1.01 MP');
+      expect(ResolutionMath.formatAspectAndMp(1024, 1024), '1:1 · 1.05 MP');
+    });
+  });
+
+  group('Studio params tools resolution ratio & favorites linkage', () {
+    test('update_studio_parameters solves aspect_ratio + megapixels', () async {
+      var state = const NaiGenerationParams(
+        prompt: 'test',
+        width: 832,
+        height: 1216,
+      );
+      final recents = <(int, int)>[];
+      final tool = NovelAiUpdateParamsTool(
+        getCurrentParams: () => state,
+        onUpdateParams: (next) => state = next,
+        getDefaultOpusFreeMode: () => true,
+        onRecordRecentResolution: (w, h) async => recents.add((w, h)),
+      );
+
+      final freeRes = await tool.execute('r1', {
+        'aspect_ratio': '16:9',
+        'megapixels': 1.5,
+      });
+      expect(freeRes.isError, isFalse);
+      expect(state.width % 64, 0);
+      expect(state.height % 64, 0);
+      expect(
+        state.width * state.height,
+        lessThanOrEqualTo(ResolutionMath.opusFreeMaxPixels),
+      );
+      expect(freeRes.content, contains('Opus 免费'));
+      expect(recents, [(state.width, state.height)]);
+
+      final paidRes = await tool.execute('r2', {
+        'aspect_ratio': '16:9',
+        'megapixels': 2.0,
+        'keep_opus_free': false,
+      });
+      expect(paidRes.isError, isFalse);
+      expect(
+        state.width * state.height,
+        greaterThan(ResolutionMath.opusFreeMaxPixels),
+      );
+      expect(paidRes.content, contains('需点数'));
+    });
+
+    test(
+      'favorite_resolution add / use / remove and get_studio_parameters readback',
+      () async {
+        var state = const NaiGenerationParams(
+          prompt: 'test',
+          width: 832,
+          height: 1216,
+        );
+        final favorites = <ResolutionEntry>[];
+
+        final updateTool = NovelAiUpdateParamsTool(
+          getCurrentParams: () => state,
+          onUpdateParams: (next) => state = next,
+          getFavoriteResolutions: () => List.unmodifiable(favorites),
+          onUpsertFavoriteResolution:
+              ({required width, required height, String? label}) async {
+                final entry = ResolutionEntry(
+                  width: width,
+                  height: height,
+                  label: label ?? '',
+                  isFavorite: true,
+                );
+                favorites.removeWhere(
+                  (e) => e.width == width && e.height == height,
+                );
+                favorites.insert(0, entry);
+                return entry;
+              },
+          onRemoveFavoriteResolution: (w, h) async {
+            final before = favorites.length;
+            favorites.removeWhere((e) => e.width == w && e.height == h);
+            return favorites.length != before;
+          },
+        );
+
+        final addRes = await updateTool.execute('f1', {
+          'aspect_ratio': '9:16',
+          'megapixels': 1.0,
+          'keep_opus_free': true,
+          'favorite_resolution': {'action': 'add', 'label': '手机壁纸'},
+        });
+        expect(addRes.isError, isFalse);
+        expect(favorites, hasLength(1));
+        expect(favorites.first.label, '手机壁纸');
+        final savedW = favorites.first.width;
+        final savedH = favorites.first.height;
+
+        state = state.copyWith(width: 1024, height: 1024);
+
+        final getTool = NovelAiGetStudioParamsTool(
+          getCurrentParams: () => state,
+          getFavoriteResolutions: () => List.unmodifiable(favorites),
+        );
+        final readRes = await getTool.execute('f2', {
+          'keys': ['resolution', 'favorite_resolutions'],
+        });
+        expect(readRes.isError, isFalse);
+        expect(readRes.content, contains('1024x1024 (1:1 · 1.05 MP)'));
+        expect(readRes.content, contains('手机壁纸 · ${savedW}x$savedH'));
+
+        final useRes = await updateTool.execute('f3', {
+          'favorite_resolution': {'action': 'use', 'label': '手机壁纸'},
+        });
+        expect(useRes.isError, isFalse);
+        expect(state.width, savedW);
+        expect(state.height, savedH);
+
+        final removeRes = await updateTool.execute('f4', {
+          'favorite_resolution': {'action': 'remove', 'label': '手机壁纸'},
+        });
+        expect(removeRes.isError, isFalse);
+        expect(favorites, isEmpty);
+      },
+    );
+  });
 }

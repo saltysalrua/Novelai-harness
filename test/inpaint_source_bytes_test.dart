@@ -51,6 +51,7 @@ class _InfillService extends NovelAiService {
   final List<Uint8List> _results;
   Uint8List? received;
   int calls = 0;
+  final List<int> seeds = <int>[];
 
   Uint8List _nextResult() =>
       _results[(calls - 1).clamp(0, _results.length - 1)];
@@ -72,6 +73,7 @@ class _InfillService extends NovelAiService {
     double noise = 0.00,
   }) async {
     _record(sourceBytes);
+    seeds.add(params.seed);
     return [_nextResult()];
   }
 
@@ -87,6 +89,7 @@ class _InfillService extends NovelAiService {
     double noise = 0.00,
   }) async* {
     _record(sourceBytes);
+    seeds.add(params.seed);
     yield NaiStreamProgress.finalResult(finalImage: _nextResult());
   }
 }
@@ -364,5 +367,52 @@ void main() {
     expect(vm.inpaint.sourceImage!.id, firstResult.id);
     expect(vm.inpaint.resultCount, 1);
     _expectColor(service.received!, 100, 110, 120);
+  });
+
+  test('连续修复沿用工作台种子控制，未设为底图也会推进种子', () async {
+    final service = _InfillService(_png(1, 2, 3));
+    final repo = FakeNovelAiRepository(service: service);
+    repo.addImageForTesting(_image(id: 'seed-source', bytes: _png(10, 20, 30)));
+    final source = repo.history.first;
+
+    final vm = StudioViewModel(repository: repo);
+    addTearDown(vm.dispose);
+    await vm.updateConfig(
+      vm.config.copyWith(
+        novelAiKey: 'test-key',
+        enableImagePersistence: false,
+        enableStreamPreview: false,
+        autoSaveImages: false,
+      ),
+    );
+    vm.updateParams(
+      vm.params.copyWith(
+        seed: 100,
+        seedMode: NaiSeedMode.increase,
+        seedTiming: NaiSeedTiming.before,
+      ),
+    );
+    vm.inpaint.setMode(InpaintMode.standard);
+    vm.inpaint.setSelectionRect(const Rect.fromLTWH(0.2, 0.2, 0.5, 0.5));
+    vm.inpaint.sendImage(source);
+
+    await vm.inpaint.executeInpaint();
+    await vm.inpaint.executeInpaint();
+
+    expect(service.seeds, [101, 102]);
+    expect(vm.params.seed, 102);
+
+    vm.updateParams(
+      vm.params.copyWith(
+        seed: 200,
+        seedMode: NaiSeedMode.increase,
+        seedTiming: NaiSeedTiming.after,
+      ),
+    );
+    await vm.inpaint.executeInpaint();
+    await vm.inpaint.executeInpaint();
+
+    expect(service.seeds, [101, 102, 200, 201]);
+    expect(vm.params.seed, 202);
   });
 }

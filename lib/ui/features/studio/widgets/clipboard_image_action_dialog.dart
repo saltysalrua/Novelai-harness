@@ -96,7 +96,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
       _ActionSpec(
         action: ClipboardImageAction.setImg2Img,
         icon: Icons.transform_outlined,
-        title: l10n.pasteActionImg2Img,
+        title: l10n.canvasActionSendToImg2Img,
       ),
       _ActionSpec(
         action: ClipboardImageAction.sendToInpaint,
@@ -106,7 +106,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
       _ActionSpec(
         action: ClipboardImageAction.addPreciseReference,
         icon: Icons.style_outlined,
-        title: l10n.pasteActionPrecise,
+        title: l10n.canvasActionSendToReference,
         subtitle: supportsPrecise
             ? null
             : l10n.pasteActionPreciseUnsupportedSubtitle,
@@ -115,7 +115,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
       _ActionSpec(
         action: ClipboardImageAction.addVibeTransfer,
         icon: Icons.auto_awesome_motion_outlined,
-        title: l10n.pasteActionVibe,
+        title: l10n.canvasActionSendToVibe,
         subtitle: supportsVibe ? null : l10n.pasteActionVibeUnsupportedSubtitle,
         muted: !supportsVibe,
       ),

@@ -51,16 +51,17 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
               final label = switch (key) {
                 PresetParamKeys.prompt => l10n.presetParamPrompt,
                 PresetParamKeys.negativePrompt =>
-                  l10n.presetParamNegativePrompt,
-                PresetParamKeys.model => l10n.presetParamModel,
-                PresetParamKeys.resolution => l10n.presetParamResolution,
+                  l10n.metadataNegativePromptTitle,
+                PresetParamKeys.model => l10n.paramsSectionModel,
+                PresetParamKeys.resolution => l10n.resolutionTitle,
                 PresetParamKeys.width => l10n.presetParamWidth,
                 PresetParamKeys.height => l10n.presetParamHeight,
-                PresetParamKeys.steps => l10n.presetParamSteps,
+                PresetParamKeys.steps => l10n.paramsSteps,
                 PresetParamKeys.scale => l10n.presetParamScale,
                 PresetParamKeys.cfgRescale => l10n.presetParamCfgRescale,
-                PresetParamKeys.sampler => l10n.presetParamSampler,
-                PresetParamKeys.noiseSchedule => l10n.presetParamNoiseSchedule,
+                PresetParamKeys.sampler => l10n.paramsSectionSampler,
+                PresetParamKeys.noiseSchedule =>
+                  l10n.paramsSectionNoiseSchedule,
                 PresetParamKeys.qualityPreset => l10n.presetParamQualityPreset,
                 PresetParamKeys.characterAiPosition =>
                   l10n.presetParamCharacterAiPosition,
