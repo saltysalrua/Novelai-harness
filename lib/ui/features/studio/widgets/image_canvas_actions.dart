@@ -662,7 +662,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
       onTap: () async {
         await viewModel.canvas.deleteImageFromHistory(image.id);
         if (context.mounted) {
-          showCanvasSnackBar(context, l10n.canvasDeletedFromHistory);
+          showCanvasSnackBar(context, l10n.vmHistoryDeleted);
         }
       },
     ),
@@ -675,7 +675,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
         if (ok != true) return;
         await viewModel.canvas.clearImageHistory();
         if (context.mounted) {
-          showCanvasSnackBar(context, l10n.canvasClearedHistory);
+          showCanvasSnackBar(context, l10n.vmHistoryCleared);
         }
       },
     ),

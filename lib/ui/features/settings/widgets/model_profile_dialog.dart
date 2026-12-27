@@ -551,11 +551,11 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       _inputPriceController,
     );
     final outputField = field(
-      l10n.settingsModelPriceOutput,
+      l10n.billTableHeaderOutput,
       _outputPriceController,
     );
     final cacheReadField = field(
-      l10n.settingsModelPriceCacheRead,
+      l10n.billTableHeaderCacheRead,
       _cacheReadPriceController,
     );
     final cacheWriteField = field(

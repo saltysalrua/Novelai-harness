@@ -147,7 +147,7 @@ class AssistantMessageItem extends StatelessWidget {
                     copyText: hasBody ? content : null,
                     copyKey: ValueKey('assistant_msg_copy_${message.id}'),
                     copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                    copiedTooltip: l10n?.chatCopiedTooltip ?? '已复制',
+                    copiedTooltip: l10n?.commonCopied ?? '已复制',
                     rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
                     rewindIcon: Icons.history_rounded,
                     rewindIconSize: 16.5,

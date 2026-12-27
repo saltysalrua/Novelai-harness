@@ -21,10 +21,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                 width: AppFormMetrics.dropdownWidth,
                 height: AppFormMetrics.controlHeight,
                 items: [
-                  AppDropdownItem(
-                    value: '',
-                    label: l10n.settingsDropdownNotConfigured,
-                  ),
+                  AppDropdownItem(value: '', label: l10n.commonNotConfigured),
                   ...providers.map(
                     (p) => AppDropdownItem(value: p.id, label: p.name),
                   ),

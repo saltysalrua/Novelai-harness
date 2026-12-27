@@ -325,7 +325,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
             parsedChars.add(
               NaiCharacterPrompt(
                 id: 'inbox_char_${i + 1}',
-                name: _host.l10n.vmCharacterDefaultName(i + 1),
+                name: _host.l10n.charPromptDefaultName(i + 1),
                 prompt: pText,
                 negativePrompt: ucText,
               ),

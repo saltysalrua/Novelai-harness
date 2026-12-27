@@ -82,7 +82,7 @@ class _ParametersPageState extends State<ParametersPage> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            PageHeader(title: l10n.paramsPageTitle),
+            PageHeader(title: l10n.tabParameters),
             const SizedBox(height: 16),
             AppSegmentedCardBar<String>(
               items: [

@@ -78,10 +78,7 @@ class ModelCacheSettings extends StatelessWidget {
           scrollable: true,
           onValueChanged: _selectTier,
           items: [
-            AppSegmentedItem(
-              value: _CacheTier.off,
-              label: l10n.settingsCacheTierOff,
-            ),
+            AppSegmentedItem(value: _CacheTier.off, label: l10n.commonOff),
             AppSegmentedItem(
               value: _CacheTier.standard,
               label: l10n.settingsCacheTierStandard,
@@ -127,8 +124,8 @@ class ModelCacheSettings extends StatelessWidget {
           height: AppFormMetrics.controlHeight,
           isExpanded: true,
           labelOf: (affinity) => switch (affinity) {
-            LlmCacheAffinity.off => l10n.settingsCacheAffinityAuto,
-            LlmCacheAffinity.disabled => l10n.settingsCacheAffinityDisabled,
+            LlmCacheAffinity.off => l10n.commonAuto,
+            LlmCacheAffinity.disabled => l10n.commonOff,
             LlmCacheAffinity.openai => 'OpenAI',
             LlmCacheAffinity.openrouter => 'OpenRouter',
           },

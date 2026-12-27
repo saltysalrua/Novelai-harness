@@ -536,7 +536,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                           AppIconButton(
                             key: const Key('inpaint_mobile_import_button'),
                             icon: Icons.add_photo_alternate_outlined,
-                            tooltip: l10n.inpaintImportImage,
+                            tooltip: l10n.importImageDialogTitle,
                             size: 36,
                             iconSize: 18.5,
                             radius: AppRadius.pill,
@@ -555,7 +555,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                         AppIconButton(
                           key: const Key('mobile_inpaint_params_toggle'),
                           icon: Icons.tune_rounded,
-                          tooltip: l10n.inpaintParamsToggleTooltip,
+                          tooltip: l10n.inpaintPageTitle,
                           size: 36,
                           iconSize: 18.5,
                           radius: AppRadius.pill,

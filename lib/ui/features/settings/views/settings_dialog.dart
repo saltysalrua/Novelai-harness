@@ -155,7 +155,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ],
     ),
     _SettingsNavGroup(
-      labelOf: (l10n) => l10n.settingsGroupAssistant,
+      labelOf: (l10n) => l10n.settingsTabAssistant,
       tabIndices: const [
         SettingsDialog.modelsTabIndex,
         SettingsDialog.assistantTabIndex,
@@ -182,7 +182,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         SettingsDialog.extensionsTabIndex => l10n.settingsTabExtensions,
         SettingsDialog.appearanceTabIndex => l10n.settingsTabAppearance,
         SettingsDialog.billTabIndex => l10n.settingsTabBill,
-        SettingsDialog.cloudSyncTabIndex => l10n.settingsTabCloudSync,
+        SettingsDialog.cloudSyncTabIndex => l10n.librarySyncButton,
         _ => l10n.settings,
       };
 

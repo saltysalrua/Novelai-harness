@@ -383,7 +383,7 @@ void main() {
     testWidgets('便利贴可添加与删除', (tester) async {
       final vm = await _pumpBoard(tester);
 
-      await tester.tap(find.byTooltip('+ 便利贴'));
+      await tester.tap(find.byTooltip('+ 便签'));
       await tester.pump();
       expect(vm.board.boardData.noteNodes.length, 1);
       expect(find.byType(BoardNoteCard), findsOneWidget);

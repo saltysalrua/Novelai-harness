@@ -430,10 +430,10 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
   String _noticeSourceTitle(AppNoticeSource source) => switch (source) {
     AppNoticeSource.generation => vmL10n.notificationSourceGeneration,
-    AppNoticeSource.inpaint => vmL10n.notificationSourceInpaint,
+    AppNoticeSource.inpaint => vmL10n.billImageSourceInpaint,
     AppNoticeSource.agent => vmL10n.notificationSourceAgent,
     AppNoticeSource.account => vmL10n.notificationSourceAccount,
-    AppNoticeSource.comfyUi => vmL10n.notificationSourceComfyUi,
+    AppNoticeSource.comfyUi => vmL10n.comfyBackendComfyUI,
     AppNoticeSource.storage => vmL10n.notificationSourceStorage,
     AppNoticeSource.system => vmL10n.notificationSourceSystem,
   };

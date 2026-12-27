@@ -312,13 +312,12 @@ class _TokenFooter extends StatelessWidget {
       PromptTokenBreakdownKind.prompt => l10n.promptTokenBreakdownPrompt,
       PromptTokenBreakdownKind.fixedAffixes =>
         l10n.promptTokenBreakdownFixedAffixes,
-      PromptTokenBreakdownKind.qualityTags =>
-        l10n.promptTokenBreakdownQualityTags,
+      PromptTokenBreakdownKind.qualityTags => l10n.promptsQualityTags,
       PromptTokenBreakdownKind.characters =>
         l10n.promptTokenBreakdownCharacters,
       PromptTokenBreakdownKind.negativePrompt =>
         l10n.promptTokenBreakdownNegativePrompt,
-      PromptTokenBreakdownKind.ucPreset => l10n.promptTokenBreakdownUcPreset,
+      PromptTokenBreakdownKind.ucPreset => l10n.promptsUcPreset,
       PromptTokenBreakdownKind.characterNegatives =>
         l10n.promptTokenBreakdownCharacterNegatives,
     };

@@ -384,7 +384,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     widget.viewModel.library.applyCombo(combo, replace: replace, asStyle: true);
     showAppToast(
       context,
-      message: l10n.libraryApplyStyleSuccess(combo.title),
+      message: l10n.affixAppliedStyleNotice(combo.title),
       tone: AppToastTone.success,
       duration: AppToastDurations.brief,
       actionLabel: widget.onClose != null
@@ -643,7 +643,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     final l10n = context.l10n;
     final ok = await showAppConfirmDialog(
       context,
-      title: l10n.librarySeriesDissolveConfirmTitle,
+      title: l10n.libraryMenuDissolveSeries,
       message: l10n.librarySeriesDissolveConfirmMessage(seriesName),
       confirmLabel: l10n.libraryMenuDissolveSeries,
       cancelLabel: l10n.cancel,

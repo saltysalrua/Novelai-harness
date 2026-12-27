@@ -222,7 +222,7 @@ class _InpaintPageState extends State<InpaintPage> {
             Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
             const SizedBox(width: 8),
             AppActionButton(
-              label: l10n.inpaintImportImage,
+              label: l10n.importImageDialogTitle,
               icon: Icons.add_photo_alternate_outlined,
               variant: AppActionButtonVariant.outlined,
               onPressed: () => pickAndImportImageForInpaint(context, vm),

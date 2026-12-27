@@ -119,9 +119,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get import => 'Import';
 
   @override
-  String get export => 'Export';
-
-  @override
   String get settingsSectionAppearance => 'Appearance';
 
   @override
@@ -182,13 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackgroundMode => 'Background';
 
   @override
-  String get backgroundModeDefault => 'Default';
-
-  @override
   String get backgroundModeFollowAccent => 'Follow Accent';
-
-  @override
-  String get backgroundModeCustom => 'Custom';
 
   @override
   String get settingsBackgroundLightColor => 'Light Background';
@@ -198,9 +189,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackgroundColor => 'Canvas Background';
-
-  @override
-  String get settingsBackgroundReset => 'Reset';
 
   @override
   String get colorPickerTitle => 'Pick a Color';
@@ -222,9 +210,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLanguage => 'Language';
-
-  @override
-  String get localeSystem => 'Follow System';
 
   @override
   String get localeChinese => '中文';
@@ -259,7 +244,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsApiKeyDeleteTooltip => 'Delete key';
 
   @override
-  String get settingsFetchAllAccountInfo => 'Fetch Points & Stamina';
+  String get settingsFetchAllAccountInfo => 'Refresh Anlas & Stamina';
 
   @override
   String get settingsApiKeyFetchFailed => 'Fetch failed';
@@ -284,13 +269,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsImageSavePreset => 'Use Example';
 
   @override
-  String get settingsImageSaveDefault => 'Default Names';
+  String get settingsImageSaveDefault => 'Default';
 
   @override
-  String get settingsImageSaveByDate => 'Folders by Date';
+  String get settingsImageSaveByDate => 'By Date';
 
   @override
-  String get settingsImageSaveByModel => 'Folders by Month and Model';
+  String get settingsImageSaveByModel => 'By Month & Model';
 
   @override
   String get settingsImageSaveInvalidMacro =>
@@ -309,7 +294,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAndroidSaveDirSubtitle =>
-      'Images and history use app-writable storage and survive restarts. Long-press an image and choose Save to folder to write into the public Pictures directory; with gallery export enabled, auto-saved images go there too. Uninstalling the app deletes its private images.';
+      'Images and history use app-private storage and survive restarts. Long-press an image and choose Save to folder to write into the public Pictures directory; with gallery export enabled, auto-saved images go there too. Uninstalling the app deletes its private images.';
 
   @override
   String get settingsSaveDirHint => 'Storage path...';
@@ -342,10 +327,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsStreamPreviewTitle => 'Live Generation Preview';
 
   @override
-  String get settingsImagePersistenceTitle => 'Image History Persistence';
+  String get settingsImagePersistenceTitle => 'Keep Image History';
 
   @override
-  String get settingsMaxImagesTitle => 'Max Persisted Images';
+  String get settingsMaxImagesTitle => 'Max Saved History Images';
 
   @override
   String settingsImageCount(int count) {
@@ -362,7 +347,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionTagAutocomplete => 'Danbooru Tag Autocomplete';
 
   @override
-  String get settingsTagAutocompleteTitle => 'Smart Tag Autocomplete';
+  String get settingsTagAutocompleteTitle => 'Tag Autocomplete';
 
   @override
   String get settingsDictUpdateTitle => 'Online Dictionary Update';
@@ -466,7 +451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModelMultimodal => 'Multimodal (Image Input)';
 
   @override
-  String get settingsModelImageOutput => 'Image Output (Drawing Model)';
+  String get settingsModelImageOutput => 'Image Output';
 
   @override
   String get settingsModelContextWindow => 'Context Window (tokens)';
@@ -497,7 +482,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count models',
       one: '1 model',
     );
-    return 'Successfully fetched $_temp0';
+    return 'Fetched $_temp0';
   }
 
   @override
@@ -508,7 +493,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count models',
       one: '1 model',
     );
-    return 'Successfully fetched $_temp0, $enrichedCount matched with models.dev metadata';
+    return 'Fetched $_temp0, $enrichedCount matched with models.dev metadata';
   }
 
   @override
@@ -530,9 +515,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionImageEdit => 'AI Image Edit';
-
-  @override
-  String get settingsNewProviderButton => 'New';
 
   @override
   String get settingsDeleteCurrentProviderTooltip => 'Delete current provider';
@@ -557,20 +539,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsFetchingModels => 'Fetching...';
 
   @override
-  String get settingsFetchModelsOnline => 'Fetch Models Online';
+  String get settingsFetchModelsOnline => 'Fetch Models';
 
   @override
-  String get settingsImageEditModelTitle => 'Drawing Model';
-
-  @override
-  String get settingsDropdownNotConfigured => 'Not Configured';
+  String get settingsImageEditModelTitle => 'Image Model';
 
   @override
   String get settingsDropdownNoModelSelected => 'No Model Selected';
 
   @override
   String settingsImageEditUnrecognizedModel(String modelId) {
-    return '$modelId (not recognized as drawing model)';
+    return '$modelId (not recognized as image model)';
   }
 
   @override
@@ -598,14 +577,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModelSortMultimodalFirst => 'Multimodal First';
 
   @override
-  String get settingsModelSortImageOutputFirst => 'Drawing Models First';
+  String get settingsModelSortImageOutputFirst => 'Image Models First';
 
   @override
-  String get settingsFilterImageOnly => 'Drawing Models Only';
+  String get settingsFilterImageOnly => 'Image Models Only';
 
   @override
   String get settingsFilterImageOnlyTooltip =>
-      'Only show models with image output capabilities (e.g. nano banana / gpt-image)';
+      'Only show models that support image output';
 
   @override
   String settingsModelCount(int current, int total) {
@@ -622,9 +601,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBadgeBuiltin => 'Built-in';
-
-  @override
-  String get settingsBadgeCustom => 'Custom';
 
   @override
   String get settingsSectionPresetSelection => 'Preset Selection';
@@ -648,9 +624,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presetSetAsActiveDefault => 'Set as Default';
 
   @override
-  String get presetNewButton => 'New';
-
-  @override
   String get presetDeleteTooltip => 'Delete this preset';
 
   @override
@@ -666,7 +639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetNewSystemPrompt =>
-      'You are a painting creation assistant powered by NovelAI Harness.';
+      'You are an illustration assistant powered by NovelAI Harness.';
 
   @override
   String presetDuplicateName(String name) {
@@ -693,36 +666,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetDescriptionHint =>
-      'e.g. Specialized in V5 natural language prose prompts...';
+      'e.g. Specialized in V5 natural language prompts...';
 
   @override
-  String get presetSystemPrompt =>
-      'System Prompt (serves as the primary root instruction for conversations)';
+  String get presetSystemPrompt => 'System Prompt';
 
   @override
   String get presetSystemPromptHint =>
       'Enter the core persona and workflow guidelines for the AI assistant...';
 
   @override
-  String get presetImportSkill => 'Import Skill';
-
-  @override
-  String get presetNewSkill => 'New Skill';
-
-  @override
-  String get presetNewCustomTool => 'New Custom Tool';
-
-  @override
   String get presetParamPrompt => 'Prompt';
-
-  @override
-  String get presetParamNegativePrompt => 'Negative Prompt';
-
-  @override
-  String get presetParamModel => 'Model';
-
-  @override
-  String get presetParamResolution => 'Resolution';
 
   @override
   String get presetParamWidth => 'Width';
@@ -731,19 +685,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presetParamHeight => 'Height';
 
   @override
-  String get presetParamSteps => 'Steps';
-
-  @override
-  String get presetParamScale => 'CFG';
+  String get presetParamScale => 'Prompt Guidance';
 
   @override
   String get presetParamCfgRescale => 'CFG Rescale';
-
-  @override
-  String get presetParamSampler => 'Sampler';
-
-  @override
-  String get presetParamNoiseSchedule => 'Noise Schedule';
 
   @override
   String get presetParamQualityPreset => 'Quality Tags';
@@ -791,13 +736,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillSave => 'Save Skill';
 
   @override
-  String get skillFieldId => 'ID';
-
-  @override
   String get skillFieldIdHint => 'e.g. v5-architect';
-
-  @override
-  String get skillFieldName => 'Name';
 
   @override
   String get skillFieldNameHint => 'e.g. V5 Natural Language Architect';
@@ -863,9 +802,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolTooltipInspectSchema => 'View Schema';
 
   @override
-  String get toolTooltipDelete => 'Delete Custom Tool';
-
-  @override
   String get toolNoDescription => 'No tool description';
 
   @override
@@ -914,14 +850,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String toolFieldOutputTemplateHint(String placeholder) {
-    return 'e.g. Successfully executed and built result: $placeholder';
+    return 'e.g. Completed with result: $placeholder';
   }
 
   @override
   String get toolSave => 'Save Tool';
 
   @override
-  String get toolNameEmptyError => 'Tool Name cannot be empty';
+  String get toolNameEmptyError => 'Tool name cannot be empty';
 
   @override
   String toolSchemaParseError(String error) {
@@ -944,19 +880,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsDefaultNoiseScheduleTitle => 'Default Noise Schedule';
 
   @override
-  String get settingsSectionDefaultStepsAndScale => 'Default Steps & Scale';
+  String get settingsSectionDefaultStepsAndScale => 'Default Steps & Guidance';
 
   @override
-  String get settingsDefaultStepsTitle => 'Default Steps (Steps)';
+  String get settingsDefaultStepsTitle => 'Steps';
 
   @override
-  String get settingsDefaultScaleTitle => 'Default CFG Scale';
+  String get settingsDefaultScaleTitle => 'Prompt Guidance';
 
   @override
-  String get settingsSectionAgentLoop => 'Agent Loop';
+  String get settingsSectionAgentLoop => 'Execution';
 
   @override
-  String get settingsAgentMaxTurnsTitle => 'Agent Max Turns';
+  String get settingsAgentMaxTurnsTitle => 'Max Tool Turns';
 
   @override
   String get settingsSectionUsageBill => 'Usage Bill';
@@ -971,13 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get billPeriodLast30Days => 'Last 30 Days';
 
   @override
-  String get billPeriodAll => 'All';
-
-  @override
   String get billEmptyRecords => 'No usage records in this period';
-
-  @override
-  String get billTableHeaderModel => 'Model';
 
   @override
   String get billTableHeaderRequests => 'Requests';
@@ -993,9 +923,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get billTableHeaderTotal => 'Total';
-
-  @override
-  String get billTableTotalRow => 'Total';
 
   @override
   String get billTabModelUsage => 'Model Usage';
@@ -1072,19 +999,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No image generation records in this period';
 
   @override
-  String get billImageSourceNovelAi => 'NovelAI';
-
-  @override
   String get billImageSourceInpaint => 'Inpaint';
 
   @override
   String get billImageSourceUpscale => 'Upscale';
-
-  @override
-  String get billImageSourceComfyUi => 'ComfyUI';
-
-  @override
-  String get billImageSourceAiEdit => 'AI Edit';
 
   @override
   String get billImageSourcePreview => 'Library Preview';
@@ -1093,9 +1011,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String billImageCountUnit(int count) {
     return '$count';
   }
-
-  @override
-  String get paramsPageTitle => 'Parameters';
 
   @override
   String get paramsSectionModel => 'Model';
@@ -1115,7 +1030,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptsMediumUcLocked =>
-      'Medium uses a fixed undesired content preset. This text is kept and returns on High.';
+      'Medium effort uses a fixed undesired content preset. Your text is kept and restores on High.';
 
   @override
   String get paramsSteps => 'Steps';
@@ -1156,7 +1071,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paramsSeedModeGroup => 'Seed Mode';
 
   @override
-  String get paramsSeedTimingGroup => 'Generation Timing';
+  String get paramsSeedTimingGroup => 'Update Timing';
 
   @override
   String get paramsSeedRandomizeNow => 'Randomize Seed Now';
@@ -1223,14 +1138,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watermarkSmartPositionApplied =>
-      'Positioned smartly on low-detail area';
+      'Placed on the least detailed area';
 
   @override
   String get watermarkSmartPositionNoImage =>
       'No image on canvas for smart positioning';
 
   @override
-  String get watermarkPositionTitle => 'Watermark Position';
+  String get watermarkPositionTitle => 'Position';
 
   @override
   String get watermarkSmartPositionTooltip =>
@@ -1252,7 +1167,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watermarkAutoContrast => 'Auto Contrast';
 
   @override
-  String get watermarkScalePercent => 'Watermark Scale (%)';
+  String get watermarkScalePercent => 'Scale (%)';
 
   @override
   String get watermarkOpacityPercent => 'Opacity (%)';
@@ -1265,16 +1180,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get watermarkBlindSubtitle =>
-      'Frequency-domain invisible watermark, invisible to the eye; extractable by pasting image in metadata dialog';
-
-  @override
-  String get watermarkBlindEnable => 'Enable';
+      'Invisible watermark; extractable in the Metadata dialog';
 
   @override
   String get watermarkBlindTextHint => 'Signature / copyright text';
 
   @override
-  String get watermarkBlindStrength => 'Blind Watermark Strength';
+  String get watermarkBlindStrength => 'Strength';
 
   @override
   String get watermarkLoadedImage => 'Watermark image loaded';
@@ -1304,21 +1216,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptsCorePromptHint =>
-      'Enter core tags or natural language prose, e.g.: 1girl, solo, silver hair, masterpiece...';
+      'Enter tags or natural language, e.g.: 1girl, solo, silver hair, masterpiece...';
 
   @override
   String get promptsSwitchToTabbedMode => 'Switch to tabbed mode';
 
   @override
   String get promptsCustomUndesiredHint =>
-      'Enter custom negative tags, e.g.: bad hands, blurry, extra limbs...';
+      'Enter custom undesired content, e.g.: bad hands, blurry, extra limbs...';
 
   @override
   String get promptsSwitchToStackedMode => 'Switch to stacked mode';
 
   @override
   String get promptsTabbedPromptHint =>
-      'Enter core tags or natural language prose, e.g.: 1girl, solo, silver hair...';
+      'Enter tags or natural language, e.g.: 1girl, solo, silver hair...';
 
   @override
   String get promptsTabbedUndesiredHint =>
@@ -1362,9 +1274,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get charPromptPositionAi => 'AI Auto';
 
   @override
-  String get charPromptPositionCustom => 'Custom';
-
-  @override
   String get charPromptUnsupportedModel =>
       'Current model does not support character prompts (V4+ only). Settings below are kept but will not be used in generation.';
 
@@ -1373,7 +1282,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get charPromptEmptyDescription =>
-      'Click Add Character above to choose a preset and start multi-character generation';
+      'Click \"Add Character\" above to configure per-character prompts and positions';
 
   @override
   String get charPromptExitCanvasEditTooltip => 'Exit canvas position editing';
@@ -1472,7 +1381,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get affixStylePresetsTooltip =>
-      'Fill prefix, suffix, and negative prompt from a saved style preset';
+      'Apply prefix, suffix, and negative prompt from a saved style preset';
 
   @override
   String get affixStylePresetsEmpty =>
@@ -1499,20 +1408,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Comma-separated terms to hide from assistant...';
 
   @override
-  String get annotHistoryTitle => 'History ';
-
-  @override
   String get annotHistoryEmpty => 'No images';
 
   @override
-  String get annotHistoryAddedAsReference =>
-      'Added history image to canvas as reference';
-
-  @override
   String get annotHistoryImportTooltip => 'Import local image as reference';
-
-  @override
-  String get annotHistoryImportImage => 'Import Image';
 
   @override
   String get inpaintPageTitle => 'Inpaint Settings';
@@ -1521,10 +1420,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintSectionMode => 'Inpaint Mode';
 
   @override
-  String get inpaintModeFocus => 'Focus Closeup';
+  String get inpaintModeFocus => 'Focus';
 
   @override
-  String get inpaintModeStandard => 'Standard Inpaint';
+  String get inpaintModeStandard => 'Standard';
 
   @override
   String get inpaintModeAiEdit => 'AI Edit';
@@ -1539,16 +1438,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintAiEditResolution => 'Resolution';
 
   @override
-  String get inpaintAiEditDefaultResolution => 'Default';
-
-  @override
   String get inpaintAiEditTask => 'Task';
 
   @override
-  String get inpaintAiEditTaskEdit => 'Standard Edit';
+  String get inpaintAiEditTaskEdit => 'Edit';
 
   @override
-  String get inpaintAiEditTaskUpscale => 'Direct Upscale';
+  String get inpaintAiEditTaskUpscale => 'Upscale';
 
   @override
   String get inpaintAiEditTaskDecompose => 'Layer Decomposition';
@@ -1558,9 +1454,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inpaintAiEditThinkingLevel => 'Thinking Level';
-
-  @override
-  String get inpaintAiEditThinkingDefault => 'Default';
 
   @override
   String get inpaintAiEditThinkingMinimal => 'Minimal';
@@ -1596,7 +1489,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintContextPadding => 'Context Padding (px)';
 
   @override
-  String get inpaintStrength => 'Inpaint Strength';
+  String get inpaintStrength => 'Strength';
 
   @override
   String get inpaintNoise => 'Noise';
@@ -1605,7 +1498,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintSectionInstruction => 'Edit Instructions';
 
   @override
-  String get inpaintSectionPrompt => 'Prompt Settings';
+  String get inpaintSectionPrompt => 'Prompts';
 
   @override
   String get inpaintReuseMainPromptAsInstruction =>
@@ -1618,17 +1511,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintCustomInstruction => 'Custom Instruction';
 
   @override
-  String get inpaintCustomPrompt => 'Custom Inpaint Prompt';
+  String get inpaintCustomPrompt => 'Custom Prompt';
 
   @override
   String get inpaintInstructionHint =>
       'Enter natural language instruction, e.g.: change background to sunset beach...';
 
   @override
-  String get inpaintPromptHint => 'Enter inpaint positive prompt...';
+  String get inpaintPromptHint => 'Enter custom positive prompt...';
 
   @override
-  String get inpaintMainPrompt => 'Main Positive Prompt';
+  String get inpaintMainPrompt => 'Main Prompt';
 
   @override
   String get inpaintMainNegativePrompt => 'Main Negative Prompt';
@@ -1640,31 +1533,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintCustomNegative => 'Custom Negative Prompt';
 
   @override
-  String get inpaintNegativePromptHint => 'Enter inpaint negative prompt...';
+  String get inpaintNegativePromptHint => 'Enter custom negative prompt...';
 
   @override
-  String get inpaintImageModel => 'Image Model';
-
-  @override
-  String get inpaintConsumeQuota => 'Consumes model quota';
+  String get inpaintConsumeQuota => 'Consumes image model quota';
 
   @override
   String get inpaintProvider => 'Provider';
 
   @override
-  String get inpaintModel => 'Model';
+  String get inpaintLatentFocusGeometry => 'Focus Inpaint Region';
 
   @override
-  String get inpaintLatentFocusGeometry => 'Latent Focus Geometry';
-
-  @override
-  String get inpaintRequiresPoints => 'Requires Points';
+  String get inpaintRequiresPoints => 'Requires Anlas';
 
   @override
   String get inpaintTargetSelection => 'Target Selection';
 
   @override
-  String get inpaintContextCrop => 'Context Extension';
+  String get inpaintContextCrop => 'Context Crop';
 
   @override
   String get inpaintRequestResolution => 'Request Resolution';
@@ -1688,7 +1575,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inpaintOverlayContextCrop(int padding) {
-    return 'Context extension +${padding}px';
+    return 'Context padding +${padding}px';
   }
 
   @override
@@ -1696,7 +1583,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inpaintOverlayAiEditHint =>
-      'AI Edit · Full image repaint, no region selection needed';
+      'AI Edit · Edits the entire image; no mask needed';
 
   @override
   String get inpaintToolRect => 'Marquee';
@@ -1732,7 +1619,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inpaintEditMask => 'Edit Mask';
 
   @override
-  String get inpaintRetry => 'Repair Again';
+  String get inpaintRetry => 'Inpaint Again';
 
   @override
   String get inpaintDiscardResults => 'Dismiss Results';
@@ -1748,9 +1635,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inpaintPointsShort => 'Anlas';
-
-  @override
-  String get inpaintParamsToggleTooltip => 'Inpaint Settings';
 
   @override
   String canvasImportedReference(String fileName) {
@@ -1834,12 +1718,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paletteM3PreviewTitle => 'MD3 Scheme Preview';
 
   @override
-  String get paletteM3PreviewLight => 'Light';
-
-  @override
-  String get paletteM3PreviewDark => 'Dark';
-
-  @override
   String get paletteM3TokenPrimary => 'Primary';
 
   @override
@@ -1855,13 +1733,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasActionDeleteFromHistory => 'Delete from History';
 
   @override
-  String get canvasDeletedFromHistory => 'Image deleted from history';
-
-  @override
   String get canvasActionClearHistory => 'Clear History';
-
-  @override
-  String get canvasClearedHistory => 'History cleared';
 
   @override
   String canvasClearHistoryAutoSaveMessage(int count) {
@@ -1896,7 +1768,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get canvasEnterAnnotationTooltip =>
-      'Enter annotation mode (Select / Pin / Full Image)';
+      'Enter annotation mode (Selection / Pin / Full Image)';
 
   @override
   String get canvasAnnotate => 'Annotate';
@@ -1968,19 +1840,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Negative prompt copied to clipboard';
 
   @override
-  String get metadataDimensionAuto => 'Auto';
-
-  @override
   String metadataDimensions(String width, String height) {
     return 'Dimensions: $width x $height';
-  }
-
-  @override
-  String get metadataCharacterPromptsTitle => 'Character Prompts';
-
-  @override
-  String metadataCharacterIndex(int index) {
-    return 'Character $index';
   }
 
   @override
@@ -1992,34 +1853,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadataParametersTitle => 'Generation Parameters';
 
   @override
-  String get metadataParamModel => 'Model';
-
-  @override
   String get metadataParamUnknown => 'Unknown';
 
   @override
-  String get metadataParamSampler => 'Sampler';
-
-  @override
-  String get metadataParamDefault => 'Default';
-
-  @override
-  String get metadataParamSteps => 'Steps';
-
-  @override
-  String get metadataParamSeed => 'Seed';
-
-  @override
-  String get metadataParamSeedRandom => 'Random';
-
-  @override
-  String get metadataParamNoiseSchedule => 'Noise Schedule';
-
-  @override
-  String get metadataParamQualityPreset => 'Quality Preset';
-
-  @override
-  String get metadataParamUcPreset => 'UC Preset';
+  String get metadataParamQualityPreset => 'Quality Tag Preset';
 
   @override
   String get metadataParamTransparentBg => 'Transparent Background';
@@ -2058,7 +1895,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadataImportSelectNone => 'Deselect All';
 
   @override
-  String get metadataImportQuality => 'Quality Toggle and Preset';
+  String get metadataImportQuality => 'Quality Tags & Preset';
 
   @override
   String dockAbortWithSteps(int current, int total) {
@@ -2083,7 +1920,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dockInpainting => 'Inpainting...';
 
   @override
-  String get dockRefreshTooltip => 'Refresh stamina and points';
+  String get dockRefreshTooltip => 'Refresh stamina and Anlas';
 
   @override
   String get dockSwitchApiKeyTooltip => 'Switch NovelAI Key';
@@ -2093,7 +1930,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dockRefreshAllAccountsTooltip =>
-      'Fetch points & stamina for all keys';
+      'Refresh Anlas & stamina for all keys';
 
   @override
   String get dockManageApiKeys => 'Manage API Keys';
@@ -2128,7 +1965,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studioClipboardImageDefaultName => 'clipboard_image.png';
 
   @override
-  String get boardPastedImage => 'Image pasted to board';
+  String get boardPastedImage => 'Image pasted to annotation board';
 
   @override
   String boardImportedReferenceNamed(String name) {
@@ -2136,7 +1973,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get boardAddedHistoryImage => 'History image added as board reference';
+  String get boardAddedHistoryImage => 'Added history image as reference';
 
   @override
   String get boardDropInternalHint => 'Release mouse to place reference image';
@@ -2159,10 +1996,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get boardToolPan => 'Pan';
 
   @override
-  String get boardToolRect => 'Selection Box';
+  String get boardToolRect => 'Selection';
 
   @override
-  String get boardToolPoint => 'Pin Anchor';
+  String get boardToolPoint => 'Pin';
 
   @override
   String get boardToolAddNote => '+ Note';
@@ -2192,9 +2029,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get boardImageResizeTooltip =>
       'Drag to resize image card (Hold Shift to lock aspect ratio)';
-
-  @override
-  String get boardImageSendToInpaint => 'Send to Inpaint';
 
   @override
   String get boardAnnotationDeleteRect => 'Delete selection';
@@ -2252,9 +2086,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryNewCombo => 'New Prompt Combo';
-
-  @override
-  String get libraryCategoryAll => 'All';
 
   @override
   String get libraryExportCopied =>
@@ -2328,7 +2159,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryEmptyDescription =>
-      'Click \"New Prompt Combo\" in top right to create your first combo';
+      'Click \"New Prompt Combo\" in the top right to add an entry';
 
   @override
   String get libraryNoMatchingDescription =>
@@ -2362,9 +2193,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuApplyStyleAppend => 'Append to Affixes & Negative';
 
   @override
-  String get libraryMenuCopyPrompt => 'Copy Prompt';
-
-  @override
   String get libraryMenuEdit => 'Edit';
 
   @override
@@ -2372,14 +2200,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryCardApplyStyle => 'Apply Style';
-
-  @override
-  String get libraryCardSendToAgentTooltip => 'Send to assistant input';
-
-  @override
-  String libraryApplyStyleSuccess(String title) {
-    return 'Applied style preset: $title';
-  }
 
   @override
   String get libraryCardAddAsCharacterTooltip =>
@@ -2390,11 +2210,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryEditCustomCategoryOption => 'Custom...';
-
-  @override
-  String libraryEditPickImageFailed(String error) {
-    return 'Failed to select image: $error';
-  }
 
   @override
   String get libraryEditAdoptedCanvasImage =>
@@ -2434,9 +2249,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryEditDialogTitleEdit => 'Edit Prompt Combo';
-
-  @override
-  String get libraryEditDialogTitleNew => 'New Prompt Combo';
 
   @override
   String get libraryEditFieldTitle => 'Title';
@@ -2489,9 +2301,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter at least one of prefix, suffix, or negative prompt';
 
   @override
-  String get libraryEditFieldNegative => 'Negative Prompt';
-
-  @override
   String get libraryEditCharacterOnlyBadge => 'Character & Style';
 
   @override
@@ -2532,7 +2341,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get tagBrowserTitle => 'Danbooru Tag Inspiration Library';
+  String get tagBrowserTitle => 'Danbooru Tag Browser';
 
   @override
   String get tagBrowserSearchHint =>
@@ -2550,9 +2359,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagBrowserNoMatchingTitle => 'No matching tags found';
-
-  @override
-  String get chatSessionManagementTooltip => 'Session Management';
 
   @override
   String get chatModelNoVisionNotice =>
@@ -2644,7 +2450,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatThinkingProgress => 'Thinking...';
 
   @override
-  String get chatConceiving => 'Conceiving...';
+  String get chatConceiving => 'Working...';
 
   @override
   String get chatRemoveAttachmentTooltip => 'Remove attachment';
@@ -2656,7 +2462,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewindBackTooltip => 'Back to Chat (ESC)';
 
   @override
-  String get rewindTitle => 'Rewind Checkpoints';
+  String get rewindTitle => 'Rewind Chat';
 
   @override
   String get rewindEscExit => 'ESC to Exit';
@@ -2680,10 +2486,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewindSelectPrompt => 'Please select a turn to rewind above';
 
   @override
-  String get rewindCancelButton => 'Cancel';
-
-  @override
-  String get rewindConfirmButton => 'Rewind to This Checkpoint';
+  String get rewindConfirmButton => 'Rewind Here';
 
   @override
   String rewindDiscardSummary(int count) {
@@ -2729,12 +2532,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRenameHint => 'Enter a new session name...';
 
   @override
-  String get sessionSave => 'Save';
-
-  @override
-  String get sessionCancel => 'Cancel';
-
-  @override
   String get sessionDeleteTitle => 'Delete Session';
 
   @override
@@ -2743,15 +2540,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionDeleteConfirmButton => 'Delete';
-
-  @override
   String sessionDateFormat(int month, int day, String time) {
     return '$month/$day $time';
   }
-
-  @override
-  String get sessionBackTooltip => 'Back to Chat';
 
   @override
   String get sessionTitle => 'Session Management';
@@ -2775,9 +2566,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRenameAction => 'Rename';
 
   @override
-  String get sessionDeleteAction => 'Delete';
-
-  @override
   String sessionMessageCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2789,19 +2577,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionGroupToday => 'Today';
-
-  @override
   String get sessionGroupYesterday => 'Yesterday';
 
   @override
-  String get sessionGroupLast7Days => 'Last 7 Days';
-
-  @override
   String get sessionGroupEarlier => 'Earlier';
-
-  @override
-  String get sessionFilterAll => 'All';
 
   @override
   String get sessionFilterEmpty => 'Empty';
@@ -2814,9 +2593,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get askCardPendingConfirm => 'Pending Confirmation';
-
-  @override
-  String get askCardCancel => 'Cancel';
 
   @override
   String get askCardSubmit => 'Submit Answer';
@@ -2879,10 +2655,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get llmProtocolOpenAiChat => 'OpenAI-compatible (/chat/completions)';
 
   @override
-  String get llmProtocolOpenAiResponses => 'Response (/responses)';
+  String get llmProtocolOpenAiResponses => 'OpenAI Responses (/responses)';
 
   @override
-  String get llmProtocolAnthropicMessages => 'Message (/messages)';
+  String get llmProtocolAnthropicMessages => 'Anthropic Messages (/messages)';
 
   @override
   String get llmProtocolGoogleInteractions =>
@@ -3124,21 +2900,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmInpaintNoImage =>
-      'No base image to repair. Select or generate an image first.';
+      'No base image to inpaint. Select or generate an image first.';
 
   @override
   String get vmInpaintNoMask =>
-      'Select or paint the region to repair on the inpaint canvas first.';
+      'Select or paint the region to inpaint on the canvas first.';
 
   @override
   String get vmInpaintNoApiKey =>
       'NovelAI API Key not configured. Enter the token in Settings.';
 
   @override
-  String get vmInpaintRunning => 'Running local inpaint...';
+  String get vmInpaintRunning => 'Inpainting...';
 
   @override
-  String get vmInpaintDone => 'Local inpaint complete';
+  String get vmInpaintDone => 'Inpaint complete';
 
   @override
   String vmInpaintFailed(String error) {
@@ -3151,42 +2927,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmAiEditNoModel =>
-      'No image-editing model configured. Pick an image-model provider and model in Settings → Models.';
+      'No AI Edit model configured. Select a provider and image model in Settings → Models.';
 
   @override
   String vmAiEditNoKey(String provider) {
-    return 'Image-model provider \"$provider\" has no API Key configured. Fill it in Settings first.';
+    return 'Image model provider \"$provider\" has no API key configured. Add it in Settings first.';
   }
 
   @override
   String get vmAiEditEmptyPrompt =>
-      'Enter the AI full-image edit instruction first (inpaint page prompt, or turn off \"Reuse workbench prompt\" and fill it in).';
+      'Enter an AI Edit instruction first (disable \"Reuse main prompt as instruction\" on the Inpaint page to enter a custom one).';
 
   @override
-  String get vmAiEditRunning =>
-      'Running AI full-image edit (image model processing, usually takes tens of seconds)...';
+  String get vmAiEditRunning => 'Running AI Edit...';
 
   @override
-  String get vmAiEditDone => 'AI full-image edit complete';
+  String get vmAiEditDone => 'AI Edit complete';
 
   @override
   String vmAiEditDoneLayers(int count) {
-    return 'AI edit complete: $count layers generated';
+    return 'AI Edit complete: $count layer(s) generated';
   }
 
   @override
   String vmAiEditDoneSvg(int count) {
-    return 'AI edit complete: $count SVG file(s) exported';
+    return 'AI Edit complete: $count SVG file(s) exported';
   }
 
   @override
   String vmAiEditDoneLayersAndSvg(int layers, int svgs) {
-    return 'AI edit complete: $layers layer(s) and $svgs SVG file(s) exported';
+    return 'AI Edit complete: $layers layer(s) and $svgs SVG file(s) exported';
   }
 
   @override
   String vmAiEditFailed(String error) {
-    return 'AI full-image edit failed: $error';
+    return 'AI Edit failed: $error';
   }
 
   @override
@@ -3202,11 +2977,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmRewindChatAndParams =>
-      'Rewound to a past moment. Later chat and parameter changes were reverted.';
+      'Rewound to that turn. Later chat and parameter changes were reverted.';
 
   @override
   String get vmRewindChatOnly =>
-      'Rewound to a past moment. Later chat and edits were reverted.';
+      'Rewound to that turn. Later chat and edits were reverted.';
 
   @override
   String get vmRewindToInput =>
@@ -3226,11 +3001,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vmMetadataApplied => 'Image metadata applied to workbench';
 
   @override
-  String vmCharacterDefaultName(int index) {
-    return 'Character $index';
-  }
-
-  @override
   String get vmNewCharacterName => 'New Character';
 
   @override
@@ -3247,15 +3017,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slashDescPreset => 'Switch the current Agent preset';
 
   @override
-  String get slashDescSkill => 'Load and run a professional skill on demand';
+  String get slashDescSkill => 'Load and apply a skill on demand';
 
   @override
   String get slashDescSys =>
-      'Inject a mid-conversation system instruction (takes effect next turn, keeps prompt cache)';
+      'Add a system instruction (applies next turn, preserves prompt cache)';
 
   @override
   String get slashDescNai =>
-      'Quick-generate an illustration, supports --landscape/--portrait/--square/--wallpaper orientation flags';
+      'Quick-generate an image, supports --landscape/--portrait/--square/--wallpaper orientation flags';
 
   @override
   String get slashDescUpscale => 'Upscale the current image';
@@ -3303,11 +3073,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slashSysUsage =>
-      'Usage: /sys <system instruction> (takes effect on the next turn without invalidating prior cache)';
+      'Usage: /sys <system instruction> (applies next turn without invalidating prior cache)';
 
   @override
-  String get slashSysActiveIntro =>
-      'Active mid-conversation system instructions:';
+  String get slashSysActiveIntro => 'Active system instructions:';
 
   @override
   String get chatSystemInstructionLabel => 'System instruction';
@@ -3364,8 +3133,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slashNewNoTitle =>
-      'New session created. Start a fresh conversation!';
+  String get slashNewNoTitle => 'New session created.';
 
   @override
   String slashNewWithTitle(String title) {
@@ -3439,7 +3207,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slashAccountQuotaExhausted =>
-      '• V5 stamina quota exhausted; generation will consume Anlas at full price';
+      '• V5 stamina exhausted; generation will consume Anlas at standard price';
 
   @override
   String get slashAccountFailed =>
@@ -3466,7 +3234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String slashNaiDone(String path, int width, int height, int seed) {
-    return 'Illustration generated: $path\nSize: ${width}x$height, seed: $seed';
+    return 'Image generated: $path\nSize: ${width}x$height, seed: $seed';
   }
 
   @override
@@ -3485,7 +3253,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promptTokenEstimatedTooltip =>
-      'V3 uses a CLIP heuristic estimate, for reference only';
+      'V3 uses an approximate estimate, for reference only';
 
   @override
   String get promptTokenBreakdownPrompt => 'Prompt';
@@ -3494,16 +3262,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptTokenBreakdownFixedAffixes => 'Fixed affixes';
 
   @override
-  String get promptTokenBreakdownQualityTags => 'Quality tags';
-
-  @override
   String get promptTokenBreakdownCharacters => 'Characters';
 
   @override
   String get promptTokenBreakdownNegativePrompt => 'Negative prompt';
-
-  @override
-  String get promptTokenBreakdownUcPreset => 'UC preset';
 
   @override
   String get promptTokenBreakdownCharacterNegatives => 'Character negatives';
@@ -3565,9 +3327,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The workflow has no Prompt Panel node; install the PromptToolkit plugin, add its nodes on the ComfyUI canvas, and keep the browser canvas open';
 
   @override
-  String get comfySamplerLabel => 'Sampler';
-
-  @override
   String get comfySchedulerLabel => 'Scheduler';
 
   @override
@@ -3605,16 +3364,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCacheModeAuto => 'Automatic';
 
   @override
-  String get settingsCacheModeOff => 'No cache hints';
+  String get settingsCacheModeOff => 'No cache control';
 
   @override
   String get settingsCacheAffinity => 'Session affinity headers';
 
   @override
   String get settingsCachePolicy => 'Prompt cache';
-
-  @override
-  String get settingsCacheTierOff => 'Off';
 
   @override
   String get settingsCacheTierStandard => 'Standard (Default)';
@@ -3629,14 +3385,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCacheFormatOverride => 'Cache format override';
 
   @override
-  String get settingsCacheAffinityAuto => 'Auto';
-
-  @override
-  String get settingsCacheAffinityDisabled => 'Off';
-
-  @override
   String get chatQueueFollowUpTooltip =>
-      'Queue after current run finishes (Enter)';
+      'Send after current reply finishes (Enter)';
 
   @override
   String get chatQueuePromoteTooltip => 'Send right after next tool call';
@@ -3672,9 +3422,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTabModels => 'Models';
-
-  @override
-  String get settingsTabPresets => 'Presets';
 
   @override
   String get settingsTabBill => 'Bill';
@@ -3752,10 +3499,43 @@ class AppLocalizationsEn extends AppLocalizations {
       'Drag to resize width (double-click to reset)';
 
   @override
+  String get commonAll => 'All';
+
+  @override
+  String get commonDefault => 'Default';
+
+  @override
+  String get commonCustom => 'Custom';
+
+  @override
+  String get commonAuto => 'Auto';
+
+  @override
+  String get commonOff => 'Off';
+
+  @override
+  String get commonReset => 'Reset';
+
+  @override
+  String get commonNew => 'New';
+
+  @override
+  String get commonBack => 'Back';
+
+  @override
+  String get commonDownload => 'Download';
+
+  @override
+  String get commonConnected => 'Connected';
+
+  @override
+  String get commonNotConfigured => 'Not Configured';
+
+  @override
   String get promptsTransparentBackground => 'Transparent background';
 
   @override
-  String get promptsQualityTags => 'Quality tags';
+  String get promptsQualityTags => 'Quality Tags';
 
   @override
   String get skillFileUnreadable => 'Cannot read the selected file.';
@@ -3764,7 +3544,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptsPositiveTitle => 'Prompt';
 
   @override
-  String get promptsNegativeTitle => 'Undesired content';
+  String get promptsNegativeTitle => 'Undesired Content';
 
   @override
   String get promptsPrefixBadge => 'PREFIX';
@@ -4019,7 +3799,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skillErrorYamlMapping =>
-      'The SKILL.md YAML header must be a mapping of fields.';
+      'The SKILL.md YAML header must be a key-value mapping.';
 
   @override
   String get skillErrorYamlDepth =>
@@ -4041,7 +3821,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'disable-model-invocation must be a boolean.';
 
   @override
-  String get promptsUcPreset => 'UC preset';
+  String get promptsUcPreset => 'UC Preset';
 
   @override
   String get referenceImageBadge => 'REF';
@@ -4051,9 +3831,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatCopyMessageTooltip => 'Copy message';
-
-  @override
-  String get chatCopiedTooltip => 'Copied';
 
   @override
   String get chatEditAndRewindTooltip => 'Edit & rewind following messages';
@@ -4108,9 +3885,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasQuickAbort => 'Stop';
 
   @override
-  String get libraryReturn => 'Back';
-
-  @override
   String get canvasActionReadMetadata => 'Read Image Metadata';
 
   @override
@@ -4141,12 +3915,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsModelPriceInput => 'Input';
 
   @override
-  String get settingsModelPriceOutput => 'Output';
-
-  @override
-  String get settingsModelPriceCacheRead => 'Cache Read';
-
-  @override
   String get settingsModelPriceCacheWrite => 'Cache Write';
 
   @override
@@ -4162,9 +3930,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get presetDuplicateToEdit => 'Duplicate to Edit';
-
-  @override
-  String get presetCopyPrompt => 'Copy Prompt';
 
   @override
   String get presetCopiedPrompt => 'System prompt copied';
@@ -4334,13 +4099,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This will replace your local library with the cloud copy. Unsynced local additions or edits will be overwritten. Continue?';
 
   @override
-  String get librarySyncStatusUnconfigured => 'Not Configured';
-
-  @override
   String get librarySyncStatusConfigured => 'Configured';
-
-  @override
-  String get librarySyncStatusConnected => 'Connected';
 
   @override
   String get librarySyncStatusError => 'Error';
@@ -4402,16 +4161,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationSourceGeneration => 'Generate';
 
   @override
-  String get notificationSourceInpaint => 'Inpaint';
-
-  @override
   String get notificationSourceAgent => 'Agent';
 
   @override
   String get notificationSourceAccount => 'Account';
-
-  @override
-  String get notificationSourceComfyUi => 'ComfyUI';
 
   @override
   String get notificationSourceStorage => 'Storage';
@@ -4432,15 +4185,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get extensionsSegmentMcp => 'MCP Servers';
-
-  @override
-  String get skillFilterAll => 'All';
-
-  @override
-  String get skillFilterBuiltin => 'Built-in';
-
-  @override
-  String get skillFilterCustom => 'Custom';
 
   @override
   String get skillFilterPackaged => 'Packaged';
@@ -4490,7 +4234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String skillResourceBinaryHint(int bytes) {
-    return 'Binary resource ($bytes bytes), stored inside the managed skill package.';
+    return 'Binary resource ($bytes bytes), saved inside the skill package.';
   }
 
   @override
@@ -4518,9 +4262,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpEmptyTitle => 'No MCP servers configured';
 
   @override
-  String get mcpStatusConnected => 'Connected';
-
-  @override
   String get mcpStatusConnecting => 'Connecting';
 
   @override
@@ -4536,9 +4277,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mcpReconnect => 'Reconnect';
-
-  @override
-  String get mcpDialogNewTitle => 'Add MCP Server';
 
   @override
   String mcpDialogEditTitle(String name) {
@@ -4581,7 +4319,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mcpFieldHeadersHint => 'Authorization: Bearer your-token';
 
   @override
-  String get mcpFieldCommand => 'Executable Command';
+  String get mcpFieldCommand => 'Command';
 
   @override
   String get mcpFieldCommandHint => 'e.g. npx / uvx / python / node';
@@ -4822,21 +4560,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pasteActionReadMetadata => 'Inspect Image Metadata';
 
   @override
-  String get pasteActionPrecise => 'Add to Precise Reference';
-
-  @override
   String get pasteActionPreciseUnsupportedSubtitle =>
       'Unsupported by current model (requires V5 / V4.5)';
-
-  @override
-  String get pasteActionVibe => 'Add to Vibe Transfer';
 
   @override
   String get pasteActionVibeUnsupportedSubtitle =>
       'Not available on V5 (requires V4.5 / V4 / V3)';
 
   @override
-  String get pasteActionBoard => 'Import to Canvas Board';
+  String get pasteActionBoard => 'Import to Annotation Board';
 
   @override
   String get referenceSaveToLibrary => 'Save to Library';
@@ -4925,7 +4657,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryEditWorkspaceRefsEmpty =>
-      'No Precise Reference or Vibe mounted in workbench';
+      'No Precise Reference or Vibe set in workbench';
 
   @override
   String libraryEditImportedWorkspaceRefs(int precise, int vibe) {
@@ -4969,16 +4701,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Right-click any canvas or history image and choose \"Save to Library Inbox\" to stage its prompts and image here for the agent to organize.';
 
   @override
-  String get libraryInboxAskAgentAll => 'Organize All with Agent';
+  String get libraryInboxAskAgentAll => 'Organize All';
 
   @override
-  String get libraryInboxAskAgentOne => 'Organize with Agent';
+  String get libraryInboxAskAgentOne => 'Organize';
 
   @override
   String get libraryInboxManualConvert => 'Create Entry';
-
-  @override
-  String get libraryInboxClearAll => 'Clear';
 
   @override
   String get libraryInboxClearConfirmTitle => 'Clear Inbox';
@@ -5034,7 +4763,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryInboxOrganizerAutoRerunTitle =>
-      'Auto-rerun previews after split';
+      'Auto-regenerate previews after split';
 
   @override
   String get libraryInboxOrganizerAutoRerunSubtitle =>
@@ -5075,9 +4804,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryInboxCharactersLabel => 'Character Prompts';
 
   @override
-  String get libraryInboxAddCharacter => 'Add Character';
-
-  @override
   String get libraryInboxCharacterNameHint => 'Character name (optional)';
 
   @override
@@ -5091,17 +4817,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryInboxSavedChanges => 'Inbox item updated';
 
   @override
-  String get libraryEditFieldCharacters => 'Character Prompts';
-
-  @override
   String get libraryEditImportWorkspaceChars => 'Import Workbench Characters';
 
   @override
   String get libraryEditWorkspaceCharsEmpty =>
       'No enabled character prompts in workbench';
-
-  @override
-  String get libraryEditFieldLinkedEntries => 'Linked Entries';
 
   @override
   String get libraryEditAddLinkedEntry => 'Link Entry';
@@ -5159,7 +4879,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAgentImageRetentionTitle => 'History image policy';
 
   @override
-  String get settingsAgentImageRetentionPerTurn => 'Collapse each turn';
+  String get settingsAgentImageRetentionPerTurn => 'Current turn only';
 
   @override
   String get settingsAgentImageRetentionRecentCache =>
@@ -5187,12 +4907,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatSessionCacheDriftCount(int count) {
-    return '$count mid-session resets';
+    return '$count cache resets';
   }
 
   @override
   String get chatSessionCacheAffinityHint =>
-      'Mid-session cache resets detected; enable session affinity headers for this model/provider';
+      'Frequent cache resets detected; enable session affinity headers for this model or provider';
 
   @override
   String get settingsDiscardChanges => 'Discard';
@@ -5209,9 +4929,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryInboxOrganizerThinkingEffortTitle => 'Thinking Effort';
-
-  @override
-  String get libraryInboxOrganizerThinkingEffortDefault => 'Default';
 
   @override
   String settingsProviderCacheDivergedHint(int count) {
@@ -5291,15 +5008,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get librarySeriesDissolveConfirmTitle => 'Dissolve Series';
-
-  @override
   String librarySeriesDissolveConfirmMessage(String name) {
     return 'Dissolve series \"$name\"? Entries will not be deleted.';
   }
-
-  @override
-  String get librarySeriesAllBack => 'All';
 
   @override
   String get librarySeriesAddMembers => 'Add Entries';
@@ -5314,12 +5025,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatLibraryPickerSearchHint => 'Search entries or series…';
-
-  @override
-  String get chatLibraryPickerAll => 'All';
-
-  @override
-  String get chatLibraryPickerSeriesTab => 'Series';
 
   @override
   String get chatLibraryPickerEmpty => 'No library entries';
@@ -5343,9 +5048,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatLibraryMentionRemoveTooltip => 'Remove link';
-
-  @override
-  String get chatLibraryMentionBackToAll => 'Back';
 
   @override
   String get librarySortTooltip => 'Sort by';
@@ -5425,28 +5127,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importImageDialogTitle => 'Import Image';
 
   @override
-  String get pasteActionImg2Img => 'Use for Img2Img';
-
-  @override
   String get pasteActionInpaint => 'Use for Inpaint';
-
-  @override
-  String get metadataSendToImg2Img => 'Use for Img2Img';
-
-  @override
-  String get metadataSendToInpaint => 'Use for Inpaint';
-
-  @override
-  String get inpaintImportImage => 'Import Image';
 
   @override
   String get pasteActionImportToCanvas => 'Import to Canvas';
 
   @override
   String get canvasImportedToCanvas => 'Imported to canvas';
-
-  @override
-  String get metadataImportToCanvas => 'Import to Canvas';
 
   @override
   String get settingsSectionSemanticSearch => 'Semantic Search & Rerank';
@@ -5526,9 +5213,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSemanticSyncNow => 'Sync Now';
-
-  @override
   String get settingsSemanticSyncing => 'Syncing…';
 
   @override
@@ -5553,7 +5237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDanbooruRemoteUrlSubtitleLocalFirst =>
-      'Tag search uses local vector pack first; used for related tags & artists';
+      'Tag search uses local vector pack first; this URL is used for related tags & artists';
 
   @override
   String get settingsDanbooruRemoteUrlSubtitleRemote =>
@@ -5578,9 +5262,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDanbooruVectorIndexImport => 'Import';
-
-  @override
-  String get settingsDanbooruVectorIndexDownload => 'Download';
 
   @override
   String get settingsDanbooruVectorIndexDownloading => 'Downloading…';
@@ -5615,9 +5296,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionImageStorage => 'Image Storage & Export';
 
   @override
-  String get settingsTabCloudSync => 'Cloud Sync';
-
-  @override
   String get cloudSyncSidebarLabel => 'Sync';
 
   @override
@@ -5633,7 +5311,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncConnectionSection => 'Cloudflare Worker Connection';
 
   @override
-  String get cloudSyncScopesSection => 'Sync Modules';
+  String get cloudSyncScopesSection => 'Sync Content';
 
   @override
   String get cloudSyncAutoAndQuotaSection => 'Auto Sync & Free-Tier Guard';
@@ -5656,7 +5334,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Preferences, Defaults, Theme & Watermark';
 
   @override
-  String get cloudSyncScopeUsageLedger => 'Token Usage Ledger';
+  String get cloudSyncScopeUsageLedger => 'Usage Ledger';
 
   @override
   String get cloudSyncScopeProviderProfiles =>
@@ -5695,11 +5373,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get cloudSyncRunGc => 'Clean Orphan Blobs';
+  String get cloudSyncRunGc => 'Clean Unused Files';
 
   @override
   String cloudSyncGcDone(int count) {
-    return 'Removed $count unreferenced cloud blobs';
+    return 'Removed $count unused cloud files';
   }
 
   @override
@@ -5709,7 +5387,7 @@ class AppLocalizationsEn extends AppLocalizations {
     int blobs,
     String sizeMb,
   ) {
-    return 'Worker v$version · $entries entries · $blobs blobs ($sizeMb MB)';
+    return 'Worker v$version · $entries entries · $blobs files ($sizeMb MB)';
   }
 
   @override
@@ -5777,9 +5455,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncDiffActionUpload => 'Upload';
 
   @override
-  String get cloudSyncDiffActionDownload => 'Download';
-
-  @override
   String get cloudSyncDiffActionDeleteLocal => 'Del Local';
 
   @override
@@ -5825,9 +5500,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudSyncHistoryEmpty => 'No sync history yet';
 
   @override
-  String get cloudSyncHistoryModeAuto => 'Auto';
-
-  @override
   String get cloudSyncHistoryModeManual => 'Manual';
 
   @override
@@ -5871,9 +5543,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudSyncDiffWinningTag => 'Selected';
-
-  @override
-  String get cloudSyncDiffEmptyValue => 'None';
 
   @override
   String cloudSyncDiffConfirmWithCount(int count) {
@@ -5931,9 +5600,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsMobileDockModeExpanded => 'Expanded';
 
   @override
-  String get settingsMobileDockReset => 'Reset';
-
-  @override
   String get settingsMobileDockVisibleTitle => 'Active Icons';
 
   @override
@@ -5985,9 +5651,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsGroupCreation => 'Creation';
-
-  @override
-  String get settingsGroupAssistant => 'Assistant';
 
   @override
   String get settingsGroupApp => 'App';
@@ -6223,11 +5886,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get organizerPreviewEmptyBytes =>
-      'Preview generation returned empty bytes.';
+      'Preview generation returned empty data.';
 
   @override
-  String get organizerPreviewSaveFailed =>
-      'Failed to save preview image to disk.';
+  String get organizerPreviewSaveFailed => 'Failed to save preview image.';
 
   @override
   String organizerPreviewEntryNotFound(String title) {
@@ -6300,14 +5962,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String organizerLogAutoRerunSegment(String state) {
-    return 'Auto-rerun preview: $state';
+    return 'Auto-regenerate preview: $state';
   }
 
   @override
   String get organizerLogEnabled => 'On';
-
-  @override
-  String get organizerLogDisabled => 'Off';
 
   @override
   String organizerLogPresetSegment(String name) {

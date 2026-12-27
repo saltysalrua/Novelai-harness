@@ -398,12 +398,8 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   Widget _buildSummaryRow(BuildContext context, ImageMetadataResult meta) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final widthStr = meta.width != null
-        ? '${meta.width}'
-        : l10n.metadataDimensionAuto;
-    final heightStr = meta.height != null
-        ? '${meta.height}'
-        : l10n.metadataDimensionAuto;
+    final widthStr = meta.width != null ? '${meta.width}' : l10n.commonAuto;
+    final heightStr = meta.height != null ? '${meta.height}' : l10n.commonAuto;
 
     return Wrap(
       spacing: 8,
@@ -453,17 +449,17 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     String labelOf(MetadataImportField field) => switch (field) {
       MetadataImportField.prompt => l10n.metadataPromptTitle,
       MetadataImportField.negativePrompt => l10n.metadataNegativePromptTitle,
-      MetadataImportField.characters => l10n.metadataCharacterPromptsTitle,
-      MetadataImportField.model => l10n.metadataParamModel,
+      MetadataImportField.characters => l10n.charPromptDeckTabCharacter,
+      MetadataImportField.model => l10n.paramsSectionModel,
       MetadataImportField.resolution => l10n.resolutionTitle,
-      MetadataImportField.sampler => l10n.metadataParamSampler,
-      MetadataImportField.steps => l10n.metadataParamSteps,
+      MetadataImportField.sampler => l10n.paramsSectionSampler,
+      MetadataImportField.steps => l10n.paramsSteps,
       MetadataImportField.scale => 'CFG Scale',
       MetadataImportField.cfgRescale => 'CFG Rescale',
-      MetadataImportField.seed => l10n.metadataParamSeed,
-      MetadataImportField.noiseSchedule => l10n.metadataParamNoiseSchedule,
+      MetadataImportField.seed => l10n.paramsSectionSeed,
+      MetadataImportField.noiseSchedule => l10n.paramsSectionNoiseSchedule,
       MetadataImportField.quality => l10n.metadataImportQuality,
-      MetadataImportField.ucPreset => l10n.metadataParamUcPreset,
+      MetadataImportField.ucPreset => l10n.promptsUcPreset,
       MetadataImportField.transparentBackground =>
         l10n.metadataParamTransparentBg,
     };
@@ -535,7 +531,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionTitle(text: l10n.metadataCharacterPromptsTitle),
+        _SectionTitle(text: l10n.charPromptDeckTabCharacter),
         const SizedBox(height: 6),
         ...List.generate(meta.characterPrompts.length, (idx) {
           final prompt = meta.characterPrompts[idx];
@@ -553,7 +549,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.metadataCharacterIndex(idx + 1),
+                  l10n.charPromptDefaultName(idx + 1),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -588,17 +584,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     final l10n = context.l10n;
     final items = <_ParamItem>[
       _ParamItem(
-        l10n.metadataParamModel,
+        l10n.paramsSectionModel,
         meta.model ?? l10n.metadataParamUnknown,
       ),
-      _ParamItem(
-        l10n.metadataParamSampler,
-        meta.sampler ?? l10n.metadataParamDefault,
-      ),
-      _ParamItem(
-        l10n.metadataParamSteps,
-        meta.steps != null ? '${meta.steps}' : '28',
-      ),
+      _ParamItem(l10n.paramsSectionSampler, meta.sampler ?? l10n.commonDefault),
+      _ParamItem(l10n.paramsSteps, meta.steps != null ? '${meta.steps}' : '28'),
       _ParamItem(
         'CFG Scale',
         meta.scale != null ? '${meta.scale}' : '5.0',
@@ -607,16 +597,16 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       if (meta.cfgRescale != null && meta.cfgRescale! > 0)
         _ParamItem('CFG Rescale', '${meta.cfgRescale}', isMonospace: true),
       _ParamItem(
-        l10n.metadataParamSeed,
-        meta.seed != null ? '${meta.seed}' : l10n.metadataParamSeedRandom,
+        l10n.paramsSectionSeed,
+        meta.seed != null ? '${meta.seed}' : l10n.paramsSeedModeRandomShort,
         isMonospace: true,
       ),
       if (meta.noiseSchedule != null)
-        _ParamItem(l10n.metadataParamNoiseSchedule, meta.noiseSchedule!),
+        _ParamItem(l10n.paramsSectionNoiseSchedule, meta.noiseSchedule!),
       if (meta.qualityPreset != null)
         _ParamItem(l10n.metadataParamQualityPreset, meta.qualityPreset!),
       if (meta.ucPreset != null)
-        _ParamItem(l10n.metadataParamUcPreset, meta.ucPreset!),
+        _ParamItem(l10n.promptsUcPreset, meta.ucPreset!),
       if (meta.transparentBackground == true)
         _ParamItem(l10n.metadataParamTransparentBg, l10n.metadataParamEnabled),
     ];
@@ -767,7 +757,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.add_photo_alternate_outlined,
-          label: l10n.metadataImportToCanvas,
+          label: l10n.pasteActionImportToCanvas,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
@@ -789,7 +779,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.transform_outlined,
-          label: l10n.metadataSendToImg2Img,
+          label: l10n.canvasActionSendToImg2Img,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {
@@ -813,7 +803,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         ),
         AppToolChip(
           icon: Icons.auto_fix_high_outlined,
-          label: l10n.metadataSendToInpaint,
+          label: l10n.pasteActionInpaint,
           variant: AppToolChipVariant.tinted,
           unselectedBackgroundColor: colors.elevatedBackground,
           onTap: () async {

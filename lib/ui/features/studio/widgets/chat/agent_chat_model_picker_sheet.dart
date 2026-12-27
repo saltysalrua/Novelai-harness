@@ -95,7 +95,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                     child: AppSearchField(
                       key: const ValueKey('chat_model_search_field'),
                       hintText: isPresetsSection
-                          ? l10n.settingsTabPresets
+                          ? l10n.assistantSegmentPresets
                           : l10n.settingsSearchModelHint,
                       debounceDuration: const Duration(milliseconds: 150),
                       onChanged: (q) =>
@@ -188,7 +188,7 @@ class _ModelPickerSectionTabs extends StatelessWidget {
               AppSegmentedItem<_ChatPickerSection>(
                 key: const ValueKey('chat_picker_tab_presets'),
                 value: _ChatPickerSection.presets,
-                label: l10n.settingsTabPresets,
+                label: l10n.assistantSegmentPresets,
               ),
             ],
             selectedValue: section,

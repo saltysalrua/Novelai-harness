@@ -94,7 +94,7 @@ class _BoardRectAnnotationOverlayState
               actions: [
                 ContextMenuItem(
                   icon: Icons.auto_fix_high_outlined,
-                  label: context.l10n.boardImageSendToInpaint,
+                  label: context.l10n.canvasActionSendToInpaint,
                   onTap: () => widget.viewModel.inpaint.sendAnnotation(
                     imgNode.image,
                     ann,

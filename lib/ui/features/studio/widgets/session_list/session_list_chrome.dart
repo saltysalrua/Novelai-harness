@@ -220,7 +220,7 @@ class SessionListCompactLayout extends StatelessWidget {
             children: [
               AppIconButton(
                 icon: Icons.arrow_back_rounded,
-                tooltip: l10n.sessionBackTooltip,
+                tooltip: l10n.rewindBackAction,
                 size: 36,
                 iconSize: 18,
                 radius: AppRadius.pill,
@@ -260,7 +260,7 @@ class SessionListCompactLayout extends StatelessWidget {
                   icon: selecting
                       ? Icons.close_rounded
                       : Icons.checklist_rounded,
-                  tooltip: selecting ? l10n.sessionCancel : l10n.sessionManage,
+                  tooltip: selecting ? l10n.cancel : l10n.sessionManage,
                   size: 36,
                   iconSize: 18,
                   radius: AppRadius.pill,
@@ -490,7 +490,7 @@ class SessionListDesktopLayout extends StatelessWidget {
                 children: [
                   AppIconButton(
                     icon: Icons.arrow_back_rounded,
-                    tooltip: l10n.sessionBackTooltip,
+                    tooltip: l10n.rewindBackAction,
                     size: 28,
                     iconSize: 16,
                     radius: AppRadius.pill,
@@ -564,7 +564,7 @@ class SessionListDesktopLayout extends StatelessWidget {
                   const SizedBox(width: 6),
                   SessionManageTogglePill(
                     selecting: selecting,
-                    label: selecting ? l10n.sessionCancel : l10n.sessionManage,
+                    label: selecting ? l10n.cancel : l10n.sessionManage,
                     onTap: showBusyVisual ? null : onToggleSelecting,
                   ),
                 ],

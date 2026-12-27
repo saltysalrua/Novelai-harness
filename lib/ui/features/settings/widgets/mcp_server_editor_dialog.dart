@@ -168,7 +168,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
     return AppDialogScaffold(
       minimalChrome: true,
       title: widget.server == null
-          ? l10n.mcpDialogNewTitle
+          ? l10n.mcpAddServer
           : l10n.mcpDialogEditTitle(widget.server!.name),
       subtitle: widget.server?.id,
       width: 580,

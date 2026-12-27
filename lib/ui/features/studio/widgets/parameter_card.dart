@@ -281,7 +281,7 @@ class MobileUnifiedInpaintWorkspaceState
                             const SizedBox(width: 6),
                             AppIconButton(
                               icon: Icons.add_photo_alternate_outlined,
-                              tooltip: l10n.inpaintImportImage,
+                              tooltip: l10n.importImageDialogTitle,
                               size: 36,
                               iconSize: 17.5,
                               radius: AppRadius.pill,

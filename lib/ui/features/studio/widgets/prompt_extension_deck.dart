@@ -258,7 +258,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                 ),
                 AppSegmentedItem(
                   value: false,
-                  label: l10n.charPromptPositionCustom,
+                  label: l10n.commonCustom,
                   icon: Icons.open_with_rounded,
                 ),
               ],

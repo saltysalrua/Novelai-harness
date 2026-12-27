@@ -87,7 +87,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       key: const Key('library_inbox_clear_all_button'),
                       icon: Icons.delete_sweep_outlined,
                       iconSize: 15,
-                      label: l10n.libraryInboxClearAll,
+                      label: l10n.clear,
                       variant: AppActionButtonVariant.ghost,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -353,7 +353,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         key: const Key('library_close_button'),
         icon: Icons.arrow_back_rounded,
         iconSize: 15,
-        label: l10n.libraryReturn,
+        label: l10n.commonBack,
         variant: AppActionButtonVariant.ghost,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         onPressed: widget.onClose,

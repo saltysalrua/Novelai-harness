@@ -119,9 +119,7 @@ mixin _WorkbenchCharactersMixin on _WorkbenchControllerCore {
     final character = NaiCharacterPrompt.create(
       name:
           name ??
-          _host.l10n.vmCharacterDefaultName(
-            _params.characterPrompts.length + 1,
-          ),
+          _host.l10n.charPromptDefaultName(_params.characterPrompts.length + 1),
       prompt: initialPrompt,
       negativePrompt: initialNegative,
     );

@@ -253,8 +253,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       context,
       title: l10n.sessionDeleteTitle,
       message: l10n.sessionDeleteBatchConfirm(ids.length),
-      confirmLabel: l10n.sessionDeleteConfirmButton,
-      cancelLabel: l10n.sessionCancel,
+      confirmLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
       isDestructive: true,
     );
     if (!mounted || confirmed != true) return;
@@ -277,8 +277,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       initialValue: session.title,
       hintText: l10n.sessionRenameHint,
       icon: Icons.edit_outlined,
-      confirmLabel: l10n.sessionSave,
-      cancelLabel: l10n.sessionCancel,
+      confirmLabel: l10n.save,
+      cancelLabel: l10n.cancel,
     );
     if (mounted && newName != null && newName.trim().isNotEmpty) {
       await _runAction(
@@ -293,8 +293,8 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
       context,
       title: l10n.sessionDeleteTitle,
       message: l10n.sessionDeleteConfirm(session.title),
-      confirmLabel: l10n.sessionDeleteConfirmButton,
-      cancelLabel: l10n.sessionCancel,
+      confirmLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
       isDestructive: true,
     );
     if (mounted && confirmed == true) {
@@ -319,7 +319,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         ),
         ContextMenuItem(
           icon: Icons.delete_outline_rounded,
-          label: l10n.sessionDeleteAction,
+          label: l10n.delete,
           isDestructive: true,
           onTap: _busy ? null : () => _showDeleteConfirmDialog(session),
         ),

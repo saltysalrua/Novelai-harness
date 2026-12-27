@@ -263,7 +263,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   AppActionButton(
                     icon: Icons.arrow_back_rounded,
                     iconSize: 14,
-                    label: l10n.librarySeriesAllBack,
+                    label: l10n.commonAll,
                     variant: AppActionButtonVariant.ghost,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,

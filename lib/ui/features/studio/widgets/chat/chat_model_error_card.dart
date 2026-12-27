@@ -47,7 +47,7 @@ class ChatModelErrorCard extends StatelessWidget {
     final title = l10n?.chatModelErrorTitle ?? '模型调用失败';
     final dismissTooltip = l10n?.chatModelErrorDismissTooltip ?? '关闭错误提示';
     final copyTooltip = l10n?.chatCopyMessageTooltip ?? '复制内容';
-    final copiedTooltip = l10n?.chatCopiedTooltip ?? '已复制';
+    final copiedTooltip = l10n?.commonCopied ?? '已复制';
     final label = modelLabel?.trim();
 
     return Padding(

@@ -172,7 +172,7 @@ class ParametersComfySamplingSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(l10n.comfySamplerLabel),
+              SectionHeader(l10n.paramsSectionSampler),
               const SizedBox(height: 8),
               AppDropdown<String>.simple(
                 value: viewModel.comfyUi.sampler,
