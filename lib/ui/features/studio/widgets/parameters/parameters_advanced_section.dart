@@ -29,11 +29,19 @@ class ParametersAdvancedSection extends StatelessWidget {
 
     return AppCollapsibleSection(
       title: l10n.paramsSectionAdvanced,
-      isCard: false,
-      headerPadding: const EdgeInsets.symmetric(vertical: 10),
-      contentPadding: const EdgeInsets.only(
-        top: AppSpacing.sm,
-        bottom: AppSpacing.sm,
+      isCard: true,
+      outlined: false,
+      backgroundColor: colors.elevatedBackground,
+      radius: AppRadius.lg,
+      headerPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,8 +67,6 @@ class ParametersAdvancedSection extends StatelessWidget {
             onChanged: (n) =>
                 viewModel.updateParams(params.copyWith(noiseSchedule: n)),
           ),
-          const SizedBox(height: 14),
-          Divider(height: 1, color: colors.borderSubtle),
           const SizedBox(height: AppSpacing.md),
           ListenableBuilder(
             listenable: TickerMode.valuesOf(context).enabled
@@ -73,17 +79,34 @@ class ParametersAdvancedSection extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppSettingTile.switchTile(
-                    title: l10n.paramsStripMetadata,
-                    value: viewModel.canvas.stripMetadata,
-                    onChanged: (val) => viewModel.canvas.setStripMetadata(val),
-                  ),
-                  const SizedBox(height: 10),
-                  AppSettingTile.switchTile(
-                    title: l10n.paramsAddWatermark,
-                    value: viewModel.canvas.enableWatermark,
-                    onChanged: (val) =>
-                        viewModel.canvas.setEnableWatermark(val),
+                  AppSettingGroup(
+                    children: [
+                      AppSettingTile.switchTile(
+                        title: l10n.paramsStripMetadata,
+                        value: viewModel.canvas.stripMetadata,
+                        onChanged: (val) =>
+                            viewModel.canvas.setStripMetadata(val),
+                      ),
+                      AppSettingTile.switchTile(
+                        title: l10n.paramsAddWatermark,
+                        value: viewModel.canvas.enableWatermark,
+                        onChanged: (val) =>
+                            viewModel.canvas.setEnableWatermark(val),
+                      ),
+                      AppPanelReveal(
+                        visible: showKeepOriginal,
+                        openDuration: AppMotionDurations.fast,
+                        closeDuration: AppMotionDurations.quick,
+                        slideOffset: AppMotionDistances.base,
+                        enableBlur: false,
+                        child: AppSettingTile.switchTile(
+                          title: l10n.paramsKeepOriginalImage,
+                          value: viewModel.canvas.keepOriginalImage,
+                          onChanged: (val) =>
+                              viewModel.canvas.setKeepOriginalImage(val),
+                        ),
+                      ),
+                    ],
                   ),
                   AppPanelReveal(
                     visible: viewModel.canvas.enableWatermark,
@@ -92,7 +115,7 @@ class ParametersAdvancedSection extends StatelessWidget {
                     slideOffset: AppMotionDistances.base,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
                       child: ValueListenableBuilder<WatermarkConfig>(
                         valueListenable: viewModel.canvas.watermarkNotifier,
                         builder: (context, wmConfig, _) => WatermarkPadPicker(
@@ -101,22 +124,6 @@ class ParametersAdvancedSection extends StatelessWidget {
                               viewModel.canvas.updateWatermarkConfig(newCfg),
                           viewModel: viewModel,
                         ),
-                      ),
-                    ),
-                  ),
-                  AppPanelReveal(
-                    visible: showKeepOriginal,
-                    openDuration: AppMotionDurations.fast,
-                    closeDuration: AppMotionDurations.quick,
-                    slideOffset: AppMotionDistances.base,
-                    enableBlur: false,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: AppSettingTile.switchTile(
-                        title: l10n.paramsKeepOriginalImage,
-                        value: viewModel.canvas.keepOriginalImage,
-                        onChanged: (val) =>
-                            viewModel.canvas.setKeepOriginalImage(val),
                       ),
                     ),
                   ),

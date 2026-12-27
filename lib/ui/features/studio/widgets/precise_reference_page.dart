@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -562,9 +563,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: context.flatFallbackBorder,
+              boxShadow: context.shadowSurface,
             ),
             child: AppEmptyState(
               icon: Icons.style_outlined,
@@ -716,13 +718,14 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         if (vibes.isNotEmpty && model.usesEncodedVibeTransfer) ...[
           Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 10,
+              horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
+              color: colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
+              border: context.flatFallbackBorder,
+              boxShadow: context.shadowSurface,
             ),
             child: Row(
               children: [
@@ -753,9 +756,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: context.flatFallbackBorder,
+              boxShadow: context.shadowSurface,
             ),
             child: AppEmptyState(
               icon: Icons.auto_awesome_motion_outlined,
@@ -848,9 +852,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              border: context.flatFallbackBorder,
+              boxShadow: context.shadowSurface,
             ),
             child: AppEmptyState(
               icon: Icons.transform_outlined,
@@ -910,14 +915,14 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           AppActionButton(
             label: l10n.referencePasteImage,
             icon: Icons.content_paste_rounded,
-            variant: AppActionButtonVariant.outlined,
+            variant: AppActionButtonVariant.tonal,
             onPressed: _pasteFromClipboard,
           ),
         if (_currentCanvasImage(vm) != null)
           AppActionButton(
             label: l10n.referenceUseCanvasImage,
             icon: Icons.image_outlined,
-            variant: AppActionButtonVariant.outlined,
+            variant: AppActionButtonVariant.tonal,
             onPressed: _addCurrentCanvasImage,
           ),
       ],

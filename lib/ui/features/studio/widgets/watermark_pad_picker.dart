@@ -6,9 +6,11 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -112,106 +114,109 @@ class WatermarkPadPicker extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.mutedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderDefault),
+        color: colors.elevatedBackground,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 1. 水印图片选择区 (侧边栏只显示水印图像卡片)
-          _buildImagePickerRow(context),
-          const SizedBox(height: AppSpacing.md),
+      child: AppSurfaceToneScope(
+        tone: AppSurfaceTone.elevated,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. 水印图片选择区 (侧边栏只显示水印图像卡片)
+            _buildImagePickerRow(context),
+            const SizedBox(height: AppSpacing.md),
 
-          // 2. 位置设置 (手动 2D 画板定位 + 一键智能选位)
-          Row(
-            children: [
-              Text(
-                l10n.watermarkPositionTitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+            // 2. 位置设置 (手动 2D 画板定位 + 一键智能选位)
+            Row(
+              children: [
+                Text(
+                  l10n.watermarkPositionTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              AppIconButton(
-                icon: Icons.auto_awesome,
-                tooltip: l10n.watermarkSmartPositionTooltip,
-                variant: AppIconButtonVariant.ghost,
-                size: 24,
-                iconSize: 13,
-                iconColor: colors.primary,
-                radius: 4,
-                onPressed: () => _applySmartPosition(context),
-              ),
-              const Spacer(),
-              // 位置胶囊：点击开启/关闭画板 2D 交互定位
-              _WatermarkPositionPill(
-                label: _positionLabel(l10n, config.posX, config.posY),
-                isSelected: isEditingOnCanvas,
-                onTap: () {
-                  if (viewModel != null) {
-                    viewModel!.canvas.setEditingWatermarkPosition(
-                      !isEditingOnCanvas,
-                    );
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+                const SizedBox(width: 6),
+                AppIconButton(
+                  icon: Icons.auto_awesome,
+                  tooltip: l10n.watermarkSmartPositionTooltip,
+                  variant: AppIconButtonVariant.ghost,
+                  size: 24,
+                  iconSize: 13,
+                  iconColor: colors.primary,
+                  radius: 4,
+                  onPressed: () => _applySmartPosition(context),
+                ),
+                const Spacer(),
+                // 位置胶囊：点击开启/关闭画板 2D 交互定位
+                _WatermarkPositionPill(
+                  label: _positionLabel(l10n, config.posX, config.posY),
+                  isSelected: isEditingOnCanvas,
+                  onTap: () {
+                    if (viewModel != null) {
+                      viewModel!.canvas.setEditingWatermarkPosition(
+                        !isEditingOnCanvas,
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
 
-          // 3. 智能选位模式 (每次导出时按图像内容自动重选位置)
-          AppSettingTile.switchTile(
-            title: l10n.watermarkAutoPosition,
-            value: config.autoPosition,
-            margin: EdgeInsets.zero,
-            onChanged: (v) => onChanged(config.copyWith(autoPosition: v)),
-          ),
-          const SizedBox(height: AppSpacing.sm),
+            // 3-4. 智能选位模式 & 自动对比度 (合并入分组容器)
+            AppSettingGroup(
+              children: [
+                AppSettingTile.switchTile(
+                  title: l10n.watermarkAutoPosition,
+                  value: config.autoPosition,
+                  onChanged: (v) => onChanged(config.copyWith(autoPosition: v)),
+                ),
+                AppSettingTile.switchTile(
+                  title: l10n.watermarkAutoContrast,
+                  value: config.autoContrast,
+                  onChanged: (v) => onChanged(config.copyWith(autoContrast: v)),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
 
-          // 4. 自动对比度
-          AppSettingTile.switchTile(
-            title: l10n.watermarkAutoContrast,
-            value: config.autoContrast,
-            margin: EdgeInsets.zero,
-            onChanged: (v) => onChanged(config.copyWith(autoContrast: v)),
-          ),
-          const SizedBox(height: AppSpacing.md),
+            // 5. 属性微调滑块 (缩放 / 不透明度 / 边距)
+            AppNumberSlider(
+              title: l10n.watermarkScalePercent,
+              value: config.scalePercent,
+              min: 1.0,
+              max: 50.0,
+              fractionDigits: 1,
+              onChanged: (v) => onChanged(config.copyWith(scalePercent: v)),
+            ),
+            const SizedBox(height: 6),
+            AppNumberSlider(
+              title: l10n.watermarkOpacityPercent,
+              value: config.opacity * 100.0,
+              min: 10.0,
+              max: 100.0,
+              fractionDigits: 0,
+              onChanged: (v) => onChanged(config.copyWith(opacity: v / 100.0)),
+            ),
+            const SizedBox(height: 6),
+            AppNumberSlider(
+              title: l10n.watermarkMarginPercent,
+              value: config.marginPercent,
+              min: 0.0,
+              max: 20.0,
+              fractionDigits: 1,
+              onChanged: (v) => onChanged(config.copyWith(marginPercent: v)),
+            ),
+            const SizedBox(height: AppSpacing.md),
 
-          // 5. 属性微调滑块 (缩放 / 不透明度 / 边距)
-          AppNumberSlider(
-            title: l10n.watermarkScalePercent,
-            value: config.scalePercent,
-            min: 1.0,
-            max: 50.0,
-            fractionDigits: 1,
-            onChanged: (v) => onChanged(config.copyWith(scalePercent: v)),
-          ),
-          const SizedBox(height: 6),
-          AppNumberSlider(
-            title: l10n.watermarkOpacityPercent,
-            value: config.opacity * 100.0,
-            min: 10.0,
-            max: 100.0,
-            fractionDigits: 0,
-            onChanged: (v) => onChanged(config.copyWith(opacity: v / 100.0)),
-          ),
-          const SizedBox(height: 6),
-          AppNumberSlider(
-            title: l10n.watermarkMarginPercent,
-            value: config.marginPercent,
-            min: 0.0,
-            max: 20.0,
-            fractionDigits: 1,
-            onChanged: (v) => onChanged(config.copyWith(marginPercent: v)),
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // 6. 盲水印 (DCT 频域隐形水印)
-          _buildBlindWatermarkSection(context),
-        ],
+            // 6. 盲水印 (DCT 频域隐形水印)
+            _buildBlindWatermarkSection(context),
+          ],
+        ),
       ),
     );
   }
@@ -224,102 +229,93 @@ class WatermarkPadPicker extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderDefault),
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowControl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.visibility_off_outlined,
-                size: 13,
-                color: colors.textSecondary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                l10n.watermarkBlindTitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+      child: AppSurfaceToneScope(
+        tone: AppSurfaceTone.card,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.visibility_off_outlined,
+                  size: 13,
+                  color: colors.textSecondary,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            l10n.watermarkBlindSubtitle,
-            style: TextStyle(fontSize: 10, color: colors.textSecondary),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Text(
-                l10n.charPromptEnable,
-                style: TextStyle(fontSize: 12, color: colors.textPrimary),
-              ),
-              const Spacer(),
-              AppSwitch(
-                value: config.blindEnabled,
-                onChanged: (v) => onChanged(config.copyWith(blindEnabled: v)),
-              ),
-            ],
-          ),
-          AppPanelReveal(
-            visible: config.blindEnabled,
-            openDuration: AppMotionDurations.fast,
-            closeDuration: AppMotionDurations.quick,
-            slideOffset: AppMotionDistances.base,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextFormField(
-                    initialValue: config.blindText,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: l10n.watermarkBlindTextHint,
-                      hintStyle: TextStyle(
-                        fontSize: 11,
-                        color: colors.textSecondary,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: 7,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(AppRadius.smMd),
+                const SizedBox(width: 6),
+                Text(
+                  l10n.watermarkBlindTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              l10n.watermarkBlindSubtitle,
+              style: TextStyle(fontSize: 10, color: colors.textSecondary),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Text(
+                  l10n.charPromptEnable,
+                  style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                ),
+                const Spacer(),
+                AppSwitch(
+                  value: config.blindEnabled,
+                  onChanged: (v) => onChanged(config.copyWith(blindEnabled: v)),
+                ),
+              ],
+            ),
+            AppPanelReveal(
+              visible: config.blindEnabled,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Builder(
+                      builder: (fieldContext) => TextFormField(
+                        initialValue: config.blindText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textPrimary,
                         ),
-                        borderSide: BorderSide(color: colors.borderDefault),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(AppRadius.smMd),
+                        decoration: appSoftInputDecoration(
+                          fieldContext,
+                          hintText: l10n.watermarkBlindTextHint,
+                          singleLine: true,
                         ),
-                        borderSide: BorderSide(color: colors.primary),
+                        onChanged: (v) =>
+                            onChanged(config.copyWith(blindText: v)),
                       ),
                     ),
-                    onChanged: (v) => onChanged(config.copyWith(blindText: v)),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  AppNumberSlider.integer(
-                    title: l10n.watermarkBlindStrength,
-                    value: config.blindStrength,
-                    min: 1,
-                    max: 5,
-                    onChanged: (v) =>
-                        onChanged(config.copyWith(blindStrength: v)),
-                  ),
-                ],
+                    const SizedBox(height: AppSpacing.sm),
+                    AppNumberSlider.integer(
+                      title: l10n.watermarkBlindStrength,
+                      value: config.blindStrength,
+                      min: 1,
+                      max: 5,
+                      onChanged: (v) =>
+                          onChanged(config.copyWith(blindStrength: v)),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -334,7 +330,8 @@ class WatermarkPadPicker extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.borderDefault),
+          border: context.flatFallbackBorder,
+          boxShadow: context.shadowControl,
         ),
         child: Row(
           children: [
@@ -392,38 +389,36 @@ class WatermarkPadPicker extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.card,
       onTap: canPickImage ? () => _pickImage(context) : null,
+      padding: const EdgeInsets.symmetric(
+        vertical: 14,
+        horizontal: AppSpacing.md,
+      ),
+      backgroundColor: colors.cardBackground,
+      hoverColor: context.groupedRowHoverColor,
+      borderColor: context.flatFallbackBorderColor,
+      hoverBorderColor: context.isFlatShadowMode ? colors.borderHover : null,
+      boxShadow: context.shadowControl,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       semanticButton: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 14,
-          horizontal: AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.borderDefault),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.add_photo_alternate_outlined,
-              size: 18,
-              color: colors.primary,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.add_photo_alternate_outlined,
+            size: 18,
+            color: colors.primary,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            l10n.watermarkSelectLocalImage,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: colors.textPrimary,
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              l10n.watermarkSelectLocalImage,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: colors.textPrimary,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -473,12 +468,12 @@ class _WatermarkPositionPill extends StatelessWidget {
             vertical: 3,
           ),
           decoration: BoxDecoration(
-            color: isSelected ? colors.primary : colors.mutedBackground,
+            color: isSelected ? colors.primary : colors.cardBackground,
             borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: Border.all(
-              color: isSelected ? colors.primary : colors.borderDefault,
-              width: 1.0,
-            ),
+            border: isSelected
+                ? Border.all(color: colors.primary, width: 1.0)
+                : context.flatFallbackBorder,
+            boxShadow: context.shadowControl,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

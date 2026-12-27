@@ -18,6 +18,10 @@ class InpaintGeometryCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return AppCollapsibleSection(
+      isCard: true,
+      outlined: false,
+      backgroundColor: colors.elevatedBackground,
+      radius: AppRadius.lg,
       initiallyExpanded: true,
       headerPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,

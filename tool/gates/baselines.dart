@@ -240,8 +240,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/novelai_key_switcher.dart': 10,
   'lib/ui/features/studio/widgets/palette_inspector_dialog.dart': 2,
   'lib/ui/features/studio/widgets/parameter_card.dart': 3,
-  'lib/ui/features/studio/widgets/parameters/parameters_advanced_section.dart':
-      5,
   'lib/ui/features/studio/widgets/parameters/parameters_comfy_sections.dart': 1,
   'lib/ui/features/studio/widgets/parameters/parameters_model_section.dart': 2,
   'lib/ui/features/studio/widgets/parameters/parameters_seed_and_sampler_row.dart':
@@ -249,7 +247,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/parameters/parameters_seed_settings_overlay.dart':
       6,
   'lib/ui/features/studio/widgets/parameters_page.dart': 4,
-  'lib/ui/features/studio/widgets/precise_reference_page.dart': 7,
+  'lib/ui/features/studio/widgets/precise_reference_page.dart': 6,
   'lib/ui/features/studio/widgets/prompt_combo_apply_dialog.dart': 17,
   'lib/ui/features/studio/widgets/prompt_combo_card.dart': 4,
   'lib/ui/features/studio/widgets/prompt_combo_edit_dialog.dart': 7,
@@ -259,7 +257,7 @@ const Map<String, int> kRawSpacingBaseline = {
       23,
   'lib/ui/features/studio/widgets/prompt_combo_editor/prompt_combo_picker_sheets.dart':
       7,
-  'lib/ui/features/studio/widgets/prompt_editor_card.dart': 6,
+  'lib/ui/features/studio/widgets/prompt_editor_card.dart': 5,
   'lib/ui/features/studio/widgets/prompt_extension_deck.dart': 8,
   'lib/ui/features/studio/widgets/prompt_inbox_card.dart': 10,
   'lib/ui/features/studio/widgets/prompt_inbox_detail_dialog.dart': 14,
@@ -295,7 +293,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/tag_autocomplete_card.dart': 11,
   'lib/ui/features/studio/widgets/tag_browser_dialog.dart': 8,
   'lib/ui/features/studio/widgets/tag_suggestion_tile.dart': 1,
-  'lib/ui/features/studio/widgets/watermark_pad_picker.dart': 11,
+  'lib/ui/features/studio/widgets/watermark_pad_picker.dart': 9,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_cards.dart': 11,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart': 5,
   'lib/ui/shared/widgets/cloud_sync/cloud_sync_history_dialog.dart': 18,

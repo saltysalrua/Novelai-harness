@@ -247,8 +247,8 @@ Widget? buildPositivePromptToolbar(
     label: l10n.promptsTransparentBackground,
     height: 28,
     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-    unselectedBackgroundColor: colors.canvasBackground,
-    borderColor: colors.borderDefault,
+    unselectedBackgroundColor: colors.cardBackground,
+    borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
     onTap: () => togglePromptTransparentBg(viewModel, promptController),
   );
   return Wrap(

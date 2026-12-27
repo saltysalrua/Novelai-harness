@@ -32,68 +32,72 @@ class _ReferenceCardShell extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: enabled ? colors.borderDefault : colors.borderSubtle,
-        ),
+        color: colors.elevatedBackground,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _ThumbnailButton(
-                bytes: bytes,
-                enabled: enabled,
-                fallbackIcon: fallbackIcon,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: enabled ? colors.textPrimary : colors.textMuted,
-                      ),
-                    ),
-                    if (badgeLabel != null) ...[
-                      const SizedBox(height: AppSpacing.xs),
-                      AppBadge.pill(
-                        label: badgeLabel!,
-                        variant: badgeVariant,
-                        fontSize: 10,
-                      ),
-                    ],
-                  ],
+      child: AppSurfaceToneScope(
+        tone: AppSurfaceTone.elevated,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _ThumbnailButton(
+                  bytes: bytes,
+                  enabled: enabled,
+                  fallbackIcon: fallbackIcon,
                 ),
-              ),
-              const SizedBox(width: 6),
-              AppSwitch(
-                value: enabled,
-                width: 34,
-                height: 20,
-                onChanged: onEnabledChanged,
-              ),
-              const SizedBox(width: 6),
-              AppIconButton(
-                icon: Icons.close_rounded,
-                size: 28,
-                iconSize: 15,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: l10n.delete,
-                onPressed: onRemove,
-              ),
-            ],
-          ),
-          ...children,
-        ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: enabled
+                              ? colors.textPrimary
+                              : colors.textMuted,
+                        ),
+                      ),
+                      if (badgeLabel != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        AppBadge.pill(
+                          label: badgeLabel!,
+                          variant: badgeVariant,
+                          fontSize: 10,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AppSwitch(
+                  value: enabled,
+                  width: 34,
+                  height: 20,
+                  onChanged: onEnabledChanged,
+                ),
+                const SizedBox(width: 6),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  size: 28,
+                  iconSize: 15,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.delete,
+                  onPressed: onRemove,
+                ),
+              ],
+            ),
+            ...children,
+          ],
+        ),
       ),
     );
   }
@@ -355,7 +359,7 @@ class _VibeReferenceCard extends StatelessWidget {
               AppActionButton(
                 label: isEncoding ? l10n.vibeEncodingNow : l10n.vibeEncodeNow,
                 icon: Icons.memory_rounded,
-                variant: AppActionButtonVariant.outlined,
+                variant: AppActionButtonVariant.tonal,
                 isLoading: isEncoding,
                 onPressed: isEncoding ? null : onEncodeNow,
               ),
@@ -456,7 +460,7 @@ class _Img2ImgReferenceCard extends StatelessWidget {
               targetResolution!.height,
             ),
             icon: Icons.aspect_ratio_rounded,
-            variant: AppActionButtonVariant.outlined,
+            variant: AppActionButtonVariant.tonal,
             onPressed: onSyncResolution,
           ),
         ],

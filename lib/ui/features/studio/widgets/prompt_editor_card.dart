@@ -127,35 +127,50 @@ class PromptEditorCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final actions = showQuickActions && !readOnly;
+    final Widget editorField = ResizableTextField(
+      controller: controller,
+      onChanged: onChanged,
+      hintText: hintText,
+      defaultHeight: _defaultInputHeight,
+      initialHeight: initialHeight,
+      onHeightChanged: onHeightChanged,
+      minHeight: minHeight,
+      maxHeight: maxHeight,
+      resizeTooltip: l10n.promptsResizePromptTooltip,
+      enableAutocomplete: enableAutocomplete && !readOnly,
+      showTranslation: showTranslation,
+      readOnly: readOnly,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      style: TextStyle(fontSize: 14, height: 1.48, color: colors.textPrimary),
+      hintStyle: TextStyle(fontSize: 13, height: 1.48, color: colors.textMuted),
+    );
+    final Widget framedEditorField = embedded
+        ? editorField
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: context.flatFallbackBorder,
+                boxShadow: context.shadowControl,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: editorField,
+              ),
+            ),
+          );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (headerTags.isNotEmpty) _TagPanel(tags: headerTags, atTop: true),
-        ResizableTextField(
-          controller: controller,
-          onChanged: onChanged,
-          hintText: hintText,
-          defaultHeight: _defaultInputHeight,
-          initialHeight: initialHeight,
-          onHeightChanged: onHeightChanged,
-          minHeight: minHeight,
-          maxHeight: maxHeight,
-          resizeTooltip: l10n.promptsResizePromptTooltip,
-          enableAutocomplete: enableAutocomplete && !readOnly,
-          showTranslation: showTranslation,
-          readOnly: readOnly,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.48,
-            color: colors.textPrimary,
-          ),
-          hintStyle: TextStyle(
-            fontSize: 13,
-            height: 1.48,
-            color: colors.textMuted,
-          ),
-        ),
+        framedEditorField,
         if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
         if (toolbar != null || actions)
           Padding(
@@ -234,7 +249,12 @@ class PromptEditorCard extends StatelessWidget {
       ],
     );
     if (embedded) return content;
-    return AppCard(padding: EdgeInsets.zero, child: content);
+    return AppCard(
+      padding: EdgeInsets.zero,
+      backgroundColor: colors.elevatedBackground,
+      borderWidth: 0,
+      child: content,
+    );
   }
 }
 
@@ -347,28 +367,35 @@ class _QuickActionButton extends StatelessWidget {
       child: AppTactileSurface(
         tier: AppTactileTier.micro,
         onTap: onTap,
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        backgroundColor: colors.canvasBackground,
-        hoverColor: colors.primary.withValues(alpha: 0.1),
-        borderColor: colors.borderSubtle,
-        hoverBorderColor: colors.borderHover,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        height: 28,
+        constraints: const BoxConstraints(minWidth: 28),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        backgroundColor: colors.cardBackground,
+        hoverColor: context.isDarkMode
+            ? colors.mutedBackground
+            : colors.primaryTint,
+        borderColor: context.flatFallbackBorderColor,
+        hoverBorderColor: context.isFlatShadowMode ? colors.borderHover : null,
+        boxShadow: context.shadowControl,
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
         semanticLabel: tooltip,
         semanticButton: true,
-        child: Center(
-          widthFactor: 1.0,
-          child: icon != null
-              ? Icon(icon, size: 13, color: colors.textSecondary)
-              : Text(
-                  label ?? '',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
+        builder: (context, isHovered) {
+          final foreground = isHovered ? colors.primary : colors.textPrimary;
+          return Center(
+            widthFactor: 1.0,
+            child: icon != null
+                ? Icon(icon, size: 14, color: foreground)
+                : Text(
+                    label ?? '',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
                   ),
-                ),
-        ),
+          );
+        },
       ),
     );
   }
