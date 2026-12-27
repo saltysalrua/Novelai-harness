@@ -172,7 +172,7 @@ class _InpaintResultReviewStore {
 }
 
 /// 局部修复 / AI 整图编辑领域控制器的宿主最小接口。
-abstract interface class InpaintControllerHost {
+abstract interface class InpaintHost {
   AppConfig get config;
   NaiGenerationParams get generationParams;
   AppLocalizations get l10n;
@@ -205,7 +205,7 @@ abstract interface class InpaintControllerHost {
 ///
 /// 通知分级策略 (与 BoardController 对齐)：
 /// - 蒙版描边、框选、撤销/重做、滑块微调、工具切换等局部变更只触发自身
-///   `super.notifyListeners()`，由修复页与修复画板局部消费，不触发全工作台重建；
+///   [notifyListeners]，由修复页与修复画板局部消费，不触发全工作台重建；
 /// - 执行态启停 (`isExecutingInpaint` / `isExecutingAiEdit`) 等需外壳同步的
 ///   低频状态变更经 [_broadcastShell] 同步触发局部通知与宿主壳通知。
 class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
@@ -216,7 +216,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
   }) : _canvasMode = canvasMode ?? CanvasModeController(),
        _ownsCanvasMode = canvasMode == null;
 
-  final InpaintControllerHost _host;
+  final InpaintHost _host;
   final NovelAiRepository _repository;
   final CanvasModeController _canvasMode;
   final bool _ownsCanvasMode;

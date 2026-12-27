@@ -65,7 +65,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   // 卡片本地拖拽增量 (经 Transform.translate 合批渲染，零逐帧 setState)
   final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
-  bool _isCardDragging = false;
+  final ValueNotifier<bool> _isCardDragging = ValueNotifier<bool>(false);
 
   // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，拖拽期间冻结 cacheWidth)
   final ValueNotifier<Size?> _liveCardSize = ValueNotifier<Size?>(null);
@@ -80,6 +80,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
   void dispose() {
     _creatingSelection.dispose();
     _dragDelta.dispose();
+    _isCardDragging.dispose();
     _liveCardSize.dispose();
     super.dispose();
   }
@@ -161,7 +162,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 // 1. 卡片顶部拖拽手柄条 + 连线端口 (仅参考图可拉线)
                 _BoardImageCardHeader(
                   imageNode: imgNode,
-                  onPanStart: () => _isCardDragging = true,
+                  isDragging: _isCardDragging,
+                  onPanStart: () => _isCardDragging.value = true,
                   onPanUpdate: _updateCardDrag,
                   onPanEnd: _commitCardDrag,
                   onStartWire: () => widget.onStartWireFromImage(
@@ -278,7 +280,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
   }
 
   void _updateCardDrag(Offset delta) {
-    if (!_isCardDragging) return;
+    if (!_isCardDragging.value) return;
     final nextDelta = _dragDelta.value + delta;
     _dragDelta.value = nextDelta;
     widget.live.setNodeOffset(
@@ -289,8 +291,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   /// 卡片拖拽结束：一次性提交到 ViewModel 并清空本地实时位置
   void _commitCardDrag() {
-    if (!_isCardDragging && _dragDelta.value == Offset.zero) return;
-    _isCardDragging = false;
+    if (!_isCardDragging.value && _dragDelta.value == Offset.zero) return;
+    _isCardDragging.value = false;
     final delta = _dragDelta.value;
     if (delta != Offset.zero) {
       widget.viewModel.board.moveImageNode(
@@ -427,6 +429,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
 /// 图片卡片顶部拖拽条：支持整体拖拽移动、参考图拉线端口与关闭按钮
 class _BoardImageCardHeader extends StatelessWidget {
   final CanvasImageNode imageNode;
+  final ValueListenable<bool> isDragging;
   final VoidCallback onPanStart;
   final ValueChanged<Offset> onPanUpdate;
   final VoidCallback onPanEnd;
@@ -437,6 +440,7 @@ class _BoardImageCardHeader extends StatelessWidget {
 
   const _BoardImageCardHeader({
     required this.imageNode,
+    required this.isDragging,
     required this.onPanStart,
     required this.onPanUpdate,
     required this.onPanEnd,
@@ -455,8 +459,14 @@ class _BoardImageCardHeader extends StatelessWidget {
         ? colors.onPrimary
         : (isDark ? colors.textPrimary : AppChromeColors.white);
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.grab,
+    return ValueListenableBuilder<bool>(
+      valueListenable: isDragging,
+      builder: (context, dragging, child) => MouseRegion(
+        cursor: dragging
+            ? SystemMouseCursors.grabbing
+            : SystemMouseCursors.grab,
+        child: child,
+      ),
       child: GestureDetector(
         onPanStart: (_) => onPanStart(),
         onPanUpdate: (details) => onPanUpdate(details.delta),

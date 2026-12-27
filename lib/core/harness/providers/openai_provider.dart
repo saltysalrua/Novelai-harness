@@ -68,7 +68,7 @@ class OpenAiCompatibleProvider
     EndpointCapabilityCache? capabilityCache,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
-       _capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
+       _capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
 
   @override
   void close() {

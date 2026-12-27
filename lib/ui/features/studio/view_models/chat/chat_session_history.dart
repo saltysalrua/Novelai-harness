@@ -4,9 +4,9 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   /// 刷新会话列表（[notify] 为 false 时由组合调用方在末尾统一触发一次通知）
   @override
   Future<void> refreshSessions({bool notify = true}) async {
-    if (isDisposed || !_sessionLog.isInitialized) return;
+    if (!isAlive || !_sessionLog.isInitialized) return;
     _sessions = await _sessionLog.listSessions();
-    if (isDisposed) return;
+    if (!isAlive) return;
     if (notify) {
       _broadcastLocal();
     }
@@ -14,15 +14,15 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 
   /// 切换至指定会话
   Future<void> switchSession(String sessionId) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
       await abortChat();
     }
     _harness.memoryChanged();
     await _sessionLog.flushWrites();
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final snapshot = await _sessionLog.loadSessionAsync(sessionId);
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final thinkingEffortChanged = _restoreHistory(snapshot);
     if (snapshot != null) {
       _host.setStatusMessage(
@@ -62,14 +62,14 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 
   /// 创建全新会话
   Future<void> createNewSession({String? title}) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
       await abortChat();
     }
     _harness.memoryChanged();
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     await _sessionLog.createSession(title: title);
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     _harness.setMessages([]);
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
@@ -127,7 +127,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   Future<void> deleteSessions(Iterable<String> sessionIds) async {
     final ids = sessionIds.toSet();
     if (ids.isEmpty) return;
-    _sessionNavigationEpoch++;
+    _sessionNavigationGuard.invalidate();
     final isCurrent = ids.contains(currentSessionId);
     if (isCurrent && _isChatStreaming) await abortChat();
     if (isCurrent) _harness.memoryChanged();
@@ -215,9 +215,8 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   }
 
   void _publishComposerRestore(String text, List<AgentMessageImage> images) {
-    _composerRestoreEpoch++;
     _composerRestore = ComposerRestore(
-      epoch: _composerRestoreEpoch,
+      epoch: _composerRestoreGuard.next(),
       text: text,
       images: List<AgentMessageImage>.unmodifiable(images),
     );
@@ -240,16 +239,18 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
     int messageIndex,
     String siblingEntryId,
   ) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) await abortChat();
-    if (epoch != _sessionNavigationEpoch || isDisposed) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final branch = messageBranchAt(messageIndex);
     if (branch == null || !branch.siblingEntryIds.contains(siblingEntryId)) {
       return;
     }
     _harness.memoryChanged();
     final snapshot = await _sessionLog.loadBranchAsync(siblingEntryId);
-    if (epoch != _sessionNavigationEpoch || snapshot == null || isDisposed) {
+    if (!isAlive ||
+        !_sessionNavigationGuard.isCurrent(token) ||
+        snapshot == null) {
       return;
     }
     if (_restoreHistory(snapshot)) _host.requestGlobalNotify();
@@ -259,9 +260,9 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
 
   /// 以 [messageId] 为终点分叉出一个独立新会话并切换过去（原会话保持不变）。
   Future<void> forkSessionFromMessage(String messageId) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) await abortChat();
-    if (epoch != _sessionNavigationEpoch || isDisposed) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final index = _harness.messages.indexWhere((m) => m.id == messageId);
     if (index < 0) return;
     _harness.memoryChanged();
@@ -270,11 +271,13 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
       index,
       activate: false,
     );
-    if (forkedId == null || epoch != _sessionNavigationEpoch || isDisposed) {
+    if (forkedId == null ||
+        !isAlive ||
+        !_sessionNavigationGuard.isCurrent(token)) {
       return;
     }
     await switchSession(forkedId);
-    if (currentSessionId != forkedId || isDisposed) return;
+    if (currentSessionId != forkedId || !isAlive) return;
     _host.setStatusMessage(_host.l10n.vmSessionForked);
     _broadcastLocal();
   }

@@ -40,18 +40,16 @@ void _startRepeatSafely({
   }
 }
 
-/// 若 [enableBlur] 为 true 且 [sigma] 大于阈值，则包裹高斯模糊滤镜；
-/// 否则直接透传 [child]，避免静态态产生额外的 `saveLayer` 开销。
+/// 始终挂载 [ImageFiltered] 以保持 Element 树深度恒定，通过 `enabled` 在
+/// `[enableBlur] && sigma > 0.05` 时启用高斯模糊，静态态零 `saveLayer` 开销。
 Widget _maybeBlur({
   required bool enableBlur,
   required double sigma,
   required Widget child,
 }) {
-  if (!enableBlur || sigma <= 0.05) {
-    return child;
-  }
   final clamped = sigma.clamp(0.0, 24.0);
   return ImageFiltered(
+    enabled: enableBlur && clamped > 0.05,
     imageFilter: ImageFilter.blur(sigmaX: clamped, sigmaY: clamped),
     child: child,
   );

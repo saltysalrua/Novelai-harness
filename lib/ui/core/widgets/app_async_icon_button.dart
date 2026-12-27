@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 /// 统一带异步加载与拦截连击指示的图标按钮 (复用于 [AppIconButton] 外壳)
 ///
 /// 在 `isLoading == true` 时通过 [AppIconSwap] 平滑将图标过渡为微型
-/// `CircularProgressIndicator`，自动拦截重复连击与并发触发。
+/// [AppMatrixDotLoader]，自动拦截重复连击与并发触发。
 class AppAsyncIconButton extends StatelessWidget {
   final bool isLoading;
   final IconData icon;
@@ -79,10 +79,14 @@ class AppAsyncIconButton extends StatelessWidget {
                 key: const ValueKey('loading'),
                 width: loadingIndicatorSize,
                 height: loadingIndicatorSize,
-                child: CircularProgressIndicator(
-                  strokeWidth: loadingStrokeWidth,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    effectiveLoadingColor,
+                child: Center(
+                  child: AppMatrixDotLoader(
+                    variant: AppMatrixDotVariant.orbit,
+                    rounded: true,
+                    dotSize: (loadingIndicatorSize * 0.15).clamp(1.2, 3.0),
+                    gap: (loadingIndicatorSize * 0.10).clamp(0.8, 2.0),
+                    activeColor: effectiveLoadingColor,
+                    baseColor: effectiveLoadingColor.withValues(alpha: 0.28),
                   ),
                 ),
               )

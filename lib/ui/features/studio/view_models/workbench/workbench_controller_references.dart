@@ -29,7 +29,7 @@ mixin _WorkbenchReferencesMixin on _WorkbenchControllerCore {
     final prev = _params;
     final resolvedType = type ?? NaiPreciseRefType.characterAndStyle;
     final ref = NaiPreciseReference(
-      id: 'pref_${DateTime.now().microsecondsSinceEpoch}_${++_preciseRefSeq}',
+      id: 'pref_${DateTime.now().microsecondsSinceEpoch}_${_preciseRefGuard.next()}',
       imageBytes: bytes,
       fileName: fileName,
       type: resolvedType,
@@ -61,7 +61,7 @@ mixin _WorkbenchReferencesMixin on _WorkbenchControllerCore {
     final stamped = refs
         .map(
           (r) => r.copyWith(
-            id: 'pref_${DateTime.now().microsecondsSinceEpoch}_${++_preciseRefSeq}',
+            id: 'pref_${DateTime.now().microsecondsSinceEpoch}_${_preciseRefGuard.next()}',
           ),
         )
         .toList();
@@ -177,7 +177,7 @@ mixin _WorkbenchReferencesMixin on _WorkbenchControllerCore {
     final prev = _params;
     final created = parsed.map((item) {
       final base = item.toReference(
-        'vibe_${DateTime.now().microsecondsSinceEpoch}_${++_vibeRefSeq}',
+        'vibe_${DateTime.now().microsecondsSinceEpoch}_${_vibeRefGuard.next()}',
       );
       return base.copyWith(
         strength: strength ?? base.strength,
@@ -216,7 +216,7 @@ mixin _WorkbenchReferencesMixin on _WorkbenchControllerCore {
     final stamped = vibes
         .map(
           (v) => v.copyWith(
-            id: 'vibe_${DateTime.now().microsecondsSinceEpoch}_${++_vibeRefSeq}',
+            id: 'vibe_${DateTime.now().microsecondsSinceEpoch}_${_vibeRefGuard.next()}',
           ),
         )
         .toList();

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -176,7 +176,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     _hoveredIndex = null;
     _isClosing = false;
     _isMenuVisible = true;
-    unawaited(HapticFeedback.mediumImpact());
+    AppHaptics.medium();
     if (!_overlayController.isShowing) {
       _overlayController.show();
     }
@@ -222,7 +222,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       unawaited(_closeMenu());
       return;
     }
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     widget.onSelect?.call(null);
   }
 
@@ -245,7 +245,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final hit = _hitTestOptionIndex(pos);
     if (hit != _hoveredIndex) {
       if (hit != null) {
-        unawaited(HapticFeedback.selectionClick());
+        AppHaptics.selection();
       }
       setState(() => _hoveredIndex = hit);
     }
@@ -340,7 +340,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   }
 
   void _selectOptionByTap(StudioSidebarTab tab) {
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     unawaited(_closeMenu(immediate: true));
     widget.onSelect?.call(tab);
   }
@@ -517,6 +517,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final active = _activeOption;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final isHighlighted = _isMenuVisible && !_isClosing;
     final iconColor =
         isHighlighted ||
@@ -547,7 +548,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
           onLongPressEnd: _handleLongPressEnd,
           onLongPressCancel: _handleLongPressCancel,
           child: AnimatedScale(
-            scale: (_isPressed || isHighlighted) ? 0.92 : 1.0,
+            scale: (!reduceMotion && (_isPressed || isHighlighted))
+                ? 0.92
+                : 1.0,
             duration: AppMotion.resolveDuration(
               context,
               AppMotionDurations.mobileDockPressScale,

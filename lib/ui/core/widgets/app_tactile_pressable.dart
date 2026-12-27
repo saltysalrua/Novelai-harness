@@ -481,8 +481,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
       child: widget.child,
     );
 
-    if (!widget.visualOnly &&
-        (widget.onTap != null || widget.onLongPress != null)) {
+    if (!widget.visualOnly) {
       content = GestureDetector(
         behavior: widget.hitTestBehavior,
         onTap: widget.enabled && widget.onTap != null ? _handleTap : null,
@@ -508,11 +507,12 @@ class _AppTactilePressableState extends State<AppTactilePressable>
             ? SystemMouseCursors.click
             : MouseCursor.defer);
 
-    if (_isInteractive && !widget.visualOnly) {
-      // 始终保留外层焦点装饰框节点，避免 _showFocusHighlight 切换改变子元素类型导致子树卸载重挂载。
+    if (!widget.visualOnly) {
+      // 始终保留外层焦点装饰框与 FocusableActionDetector 节点，避免 _isInteractive 或
+      // _showFocusHighlight 切换改变子树深度导致子组件卸载重挂载。
       content = DecoratedBox(
         position: DecorationPosition.foreground,
-        decoration: _showFocusHighlight
+        decoration: (_isInteractive && _showFocusHighlight)
             ? BoxDecoration(
                 borderRadius:
                     widget.focusBorderRadius ??
@@ -528,12 +528,12 @@ class _AppTactilePressableState extends State<AppTactilePressable>
 
       content = FocusableActionDetector(
         focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
+        autofocus: _isInteractive && widget.autofocus,
         enabled: _isInteractive,
         mouseCursor: effectiveCursor,
         onFocusChange: _handleFocusChange,
         onShowFocusHighlight: _handleShowFocusHighlight,
-        actions: widget.onTap != null
+        actions: _isInteractive && widget.onTap != null
             ? <Type, Action<Intent>>{
                 ActivateIntent: CallbackAction<ActivateIntent>(
                   onInvoke: (_) {

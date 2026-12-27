@@ -62,7 +62,7 @@ class OpenAiChatCompletionsExecutor {
     required this.emitNonStreamingChat,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
     this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
+  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
 
   static bool isSafetyFinishReason(String? reason) {
     final lower = reason?.trim().toLowerCase();

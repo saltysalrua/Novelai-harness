@@ -144,9 +144,9 @@ class RichPromptTextController extends TextEditingController {
       return TextSpan(text: rawText, style: baseStyle);
     }
 
+    final defaultTagSearch = TagSearchController();
     final dictRevision =
-        (tagDictionaryRevision ??
-        () => TagSearchController.shared.dictionaryRevision)();
+        (tagDictionaryRevision ?? () => defaultTagSearch.dictionaryRevision)();
     if (_cachedTextSpan != null &&
         _cachedSpanText == rawText &&
         _cachedSpanDictRevision == dictRevision &&
@@ -163,8 +163,7 @@ class RichPromptTextController extends TextEditingController {
       tokens = _cachedTokens;
       weightRegions = _cachedWeightRegions;
     } else {
-      final categoryLookup =
-          resolveTagCategory ?? TagSearchController.shared.categoryOf;
+      final categoryLookup = resolveTagCategory ?? defaultTagSearch.categoryOf;
       tokens = PromptAstEngine.parsePromptTokens(
         rawText,
         categoryLookup: categoryLookup,

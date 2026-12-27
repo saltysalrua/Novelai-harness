@@ -11,7 +11,7 @@ import 'package:window_manager/window_manager.dart';
 class WindowStateService with WindowListener {
   static final WindowStateService instance = WindowStateService._();
   WindowStateService._({ConfigService? configService})
-    : _configService = configService ?? ConfigService.shared;
+    : _configService = configService ?? ConfigService.instance;
 
   @visibleForTesting
   WindowStateService.forTesting({required ConfigService configService})

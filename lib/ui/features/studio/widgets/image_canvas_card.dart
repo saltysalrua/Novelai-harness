@@ -70,6 +70,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   late final AnimationController _buttonController;
   late final AnimationController _collapsedDockController;
   late final CurvedAnimation _historyOpacityCurve;
+  late final ReverseAnimation _topOverlayOpacityAnimation;
   late final CurvedAnimation _buttonCurve;
   late final CurvedAnimation _collapsedDockCurve;
   late final Listenable _buttonRevealListenable;
@@ -110,6 +111,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
       curve: AppMotionCurves.smoothOut,
       reverseCurve: AppMotionCurves.closeEaseReverse,
     );
+    _topOverlayOpacityAnimation = ReverseAnimation(_historyOpacityCurve);
     _buttonCurve = AppMotion.curvedAnimation(
       parent: _buttonController,
       curve: AppMotionCurves.smoothOut,
@@ -576,7 +578,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       left: 0,
                       right: 0,
                       child: CanvasTopOverlayWrapper(
-                        historyController: _historyController,
+                        historyOpacityCurve: _historyOpacityCurve,
+                        opacityAnimation: _topOverlayOpacityAnimation,
                         compact: widget.compact,
                         child: widget.topOverlay!,
                       ),
@@ -599,7 +602,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   if (widget.compact)
                     Positioned.fill(
                       child: CanvasHistoryScrimOverlay(
-                        historyController: _historyController,
+                        historyOpacityCurve: _historyOpacityCurve,
                         onDismiss: () => _setHistoryOpen(false),
                       ),
                     ),

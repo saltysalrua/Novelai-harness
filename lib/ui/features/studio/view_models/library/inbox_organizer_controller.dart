@@ -205,7 +205,7 @@ class InboxOrganizerController extends ChangeNotifier
       if (!isAlive) return;
       _liveStreamVersion.value++;
       if (hasListeners) {
-        super.notifyListeners();
+        notifyListeners();
       }
     });
   }
@@ -228,7 +228,7 @@ class InboxOrganizerController extends ChangeNotifier
       _liveStreamVersion.value++;
     }
     if ((statusChanged || logsChanged || liveChanged) && hasListeners) {
-      super.notifyListeners();
+      notifyListeners();
     }
   }
 

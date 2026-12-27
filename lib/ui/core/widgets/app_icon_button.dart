@@ -300,14 +300,14 @@ class _AppIconButtonState extends State<AppIconButton> {
       child: surface,
     );
 
-    if (isInteractive) {
-      button = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: button,
-      );
-    }
+    button = MouseRegion(
+      cursor: isInteractive ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: isInteractive ? (_) => setState(() => _isHovered = true) : null,
+      onExit: (_) {
+        if (_isHovered) setState(() => _isHovered = false);
+      },
+      child: button,
+    );
 
     button = AppMinHitTarget(minWidth: 24.0, minHeight: 24.0, child: button);
 

@@ -15,7 +15,7 @@ class SyncChangeBus extends ChangeNotifier with SafeChangeNotifierMixin {
   SyncChangeSource? get lastSource => _lastSource;
 
   void markDirty(SyncChangeSource source) {
-    if (isDisposed) return;
+    if (!isAlive) return;
     _lastSource = source;
     notifyListeners();
   }

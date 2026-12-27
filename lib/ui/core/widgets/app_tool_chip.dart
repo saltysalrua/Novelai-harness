@@ -221,24 +221,26 @@ class _AppToolChipState extends State<AppToolChip> {
           : labelChild,
     );
 
-    if (isEnabled) {
-      content = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
+    content = Opacity(
+      opacity: (!isEnabled && isSelected) ? 0.58 : 1.0,
+      child: MouseRegion(
+        cursor: isEnabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: isEnabled ? (_) => setState(() => _isHovered = true) : null,
+        onExit: (_) {
+          if (_isHovered) setState(() => _isHovered = false);
+        },
         child: AppTactilePressable(
           tier: AppTactileTier.button,
           pressScale: 0.92,
           maxTiltDeg: 9.0,
           hapticTier: widget.hapticTier,
+          enabled: isEnabled,
           focusBorderRadius: BorderRadius.circular(widget.radius),
-          onTap: _handleTap,
+          onTap: isEnabled ? _handleTap : null,
           child: content,
         ),
-      );
-    } else if (isSelected) {
-      content = Opacity(opacity: 0.58, child: content);
-    }
+      ),
+    );
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
       content = AppTooltip(message: widget.tooltip!, child: content);
