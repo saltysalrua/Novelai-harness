@@ -247,6 +247,13 @@ class TagDictionaryUpdateService {
 
   // ------------------------------------------------------------ 启动应用
 
+  /// 在 `flutter test` 环境下跳过 `StudioViewModel.init()` 触发的后台词库解压与联网更新：
+  /// 无 `path_provider` 磁盘缓存时，首次解压 `assets/danbooru.tsv.gz` 并在内存建库会阻塞
+  /// 主 isolate 20s+，在并发/分片 CI 中易触发 30s 用例超时；需要词库的测试可显式调用
+  /// `TagDictionaryService.instance.ensureLoaded(...)` 或 `applyInstalledAtStartup()`。
+  static bool get shouldSkipStartupBackgroundSync =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
   /// 读取本地已安装的在线词库内容；无文件、空内容或路径不可用时返回 null。
   Future<String?> readInstalledTsvIfPresent() =>
       TagDictionaryInstalledStorage.instance.readInstalledTsvIfPresent();

@@ -443,12 +443,14 @@ class StudioViewModel extends ChangeNotifier
     unawaited(_promptAndroidStoragePermissionOnce());
 
     // 后台应用已安装的在线词库并按开关静默检查更新 (24 小时节流，不阻塞启动)
-    unawaited(() async {
-      await TagDictionaryUpdateService.instance.applyInstalledAtStartup();
-      await TagDictionaryUpdateService.instance.maybeAutoUpdate(
-        enabled: _config.enableTagDictionaryAutoUpdate,
-      );
-    }());
+    if (!TagDictionaryUpdateService.shouldSkipStartupBackgroundSync) {
+      unawaited(() async {
+        await TagDictionaryUpdateService.instance.applyInstalledAtStartup();
+        await TagDictionaryUpdateService.instance.maybeAutoUpdate(
+          enabled: _config.enableTagDictionaryAutoUpdate,
+        );
+      }());
+    }
     unawaited(_runStartupStorageHousekeeping(storageDegraded: storageDegraded));
 
     // 启动自动云同步调度器（已开启且已配置凭证时后台静默执行一次双向合并）
