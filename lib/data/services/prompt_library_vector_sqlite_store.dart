@@ -300,7 +300,7 @@ class PromptLibraryVectorSqliteStore {
           imported++;
         }
       } finally {
-        stmt.dispose();
+        stmt.close();
       }
       db.execute('COMMIT');
     } catch (_) {
