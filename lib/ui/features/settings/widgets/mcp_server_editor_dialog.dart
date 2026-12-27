@@ -456,27 +456,33 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
             Expanded(
               child: AppErrorShake(
                 trigger: _shakeTrigger,
-                child: TextField(
-                  controller: _controller,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  onChanged: (_) {
-                    if (_importError != null) {
-                      setState(() => _importError = null);
-                    }
-                  },
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontFamily: AppTheme.monoFontFamily,
-                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                    height: 1.48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    boxShadow: context.shadowControl,
                   ),
-                  decoration: appSoftInputDecoration(
-                    context,
-                    hintText:
-                        '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
-                    contentPadding: const EdgeInsets.all(AppSpacing.md),
+                  child: TextField(
+                    controller: _controller,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    onChanged: (_) {
+                      if (_importError != null) {
+                        setState(() => _importError = null);
+                      }
+                    },
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      height: 1.48,
+                    ),
+                    decoration: appSoftInputDecoration(
+                      context,
+                      hintText:
+                          '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
+                      contentPadding: const EdgeInsets.all(AppSpacing.md),
+                    ),
                   ),
                 ),
               ),

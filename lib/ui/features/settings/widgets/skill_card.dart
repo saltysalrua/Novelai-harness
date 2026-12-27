@@ -135,7 +135,7 @@ class SkillCard extends StatelessWidget {
           : Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
               decoration: BoxDecoration(
-                color: colors.elevatedBackground,
+                color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: Row(

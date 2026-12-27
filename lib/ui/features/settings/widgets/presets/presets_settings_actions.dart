@@ -464,7 +464,7 @@ class _ImportOptionCard extends StatelessWidget {
       ),
       radius: AppRadius.md,
       backgroundColor: colors.elevatedBackground,
-      borderColor: colors.borderDefault,
+      borderWidth: 0,
       child: Row(
         children: [
           Container(

@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 
 /// 桌面端生图统计明细表格
-class BillImageTable extends StatelessWidget {
+class BillImageTable extends StatefulWidget {
   final List<BillImageUsageRow> rows;
   final int totalCount;
   final int totalOpusFree;
@@ -22,12 +22,38 @@ class BillImageTable extends StatelessWidget {
     required this.sourceLabel,
   });
 
+  @override
+  State<BillImageTable> createState() => _BillImageTableState();
+}
+
+class _BillImageTableState extends State<BillImageTable> {
   static const _tabular = [FontFeature.tabularFigures()];
+
+  int? _hoveredRowIndex;
+
+  void _setHoveredRow(int index) {
+    if (_hoveredRowIndex == index) return;
+    setState(() => _hoveredRowIndex = index);
+  }
+
+  void _clearHoveredRow(int index) {
+    if (_hoveredRowIndex != index) return;
+    setState(() => _hoveredRowIndex = null);
+  }
+
+  Widget _hoverCell(int rowIndex, Widget child) {
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _setHoveredRow(rowIndex),
+      onExit: (_) => _clearHoveredRow(rowIndex),
+      child: child,
+    );
+  }
 
   TextStyle _headerStyle(AppColorsExtension colors) => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    color: colors.textMuted,
+    color: colors.textSecondary,
   );
 
   TextStyle _cellStyle(
@@ -87,47 +113,69 @@ class BillImageTable extends StatelessWidget {
   }
 
   TableRow _buildDataRow(
+    BuildContext context,
     AppColorsExtension colors,
     AppLocalizations l10n,
     BillImageUsageRow row,
+    int index,
   ) {
+    final isHovered = _hoveredRowIndex == index;
     return TableRow(
       decoration: BoxDecoration(
+        color: isHovered ? context.groupedRowHoverColor : null,
         border: Border(top: BorderSide(color: colors.borderSubtle, width: 0.5)),
       ),
       children: [
-        _textCell(
-          colors,
-          row.model,
-          align: TextAlign.left,
-          style: _cellStyle(colors, weight: FontWeight.w600),
+        _hoverCell(
+          index,
+          _textCell(
+            colors,
+            row.model,
+            align: TextAlign.left,
+            style: _cellStyle(colors, weight: FontWeight.w600),
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: AppBadge(
-              label: sourceLabel(l10n, row.source),
-              variant: billBadgeVariantForImageSource(row.source),
-              shape: AppBadgeShape.pill,
-              fontSize: 10.5,
-              animate: false,
+        _hoverCell(
+          index,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AppBadge(
+                label: widget.sourceLabel(l10n, row.source),
+                variant: billBadgeVariantForImageSource(row.source),
+                shape: AppBadgeShape.pill,
+                fontSize: 10.5,
+                animate: false,
+              ),
             ),
           ),
         ),
-        _textCell(
-          colors,
-          row.count.toString(),
-          style: _cellStyle(colors, weight: FontWeight.w700),
-        ),
-        _textCell(colors, row.opusFreeCount > 0 ? '${row.opusFreeCount}' : '-'),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: AppSpacing.sm,
+        _hoverCell(
+          index,
+          _textCell(
+            colors,
+            row.count.toString(),
+            style: _cellStyle(colors, weight: FontWeight.w700),
           ),
-          child: _ShareBarCell(
-            share: totalCount > 0 ? row.count / totalCount : 0,
+        ),
+        _hoverCell(
+          index,
+          _textCell(
+            colors,
+            row.opusFreeCount > 0 ? '${row.opusFreeCount}' : '-',
+          ),
+        ),
+        _hoverCell(
+          index,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
+            ),
+            child: _ShareBarCell(
+              share: widget.totalCount > 0 ? row.count / widget.totalCount : 0,
+            ),
           ),
         ),
       ],
@@ -149,13 +197,13 @@ class BillImageTable extends StatelessWidget {
           style: bold,
         ),
         _textCell(colors, '', align: TextAlign.left),
-        _textCell(colors, totalCount.toString(), style: bold),
+        _textCell(colors, widget.totalCount.toString(), style: bold),
         _textCell(
           colors,
-          totalOpusFree > 0 ? '$totalOpusFree' : '-',
+          widget.totalOpusFree > 0 ? '${widget.totalOpusFree}' : '-',
           style: bold,
         ),
-        _textCell(colors, totalCount > 0 ? '100%' : '-', style: bold),
+        _textCell(colors, widget.totalCount > 0 ? '100%' : '-', style: bold),
       ],
     );
   }
@@ -164,27 +212,33 @@ class BillImageTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Container(
+    final radius = BorderRadius.circular(AppRadius.lg);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderDefault),
+        color: colors.elevatedBackground,
+        borderRadius: radius,
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Table(
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const {
-          0: FlexColumnWidth(2.4),
-          1: FlexColumnWidth(1.2),
-          2: FlexColumnWidth(0.9),
-          3: FlexColumnWidth(1.0),
-          4: FlexColumnWidth(1.3),
-        },
-        children: [
-          _buildHeaderRow(colors, l10n),
-          for (final row in rows) _buildDataRow(colors, l10n, row),
-          _buildTotalRow(colors, l10n),
-        ],
+      child: ClipRRect(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Table(
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          columnWidths: const {
+            0: FlexColumnWidth(2.4),
+            1: FlexColumnWidth(1.2),
+            2: FlexColumnWidth(0.9),
+            3: FlexColumnWidth(1.0),
+            4: FlexColumnWidth(1.3),
+          },
+          children: [
+            _buildHeaderRow(colors, l10n),
+            for (var i = 0; i < widget.rows.length; i++)
+              _buildDataRow(context, colors, l10n, widget.rows[i], i),
+            _buildTotalRow(colors, l10n),
+          ],
+        ),
       ),
     );
   }
@@ -206,7 +260,7 @@ class _ShareBarCell extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: Container(
               height: 5,
-              color: colors.mutedBackground,
+              color: colors.borderDefault,
               alignment: Alignment.centerLeft,
               child: FractionallySizedBox(
                 widthFactor: share.clamp(0.0, 1.0),

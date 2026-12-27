@@ -72,6 +72,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
                 isSelected: isAllowed,
                 variant: AppToolChipVariant.tinted,
                 unselectedBackgroundColor: colors.cardBackground,
+                borderColor: context.flatFallbackBorderColor,
                 onTap: currentPreset.isBuiltin
                     ? null
                     : () => _mutateState(

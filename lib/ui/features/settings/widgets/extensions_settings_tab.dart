@@ -27,6 +27,7 @@ import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -490,82 +491,86 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                 ? colors.primaryTint
                 : colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: isDraggingFile ? colors.primary : colors.borderDefault,
-              width: isDraggingFile ? 1.5 : 1,
-            ),
+            border: isDraggingFile
+                ? Border.all(color: colors.primary, width: 1.5)
+                : context.flatFallbackBorder,
+            boxShadow: context.shadowSurface,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: colors.primaryTint,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    child: Icon(
-                      isDraggingFile
-                          ? Icons.file_download_done_rounded
-                          : Icons.folder_zip_outlined,
-                      size: 18,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      isDraggingFile
-                          ? l10n.skillDropActiveTitle
-                          : l10n.skillDropHintTitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isDraggingFile
-                            ? colors.primary
-                            : colors.textPrimary,
+          child: AppSurfaceToneScope(
+            tone: AppSurfaceTone.elevated,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: colors.primaryTint,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Icon(
+                        isDraggingFile
+                            ? Icons.file_download_done_rounded
+                            : Icons.folder_zip_outlined,
+                        size: 18,
+                        color: colors.primary,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppControlFlow(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  AppActionButton(
-                    icon: Icons.folder_zip_outlined,
-                    label: l10n.skillImportArchive,
-                    variant: AppActionButtonVariant.primary,
-                    height: AppFormMetrics.controlHeight,
-                    onPressed: _importFromArchiveOrFile,
-                  ),
-                  if (_isDesktop)
-                    AppActionButton(
-                      icon: Icons.folder_open_outlined,
-                      label: l10n.skillImportFolder,
-                      height: AppFormMetrics.controlHeight,
-                      onPressed: _importFromFolder,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        isDraggingFile
+                            ? l10n.skillDropActiveTitle
+                            : l10n.skillDropHintTitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isDraggingFile
+                              ? colors.primary
+                              : colors.textPrimary,
+                        ),
+                      ),
                     ),
-                  AppActionButton(
-                    icon: Icons.content_paste_outlined,
-                    label: l10n.skillImportPaste,
-                    height: AppFormMetrics.controlHeight,
-                    onPressed: _importFromPaste,
-                  ),
-                  AppActionButton(
-                    icon: Icons.add_rounded,
-                    label: l10n.skillDialogNewTitle,
-                    height: AppFormMetrics.controlHeight,
-                    onPressed: _openNewSkillDialog,
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                AppControlFlow(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    AppActionButton(
+                      icon: Icons.folder_zip_outlined,
+                      label: l10n.skillImportArchive,
+                      variant: AppActionButtonVariant.primary,
+                      height: AppFormMetrics.controlHeight,
+                      onPressed: _importFromArchiveOrFile,
+                    ),
+                    if (_isDesktop)
+                      AppActionButton(
+                        icon: Icons.folder_open_outlined,
+                        label: l10n.skillImportFolder,
+                        height: AppFormMetrics.controlHeight,
+                        onPressed: _importFromFolder,
+                      ),
+                    AppActionButton(
+                      icon: Icons.content_paste_outlined,
+                      label: l10n.skillImportPaste,
+                      height: AppFormMetrics.controlHeight,
+                      onPressed: _importFromPaste,
+                    ),
+                    AppActionButton(
+                      icon: Icons.add_rounded,
+                      label: l10n.skillDialogNewTitle,
+                      variant: AppActionButtonVariant.tonal,
+                      height: AppFormMetrics.controlHeight,
+                      onPressed: _openNewSkillDialog,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -622,8 +627,8 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                     height: AppFormMetrics.toolbarHeight,
                     radius: AppRadius.md,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    unselectedBackgroundColor: colors.cardBackground,
-                    borderColor: colors.borderDefault,
+                    unselectedBackgroundColor: colors.elevatedBackground,
+                    borderColor: context.flatFallbackBorderColor,
                     onTap: () => setState(() => _skillFilter = entry.$1),
                   ),
               ],
@@ -759,6 +764,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                   AppActionButton(
                     icon: Icons.data_object_rounded,
                     label: l10n.mcpImportJson,
+                    variant: AppActionButtonVariant.tonal,
                     height: AppFormMetrics.toolbarHeight,
                     onPressed: _openImportMcpJsonDialog,
                   ),

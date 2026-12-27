@@ -86,9 +86,10 @@ class _BillKpiCard extends StatelessWidget {
         vertical: 10,
       ),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
+        color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderDefault),
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,7 +102,7 @@ class _BillKpiCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: colors.textMuted,
+              color: colors.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),

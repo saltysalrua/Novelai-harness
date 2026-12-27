@@ -58,9 +58,10 @@ class _BillImageMobileCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: colors.cardBackground,
+        color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderDefault),
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

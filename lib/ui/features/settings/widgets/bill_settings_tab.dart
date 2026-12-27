@@ -610,7 +610,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
               action: hasFilters
                   ? AppActionButton(
                       label: l10n.billFilterReset,
-                      variant: AppActionButtonVariant.ghost,
+                      variant: AppActionButtonVariant.tonal,
                       onPressed: _resetModelFilters,
                     )
                   : null,
@@ -722,7 +722,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
               action: hasFilters
                   ? AppActionButton(
                       label: l10n.billFilterReset,
-                      variant: AppActionButtonVariant.ghost,
+                      variant: AppActionButtonVariant.tonal,
                       onPressed: _resetImageFilters,
                     )
                   : null,

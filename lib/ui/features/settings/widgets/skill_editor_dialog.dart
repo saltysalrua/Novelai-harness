@@ -344,149 +344,150 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
             ),
             const SizedBox(height: 14),
             if (widget.skill?.resourcePaths.isNotEmpty == true) ...[
-              Container(
-                decoration: BoxDecoration(
-                  color: colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+              AppCollapsibleSection(
+                isCard: true,
+                outlined: false,
+                backgroundColor: colors.elevatedBackground,
+                radius: AppRadius.md,
+                headerPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: AppCollapsibleSection(
-                  isCard: false,
-                  headerPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.sm,
-                  ),
-                  contentPadding: const EdgeInsets.only(bottom: 10),
-                  title: l10n.skillPackageFiles(
-                    widget.skill!.resourcePaths.length,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 104),
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: widget.skill!.resourcePaths.map((path) {
-                            final canPreview =
-                                widget.previewFiles != null ||
-                                widget.onReadResource != null;
-                            final isSelected = _selectedResourcePath == path;
-                            return AppTactileSurface(
-                              tier: AppTactileTier.row,
-                              enabled: canPreview,
-                              onTap: canPreview
-                                  ? () => _selectResourcePath(path)
-                                  : null,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              backgroundColor: isSelected
-                                  ? colors.primaryTint
-                                  : Colors.transparent,
-                              hoverColor: isSelected
-                                  ? colors.primaryTint
-                                  : colors.mutedBackground.withValues(
-                                      alpha: 0.6,
-                                    ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 3,
-                              ),
-                              semanticSelected: isSelected,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    isSelected
-                                        ? Icons.description_rounded
-                                        : Icons.insert_drive_file_outlined,
-                                    size: 12,
-                                    color: isSelected
-                                        ? colors.primary
-                                        : colors.textMuted,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(
-                                    child: Text(
-                                      path,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontFamily: AppTheme.monoFontFamily,
-                                        fontFamilyFallback:
-                                            AppTheme.monoFontFamilyFallback,
-                                        color: isSelected
-                                            ? colors.primary
-                                            : colors.textSecondary,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w600
-                                            : FontWeight.w400,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                      if (_selectedResourcePath != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        Container(
-                          constraints: const BoxConstraints(maxHeight: 140),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: colors.cardBackground,
+                contentPadding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  10,
+                ),
+                title: l10n.skillPackageFiles(
+                  widget.skill!.resourcePaths.length,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 104),
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: widget.skill!.resourcePaths.map((path) {
+                          final canPreview =
+                              widget.previewFiles != null ||
+                              widget.onReadResource != null;
+                          final isSelected = _selectedResourcePath == path;
+                          return AppTactileSurface(
+                            tier: AppTactileTier.row,
+                            enabled: canPreview,
+                            onTap: canPreview
+                                ? () => _selectResourcePath(path)
+                                : null,
                             borderRadius: BorderRadius.circular(AppRadius.sm),
-                            border: Border.all(color: colors.borderSubtle),
-                          ),
-                          child: _loadingResource
-                              ? const Center(
-                                  child: AppMatrixDotLoader(
-                                    variant: AppMatrixDotVariant.orbit,
-                                    dotSize: 2.5,
-                                    gap: 2.0,
-                                  ),
-                                )
-                              : _previewResourceImage != null
-                              ? Center(
-                                  child: Image.memory(
-                                    _previewResourceImage!,
-                                    fit: BoxFit.contain,
-                                    height: 116,
-                                    cacheHeight:
-                                        (116 *
-                                                MediaQuery.devicePixelRatioOf(
-                                                  context,
-                                                ))
-                                            .round()
-                                            .clamp(116, 512),
-                                    gaplessPlayback: true,
-                                  ),
-                                )
-                              : SingleChildScrollView(
-                                  child: SelectableText(
-                                    _previewResourceText ??
-                                        _previewResourceNotice ??
-                                        '',
+                            backgroundColor: isSelected
+                                ? colors.primaryTint
+                                : Colors.transparent,
+                            hoverColor: isSelected
+                                ? colors.primaryTint
+                                : context.groupedRowHoverColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
+                            semanticSelected: isSelected,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isSelected
+                                      ? Icons.description_rounded
+                                      : Icons.insert_drive_file_outlined,
+                                  size: 12,
+                                  color: isSelected
+                                      ? colors.primary
+                                      : colors.textMuted,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    path,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontFamily: _previewResourceText != null
-                                          ? AppTheme.monoFontFamily
-                                          : null,
+                                      fontFamily: AppTheme.monoFontFamily,
                                       fontFamilyFallback:
-                                          _previewResourceText != null
-                                          ? AppTheme.monoFontFamilyFallback
-                                          : null,
-                                      color: _previewResourceText != null
-                                          ? colors.textPrimary
+                                          AppTheme.monoFontFamilyFallback,
+                                      color: isSelected
+                                          ? colors.primary
                                           : colors.textSecondary,
-                                      height: 1.4,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    if (_selectedResourcePath != null) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 140),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colors.cardBackground,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: context.flatFallbackBorder,
+                          boxShadow: context.shadowControl,
                         ),
-                      ],
+                        child: _loadingResource
+                            ? const Center(
+                                child: AppMatrixDotLoader(
+                                  variant: AppMatrixDotVariant.orbit,
+                                  dotSize: 2.5,
+                                  gap: 2.0,
+                                ),
+                              )
+                            : _previewResourceImage != null
+                            ? Center(
+                                child: Image.memory(
+                                  _previewResourceImage!,
+                                  fit: BoxFit.contain,
+                                  height: 116,
+                                  cacheHeight:
+                                      (116 *
+                                              MediaQuery.devicePixelRatioOf(
+                                                context,
+                                              ))
+                                          .round()
+                                          .clamp(116, 512),
+                                  gaplessPlayback: true,
+                                ),
+                              )
+                            : SingleChildScrollView(
+                                child: SelectableText(
+                                  _previewResourceText ??
+                                      _previewResourceNotice ??
+                                      '',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontFamily: _previewResourceText != null
+                                        ? AppTheme.monoFontFamily
+                                        : null,
+                                    fontFamilyFallback:
+                                        _previewResourceText != null
+                                        ? AppTheme.monoFontFamilyFallback
+                                        : null,
+                                    color: _previewResourceText != null
+                                        ? colors.textPrimary
+                                        : colors.textSecondary,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -517,6 +518,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
           AppActionButton(
             label: l10n.skillCopySkillMd,
             icon: isCopied ? Icons.check_rounded : Icons.copy_rounded,
+            variant: AppActionButtonVariant.tonal,
             height: AppFormMetrics.controlHeight,
             onPressed: () => _copySkillMd(l10n),
           ),
@@ -624,20 +626,12 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
             ),
           ),
           const SizedBox(height: 6),
-          TextField(
+          AppTextField(
             controller: _promptController,
+            minLines: 12,
             maxLines: 12,
-            style: const TextStyle(
-              fontSize: 12,
-              fontFamily: AppTheme.monoFontFamily,
-              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-              height: 1.48,
-            ),
-            decoration: appSoftInputDecoration(
-              context,
-              hintText: l10n.skillFieldPromptHint,
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
-            ),
+            monospace: true,
+            hintText: l10n.skillFieldPromptHint,
           ),
         ],
       ),
@@ -645,22 +639,28 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
   }
 
   Widget _buildRawEditor(AppLocalizations l10n) {
-    return TextField(
-      controller: _rawMdController,
-      maxLines: null,
-      expands: true,
-      textAlignVertical: TextAlignVertical.top,
-      style: const TextStyle(
-        fontSize: 12,
-        fontFamily: AppTheme.monoFontFamily,
-        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-        height: 1.48,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: context.shadowControl,
       ),
-      decoration: appSoftInputDecoration(
-        context,
-        hintText:
-            '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
-        contentPadding: const EdgeInsets.all(AppSpacing.md),
+      child: TextField(
+        controller: _rawMdController,
+        maxLines: null,
+        expands: true,
+        textAlignVertical: TextAlignVertical.top,
+        style: const TextStyle(
+          fontSize: 12,
+          fontFamily: AppTheme.monoFontFamily,
+          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+          height: 1.48,
+        ),
+        decoration: appSoftInputDecoration(
+          context,
+          hintText:
+              '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
+          contentPadding: const EdgeInsets.all(AppSpacing.md),
+        ),
       ),
     );
   }

@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_cache_hit_value.dart';
 
 /// 桌面端 LLM 模型用量明细表格 (带金额列与等宽右对齐数字)
-class BillModelTable extends StatelessWidget {
+class BillModelTable extends StatefulWidget {
   final List<BillModelUsage> rows;
   final int totalRequests;
   final TokenUsage totalUsage;
@@ -24,13 +24,39 @@ class BillModelTable extends StatelessWidget {
     required this.hasAnyPriced,
   });
 
+  @override
+  State<BillModelTable> createState() => _BillModelTableState();
+}
+
+class _BillModelTableState extends State<BillModelTable> {
   static const _tabular = [FontFeature.tabularFigures()];
   static const _hitRateBadgeSize = 11.5;
+
+  int? _hoveredRowIndex;
+
+  void _setHoveredRow(int index) {
+    if (_hoveredRowIndex == index) return;
+    setState(() => _hoveredRowIndex = index);
+  }
+
+  void _clearHoveredRow(int index) {
+    if (_hoveredRowIndex != index) return;
+    setState(() => _hoveredRowIndex = null);
+  }
+
+  Widget _hoverCell(int rowIndex, Widget child) {
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _setHoveredRow(rowIndex),
+      onExit: (_) => _clearHoveredRow(rowIndex),
+      child: child,
+    );
+  }
 
   TextStyle _headerStyle(AppColorsExtension colors) => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w700,
-    color: colors.textMuted,
+    color: colors.textSecondary,
   );
 
   TextStyle _cellStyle(
@@ -88,81 +114,106 @@ class BillModelTable extends StatelessWidget {
   }
 
   TableRow _buildDataRow(
+    BuildContext context,
     AppColorsExtension colors,
     AppLocalizations l10n,
     BillModelUsage model,
+    int index,
   ) {
     final hasCost = model.costUsd != null;
+    final isHovered = _hoveredRowIndex == index;
     return TableRow(
       decoration: BoxDecoration(
+        color: isHovered ? context.groupedRowHoverColor : null,
         border: Border(top: BorderSide(color: colors.borderSubtle, width: 0.5)),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: AppSpacing.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                model.modelId,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              if (model.provider.isNotEmpty)
+        _hoverCell(
+          index,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
                 Text(
-                  model.provider,
+                  model.modelId,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
                 ),
-            ],
-          ),
-        ),
-        _textCell(colors, model.requests.toString()),
-        _textCell(colors, formatTokenCount(model.usage.input)),
-        _textCell(colors, formatTokenCount(model.usage.output)),
-        _textCell(
-          colors,
-          model.usage.cacheReadReported || model.usage.cacheRead > 0
-              ? formatTokenCount(model.usage.cacheRead)
-              : '-',
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: AppSpacing.sm,
-          ),
-          child: Align(
-            alignment: Alignment.center,
-            child: BillCacheHitValue(
-              usage: model.usage,
-              textStyle: _cellStyle(colors),
-              badgeSize: _hitRateBadgeSize,
-              centerNumberWithBadge: true,
+                if (model.provider.isNotEmpty)
+                  Text(
+                    model.provider,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+                  ),
+              ],
             ),
           ),
         ),
-        _textCell(
-          colors,
-          formatTokenCount(model.usage.total),
-          style: _cellStyle(colors, weight: FontWeight.w600),
+        _hoverCell(index, _textCell(colors, model.requests.toString())),
+        _hoverCell(
+          index,
+          _textCell(colors, formatTokenCount(model.usage.input)),
         ),
-        _textCell(
-          colors,
-          hasCost ? formatUsdAmount(model.costUsd!) : l10n.billCostUnpriced,
-          style: _cellStyle(
+        _hoverCell(
+          index,
+          _textCell(colors, formatTokenCount(model.usage.output)),
+        ),
+        _hoverCell(
+          index,
+          _textCell(
             colors,
-            color: hasCost ? colors.primary : colors.textMuted,
-            weight: hasCost ? FontWeight.w600 : FontWeight.w400,
+            model.usage.cacheReadReported || model.usage.cacheRead > 0
+                ? formatTokenCount(model.usage.cacheRead)
+                : '-',
+          ),
+        ),
+        _hoverCell(
+          index,
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
+            ),
+            child: Align(
+              alignment: Alignment.center,
+              child: BillCacheHitValue(
+                usage: model.usage,
+                textStyle: _cellStyle(colors),
+                badgeSize: _hitRateBadgeSize,
+                centerNumberWithBadge: true,
+              ),
+            ),
+          ),
+        ),
+        _hoverCell(
+          index,
+          _textCell(
+            colors,
+            formatTokenCount(model.usage.total),
+            style: _cellStyle(colors, weight: FontWeight.w600),
+          ),
+        ),
+        _hoverCell(
+          index,
+          _textCell(
+            colors,
+            hasCost ? formatUsdAmount(model.costUsd!) : l10n.billCostUnpriced,
+            style: _cellStyle(
+              colors,
+              color: hasCost ? colors.primary : colors.textMuted,
+              weight: hasCost ? FontWeight.w600 : FontWeight.w400,
+            ),
           ),
         ),
       ],
@@ -183,13 +234,21 @@ class BillModelTable extends StatelessWidget {
           align: TextAlign.left,
           style: bold,
         ),
-        _textCell(colors, totalRequests.toString(), style: bold),
-        _textCell(colors, formatTokenCount(totalUsage.input), style: bold),
-        _textCell(colors, formatTokenCount(totalUsage.output), style: bold),
+        _textCell(colors, widget.totalRequests.toString(), style: bold),
         _textCell(
           colors,
-          totalUsage.cacheReadReported || totalUsage.cacheRead > 0
-              ? formatTokenCount(totalUsage.cacheRead)
+          formatTokenCount(widget.totalUsage.input),
+          style: bold,
+        ),
+        _textCell(
+          colors,
+          formatTokenCount(widget.totalUsage.output),
+          style: bold,
+        ),
+        _textCell(
+          colors,
+          widget.totalUsage.cacheReadReported || widget.totalUsage.cacheRead > 0
+              ? formatTokenCount(widget.totalUsage.cacheRead)
               : '-',
           style: bold,
         ),
@@ -201,20 +260,24 @@ class BillModelTable extends StatelessWidget {
           child: Align(
             alignment: Alignment.center,
             child: BillCacheHitValue(
-              usage: totalUsage,
+              usage: widget.totalUsage,
               textStyle: bold,
               badgeSize: _hitRateBadgeSize,
               centerNumberWithBadge: true,
             ),
           ),
         ),
-        _textCell(colors, formatTokenCount(totalUsage.total), style: bold),
         _textCell(
           colors,
-          hasAnyPriced ? formatUsdAmount(totalCostUsd) : '-',
+          formatTokenCount(widget.totalUsage.total),
+          style: bold,
+        ),
+        _textCell(
+          colors,
+          widget.hasAnyPriced ? formatUsdAmount(widget.totalCostUsd) : '-',
           style: _cellStyle(
             colors,
-            color: hasAnyPriced ? colors.primary : colors.textMuted,
+            color: widget.hasAnyPriced ? colors.primary : colors.textMuted,
             weight: FontWeight.w700,
           ),
         ),
@@ -226,30 +289,36 @@ class BillModelTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Container(
+    final radius = BorderRadius.circular(AppRadius.lg);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderDefault),
+        color: colors.elevatedBackground,
+        borderRadius: radius,
+        border: context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Table(
-        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-        columnWidths: const {
-          0: FlexColumnWidth(2.6),
-          1: FlexColumnWidth(0.85),
-          2: FlexColumnWidth(1.05),
-          3: FlexColumnWidth(1.0),
-          4: FlexColumnWidth(1.0),
-          5: FlexColumnWidth(0.95),
-          6: FlexColumnWidth(1.0),
-          7: FlexColumnWidth(1.1),
-        },
-        children: [
-          _buildHeaderRow(colors, l10n),
-          for (final model in rows) _buildDataRow(colors, l10n, model),
-          _buildTotalRow(colors, l10n),
-        ],
+      child: ClipRRect(
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: Table(
+          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+          columnWidths: const {
+            0: FlexColumnWidth(2.6),
+            1: FlexColumnWidth(0.85),
+            2: FlexColumnWidth(1.05),
+            3: FlexColumnWidth(1.0),
+            4: FlexColumnWidth(1.0),
+            5: FlexColumnWidth(0.95),
+            6: FlexColumnWidth(1.0),
+            7: FlexColumnWidth(1.1),
+          },
+          children: [
+            _buildHeaderRow(colors, l10n),
+            for (var i = 0; i < widget.rows.length; i++)
+              _buildDataRow(context, colors, l10n, widget.rows[i], i),
+            _buildTotalRow(colors, l10n),
+          ],
+        ),
       ),
     );
   }
