@@ -558,9 +558,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBadgeBuiltin => '内置';
 
   @override
-  String get settingsSectionPresetSelection => '预设选择';
-
-  @override
   String get settingsSectionPresetProfile => '预设信息与系统提示词';
 
   @override
@@ -5783,6 +5780,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearchProviderHint => '搜索供应商';
+
+  @override
+  String get settingsSwitchPresetTitle => '切换预设';
+
+  @override
+  String get settingsSearchPresetHint => '搜索预设';
 
   @override
   String settingsProviderModelCount(int count) {

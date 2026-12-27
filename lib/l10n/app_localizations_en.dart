@@ -601,9 +601,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBadgeBuiltin => 'Built-in';
 
   @override
-  String get settingsSectionPresetSelection => 'Preset Selection';
-
-  @override
   String get settingsSectionPresetProfile => 'Preset Profile & System Prompt';
 
   @override
@@ -6109,6 +6106,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSearchProviderHint => 'Search providers';
+
+  @override
+  String get settingsSwitchPresetTitle => 'Switch Preset';
+
+  @override
+  String get settingsSearchPresetHint => 'Search presets';
 
   @override
   String settingsProviderModelCount(int count) {

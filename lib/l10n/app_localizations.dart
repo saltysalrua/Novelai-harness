@@ -1124,12 +1124,6 @@ abstract class AppLocalizations {
   /// **'内置'**
   String get settingsBadgeBuiltin;
 
-  /// No description provided for @settingsSectionPresetSelection.
-  ///
-  /// In zh, this message translates to:
-  /// **'预设选择'**
-  String get settingsSectionPresetSelection;
-
   /// No description provided for @settingsSectionPresetProfile.
   ///
   /// In zh, this message translates to:
@@ -10559,6 +10553,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'搜索供应商'**
   String get settingsSearchProviderHint;
+
+  /// No description provided for @settingsSwitchPresetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换预设'**
+  String get settingsSwitchPresetTitle;
+
+  /// No description provided for @settingsSearchPresetHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索预设'**
+  String get settingsSearchPresetHint;
 
   /// No description provided for @settingsProviderModelCount.
   ///

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 边缘柔和渐隐遮罩方向。
@@ -20,6 +22,9 @@ class AppEdgeScrim extends StatelessWidget {
   /// 24.0 - 宽松边缘渐隐高度（参数面板底部过渡）
   static const double heightLg = 24.0;
 
+  /// 36.0 - 可滚动提示渐隐高度（侧轨与弹层列表上下滚动提示）
+  static const double heightScrollCue = 36.0;
+
   /// 桌面端/浮窗紧凑三段渐隐停靠点
   static const List<double> compactStops = [0.0, 0.72, 1.0];
 
@@ -31,6 +36,12 @@ class AppEdgeScrim extends StatelessWidget {
 
   /// 五段非线性抗马赫带平滑渐隐不透明度序列
   static const List<double> smoothAlphas = [1.0, 0.72, 0.35, 0.10, 0.0];
+
+  /// 滚动提示五段渐隐停靠点（较饱满，清晰提示上下仍有内容可滑动）
+  static const List<double> scrollCueStops = [0.0, 0.28, 0.56, 0.82, 1.0];
+
+  /// 滚动提示五段渐隐不透明度序列
+  static const List<double> scrollCueAlphas = [1.0, 0.90, 0.58, 0.20, 0.0];
 
   final AppEdgeScrimSide side;
   final double height;
@@ -87,6 +98,146 @@ class AppEdgeScrim extends StatelessWidget {
               colors: resolvedColors,
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 纵向滚动容器自适应上下边缘渐隐：
+/// 仅在上方或下方仍有可滚动内容时平滑显现对应方向的渐隐提示，
+/// 滚动到顶/底端后自动淡出，既避免硬切文字又清晰提示「可继续滑动」。
+class AppScrollFadeEdge extends StatefulWidget {
+  final Widget child;
+  final Color? scrimColor;
+  final double height;
+
+  const AppScrollFadeEdge({
+    super.key,
+    required this.child,
+    this.scrimColor,
+    this.height = AppEdgeScrim.heightScrollCue,
+  });
+
+  @override
+  State<AppScrollFadeEdge> createState() => _AppScrollFadeEdgeState();
+}
+
+class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
+  final ValueNotifier<({bool top, bool bottom})> _edgesNotifier =
+      ValueNotifier<({bool top, bool bottom})>((top: false, bottom: false));
+  bool _postFrameScheduled = false;
+  ({bool top, bool bottom})? _pendingEdges;
+
+  @override
+  void dispose() {
+    _edgesNotifier.dispose();
+    super.dispose();
+  }
+
+  void _updateFromMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return;
+    final next = (
+      top: metrics.extentBefore > 1.0,
+      bottom: metrics.extentAfter > 1.0,
+    );
+    if (next == _edgesNotifier.value && _pendingEdges == null) return;
+    if (next == _pendingEdges) return;
+
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.idle ||
+        phase == SchedulerPhase.postFrameCallbacks) {
+      _pendingEdges = null;
+      _edgesNotifier.value = next;
+      return;
+    }
+
+    _pendingEdges = next;
+    if (_postFrameScheduled) return;
+    _postFrameScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _postFrameScheduled = false;
+      final pending = _pendingEdges;
+      _pendingEdges = null;
+      if (!mounted || pending == null) return;
+      if (_edgesNotifier.value != pending) {
+        _edgesNotifier.value = pending;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.quick,
+    );
+    final curve = AppMotion.resolveCurve(context, AppMotionCurves.smoothOut);
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) {
+        if (notification.depth == 0) {
+          _updateFromMetrics(notification.metrics);
+        }
+        return false;
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) {
+            _updateFromMetrics(notification.metrics);
+          }
+          return false;
+        },
+        child: Stack(
+          children: [
+            widget.child,
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<({bool top, bool bottom})>(
+                  valueListenable: _edgesNotifier,
+                  builder: (context, edges, child) => AnimatedOpacity(
+                    opacity: edges.top ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: curve,
+                    child: child,
+                  ),
+                  child: AppEdgeScrim(
+                    side: AppEdgeScrimSide.top,
+                    height: widget.height,
+                    stops: AppEdgeScrim.scrollCueStops,
+                    alphas: AppEdgeScrim.scrollCueAlphas,
+                    scrimColor: widget.scrimColor,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<({bool top, bool bottom})>(
+                  valueListenable: _edgesNotifier,
+                  builder: (context, edges, child) => AnimatedOpacity(
+                    opacity: edges.bottom ? 1.0 : 0.0,
+                    duration: duration,
+                    curve: curve,
+                    child: child,
+                  ),
+                  child: AppEdgeScrim(
+                    side: AppEdgeScrimSide.bottom,
+                    height: widget.height,
+                    stops: AppEdgeScrim.scrollCueStops,
+                    alphas: AppEdgeScrim.scrollCueAlphas,
+                    scrimColor: widget.scrimColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

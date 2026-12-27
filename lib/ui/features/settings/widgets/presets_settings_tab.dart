@@ -11,16 +11,19 @@ import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
@@ -28,6 +31,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -129,11 +133,11 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
 
     return LayoutBuilder(
       builder: (context, outerConstraints) {
-        final hPad = SettingsPageMetrics.horizontalPadding(
-          outerConstraints.maxWidth,
-          maxContentWidth: SettingsPageMetrics.gridMaxWidth,
-        );
-        return SingleChildScrollView(
+        final useMasterDetail = outerConstraints.maxWidth >= 680;
+        final hPad = useMasterDetail
+            ? AppSpacing.xl
+            : (outerConstraints.maxWidth < 560 ? AppSpacing.lg : AppSpacing.xl);
+        final detailScroll = SingleChildScrollView(
           controller: _scrollController,
           padding: EdgeInsets.fromLTRB(
             hPad,
@@ -144,8 +148,10 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildPresetSelectionSection(context, currentPreset),
-              const SizedBox(height: AppSpacing.lg),
+              if (!useMasterDetail) ...[
+                _buildNarrowPresetSelectorBar(context, currentPreset),
+                const SizedBox(height: AppSpacing.md),
+              ],
               _buildPresetProfileSection(
                 context,
                 currentPreset,
@@ -173,6 +179,18 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
               ),
             ],
           ),
+        );
+
+        if (!useMasterDetail) {
+          return detailScroll;
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildDesktopPresetRail(context, currentPreset),
+            Expanded(child: detailScroll),
+          ],
         );
       },
     );

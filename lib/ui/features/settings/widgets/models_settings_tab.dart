@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
@@ -68,6 +69,13 @@ class ModelsSettingsTab extends StatefulWidget {
   /// 是否首屏先展示「模型总览」一级页，点击「供应商设置」下钻至供应商配置页。
   final bool showOverviewFirst;
 
+  /// 外部托管「模型总览 / 供应商设置」子页状态；为空时由组件内部自维护。
+  final ValueNotifier<bool>? showingProvidersNotifier;
+
+  /// 开启 [showOverviewFirst] 时，是否在供应商设置子页顶部渲染内嵌返回标头。
+  /// 当外层设置壳统一接管顶部标题与返回按钮时传入 false，避免出现双返回头。
+  final bool showProvidersHeader;
+
   /// 附加到「默认模型」分组的跨模块模型角色绑定（上下文压缩、词库后台整理等）。
   final List<ModelRoleBinding> extraRoleBindings;
 
@@ -77,6 +85,8 @@ class ModelsSettingsTab extends StatefulWidget {
     required this.draft,
     this.controller,
     this.showOverviewFirst = false,
+    this.showingProvidersNotifier,
+    this.showProvidersHeader = true,
     this.extraRoleBindings = const [],
   });
 
@@ -90,11 +100,43 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   late final bool _ownsController;
   late final SmoothWheelScrollController _scrollController;
   late final SmoothWheelScrollController _overviewScrollController;
+  ValueNotifier<bool>? _attachedShowingProvidersNotifier;
   late bool _showingProviders;
   bool _advancedOptionsExpanded = false;
   int _fetchErrorShakeTrigger = 0;
   String _cachedFetchStatus = '';
   bool _cachedFetchSuccess = false;
+
+  void _attachShowingProvidersNotifier() {
+    final notifier = widget.showingProvidersNotifier;
+    if (identical(_attachedShowingProvidersNotifier, notifier)) return;
+    _attachedShowingProvidersNotifier?.removeListener(
+      _onExternalShowingProvidersChanged,
+    );
+    _attachedShowingProvidersNotifier = notifier;
+    if (notifier != null) {
+      _showingProviders = notifier.value;
+      notifier.addListener(_onExternalShowingProvidersChanged);
+    }
+  }
+
+  void _onExternalShowingProvidersChanged() {
+    final notifier = _attachedShowingProvidersNotifier;
+    if (!mounted || notifier == null) return;
+    if (_showingProviders != notifier.value) {
+      setState(() => _showingProviders = notifier.value);
+    }
+  }
+
+  void _setShowingProviders(bool value) {
+    final notifier = _attachedShowingProvidersNotifier;
+    if (notifier != null && notifier.value != value) {
+      notifier.value = value;
+    }
+    if (_showingProviders != value) {
+      setState(() => _showingProviders = value);
+    }
+  }
 
   @override
   void initState() {
@@ -103,11 +145,24 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     _controller = widget.controller ?? SettingsController();
     _scrollController = SmoothWheelScrollController();
     _overviewScrollController = SmoothWheelScrollController();
-    _showingProviders = !widget.showOverviewFirst;
+    _showingProviders =
+        widget.showingProvidersNotifier?.value ?? !widget.showOverviewFirst;
+    _attachShowingProvidersNotifier();
+  }
+
+  @override
+  void didUpdateWidget(covariant ModelsSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.showingProvidersNotifier != widget.showingProvidersNotifier) {
+      _attachShowingProvidersNotifier();
+    }
   }
 
   @override
   void dispose() {
+    _attachedShowingProvidersNotifier?.removeListener(
+      _onExternalShowingProvidersChanged,
+    );
     _scrollController.dispose();
     _overviewScrollController.dispose();
     if (_ownsController) {

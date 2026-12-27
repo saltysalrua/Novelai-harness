@@ -300,7 +300,6 @@
     }
   },
   "settingsBadgeBuiltin": "内置",
-  "settingsSectionPresetSelection": "预设选择",
   "settingsSectionPresetProfile": "预设信息与系统提示词",
   "settingsSectionAvailableSkills": "可用技能",
   "settingsSectionEnabledTools": "启用的工具",
@@ -3676,6 +3675,8 @@
   "settingsFollowActiveModel": "跟随当前对话模型",
   "settingsSwitchProviderTitle": "切换供应商",
   "settingsSearchProviderHint": "搜索供应商",
+  "settingsSwitchPresetTitle": "切换预设",
+  "settingsSearchPresetHint": "搜索预设",
   "settingsProviderModelCount": "{count} 个模型",
   "@settingsProviderModelCount": {
     "placeholders": {

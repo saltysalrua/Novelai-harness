@@ -300,7 +300,6 @@
     }
   },
   "settingsBadgeBuiltin": "Built-in",
-  "settingsSectionPresetSelection": "Preset Selection",
   "settingsSectionPresetProfile": "Preset Profile & System Prompt",
   "settingsSectionAvailableSkills": "Available Skills",
   "settingsSectionEnabledTools": "Enabled Tools",
@@ -3676,6 +3675,8 @@
   "settingsFollowActiveModel": "Follow active chat model",
   "settingsSwitchProviderTitle": "Switch Provider",
   "settingsSearchProviderHint": "Search providers",
+  "settingsSwitchPresetTitle": "Switch Preset",
+  "settingsSearchPresetHint": "Search presets",
   "settingsProviderModelCount": "{count} models",
   "@settingsProviderModelCount": {
     "placeholders": {

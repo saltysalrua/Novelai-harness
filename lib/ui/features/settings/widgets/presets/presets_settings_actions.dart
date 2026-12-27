@@ -398,16 +398,18 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
   }
 }
 
-/// 顶部预设快捷切换胶囊
-class _PresetPill extends StatelessWidget {
-  final AgentPreset preset;
+/// 桌面左侧无框预设列表行
+class _PresetRailRow extends StatelessWidget {
+  final String name;
+  final bool isBuiltin;
   final bool isSelected;
   final bool isActiveDefault;
   final String defaultBadgeLabel;
   final VoidCallback onTap;
 
-  const _PresetPill({
-    required this.preset,
+  const _PresetRailRow({
+    required this.name,
+    required this.isBuiltin,
     required this.isSelected,
     required this.isActiveDefault,
     required this.defaultBadgeLabel,
@@ -417,26 +419,254 @@ class _PresetPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return AppSelectionPill(
-      label: preset.name,
-      isSelected: isSelected,
-      leading: preset.isBuiltin
-          ? Icon(
+    final radius = BorderRadius.circular(AppRadius.md);
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: onTap,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
+      backgroundColor: isSelected ? colors.primaryTint : Colors.transparent,
+      hoverColor: isSelected ? colors.primaryTint : colors.cardBackground,
+      semanticButton: true,
+      semanticSelected: isSelected,
+      child: Row(
+        children: [
+          if (isBuiltin) ...[
+            Icon(
               Icons.lock_outline_rounded,
               size: 12.5,
               color: isSelected ? colors.primary : colors.textMuted,
-            )
-          : null,
-      trailing: isActiveDefault
-          ? AppBadge(
-              label: defaultBadgeLabel,
-              variant: isSelected
-                  ? AppBadgeVariant.primary
-                  : AppBadgeVariant.neutral,
-              fontSize: 9.5,
-            )
-          : null,
-      onTap: onTap,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          Expanded(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? colors.primary : colors.textPrimary,
+              ),
+            ),
+          ),
+          if (isActiveDefault) ...[
+            const SizedBox(width: AppSpacing.xs),
+            AppTooltip(
+              message: defaultBadgeLabel,
+              child: Icon(
+                Icons.check_circle_rounded,
+                size: 13.5,
+                color: colors.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 桌面左侧预设主轨底部轻质图标动作按钮
+class _PresetRailActionButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _PresetRailActionButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(AppRadius.md);
+    return AppTooltip(
+      message: tooltip,
+      child: AppTactileSurface(
+        tier: AppTactileTier.button,
+        onTap: onTap,
+        constraints: const BoxConstraints(minHeight: 30),
+        borderRadius: radius,
+        focusBorderRadius: radius,
+        backgroundColor: colors.cardBackground,
+        hoverColor: colors.mutedBackground,
+        semanticButton: true,
+        child: Center(child: Icon(icon, size: 15, color: colors.textSecondary)),
+      ),
+    );
+  }
+}
+
+/// 窄屏切换预设底栏 Sheet（带搜索、内置锁、默认徽标与上下渐隐）
+class _PresetSwitchBottomSheet extends StatefulWidget {
+  final List<AgentPreset> presets;
+  final String selectedPresetId;
+  final String activePresetId;
+  final ValueChanged<String> onSelect;
+
+  const _PresetSwitchBottomSheet({
+    required this.presets,
+    required this.selectedPresetId,
+    required this.activePresetId,
+    required this.onSelect,
+  });
+
+  @override
+  State<_PresetSwitchBottomSheet> createState() =>
+      _PresetSwitchBottomSheetState();
+}
+
+class _PresetSwitchBottomSheetState extends State<_PresetSwitchBottomSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final filtered = _query.isEmpty
+        ? widget.presets
+        : widget.presets
+              .where(
+                (p) =>
+                    p.name.toLowerCase().contains(_query) ||
+                    p.description.toLowerCase().contains(_query),
+              )
+              .toList();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.settingsSwitchPresetTitle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                '${widget.presets.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: colors.textMuted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AppSearchField(
+            hintText: l10n.settingsSearchPresetHint,
+            debounceDuration: const Duration(milliseconds: 120),
+            onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Flexible(
+            child: AppScrollFadeEdge(
+              scrimColor: colors.cardBackground,
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.xs),
+                itemBuilder: (context, index) {
+                  final preset = filtered[index];
+                  final isSelected = preset.id == widget.selectedPresetId;
+                  final isActiveDefault = preset.id == widget.activePresetId;
+                  return AppTactileSurface(
+                    tier: AppTactileTier.row,
+                    onTap: () => widget.onSelect(preset.id),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    backgroundColor: isSelected
+                        ? colors.primaryTint
+                        : colors.elevatedBackground,
+                    hoverColor: isSelected
+                        ? colors.primaryTint
+                        : colors.mutedBackground,
+                    semanticButton: true,
+                    semanticSelected: isSelected,
+                    child: Row(
+                      children: [
+                        if (preset.isBuiltin) ...[
+                          Icon(
+                            Icons.lock_outline_rounded,
+                            size: 14,
+                            color: isSelected
+                                ? colors.primary
+                                : colors.textMuted,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                        Expanded(
+                          child: Text(
+                            preset.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? colors.primary
+                                  : colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        if (isActiveDefault) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          AppBadge(
+                            label: l10n.presetBadgeActiveDefault,
+                            variant: isSelected
+                                ? AppBadgeVariant.primary
+                                : AppBadgeVariant.neutral,
+                            fontSize: 10,
+                          ),
+                        ],
+                        if (isSelected) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: colors.primary,
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

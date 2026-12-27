@@ -211,6 +211,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ValueNotifier<LibrarySearchSettingsSegment>(
         LibrarySearchSettingsSegment.tagsAndSemantic,
       );
+  final ValueNotifier<bool> _modelsShowingProvidersNotifier =
+      ValueNotifier<bool>(false);
   final ValueNotifier<AssistantSettingsSegment> _assistantSegmentNotifier =
       ValueNotifier<AssistantSettingsSegment>(AssistantSettingsSegment.presets);
   final ValueNotifier<ExtensionsSettingsSegment> _extensionsSegmentNotifier =
@@ -414,6 +416,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
         draft: _modelsDraft,
         controller: _settingsController,
         showOverviewFirst: true,
+        showingProvidersNotifier: _modelsShowingProvidersNotifier,
+        showProvidersHeader: false,
         extraRoleBindings: [
           ModelRoleBinding(
             labelOf: (l10n) => l10n.settingsCompactionModelTitle,
@@ -576,6 +580,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _hasUnsavedChangesNotifier.dispose();
     _drawingSegmentNotifier.dispose();
     _librarySegmentNotifier.dispose();
+    _modelsShowingProvidersNotifier.dispose();
     _assistantSegmentNotifier.dispose();
     _extensionsSegmentNotifier.dispose();
     _appearanceSegmentNotifier.dispose();
@@ -737,6 +742,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     }
   }
 
+  bool get _isInModelsProvidersSubpage =>
+      _activeTabIndex == SettingsDialog.modelsTabIndex &&
+      _modelsShowingProvidersNotifier.value;
+
   KeyEventResult _handleEscapeKey(FocusNode node, KeyEvent event) {
     if (event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
@@ -750,6 +759,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
         primaryContext?.findAncestorStateOfType<EditableTextState>() != null;
     if (editingText) {
       node.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (_isInModelsProvidersSubpage) {
+      _modelsShowingProvidersNotifier.value = false;
       return KeyEventResult.handled;
     }
     final isNarrow = MediaQuery.sizeOf(context).width < 768;
@@ -860,20 +873,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ),
     );
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _hasUnsavedChangesNotifier,
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _hasUnsavedChangesNotifier,
+        _modelsShowingProvidersNotifier,
+      ]),
       child: Focus(
         autofocus: true,
         onKeyEvent: _handleEscapeKey,
         child: scaffold,
       ),
-      builder: (context, hasUnsavedChanges, child) {
+      builder: (context, child) {
+        final hasUnsavedChanges = _hasUnsavedChangesNotifier.value;
+        final inModelsProviders = _isInModelsProvidersSubpage;
         return PopScope<AppConfig>(
           canPop:
-              (!hasUnsavedChanges && !(isNarrow && _narrowShowingDetail)) ||
+              (!hasUnsavedChanges &&
+                  !inModelsProviders &&
+                  !(isNarrow && _narrowShowingDetail)) ||
               _isPopping,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop || _isPopping) return;
+            if (_isInModelsProvidersSubpage) {
+              _modelsShowingProvidersNotifier.value = false;
+              return;
+            }
             if (isNarrow && _narrowShowingDetail) {
               setState(() => _narrowShowingDetail = false);
               return;
