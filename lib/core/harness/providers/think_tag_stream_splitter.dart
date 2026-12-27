@@ -17,8 +17,6 @@ class ThinkTagStreamSplitter {
   bool _inThinkTag = false;
   String _pendingTagBuffer = '';
 
-  bool get inThinkTag => _inThinkTag;
-
   /// 喂入一个正文增量，返回已确定的思考/正文切分片段。
   List<ThinkTagSegment> add(String contentDelta) {
     if (contentDelta.isEmpty) return const [];

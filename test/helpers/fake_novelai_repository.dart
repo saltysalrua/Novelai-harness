@@ -55,16 +55,7 @@ class FakeNovelAiRepository extends NovelAiRepository {
   Future<List<NaiGeneratedImage>> generate({
     required String apiKey,
     required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async {
     if (stubGeneration || onGenerate != null || failGeneration) {
       return [_defaultGenerate(params)];
@@ -72,16 +63,7 @@ class FakeNovelAiRepository extends NovelAiRepository {
     return super.generate(
       apiKey: apiKey,
       params: params,
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
+      persistence: persistence,
     );
   }
 
@@ -89,16 +71,7 @@ class FakeNovelAiRepository extends NovelAiRepository {
   Stream<NaiStreamProgress> generateStream({
     required String apiKey,
     required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async* {
     if (stubGeneration || onGenerate != null || failGeneration) {
       final image = _defaultGenerate(params);
@@ -112,16 +85,7 @@ class FakeNovelAiRepository extends NovelAiRepository {
     yield* super.generateStream(
       apiKey: apiKey,
       params: params,
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
+      persistence: persistence,
     );
   }
 

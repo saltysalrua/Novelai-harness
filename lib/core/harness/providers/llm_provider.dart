@@ -1,6 +1,16 @@
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
+/// LLM 流式响应协议异常（如提示词工具调用响应流提前截断）。
+class LlmStreamException implements Exception {
+  final String message;
+
+  const LlmStreamException(this.message);
+
+  @override
+  String toString() => message;
+}
+
 /// 供应商额外注入的协议文本，供无 usage 锚点时估算上下文。
 abstract interface class LlmRequestOverhead {
   String get requestProtocolPrompt;

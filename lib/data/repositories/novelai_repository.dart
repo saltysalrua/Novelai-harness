@@ -2,6 +2,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
 import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
@@ -9,7 +10,6 @@ import 'package:novelai_harness/data/repositories/novelai/novelai_inpaint_flow.d
 import 'package:novelai_harness/data/repositories/novelai/novelai_upscale_flow.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
     show MediaGalleryExportFn;
@@ -231,16 +231,7 @@ class NovelAiRepository {
   Stream<NaiStreamProgress> generateStream({
     required String apiKey,
     required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async* {
     final effectiveSeed = params.seed < 0 ? generateRandomSeed() : params.seed;
     final requestParams = params.copyWith(seed: effectiveSeed);
@@ -262,20 +253,13 @@ class NovelAiRepository {
 
         final files = await _historyStore.persistImageFiles(
           rawBytes: rawFinal,
-          saveDir: saveDir,
           baseName: 'nai_${timeStr}_$effectiveSeed',
           namingContext: ImageSaveContext(
             params: requestParams,
             createdAt: now,
             seed: effectiveSeed,
           ),
-          autoSave: autoSave,
-          imageSaveTemplate: imageSaveTemplate,
-          stripMetadata: stripMetadata,
-          enableWatermark: enableWatermark,
-          keepOriginalImage: keepOriginalImage,
-          watermarkConfig: watermarkConfig,
-          watermarkBytes: watermarkBytes,
+          persistence: persistence,
         );
         final generatedImage = await _historyStore.recordGenerated(
           id: '${now.millisecondsSinceEpoch}_0',
@@ -288,9 +272,9 @@ class NovelAiRepository {
           isUnsaved: files.isUnsaved,
         );
         await _historyStore.finalizeHistoryUpdate(
-          saveDir: saveDir,
-          enablePersistence: enablePersistence,
-          maxImages: maxImages,
+          saveDir: persistence.saveDir,
+          enablePersistence: persistence.enablePersistence,
+          maxImages: persistence.maxImages,
         );
         yield NaiStreamProgress.finalResult(
           finalImage: rawFinal,
@@ -307,16 +291,7 @@ class NovelAiRepository {
   Future<List<NaiGeneratedImage>> generate({
     required String apiKey,
     required NaiGenerationParams params,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async {
     final effectiveSeed = params.seed < 0 ? generateRandomSeed() : params.seed;
     final requestParams = params.copyWith(seed: effectiveSeed);
@@ -341,20 +316,13 @@ class NovelAiRepository {
 
       final files = await _historyStore.persistImageFiles(
         rawBytes: rawWithMeta,
-        saveDir: saveDir,
         baseName: baseName,
         namingContext: ImageSaveContext(
           params: requestParams,
           createdAt: now,
           seed: effectiveSeed,
         ),
-        autoSave: autoSave,
-        imageSaveTemplate: imageSaveTemplate,
-        stripMetadata: stripMetadata,
-        enableWatermark: enableWatermark,
-        keepOriginalImage: keepOriginalImage,
-        watermarkConfig: watermarkConfig,
-        watermarkBytes: watermarkBytes,
+        persistence: persistence,
       );
       results.add(
         await _historyStore.recordGenerated(
@@ -371,9 +339,9 @@ class NovelAiRepository {
     }
 
     await _historyStore.finalizeHistoryUpdate(
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
+      saveDir: persistence.saveDir,
+      enablePersistence: persistence.enablePersistence,
+      maxImages: persistence.maxImages,
     );
 
     return results;
@@ -385,31 +353,13 @@ class NovelAiRepository {
     required Uint8List sourceImageBytes,
     required InpaintParams inpaintParams,
     required NaiGenerationParams generationParams,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) => _inpaintFlow.generateInpaintStream(
     apiKey: apiKey,
     sourceImageBytes: sourceImageBytes,
     inpaintParams: inpaintParams,
     generationParams: generationParams,
-    saveDir: saveDir,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
-    autoSave: autoSave,
-    imageSaveTemplate: imageSaveTemplate,
+    persistence: persistence,
   );
 
   /// 非流式局部重绘 / 焦点特写
@@ -418,31 +368,13 @@ class NovelAiRepository {
     required Uint8List sourceImageBytes,
     required InpaintParams inpaintParams,
     required NaiGenerationParams generationParams,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) => _inpaintFlow.generateInpaint(
     apiKey: apiKey,
     sourceImageBytes: sourceImageBytes,
     inpaintParams: inpaintParams,
     generationParams: generationParams,
-    saveDir: saveDir,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
-    autoSave: autoSave,
-    imageSaveTemplate: imageSaveTemplate,
+    persistence: persistence,
   );
 
   /// AI 整图编辑批次 (支持多 PNG 图层拆分入史、SVG 旁路落盘与多轮会话 ID)
@@ -452,44 +384,16 @@ class NovelAiRepository {
     required String prompt,
     required Uint8List sourceImageBytes,
     required NaiGenerationParams generationParams,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
+    AiImageEditOptions editOptions = const AiImageEditOptions(),
   }) => _inpaintFlow.editImageAiBatch(
     provider: provider,
     modelId: modelId,
     prompt: prompt,
     sourceImageBytes: sourceImageBytes,
     generationParams: generationParams,
-    aspectRatio: aspectRatio,
-    imageResolution: imageResolution,
-    task: task,
-    transparentBackground: transparentBackground,
-    thinkingLevel: thinkingLevel,
-    previousInteractionId: previousInteractionId,
-    saveDir: saveDir,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
-    autoSave: autoSave,
-    imageSaveTemplate: imageSaveTemplate,
+    persistence: persistence,
+    editOptions: editOptions,
   );
 
   /// AI 整图编辑单图便捷入口
@@ -499,101 +403,39 @@ class NovelAiRepository {
     required String prompt,
     required Uint8List sourceImageBytes,
     required NaiGenerationParams generationParams,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
+    AiImageEditOptions editOptions = const AiImageEditOptions(),
   }) => _inpaintFlow.editImageAi(
     provider: provider,
     modelId: modelId,
     prompt: prompt,
     sourceImageBytes: sourceImageBytes,
     generationParams: generationParams,
-    aspectRatio: aspectRatio,
-    imageResolution: imageResolution,
-    task: task,
-    transparentBackground: transparentBackground,
-    thinkingLevel: thinkingLevel,
-    previousInteractionId: previousInteractionId,
-    saveDir: saveDir,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
-    autoSave: autoSave,
-    imageSaveTemplate: imageSaveTemplate,
+    persistence: persistence,
+    editOptions: editOptions,
   );
 
   /// 图像超分放大：默认官方接口；rtxScale 指定 Windows 本地 2×/4×。
   Future<NaiGeneratedImage> upscale({
     required String apiKey,
     required NaiGeneratedImage sourceImage,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
     int? rtxScale,
   }) => _upscaleFlow.upscale(
     apiKey: apiKey,
     sourceImage: sourceImage,
-    saveDir: saveDir,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
-    autoSave: autoSave,
-    imageSaveTemplate: imageSaveTemplate,
+    persistence: persistence,
     rtxScale: rtxScale,
   );
 
   /// 手动保存未保存 (缓存) 图片到本地存储目录 (自动保存关闭时画板保存按钮专用)。
   Future<NaiGeneratedImage?> saveUnsavedImageToDisk({
     required String imageId,
-    required String saveDir,
-    String imageSaveTemplate = '',
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    required ImagePersistenceOptions persistence,
     Uint8List? fallbackBytes,
   }) => _upscaleFlow.saveUnsavedImageToDisk(
     imageId: imageId,
-    saveDir: saveDir,
-    imageSaveTemplate: imageSaveTemplate,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
+    persistence: persistence,
     fallbackBytes: fallbackBytes,
   );
 
@@ -603,31 +445,15 @@ class NovelAiRepository {
     required Uint8List bytes,
     required NaiGenerationParams params,
     required int seed,
-    String saveDir = '',
-    String imageSaveTemplate = '',
-    bool autoSave = false,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    ImagePersistenceOptions persistence = const ImagePersistenceOptions(
+      autoSave: false,
+    ),
   }) => _upscaleFlow.recordComfyUiImage(
     id: id,
     bytes: bytes,
     params: params,
     seed: seed,
-    saveDir: saveDir,
-    imageSaveTemplate: imageSaveTemplate,
-    autoSave: autoSave,
-    enablePersistence: enablePersistence,
-    maxImages: maxImages,
-    stripMetadata: stripMetadata,
-    enableWatermark: enableWatermark,
-    keepOriginalImage: keepOriginalImage,
-    watermarkConfig: watermarkConfig,
-    watermarkBytes: watermarkBytes,
+    persistence: persistence,
   );
 
   /// 将外部导入图片直接放入工作台画板与历史记录

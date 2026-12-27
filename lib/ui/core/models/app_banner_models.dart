@@ -55,9 +55,6 @@ class AppBannerController extends ChangeNotifier with SafeChangeNotifierMixin {
   /// 当前可见队列 (最新条目位于索引 0)
   List<AppBannerItem> get items => List.unmodifiable(_items);
 
-  /// 当前是否因鼠标悬停暂停了自动关闭倒计时
-  bool get isAutoDismissPaused => _autoDismissPaused;
-
   void _scheduleDismissTimer(String id, Duration duration) {
     _timers.remove(id)?.cancel();
     _stopwatches.remove(id)?.stop();

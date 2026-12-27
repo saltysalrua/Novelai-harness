@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/services/export_image_decoder.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
 import 'package:novelai_harness/data/services/png_isolate_codec.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
 import 'package:novelai_harness/data/services/rgba_pixel_ops.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 

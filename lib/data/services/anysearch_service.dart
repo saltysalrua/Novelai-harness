@@ -1,7 +1,5 @@
-import 'dart:async';
-import 'dart:convert';
 import 'package:http/http.dart' as http;
-
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/anysearch_models.dart';
 
 /// AnySearch 官方 REST 服务 (https://api.anysearch.com)
@@ -49,26 +47,12 @@ class AnySearchService {
     if (apiKey != null && apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
   };
 
-  /// 解析统一信封；code != 0 或 HTTP >= 400 抛 [AnySearchException]
-  Map<String, dynamic> _parseEnvelope(http.Response resp) {
-    Map<String, dynamic> body;
-    try {
-      final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('not a json object');
-      }
-      body = decoded;
-    } on FormatException {
-      throw AnySearchException(
-        '服务端返回了无法解析的响应 (HTTP ${resp.statusCode})',
-        statusCode: resp.statusCode,
-      );
-    }
-
+  /// 校验统一信封；code != 0 或 HTTP >= 400 抛 [AnySearchException]
+  void _validateEnvelope(Map<String, dynamic> body, int statusCode) {
     final code = (body['code'] as num?)?.toInt() ?? 0;
-    if (resp.statusCode >= 400 || code != 0) {
+    if (statusCode >= 400 || code != 0) {
       final requestId = body['request_id'] as String? ?? '';
-      var message = body['message'] as String? ?? 'HTTP ${resp.statusCode}';
+      var message = body['message'] as String? ?? 'HTTP $statusCode';
       // 匿名额度耗尽时服务端可能自动签发新 Key，透传给上层展示给用户
       String? autoKey;
       final auto = body['auto_registered'];
@@ -81,12 +65,11 @@ class AnySearchService {
       }
       throw AnySearchException(
         message,
-        statusCode: resp.statusCode,
+        statusCode: statusCode,
         requestId: requestId,
         autoRegisteredKey: autoKey,
       );
     }
-    return body;
   }
 
   Map<String, dynamic> _dataOf(Map<String, dynamic> envelope) =>
@@ -94,26 +77,42 @@ class AnySearchService {
       ? envelope['data'] as Map<String, dynamic>
       : const <String, dynamic>{};
 
+  AnySearchException _buildException(String message, {int? statusCode}) =>
+      AnySearchException(message, statusCode: statusCode ?? 0);
+
+  AnySearchException _buildUnparseableException(int statusCode, Object _) =>
+      AnySearchException(
+        '服务端返回了无法解析的响应 (HTTP $statusCode)',
+        statusCode: statusCode,
+      );
+
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> payload,
     String? apiKey,
-  ) async {
-    http.Response resp;
-    try {
-      resp = await _client
-          .post(
-            Uri.parse('$_baseUrl$path'),
-            headers: _buildHeaders(apiKey),
-            body: jsonEncode(payload),
-          )
-          .timeout(_timeout);
-    } on TimeoutException {
-      throw const AnySearchException('请求超时，请稍后重试');
-    } on http.ClientException catch (e) {
-      throw AnySearchException('网络错误: ${e.message}');
-    }
-    return _parseEnvelope(resp);
+  ) {
+    return postJsonObjectWithStatusMapping<AnySearchException>(
+      client: _client,
+      uri: Uri.parse('$_baseUrl$path'),
+      headers: _buildHeaders(apiKey),
+      body: payload,
+      timeout: _timeout,
+      statusPrefixBuilder: (code) => 'HTTP $code',
+      invalidJsonMessage: '服务端返回了无法解析的响应',
+      timeoutMessage: '请求超时，请稍后重试',
+      failurePrefix: '网络错误',
+      exceptionBuilder: (message, {statusCode}) =>
+          message == '服务端返回了无法解析的响应' && statusCode != null
+          ? AnySearchException(
+              '服务端返回了无法解析的响应 (HTTP $statusCode)',
+              statusCode: statusCode,
+            )
+          : _buildException(message, statusCode: statusCode),
+      decodeNon200AsEnvelope: true,
+      clientExceptionBuilder: (e) => AnySearchException('网络错误: ${e.message}'),
+      formatExceptionBuilder: _buildUnparseableException,
+      envelopeValidator: _validateEnvelope,
+    );
   }
 
   // ── 实时搜索 ──────────────────────────────────────────────
@@ -184,20 +183,29 @@ class AnySearchService {
     final qs = normalized
         .map((d) => 'domain=${Uri.encodeQueryComponent(d)}')
         .join('&');
-    http.Response resp;
-    try {
-      resp = await _client
-          .get(
-            Uri.parse('$_baseUrl/v1/sub-domains?$qs'),
-            headers: _buildHeaders(apiKey),
-          )
-          .timeout(_timeout);
-    } on TimeoutException {
-      throw const AnySearchException('请求超时，请稍后重试');
-    } on http.ClientException catch (e) {
-      throw AnySearchException('网络错误: ${e.message}');
-    }
-    final envelope = _parseEnvelope(resp);
+    final decoded = await getJsonWithStatusMapping<AnySearchException>(
+      client: _client,
+      uri: Uri.parse('$_baseUrl/v1/sub-domains?$qs'),
+      headers: _buildHeaders(apiKey),
+      timeout: _timeout,
+      statusPrefixBuilder: (code) => 'HTTP $code',
+      invalidJsonMessage: '服务端返回了无法解析的响应',
+      timeoutMessage: '请求超时，请稍后重试',
+      failurePrefix: '网络错误',
+      exceptionBuilder: (message, {statusCode}) =>
+          message == '服务端返回了无法解析的响应' && statusCode != null
+          ? AnySearchException(
+              '服务端返回了无法解析的响应 (HTTP $statusCode)',
+              statusCode: statusCode,
+            )
+          : _buildException(message, statusCode: statusCode),
+      expectJsonObject: true,
+      decodeNon200AsEnvelope: true,
+      clientExceptionBuilder: (e) => AnySearchException('网络错误: ${e.message}'),
+      formatExceptionBuilder: _buildUnparseableException,
+      envelopeValidator: _validateEnvelope,
+    );
+    final envelope = decoded! as Map<String, dynamic>;
     final data = _dataOf(envelope);
     final raw = data['domains'];
     final result = <AnySearchDomainCapabilities>[];

@@ -1,29 +1,39 @@
-import 'dart:math';
-
 import 'package:novelai_harness/core/harness/harness_retry_policy.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
-/// 单轮流式请求的聚合输出（供重试策略评估与助手消息落盘使用）
-class HarnessTurnStreamResult {
-  final StringBuffer _contentBuffer = StringBuffer();
-  final StringBuffer _thoughtsBuffer = StringBuffer();
+export 'package:novelai_harness/core/harness/harness_retry_policy.dart'
+    show HarnessRetryConfig, HarnessTurnStreamResult;
 
-  String? thoughtSignature;
-  List<ReasoningRecord> reasoningRecords = const [];
-  TokenUsage? usage;
-  String? errorMessage;
-  bool errorTransient = false;
-  HarnessErrorCode? errorCode;
-  Duration? errorRetryAfter;
-  bool? errorServerShouldRetry;
-  String? truncatedReason;
-  final List<ToolCall> toolCalls = [];
+/// 单轮 LLM 流式请求的不可变输入参数对象
+class HarnessTurnRequest {
+  final LlmProvider provider;
+  final List<AgentMessage> Function() buildRequestMessages;
+  final List<AgentTool> activeTools;
+  final List<AgentTool> toolsForTurn;
+  final bool wrapUpMode;
+  final bool useMidConv;
+  final double temperature;
+  final String? promptCacheKey;
+  final String? providerLabel;
+  final int sendEpoch;
+  final int Function() nextReplySequence;
 
-  String get content => _contentBuffer.toString();
-  String get thoughts => _thoughtsBuffer.toString();
+  const HarnessTurnRequest({
+    required this.provider,
+    required this.buildRequestMessages,
+    required this.activeTools,
+    required this.toolsForTurn,
+    required this.wrapUpMode,
+    required this.useMidConv,
+    required this.temperature,
+    required this.promptCacheKey,
+    required this.providerLabel,
+    required this.sendEpoch,
+    required this.nextReplySequence,
+  });
 }
 
 /// 单轮重试循环的最终产物（成功助手消息、取消标记或截断原因）
@@ -40,28 +50,13 @@ abstract final class HarnessTurnStreamer {
   /// 执行单轮（含上下文溢出强制压缩与瞬态退避重试）直至产生助手消息、取消或放弃。
   /// 事件发射顺序与 `AgentHarness` 原始内联循环完全一致。
   static Stream<HarnessEvent> runTurnWithRetry({
-    required LlmProvider provider,
-    required List<AgentMessage> Function() buildRequestMessages,
-    required List<AgentTool> activeTools,
-    required List<AgentTool> toolsForTurn,
-    required bool wrapUpMode,
-    required bool useMidConv,
-    required double temperature,
-    required String? promptCacheKey,
-    required String? providerLabel,
-    required int sendEpoch,
-    required int maxRetryAttempts,
-    required Duration retryBaseDelay,
-    required Duration maxRetryDelay,
-    required Random retryRandom,
-    required bool compactionEnabled,
-    required int contextWindowTokens,
+    required HarnessTurnRequest request,
+    required HarnessRetryConfig retryConfig,
     required bool Function() isCancelled,
     required Stream<HarnessEvent> Function(Stream<HarnessEvent>)
     wrapCancellable,
     required Future<T?> Function<T>(Future<T>) waitCancellable,
     required Future<CompactionEvent?> Function() forceCompact,
-    required int Function() nextReplySequence,
     required void Function(AgentMessage partial) onCancelledPartial,
     required HarnessTurnAttemptOutcome outcome,
   }) async* {
@@ -78,14 +73,8 @@ abstract final class HarnessTurnStreamer {
 
       final turnResult = HarnessTurnStreamResult();
       yield* streamTurn(
-        provider: provider,
-        requestMessages: buildRequestMessages(),
-        activeTools: activeTools,
-        toolsForTurn: toolsForTurn,
-        wrapUpMode: wrapUpMode,
-        useMidConv: useMidConv,
-        temperature: temperature,
-        promptCacheKey: promptCacheKey,
+        request: request,
+        requestMessages: request.buildRequestMessages(),
         wrapCancellable: wrapCancellable,
         out: turnResult,
       );
@@ -98,16 +87,16 @@ abstract final class HarnessTurnStreamer {
           onCancelledPartial(
             AgentMessage(
               id: assistantMsgId,
-              replyNumber: nextReplySequence(),
+              replyNumber: request.nextReplySequence(),
               role: AgentRole.assistant,
               content: ReplyMarker.strip(turnResult.content),
               thoughts: turnResult.thoughts,
               thoughtSignature: turnResult.thoughtSignature,
               reasoningRecords: turnResult.reasoningRecords,
               usage: turnResult.usage,
-              provider: providerLabel,
-              model: provider.modelId,
-              imageEpoch: sendEpoch,
+              provider: request.providerLabel,
+              model: request.provider.modelId,
+              imageEpoch: request.sendEpoch,
             ),
           );
         }
@@ -116,24 +105,9 @@ abstract final class HarnessTurnStreamer {
 
       final decision = HarnessRetryPolicy.evaluate(
         attempt: attempt,
-        maxRetryAttempts: maxRetryAttempts,
-        retryBaseDelay: retryBaseDelay,
-        maxRetryDelay: maxRetryDelay,
-        random: retryRandom,
-        compactionEnabled: compactionEnabled,
+        config: retryConfig,
         overflowRecoveryAttempted: outcome.overflowRecoveryAttempted,
-        contextWindowTokens: contextWindowTokens,
-        content: turnResult.content,
-        thoughts: turnResult.thoughts,
-        toolCalls: turnResult.toolCalls,
-        reasoningRecords: turnResult.reasoningRecords,
-        usage: turnResult.usage,
-        truncatedReason: outcome.truncatedReason,
-        errorMessage: turnResult.errorMessage,
-        errorTransient: turnResult.errorTransient,
-        errorCode: turnResult.errorCode,
-        errorRetryAfter: turnResult.errorRetryAfter,
-        errorServerShouldRetry: turnResult.errorServerShouldRetry,
+        result: turnResult,
       );
 
       switch (decision) {
@@ -153,7 +127,7 @@ abstract final class HarnessTurnStreamer {
         case HarnessRetryWithDelay(:final delay, :final reason):
           yield RetryEvent(
             attempt: attempt + 1,
-            maxAttempts: maxRetryAttempts,
+            maxAttempts: retryConfig.maxRetryAttempts,
             reason: reason,
             delay: delay,
           );
@@ -165,7 +139,7 @@ abstract final class HarnessTurnStreamer {
         case HarnessAcceptTurn():
           outcome.assistantMessage = AgentMessage(
             id: assistantMsgId,
-            replyNumber: nextReplySequence(),
+            replyNumber: request.nextReplySequence(),
             role: AgentRole.assistant,
             content: ReplyMarker.strip(turnResult.content),
             thoughts: turnResult.thoughts,
@@ -175,9 +149,9 @@ abstract final class HarnessTurnStreamer {
                 ? turnResult.toolCalls
                 : null,
             usage: turnResult.usage,
-            provider: providerLabel,
-            model: provider.modelId,
-            imageEpoch: sendEpoch,
+            provider: request.providerLabel,
+            model: request.provider.modelId,
+            imageEpoch: request.sendEpoch,
           );
       }
     }
@@ -195,14 +169,8 @@ abstract final class HarnessTurnStreamer {
   /// 发起并消费单轮 LLM 流式响应，按原始顺序透传增量/工具/用量事件，
   /// 并将聚合结果写入 [out]。
   static Stream<HarnessEvent> streamTurn({
-    required LlmProvider provider,
+    required HarnessTurnRequest request,
     required List<AgentMessage> requestMessages,
-    required List<AgentTool> activeTools,
-    required List<AgentTool> toolsForTurn,
-    required bool wrapUpMode,
-    required bool useMidConv,
-    required double temperature,
-    required String? promptCacheKey,
     required Stream<HarnessEvent> Function(Stream<HarnessEvent>)
     wrapCancellable,
     required HarnessTurnStreamResult out,
@@ -210,20 +178,21 @@ abstract final class HarnessTurnStreamer {
     final contentFilter = ReplyMarkerStreamFilter();
     final thoughtFilter = ReplyMarkerStreamFilter();
 
-    final stream = switch (provider) {
-      final LlmMidConversationCapable capable when wrapUpMode && useMidConv =>
+    final stream = switch (request.provider) {
+      final LlmMidConversationCapable capable
+          when request.wrapUpMode && request.useMidConv =>
         capable.streamChatWithOptions(
           messages: requestMessages,
-          tools: activeTools,
-          temperature: temperature,
-          promptCacheKey: promptCacheKey,
+          tools: request.activeTools,
+          temperature: request.temperature,
+          promptCacheKey: request.promptCacheKey,
           disableToolCalling: true,
         ),
       final p => p.streamChat(
         messages: requestMessages,
-        tools: toolsForTurn,
-        temperature: temperature,
-        promptCacheKey: promptCacheKey,
+        tools: request.toolsForTurn,
+        temperature: request.temperature,
+        promptCacheKey: request.promptCacheKey,
       ),
     };
 
@@ -231,7 +200,7 @@ abstract final class HarnessTurnStreamer {
       if (event is ThoughtDeltaEvent) {
         final chunk = thoughtFilter.add(event.delta);
         if (chunk.isNotEmpty) {
-          out._thoughtsBuffer.write(chunk);
+          out.appendThoughts(chunk);
           yield ThoughtDeltaEvent(chunk);
         }
       } else if (event is ThoughtSignatureEvent) {
@@ -245,7 +214,7 @@ abstract final class HarnessTurnStreamer {
       } else if (event is ContentDeltaEvent) {
         final chunk = contentFilter.add(event.delta);
         if (chunk.isNotEmpty) {
-          out._contentBuffer.write(chunk);
+          out.appendContent(chunk);
           yield ContentDeltaEvent(chunk);
         }
       } else if (event is ToolCallEvent) {
@@ -275,12 +244,12 @@ abstract final class HarnessTurnStreamer {
     // 流结束：冲刷被扣在过滤缓冲里的尾巴 (残缺标记直接丢弃)
     final contentTail = contentFilter.flush();
     if (contentTail.isNotEmpty) {
-      out._contentBuffer.write(contentTail);
+      out.appendContent(contentTail);
       yield ContentDeltaEvent(contentTail);
     }
     final thoughtTail = thoughtFilter.flush();
     if (thoughtTail.isNotEmpty) {
-      out._thoughtsBuffer.write(thoughtTail);
+      out.appendThoughts(thoughtTail);
       yield ThoughtDeltaEvent(thoughtTail);
     }
   }

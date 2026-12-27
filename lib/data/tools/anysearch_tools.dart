@@ -1,19 +1,11 @@
-import 'dart:async';
-
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/anysearch_models.dart';
 import 'package:novelai_harness/data/services/anysearch_service.dart';
 
-/// 工具执行超时兜底 (服务层已设 35s 超时，这里再垫一层)
-Future<T> _withToolTimeout<T>(Future<T> future, Duration timeout) async {
-  try {
-    return await future.timeout(timeout);
-  } on TimeoutException {
-    throw const AnySearchException('请求超时，请稍后重试或简化查询');
-  }
-}
+AnySearchException _anySearchTimeoutError() =>
+    const AnySearchException('请求超时，请稍后重试或简化查询');
 
 /// API Key 获取函数签名 (由装配层注入，从 AppConfig 同步读取)
 typedef AnySearchApiKeyGetter = String? Function();
@@ -125,7 +117,7 @@ class WebSearchTool extends AgentTool {
     try {
       final apiKey = _apiKeyGetter?.call();
       final futures = queries.map(
-        (q) => _withToolTimeout(
+        (q) => withToolTimeout(
           _service.search(
             q,
             apiKey: apiKey,
@@ -136,6 +128,7 @@ class WebSearchTool extends AgentTool {
             maxResults: maxResults,
           ),
           const Duration(seconds: 60),
+          onTimeout: _anySearchTimeoutError,
         ),
       );
       final responses = await Future.wait(futures);
@@ -243,9 +236,10 @@ class WebGetDomainsTool extends AgentTool {
 
     try {
       final apiKey = _apiKeyGetter?.call();
-      final caps = await _withToolTimeout(
+      final caps = await withToolTimeout(
         _service.getSubDomains(domains, apiKey: apiKey),
         const Duration(seconds: 60),
+        onTimeout: _anySearchTimeoutError,
       );
 
       var matched = 0;
@@ -378,9 +372,10 @@ class WebExtractTool extends AgentTool {
     final failures = <String>[];
     for (final url in targets) {
       try {
-        final result = await _withToolTimeout(
+        final result = await withToolTimeout(
           _service.extract(url, apiKey: apiKey),
           const Duration(seconds: 60),
+          onTimeout: _anySearchTimeoutError,
         );
         sections.add(_formatExtractResult(result, perUrlLimit));
       } on AnySearchException catch (e) {

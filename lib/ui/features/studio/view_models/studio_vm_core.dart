@@ -102,9 +102,6 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   /// 词库条目列表独立通知器 (直接指向 [library])
   Listenable get promptLibraryNotifier => library;
 
-  /// 待整理区后台整理实时日志通知器 (直接指向 [inboxOrganizer])
-  Listenable get inboxOrganizerNotifier => inboxOrganizer;
-
   /// 待整理区后台整理粗粒度状态通知器（运行态、状态文案、模型名、有无日志）
   Listenable get inboxOrganizerStatusNotifier =>
       inboxOrganizer.statusListenable;
@@ -215,12 +212,6 @@ mixin _StudioCore on SafeChangeNotifierMixin {
       ? _harness.compactionProvider as OpenAiCompatibleProvider
       : null;
 
-  @visibleForTesting
-  void setAccountInfoForTest(NaiAccountInfo? info) {
-    _accountInfo = info;
-    notifyListeners();
-  }
-
   /// ComfyUI 模式开关
   bool get isComfyUiMode => _config.comfyUiEnabled;
 
@@ -249,8 +240,6 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   Uint8List? get livePreviewBytes => _liveProgressController.previewBytes;
   int get liveCurrentStep => _liveProgressController.currentStep;
   int get liveTotalSteps => _liveProgressController.totalSteps;
-  double get liveProgress => _liveProgressController.progress;
-  DateTime? get generationStartTime => _liveProgressController.startTime;
 
   ThinkingEffort get currentThinkingEffort => _currentThinkingEffort;
 

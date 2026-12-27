@@ -24,6 +24,19 @@ const String kDefaultSvgLayeringPrompt =
 /// 远程媒体下载默认体积上限 (50 MiB)
 const int kDefaultMaxMediaDownloadBytes = 50 * 1024 * 1024;
 
+/// AI 整图编辑服务调用异常（配置缺失、网络错误、HTTP 状态错误、协议不支持或响应解析失败）。
+class ImageEditException implements Exception {
+  final String message;
+
+  /// HTTP 状态码（非 HTTP 错误时为 null）
+  final int? statusCode;
+
+  const ImageEditException(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
+
 /// AI 整图编辑结果：支持多张位图 (如图层拆分)、可编辑 SVG 旁路资产与多轮会话 ID
 class ImageEditResult {
   /// 生成的全部位图字节列表 (标准编辑通常 1 张，图层拆分返回 3~6 张)
@@ -47,9 +60,6 @@ class ImageEditResult {
 
   /// 首张生成位图 (向后兼容单图调用方；纯 SVG 无位图预览时为空字节)
   Uint8List get imageBytes => images.isNotEmpty ? images.first : Uint8List(0);
-
-  bool get hasRasterImages => images.isNotEmpty;
-  bool get hasSvgOutputs => svgOutputs.isNotEmpty;
 }
 
 /// 解析出的单个媒体候选 (区分位图与 SVG)
@@ -88,12 +98,6 @@ String normalizeGoogleImageModelId(String rawModelId) {
     return trimmed.substring('models/'.length);
   }
   return trimmed;
-}
-
-/// 是否为 Nano Banana 3 系列模型 ID
-bool isNanoBanana3ModelId(String modelId) {
-  final lower = normalizeGoogleImageModelId(modelId).toLowerCase();
-  return lower.contains('nano-banana-3');
 }
 
 /// 规范化 upscale 档位 (upscale 至少 2K，支持 2K / 4K / 8K)
