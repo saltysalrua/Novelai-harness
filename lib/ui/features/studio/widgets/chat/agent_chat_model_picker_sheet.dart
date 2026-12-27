@@ -145,7 +145,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   .toList();
 
         return Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,7 +156,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   onSectionChanged: (next) => setState(() => _section = next),
                   onClose: () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
               ],
               Row(
                 children: [
@@ -184,7 +184,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                 ],
               ),
               if (!isPresetsSection && hasMultipleProviders) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 AppSegmentedPillBar<String?>(
                   key: const ValueKey('chat_provider_filter_bar'),
                   variant: AppPillVariant.soft,
@@ -192,7 +192,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   spacing: 6,
                   itemPadding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 4,
+                    vertical: AppSpacing.xs,
                   ),
                   selectedValue: effectiveProviderId,
                   onValueChanged: _handleProviderFilterChanged,
@@ -215,7 +215,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
               if (!isPresetsSection &&
                   activeModel.supportsThinking &&
                   availableLevels.isNotEmpty) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 _ModelPickerThinkingBar(
                   availableLevels: availableLevels,
                   currentEffort: currentEffort,
@@ -223,7 +223,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                 ),
               ],
               if (showQuickSwitchProviderBar) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
                 _QuickUseProviderRow(
                   provider: browsingProvider,
                   onTap: () => widget.viewModel.switchActiveProvider(
@@ -231,7 +231,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   ),
                 ),
               ],
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               Flexible(
                 child: isPresetsSection
                     ? _ModelPickerPresetList(
@@ -388,7 +388,10 @@ class _ModelPickerThinkingBar extends StatelessWidget {
     final l10n = context.l10n;
     return Container(
       key: const ValueKey('chat_thinking_selector'),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -397,7 +400,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
       child: Row(
         children: [
           Icon(Icons.psychology_outlined, size: 15, color: colors.primary),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: AppSegmentedCardBar<ThinkingEffort>(
               items: [

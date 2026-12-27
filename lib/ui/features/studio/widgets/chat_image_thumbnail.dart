@@ -83,13 +83,13 @@ class ChatImageThumbnail extends StatelessWidget {
                   width: 18,
                   height: 18,
                   decoration: const BoxDecoration(
-                    color: Colors.black87,
+                    color: AppChromeColors.black87,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.close_rounded,
                     size: 12,
-                    color: Colors.white,
+                    color: AppChromeColors.white,
                   ),
                 ),
               ),

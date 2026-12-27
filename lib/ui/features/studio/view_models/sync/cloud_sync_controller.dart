@@ -263,15 +263,19 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
   }
 
-  /// 阶段二：按用户在 Diff 界面裁决的 [resolutions] 应用同步计划（零重复 pull）
-  Future<CloudSyncResult> applySyncPlan(
-    CloudSyncPlan plan, {
-    Map<String, CloudSyncResolution> resolutions = const {},
-    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+  Future<CloudSyncResult> _runSyncOperation({
+    required bool clearErrorOnStart,
+    required Future<CloudSyncResult> Function(
+      CloudSyncHost host,
+      void Function(String stage) onStatus,
+    )
+    operation,
   }) async {
     _isSyncing = true;
     _syncStage = null;
-    _lastSyncError = null;
+    if (clearErrorOnStart) {
+      _lastSyncError = null;
+    }
     notifyListeners();
 
     final guardedHost = _GuardedRemoteApplyHost(
@@ -281,17 +285,11 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     );
 
     try {
-      final result = await _syncService.applySyncPlan(
-        plan,
-        adapter: guardedHost,
-        resolutions: resolutions,
-        conflictPolicy: conflictPolicy,
-        onStatus: (stage) {
-          if (!isAlive) return;
-          _syncStage = stage;
-          notifyListeners();
-        },
-      );
+      final result = await operation(guardedHost, (stage) {
+        if (!isAlive) return;
+        _syncStage = stage;
+        notifyListeners();
+      });
       if (!isAlive) return result;
       _applyResultState(result);
       _history = await _libraryService.loadCloudSyncHistory();
@@ -313,6 +311,22 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       }
     }
   }
+
+  /// 阶段二：按用户在 Diff 界面裁决的 [resolutions] 应用同步计划（零重复 pull）
+  Future<CloudSyncResult> applySyncPlan(
+    CloudSyncPlan plan, {
+    Map<String, CloudSyncResolution> resolutions = const {},
+    CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
+  }) => _runSyncOperation(
+    clearErrorOnStart: true,
+    operation: (adapter, onStatus) => _syncService.applySyncPlan(
+      plan,
+      adapter: adapter,
+      resolutions: resolutions,
+      conflictPolicy: conflictPolicy,
+      onStatus: onStatus,
+    ),
+  );
 
   void _applyResultState(CloudSyncResult result) {
     _lastSyncResult = result;
@@ -333,54 +347,18 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     PromptLibrarySyncMode mode = PromptLibrarySyncMode.merge,
     CloudSyncConfig? overrideConfig,
     bool isAuto = false,
-  }) async {
+  }) {
     final cfg = overrideConfig ?? syncConfig;
-    _isSyncing = true;
-    _syncStage = null;
-    if (!isAuto) {
-      _lastSyncError = null;
-    }
-    notifyListeners();
-
-    final guardedHost = _GuardedRemoteApplyHost(
-      _host,
-      onApplyingChanged: (applying) => _isApplyingRemote = applying,
-      onConfigApplied: _remoteConfigApplyGuard.next,
-    );
-
-    try {
-      final result = await _syncService.sync(
+    return _runSyncOperation(
+      clearErrorOnStart: !isAuto,
+      operation: (host, onStatus) => _syncService.sync(
         cfg,
-        adapter: guardedHost,
+        adapter: host,
         mode: mode,
         isAuto: isAuto,
-        onStatus: (stage) {
-          if (!isAlive) return;
-          _syncStage = stage;
-          notifyListeners();
-        },
-      );
-      if (!isAlive) return result;
-
-      _applyResultState(result);
-      _history = await _libraryService.loadCloudSyncHistory();
-      return result;
-    } catch (e) {
-      if (isAlive) {
-        _lastSyncError = e.toString();
-      }
-      rethrow;
-    } finally {
-      if (isAlive) {
-        _isSyncing = false;
-        _syncStage = null;
-        notifyListeners();
-        if (_pendingAutoSync && canRunAutoSync && !isAutoPausedByFailures) {
-          _pendingAutoSync = false;
-          scheduleAutoSync();
-        }
-      }
-    }
+        onStatus: onStatus,
+      ),
+    );
   }
 
   /// 重新配置自动同步定时器（仅当自动同步启用且凭证/模块有效时启动）

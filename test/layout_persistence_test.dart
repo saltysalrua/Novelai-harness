@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
-import 'package:novelai_harness/ui/core/widgets/resizable_split_view.dart';
+import 'package:novelai_harness/ui/core/widgets/resizable_three_split_view.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

@@ -220,7 +220,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
               width: 64,
               height: 36,
               alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               enabled: widget.enabled,
               isFocused: _isFocused,
               child: TextField(
@@ -303,7 +303,7 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                       data: SliderTheme.of(context).copyWith(
                         activeTrackColor: colors.primary,
                         inactiveTrackColor: colors.mutedBackground,
-                        thumbColor: Colors.white,
+                        thumbColor: AppChromeColors.white,
                         overlayColor: colors.primary.withValues(alpha: 0.12),
                         trackHeight: 4,
                         thumbShape: const RoundSliderThumbShape(
@@ -637,7 +637,7 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       ..addOval(Rect.fromCircle(center: thumbCenter, radius: thumbRadius));
     canvas.drawShadow(
       thumbPath,
-      Colors.black.withValues(alpha: 0.25),
+      AppChromeColors.black.withValues(alpha: 0.25),
       2.0,
       true,
     );
@@ -645,7 +645,9 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       thumbCenter,
       thumbRadius,
       Paint()
-        ..color = enabled ? Colors.white : Colors.white.withValues(alpha: 0.6),
+        ..color = enabled
+            ? AppChromeColors.white
+            : AppChromeColors.white.withValues(alpha: 0.6),
     );
     if (focused) {
       canvas.drawCircle(

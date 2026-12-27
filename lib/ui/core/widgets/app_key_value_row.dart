@@ -75,7 +75,7 @@ class AppKeyValueRow extends StatefulWidget {
     this.onCopy,
     this.tooltip,
     this.fontSize = 12,
-    this.padding = const EdgeInsets.symmetric(vertical: 4.0),
+    this.padding = const EdgeInsets.symmetric(vertical: AppSpacing.xs),
     this.trailing,
   });
 
@@ -128,7 +128,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
               color: resolvedLabelColor,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           Flexible(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -149,7 +149,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
                   ),
                 ),
                 if (widget.copyable || isCopied) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   AppIconSwap(
                     swapKey: isCopied,
                     enableBlur: false,
@@ -170,7 +170,7 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
                   ),
                 ],
                 if (widget.trailing != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   widget.trailing!,
                 ],
               ],

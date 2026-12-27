@@ -51,7 +51,7 @@ import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
 import 'package:novelai_harness/ui/core/pending_undo_registry.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';

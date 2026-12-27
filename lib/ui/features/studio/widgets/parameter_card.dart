@@ -16,8 +16,8 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/generate_dock.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/precise_reference_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompts_page.dart';
@@ -292,7 +292,12 @@ class MobileUnifiedInpaintWorkspaceState
                           smooth: true,
                           useSafeArea: false,
                           header: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                              AppSpacing.md,
+                              6,
+                            ),
                             child: Row(
                               children: [
                                 AppIconButton(
@@ -406,7 +411,12 @@ class _CompactInpaintSheetActionBarState
         final hasImage = vm.inpaint.sourceImage != null;
 
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            6,
+            AppSpacing.lg,
+            10,
+          ),
           color: colors.cardBackground,
           child: AppActionButton(
             key: const Key('mobile_inpaint_sheet_start_button'),

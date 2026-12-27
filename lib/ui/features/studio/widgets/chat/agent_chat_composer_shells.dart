@@ -61,7 +61,7 @@ Future<String?> showCompactChatToolsPopover(BuildContext anchorContext) {
       }
 
       return Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(AppSpacing.sm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -196,7 +196,12 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(9, 2, 9, 8),
+                          padding: const EdgeInsets.fromLTRB(
+                            9,
+                            2,
+                            9,
+                            AppSpacing.sm,
+                          ),
                           child: fieldWidget,
                         ),
                         Row(
@@ -208,7 +213,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                               height: 36,
                               child: Center(child: contextStatus),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: AppSpacing.xs),
                             send,
                           ],
                         ),
@@ -225,7 +230,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                           height: 36,
                           child: Center(child: contextStatus),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         send,
                       ],
                     ),
@@ -340,16 +345,16 @@ class AgentChatDesktopComposer extends StatelessWidget {
                 attachment,
                 const SizedBox(width: 2),
                 libraryPicker,
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: modelThinkingTrigger,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 contextStatus,
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 send,
               ],
             ),
@@ -423,13 +428,21 @@ class AgentChatMessageField extends StatelessWidget {
                 isDense: true,
                 filled: false,
                 contentPadding: compactExpanded
-                    ? const EdgeInsets.symmetric(horizontal: 2, vertical: 4)
+                    ? const EdgeInsets.symmetric(
+                        horizontal: 2,
+                        vertical: AppSpacing.xs,
+                      )
                     : (compactSingleLine
                           ? const EdgeInsets.symmetric(
-                              horizontal: 4,
+                              horizontal: AppSpacing.xs,
                               vertical: 7,
                             )
-                          : const EdgeInsets.fromLTRB(12, 10, 12, 4)),
+                          : const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              10,
+                              AppSpacing.md,
+                              AppSpacing.xs,
+                            )),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,

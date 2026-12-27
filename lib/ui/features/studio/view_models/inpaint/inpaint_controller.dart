@@ -843,6 +843,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         return;
       }
 
+      final persistence = config.imagePersistenceOptions;
       // 修复页也属于一次图像生成。连续点击修复时，必须沿用工作台的
       // seedMode/seedTiming，否则每次请求都会复用同一个种子。
       if (_host.generationParams.seedTiming == NaiSeedTiming.before) {
@@ -855,16 +856,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
 
         await for (final progress in stream) {
@@ -888,16 +880,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
         if (!isAlive) return;
         _host.applyGeneratedImage(result, wasViewingLatest: true);
@@ -978,22 +961,15 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         prompt: prompt,
         sourceImageBytes: sourceBytes,
         generationParams: _host.generationParams,
-        aspectRatio: _params.aiEditAspectRatio,
-        imageResolution: _params.aiEditResolution,
-        task: task,
-        transparentBackground: _params.aiEditTransparentBackground,
-        thinkingLevel: _params.aiEditThinkingLevel,
-        previousInteractionId: previousInteractionId,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
+        persistence: config.imagePersistenceOptions,
+        editOptions: AiImageEditOptions(
+          aspectRatio: _params.aiEditAspectRatio,
+          imageResolution: _params.aiEditResolution,
+          task: task,
+          transparentBackground: _params.aiEditTransparentBackground,
+          thinkingLevel: _params.aiEditThinkingLevel,
+          previousInteractionId: previousInteractionId,
+        ),
       );
       if (!isAlive) return;
 

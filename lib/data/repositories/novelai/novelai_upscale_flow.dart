@@ -43,16 +43,7 @@ class NovelAiUpscaleFlow {
   Future<NaiGeneratedImage> upscale({
     required String apiKey,
     required NaiGeneratedImage sourceImage,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
     int? rtxScale,
   }) async {
     final rtxEpoch = rtxScale == null ? null : _rtxEpoch;
@@ -93,7 +84,6 @@ class NovelAiUpscaleFlow {
 
     final files = await historyStore.persistImageFiles(
       rawBytes: upscaledBytes,
-      saveDir: saveDir,
       baseName: baseName,
       namingContext: ImageSaveContext(
         params: displayParams,
@@ -102,13 +92,7 @@ class NovelAiUpscaleFlow {
         prefix: prefix,
         outputModel: sourceImage.outputModel,
       ),
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
+      persistence: persistence,
     );
 
     final thumb = files.originalFilePath == null
@@ -145,9 +129,9 @@ class NovelAiUpscaleFlow {
     );
 
     await historyStore.finalizeHistoryUpdate(
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
+      saveDir: persistence.saveDir,
+      enablePersistence: persistence.enablePersistence,
+      maxImages: persistence.maxImages,
     );
 
     return upscaledImage;
@@ -156,15 +140,7 @@ class NovelAiUpscaleFlow {
   /// 手动保存未保存 (缓存) 图片到本地存储目录 (自动保存关闭时画板保存按钮专用)。
   Future<NaiGeneratedImage?> saveUnsavedImageToDisk({
     required String imageId,
-    required String saveDir,
-    String imageSaveTemplate = '',
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    required ImagePersistenceOptions persistence,
     Uint8List? fallbackBytes,
   }) async {
     final history = historyStore.rawHistory;
@@ -173,6 +149,7 @@ class NovelAiUpscaleFlow {
 
     final image = history[index];
     if (!image.isUnsaved) return image;
+    final saveDir = persistence.saveDir;
     if (saveDir.isEmpty) return null;
 
     final now = DateTime.now();
@@ -188,16 +165,9 @@ class NovelAiUpscaleFlow {
     final existingPath = image.displayFilePath;
     final files = await historyStore.persistImageFiles(
       rawBytes: rawBytes,
-      saveDir: saveDir,
       baseName: baseName,
       namingContext: ImageSaveContext.fromImage(image),
-      autoSave: true,
-      imageSaveTemplate: imageSaveTemplate,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
+      persistence: persistence.copyWith(autoSave: true),
       existingOriginalPath:
           existingPath != null &&
               NovelAiHistoryStore.isCacheFilePath(saveDir, existingPath) &&
@@ -218,10 +188,10 @@ class NovelAiUpscaleFlow {
     history[currentIndex] = historyStore.historySnapshot(updated);
     historyStore.cacheImageBytes(updated.id, rawBytes);
 
-    if (enablePersistence) {
+    if (persistence.enablePersistence) {
       await historyStore.savePersistedHistory(
         saveDir: saveDir,
-        maxImages: maxImages,
+        maxImages: persistence.maxImages,
       );
     }
     return updated;
@@ -233,16 +203,9 @@ class NovelAiUpscaleFlow {
     required Uint8List bytes,
     required NaiGenerationParams params,
     required int seed,
-    String saveDir = '',
-    String imageSaveTemplate = '',
-    bool autoSave = false,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    ImagePersistenceOptions persistence = const ImagePersistenceOptions(
+      autoSave: false,
+    ),
   }) async {
     final now = DateTime.now();
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
@@ -253,7 +216,6 @@ class NovelAiUpscaleFlow {
     );
     final files = await historyStore.persistImageFiles(
       rawBytes: bytes,
-      saveDir: saveDir,
       baseName: 'comfy_${now.microsecondsSinceEpoch}_$seed',
       namingContext: ImageSaveContext(
         params: displayParams,
@@ -262,13 +224,7 @@ class NovelAiUpscaleFlow {
         prefix: 'comfyui',
         outputModel: 'comfyui',
       ),
-      imageSaveTemplate: imageSaveTemplate,
-      autoSave: autoSave,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
+      persistence: persistence,
     );
     final image = await historyStore.recordGenerated(
       id: id,
@@ -282,9 +238,9 @@ class NovelAiUpscaleFlow {
       isUnsaved: files.isUnsaved,
     );
     await historyStore.finalizeHistoryUpdate(
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
+      saveDir: persistence.saveDir,
+      enablePersistence: persistence.enablePersistence,
+      maxImages: persistence.maxImages,
     );
     return image;
   }

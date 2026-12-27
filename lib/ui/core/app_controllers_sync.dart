@@ -1,9 +1,9 @@
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
-import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
-import 'package:novelai_harness/ui/core/theme/theme_mode_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme_mode_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 
 /// 将全局 [AppConfig] 同步到全部应用级 UI 控制器（主题模式、强调色、语言、缩放、帧率）。
 ///

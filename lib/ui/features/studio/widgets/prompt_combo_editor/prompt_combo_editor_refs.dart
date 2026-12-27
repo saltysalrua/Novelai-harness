@@ -191,7 +191,10 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               variant: AppToolChipVariant.tinted,
               fontSize: 11.5,
               iconSize: 13,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               onTap: _importRefsFromCurrentWorkspace,
             ),
             AppToolChip(
@@ -201,7 +204,10 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               unselectedBackgroundColor: colors.elevatedBackground,
               fontSize: 11.5,
               iconSize: 13,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               onTap: _pickPreciseRefFiles,
             ),
             AppToolChip(
@@ -211,20 +217,23 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               unselectedBackgroundColor: colors.elevatedBackground,
               fontSize: 11.5,
               iconSize: 13,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
               onTap: _pickVibeRefFiles,
             ),
           ],
         ),
         if (_preciseRefs.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           for (var i = 0; i < _preciseRefs.length; i++) ...[
             _buildPreciseDraftRow(context, i, _preciseRefs[i]),
             const SizedBox(height: 6),
           ],
         ],
         if (_vibeRefs.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: AppSpacing.xs),
           for (var i = 0; i < _vibeRefs.length; i++) ...[
             _buildVibeDraftRow(context, i, _vibeRefs[i]),
             const SizedBox(height: 6),
@@ -293,7 +302,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                         ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.tabReference,
                 variant: AppBadgeVariant.primary,
@@ -331,8 +340,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                     fontSize: 11,
                     iconSize: 13,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
                     onTap: () {
                       _mutateState(() {
@@ -344,7 +353,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                   ),
                 ),
               ],
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 28,
@@ -356,7 +365,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           AppNumberSlider(
             title: l10n.referenceStrength,
             value: draft.strength,
@@ -373,7 +382,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
             },
           ),
           if (supportsFidelity) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             AppNumberSlider(
               title: l10n.referenceFidelity,
               value: draft.fidelity,
@@ -452,7 +461,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                         ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.vibeTabTitle,
                 variant: AppBadgeVariant.neutral,
@@ -472,14 +481,14 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 ),
               ),
               if (draft.encodingsByModel.isNotEmpty) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 AppBadge.pill(
                   label: l10n.vibeStatusEncoded,
                   variant: AppBadgeVariant.success,
                   fontSize: 9.5,
                 ),
               ],
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 28,
@@ -490,7 +499,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           AppNumberSlider(
             title: l10n.referenceStrength,
             value: draft.strength,
@@ -507,7 +516,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
             },
           ),
           if (hasRawSource) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             AppNumberSlider(
               title: l10n.vibeInfoExtracted,
               value: draft.informationExtracted,
@@ -537,14 +546,14 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         if (_isSaving) ...[
           const AppMatrixDotLoader(
             variant: AppMatrixDotVariant.pulse,
             dotSize: 2.0,
             gap: 2.0,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
         ],
         AppActionButton(
           label: _isEdit

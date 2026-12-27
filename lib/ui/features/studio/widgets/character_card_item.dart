@@ -14,7 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_resize_handle.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rich_prompt_text_controller.dart';
@@ -209,7 +209,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                 color: isSelectedInCanvas
                     ? colors.primaryTint.withValues(alpha: 0.45)
                     : colors.elevatedBackground,
-                padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
+                padding: const EdgeInsets.fromLTRB(10, 7, AppSpacing.sm, 7),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
@@ -233,7 +233,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                               ? Colors.transparent
                               : null,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: TextField(
                             controller: _nameController,
@@ -264,7 +264,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                                 _update(character.copyWith(name: value.trim())),
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         AppIconButton(
                           icon: Icons.bookmark_add_outlined,
                           tooltip: l10n.charPromptSaveToLibraryTooltip,
@@ -449,7 +449,10 @@ class _PositionPill extends StatelessWidget {
             AppMotionDurations.quick,
           ),
           curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 3.5,
+          ),
           decoration: BoxDecoration(
             color: isSelected
                 ? colors.primary
@@ -473,7 +476,7 @@ class _PositionPill extends StatelessWidget {
                     ? colors.onPrimary
                     : (isCustom ? colors.primary : colors.textMuted),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 label,
                 style: TextStyle(

@@ -55,7 +55,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                 size: 15,
                 color: isSelected ? colors.primary : colors.textMuted,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -88,7 +88,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               _PickerSelectedCheck(isSelected: isSelected),
             ],
           ),
@@ -205,7 +205,12 @@ class _ModelPickerModelList extends StatelessWidget {
             :final isFirst,
           ) =>
             Padding(
-              padding: EdgeInsets.fromLTRB(10, isFirst ? 2 : 10, 10, 4),
+              padding: EdgeInsets.fromLTRB(
+                10,
+                isFirst ? 2 : 10,
+                10,
+                AppSpacing.xs,
+              ),
               child: Row(
                 children: [
                   if (provider.id == activeProviderId) ...[
@@ -305,7 +310,7 @@ class _ModelPickerModelList extends StatelessWidget {
             const SizedBox(width: 6),
             Icon(Icons.psychology_outlined, size: 13, color: colors.primary),
           ],
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           _PickerSelectedCheck(isSelected: isSelected),
         ],
       ),
