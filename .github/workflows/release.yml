@@ -32,10 +32,6 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-env:
-  FLUTTER_VERSION: "3.47.4"
-  FLUTTER_CHANNEL: "stable"
-
 jobs:
   check:
     name: Validate version & notes
@@ -44,7 +40,7 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate version and release notes
         id: ver
@@ -94,295 +90,52 @@ jobs:
           PY
 
   verify:
-    name: Analyze & Test
+    name: Verify
     needs: check
-    if: "inputs.skip_tests != true"
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+    if: inputs.skip_tests != true
+    uses: ./.github/workflows/_verify.yml
 
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Resolve dependencies
-        run: |
-          flutter config --no-analytics
-          flutter pub get
-
-      - name: Format check
-        run: dart format --output=none --set-exit-if-changed lib test tool
-
-      - name: Analyze
-        run: dart run tool/gates.dart analyze
-
-      - name: Run all tests
-        run: dart run tool/gates.dart test --concurrency=2 --reporter=expanded --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false
-
-  build-windows:
-    name: Build Windows (x64)
+  build:
+    name: Build Artifacts
     needs: [check, verify]
     if: >-
       !failure() && !cancelled() &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Build Windows release
-        shell: bash
-        run: |
-          flutter config --no-analytics
-          flutter pub get
-          flutter build windows --release
-
-      - name: Package Windows build
-        shell: pwsh
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          $releaseDir = "build/windows/x64/runner/Release"
-          $zip = "NovelAI-Harness-v${env:VERSION}-windows-x64.zip"
-          Compress-Archive -Path "$releaseDir/*" -DestinationPath "$zip" -Force
-          Get-Item "$zip" | Select-Object Name, Length
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: windows-x64
-          path: NovelAI-Harness-*-windows-x64.zip
-          if-no-files-found: error
-          retention-days: 1
-
-  build-linux:
-    name: Build Linux (x64)
-    needs: [check, verify]
-    if: >-
-      !failure() && !cancelled() &&
-      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-
-      - name: Install Linux desktop build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
-
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Build Linux release
-        run: |
-          flutter config --no-analytics --enable-linux-desktop
-          flutter pub get
-          flutter build linux --release
-
-      - name: Package Linux build
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          set -euo pipefail
-          bundle="build/linux/x64/release/bundle"
-          test -x "$bundle/novelai_harness"
-          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
-          archive="${pkg_dir}.tar.gz"
-          rm -rf "$RUNNER_TEMP/$pkg_dir"
-          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
-          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
-          ls -lh "$archive"
-
-      - name: Upload Linux artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: linux-x64
-          path: NovelAI-Harness-*-linux-x64.tar.gz
-          if-no-files-found: error
-          retention-days: 1
-
-  build-android:
-    name: Build Android (split ABI)
-    needs: [check, verify]
-    if: >-
-      !failure() && !cancelled() &&
-      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
-        with:
-          distribution: temurin
-          java-version: "17"
-          cache: gradle
-
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          cache: true
-
-      - name: Configure release signing (optional)
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "未配置 ANDROID_KEYSTORE_BASE64，改用 debug 签名构建。"
-            exit 0
-          fi
-          STORE="$RUNNER_TEMP/release.keystore"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$STORE"
-          {
-            echo "storeFile=$STORE"
-            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
-            echo "keyAlias=$ANDROID_KEY_ALIAS"
-            echo "keyPassword=$ANDROID_KEY_PASSWORD"
-          } > android/key.properties
-          echo "已写入 android/key.properties（正式签名）。"
-
-      - name: Build Android APK (split per ABI, stripped symbols)
-        run: |
-          flutter config --no-analytics
-          flutter pub get
-          flutter build apk --release --split-per-abi \
-            --split-debug-info=build/app/outputs/symbols
-
-      - name: Rename APKs
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
-            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
-            out="NovelAI-Harness-v${VERSION}-android-${abi}.apk"
-            cp "$apk" "$out"
-          done
-          ls -lh NovelAI-Harness-*-android-*.apk
-
-      - name: Upload Android artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: android-apk
-          path: NovelAI-Harness-*-android-*.apk
-          if-no-files-found: error
-          retention-days: 1
-
-  build-macos:
-    name: Build macOS (arm64)
-    needs: [check, verify]
-    if: >-
-      !failure() && !cancelled() &&
-      inputs.include_macos == true &&
-      (needs.verify.result == 'success' || needs.verify.result == 'skipped')
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
-
-      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: ${{ env.FLUTTER_CHANNEL }}
-          architecture: arm64
-          cache: true
-
-      - name: Record build environment
-        run: |
-          test "$(uname -m)" = arm64
-          flutter --version
-          xcodebuild -version
-          flutter config --no-analytics
-
-      - name: Build macOS release
-        run: |
-          flutter pub get
-          flutter build macos --release
-
-      - name: Verify signed app and package
-        shell: bash
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          set -euo pipefail
-          app="build/macos/Build/Products/Release/novelai_harness.app"
-          codesign --verify --deep --strict "$app"
-          lipo -archs "$app/Contents/MacOS/novelai_harness" | grep -w arm64
-          codesign -d --entitlements :- "$app" > signed-entitlements.plist 2>/dev/null
-          python3 - <<'PY'
-          import plistlib
-          from pathlib import Path
-
-          data = plistlib.loads(Path('signed-entitlements.plist').read_bytes())
-          for key in (
-              'com.apple.security.app-sandbox',
-              'com.apple.security.network.client',
-              'com.apple.security.files.user-selected.read-write',
-          ):
-              assert data.get(key) is True, f'Missing signed entitlement: {key}'
-              print(f'{key}: verified')
-          PY
-
-          zip="NovelAI-Harness-v${VERSION}-macos-arm64.zip"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
-          ls -lh "$zip"
-
-      - name: Upload macOS artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: macos-arm64
-          path: NovelAI-Harness-*-macos-arm64.zip
-          if-no-files-found: error
-          retention-days: 1
+    uses: ./.github/workflows/_build-artifacts.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      include_macos: ${{ inputs.include_macos }}
+      require_android_signing: true
+    secrets: inherit
 
   release:
     name: Create GitHub Release
-    needs: [check, verify, build-windows, build-linux, build-android, build-macos]
+    needs: [check, verify, build]
     if: >-
       !failure() && !cancelled() &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
-      needs.build-windows.result == 'success' &&
-      needs.build-linux.result == 'success' &&
-      needs.build-android.result == 'success' &&
-      (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped')
+      needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
       actions: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@eef61447b9ff4aafe5dcd4e0bbf5d482be7e7871 # v4.2.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Download all artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - name: Prepare release artifacts
+        uses: ./.github/actions/prepare-release-artifacts
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          path: dist
-          merge-multiple: true
-
-      - name: Generate SHA-256 checksums
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          (cd dist && sha256sum *.zip *.tar.gz *.apk > SHA256SUMS.txt)
-          ls -lh dist
-          cat dist/SHA256SUMS.txt
+          subject-path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/*.apk
+            dist/SHA256SUMS.txt
 
       - name: Assemble release notes
         env:
@@ -424,6 +177,16 @@ jobs:
               '| --- | --- |',
               *rows,
               '',
+              '### 校验与来源验证',
+              '',
+              '```bash',
+              '# 验证 SHA-256 校验和',
+              'sha256sum -c SHA256SUMS.txt',
+              '',
+              '# 验证 GitHub Artifact Attestation 构建溯源',
+              'gh attestation verify <file> --owner saltysalrua',
+              '```',
+              '',
           ])
           Path('release_notes.md').write_text(notes, encoding='utf-8')
           print(notes)
@@ -446,10 +209,6 @@ jobs:
 
       - name: Cleanup workflow run artifacts
         if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)
-          for id in $IDS; do
-            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
-          done
+        uses: ./.github/actions/cleanup-run-artifacts
+        with:
+          github-token: ${{ github.token }}

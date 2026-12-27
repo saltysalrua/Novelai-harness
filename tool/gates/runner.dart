@@ -224,6 +224,129 @@ Future<bool> runCloudflareGate(String title) async {
   ], workingDirectory: kCloudflareDir);
 }
 
+const List<String> kTrackedHookFiles = [
+  '.githooks/pre-commit',
+  '.githooks/pre-push',
+];
+
+Future<bool> runInstallHooks() async {
+  final reporter = GateReporter('安装 Git hooks (.githooks)', scriptStart);
+
+  for (final hookPath in kTrackedHookFiles) {
+    if (!File(hookPath).existsSync()) {
+      reporter.error('[gates] 缺少受版本控制的钩子脚本: $hookPath');
+      return reporter.fail('缺少钩子脚本');
+    }
+  }
+
+  final configResult = await Process.run('git', const [
+    'config',
+    'core.hooksPath',
+    '.githooks',
+  ], runInShell: true);
+  if (configResult.exitCode != 0) {
+    final err = configResult.stderr.toString().trim();
+    if (err.isNotEmpty) {
+      reporter.error(err);
+    }
+    return reporter.fail('git config core.hooksPath 失败');
+  }
+
+  if (!Platform.isWindows) {
+    final chmodResult = await Process.run('chmod', [
+      '+x',
+      ...kTrackedHookFiles,
+    ], runInShell: true);
+    if (chmodResult.exitCode != 0) {
+      final err = chmodResult.stderr.toString().trim();
+      if (err.isNotEmpty) {
+        reporter.error(err);
+      }
+      return reporter.fail('设置钩子脚本可执行权限失败');
+    }
+  }
+
+  reporter.info('[gates] 已配置 core.hooksPath = .githooks');
+  reporter.info(
+    '[gates] pre-commit: 自动执行 format + analyze + staged gitleaks (受 .dart_tool/gates.lock 保护)',
+  );
+  reporter.info('[gates] pre-push: 按需执行 cloudflare worker 测试 + gitleaks 提交扫描');
+  return reporter.pass();
+}
+
+bool _isExecutableOnPath(String executable) {
+  final locator = Platform.isWindows ? 'where' : 'which';
+  final result = Process.runSync(locator, [executable], runInShell: true);
+  return result.exitCode == 0;
+}
+
+Future<bool> runSecretScanGate({
+  required bool stagedOnly,
+  int? stepIndex,
+  int? totalGates,
+}) async {
+  final title = switch ((stepIndex, totalGates, stagedOnly)) {
+    (final int idx, final int total, true) =>
+      '门禁 $idx/$total · secret scan (gitleaks staged)',
+    (final int idx, final int total, false) =>
+      '门禁 $idx/$total · secret scan (gitleaks)',
+    (_, _, true) => '门禁 · secret scan (gitleaks staged)',
+    (_, _, false) => '门禁 · secret scan (gitleaks)',
+  };
+
+  if (!_isExecutableOnPath('gitleaks')) {
+    final reporter = GateReporter(title, scriptStart);
+    reporter.info('[gates] 未在 PATH 中检测到 gitleaks，已跳过本地密钥扫描。');
+    reporter.info(
+      '[gates] 安装指南: https://github.com/gitleaks/gitleaks#installing '
+      '(macOS: brew install gitleaks / Windows: winget install Gitleaks.Gitleaks)',
+    );
+    reporter.info(
+      '[gates] 如需在缺少 gitleaks 时阻断提交，请设置环境变量 GATES_REQUIRE_GITLEAKS=1。',
+    );
+    if (Platform.environment['GATES_REQUIRE_GITLEAKS'] == '1') {
+      return reporter.fail('未安装 gitleaks 且已设置 GATES_REQUIRE_GITLEAKS=1');
+    }
+    return reporter.pass();
+  }
+
+  final args = stagedOnly
+      ? const [
+          'git',
+          '--staged',
+          '--config',
+          '.gitleaks.toml',
+          '--no-banner',
+          '--redact',
+        ]
+      : const ['git', '--config', '.gitleaks.toml', '--no-banner', '--redact'];
+  return runGate(title, 'gitleaks', args);
+}
+
+bool hasCloudflareChangesForPush() {
+  const prefix = '$kCloudflareDir/';
+  final diffAttempts = <List<String>>[
+    const ['diff', '--name-only', '@{u}...HEAD'],
+    const ['diff', '--name-only', 'origin/master...HEAD'],
+  ];
+  for (final args in diffAttempts) {
+    final result = Process.runSync('git', args, runInShell: true);
+    if (result.exitCode == 0) {
+      final lines = const LineSplitter().convert(result.stdout.toString());
+      return lines.any((line) => line.trim().startsWith(prefix));
+    }
+  }
+  final statusResult = Process.runSync('git', const [
+    'status',
+    '--porcelain',
+  ], runInShell: true);
+  if (statusResult.exitCode == 0) {
+    final lines = const LineSplitter().convert(statusResult.stdout.toString());
+    return lines.any((line) => line.contains(prefix));
+  }
+  return false;
+}
+
 /// 顺序执行一道门禁并实时透传输出；返回是否通过
 Future<bool> runGate(
   String title,

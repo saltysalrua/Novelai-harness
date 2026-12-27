@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -8,12 +9,34 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 正式签名配置：android/key.properties 存在时启用（CI 由 Secrets 生成，本地可自行创建），
-// 缺失时回退 debug 签名，保证 `flutter build apk --release` 仍可运行。
+// 正式签名配置：android/key.properties 存在且字段完整时启用（CI 由 Secrets 生成，本地可自行创建）；
+// 当 Gradle 属性 requireReleaseSigning=true（如 CI 正式/预发布构建通过 ORG_GRADLE_PROJECT_requireReleaseSigning=true 传入）
+// 且签名配置缺失或不完整时立即失败，禁止静默回退 debug 签名。
+val requireReleaseSigning =
+    findProperty("requireReleaseSigning")?.toString()?.equals("true", ignoreCase = true) == true
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+val hasKeystorePropertiesFile = keystorePropertiesFile.exists()
+if (hasKeystorePropertiesFile) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.trim().orEmpty()
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim().orEmpty()
+val hasCompleteReleaseSigning =
+    hasKeystorePropertiesFile &&
+        releaseStoreFilePath.isNotEmpty() &&
+        releaseStorePassword.isNotEmpty() &&
+        releaseKeyAlias.isNotEmpty() &&
+        releaseKeyPassword.isNotEmpty() &&
+        file(releaseStoreFilePath).exists()
+
+if (requireReleaseSigning && !hasCompleteReleaseSigning) {
+    throw GradleException(
+        "Release signing is required (requireReleaseSigning=true), but android/key.properties " +
+            "or required keystore fields (storeFile, storePassword, keyAlias, keyPassword) / keystore file are missing."
+    )
 }
 
 android {
@@ -42,12 +65,12 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasCompleteReleaseSigning) {
             create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                storeFile = file(releaseStoreFilePath)
+                storePassword = releaseStorePassword
             }
         }
     }
@@ -61,10 +84,10 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig =
-                if (keystorePropertiesFile.exists()) {
+                if (hasCompleteReleaseSigning) {
                     signingConfigs.getByName("release")
                 } else {
-                    // 无签名配置时用 debug 密钥，保证 release 构建可跑通
+                    // 本地开发未配置签名且未启用 requireReleaseSigning 时回退 debug 密钥
                     signingConfigs.getByName("debug")
                 }
         }

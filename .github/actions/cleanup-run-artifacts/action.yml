@@ -1,0 +1,20 @@
+name: Cleanup workflow run artifacts
+description: Delete temporary GitHub Actions artifacts uploaded during the current workflow run
+
+inputs:
+  github-token:
+    description: GitHub token with actions:write permission
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Delete workflow run artifacts
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)
+        for id in $IDS; do
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
+        done

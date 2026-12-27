@@ -7,12 +7,15 @@
 // 即使两个 Agent 同时调用，后者也会自动排队等待，而非互相破坏。
 //
 // 用法：
-//   dart run tool/gates.dart            # 全量门禁：format + dart analyze + flutter test + cloudflare
-//   dart run tool/gates.dart format     # 仅格式与 lint 检查 (dart format + cloudflare worker check)
-//   dart run tool/gates.dart analyze    # 仅静态检查
-//   dart run tool/gates.dart test       # 仅全量测试
+//   dart run tool/gates.dart               # 全量门禁：format + dart analyze + flutter test + cloudflare
+//   dart run tool/gates.dart format        # 仅格式与 lint 检查 (dart format + cloudflare worker check)
+//   dart run tool/gates.dart analyze       # 仅静态检查
+//   dart run tool/gates.dart test          # 仅全量测试
 //   dart run tool/gates.dart test test/app_card_test.dart ...  # 指定测试文件
-//   dart run tool/gates.dart cloudflare # 仅运行 Cloudflare Worker 同步服务测试
+//   dart run tool/gates.dart cloudflare    # 仅运行 Cloudflare Worker 同步服务测试
+//   dart run tool/gates.dart install-hooks # 一次性配置本地 Git hooks (core.hooksPath = .githooks)
+//   dart run tool/gates.dart pre-commit    # Git pre-commit 门禁 (format + analyze + staged gitleaks)
+//   dart run tool/gates.dart pre-push      # Git pre-push 门禁 (按需 cloudflare + gitleaks)
 //
 // 退出码：0 = 全绿；1 = 门禁未通过；2 = 等锁超时；130 = 收到中断信号退出。
 import 'dart:async';
@@ -24,6 +27,11 @@ import 'gates/runner.dart';
 Future<void> main(List<String> args) async {
   scriptStart = DateTime.now();
   final String mode = args.isNotEmpty ? args.first : 'all';
+
+  if (mode == 'install-hooks') {
+    final okInstall = await runInstallHooks();
+    exit(okInstall ? 0 : 1);
+  }
 
   await acquireLock();
   final heartbeat = startLockHeartbeat();
@@ -111,10 +119,47 @@ Future<void> main(List<String> args) async {
         exitCode = await runCloudflareGate('门禁 · cloudflare worker test')
             ? 0
             : 1;
+      case 'pre-commit':
+        final okFormat = await runFormatGate(stepIndex: 1, totalGates: 3);
+        if (!okFormat) {
+          exitCode = 1;
+          break;
+        }
+        final okAnalyze = await runAnalyzeGate(stepIndex: 2, totalGates: 3);
+        if (!okAnalyze) {
+          exitCode = 1;
+          break;
+        }
+        final okSecrets = await runSecretScanGate(
+          stagedOnly: true,
+          stepIndex: 3,
+          totalGates: 3,
+        );
+        exitCode = okSecrets ? 0 : 1;
+      case 'pre-push':
+        final runCf =
+            hasCloudflareChangesForPush() &&
+            discoverCloudflareTestFiles().isNotEmpty;
+        final totalGates = runCf ? 2 : 1;
+        if (runCf) {
+          final okCf = await runCloudflareGate(
+            '门禁 1/$totalGates · cloudflare worker test',
+          );
+          if (!okCf) {
+            exitCode = 1;
+            break;
+          }
+        }
+        final okSecrets = await runSecretScanGate(
+          stagedOnly: false,
+          stepIndex: runCf ? 2 : 1,
+          totalGates: totalGates,
+        );
+        exitCode = okSecrets ? 0 : 1;
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
-          '用法: dart run tool/gates.dart [all|format|analyze|test [路径...]|cloudflare]',
+          '用法: dart run tool/gates.dart [all|format|analyze|test [路径...]|cloudflare|install-hooks|pre-commit|pre-push]',
         );
         exitCode = 1;
     }

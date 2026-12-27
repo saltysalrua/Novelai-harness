@@ -1,0 +1,303 @@
+name: Reusable Build Artifacts
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Application semantic version (without leading v)"
+        type: string
+        required: true
+      include_macos:
+        description: "Whether to build macOS (arm64) release archive"
+        type: boolean
+        required: false
+        default: false
+      require_android_signing:
+        description: "Require release keystore signing and verify APK signatures"
+        type: boolean
+        required: false
+        default: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.4"
+  FLUTTER_CHANNEL: "stable"
+
+jobs:
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Windows release
+        shell: bash
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows build
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          $releaseDir = "build/windows/x64/runner/Release"
+          $zip = "NovelAI-Harness-v${env:VERSION}-windows-x64.zip"
+          Compress-Archive -Path "$releaseDir/*" -DestinationPath "$zip" -Force
+          Get-Item "$zip" | Select-Object Name, Length
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: windows-x64
+          path: NovelAI-Harness-*-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  build-linux:
+    name: Build Linux (x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Linux release
+        run: |
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release
+
+      - name: Package Linux build
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="build/linux/x64/release/bundle"
+          test -x "$bundle/novelai_harness"
+          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
+          archive="${pkg_dir}.tar.gz"
+          rm -rf "$RUNNER_TEMP/$pkg_dir"
+          cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
+          tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
+          ls -lh "$archive"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-x64
+          path: NovelAI-Harness-*-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  build-android:
+    name: Build Android (split ABI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Configure release signing
+        env:
+          REQUIRE_ANDROID_SIGNING: ${{ inputs.require_android_signing }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          MISSING=()
+          [ -n "${ANDROID_KEYSTORE_BASE64}" ] || MISSING+=("ANDROID_KEYSTORE_BASE64")
+          [ -n "${ANDROID_KEYSTORE_PASSWORD}" ] || MISSING+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -n "${ANDROID_KEY_ALIAS}" ] || MISSING+=("ANDROID_KEY_ALIAS")
+          [ -n "${ANDROID_KEY_PASSWORD}" ] || MISSING+=("ANDROID_KEY_PASSWORD")
+
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            if [ "${REQUIRE_ANDROID_SIGNING}" = "true" ]; then
+              echo "::error::Missing required Android release signing secrets: ${MISSING[*]}"
+              exit 1
+            fi
+            echo "build_only mode without complete signing secrets (${MISSING[*]}): falling back to debug signing."
+            exit 0
+          fi
+
+          STORE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$STORE"
+          {
+            echo "storeFile=$STORE"
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+          echo "已写入 android/key.properties（正式签名）。"
+
+      - name: Build Android APK (split per ABI, stripped symbols)
+        env:
+          ORG_GRADLE_PROJECT_requireReleaseSigning: ${{ inputs.require_android_signing && 'true' || 'false' }}
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+          flutter build apk --release --split-per-abi \
+            --split-debug-info=build/app/outputs/symbols
+
+      - name: Rename APKs
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          APKS=(build/app/outputs/flutter-apk/app-*-release.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No release APKs found in build/app/outputs/flutter-apk/."
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            out="NovelAI-Harness-v${VERSION}-android-${abi}.apk"
+            cp "$apk" "$out"
+          done
+          ls -lh NovelAI-Harness-*-android-*.apk
+
+      - name: Verify Android APK signatures
+        if: ${{ inputs.require_android_signing }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ] || [ ! -d "$SDK_ROOT/build-tools" ]; then
+            echo "::error::Android SDK build-tools directory not found (ANDROID_HOME / ANDROID_SDK_ROOT unset)."
+            exit 1
+          fi
+          BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found or not executable at: $APKSIGNER"
+            exit 1
+          fi
+          APKS=(NovelAI-Harness-*-android-*.apk)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "::error::No NovelAI-Harness-*-android-*.apk files found to verify."
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            echo "Verifying APK signature: $apk"
+            CERT_OUT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
+            echo "$CERT_OUT"
+            if printf '%s\n' "$CERT_OUT" | grep -Fq "CN=Android Debug"; then
+              echo "::error::APK $apk is signed with the Android Debug certificate!"
+              exit 1
+            fi
+          done
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: android-apk
+          path: NovelAI-Harness-*-android-*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  build-macos:
+    name: Build macOS (arm64)
+    if: ${{ inputs.include_macos }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          architecture: arm64
+          cache: true
+
+      - name: Record build environment
+        run: |
+          test "$(uname -m)" = arm64
+          flutter --version
+          xcodebuild -version
+          flutter config --no-analytics
+
+      - name: Build macOS release
+        run: |
+          flutter pub get
+          flutter build macos --release
+
+      - name: Verify signed app and package
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          app="build/macos/Build/Products/Release/novelai_harness.app"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/novelai_harness" | grep -w arm64
+          codesign -d --entitlements :- "$app" > signed-entitlements.plist 2>/dev/null
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+
+          data = plistlib.loads(Path('signed-entitlements.plist').read_bytes())
+          for key in (
+              'com.apple.security.app-sandbox',
+              'com.apple.security.network.client',
+              'com.apple.security.files.user-selected.read-write',
+          ):
+              assert data.get(key) is True, f'Missing signed entitlement: {key}'
+              print(f'{key}: verified')
+          PY
+
+          zip="NovelAI-Harness-v${VERSION}-macos-arm64.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
+          ls -lh "$zip"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-arm64
+          path: NovelAI-Harness-*-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 1

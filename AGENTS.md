@@ -15,14 +15,17 @@ commands:
   format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
   format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker Biome npm run check；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
   analyze: dart run tool/gates.dart analyze # 8 合 1 静态门禁 (dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / monospace / l10n / debugPrint / 裸 Color 令牌与卫生门禁)
-  test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false)
-  test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑)
+  test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false；复现 CI 分片可传 --total-shards=4 --shard-index=0)
+  test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑；支持 --total-shards=<N> --shard-index=<I>)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步单测
+  secret_scan: gitleaks git --config .gitleaks.toml --no-banner --redact && gitleaks dir --config .gitleaks.toml --no-banner --redact . # 本地密钥扫描 (与 CI secret-scan 一致)
+  install_hooks: dart run tool/gates.dart install-hooks # 一次性安装受版本控制的本地 Git hooks (core.hooksPath = .githooks)
   gates: dart run tool/gates.dart # 跨进程互斥的串行全量门禁 (format + analyze + flutter test + cloudflare)
 
 ## 什么时候做 (When)
 when_to_do:
   before_coding:
+    - 首次克隆启用钩子: 执行 dart run tool/gates.dart install-hooks 启用 .githooks/，后续 git commit 自动串行跑 format + analyze + staged gitleaks (受 .dart_tool/gates.lock 保护)，git push 按需跑 cloudflare 测试 + gitleaks 扫描
     - 查既有代码: 先搜索定位相关模块与实现，不要凭空臆造 API 或重复写逻辑
     - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:
