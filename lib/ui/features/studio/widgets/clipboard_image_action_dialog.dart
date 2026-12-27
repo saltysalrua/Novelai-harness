@@ -176,7 +176,12 @@ class ClipboardImageActionDialog extends StatelessWidget {
         maxHeight: 620,
         minimalChrome: true,
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xs,
+            AppSpacing.xl,
+            AppSpacing.xl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,7 +210,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,13 +255,14 @@ class ClipboardImageActionDialog extends StatelessWidget {
                     title: '${i + 1}. ${options[i].title}',
                     subtitle: options[i].subtitle,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
+                      horizontal: AppSpacing.md,
                       vertical: 10,
                     ),
                     onSelected: (action) => Navigator.of(context).pop(action),
                   ),
                 ),
-                if (i < options.length - 1) const SizedBox(height: 8),
+                if (i < options.length - 1)
+                  const SizedBox(height: AppSpacing.sm),
               ],
             ],
           ),

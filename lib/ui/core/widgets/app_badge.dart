@@ -219,8 +219,8 @@ class _AppBadgeState extends State<AppBadge>
         colors.borderSubtle,
       ),
       AppBadgeVariant.dark => (
-        Colors.black.withValues(alpha: 0.65),
-        Colors.white,
+        AppChromeColors.overlayBadgeBackdrop,
+        AppChromeColors.white,
         null,
       ),
     };

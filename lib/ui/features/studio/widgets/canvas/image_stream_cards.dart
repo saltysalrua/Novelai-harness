@@ -449,27 +449,12 @@ BoxDecoration _canvasCardDecoration(
   return BoxDecoration(
     color: colors.cardBackground,
     borderRadius: BorderRadius.circular(AppRadius.md),
-    boxShadow: compact
-        ? [
-            BoxShadow(
-              color: context.isDarkMode
-                  ? Colors.black.withValues(alpha: 0.24)
-                  : Colors.black.withValues(alpha: 0.06),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ]
-        : [
-            BoxShadow(
-              color: isSelected && !context.isDarkMode
-                  ? colors.primary.withValues(alpha: 0.12)
-                  : (context.isDarkMode
-                        ? Colors.black.withValues(alpha: 0.32)
-                        : Colors.black.withValues(alpha: 0.05)),
-              blurRadius: isSelected ? 20 : 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+    boxShadow: AppShadows.streamCard(
+      primaryColor: colors.primary,
+      brightness: context.themeBrightness,
+      isSelected: isSelected,
+      compact: compact,
+    ),
   );
 }
 

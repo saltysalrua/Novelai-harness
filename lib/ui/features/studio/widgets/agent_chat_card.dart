@@ -23,7 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -750,9 +750,9 @@ class AgentChatCardState extends State<AgentChatCard> {
                               child: _buildChatMessageStage(
                                 floatingChrome: true,
                                 listPadding: const EdgeInsets.fromLTRB(
-                                  12,
+                                  AppSpacing.md,
                                   50,
-                                  12,
+                                  AppSpacing.md,
                                   14,
                                 ),
                               ),

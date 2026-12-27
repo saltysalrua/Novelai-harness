@@ -391,7 +391,10 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       iconSize: 13.5,
       minHeight: 28,
       trackPadding: const EdgeInsets.all(3),
-      itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      itemPadding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: AppSpacing.xs,
+      ),
     );
   }
 }
@@ -407,7 +410,7 @@ class AppNestedGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.only(left: 16),
+      padding: padding ?? const EdgeInsets.only(left: AppSpacing.lg),
       child: child,
     );
   }
@@ -484,7 +487,7 @@ class AppSoftContainer extends StatelessWidget {
   const AppSoftContainer({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(12),
+    this.padding = const EdgeInsets.all(AppSpacing.md),
     this.radius = AppRadius.lg,
     this.color,
   });
@@ -533,7 +536,7 @@ class AppInlineLink extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Icon(icon, size: 13, color: effectiveColor),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
           ],
           Text(
             label,
@@ -583,7 +586,7 @@ class AppSelectableItemCard extends StatelessWidget {
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
       radius: AppRadius.lg,
       selectedBackgroundColor: colors.primary.withValues(alpha: 0.05),
       selectedBorderColor: colors.primary.withValues(alpha: 0.55),

@@ -4,12 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// MCP 服务新建 / 编辑弹窗
@@ -175,7 +176,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       height: 580,
       body: SingleChildScrollView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 14),
+        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -204,7 +205,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
               enableBlur: false,
               maintainState: true,
               child: Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -262,13 +263,13 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: nameField),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(child: idField),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             AppPanelReveal(
               visible: _transport == McpTransportType.http,
               enableBlur: false,
@@ -297,7 +298,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldHeaders),
                   const SizedBox(height: 6),
                   AppTextField(
@@ -338,7 +339,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldArgs),
                   const SizedBox(height: 6),
                   AppTextField(
@@ -348,7 +349,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                     monospace: true,
                     hintText: l10n.mcpFieldArgsHint,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldEnv),
                   const SizedBox(height: 6),
                   AppTextField(
@@ -361,7 +362,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             SizedBox(
               width: 140,
               child: Column(
@@ -443,7 +444,12 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
       width: 600,
       height: 460,
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.md,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -470,7 +476,7 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
                     context,
                     hintText:
                         '{\n  "mcpServers": {\n    "context7": {\n      "url": "https://mcp.context7.com/mcp"\n    },\n    "filesystem": {\n      "command": "npx",\n      "args": ["-y", "@modelcontextprotocol/server-filesystem", "D:/Workspace"]\n    }\n  }\n}',
-                    contentPadding: const EdgeInsets.all(12),
+                    contentPadding: const EdgeInsets.all(AppSpacing.md),
                   ),
                 ),
               ),
@@ -479,7 +485,7 @@ class _McpJsonImportDialogState extends State<McpJsonImportDialog> {
               visible: _importError != null,
               enableBlur: false,
               child: Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: AppStatusBanner(
                   isSuccess: false,
                   message: _importError ?? '',

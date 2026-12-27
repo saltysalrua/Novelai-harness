@@ -5,7 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -113,7 +113,10 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
     this.variant = AppPillVariant.solid,
     this.scrollable = false,
     this.spacing = 6.0,
-    this.itemPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+    this.itemPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 5,
+    ),
     this.expand = false,
     this.radius = AppRadius.pill,
     this.minHeight = 0,
@@ -516,7 +519,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                 else if (item.icon != null)
                   Icon(item.icon, size: 13, color: currentFg),
                 if (item.badge) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Container(
                     width: 5,
                     height: 5,

@@ -8,11 +8,11 @@ import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
 
 /// 词库词组合瀑布流卡片：
@@ -246,7 +246,7 @@ class PromptComboCard extends StatelessWidget {
             ),
           ),
           if (onSendToAgent != null) ...[
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
               tooltip: l10n.libraryMenuSendToAgent,
@@ -281,7 +281,7 @@ class PromptComboCard extends StatelessWidget {
             ),
           ),
           if (onSendToAgent != null) ...[
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
               tooltip: l10n.libraryMenuSendToAgent,
@@ -314,7 +314,7 @@ class PromptComboCard extends StatelessWidget {
           ),
         ),
         if (isChar) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             flex: 2,
             child: PromptSoftActionPill(
@@ -335,7 +335,7 @@ class PromptComboCard extends StatelessWidget {
           ),
         ],
         if (onSendToAgent != null) ...[
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           PromptSoftActionPill(
             icon: Icons.chat_bubble_outline_rounded,
             tooltip: l10n.libraryMenuSendToAgent,
@@ -456,7 +456,7 @@ class PromptComboCard extends StatelessWidget {
         variant: AppIconButtonVariant.ghost,
         onPressed: onEdit,
       ),
-      const SizedBox(width: 4),
+      const SizedBox(width: AppSpacing.xs),
       AppIconButton(
         icon: Icons.delete_outline,
         tooltip: l10n.delete,
@@ -506,8 +506,8 @@ class PromptComboCard extends StatelessWidget {
 
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
-                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -518,7 +518,7 @@ class PromptComboCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _buildTitle(context)),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       categoryLabel,
                     ],
                   ),
@@ -570,7 +570,7 @@ class PromptComboCard extends StatelessWidget {
                         Expanded(
                           child: _buildApplyPills(context, isChar: isChar),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: AppSpacing.xs),
                         ..._buildUtilityActions(context),
                       ],
                     );
@@ -611,7 +611,7 @@ class _QuietCategoryLabel extends StatelessWidget {
             height: compact ? 4.5 : 5,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               label,
