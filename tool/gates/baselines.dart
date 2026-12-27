@@ -156,7 +156,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/settings/widgets/drawing/drawing_settings_sections.dart': 2,
   'lib/ui/features/settings/widgets/drawing_settings_tab.dart': 3,
   'lib/ui/features/settings/widgets/extensions/extensions_cards_and_dialogs.dart':
-      13,
+      11,
   'lib/ui/features/settings/widgets/extensions_settings_tab.dart': 5,
   'lib/ui/features/settings/widgets/image_save_template_settings.dart': 1,
   'lib/ui/features/settings/widgets/library_search_settings_tab.dart': 3,

@@ -120,6 +120,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                 AppActionButton(
                   icon: Icons.check_circle_outline_rounded,
                   label: l10n.presetSetAsActiveDefault,
+                  variant: AppActionButtonVariant.tonal,
                   iconSize: 14,
                   height: AppFormMetrics.toolbarHeight,
                   onPressed: () => _mutateState(
@@ -188,6 +189,8 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.lg),
           radius: AppRadius.lg,
+          backgroundColor: colors.elevatedBackground,
+          borderWidth: 0,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final twoCol = constraints.maxWidth >= 480;

@@ -35,6 +35,7 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
               AppActionButton(
                 icon: Icons.add_rounded,
                 label: l10n.skillDialogNewTitle,
+                variant: AppActionButtonVariant.tonal,
                 height: AppFormMetrics.toolbarHeight,
                 onPressed: _openNewSkillDialog,
               ),
@@ -151,6 +152,7 @@ extension _PresetsSkillsToolsSections on _PresetsSettingsTabState {
           trailing: AppActionButton(
             icon: Icons.add_rounded,
             label: l10n.toolDialogNewTitle,
+            variant: AppActionButtonVariant.tonal,
             height: AppFormMetrics.toolbarHeight,
             onPressed: _openNewToolDialog,
           ),

@@ -631,20 +631,43 @@ class AppSelectableItemCard extends StatelessWidget {
     final colors = context.colors;
     final isDark = context.isDarkMode;
     final highlighted = showCheckbox && isSelected;
+    final isMuted = showCheckbox && onTap == null;
+    final baseBg = isMuted
+        ? Color.alphaBlend(
+            colors.mutedBackground.withValues(alpha: isDark ? 0.45 : 0.6),
+            colors.elevatedBackground,
+          )
+        : colors.elevatedBackground;
+    final selectedBg = Color.alphaBlend(
+      colors.primary.withValues(
+        alpha: isMuted ? (isDark ? 0.08 : 0.05) : (isDark ? 0.14 : 0.08),
+      ),
+      colors.elevatedBackground,
+    );
+    final selectedBorder = colors.primary.withValues(
+      alpha: isMuted ? (isDark ? 0.34 : 0.28) : (isDark ? 0.65 : 0.55),
+    );
+    final checkboxBorderColor = isSelected
+        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        : (isMuted ? colors.borderSubtle : colors.borderDefault);
+    final checkboxFillColor = isSelected
+        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        : null;
+    final titleColor = isMuted
+        ? (highlighted ? colors.textSecondary : colors.textMuted)
+        : (highlighted ? colors.primary : colors.textPrimary);
+    final bodyColor = isMuted ? colors.textMuted : colors.textSecondary;
+
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
       radius: AppRadius.lg,
+      backgroundColor: baseBg,
       borderWidth: outlined ? 1.0 : 0.0,
-      selectedBorderWidth: 1.5,
-      selectedBackgroundColor: Color.alphaBlend(
-        colors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
-        colors.cardBackground,
-      ),
-      selectedBorderColor: colors.primary.withValues(
-        alpha: isDark ? 0.65 : 0.55,
-      ),
+      selectedBorderWidth: isMuted ? 1.0 : 1.5,
+      selectedBackgroundColor: selectedBg,
+      selectedBorderColor: selectedBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -662,11 +685,8 @@ class AppSelectableItemCard extends StatelessWidget {
                   height: 15,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.xs),
-                    border: Border.all(
-                      color: isSelected ? colors.primary : colors.borderDefault,
-                      width: 1.5,
-                    ),
-                    color: isSelected ? colors.primary : null,
+                    border: Border.all(color: checkboxBorderColor, width: 1.5),
+                    color: checkboxFillColor,
                   ),
                   child: AppIconSwap(
                     swapKey: isSelected,
@@ -689,7 +709,7 @@ class AppSelectableItemCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: highlighted ? colors.primary : colors.textPrimary,
+                    color: titleColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -708,7 +728,7 @@ class AppSelectableItemCard extends StatelessWidget {
                     fontSize: 11,
                     fontFamily: AppTheme.monoFontFamily,
                     fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                    color: colors.textSecondary,
+                    color: bodyColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -722,7 +742,7 @@ class AppSelectableItemCard extends StatelessWidget {
             description,
             style: TextStyle(
               fontSize: 11,
-              color: colors.textSecondary,
+              color: bodyColor,
               height: descriptionLineHeight,
             ),
             maxLines: 2,

@@ -44,6 +44,8 @@ class _McpServerCard extends StatelessWidget {
     return AppCard(
       padding: const EdgeInsets.all(14),
       radius: AppRadius.lg,
+      backgroundColor: colors.elevatedBackground,
+      borderWidth: 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -144,56 +146,60 @@ class _McpServerCard extends StatelessWidget {
           ),
           if (state.tools.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.sm),
-            Container(
-              decoration: BoxDecoration(
-                color: colors.elevatedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
+            AppCollapsibleSection(
+              isCard: true,
+              outlined: false,
+              backgroundColor: colors.cardBackground,
+              radius: AppRadius.md,
+              headerPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: AppCollapsibleSection(
-                isCard: false,
-                headerPadding: const EdgeInsets.symmetric(vertical: 6),
-                contentPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                title: l10n.mcpToolsCount(state.tools.length),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final tool in state.tools)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tool.exposedName,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontFamily: AppTheme.monoFontFamily,
-                                fontFamilyFallback:
-                                    AppTheme.monoFontFamilyFallback,
-                                fontWeight: FontWeight.w600,
-                                color: colors.primary,
+              contentPadding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              title: l10n.mcpToolsCount(state.tools.length),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final tool in state.tools)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tool.exposedName,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontFamily: AppTheme.monoFontFamily,
+                              fontFamilyFallback:
+                                  AppTheme.monoFontFamilyFallback,
+                              fontWeight: FontWeight.w600,
+                              color: colors.primary,
+                            ),
+                          ),
+                          if (tool.description.isNotEmpty) ...[
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                tool.description,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colors.textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (tool.description.isNotEmpty) ...[
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  tool.description,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: colors.textSecondary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
                           ],
-                        ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -286,6 +292,9 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                       vertical: 10,
                     ),
                     radius: AppRadius.md,
+                    backgroundColor: colors.elevatedBackground,
+                    selectedBackgroundColor: colors.primaryTint,
+                    borderWidth: 0,
                     child: Row(
                       children: [
                         AppCheckbox(
