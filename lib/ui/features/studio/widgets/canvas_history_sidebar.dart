@@ -18,7 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
@@ -520,7 +520,7 @@ class HistorySidebarHeader extends StatelessWidget {
       // 内高 36px + AppFloatingDock 顶部 1px 边框 + 3px 右内边距 + 30px 圆形关闭键：
       // 按钮中心距浮岛右上角精确 (19, 19)，与桌面 38px 历史圆钮及窄屏合并胶囊最右端历史键 0px 同心重合
       height: 36,
-      padding: const EdgeInsets.fromLTRB(12, 0, 3, 0),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, 3, 0),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -564,7 +564,7 @@ class HistorySidebarHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           AppIconButton(
             key: const Key('canvas_collapse_history_button'),
             icon: Icons.close_rounded,
@@ -623,7 +623,7 @@ class _ImageHistoryThumb extends StatelessWidget {
           : null,
       cacheWidth: 280,
       badgeLabel: historyBadgeLabelOf(context.l10n, item.provenance),
-      badgeColor: Colors.black.withValues(alpha: 0.72),
+      badgeColor: AppChromeColors.overlayPillBackdrop,
       onTap: () {
         viewModel.canvas.selectImage(item);
         if (scrollToStream) stream.scrollToItem(galleryIndex, item.id);
@@ -687,7 +687,7 @@ class _GeneratingHistoryThumb extends StatelessWidget {
                       ),
                       if (viewModel.liveTotalSteps > 0 &&
                           viewModel.liveCurrentStep > 0) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
                           '${viewModel.liveCurrentStep}/${viewModel.liveTotalSteps}',
                           style: TextStyle(

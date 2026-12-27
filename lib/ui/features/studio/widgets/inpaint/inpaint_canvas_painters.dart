@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 enum _RectDragMode { none, marquee, move }
 
@@ -81,7 +81,7 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.6
-        ..color = Colors.black.withValues(alpha: 0.45)
+        ..color = AppChromeColors.black.withValues(alpha: 0.45)
         ..isAntiAlias = true,
     );
     canvas.drawCircle(
@@ -90,14 +90,14 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
-        ..color = isEraser ? Colors.white : maskColor
+        ..color = isEraser ? AppChromeColors.white : maskColor
         ..isAntiAlias = true,
     );
     // 中心精准准星小点
     canvas.drawCircle(
       center,
       1.6,
-      Paint()..color = isEraser ? Colors.white : maskColor,
+      Paint()..color = isEraser ? AppChromeColors.white : maskColor,
     );
 
     if (pixelLabel != null) {
@@ -107,7 +107,7 @@ class _BrushCursorPainter extends CustomPainter {
           style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: AppChromeColors.white,
           ),
         ),
         textDirection: TextDirection.ltr,
@@ -123,7 +123,7 @@ class _BrushCursorPainter extends CustomPainter {
             pillRect,
             const Radius.circular(AppRadius.md),
           ),
-          Paint()..color = Colors.black.withValues(alpha: 0.72),
+          Paint()..color = AppChromeColors.overlayPillBackdrop,
         );
         tp.paint(canvas, Offset(pillRect.left + 6, pillRect.top + 3));
       } finally {
@@ -244,7 +244,7 @@ class _InpaintMaskPainter extends CustomPainter {
         ..fillType = ui.PathFillType.evenOdd;
       canvas.drawPath(
         dimPath,
-        Paint()..color = Colors.black.withValues(alpha: 0.28),
+        Paint()..color = AppChromeColors.black.withValues(alpha: 0.28),
       );
     }
 
@@ -262,7 +262,7 @@ class _InpaintMaskPainter extends CustomPainter {
         final shortSide = math.min(size.width, size.height);
         final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
         final Color strokeColor = liveStrokeIsEraser
-            ? Colors.black
+            ? AppChromeColors.black
             : maskColor.withValues(alpha: 0.42);
         final BlendMode strokeBlend = liveStrokeIsEraser
             ? BlendMode.clear
@@ -447,16 +447,18 @@ class _CompareSplitOverlay extends StatelessWidget {
           Widget cornerBadge(String text) => Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.56),
+              color: AppChromeColors.black.withValues(alpha: 0.56),
               borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+              border: Border.all(
+                color: AppChromeColors.white.withValues(alpha: 0.22),
+              ),
             ),
             child: Text(
               text,
               style: const TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: AppChromeColors.white,
               ),
             ),
           );
@@ -472,13 +474,8 @@ class _CompareSplitOverlay extends StatelessWidget {
                 height: lineHeight,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.48),
-                        blurRadius: 4,
-                      ),
-                    ],
+                    color: AppChromeColors.white,
+                    boxShadow: AppShadows.inpaintAnchor,
                   ),
                 ),
               ),
@@ -494,13 +491,7 @@ class _CompareSplitOverlay extends StatelessWidget {
                     color: colors.cardBackground,
                     shape: BoxShape.circle,
                     border: Border.all(color: colors.primary, width: 1.8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    boxShadow: AppShadows.inpaintToolbar,
                   ),
                   child: Icon(
                     Icons.compare_arrows_rounded,

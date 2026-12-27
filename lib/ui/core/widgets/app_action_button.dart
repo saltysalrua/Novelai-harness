@@ -146,7 +146,7 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.primary =>
         visuallyActive ? colors.onPrimary : colors.textMuted,
       AppActionButtonVariant.danger =>
-        visuallyActive ? Colors.white : colors.textMuted,
+        visuallyActive ? AppChromeColors.white : colors.textMuted,
       AppActionButtonVariant.ghost =>
         visuallyActive
             ? (_isHovered && enabled
@@ -170,7 +170,7 @@ class _AppActionButtonState extends State<AppActionButton> {
         visuallyActive
             ? (_isHovered && enabled
                   ? Color.alphaBlend(
-                      Colors.black.withValues(alpha: 0.08),
+                      AppChromeColors.black.withValues(alpha: 0.08),
                       colors.error,
                     )
                   : colors.error)
@@ -280,8 +280,11 @@ class _AppActionButtonState extends State<AppActionButton> {
     final effectivePadding =
         widget.padding ??
         (widget.height != null
-            ? const EdgeInsets.symmetric(horizontal: 12)
-            : const EdgeInsets.symmetric(horizontal: 12, vertical: 8));
+            ? const EdgeInsets.symmetric(horizontal: AppSpacing.md)
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ));
 
     final innerContent = leading != null
         ? AppIconLabel(

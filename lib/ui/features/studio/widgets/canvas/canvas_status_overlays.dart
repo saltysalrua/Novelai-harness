@@ -41,7 +41,7 @@ BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
       : AppColorsExtension.light.borderDefault;
   final shadows = context != null
       ? context.shadowSubtle
-      : AppShadows.subtle(Colors.black, brightness: Brightness.light);
+      : AppShadows.subtle(AppChromeColors.black, brightness: Brightness.light);
 
   return BoxDecoration(
     color: bg,
@@ -89,10 +89,10 @@ class CanvasParamBadges extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: AppSpacing.sm),
           if (!image.isImportedReference) ...[
             _SeedCopyBadge(seed: image.seed, compact: false),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
           ],
           if (viewModel != null)
             Tooltip(
@@ -354,13 +354,7 @@ class UnseenLatestBanner extends StatelessWidget {
           ),
           boxShadow: context.isDarkMode
               ? context.shadowElevated
-              : [
-                  BoxShadow(
-                    color: colors.primary.withValues(alpha: 0.12),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
+              : AppShadows.accentFloating(colors.primary),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -378,7 +372,7 @@ class UnseenLatestBanner extends StatelessWidget {
                 color: colors.primary,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Text(
               context.l10n.canvasUnseenLatestBanner,
               style: TextStyle(

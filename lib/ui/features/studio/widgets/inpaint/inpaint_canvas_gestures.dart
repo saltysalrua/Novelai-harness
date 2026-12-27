@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
   void _paintStrokeOn(
@@ -11,7 +11,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
   }) {
     if (points.isEmpty || radiusPx <= 0) return;
     final ui.Color color = isEraser
-        ? Colors.black
+        ? AppChromeColors.black
         : maskColor.withValues(alpha: 0.42);
     final ui.BlendMode blend = isEraser
         ? ui.BlendMode.clear

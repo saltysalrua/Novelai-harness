@@ -7,7 +7,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_advanced_section.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_comfy_sections.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_model_section.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_sampler_row.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_and_sampler_row.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/resolution_pad_picker.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -91,7 +91,7 @@ class _ParametersPageState extends State<ParametersPage> {
           ).copyWith(top: AppSpacing.lg + widget.topContentInset),
           children: [
             PageHeader(title: l10n.tabParameters),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             AppSegmentedCardBar<String>(
               items: [
                 AppSegmentedItem(
@@ -107,12 +107,12 @@ class _ParametersPageState extends State<ParametersPage> {
               expand: true,
               onValueChanged: (v) => viewModel.comfyUi.setMode(v == 'comfyui'),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             if (viewModel.isComfyUiMode)
               ParametersComfyConnectionCard(viewModel: viewModel)
             else
               ParametersModelSection(viewModel: viewModel),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             ResolutionPadPicker(
               width: params.width,
               height: params.height,
@@ -142,7 +142,7 @@ class _ParametersPageState extends State<ParametersPage> {
               onChanged: (v) =>
                   viewModel.updateParams(params.copyWith(steps: v)),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.lg),
             AppNumberSlider(
               title: l10n.paramsPromptGuidance,
               value: params.scale,

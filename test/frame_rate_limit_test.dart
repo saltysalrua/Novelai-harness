@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
-import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeTimer implements Timer {

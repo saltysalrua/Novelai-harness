@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
@@ -18,7 +19,6 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 词库画廊中的系列收纳堆叠卡片：
@@ -120,8 +120,8 @@ class PromptSeriesCard extends StatelessWidget {
             ),
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
-                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -191,7 +191,7 @@ class PromptSeriesCard extends StatelessWidget {
                         onTap: onOpen,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     AppIconButton(
                       icon: Icons.chat_bubble_outline_rounded,
                       tooltip: l10n.libraryMenuSendToAgent,
@@ -342,7 +342,7 @@ class _SeriesActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
     final baseBg = Color.alphaBlend(colors.primaryTint, colors.cardBackground);
     final hoverBg = Color.alphaBlend(
       colors.primary.withValues(alpha: isDark ? 0.12 : 0.08),
@@ -363,7 +363,7 @@ class _SeriesActionPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: compact ? 11.5 : 12.5, color: colors.primary),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               label,
@@ -536,7 +536,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
         },
       ),
       if (existingSeries.isNotEmpty) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 84),
           child: SingleChildScrollView(
@@ -554,8 +554,8 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                     fontSize: 11.5,
                     iconSize: 12.5,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
                     onTap: () {
                       _nameController.text = name;
@@ -633,20 +633,20 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                       return Row(
                         children: [
                           Expanded(child: countLabel),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           searchBox,
                         ],
                       );
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   AppSegmentedPillBar<String>(
                     scrollable: true,
                     variant: AppPillVariant.soft,
                     spacing: 4,
                     itemPadding: const EdgeInsets.symmetric(
                       horizontal: 9,
-                      vertical: 4,
+                      vertical: AppSpacing.xs,
                     ),
                     selectedValue: _categoryFilter,
                     onValueChanged: (cat) =>
@@ -662,7 +662,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Flexible(
                     child: Container(
                       constraints: const BoxConstraints(maxHeight: 280),
@@ -678,7 +678,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                               title: l10n.chatLibraryPickerEmpty,
                             )
                           : ListView.builder(
-                              padding: const EdgeInsets.all(4),
+                              padding: const EdgeInsets.all(AppSpacing.xs),
                               itemCount: filtered.length,
                               itemBuilder: (context, index) {
                                 final entry = filtered[index];
@@ -707,7 +707,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                           alpha: 0.6,
                                         ),
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                    horizontal: AppSpacing.sm,
                                     vertical: 6,
                                   ),
                                   semanticLabel: entry.title,
@@ -733,7 +733,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                             ? colors.primary
                                             : colors.textMuted,
                                       ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: AppSpacing.sm),
                                       if (hasPreview)
                                         ClipRRect(
                                           borderRadius: BorderRadius.circular(
@@ -774,7 +774,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                             color: colors.textMuted,
                                           ),
                                         ),
-                                      const SizedBox(width: 8),
+                                      const SizedBox(width: AppSpacing.sm),
                                       Expanded(
                                         child: Text(
                                           entry.title,
@@ -801,7 +801,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                             fontSize: 9.5,
                                           ),
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: AppSpacing.xs),
                                       ],
                                       Text(
                                         comboCategoryLabelOf(

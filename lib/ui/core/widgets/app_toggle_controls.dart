@@ -153,10 +153,10 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
     final enabled = widget.onChanged != null;
     final activeTrack = widget.activeColor ?? colors.primary;
     final inactiveTrack = widget.inactiveColor ?? colors.mutedBackground;
-    final inactiveThumb = widget.thumbColor ?? Colors.white;
+    final inactiveThumb = widget.thumbColor ?? AppChromeColors.white;
     final activeThumb =
         widget.thumbColor ??
-        (widget.activeColor == null ? colors.onPrimary : Colors.white);
+        (widget.activeColor == null ? colors.onPrimary : AppChromeColors.white);
 
     final thumbDiameter = (widget.height - 4.0).clamp(10.0, widget.height);
     final travel = (widget.width - thumbDiameter - 4.0).clamp(
@@ -214,13 +214,7 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
                     decoration: BoxDecoration(
                       color: thumbFill,
                       borderRadius: BorderRadius.circular(thumbDiameter / 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.16),
-                          blurRadius: 3,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      boxShadow: AppShadows.toggleThumb,
                     ),
                   ),
                 ),
@@ -401,7 +395,7 @@ class _AppCheckboxState extends State<AppCheckbox>
     final inactiveBorder = widget.borderColor ?? colors.borderHover;
     final strokeColor =
         widget.checkColor ??
-        (widget.activeColor == null ? colors.onPrimary : Colors.white);
+        (widget.activeColor == null ? colors.onPrimary : AppChromeColors.white);
     final boxDuration = AppMotion.resolveDuration(
       context,
       AppMotionDurations.quick,

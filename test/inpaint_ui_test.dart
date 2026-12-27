@@ -8,8 +8,8 @@ import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_editor_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
