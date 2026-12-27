@@ -1,0 +1,252 @@
+import 'gate_utils.dart';
+import 'runner.dart';
+import 'static_gates.dart';
+
+/// 运行 `tool/gates/` 内置自检（无须新建 `*_test.dart`），验证词法扫描器边界、
+/// Flutter 3.47 废弃白名单过滤、裸色值构造正则与裸集合强转正则。
+bool runGatesSelfCheck(String title, DateTime scriptStart) {
+  final reporter = GateReporter(title, scriptStart);
+  final failures = <String>[];
+  var passed = 0;
+
+  void expect(bool condition, String name, String detail) {
+    if (condition) {
+      passed++;
+    } else {
+      failures.add('$name: $detail');
+    }
+  }
+
+  // 1. Nested block comments preserve line numbers and strip inner/outer text.
+  {
+    const src =
+        'final a = 1;\n/* outer /* inner Color(0xFF000000) */\nstill comment */\nfinal b = 2;';
+    final masked = stripDartSourcePreservingLines(src, maskStrings: true);
+    final unmasked = stripDartSourcePreservingLines(src, maskStrings: false);
+    expect(
+      '\n'.allMatches(masked).length == '\n'.allMatches(src).length &&
+          masked.length == src.length,
+      'nested-block-comment-lines',
+      'expected exact line count and length preservation',
+    );
+    expect(
+      !masked.contains('Color') &&
+          !masked.contains('still') &&
+          masked.contains('final b = 2;'),
+      'nested-block-comment-strip-masked',
+      'masked output was: $masked',
+    );
+    expect(
+      !unmasked.contains('Color') &&
+          !unmasked.contains('still') &&
+          unmasked.contains('final b = 2;'),
+      'nested-block-comment-strip-unmasked',
+      'unmasked output was: $unmasked',
+    );
+  }
+
+  // 2. Raw strings (single & triple quoted) do not process escapes or ${...}.
+  {
+    const src =
+        "final s1 = r'Color(0xFFFFFFFF) \\\${debugPrint(1)}';\nfinal s2 = r'''line1\nColor.fromARGB(1,2,3,4)\nline3''';\nfinal ok = 1;";
+    final masked = stripDartSourcePreservingLines(src, maskStrings: true);
+    final unmasked = stripDartSourcePreservingLines(src, maskStrings: false);
+    expect(
+      masked.length == src.length &&
+          '\n'.allMatches(masked).length == '\n'.allMatches(src).length,
+      'raw-string-line-preservation',
+      'length/newline mismatch',
+    );
+    expect(
+      !masked.contains('Color') &&
+          !masked.contains('debugPrint') &&
+          masked.contains('final ok = 1;'),
+      'raw-string-masked',
+      'masked output was: $masked',
+    );
+    expect(
+      unmasked.contains("r'Color(0xFFFFFFFF)") &&
+          unmasked.contains('Color.fromARGB(1,2,3,4)'),
+      'raw-string-unmasked',
+      'unmasked output was: $unmasked',
+    );
+  }
+
+  // 3. Triple-quoted strings and `${...}` interpolation with nested quotes, braces, and comments.
+  {
+    const src = '''
+final s = """
+  prefix \${map['key'] ?? (x as Map) /* comment with 'quote' */}
+  nested \${fn("inner 'text'", {1, 2})}
+  literal 'monospace'
+""";
+final after = Color.fromRGBO(1, 2, 3, 0.5);''';
+    final masked = stripDartSourcePreservingLines(src, maskStrings: true);
+    final unmasked = stripDartSourcePreservingLines(src, maskStrings: false);
+    expect(
+      masked.length == src.length &&
+          '\n'.allMatches(masked).length == '\n'.allMatches(src).length,
+      'interpolation-line-preservation',
+      'length/newline mismatch',
+    );
+    expect(
+      masked.contains('as Map') &&
+          !masked.contains('comment') &&
+          !masked.contains('monospace') &&
+          masked.contains('Color.fromRGBO(1, 2, 3, 0.5)'),
+      'interpolation-masked-preserves-code-strips-strings-and-comments',
+      'masked output was:\n$masked',
+    );
+    expect(
+      unmasked.contains("'monospace'") &&
+          !unmasked.contains('comment') &&
+          unmasked.contains('as Map') &&
+          unmasked.contains('Color.fromRGBO(1, 2, 3, 0.5)'),
+      'interpolation-unmasked-keeps-strings-strips-comments',
+      'unmasked output was:\n$unmasked',
+    );
+  }
+
+  // 4. Scoped deprecation filtering: allows only the 3 Flutter 3.47 SDK split notices.
+  {
+    expect(
+      isAllowlistedFlutterDeprecation(
+        severity: 'INFO',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message:
+            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-allow-material-dart',
+      'expected package:flutter/material.dart INFO notice to be allowlisted',
+    );
+    expect(
+      isAllowlistedFlutterDeprecation(
+        severity: 'INFO',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message:
+            "'GlobalMaterialLocalizations' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-allow-global-material-l10n',
+      'expected GlobalMaterialLocalizations INFO notice to be allowlisted',
+    );
+    expect(
+      isAllowlistedFlutterDeprecation(
+        severity: 'INFO',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message:
+            "'GlobalCupertinoLocalizations' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-allow-global-cupertino-l10n',
+      'expected GlobalCupertinoLocalizations INFO notice to be allowlisted',
+    );
+    expect(
+      !isAllowlistedFlutterDeprecation(
+        severity: 'INFO',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message: "'withOpacity' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-block-withOpacity',
+      'expected withOpacity deprecation to be blocked',
+    );
+    expect(
+      !isAllowlistedFlutterDeprecation(
+        severity: 'INFO',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message: "'CardTheme' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-block-CardTheme',
+      'expected CardTheme deprecation to be blocked',
+    );
+    expect(
+      !isAllowlistedFlutterDeprecation(
+        severity: 'WARNING',
+        errorCode: 'DEPRECATED_MEMBER_USE',
+        message:
+            "'package:flutter/material.dart' is deprecated and shouldn't be used.",
+      ),
+      'deprecation-block-non-info-severity',
+      'expected WARNING severity to never be allowlisted',
+    );
+  }
+
+  // 5. Expanded raw color constructor patterns.
+  {
+    const shouldMatch = [
+      'Color(0xFF112233)',
+      'ui.Color(0x80ABCDEF)',
+      'Color ( 0Xff00ff00 )',
+      'Color.fromARGB(255, 1, 2, 3)',
+      'ui.Color.fromARGB(255, 1, 2, 3)',
+      'Color.fromRGBO(1, 2, 3, 0.5)',
+      'ui.Color.fromRGBO(1, 2, 3, 0.5)',
+      'Color.from(alpha: 1, red: 0, green: 0, blue: 0)',
+      'ui.Color.from(alpha: 1, red: 0, green: 0, blue: 0)',
+    ];
+    for (final sample in shouldMatch) {
+      expect(
+        rawColorLiteralPattern.hasMatch(sample),
+        'raw-color-match-$sample',
+        'expected rawColorLiteralPattern to match "$sample"',
+      );
+    }
+
+    const shouldNotMatch = [
+      'Colors.white',
+      'MyColor(0xFF112233)',
+      'Color.alphaBlend(a, b)',
+      'Color.lerp(a, b, 0.5)',
+    ];
+    for (final sample in shouldNotMatch) {
+      expect(
+        !rawColorLiteralPattern.hasMatch(sample),
+        'raw-color-ignore-$sample',
+        'expected rawColorLiteralPattern NOT to match "$sample"',
+      );
+    }
+  }
+
+  // 6. Raw collection cast patterns.
+  {
+    const shouldMatch = [
+      'final m = x as Map;',
+      'final m = x as Map?;',
+      'final l = x as List;',
+      'final l = x as List?;',
+      'void fn(Map<dynamic, dynamic> raw) {}',
+    ];
+    for (final sample in shouldMatch) {
+      expect(
+        rawCollectionCastPattern.hasMatch(sample),
+        'raw-cast-match-$sample',
+        'expected rawCollectionCastPattern to match "$sample"',
+      );
+    }
+
+    const shouldNotMatch = [
+      'final m = x as Map<String, dynamic>;',
+      'final m = x as Map<Object?, Object?>?;',
+      'final l = x as List<dynamic>;',
+      'final l = x as List<Object?>?;',
+      'final e = x as MapEntry<String, int>;',
+      'final w = x as Listener;',
+    ];
+    for (final sample in shouldNotMatch) {
+      expect(
+        !rawCollectionCastPattern.hasMatch(sample),
+        'raw-cast-ignore-$sample',
+        'expected rawCollectionCastPattern NOT to match "$sample"',
+      );
+    }
+  }
+
+  if (failures.isNotEmpty) {
+    reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
+    for (final f in failures) {
+      reporter.error('  - $f');
+    }
+    return reporter.fail('${failures.length} 项失败');
+  }
+
+  reporter.info('[gates] self-check 全部通过 ($passed 项断言)。');
+  return reporter.pass();
+}

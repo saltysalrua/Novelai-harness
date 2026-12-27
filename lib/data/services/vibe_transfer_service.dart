@@ -287,9 +287,10 @@ class VibeTransferService {
         ? (map['name'] as String).trim()
         : fallbackName;
 
-    final importInfo = map['importInfo'] is Map
-        ? Map<String, dynamic>.from(map['importInfo'] as Map)
-        : const <String, dynamic>{};
+    final importInfo = switch (map['importInfo']) {
+      final Map<Object?, Object?> rawInfo => Map<String, dynamic>.from(rawInfo),
+      _ => const <String, dynamic>{},
+    };
 
     final strength = (importInfo['strength'] is num)
         ? (importInfo['strength'] as num).toDouble()

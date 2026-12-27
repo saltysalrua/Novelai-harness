@@ -403,9 +403,12 @@ class CloudSyncService {
         serverTimeUtc: serverTimeUtc,
         clientNowUtc: DateTime.now().toUtc(),
       );
-      final remoteScopesRaw = pullJson['scopes'] is Map
-          ? Map<String, dynamic>.from(pullJson['scopes'] as Map)
-          : <String, dynamic>{};
+      final remoteScopesRaw = switch (pullJson['scopes']) {
+        final Map<Object?, Object?> rawScopes => Map<String, dynamic>.from(
+          rawScopes,
+        ),
+        _ => <String, dynamic>{},
+      };
 
       await _recordDailyRequests(
         state,
@@ -710,10 +713,12 @@ class CloudSyncService {
     final data = await _decodeJsonResponseAsync(resp);
     final out = <String, int>{};
     final scopes = data['scopes'];
-    if (scopes is Map) {
+    if (scopes is Map<Object?, Object?>) {
       for (final e in scopes.entries) {
-        if (e.value is Map && (e.value as Map)['revision'] is num) {
-          out[e.key.toString()] = ((e.value as Map)['revision'] as num).toInt();
+        if (e.value case final Map<Object?, Object?> scopeMap) {
+          if (scopeMap['revision'] case final num rev) {
+            out[e.key.toString()] = rev.toInt();
+          }
         }
       }
     }

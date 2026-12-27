@@ -197,8 +197,8 @@ class ModelsDevCatalog {
   }
 
   /// 将 models.dev 的 reasoning_options effort 值映射为本地思考等级
-  static List<ThinkingEffort> _parseThinkingLevels(dynamic reasoningOptions) {
-    if (reasoningOptions is! List) return const [];
+  static List<ThinkingEffort> _parseThinkingLevels(Object? reasoningOptions) {
+    if (reasoningOptions is! List<Object?>) return const [];
     final efforts = <String>[];
     for (final option in reasoningOptions) {
       if (option is Map<String, dynamic> && option['type'] == 'effort') {
@@ -231,7 +231,7 @@ class ModelsDevCatalog {
   /// 仅用于测试：暴露私有 effort 映射逻辑
   @visibleForTesting
   static List<ThinkingEffort> parseThinkingLevelsForTest(
-    dynamic reasoningOptions,
+    Object? reasoningOptions,
   ) => _parseThinkingLevels(reasoningOptions);
 
   /// 按模型 id 查询能力元数据

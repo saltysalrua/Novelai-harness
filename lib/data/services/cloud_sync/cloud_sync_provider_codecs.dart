@@ -891,15 +891,17 @@ abstract final class _CloudSyncProviderCodecs {
       }
     }
     final rawMcpHeaders = bundle['mcpHttpHeaders'];
-    if (rawMcpHeaders is Map) {
+    if (rawMcpHeaders is Map<Object?, Object?>) {
       for (final e in rawMcpHeaders.entries) {
         final sid = e.key.toString().trim();
-        if (sid.isEmpty || e.value is! Map) continue;
-        for (final h in (e.value as Map).entries) {
-          final hk = h.key.toString().trim();
-          final hv = h.value?.toString().trim() ?? '';
-          if (hk.isNotEmpty && hv.isNotEmpty) {
-            slots['mcp:$sid:$hk'] = hv;
+        if (sid.isEmpty) continue;
+        if (e.value case final Map<Object?, Object?> headersMap) {
+          for (final h in headersMap.entries) {
+            final hk = h.key.toString().trim();
+            final hv = h.value?.toString().trim() ?? '';
+            if (hk.isNotEmpty && hv.isNotEmpty) {
+              slots['mcp:$sid:$hk'] = hv;
+            }
           }
         }
       }
@@ -1025,11 +1027,11 @@ abstract final class _CloudSyncProviderCodecs {
 
     final rawMcpHeaders = secrets['mcpHttpHeaders'];
     final mcpHeaderMap = <String, Map<String, String>>{};
-    if (rawMcpHeaders is Map) {
+    if (rawMcpHeaders is Map<Object?, Object?>) {
       for (final e in rawMcpHeaders.entries) {
-        if (e.value is Map) {
+        if (e.value case final Map<Object?, Object?> headersMap) {
           mcpHeaderMap[e.key.toString()] = {
-            for (final h in (e.value as Map).entries)
+            for (final h in headersMap.entries)
               h.key.toString(): h.value?.toString() ?? '',
           };
         }

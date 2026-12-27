@@ -369,33 +369,36 @@ class ImageMetadataService {
       // 解析多角色提示词 (本程序 characterPrompts / 官方 v4_prompt 正负向 char_captions)
       final characterPrompts = <String>[];
       final characterNegativePrompts = <String>[];
-      if (map['characterPrompts'] is List) {
-        for (final item in map['characterPrompts'] as List) {
-          if (item is Map) {
-            final p = item['prompt'] as String? ?? '';
-            final uc = item['uc'] as String? ?? '';
+      if (map['characterPrompts'] case final List<Object?> rawCharPrompts) {
+        for (final item in rawCharPrompts) {
+          if (item case final Map<Object?, Object?> charMap) {
+            final p = charMap['prompt'] as String? ?? '';
+            final uc = charMap['uc'] as String? ?? '';
             if (p.isNotEmpty) characterPrompts.add(p);
             if (uc.isNotEmpty) characterNegativePrompts.add(uc);
           }
         }
-      } else if (map['v4_prompt'] is Map) {
-        final v4 = map['v4_prompt'] as Map;
-        final caption = v4['caption'] as Map?;
-        if (caption != null && caption['char_captions'] is List) {
-          for (final item in caption['char_captions'] as List) {
-            if (item is Map) {
-              final p = item['char_caption'] as String? ?? '';
-              if (p.isNotEmpty) characterPrompts.add(p);
+      } else if (map['v4_prompt'] case final Map<Object?, Object?> v4) {
+        if (v4['caption'] case final Map<Object?, Object?> caption) {
+          if (caption['char_captions'] case final List<Object?> charCaptions) {
+            for (final item in charCaptions) {
+              if (item case final Map<Object?, Object?> capMap) {
+                final p = capMap['char_caption'] as String? ?? '';
+                if (p.isNotEmpty) characterPrompts.add(p);
+              }
             }
           }
         }
-        final v4Neg = map['v4_negative_prompt'] as Map?;
-        final negCaption = v4Neg?['caption'] as Map?;
-        if (negCaption != null && negCaption['char_captions'] is List) {
-          for (final item in negCaption['char_captions'] as List) {
-            if (item is Map) {
-              final uc = item['char_caption'] as String? ?? '';
-              if (uc.isNotEmpty) characterNegativePrompts.add(uc);
+        if (map['v4_negative_prompt'] case final Map<Object?, Object?> v4Neg) {
+          if (v4Neg['caption'] case final Map<Object?, Object?> negCaption) {
+            if (negCaption['char_captions']
+                case final List<Object?> negCaptions) {
+              for (final item in negCaptions) {
+                if (item case final Map<Object?, Object?> capMap) {
+                  final uc = capMap['char_caption'] as String? ?? '';
+                  if (uc.isNotEmpty) characterNegativePrompts.add(uc);
+                }
+              }
             }
           }
         }
@@ -574,7 +577,10 @@ class ImageMetadataService {
       for (final value in decoded.values) {
         if (value is! Map) continue;
         final classType = value['class_type'] as String?;
-        final inputs = value['inputs'] as Map?;
+        final inputs = switch (value['inputs']) {
+          final Map<Object?, Object?> map => map,
+          _ => null,
+        };
 
         if (classType?.contains('KSampler') == true && inputs != null) {
           sampler = inputs['sampler_name'] as String?;
@@ -626,8 +632,11 @@ class ImageMetadataService {
 
     try {
       final decoded = jsonDecode(sd);
-      if (decoded is! Map) return null;
-      final image = decoded['image'] as Map?;
+      if (decoded is! Map<Object?, Object?>) return null;
+      final image = switch (decoded['image']) {
+        final Map<Object?, Object?> map => map,
+        _ => null,
+      };
       if (image == null) return null;
 
       final promptList = image['prompt'] as List<Object?>?;

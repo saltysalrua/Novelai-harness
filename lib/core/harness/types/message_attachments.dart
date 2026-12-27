@@ -332,8 +332,10 @@ class AgentMessageImage {
     if (filePath != null && filePath!.isNotEmpty) 'filePath': filePath,
   };
 
-  factory AgentMessageImage.fromJson(dynamic json) {
-    if (json is! Map) return const AgentMessageImage(base64: '');
+  factory AgentMessageImage.fromJson(Object? json) {
+    if (json is! Map<Object?, Object?>) {
+      return const AgentMessageImage(base64: '');
+    }
     final data = json['data'] as String? ?? '';
     final path = json['filePath'] as String?;
     final mime = json['mimeType'] as String? ?? 'image/png';

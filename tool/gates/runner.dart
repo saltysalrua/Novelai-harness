@@ -56,17 +56,35 @@ Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
   ], workingDirectory: kCloudflareDir);
 }
 
+const List<String> kAllowlistedFlutterDeprecationSymbols = [
+  "'package:flutter/material.dart'",
+  "'GlobalMaterialLocalizations'",
+  "'GlobalCupertinoLocalizations'",
+];
+
+bool isAllowlistedFlutterDeprecation({
+  required String severity,
+  required String errorCode,
+  required String message,
+}) {
+  if (severity.toUpperCase() != 'INFO' ||
+      errorCode.toUpperCase() != 'DEPRECATED_MEMBER_USE') {
+    return false;
+  }
+  return kAllowlistedFlutterDeprecationSymbols.any(message.contains);
+}
+
 Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final analyzeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/8 · dart analyze',
+    _ => '门禁 1/9 · dart analyze',
   };
   final okAnalyze = await runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/8 · empty catch gate',
+    _ => '门禁 2/9 · empty catch gate',
   };
   final okEmptyCatch = runEmptyCatchGate(emptyCatchTitle, scriptStart);
   if (!okEmptyCatch) return false;
@@ -74,7 +92,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}c/$total · MVVM layer boundary',
-    _ => '门禁 3/8 · MVVM layer boundary',
+    _ => '门禁 3/9 · MVVM layer boundary',
   };
   final okBoundary = runLayerBoundaryGate(boundaryTitle, scriptStart);
   if (!okBoundary) return false;
@@ -82,7 +100,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final radiusTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}d/$total · AppRadius token guard',
-    _ => '门禁 4/8 · AppRadius token guard',
+    _ => '门禁 4/9 · AppRadius token guard',
   };
   final okRadius = runAppRadiusTokenGate(radiusTitle, scriptStart);
   if (!okRadius) return false;
@@ -90,7 +108,7 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final monoTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}e/$total · monospace token guard',
-    _ => '门禁 5/8 · monospace token guard',
+    _ => '门禁 5/9 · monospace token guard',
   };
   final okMono = runMonospaceTokenGate(monoTitle, scriptStart);
   if (!okMono) return false;
@@ -98,14 +116,14 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final l10nTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}f/$total · l10n hygiene guard',
-    _ => '门禁 6/8 · l10n hygiene guard',
+    _ => '门禁 6/9 · l10n hygiene guard',
   };
   final okL10n = runL10nHygieneGate(l10nTitle, scriptStart);
   if (!okL10n) return false;
 
   final debugPrintTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) => '门禁 ${idx}g/$total · debugPrint guard',
-    _ => '门禁 7/8 · debugPrint guard',
+    _ => '门禁 7/9 · debugPrint guard',
   };
   final okDebugPrint = runDebugPrintGate(debugPrintTitle, scriptStart);
   if (!okDebugPrint) return false;
@@ -113,13 +131,21 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final rawColorTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}h/$total · raw Color literal guard',
-    _ => '门禁 8/8 · raw Color literal guard',
+    _ => '门禁 8/9 · raw Color literal guard',
   };
-  return runRawColorLiteralGate(rawColorTitle, scriptStart);
+  final okRawColor = runRawColorLiteralGate(rawColorTitle, scriptStart);
+  if (!okRawColor) return false;
+
+  final rawCastTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}i/$total · raw collection cast guard',
+    _ => '门禁 9/9 · raw collection cast guard',
+  };
+  return runRawCollectionCastGate(rawCastTitle, scriptStart);
 }
 
 /// 运行 `dart analyze --format=machine`，阻断所有 ERROR / WARNING 以及除
-/// `deprecated_member_use` 外的全部 INFO 诊断。
+/// Flutter 3.47 SDK 分包迁移白名单 `deprecated_member_use` 外的全部 INFO 诊断。
 Future<bool> runDartAnalyzeGate(String title) async {
   final reporter = GateReporter(title, scriptStart);
 
@@ -148,14 +174,18 @@ Future<bool> runDartAnalyzeGate(String title) async {
             }
             final severity = parts[0].toUpperCase();
             final errorCode = parts[2].toUpperCase();
-            if (severity == 'INFO' && errorCode == 'DEPRECATED_MEMBER_USE') {
+            final message = parts.sublist(7).join('|');
+            if (isAllowlistedFlutterDeprecation(
+              severity: severity,
+              errorCode: errorCode,
+              message: message,
+            )) {
               ignoredDeprecations++;
               return;
             }
             final relFile = normalizeRelPath(parts[3], rootPrefix: cwdPrefix);
             final lineNo = parts[4];
             final colNo = parts[5];
-            final message = parts.sublist(7).join('|');
             blockingDiagnostics.add(
               '${severity.toLowerCase()} • $message • $relFile:$lineNo:$colNo • ${errorCode.toLowerCase()}',
             );

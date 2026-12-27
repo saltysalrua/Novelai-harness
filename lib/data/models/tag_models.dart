@@ -17,7 +17,7 @@ enum DanbooruTagCategory {
 
   const DanbooruTagCategory(this.code, this.label);
 
-  static DanbooruTagCategory fromCode(dynamic code) {
+  static DanbooruTagCategory fromCode(Object? code) {
     final c = switch (code) {
       final int i => i,
       final String s => int.tryParse(s) ?? 0,

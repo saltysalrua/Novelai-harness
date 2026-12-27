@@ -89,8 +89,8 @@ String stripInlineMediaFromText(String text) {
 }
 
 /// 解析单个图片条目 / 内容块的 URL 字段
-String? urlOfImageEntry(dynamic item) {
-  if (item is! Map) return null;
+String? urlOfImageEntry(Object? item) {
+  if (item is! Map<Object?, Object?>) return null;
   final type = item['type'];
   if (type is String &&
       type != 'image_url' &&

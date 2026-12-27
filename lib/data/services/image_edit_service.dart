@@ -464,7 +464,7 @@ class ImageEditService {
     args,
   ) {
     final respBytes = args.responseBodyBytes.materialize();
-    final dynamic decoded;
+    final Object? decoded;
     try {
       decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
     } catch (e) {
@@ -503,7 +503,7 @@ class ImageEditService {
     );
   }
 
-  static List<String> extractImageCandidates(dynamic decoded) =>
+  static List<String> extractImageCandidates(Object? decoded) =>
       OpenAiChatImageEditAdapter.extractImageCandidates(decoded);
 
   static Uint8List? base64TryDecode(String input) => tryDecodeBase64(input);

@@ -12,9 +12,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
   }) async {
     final scopeId = CloudSyncScope.promptLibrary.id;
     final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
-    final rawEntries = remoteScope['entries'] is List
-        ? (remoteScope['entries'] as List)
-        : const <Object?>[];
+    final rawEntries = switch (remoteScope['entries']) {
+      final List<Object?> entries => entries,
+      _ => const <Object?>[],
+    };
     final remoteRecords = <RemotePromptEntryRecord>[
       for (final item in rawEntries)
         if (item is Map)
@@ -850,12 +851,12 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
   ) {
     var requests = 0;
     final keys = bucket['keys'];
-    if (keys is Map) {
+    if (keys is Map<Object?, Object?>) {
       requests += keys.length;
-    } else if (bucket['records'] is Map) {
-      requests += (bucket['records'] as Map).length;
-    } else if (bucket['records'] is List) {
-      requests += (bucket['records'] as List).length;
+    } else if (bucket['records'] case final Map<Object?, Object?> records) {
+      requests += records.length;
+    } else if (bucket['records'] case final List<Object?> records) {
+      requests += records.length;
     }
 
     final archivedDays = bucket['archivedDays'];

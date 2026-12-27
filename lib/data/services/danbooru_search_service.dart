@@ -422,7 +422,7 @@ class DanbooruSearchService {
           throw const DanbooruSearchException('在线服务返回非 JSON 页面，可能正在休眠或维护');
         }
 
-        final dynamic decoded;
+        final Object? decoded;
         try {
           decoded = jsonDecode(trimmed);
         } on FormatException {

@@ -73,25 +73,31 @@ class PromptCachePolicy {
           }
         }
       }
-      final messages = (body['messages'] as List)
-          .map((message) => Map<String, dynamic>.from(message as Map))
-          .toList();
-      body['messages'] = messages;
+      final messages = <Map<String, dynamic>>[];
+      if (body['messages'] case final List<Object?> rawMessages) {
+        for (final message in rawMessages) {
+          if (message case final Map<Object?, Object?> map) {
+            messages.add(Map<String, dynamic>.from(map));
+          }
+        }
+        body['messages'] = messages;
+      }
       for (final message in messages) {
         if (message['role'] == 'system' || message['role'] == 'developer') {
           _markCacheableBlock(message, marker);
           break;
         }
       }
-      final tools = body['tools'];
-      if (tools is List && tools.isNotEmpty) {
-        body['tools'] = [
-          ...tools.take(tools.length - 1),
-          <String, dynamic>{
-            ...Map<String, dynamic>.from(tools.last as Map),
-            'cache_control': marker,
-          },
-        ];
+      if (body['tools'] case final List<Object?> tools when tools.isNotEmpty) {
+        if (tools.last case final Map<Object?, Object?> lastTool) {
+          body['tools'] = [
+            ...tools.take(tools.length - 1),
+            <String, dynamic>{
+              ...Map<String, dynamic>.from(lastTool),
+              'cache_control': marker,
+            },
+          ];
+        }
       }
       for (final message in messages.reversed) {
         if (const ['user', 'assistant', 'tool'].contains(message['role']) &&
