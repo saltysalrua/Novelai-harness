@@ -777,7 +777,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
               AppSpacing.md,
               AppSpacing.sm,
             )
-          : const EdgeInsets.fromLTRB(10, AppSpacing.xs, 10, 10),
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -810,7 +815,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     hasDraft: hasDraft,
                     compact: true,
                   ),
-                  onOpenToolsPopover: _openCompactToolsPopover,
+                  onOpenToolsPopover: _openToolsPopover,
                 )
               : AgentChatDesktopComposer(
                   hasFocusListenable: _hasFocusNotifier,
@@ -830,18 +835,17 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
                     hasDraft: hasDraft,
                     compact: false,
                   ),
-                  onPickImageFiles: _pickImageFiles,
-                  onOpenLibraryMentionPicker: _openLibraryMentionPicker,
+                  onOpenToolsPopover: _openToolsPopover,
                 ),
         ],
       ),
     );
   }
 
-  /// 移动端 Stage B `+` 工具浮层：收纳图片附件、@词库与 /指令
-  Future<void> _openCompactToolsPopover(BuildContext anchorContext) async {
+  /// `+` 三合一工具浮层（桌面/窄屏共用）：收纳图片附件、@词库与 /指令
+  Future<void> _openToolsPopover(BuildContext anchorContext) async {
     if (!mounted) return;
-    final action = await showCompactChatToolsPopover(anchorContext);
+    final action = await showChatToolsPopover(anchorContext);
 
     if (!mounted || action == null) return;
     switch (action) {

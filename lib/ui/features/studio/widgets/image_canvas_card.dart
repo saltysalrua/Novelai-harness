@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_b
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 中间画板卡片：垂直图像流 + 可收起历史侧边栏 + 浮动徽章/横幅 + 角色位置交互画板 + 外部图片拖拽与粘贴导入
 class ImageCanvasCard extends StatefulWidget {
@@ -393,10 +394,8 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
           // (全局处理器先于焦点系统执行，此处不再挂 CallbackShortcuts，避免不可达死代码)
           child: widget.compact
               ? canvasBody
-              : Card(
-                  margin: EdgeInsets.zero,
-                  elevation: 0,
-                  clipBehavior: Clip.antiAlias,
+              : StudioWorkspacePanel(
+                  color: context.colors.canvasBackground,
                   child: canvasBody,
                 ),
         );

@@ -846,105 +846,100 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           ).length;
         }
 
-        return Container(
-          margin: widget.compact
-              ? EdgeInsets.zero
-              : (widget.connectedLeft
-                    ? const EdgeInsets.fromLTRB(
-                        0,
-                        AppSpacing.sm,
-                        AppSpacing.sm,
-                        AppSpacing.sm,
-                      )
-                    : const EdgeInsets.all(AppSpacing.sm)),
-          decoration: widget.compact
-              ? BoxDecoration(color: colors.canvasBackground)
-              : ShapeDecoration(
-                  color: colors.cardBackground,
-                  shape: StudioPanelShapeBorder(
-                    outerSide: BorderSide(color: colors.borderDefault),
-                    radius: AppRadius.lg,
-                    roundLeft: !widget.connectedLeft,
-                    roundRight: true,
-                  ),
-                ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.topHeaderInset > 0)
-                SizedBox(height: widget.topHeaderInset),
-              // 1. 开放式顶栏与内联分类筛选 (同一画布，零分隔线、零套壳)
-              _buildHeader(context, allEntries.length),
-              _buildCategoryBar(
-                context,
-                categories,
-                counts,
-                inboxCount: allInboxItems.length,
-              ),
-              AppPanelReveal(
-                visible: showSeriesBanner,
-                openDuration: AppMotionDurations.fast,
-                closeDuration: AppMotionDurations.quick,
-                slideOffset: AppMotionDistances.base,
-                enableBlur: false,
-                child: _lastSeriesBannerName != null
-                    ? _buildActiveSeriesBanner(
-                        context,
-                        _lastSeriesBannerName!,
-                        _lastSeriesBannerCount,
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              AppPanelReveal(
-                visible: _isInboxSelected,
-                openDuration: AppMotionDurations.fast,
-                closeDuration: AppMotionDurations.quick,
-                slideOffset: AppMotionDistances.base,
-                enableBlur: false,
-                child: _buildInboxToolbar(context, allInboxItems.length),
-              ),
-              _buildOrganizerStatusOrLogs(context),
+        final libraryBody = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.topHeaderInset > 0)
+              SizedBox(height: widget.topHeaderInset),
+            // 1. 开放式顶栏与内联分类筛选 (同一画布，零分隔线、零套壳)
+            _buildHeader(context, allEntries.length),
+            _buildCategoryBar(
+              context,
+              categories,
+              counts,
+              inboxCount: allInboxItems.length,
+            ),
+            AppPanelReveal(
+              visible: showSeriesBanner,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              child: _lastSeriesBannerName != null
+                  ? _buildActiveSeriesBanner(
+                      context,
+                      _lastSeriesBannerName!,
+                      _lastSeriesBannerCount,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            AppPanelReveal(
+              visible: _isInboxSelected,
+              openDuration: AppMotionDurations.fast,
+              closeDuration: AppMotionDurations.quick,
+              slideOffset: AppMotionDistances.base,
+              enableBlur: false,
+              child: _buildInboxToolbar(context, allInboxItems.length),
+            ),
+            _buildOrganizerStatusOrLogs(context),
 
-              // 搜索与分类栏固定，画廊在实际滚动边缘渐隐。
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _isInboxSelected
-                        ? (filteredInbox.isEmpty
-                              ? () {
-                                  _isVirtualizationActive = false;
-                                  return _buildInboxEmptyState(
-                                    context,
-                                    allInboxItems.isEmpty,
-                                  );
-                                }()
-                              : _buildInboxMasonryGallery(filteredInbox))
-                        : (filtered.isEmpty
-                              ? () {
-                                  _isVirtualizationActive = false;
-                                  return _buildEmptyState(
-                                    context,
-                                    allEntries.isEmpty,
-                                  );
-                                }()
-                              : _buildMasonryGallery(filtered)),
-                    if (widget.topHeaderInset > 0)
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: AppEdgeScrim.smooth(
-                          side: AppEdgeScrimSide.top,
-                          height: AppEdgeScrim.heightXs,
-                          scrimColor: colors.canvasBackground,
-                        ),
+            // 搜索与分类栏固定，画廊在实际滚动边缘渐隐。
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _isInboxSelected
+                      ? (filteredInbox.isEmpty
+                            ? () {
+                                _isVirtualizationActive = false;
+                                return _buildInboxEmptyState(
+                                  context,
+                                  allInboxItems.isEmpty,
+                                );
+                              }()
+                            : _buildInboxMasonryGallery(filteredInbox))
+                      : (filtered.isEmpty
+                            ? () {
+                                _isVirtualizationActive = false;
+                                return _buildEmptyState(
+                                  context,
+                                  allEntries.isEmpty,
+                                );
+                              }()
+                            : _buildMasonryGallery(filtered)),
+                  if (widget.topHeaderInset > 0)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: AppEdgeScrim.smooth(
+                        side: AppEdgeScrimSide.top,
+                        height: AppEdgeScrim.heightXs,
+                        scrimColor: colors.canvasBackground,
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
+            ),
+          ],
+        );
+
+        if (widget.compact) {
+          return ColoredBox(color: colors.canvasBackground, child: libraryBody);
+        }
+
+        return Padding(
+          padding: widget.connectedLeft
+              ? const EdgeInsets.fromLTRB(
+                  0,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                  AppSpacing.sm,
+                )
+              : const EdgeInsets.all(AppSpacing.sm),
+          child: StudioWorkspacePanel(
+            roundLeft: !widget.connectedLeft,
+            child: libraryBody,
           ),
         );
       },

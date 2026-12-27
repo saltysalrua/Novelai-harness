@@ -55,83 +55,76 @@ class ParameterCard extends StatelessWidget {
       StudioSidebarTab.library => 0,
     };
 
+    final panelContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 页面主体 (根据侧边栏 Tab 切换)，底部柔和渐隐接入常驻生成操作坞（无硬分割线）
+        Expanded(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: AppPageStack(
+                  index: pageIndex,
+                  itemCount: 4,
+                  itemBuilder: (context, index) => switch (index) {
+                    0 => ParametersPage(
+                      viewModel: viewModel,
+                      topContentInset: topContentInset,
+                    ),
+                    1 => PromptsPage(
+                      viewModel: viewModel,
+                      topContentInset: topContentInset,
+                    ),
+                    2 => PreciseReferencePage(
+                      viewModel: viewModel,
+                      topContentInset: topContentInset,
+                    ),
+                    _ =>
+                      compact
+                          ? MobileUnifiedInpaintWorkspace(
+                              viewModel: viewModel,
+                              onExitInpaint: onExitInpaint,
+                            )
+                          : InpaintPage(viewModel: viewModel),
+                  },
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: AppEdgeScrim(
+                  side: AppEdgeScrimSide.bottom,
+                  height: AppEdgeScrim.heightLg,
+                  scrimColor: compact
+                      ? colors.canvasBackground
+                      : colors.cardBackground,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // 状态已在工作台顶部展示，底部仅保留主按钮。
+        GenerateDock(
+          viewModel: viewModel,
+          compact: compact,
+          showStatusStrip: false,
+        ),
+      ],
+    );
+
     return ExcludeSemantics(
       // The root is not the only exclusion: expose the active workstation
       // page to macOS assistive technology as well.
       excluding: kIsWeb || defaultTargetPlatform != TargetPlatform.macOS,
-      child: Container(
-        clipBehavior: compact ? Clip.none : Clip.antiAlias,
-        decoration: compact
-            ? BoxDecoration(color: colors.canvasBackground)
-            : ShapeDecoration(
-                color: colors.cardBackground,
-                shape: StudioPanelShapeBorder(
-                  outerSide: BorderSide(color: colors.borderDefault),
-                  radius: AppRadius.lg,
-                  roundLeft: !connectedLeft,
-                  roundRight: true,
-                ),
-              ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 页面主体 (根据侧边栏 Tab 切换)，底部柔和渐隐接入常驻生成操作坞（无硬分割线）
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Positioned.fill(
-                    child: AppPageStack(
-                      index: pageIndex,
-                      itemCount: 4,
-                      itemBuilder: (context, index) => switch (index) {
-                        0 => ParametersPage(
-                          viewModel: viewModel,
-                          topContentInset: topContentInset,
-                        ),
-                        1 => PromptsPage(
-                          viewModel: viewModel,
-                          topContentInset: topContentInset,
-                        ),
-                        2 => PreciseReferencePage(
-                          viewModel: viewModel,
-                          topContentInset: topContentInset,
-                        ),
-                        _ =>
-                          compact
-                              ? MobileUnifiedInpaintWorkspace(
-                                  viewModel: viewModel,
-                                  onExitInpaint: onExitInpaint,
-                                )
-                              : InpaintPage(viewModel: viewModel),
-                      },
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: AppEdgeScrim(
-                      side: AppEdgeScrimSide.bottom,
-                      height: AppEdgeScrim.heightLg,
-                      scrimColor: compact
-                          ? colors.canvasBackground
-                          : colors.cardBackground,
-                    ),
-                  ),
-                ],
-              ),
+      child: compact
+          ? ColoredBox(color: colors.canvasBackground, child: panelContent)
+          : StudioWorkspacePanel(
+              roundLeft: !connectedLeft,
+              child: panelContent,
             ),
-
-            // 状态已在工作台顶部展示，底部仅保留主按钮。
-            GenerateDock(
-              viewModel: viewModel,
-              compact: compact,
-              showStatusStrip: false,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

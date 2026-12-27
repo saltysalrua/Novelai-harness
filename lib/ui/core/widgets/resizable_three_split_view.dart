@@ -249,6 +249,8 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
                   final slotWidth = isOffstage
                       ? 0.0
                       : math.min(fullLeftSlotWidth * t, maxSafeLeftSlotWidth);
+                  final needsClip =
+                      t < 1.0 || slotWidth < fullLeftSlotWidth - 0.5;
                   return Offstage(
                     offstage: isOffstage,
                     child: TickerMode(
@@ -260,6 +262,9 @@ class _ResizableThreeSplitViewState extends State<ResizableThreeSplitView>
                           child: SizedBox(
                             width: slotWidth,
                             child: ClipRect(
+                              clipBehavior: needsClip
+                                  ? Clip.hardEdge
+                                  : Clip.none,
                               child: OverflowBox(
                                 minWidth: fullLeftSlotWidth,
                                 maxWidth: fullLeftSlotWidth,

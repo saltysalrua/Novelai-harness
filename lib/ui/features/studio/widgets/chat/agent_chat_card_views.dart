@@ -350,7 +350,7 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.lg, 2),
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, 10, 2),
       child: Row(
         children: [
           AppIconButton(
@@ -960,20 +960,20 @@ class _AgentCardOverlayStackState extends State<_AgentCardOverlayStack>
       );
     }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (widget.compact)
-          ColoredBox(color: context.colors.cardBackground)
-        else
-          Card(
-            margin: EdgeInsets.zero,
-            color: context.colors.cardBackground,
-            child: const SizedBox.expand(),
-          ),
-        baseLayer,
-        ?overlayLayer,
-      ],
+    if (widget.compact) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: context.colors.cardBackground),
+          baseLayer,
+          ?overlayLayer,
+        ],
+      );
+    }
+
+    return StudioWorkspacePanel(
+      color: context.colors.cardBackground,
+      child: Stack(fit: StackFit.expand, children: [baseLayer, ?overlayLayer]),
     );
   }
 }

@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 批注模式下右侧收缩替换面板：极简垂直历史与参考图卡片条 (支持点击切换主图，支持拖拽放置到大画布)
 class AnnotationHistoryStrip extends StatelessWidget {
@@ -28,16 +29,10 @@ class AnnotationHistoryStrip extends StatelessWidget {
         final colors = context.colors;
         final l10n = context.l10n;
 
-        return Card(
-          margin: EdgeInsets.zero,
-          elevation: 0,
-          clipBehavior: Clip.antiAlias,
-          child: Container(
+        return StudioWorkspacePanel(
+          color: colors.cardBackground,
+          child: SizedBox(
             width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              border: Border(left: BorderSide(color: colors.borderDefault)),
-            ),
             child: Column(
               children: [
                 // 1. 极简顶栏：History 计数与收起按键 (对齐设计图 History 13 ▶)

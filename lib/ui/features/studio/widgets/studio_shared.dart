@@ -95,6 +95,69 @@ class ClearTextLink extends StatelessWidget {
   }
 }
 
+/// 桌面端主工作台无框阴影主面板壳：
+/// 统一主界面三栏卡片（工作台、画布、AI 对话）、批注历史条与词库主面板的
+/// 无边框表面 + L3 主面板柔和阴影 (`context.shadowPanel`)；
+/// 用户关闭阴影（纯扁平模式）时通过 `foregroundDecoration` 回落 1px 极细边界，
+/// 避免内边距变化引发抖动，并复用 `ClipRRect` 与透明 `Material`。
+class StudioWorkspacePanel extends StatelessWidget {
+  final Widget child;
+  final Color? color;
+  final double radius;
+  final bool roundLeft;
+  final bool roundRight;
+
+  const StudioWorkspacePanel({
+    super.key,
+    required this.child,
+    this.color,
+    this.radius = AppRadius.lg,
+    this.roundLeft = true,
+    this.roundRight = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bgColor = color ?? colors.cardBackground;
+    final leftRadius = roundLeft ? Radius.circular(radius) : Radius.zero;
+    final rightRadius = roundRight ? Radius.circular(radius) : Radius.zero;
+    final borderRadius = BorderRadius.horizontal(
+      left: leftRadius,
+      right: rightRadius,
+    );
+    final flatBorderColor = context.flatFallbackBorderColor;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: borderRadius,
+        boxShadow: context.shadowPanel,
+      ),
+      foregroundDecoration: flatBorderColor == null
+          ? null
+          : (roundLeft && roundRight
+                ? BoxDecoration(
+                    borderRadius: borderRadius,
+                    border: Border.all(color: flatBorderColor),
+                  )
+                : ShapeDecoration(
+                    shape: StudioPanelShapeBorder(
+                      outerSide: BorderSide(color: flatBorderColor),
+                      radius: radius,
+                      roundLeft: roundLeft,
+                      roundRight: roundRight,
+                    ),
+                  )),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        clipBehavior: Clip.antiAlias,
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
+    );
+  }
+}
+
 /// 侧栏与主卡片无缝拼接专用的圆角边框形状：
 /// 支持仅左端圆角（供 [StudioSidebar] 与右侧卡片紧贴）或仅右端圆角（供 [ParameterCard]、
 /// [PromptLibraryView] 与左侧边栏无缝衔接），并在需要时在右侧接缝绘制 1px 细分割线，
