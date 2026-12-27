@@ -73,16 +73,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         final stream = _repository.generateStream(
           apiKey: _config.novelAiKey,
           params: _params,
-          saveDir: _config.saveDirectory,
-          enablePersistence: _config.enableImagePersistence,
-          maxImages: _config.maxPersistentImages,
-          stripMetadata: _config.stripMetadata,
-          enableWatermark: _config.enableWatermark,
-          keepOriginalImage: _config.keepOriginalImage,
-          watermarkConfig: _config.watermarkConfig,
-          watermarkBytes: _config.watermarkConfig.imageBytes,
-          autoSave: _config.autoSaveImages,
-          imageSaveTemplate: _config.imageSaveTemplate,
+          persistence: _config.imagePersistenceOptions,
         );
 
         _generationSubscription = stream.listen(
@@ -156,16 +147,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         final results = await _repository.generate(
           apiKey: _config.novelAiKey,
           params: _params,
-          saveDir: _config.saveDirectory,
-          enablePersistence: _config.enableImagePersistence,
-          maxImages: _config.maxPersistentImages,
-          stripMetadata: _config.stripMetadata,
-          enableWatermark: _config.enableWatermark,
-          keepOriginalImage: _config.keepOriginalImage,
-          watermarkConfig: _config.watermarkConfig,
-          watermarkBytes: _config.watermarkConfig.imageBytes,
-          autoSave: _config.autoSaveImages,
-          imageSaveTemplate: _config.imageSaveTemplate,
+          persistence: _config.imagePersistenceOptions,
         );
 
         if (results.isNotEmpty) {
@@ -259,16 +241,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       final upscaled = await _repository.upscale(
         apiKey: _config.novelAiKey,
         sourceImage: source,
-        saveDir: _config.saveDirectory,
-        enablePersistence: _config.enableImagePersistence,
-        maxImages: _config.maxPersistentImages,
-        stripMetadata: _config.stripMetadata,
-        enableWatermark: _config.enableWatermark,
-        keepOriginalImage: _config.keepOriginalImage,
-        watermarkConfig: _config.watermarkConfig,
-        watermarkBytes: _config.watermarkConfig.imageBytes,
-        autoSave: _config.autoSaveImages,
-        imageSaveTemplate: _config.imageSaveTemplate,
+        persistence: _config.imagePersistenceOptions,
       );
       canvas.applyGeneratedImage(
         upscaled,
@@ -309,16 +282,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         apiKey: '',
         rtxScale: config.rtxUpscaleScale,
         sourceImage: image,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
+        persistence: config.imagePersistenceOptions,
       );
       if (_rtxDisposed) return;
       // 本地 RTX VSR 放大属于本地后处理，不计入 AI 生图统计

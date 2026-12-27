@@ -17,7 +17,7 @@ import 'package:novelai_harness/data/services/image_edit/image_edit_models.dart'
 import 'package:novelai_harness/data/services/image_edit/image_edit_openai_chat_adapter.dart';
 
 export 'package:novelai_harness/data/services/image_edit/image_edit_models.dart'
-    show ImageEditResult;
+    show ImageEditException, ImageEditResult;
 
 /// AI 整图编辑服务：支持三协议调用外部绘图 / 图像编辑模型
 ///
@@ -176,12 +176,7 @@ class ImageEditService {
     required String prompt,
     required Uint8List imageBytes,
     LlmProtocol protocol = LlmProtocol.openAiChat,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
+    AiImageEditOptions options = const AiImageEditOptions(),
     Duration timeout = const Duration(seconds: 300),
   }) async {
     final useInteractions = protocol == LlmProtocol.googleInteractions;
@@ -192,7 +187,7 @@ class ImageEditService {
       _ => chatCompletionsEndpoint(baseUrl),
     };
     if (endpoint.isEmpty) {
-      throw Exception('请先在设置中配置绘图模型供应商的基础 URL');
+      throw const ImageEditException('请先在设置中配置绘图模型供应商的基础 URL');
     }
 
     final endpointUri = Uri.parse(endpoint);
@@ -202,12 +197,7 @@ class ImageEditService {
       modelId: modelId,
       prompt: prompt,
       imageBytes: imageBytes,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
+      options: options,
     );
 
     final headers = _buildRequestHeaders(
@@ -230,7 +220,7 @@ class ImageEditService {
     );
 
     if (parsed.totalCandidates == 0) {
-      throw Exception(
+      throw ImageEditException(
         '绘图模型未返回图片。请确认所选模型具备图像输出能力 (如 nano banana / gpt-image)，'
         '或查看模型文字回复: ${parsed.textReply}',
       );
@@ -291,7 +281,7 @@ class ImageEditService {
           .post(endpointUri, headers: headers, body: body)
           .timeout(timeout);
     } catch (e) {
-      throw Exception('网络连接失败 ($endpoint): $e');
+      throw ImageEditException('网络连接失败 ($endpoint): $e');
     }
 
     // 429 频控：等待后单次重试 (与 NovelAI 请求同策略)
@@ -302,7 +292,7 @@ class ImageEditService {
             .post(endpointUri, headers: headers, body: body)
             .timeout(timeout);
       } catch (e) {
-        throw Exception('网络连接失败 ($endpoint): $e');
+        throw ImageEditException('网络连接失败 ($endpoint): $e');
       }
     }
 
@@ -315,7 +305,10 @@ class ImageEditService {
         trimFallback: false,
         maxFallbackLength: 200,
       );
-      throw Exception('服务端响应错误 (HTTP ${response.statusCode}): $detail');
+      throw ImageEditException(
+        '服务端响应错误 (HTTP ${response.statusCode}): $detail',
+        statusCode: response.statusCode,
+      );
     }
     return response;
   }
@@ -337,7 +330,7 @@ class ImageEditService {
     }
 
     if (rasterImages.isEmpty && svgOutputs.isEmpty) {
-      throw Exception('绘图模型返回的图片数据无法解析或下载。');
+      throw const ImageEditException('绘图模型返回的图片数据无法解析或下载。');
     }
 
     return ImageEditResult(
@@ -355,12 +348,7 @@ class ImageEditService {
     required String modelId,
     required String prompt,
     required Uint8List imageBytes,
-    required String aspectRatio,
-    required String imageResolution,
-    required AiImageEditTask task,
-    required bool transparentBackground,
-    required String thinkingLevel,
-    required String? previousInteractionId,
+    required AiImageEditOptions options,
   }) {
     final payloadBytes = IsolateBytes(imageBytes);
     return runIsolated(_encodeEditRequestWorker, (
@@ -369,12 +357,12 @@ class ImageEditService {
       modelId: modelId,
       prompt: prompt,
       imageBytes: payloadBytes,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
+      aspectRatio: options.aspectRatio,
+      imageResolution: options.imageResolution,
+      task: options.task,
+      transparentBackground: options.transparentBackground,
+      thinkingLevel: options.thinkingLevel,
+      previousInteractionId: options.previousInteractionId,
     ));
   }
 
@@ -468,7 +456,7 @@ class ImageEditService {
     try {
       decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
     } catch (e) {
-      throw Exception('响应不是有效的 JSON: $e');
+      throw ImageEditException('响应不是有效的 JSON: $e');
     }
 
     final extracted = args.useInteractions

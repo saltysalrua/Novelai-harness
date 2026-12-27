@@ -855,22 +855,14 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         return;
       }
 
+      final persistence = config.imagePersistenceOptions;
       if (config.enableStreamPreview) {
         final stream = _repository.generateInpaintStream(
           apiKey: config.novelAiKey,
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
 
         await for (final progress in stream) {
@@ -891,16 +883,7 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
           sourceImageBytes: sourceBytes,
           inpaintParams: _params,
           generationParams: _host.generationParams,
-          saveDir: config.saveDirectory,
-          enablePersistence: config.enableImagePersistence,
-          maxImages: config.maxPersistentImages,
-          stripMetadata: config.stripMetadata,
-          enableWatermark: config.enableWatermark,
-          keepOriginalImage: config.keepOriginalImage,
-          watermarkConfig: config.watermarkConfig,
-          watermarkBytes: config.watermarkConfig.imageBytes,
-          autoSave: config.autoSaveImages,
-          imageSaveTemplate: config.imageSaveTemplate,
+          persistence: persistence,
         );
         if (!isAlive) return;
         _host.applyGeneratedImage(result, wasViewingLatest: true);
@@ -978,22 +961,15 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         prompt: prompt,
         sourceImageBytes: sourceBytes,
         generationParams: _host.generationParams,
-        aspectRatio: _params.aiEditAspectRatio,
-        imageResolution: _params.aiEditResolution,
-        task: task,
-        transparentBackground: _params.aiEditTransparentBackground,
-        thinkingLevel: _params.aiEditThinkingLevel,
-        previousInteractionId: previousInteractionId,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
+        persistence: config.imagePersistenceOptions,
+        editOptions: AiImageEditOptions(
+          aspectRatio: _params.aiEditAspectRatio,
+          imageResolution: _params.aiEditResolution,
+          task: task,
+          transparentBackground: _params.aiEditTransparentBackground,
+          thinkingLevel: _params.aiEditThinkingLevel,
+          previousInteractionId: previousInteractionId,
+        ),
       );
       if (!isAlive) return;
 

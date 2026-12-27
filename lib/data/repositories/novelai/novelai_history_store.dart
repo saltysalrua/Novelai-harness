@@ -379,34 +379,30 @@ class NovelAiHistoryStore {
   Future<({String? filePath, String? originalFilePath, bool isUnsaved})>
   persistImageFiles({
     required List<int> rawBytes,
-    required String saveDir,
     required String baseName,
     required ImageSaveContext namingContext,
-    String imageSaveTemplate = '',
-    required bool autoSave,
-    required bool stripMetadata,
-    required bool enableWatermark,
-    required bool keepOriginalImage,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    required ImagePersistenceOptions persistence,
     String? existingOriginalPath,
   }) async {
+    final saveDir = persistence.saveDir;
     final originalPath =
         existingOriginalPath ??
         await writeImageFile(cacheDirOf(saveDir), '$baseName.png', rawBytes);
     if (saveDir.isNotEmpty && originalPath == null) {
       throw FileSystemException('无法保存工作台原图缓存', cacheDirOf(saveDir));
     }
-    if (!autoSave) {
+    if (!persistence.autoSave) {
       return (
         filePath: originalPath,
         originalFilePath: originalPath,
         isUnsaved: true,
       );
     }
+    final watermarkConfig = persistence.watermarkConfig;
+    final watermarkBytes = persistence.watermarkBytes;
     final needsProcessing =
-        stripMetadata ||
-        (enableWatermark &&
+        persistence.stripMetadata ||
+        (persistence.enableWatermark &&
             watermarkBytes != null &&
             watermarkBytes.isNotEmpty) ||
         (watermarkConfig?.blindEnabled == true &&
@@ -416,15 +412,15 @@ class NovelAiHistoryStore {
             rawBytes: rawBytes is Uint8List
                 ? rawBytes
                 : Uint8List.fromList(rawBytes),
-            stripMetadata: stripMetadata,
-            enableWatermark: enableWatermark,
+            stripMetadata: persistence.stripMetadata,
+            enableWatermark: persistence.enableWatermark,
             watermarkConfig: watermarkConfig,
             watermarkBytes: watermarkBytes,
           )
         : rawBytes;
     String? filePath;
     final relativePath = ImageSavePathService.resolve(
-      imageSaveTemplate,
+      persistence.imageSaveTemplate,
       namingContext,
     );
     if (saveDir.isNotEmpty) {
@@ -433,7 +429,9 @@ class NovelAiHistoryStore {
           root: saveDir,
           relativePath: relativePath,
           bytes: fileBytes,
-          originalBytes: needsProcessing && keepOriginalImage ? rawBytes : null,
+          originalBytes: needsProcessing && persistence.keepOriginalImage
+              ? rawBytes
+              : null,
         );
       } on FileSystemException {
         // 导出失败仍保留原图缓存与未保存状态，允许用户更换目录后重试。

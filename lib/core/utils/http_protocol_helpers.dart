@@ -123,6 +123,58 @@ String extractHttpErrorMessage(
   return fallback;
 }
 
+/// 发送 JSON GET 请求并按状态码映射异常，返回解码后的 JSON 值（对象或列表等）。
+Future<Object?> getJsonWithStatusMapping<TException extends Exception>({
+  required http.Client client,
+  required Uri uri,
+  Map<String, String>? headers,
+  required Duration timeout,
+  required String Function(int statusCode) statusPrefixBuilder,
+  String? invalidJsonMessage,
+  required String timeoutMessage,
+  required String failurePrefix,
+  required TException Function(String message, {int? statusCode})
+  exceptionBuilder,
+  bool expectJsonObject = false,
+  bool decodeNon200AsEnvelope = false,
+  TException Function()? timeoutExceptionBuilder,
+  TException Function(http.ClientException error)? clientExceptionBuilder,
+  TException Function(int statusCode, String rawBody)? statusErrorBuilder,
+  TException Function(int statusCode, FormatException error)?
+  formatExceptionBuilder,
+  void Function(Map<String, dynamic> decoded, int statusCode)?
+  envelopeValidator,
+  List<Duration> retryDelays = const [],
+  bool Function(int statusCode)? isTransientStatus,
+  bool retryOnDecodeError = false,
+  bool retryOnTransportError = false,
+  bool Function(String trimmedBody)? isRetryableHtmlBody,
+  String? htmlBodyErrorMessage,
+}) {
+  return _sendJsonWithStatusMapping<TException>(
+    send: () => client.get(uri, headers: headers),
+    timeout: timeout,
+    statusPrefixBuilder: statusPrefixBuilder,
+    invalidJsonMessage: invalidJsonMessage,
+    timeoutMessage: timeoutMessage,
+    failurePrefix: failurePrefix,
+    exceptionBuilder: exceptionBuilder,
+    expectJsonObject: expectJsonObject,
+    decodeNon200AsEnvelope: decodeNon200AsEnvelope,
+    timeoutExceptionBuilder: timeoutExceptionBuilder,
+    clientExceptionBuilder: clientExceptionBuilder,
+    statusErrorBuilder: statusErrorBuilder,
+    formatExceptionBuilder: formatExceptionBuilder,
+    envelopeValidator: envelopeValidator,
+    retryDelays: retryDelays,
+    isTransientStatus: isTransientStatus,
+    retryOnDecodeError: retryOnDecodeError,
+    retryOnTransportError: retryOnTransportError,
+    isRetryableHtmlBody: isRetryableHtmlBody,
+    htmlBodyErrorMessage: htmlBodyErrorMessage,
+  );
+}
+
 /// 发送 JSON POST 请求并按状态码映射异常，返回解码后的 JSON 对象。
 Future<Map<String, dynamic>>
 postJsonObjectWithStatusMapping<TException extends Exception>({
@@ -137,38 +189,169 @@ postJsonObjectWithStatusMapping<TException extends Exception>({
   required String failurePrefix,
   required TException Function(String message, {int? statusCode})
   exceptionBuilder,
+  bool decodeNon200AsEnvelope = false,
+  TException Function()? timeoutExceptionBuilder,
+  TException Function(http.ClientException error)? clientExceptionBuilder,
+  TException Function(int statusCode, String rawBody)? statusErrorBuilder,
+  TException Function(int statusCode, FormatException error)?
+  formatExceptionBuilder,
+  void Function(Map<String, dynamic> decoded, int statusCode)?
+  envelopeValidator,
+  List<Duration> retryDelays = const [],
+  bool Function(int statusCode)? isTransientStatus,
+  bool retryOnDecodeError = false,
+  bool retryOnTransportError = false,
+  bool Function(String trimmedBody)? isRetryableHtmlBody,
+  String? htmlBodyErrorMessage,
 }) async {
-  try {
-    final resp = await client
-        .post(uri, headers: headers, body: jsonEncode(body))
-        .timeout(timeout);
-    final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
-    if (resp.statusCode != 200) {
-      final detail = extractHttpErrorMessage(
-        text,
-        trimMessage: true,
-        allowEmptyMessage: true,
-        maxFallbackLength: 160,
-        truncationSuffix: '…',
-      );
-      final prefix = statusPrefixBuilder(resp.statusCode);
-      throw exceptionBuilder(
-        detail.isNotEmpty ? '$prefix: $detail' : prefix,
-        statusCode: resp.statusCode,
-      );
+  final encodedBody = jsonEncode(body);
+  final decoded = await _sendJsonWithStatusMapping<TException>(
+    send: () => client.post(uri, headers: headers, body: encodedBody),
+    timeout: timeout,
+    statusPrefixBuilder: statusPrefixBuilder,
+    invalidJsonMessage: invalidJsonMessage,
+    timeoutMessage: timeoutMessage,
+    failurePrefix: failurePrefix,
+    exceptionBuilder: exceptionBuilder,
+    expectJsonObject: true,
+    decodeNon200AsEnvelope: decodeNon200AsEnvelope,
+    timeoutExceptionBuilder: timeoutExceptionBuilder,
+    clientExceptionBuilder: clientExceptionBuilder,
+    statusErrorBuilder: statusErrorBuilder,
+    formatExceptionBuilder: formatExceptionBuilder,
+    envelopeValidator: envelopeValidator,
+    retryDelays: retryDelays,
+    isTransientStatus: isTransientStatus,
+    retryOnDecodeError: retryOnDecodeError,
+    retryOnTransportError: retryOnTransportError,
+    isRetryableHtmlBody: isRetryableHtmlBody,
+    htmlBodyErrorMessage: htmlBodyErrorMessage,
+  );
+  return decoded! as Map<String, dynamic>;
+}
+
+Future<Object?> _sendJsonWithStatusMapping<TException extends Exception>({
+  required Future<http.Response> Function() send,
+  required Duration timeout,
+  required String Function(int statusCode) statusPrefixBuilder,
+  required String? invalidJsonMessage,
+  required String timeoutMessage,
+  required String failurePrefix,
+  required TException Function(String message, {int? statusCode})
+  exceptionBuilder,
+  required bool expectJsonObject,
+  required bool decodeNon200AsEnvelope,
+  TException Function()? timeoutExceptionBuilder,
+  TException Function(http.ClientException error)? clientExceptionBuilder,
+  TException Function(int statusCode, String rawBody)? statusErrorBuilder,
+  TException Function(int statusCode, FormatException error)?
+  formatExceptionBuilder,
+  void Function(Map<String, dynamic> decoded, int statusCode)?
+  envelopeValidator,
+  required List<Duration> retryDelays,
+  bool Function(int statusCode)? isTransientStatus,
+  required bool retryOnDecodeError,
+  required bool retryOnTransportError,
+  bool Function(String trimmedBody)? isRetryableHtmlBody,
+  String? htmlBodyErrorMessage,
+}) async {
+  final maxAttempts = retryDelays.length + 1;
+  for (var attempt = 0; attempt < maxAttempts; attempt++) {
+    final hasRetryLeft = attempt < retryDelays.length;
+    try {
+      final resp = await send().timeout(timeout);
+      final text = utf8.decode(resp.bodyBytes, allowMalformed: true);
+      if (resp.statusCode != 200 && !decodeNon200AsEnvelope) {
+        if (hasRetryLeft &&
+            isTransientStatus != null &&
+            isTransientStatus(resp.statusCode)) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+        if (statusErrorBuilder != null) {
+          throw statusErrorBuilder(resp.statusCode, text);
+        }
+        final detail = extractHttpErrorMessage(
+          text,
+          trimMessage: true,
+          allowEmptyMessage: true,
+          maxFallbackLength: 160,
+          truncationSuffix: '…',
+        );
+        final prefix = statusPrefixBuilder(resp.statusCode);
+        throw exceptionBuilder(
+          detail.isNotEmpty ? '$prefix: $detail' : prefix,
+          statusCode: resp.statusCode,
+        );
+      }
+
+      if (isRetryableHtmlBody != null && isRetryableHtmlBody(text.trim())) {
+        if (hasRetryLeft) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+        throw exceptionBuilder(
+          htmlBodyErrorMessage ?? (invalidJsonMessage ?? '服务返回非 JSON 响应'),
+          statusCode: resp.statusCode,
+        );
+      }
+
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(text);
+      } on FormatException catch (e) {
+        if (retryOnDecodeError && hasRetryLeft) {
+          await Future<void>.delayed(retryDelays[attempt]);
+          continue;
+        }
+        if (formatExceptionBuilder != null) {
+          throw formatExceptionBuilder(resp.statusCode, e);
+        }
+        if (invalidJsonMessage != null && !retryOnDecodeError) {
+          rethrow;
+        }
+        throw exceptionBuilder(
+          invalidJsonMessage ?? '$failurePrefix: $e',
+          statusCode: resp.statusCode,
+        );
+      }
+
+      if (expectJsonObject && decoded is! Map<String, dynamic>) {
+        throw exceptionBuilder(
+          invalidJsonMessage ?? '响应不是有效的 JSON 对象',
+          statusCode: resp.statusCode,
+        );
+      }
+      if (envelopeValidator != null && decoded is Map<String, dynamic>) {
+        envelopeValidator(decoded, resp.statusCode);
+      }
+      return decoded;
+    } on TException {
+      rethrow;
+    } on TimeoutException {
+      if (timeoutExceptionBuilder != null) {
+        throw timeoutExceptionBuilder();
+      }
+      throw exceptionBuilder(timeoutMessage);
+    } on http.ClientException catch (e) {
+      if (retryOnTransportError && hasRetryLeft) {
+        await Future<void>.delayed(retryDelays[attempt]);
+        continue;
+      }
+      if (clientExceptionBuilder != null) {
+        throw clientExceptionBuilder(e);
+      }
+      throw exceptionBuilder('$failurePrefix: $e');
+    } catch (e) {
+      if (retryOnTransportError && hasRetryLeft) {
+        await Future<void>.delayed(retryDelays[attempt]);
+        continue;
+      }
+      throw exceptionBuilder('$failurePrefix: $e');
     }
-    final decoded = jsonDecode(text);
-    if (decoded is! Map<String, dynamic>) {
-      throw exceptionBuilder(invalidJsonMessage);
-    }
-    return decoded;
-  } on TException {
-    rethrow;
-  } on TimeoutException {
-    throw exceptionBuilder(timeoutMessage);
-  } catch (e) {
-    throw exceptionBuilder('$failurePrefix: $e');
   }
+
+  throw exceptionBuilder(failurePrefix);
 }
 
 /// 格式化单个 JSON 错误字段（字符串或包含 `message` / `status` 的对象）。

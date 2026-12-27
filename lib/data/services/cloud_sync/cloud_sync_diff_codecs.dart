@@ -34,30 +34,56 @@ abstract final class _CloudSyncDiffCodecs {
     return '${names.length} 个 (${names.take(4).join(', ')} …)';
   }
 
+  static void _appendFieldDiff(
+    List<CloudSyncFieldDiff> diffs, {
+    required String label,
+    required bool hasLocal,
+    required bool hasRemote,
+    required Object? localValue,
+    required Object? remoteValue,
+    String Function(Object?)? fmt,
+  }) {
+    if (CloudSyncCodecs.stableJsonDigest(localValue) ==
+        CloudSyncCodecs.stableJsonDigest(remoteValue)) {
+      return;
+    }
+    String format(Object? value) =>
+        fmt != null ? fmt(value) : _clipText(value?.toString());
+    diffs.add(
+      CloudSyncFieldDiff(
+        field: label,
+        localValue: hasLocal ? format(localValue) : null,
+        remoteValue: hasRemote ? format(remoteValue) : null,
+      ),
+    );
+  }
+
+  static void _appendMapFieldDiff(
+    List<CloudSyncFieldDiff> diffs,
+    Map<String, dynamic>? local,
+    Map<String, dynamic>? remote,
+    String label,
+    String key, [
+    String Function(Object?)? fmt,
+  ]) {
+    _appendFieldDiff(
+      diffs,
+      label: label,
+      hasLocal: local != null,
+      hasRemote: remote != null,
+      localValue: local?[key],
+      remoteValue: remote?[key],
+      fmt: fmt,
+    );
+  }
+
   static List<CloudSyncFieldDiff> diffLlmProvider(
     Map<String, dynamic>? local,
     Map<String, dynamic>? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
-    void cmp(String label, String key, [String Function(Object?)? fmt]) {
-      final lv = local?[key];
-      final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        return;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: label,
-          localValue: local == null
-              ? null
-              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
-          remoteValue: remote == null
-              ? null
-              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
-        ),
-      );
-    }
+    void cmp(String label, String key, [String Function(Object?)? fmt]) =>
+        _appendMapFieldDiff(diffs, local, remote, label, key, fmt);
 
     cmp('名称', 'name');
     cmp('接口地址', 'baseUrl');
@@ -76,25 +102,8 @@ abstract final class _CloudSyncDiffCodecs {
     Map<String, dynamic>? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
-    void cmp(String label, String key, [String Function(Object?)? fmt]) {
-      final lv = local?[key];
-      final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        return;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: label,
-          localValue: local == null
-              ? null
-              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
-          remoteValue: remote == null
-              ? null
-              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
-        ),
-      );
-    }
+    void cmp(String label, String key, [String Function(Object?)? fmt]) =>
+        _appendMapFieldDiff(diffs, local, remote, label, key, fmt);
 
     cmp('名称', 'name');
     cmp('地址', 'url');
@@ -108,25 +117,8 @@ abstract final class _CloudSyncDiffCodecs {
     Map<String, dynamic>? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
-    void cmp(String label, String key, [String Function(Object?)? fmt]) {
-      final lv = local?[key];
-      final rv = remote?[key];
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        return;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: label,
-          localValue: local == null
-              ? null
-              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
-          remoteValue: remote == null
-              ? null
-              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
-        ),
-      );
-    }
+    void cmp(String label, String key, [String Function(Object?)? fmt]) =>
+        _appendMapFieldDiff(diffs, local, remote, label, key, fmt);
 
     cmp('预设名称', 'name');
     cmp('简介', 'description');
@@ -148,29 +140,14 @@ abstract final class _CloudSyncDiffCodecs {
     Map<String, dynamic>? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
+    String fmt(Object? v) => _clipText(v is String ? v : jsonEncode(v));
     for (final pair in const [
       ('显示名', 'label'),
       ('描述', 'description'),
       ('输出模板', 'outputTemplate'),
       ('参数定义', 'parameters'),
     ]) {
-      final lv = local?[pair.$2];
-      final rv = remote?[pair.$2];
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        continue;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: pair.$1,
-          localValue: local == null
-              ? null
-              : _clipText(lv is String ? lv : jsonEncode(lv)),
-          remoteValue: remote == null
-              ? null
-              : _clipText(rv is String ? rv : jsonEncode(rv)),
-        ),
-      );
+      _appendMapFieldDiff(diffs, local, remote, pair.$1, pair.$2, fmt);
     }
     return diffs;
   }
@@ -180,33 +157,16 @@ abstract final class _CloudSyncDiffCodecs {
     Map<String, dynamic>? remote,
   ) {
     final diffs = <CloudSyncFieldDiff>[];
+    String fmt(Object? v) => v is Map
+        ? '${v.length} 个资源文件'
+        : _clipText(v?.toString(), maxChars: 160);
     for (final pair in const [
       ('技能名称', 'name'),
       ('描述', 'description'),
       ('指令正文', 'systemPrompt'),
       ('包内资源', 'resourceBlobHashes'),
     ]) {
-      final lv = local?[pair.$2];
-      final rv = remote?[pair.$2];
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        continue;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: pair.$1,
-          localValue: local == null
-              ? null
-              : (lv is Map
-                    ? '${lv.length} 个资源文件'
-                    : _clipText(lv?.toString(), maxChars: 160)),
-          remoteValue: remote == null
-              ? null
-              : (rv is Map
-                    ? '${rv.length} 个资源文件'
-                    : _clipText(rv?.toString(), maxChars: 160)),
-        ),
-      );
+      _appendMapFieldDiff(diffs, local, remote, pair.$1, pair.$2, fmt);
     }
     return diffs;
   }
@@ -307,23 +267,15 @@ abstract final class _CloudSyncDiffCodecs {
       Object? lv,
       Object? rv, [
       String Function(Object?)? fmt,
-    ]) {
-      if (CloudSyncCodecs.stableJsonDigest(lv) ==
-          CloudSyncCodecs.stableJsonDigest(rv)) {
-        return;
-      }
-      diffs.add(
-        CloudSyncFieldDiff(
-          field: label,
-          localValue: local == null
-              ? null
-              : (fmt != null ? fmt(lv) : _clipText(lv?.toString())),
-          remoteValue: remote == null
-              ? null
-              : (fmt != null ? fmt(rv) : _clipText(rv?.toString())),
-        ),
-      );
-    }
+    ]) => _appendFieldDiff(
+      diffs,
+      label: label,
+      hasLocal: local != null,
+      hasRemote: remote != null,
+      localValue: lv,
+      remoteValue: rv,
+      fmt: fmt,
+    );
 
     cmp('标题', local?.title, remote?.title);
     cmp('分类', local?.category, remote?.category);
