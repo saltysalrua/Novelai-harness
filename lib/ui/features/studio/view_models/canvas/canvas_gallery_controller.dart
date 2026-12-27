@@ -98,8 +98,11 @@ class CanvasGalleryController extends ChangeNotifier
   /// 保存/另存为按图片互斥，切换选图后仍能保存其他图片。
   final savingImageIdsNotifier = ValueNotifier<Set<String>>(const {});
 
-  /// 自适应取色：最近一次已提取主色的图片 id (去重，避免重复 Isolate 提取)
-  String? _lastAccentImageId;
+  /// 自适应取色：最近一次已成功应用主色的图片 id（仅在通过校验并应用成功后更新）
+  String? _appliedAccentImageId;
+
+  /// 自适应取色：当前在途（含防抖待发与异步提取中）的目标图片 id
+  String? _inFlightAccentImageId;
   Timer? _accentDebounceTimer;
 
   /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层。
@@ -391,7 +394,11 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 清空自适应取色去重缓存（强调色模式/方案切换时重取当前选中图）
   void resetAdaptiveAccentCache() {
-    _lastAccentImageId = null;
+    _appliedAccentImageId = null;
+    _inFlightAccentImageId = null;
+    _accentDebounceTimer?.cancel();
+    _accentDebounceTimer = null;
+    _accentExtractGuard.invalidate();
     final current = _selectedImage;
     if (current != null) {
       scheduleAdaptiveAccent(current);
@@ -400,20 +407,33 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 自适应取色：后台提取指定图片主色并注入主题强调色 (350ms 防抖 + 优先缩略图)
   ///
-  /// 仅 accentMode == adaptive 时生效；按图片 id 去重 (含 LRU 缓存)，
+  /// 仅 accentMode == adaptive 时生效；区分“已成功应用主色的图片”与“在途取色图片”，
   /// 快速滑停多张图时取消前一次任务；优先读取轻量缩略图字节避免加载数 MB 原图。
   void scheduleAdaptiveAccent(NaiGeneratedImage image) {
+    if (!isAlive) return;
     if (_host.config.accentMode != AppAccentMode.adaptive) return;
-    if (_lastAccentImageId == image.id) return;
+    if (_appliedAccentImageId == image.id) {
+      _accentDebounceTimer?.cancel();
+      _accentDebounceTimer = null;
+      _inFlightAccentImageId = null;
+      _accentExtractGuard.invalidate();
+      return;
+    }
+    if (_inFlightAccentImageId == image.id) return;
     _accentDebounceTimer?.cancel();
     final token = _accentExtractGuard.next();
+    _inFlightAccentImageId = image.id;
     _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      _accentDebounceTimer = null;
       if (!isAlive ||
           !_accentExtractGuard.isCurrent(token) ||
+          _host.config.accentMode != AppAccentMode.adaptive ||
           _selectedImage?.id != image.id) {
+        if (_accentExtractGuard.isCurrent(token)) {
+          _inFlightAccentImageId = null;
+        }
         return;
       }
-      _lastAccentImageId = image.id;
       unawaited(() async {
         try {
           final thumb = image.thumbnailBytes;
@@ -422,6 +442,12 @@ class CanvasGalleryController extends ChangeNotifier
               : (image.bytes.isNotEmpty
                     ? image.bytes
                     : (await ensureImageLoaded(image) ?? Uint8List(0)));
+          if (!isAlive ||
+              !_accentExtractGuard.isCurrent(token) ||
+              _host.config.accentMode != AppAccentMode.adaptive ||
+              _selectedImage?.id != image.id) {
+            return;
+          }
           if (bytes.isEmpty) return;
           final palette = await _paletteService.extract(
             bytes,
@@ -430,10 +456,12 @@ class CanvasGalleryController extends ChangeNotifier
           if (palette == null) return;
           if (!isAlive ||
               !_accentExtractGuard.isCurrent(token) ||
+              _host.config.accentMode != AppAccentMode.adaptive ||
               _selectedImage?.id != image.id) {
             return;
           }
           _accentController.applyAdaptiveSeed(Color(palette.seed));
+          _appliedAccentImageId = image.id;
         } catch (e, st) {
           // 取色失败静默降级：保持当前主题不变
           DiagnosticLogger.logError(
@@ -442,6 +470,10 @@ class CanvasGalleryController extends ChangeNotifier
             error: e,
             stackTrace: st,
           );
+        } finally {
+          if (_accentExtractGuard.isCurrent(token)) {
+            _inFlightAccentImageId = null;
+          }
         }
       }());
     });
@@ -757,6 +789,8 @@ class CanvasGalleryController extends ChangeNotifier
     markDisposed();
     _accentExtractGuard.invalidate();
     _accentDebounceTimer?.cancel();
+    _accentDebounceTimer = null;
+    _inFlightAccentImageId = null;
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
