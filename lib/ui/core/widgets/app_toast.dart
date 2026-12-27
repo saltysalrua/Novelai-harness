@@ -1123,20 +1123,21 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
         final scale =
             AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t;
         final sigma = AppMotionBlurs.small * (1.0 - t);
-        Widget res = Opacity(
-          opacity: t,
-          child: Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(scale: scale, child: child),
+        final clampedSigma = sigma.clamp(0.0, 24.0);
+        return ImageFiltered(
+          enabled: widget.entry.enableBlur && clampedSigma > 0.05,
+          imageFilter: ImageFilter.blur(
+            sigmaX: clampedSigma,
+            sigmaY: clampedSigma,
+          ),
+          child: Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, dy),
+              child: Transform.scale(scale: scale, child: child),
+            ),
           ),
         );
-        if (widget.entry.enableBlur && sigma > 0.05) {
-          res = ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: res,
-          );
-        }
-        return res;
       },
       child: card,
     );

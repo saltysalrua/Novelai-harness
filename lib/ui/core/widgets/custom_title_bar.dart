@@ -237,7 +237,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
 
     return Tooltip(
       message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 600),
+      waitDuration: AppMotionDurations.tooltipChromeDelay,
       excludeFromSemantics: true,
       child: button,
     );

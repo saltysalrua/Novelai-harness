@@ -18,6 +18,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -319,9 +320,15 @@ class _KeySwitcherOptionRow extends StatelessWidget {
             SizedBox(
               width: 10,
               height: 10,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.5,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
+              child: Center(
+                child: AppMatrixDotLoader(
+                  variant: AppMatrixDotVariant.orbit,
+                  rounded: true,
+                  dotSize: 1.5,
+                  gap: 1.0,
+                  activeColor: colors.primary,
+                  baseColor: colors.primary.withValues(alpha: 0.25),
+                ),
               ),
             ),
             if (maskedKey.isNotEmpty) ...[

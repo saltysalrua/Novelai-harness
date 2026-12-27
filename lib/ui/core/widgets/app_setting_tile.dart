@@ -111,6 +111,14 @@ class _AppSettingTileState extends State<AppSettingTile> {
   bool _hovered = false;
 
   @override
+  void didUpdateWidget(covariant AppSettingTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onTap == null && _hovered) {
+      _hovered = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final interactive = widget.onTap != null;
@@ -206,23 +214,23 @@ class _AppSettingTileState extends State<AppSettingTile> {
 
     // 整行可点击 (如开关行整行切换)；控件自身命中时由内部手势与 AppTactilePressable 优先接管，
     // 不会与外层点击形成双下沉或双触发
-    Widget result = card;
-    if (interactive) {
-      result = MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: AppTactilePressable(
-          tier: AppTactileTier.row,
-          maxTiltDeg: 0.0,
-          hapticTier: AppHapticTier.selection,
-          focusBorderRadius: BorderRadius.circular(AppRadius.lg),
-          semanticToggled: widget.semanticToggled,
-          onTap: widget.onTap,
-          child: result,
-        ),
-      );
-    }
+    Widget result = MouseRegion(
+      cursor: interactive ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: interactive ? (_) => setState(() => _hovered = true) : null,
+      onExit: (_) {
+        if (_hovered) setState(() => _hovered = false);
+      },
+      child: AppTactilePressable(
+        tier: AppTactileTier.row,
+        maxTiltDeg: 0.0,
+        hapticTier: AppHapticTier.selection,
+        enabled: interactive,
+        focusBorderRadius: BorderRadius.circular(AppRadius.lg),
+        semanticToggled: interactive ? widget.semanticToggled : null,
+        onTap: widget.onTap,
+        child: card,
+      ),
+    );
 
     if (resolvedMargin != EdgeInsets.zero) {
       result = Padding(padding: resolvedMargin, child: result);
