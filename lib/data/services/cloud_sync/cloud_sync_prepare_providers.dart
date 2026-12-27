@@ -279,12 +279,14 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     final activeRemote = (remote != null && !remote.isDeleted) ? remote : null;
     if (key.startsWith(CloudSyncCodecs.llmProviderDocPrefix)) {
       final id = key.substring(CloudSyncCodecs.llmProviderDocPrefix.length);
-      final localModels = local?.payload['models'] is List
-          ? (local!.payload['models'] as List).length
-          : 0;
-      final remoteModels = activeRemote?.payload['models'] is List
-          ? (activeRemote!.payload['models'] as List).length
-          : 0;
+      final localModels = switch (local?.payload['models']) {
+        final List<Object?> models => models.length,
+        _ => 0,
+      };
+      final remoteModels = switch (activeRemote?.payload['models']) {
+        final List<Object?> models => models.length,
+        _ => 0,
+      };
       return (
         title:
             (local?.payload['name'] as String?) ??

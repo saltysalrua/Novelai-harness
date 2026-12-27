@@ -818,7 +818,7 @@ class UsageLedgerService {
     }
   }
 
-  Map<String, dynamic> _mapOf(dynamic value) =>
+  Map<String, dynamic> _mapOf(Object? value) =>
       value is Map<String, dynamic> ? value : <String, dynamic>{};
 
   String _localDay(DateTime time) {

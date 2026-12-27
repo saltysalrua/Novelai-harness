@@ -218,12 +218,16 @@ class OpenAiCompatibleProvider
           toolCallsList.first is Map<String, dynamic>) {
         final hasSignature = toolCallsList.any(
           (tc) =>
-              tc is Map &&
-              tc['extra_content'] is Map &&
-              (tc['extra_content'] as Map)['google'] is Map &&
-              ((tc['extra_content'] as Map)['google']
-                      as Map)['thought_signature']
-                  is String,
+              tc is Map<Object?, Object?> &&
+              tc['extra_content'] is Map<Object?, Object?> &&
+              switch (tc['extra_content']) {
+                final Map<Object?, Object?> extra => switch (extra['google']) {
+                  final Map<Object?, Object?> google =>
+                    google['thought_signature'] is String,
+                  _ => false,
+                },
+                _ => false,
+              },
         );
         if (!hasSignature) {
           final firstTc = Map<String, dynamic>.from(
@@ -364,7 +368,7 @@ class OpenAiCompatibleProvider
     }
   }
 
-  static String? _extractToolCallThoughtSignature(dynamic tc) =>
+  static String? _extractToolCallThoughtSignature(Object? tc) =>
       ToolCallDeltaAccumulator.extractThoughtSignature(tc);
 
   /// 内嵌思考标签 (QwQ / Qwen3 等模型把思考过程直接写进 content 流)

@@ -269,13 +269,14 @@ class LlmModelFetcher {
   }
 
   /// 解析服务端原始模型条目 (支持 OpenAI / Anthropic / Google / Ollama / 根数组等格式)
-  List<_RawModelEntry> _parseRawModels(dynamic decoded) {
-    List<dynamic>? items;
-    if (decoded is Map<String, dynamic> && decoded['data'] is List) {
-      items = decoded['data'] as List<dynamic>;
-    } else if (decoded is Map<String, dynamic> && decoded['models'] is List) {
-      items = decoded['models'] as List<dynamic>;
-    } else if (decoded is List) {
+  List<_RawModelEntry> _parseRawModels(Object? decoded) {
+    List<Object?>? items;
+    if (decoded is Map<String, dynamic> && decoded['data'] is List<Object?>) {
+      items = decoded['data'] as List<Object?>;
+    } else if (decoded is Map<String, dynamic> &&
+        decoded['models'] is List<Object?>) {
+      items = decoded['models'] as List<Object?>;
+    } else if (decoded is List<Object?>) {
       items = decoded;
     }
     if (items == null) return const [];

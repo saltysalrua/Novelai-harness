@@ -233,8 +233,8 @@ String formatPromptInboxItem(PromptInboxItem item) {
 }
 
 /// 解析 tags 参数 (字符串数组或逗号分隔字符串)
-List<String> _parseTags(dynamic raw) {
-  if (raw is List) {
+List<String> _parseTags(Object? raw) {
+  if (raw is List<Object?>) {
     return raw
         .map((e) => e.toString().trim())
         .where((t) => t.isNotEmpty)
@@ -251,11 +251,11 @@ List<String> _parseTags(dynamic raw) {
 }
 
 /// 解析多角色提示词数组 ([{name, prompt, negative_prompt}])
-List<PromptInboxCharacter> _parseCharacterPrompts(dynamic raw) {
-  if (raw is! List) return const [];
+List<PromptInboxCharacter> _parseCharacterPrompts(Object? raw) {
+  if (raw is! List<Object?>) return const [];
   final out = <PromptInboxCharacter>[];
   for (final item in raw) {
-    if (item is! Map) continue;
+    if (item is! Map<Object?, Object?>) continue;
     final map = item.cast<String, dynamic>();
     final prompt = (map['prompt'] as String?)?.trim() ?? '';
     if (prompt.isEmpty) continue;
@@ -274,8 +274,8 @@ List<PromptInboxCharacter> _parseCharacterPrompts(dynamic raw) {
 
 /// 解析关联条目 ID 列表（同时支持直接传 linked_entry_ids 与按标题查找 linked_entry_titles）
 List<String> _resolveLinkedIds({
-  dynamic rawIds,
-  dynamic rawTitles,
+  Object? rawIds,
+  Object? rawTitles,
   required List<PromptComboEntry> existingEntries,
   Map<String, String> batchIdByTitle = const {},
   String? excludeId,

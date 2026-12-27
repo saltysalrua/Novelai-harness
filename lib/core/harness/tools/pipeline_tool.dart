@@ -318,9 +318,14 @@ class RunPipelineTool extends AgentTool {
         ),
       );
     }
-    final resolvedArgs = rawArgs is Map
-        ? Map<String, dynamic>.from(_resolveValue(rawArgs, env) as Map)
-        : <String, dynamic>{};
+    final resolvedArgs = switch (rawArgs is Map<Object?, Object?>
+        ? _resolveValue(rawArgs, env)
+        : null) {
+      final Map<Object?, Object?> resolved => Map<String, dynamic>.from(
+        resolved,
+      ),
+      _ => <String, dynamic>{},
+    };
     if (resolvedTool.legacyAction != null &&
         !resolvedArgs.containsKey('action')) {
       resolvedArgs['action'] = resolvedTool.legacyAction;
@@ -345,9 +350,12 @@ class RunPipelineTool extends AgentTool {
       );
     }
 
-    final filterMap = step['filter'] is Map
-        ? Map<String, dynamic>.from(step['filter'] as Map)
-        : null;
+    final filterMap = switch (step['filter']) {
+      final Map<Object?, Object?> rawFilter => Map<String, dynamic>.from(
+        rawFilter,
+      ),
+      _ => null,
+    };
     final filteredText = _applyFilter(stepResult.content, filterMap);
     final silent = filterMap?['silent'] == true;
 

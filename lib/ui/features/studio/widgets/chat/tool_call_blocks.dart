@@ -220,9 +220,10 @@ class ToolCallBlock extends StatelessWidget {
     // 针对 run_pipeline 单步场景也自动匹配子步骤的语义图标
     var effectiveIconTool = call.name;
     if (call.name == 'run_pipeline') {
-      final rawSteps = call.arguments['steps'];
-      if (rawSteps is List && rawSteps.length == 1 && rawSteps.first is Map) {
-        final sub = (rawSteps.first as Map)['tool']?.toString().trim() ?? '';
+      if (call.arguments['steps'] case [
+        final Map<Object?, Object?> firstStep,
+      ]) {
+        final sub = firstStep['tool']?.toString().trim() ?? '';
         if (sub.isNotEmpty) effectiveIconTool = sub;
       }
     }

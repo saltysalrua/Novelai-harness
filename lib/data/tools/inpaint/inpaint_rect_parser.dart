@@ -28,7 +28,7 @@ typedef _ExtractedRectValues = ({
 /// (兼容 x/y/w/h 键名)；字符串写法 (JSON 序列化或逗号/空格分隔的四数)；
 /// 嵌套两点写法 [[x1, y1], [x2, y2]]。
 ParsedToolRect parseToolRectArg(
-  dynamic rawRect, {
+  Object? rawRect, {
   int? imageWidth,
   int? imageHeight,
 }) {
@@ -45,7 +45,7 @@ ParsedToolRect parseToolRectArg(
   );
 }
 
-double? _parseRectNumber(dynamic v) {
+double? _parseRectNumber(Object? v) {
   if (v is num) return v.toDouble();
   if (v is String) {
     final s = v.trim();
@@ -59,7 +59,7 @@ double? _parseRectNumber(dynamic v) {
   return null;
 }
 
-ParsedToolRect _buildUnparseableRectResult(dynamic rawRect) {
+ParsedToolRect _buildUnparseableRectResult(Object? rawRect) {
   final repr = rawRect.toString();
   final truncated = repr.length > 80 ? '${repr.substring(0, 80)}...' : repr;
   return (
@@ -74,7 +74,7 @@ ParsedToolRect _buildUnparseableRectResult(dynamic rawRect) {
   );
 }
 
-({bool ok, dynamic value}) _decodeRawRectInput(dynamic rawRect) {
+({bool ok, Object? value}) _decodeRawRectInput(Object? rawRect) {
   if (rawRect is! String) return (ok: true, value: rawRect);
   final s = rawRect.trim();
   if (s.isEmpty) return (ok: false, value: null);
@@ -90,17 +90,17 @@ ParsedToolRect _buildUnparseableRectResult(dynamic rawRect) {
   }
 }
 
-_ExtractedRectValues? _extractRectValues(dynamic raw) {
-  if (raw is List) return _extractListRectValues(raw);
-  if (raw is Map) return _extractMapRectValues(raw);
+_ExtractedRectValues? _extractRectValues(Object? raw) {
+  if (raw case final List<Object?> list) return _extractListRectValues(list);
+  if (raw case final Map<Object?, Object?> map) {
+    return _extractMapRectValues(map);
+  }
   return null;
 }
 
-_ExtractedRectValues? _extractListRectValues(List<dynamic> raw) {
-  if (raw.length == 2 && raw[0] is List && raw[1] is List) {
+_ExtractedRectValues? _extractListRectValues(List<Object?> raw) {
+  if (raw case [final List<Object?> p1, final List<Object?> p2]) {
     // 嵌套两点写法 [[x1, y1], [x2, y2]] → 角点
-    final p1 = raw[0] as List;
-    final p2 = raw[1] as List;
     if (p1.length < 2 || p2.length < 2) return null;
     final x1 = _parseRectNumber(p1[0]);
     final y1 = _parseRectNumber(p1[1]);
@@ -120,7 +120,7 @@ _ExtractedRectValues? _extractListRectValues(List<dynamic> raw) {
   return null;
 }
 
-_ExtractedRectValues? _extractMapRectValues(Map<dynamic, dynamic> raw) {
+_ExtractedRectValues? _extractMapRectValues(Map<Object?, Object?> raw) {
   final ymin = _parseRectNumber(raw['ymin']);
   final xmin = _parseRectNumber(raw['xmin']);
   final ymax = _parseRectNumber(raw['ymax']);

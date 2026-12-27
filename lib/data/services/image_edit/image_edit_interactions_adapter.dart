@@ -148,7 +148,7 @@ abstract final class GoogleInteractionsImageEditAdapter {
   }
 
   /// 从 Google Interactions API / Gemini 原生响应中提取全部位图、SVG 与文本
-  static ExtractedImageEditAssets extractAssets(dynamic decoded) {
+  static ExtractedImageEditAssets extractAssets(Object? decoded) {
     if (decoded is! Map<String, dynamic>) {
       return (candidates: const [], textReply: null, interactionId: null);
     }
@@ -203,16 +203,16 @@ abstract final class GoogleInteractionsImageEditAdapter {
   }
 
   static void _collectFromSteps(
-    dynamic steps,
+    Object? steps,
     _InteractionsAssetCollector collector,
   ) {
-    if (steps is! List) return;
+    if (steps is! List<Object?>) return;
     for (final step in steps) {
-      if (step is! Map) continue;
+      if (step is! Map<Object?, Object?>) continue;
       final stepType = (step['type'] as String? ?? '').toLowerCase();
       if (stepType == 'thought') continue;
       final content = step['content'];
-      if (content is List) {
+      if (content is List<Object?>) {
         for (final block in content) {
           collector.inspectBlock(block);
         }
@@ -223,16 +223,18 @@ abstract final class GoogleInteractionsImageEditAdapter {
   }
 
   static void _collectFromGenerateContentCandidates(
-    dynamic cands,
+    Object? cands,
     _InteractionsAssetCollector collector,
   ) {
-    if (cands is! List || cands.isEmpty) return;
+    if (cands is! List<Object?> || cands.isEmpty) return;
     final first = cands[0];
-    if (first is! Map || first['content'] is! Map) return;
-    final parts = (first['content'] as Map)['parts'];
-    if (parts is! List) return;
-    for (final part in parts) {
-      collector.inspectBlock(part);
+    if (first is! Map<Object?, Object?>) return;
+    if (first['content'] case final Map<Object?, Object?> content) {
+      if (content['parts'] case final List<Object?> parts) {
+        for (final part in parts) {
+          collector.inspectBlock(part);
+        }
+      }
     }
   }
 }
@@ -263,8 +265,8 @@ class _InteractionsAssetCollector {
     if (cleaned.isNotEmpty) texts.add(cleaned);
   }
 
-  void inspectBlock(dynamic block) {
-    if (block is! Map || block['thought'] == true) return;
+  void inspectBlock(Object? block) {
+    if (block is! Map<Object?, Object?> || block['thought'] == true) return;
     final type = (block['type'] as String? ?? '').toLowerCase();
     if (type == 'thought') return;
     if (type == 'text') {
@@ -293,7 +295,7 @@ class _InteractionsAssetCollector {
     }
   }
 
-  bool _tryAddDirectData(Map<dynamic, dynamic> block, String? mimeType) {
+  bool _tryAddDirectData(Map<Object?, Object?> block, String? mimeType) {
     final data = block['data'];
     if (data is String && data.isNotEmpty) {
       final effectiveMime = (mimeType != null && mimeType.isNotEmpty)
@@ -325,7 +327,7 @@ class _InteractionsAssetCollector {
     return false;
   }
 
-  bool _tryAddInlineOrFileData(Map<dynamic, dynamic> block) {
+  bool _tryAddInlineOrFileData(Map<Object?, Object?> block) {
     final inlineData = block['inlineData'] ?? block['inline_data'];
     if (inlineData is Map) {
       final inlineMime =

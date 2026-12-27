@@ -163,9 +163,11 @@ class McpServerConfig {
       url: rawUrl,
       headers: parseStringMap(json['headers']),
       command: rawCommand,
-      args:
-          (json['args'] as List?)?.map((e) => e.toString()).toList() ??
-          const [],
+      args: switch (json['args']) {
+        final List<Object?> rawArgs =>
+          rawArgs.map((e) => e.toString()).toList(),
+        _ => const [],
+      },
       env: parseStringMap(json['env']),
       timeoutSeconds: ((json['timeoutSeconds'] as num?)?.toInt() ?? 30).clamp(
         5,
@@ -210,12 +212,13 @@ class McpServerConfig {
       final nested = map['mcpServers'];
       if (nested is Map) {
         for (final entry in nested.entries) {
-          if (entry.value is! Map) continue;
-          final item = Map<String, dynamic>.from(entry.value as Map);
-          final key = entry.key.toString().trim();
-          item.putIfAbsent('id', () => sanitizeServerId(key));
-          item.putIfAbsent('name', () => key);
-          results.add(McpServerConfig.fromJson(item));
+          if (entry.value case final Map<Object?, Object?> rawItem) {
+            final item = Map<String, dynamic>.from(rawItem);
+            final key = entry.key.toString().trim();
+            item.putIfAbsent('id', () => sanitizeServerId(key));
+            item.putIfAbsent('name', () => key);
+            results.add(McpServerConfig.fromJson(item));
+          }
         }
       } else if (map.containsKey('url') ||
           map.containsKey('serverUrl') ||
@@ -224,17 +227,18 @@ class McpServerConfig {
       } else {
         // 兼容直接粘贴 {"server-name": {"command": ...}} 的无外层包装写法
         for (final entry in map.entries) {
-          if (entry.value is! Map) continue;
-          final item = Map<String, dynamic>.from(entry.value as Map);
-          if (!item.containsKey('url') &&
-              !item.containsKey('serverUrl') &&
-              !item.containsKey('command')) {
-            continue;
+          if (entry.value case final Map<Object?, Object?> rawItem) {
+            final item = Map<String, dynamic>.from(rawItem);
+            if (!item.containsKey('url') &&
+                !item.containsKey('serverUrl') &&
+                !item.containsKey('command')) {
+              continue;
+            }
+            final key = entry.key.toString().trim();
+            item.putIfAbsent('id', () => sanitizeServerId(key));
+            item.putIfAbsent('name', () => key);
+            results.add(McpServerConfig.fromJson(item));
           }
-          final key = entry.key.toString().trim();
-          item.putIfAbsent('id', () => sanitizeServerId(key));
-          item.putIfAbsent('name', () => key);
-          results.add(McpServerConfig.fromJson(item));
         }
       }
     } else {

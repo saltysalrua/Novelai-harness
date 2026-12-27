@@ -314,14 +314,14 @@ class NovelAiMsgpackStreamExecutor {
     ).join();
   }
 
-  static int? _asInt(dynamic val) {
+  static int? _asInt(Object? val) {
     if (val is int) return val;
     if (val is num) return val.toInt();
     if (val is String) return int.tryParse(val);
     return null;
   }
 
-  static Uint8List? _decodeStreamImage(dynamic value) {
+  static Uint8List? _decodeStreamImage(Object? value) {
     if (value is Uint8List) return value;
     if (value is List<int>) return Uint8List.fromList(value);
     if (value is String && value.isNotEmpty) {

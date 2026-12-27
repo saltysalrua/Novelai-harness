@@ -552,14 +552,18 @@ class InpaintParams {
       mode: InpaintMode.fromId(json['mode'] as String?),
       selectionRect: rect,
       maskBounds: bounds,
-      brushStrokes: (json['brushStrokes'] as List? ?? const [])
-          .whereType<Map<Object?, Object?>>()
-          .map(
-            (m) => InpaintBrushStroke.fromJson(
-              m.map((k, v) => MapEntry(k.toString(), v)),
-            ),
-          )
-          .toList(growable: false),
+      brushStrokes: switch (json['brushStrokes']) {
+        final List<Object?> strokes =>
+          strokes
+              .whereType<Map<Object?, Object?>>()
+              .map(
+                (m) => InpaintBrushStroke.fromJson(
+                  m.map((k, v) => MapEntry(k.toString(), v)),
+                ),
+              )
+              .toList(growable: false),
+        _ => const [],
+      },
       brushRadius: (json['brushRadius'] as num?)?.toDouble() ?? 0.03,
       contextPadding: (json['contextPadding'] as num?)?.toDouble() ?? 64.0,
       strength: (json['strength'] as num?)?.toDouble() ?? 0.70,

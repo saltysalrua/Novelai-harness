@@ -77,9 +77,10 @@ class Skill {
     disableModelInvocation: json['disableModelInvocation'] as bool? ?? false,
     isBuiltin: json['isBuiltin'] as bool? ?? false,
     packageId: json['packageId'] as String?,
-    resourcePaths:
-        (json['resourcePaths'] as List?)?.whereType<String>().toList() ??
-        const [],
+    resourcePaths: switch (json['resourcePaths']) {
+      final List<Object?> paths => paths.whereType<String>().toList(),
+      _ => const [],
+    },
     extraFrontmatter: switch (json['extraFrontmatter']) {
       final Map<String, dynamic> fields => Map<String, Object?>.from(fields),
       _ => const {},

@@ -202,7 +202,12 @@ class BoardLayoutStore {
     if (!file.existsSync()) return null;
 
     try {
-      final meta = (raw['imageMeta'] as Map?)?.cast<String, dynamic>() ?? {};
+      final meta = switch (raw['imageMeta']) {
+        final Map<Object?, Object?> rawMeta => Map<String, dynamic>.from(
+          rawMeta,
+        ),
+        _ => const <String, dynamic>{},
+      };
       final createdAtStr = meta['createdAt'] as String?;
       final imgId = raw['imageId'] as String? ?? raw['id'] as String? ?? '';
       return NaiGeneratedImage(
