@@ -206,46 +206,17 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     );
   });
 
-  /// 加载上次保存的草稿提示词
-  Future<String> loadLastPrompt() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(ConfigStorageKeys.lastPrompt) ?? '';
-  }
-
   /// 保存当前草稿提示词
   Future<void> saveLastPrompt(String prompt) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(ConfigStorageKeys.lastPrompt, prompt);
   });
 
-  /// 加载固定词缀开关状态
-  Future<bool> loadApplyFixedPrompts() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(ConfigStorageKeys.applyFixedPrompts) ?? false;
-  }
-
   /// 保存固定词缀开关状态
   Future<void> saveApplyFixedPrompts(bool apply) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(ConfigStorageKeys.applyFixedPrompts, apply);
   });
-
-  /// 加载多角色提示词列表
-  Future<List<NaiCharacterPrompt>> loadCharacterPrompts() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(ConfigStorageKeys.characterPrompts);
-    if (raw == null || raw.isEmpty) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return decoded
-          .whereType<Map<String, dynamic>>()
-          .map(NaiCharacterPrompt.fromJson)
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
 
   /// 保存多角色提示词列表
   Future<void> saveCharacterPrompts(List<NaiCharacterPrompt> characters) =>
@@ -256,12 +227,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           jsonEncode(characters.map((c) => c.toJson()).toList()),
         );
       });
-
-  /// 加载全局角色位置模式 (true = AI 自动布局，false = 自定义定位)
-  Future<bool> loadCharacterAiPosition() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(ConfigStorageKeys.characterAiPosition) ?? true;
-  }
 
   /// 保存全局角色位置模式
   Future<void> saveCharacterAiPosition(bool aiPosition) =>

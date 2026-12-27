@@ -2,6 +2,7 @@ import 'dart:ui' show Rect;
 
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
 import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
@@ -9,7 +10,6 @@ import 'package:novelai_harness/data/repositories/novelai/novelai_inpaint_flow.d
 import 'package:novelai_harness/data/repositories/novelai/novelai_upscale_flow.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
     show MediaGalleryExportFn;

@@ -56,8 +56,6 @@ class BillSummary {
     this.pricedModelCount = 0,
     this.unpricedModelCount = 0,
   });
-
-  bool get hasAnyPricedModel => pricedModelCount > 0;
 }
 
 /// 生图统计来源标识常量 (稳定持久化键，UI 文案由 l10n 映射)

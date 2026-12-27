@@ -6,13 +6,11 @@
 /// 后端原始错误、Agent prompt 文本) 一律原样透传，不做翻译。
 library;
 
-import 'package:flutter/widgets.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
-import 'package:novelai_harness/ui/core/context_l10n.dart';
 
 /// 历史缩略图角标文案 (未保存/放大/修复/AI 编辑/导入)，普通生成图返回 null。
 String? historyBadgeLabelOf(
@@ -93,27 +91,4 @@ String comboCategoryLabelOf(AppLocalizations l10n, String category) {
     PromptComboCategories.other => l10n.libraryCatOther,
     _ => category,
   };
-}
-
-/// 便捷扩展：直接从 BuildContext 取各枚举的本地化文案。
-extension ModelLabelL10nContext on BuildContext {
-  /// 历史角标文案
-  String? historyBadgeLabel(NaiImageProvenance? provenance) =>
-      historyBadgeLabelOf(l10n, provenance);
-
-  /// 标签分类文案
-  String tagCategoryLabel(DanbooruTagCategory category) =>
-      tagCategoryLabelOf(l10n, category);
-
-  /// LLM 协议文案
-  String llmProtocolLabel(LlmProtocol protocol) =>
-      llmProtocolLabelOf(l10n, protocol);
-
-  /// 思考参数格式文案
-  String thinkingParamFormatLabel(ThinkingParamFormat format) =>
-      thinkingParamFormatLabelOf(l10n, format);
-
-  /// 词组合分类文案
-  String comboCategoryLabel(String category) =>
-      comboCategoryLabelOf(l10n, category);
 }

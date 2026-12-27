@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/path_confinement.dart';

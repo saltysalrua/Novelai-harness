@@ -21,8 +21,6 @@ class BoardWireDragState {
     Offset? currentBoardPos,
   }) : currentBoardPos = currentBoardPos ?? startBoardPos;
 
-  bool get isFromNote => noteId != null;
-
   BoardWireDragState withCurrent(Offset pos) => BoardWireDragState(
     noteId: noteId,
     imageId: imageId,

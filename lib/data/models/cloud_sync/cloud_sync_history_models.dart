@@ -153,19 +153,4 @@ class CloudSyncResult {
       totalDeletedRemote > 0 ||
       uploadedBlobs > 0 ||
       downloadedBlobs > 0;
-
-  PromptLibrarySyncResult toLegacyPromptResult() {
-    final lib = scopes[CloudSyncScope.promptLibrary];
-    return PromptLibrarySyncResult(
-      mode: mode,
-      pushedEntries: lib?.pushed ?? 0,
-      pulledEntries: lib?.pulled ?? 0,
-      deletedLocal: lib?.deletedLocal ?? 0,
-      deletedRemote: lib?.deletedRemote ?? 0,
-      uploadedImages: uploadedBlobs,
-      downloadedImages: downloadedBlobs,
-      revision: lib?.revision ?? 0,
-      syncedAt: syncedAt,
-    );
-  }
 }

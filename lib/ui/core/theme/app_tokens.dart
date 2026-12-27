@@ -71,16 +71,6 @@ abstract final class AppGlass {
   /// 主悬浮操作坞的毛玻璃模糊半径
   static const double dockBlurSigma = 22.0;
 
-  static Color pillFill(Brightness brightness) => switch (brightness) {
-    Brightness.light => const Color(0xD6FFFFFF), // 84% white
-    Brightness.dark => const Color(0xCC222222), // 80% dark
-  };
-
-  static Color dockFill(Brightness brightness) => switch (brightness) {
-    Brightness.light => const Color(0xEBFFFFFF), // 92% white
-    Brightness.dark => const Color(0xE6242424), // 90% dark
-  };
-
   static Color border(Brightness brightness) => switch (brightness) {
     Brightness.light => const Color(0x12000000), // 7% black
     Brightness.dark => const Color(0x1CFFFFFF), // 11% white
