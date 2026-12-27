@@ -4,10 +4,10 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:path/path.dart' as p;
 

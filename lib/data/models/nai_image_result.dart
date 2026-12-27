@@ -9,8 +9,8 @@ import 'package:novelai_harness/data/models/nai_generation_params.dart';
 
 /// 历史图片来源结构化标记 (纯枚举，展示文案由 UI 层本地化映射)。
 ///
-/// 用于历史缩略图角标与导出角标等 UI 标识位，取代旧 historyBadgeLabel
-/// 直接携带中文字符串的做法 (阶段 4C 数据层文案解耦)。
+/// 用于历史缩略图角标与导出角标等 UI 标识位，取代旧版
+/// 直接携带内联中文字符串的做法 (阶段 4C 数据层文案解耦)。
 enum NaiImageProvenance {
   /// 未保存的缓存图片
   unsaved,

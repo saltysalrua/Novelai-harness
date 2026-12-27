@@ -62,7 +62,7 @@ class PromptLibraryVectorWorkerHandler {
     releaseMemory();
     _dictTranslator.dispose();
     try {
-      _db?.dispose();
+      _db?.close();
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: 'PromptLibraryVectorWorker',
@@ -78,7 +78,7 @@ class PromptLibraryVectorWorkerHandler {
   Database _ensureDb(String dbPath) {
     if (_db != null && _openedDbPath == dbPath) return _db!;
     try {
-      _db?.dispose();
+      _db?.close();
     } catch (e, st) {
       DiagnosticLogger.logError(
         scope: 'PromptLibraryVectorWorker',
@@ -345,7 +345,7 @@ class PromptLibraryVectorWorkerHandler {
             stored.remove(staleId);
           }
         } finally {
-          delStmt.dispose();
+          delStmt.close();
         }
       }
 
@@ -383,7 +383,7 @@ class PromptLibraryVectorWorkerHandler {
             );
           }
         } finally {
-          upsertStmt.dispose();
+          upsertStmt.close();
         }
       }
       database.execute('COMMIT');

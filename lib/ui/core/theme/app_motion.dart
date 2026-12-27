@@ -32,9 +32,6 @@ abstract final class AppMotionDurations {
   /// 250ms - 标准轻快过渡 (图标切换、弹窗/下拉打开、标签滑动、页面侧滑) (`--duration-fast`)
   static const Duration fast = Duration(milliseconds: 250);
 
-  /// 280ms - 错误晃动总时长 (80 * 2 + 60 * 2) (`--shake-dur-a * 2 + --shake-dur-b * 2`)
-  static const Duration shakeTotal = Duration(milliseconds: 280);
-
   /// 280ms - 条件控件显隐宽缩时长 (如移动端底栏下载键、标签退场)
   static const Duration morphVisibility = Duration(milliseconds: 280);
 
@@ -100,20 +97,11 @@ abstract final class AppMotionDurations {
   /// 150ms - 思考状态文本切换 (`--think-swap`)
   static const Duration thinkSwap = quick;
 
-  /// 2000ms - 思考状态停留 (`--think-hold`)
-  static const Duration thinkHold = shimmer;
-
-  /// 150ms - Tooltip 入场 (`--tt-in-dur`)
-  static const Duration tooltipIn = quick;
-
   /// 50ms - Tooltip 退场 (`--tt-out-dur`)
   static const Duration tooltipOut = gap;
 
   /// 80ms - Tooltip 悬停延迟 (`--tt-delay`)
   static const Duration tooltipDelay = micro;
-
-  /// 160ms - Tooltip 目标间位移动画 (`--tt-move-dur`)
-  static const Duration tooltipMove = Duration(milliseconds: 160);
 
   /// 200ms - 点击触发 Tooltip 延迟 (如表格角标说明)
   static const Duration tooltipTapDelay = staggerExit;
@@ -124,12 +112,6 @@ abstract final class AppMotionDurations {
   /// 80ms - 错误晃动主摆幅段 (`--shake-dur-a`)
   static const Duration shakeLegA = micro;
 
-  /// 400ms - 卡片 3D 倾斜跟随 (`--tilt-follow`)
-  static const Duration hoverTiltFollow = slow;
-
-  /// 300ms - 卡片 3D 倾斜高光淡入淡出 (`--tilt-glare-fade`)
-  static const Duration hoverTiltGlareFade = cardResize;
-
   /// 500ms - 数字弹出动画 (`--digit-dur`)
   static const Duration numberPopIn = verySlow;
 
@@ -138,12 +120,6 @@ abstract final class AppMotionDurations {
 
   /// 400ms - 骨架屏内容揭示 (`--reveal-dur`)
   static const Duration skeletonReveal = slow;
-
-  /// 60ms - 流式文字词间间隔 (`--stream-gap`)
-  static const Duration streamGap = shakeLegB;
-
-  /// 350ms - 流式文字单词淡入 (`--stream-fade`)
-  static const Duration streamFade = medium;
 
   /// 90ms - 紧凑悬浮操作按钮 / 收起侧栏浮条急速淡出
   static const Duration compactButtonHide = Duration(milliseconds: 90);
@@ -234,9 +210,6 @@ abstract final class AppMotionCurves {
 
   /// 退场加速曲线 (`cubic-bezier(0.4, 0.0, 0.2, 1.0)`)
   static const Curve closeEase = Cubic(0.4, 0.0, 0.2, 1.0);
-
-  /// 滚轮数字平滑减速曲线 (`cubic-bezier(0.16, 1.0, 0.3, 1.0)`)
-  static const Curve reel = Cubic(0.16, 1.0, 0.3, 1.0);
 
   /// 方案 C 按下直达目标深度 (零迟滞)
   static const Curve tactilePress = Curves.linear;

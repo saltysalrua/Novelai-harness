@@ -225,11 +225,6 @@ class PromptAstEngine {
     return text.replaceRange(t.innerStart, t.innerEnd, inner);
   }
 
-  /// 清除全部权重：剥离所有括号与数值，回归纯 tag 名
-  static String clearWeight(String text, NaiPromptToken t) {
-    return text.replaceRange(t.coreStart, t.coreEnd, t.name);
-  }
-
   /// 切换标签禁用状态：整枚套/剥 `~`
   static String toggleDisabled(String text, NaiPromptToken t) {
     return t.disabled
