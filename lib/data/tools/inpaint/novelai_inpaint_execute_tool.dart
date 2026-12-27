@@ -456,22 +456,14 @@ class NovelAiInpaintTool extends AgentTool {
   }) async {
     NaiGeneratedImage? resultImage;
     String? streamError;
+    final persistence = config.imagePersistenceOptions;
     if (config.enableStreamPreview) {
       final stream = _repository.generateInpaintStream(
         apiKey: config.novelAiKey,
         sourceImageBytes: targetBytes,
         inpaintParams: inpaintParams,
         generationParams: currentParams,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
+        persistence: persistence,
       );
 
       await for (final p in stream) {
@@ -492,16 +484,7 @@ class NovelAiInpaintTool extends AgentTool {
         sourceImageBytes: targetBytes,
         inpaintParams: inpaintParams,
         generationParams: currentParams,
-        saveDir: config.saveDirectory,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        autoSave: config.autoSaveImages,
-        imageSaveTemplate: config.imageSaveTemplate,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
+        persistence: persistence,
       );
     }
     return (image: resultImage, streamError: streamError);

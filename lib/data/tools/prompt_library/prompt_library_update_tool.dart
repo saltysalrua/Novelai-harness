@@ -80,7 +80,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final batch = args['updates'] != null;
-    final normalized = _normalizeUpdateSpecs(toolCallId, args);
+    final normalized = _normalizeBatchSpecs(toolCallId, args, 'updates');
     if (normalized.error != null) return normalized.error!;
     final specs = normalized.specs!;
 
@@ -125,38 +125,6 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
     final buffer = StringBuffer(applied.join('\n'));
     if (failed.isNotEmpty) buffer.write('\n未修改：${failed.join('；')}。');
     return ToolResult(toolCallId: toolCallId, content: buffer.toString());
-  }
-
-  ({List<Map<String, dynamic>>? specs, ToolResult? error})
-  _normalizeUpdateSpecs(String toolCallId, Map<String, dynamic> args) {
-    final rawSpecs = args['updates'];
-    final specs = <Map<String, dynamic>>[];
-    if (rawSpecs != null) {
-      if (rawSpecs is! List || rawSpecs.isEmpty) {
-        return (
-          specs: null,
-          error: ToolResult.error(
-            toolCallId: toolCallId,
-            content: 'updates 必须是非空对象数组。',
-          ),
-        );
-      }
-      for (final item in rawSpecs) {
-        if (item is! Map) {
-          return (
-            specs: null,
-            error: ToolResult.error(
-              toolCallId: toolCallId,
-              content: 'updates 必须是非空对象数组。',
-            ),
-          );
-        }
-        specs.add(item.cast<String, dynamic>());
-      }
-    } else {
-      specs.add(args);
-    }
-    return (specs: specs, error: null);
   }
 
   Future<({String? appliedSummary, String? failureReason})> _applySingleUpdate(

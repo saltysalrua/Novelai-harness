@@ -47,41 +47,22 @@ class DanbooruRecommendArtistsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final rawSeeds = _extractSeedTags(args);
-    if (rawSeeds.isEmpty) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '错误：种子标签列表不能为空（请通过 tags 传入英文标签列表，如 ["flat_color", "1girl"]）。',
-      );
-    }
-
-    var tags = rawSeeds;
-    var resolvedSeeds = const <String, String>{};
-    var unresolvedSeeds = const <String>[];
-    if (_localSearcher != null && rawSeeds.any(_cjkPattern.hasMatch)) {
-      final resolved = await _resolveSeedsWithLocalDict(
-        rawSeeds,
-        _localSearcher,
-      );
-      tags = resolved.seeds;
-      resolvedSeeds = resolved.resolved;
-      unresolvedSeeds = resolved.unresolved;
-      if (tags.isEmpty) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content:
-              '错误：种子标签 ${unresolvedSeeds.join(', ')} 均为中文且离线词典未能匹配到标准英文标签，'
-              '请先调用 danbooru_tags(action: "local") 查出标准英文标签后再推荐画师。',
-        );
-      }
-    }
+    final prepared = await _prepareSeedTags(
+      toolCallId: toolCallId,
+      args: args,
+      localSearcher: _localSearcher,
+      emptyExample: '["flat_color", "1girl"]',
+      unresolvedActionLabel: '推荐画师',
+    );
+    if (prepared.error != null) return prepared.error!;
+    final tags = prepared.tags;
 
     final limit = _parseIntArg(args['limit'], 12).clamp(1, 100);
     final minCooc = _parseIntArg(args['min_cooc'], 3).clamp(1, 100);
 
     try {
       final corrections = <String, String>{};
-      final results = await _withToolTimeout(
+      final results = await withToolTimeout(
         _service.recommendArtists(
           tags,
           limit: limit,
@@ -89,6 +70,7 @@ class DanbooruRecommendArtistsTool extends AgentTool {
           corrections: corrections,
         ),
         const Duration(seconds: 130),
+        onTimeout: _danbooruTimeoutError,
       );
 
       if (results.isEmpty) {
@@ -103,19 +85,12 @@ class DanbooruRecommendArtistsTool extends AgentTool {
 
       final buffer = StringBuffer();
       buffer.writeln('擅长绘制 ${tags.join(', ')} 的画师推荐：');
-      if (resolvedSeeds.isNotEmpty) {
-        buffer.writeln(
-          '已自动解析中文种子词: ${resolvedSeeds.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
-        );
-      }
-      if (unresolvedSeeds.isNotEmpty) {
-        buffer.writeln('已忽略未解析中文词: ${unresolvedSeeds.join(', ')}');
-      }
-      if (corrections.isNotEmpty) {
-        buffer.writeln(
-          '已自动纠错: ${corrections.entries.map((e) => '${e.key} -> ${e.value}').join(', ')}',
-        );
-      }
+      _writeSeedAndCorrectionHeaders(
+        buffer,
+        resolvedSeeds: prepared.resolvedSeeds,
+        unresolvedSeeds: prepared.unresolvedSeeds,
+        corrections: corrections,
+      );
       for (final r in results) {
         buffer.writeln(
           '- ${r.artist} (共现: ${r.coocCount}, 总作品: ${formatTagCount(r.postCount)}'

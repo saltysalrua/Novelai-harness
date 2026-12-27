@@ -26,7 +26,9 @@ abstract final class ImagesGenerationsImageEditAdapter {
     bool transparentBackground = false,
   }) {
     if (task == AiImageEditTask.svgLayering) {
-      throw Exception('当前 /images/generations 协议不支持分层 SVG 导出，请切换到标准编辑或图层拆分。');
+      throw const ImageEditException(
+        '当前 /images/generations 协议不支持分层 SVG 导出，请切换到标准编辑或图层拆分。',
+      );
     }
 
     final trimmedModel = modelId.trim();

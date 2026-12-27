@@ -565,15 +565,9 @@ class CanvasGalleryController extends ChangeNotifier
     try {
       final saved = await _repository.saveUnsavedImageToDisk(
         imageId: image.id,
-        imageSaveTemplate: config.imageSaveTemplate,
-        saveDir: targetDir,
-        enablePersistence: config.enableImagePersistence,
-        maxImages: config.maxPersistentImages,
-        stripMetadata: config.stripMetadata,
-        enableWatermark: config.enableWatermark,
-        keepOriginalImage: config.keepOriginalImage,
-        watermarkConfig: config.watermarkConfig,
-        watermarkBytes: config.watermarkConfig.imageBytes,
+        persistence: config.imagePersistenceOptions.copyWith(
+          saveDir: targetDir,
+        ),
         fallbackBytes: getImageBytes(image),
       );
       if (isDisposed) return null;

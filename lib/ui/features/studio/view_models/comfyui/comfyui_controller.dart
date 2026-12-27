@@ -295,16 +295,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
         bytes: bytes,
         params: requestParams,
         seed: seed,
-        saveDir: cfg.saveDirectory,
-        imageSaveTemplate: cfg.imageSaveTemplate,
-        autoSave: cfg.autoSaveImages,
-        enablePersistence: cfg.enableImagePersistence,
-        maxImages: cfg.maxPersistentImages,
-        stripMetadata: cfg.stripMetadata,
-        enableWatermark: cfg.enableWatermark,
-        keepOriginalImage: cfg.keepOriginalImage,
-        watermarkConfig: cfg.watermarkConfig,
-        watermarkBytes: cfg.watermarkConfig.imageBytes,
+        persistence: cfg.imagePersistenceOptions,
       );
       if (!isAlive) return;
       _host.applyGeneratedImage(

@@ -1,5 +1,21 @@
 import 'dart:convert';
 
+/// MCP 客户端与管理器运行时异常（HTTP 错误、JSON-RPC 错误、Stdio 进程或未连接状态）。
+class McpException implements Exception {
+  final String message;
+
+  /// HTTP 状态码（非 HTTP 错误时为 null）
+  final int? statusCode;
+
+  /// JSON-RPC 错误码（非 JSON-RPC 错误时为 null）
+  final int? rpcCode;
+
+  const McpException(this.message, {this.statusCode, this.rpcCode});
+
+  @override
+  String toString() => message;
+}
+
 /// MCP 传输协议类型
 enum McpTransportType {
   /// Streamable HTTP / SSE（全平台可用，含移动端与桌面端）
