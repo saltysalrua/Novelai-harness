@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+
+exec dart run tool/gates.dart pre-push "$@"

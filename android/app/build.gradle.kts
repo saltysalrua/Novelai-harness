@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -8,12 +9,56 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 正式签名配置：android/key.properties 存在时启用（CI 由 Secrets 生成，本地可自行创建），
-// 缺失时回退 debug 签名，保证 `flutter build apk --release` 仍可运行。
+// 正式签名配置：android/key.properties 存在且字段完整时启用（CI 由 Secrets 生成，本地可自行创建）；
+// 仅在未提供 android/key.properties 且未启用 requireReleaseSigning=true 时允许本地回退 debug 签名；
+// 若已配置 android/key.properties 但字段缺失/keystore 路径无效，或启用了 requireReleaseSigning=true
+// 且签名不完整，则禁止静默回退 debug 签名并使 release 构建明确失败。
+val requireReleaseSigning =
+    findProperty("requireReleaseSigning")?.toString()?.equals("true", ignoreCase = true) == true
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+val hasKeystorePropertiesFile = keystorePropertiesFile.exists()
+if (hasKeystorePropertiesFile) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+val releaseStorePassword = keystoreProperties.getProperty("storePassword").orEmpty()
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword").orEmpty()
+val releaseStoreFile = if (releaseStoreFilePath.isNotEmpty()) file(releaseStoreFilePath) else null
+val releaseSigningErrors = buildList {
+    if (!hasKeystorePropertiesFile) {
+        add("android/key.properties does not exist")
+    } else {
+        if (releaseStoreFilePath.isEmpty()) add("missing or empty 'storeFile'")
+        if (releaseStorePassword.isEmpty()) add("missing or empty 'storePassword'")
+        if (releaseKeyAlias.isEmpty()) add("missing or empty 'keyAlias'")
+        if (releaseKeyPassword.isEmpty()) add("missing or empty 'keyPassword'")
+        if (releaseStoreFile != null && !releaseStoreFile.isFile) {
+            add("keystore file not found at '${releaseStoreFile.path}'")
+        }
+    }
+}
+val hasCompleteReleaseSigning = releaseSigningErrors.isEmpty()
+
+if (requireReleaseSigning && !hasCompleteReleaseSigning) {
+    throw GradleException(
+        "Release signing is required (requireReleaseSigning=true), but configuration is invalid: " +
+            releaseSigningErrors.joinToString("; "),
+    )
+}
+
+if (hasKeystorePropertiesFile && !hasCompleteReleaseSigning) {
+    gradle.taskGraph.whenReady {
+        val runsReleaseTask = allTasks.any { it.name.contains("release", ignoreCase = true) }
+        if (runsReleaseTask) {
+            throw GradleException(
+                "android/key.properties is present, but release signing configuration is invalid: " +
+                    releaseSigningErrors.joinToString("; ") +
+                    ". Refusing to fall back to debug signing.",
+            )
+        }
+    }
 }
 
 android {
@@ -42,12 +87,12 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasCompleteReleaseSigning) {
             create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
             }
         }
     }
@@ -61,11 +106,12 @@ android {
                 "proguard-rules.pro",
             )
             signingConfig =
-                if (keystorePropertiesFile.exists()) {
-                    signingConfigs.getByName("release")
-                } else {
-                    // 无签名配置时用 debug 密钥，保证 release 构建可跑通
-                    signingConfigs.getByName("debug")
+                when {
+                    hasCompleteReleaseSigning -> signingConfigs.getByName("release")
+                    !hasKeystorePropertiesFile && !requireReleaseSigning ->
+                        // 仅在本地未配置 key.properties 且未启用 requireReleaseSigning 时回退 debug 密钥
+                        signingConfigs.getByName("debug")
+                    else -> null
                 }
         }
     }
