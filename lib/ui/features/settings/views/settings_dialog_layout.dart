@@ -11,6 +11,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: context.flatFallbackBorder,
         boxShadow: context.shadowPanel,
       ),
       clipBehavior: Clip.antiAlias,
@@ -120,6 +121,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: context.flatFallbackBorder,
         boxShadow: context.shadowPanel,
       ),
       clipBehavior: Clip.antiAlias,

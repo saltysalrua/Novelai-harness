@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一标准卡片外壳与选区包装器 (Standard Card Shell)
@@ -182,13 +183,32 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     final colors = context.colors;
     final isInteractive = _isInteractive;
 
+    final isDark = context.isDarkMode;
     final rawBgColor = widget.isSelected
         ? (widget.selectedBackgroundColor ?? colors.cardBackground)
         : (widget.backgroundColor ?? colors.cardBackground);
     // 半透明背景色先与 cardBackground 合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
-    final bgColor = rawBgColor.a < 1.0
+    final baseBgColor = rawBgColor.a < 1.0
         ? Color.alphaBlend(rawBgColor, colors.cardBackground)
         : rawBgColor;
+
+    final isBorderlessBase = widget.borderWidth <= 0;
+    final resolvedBorderWidth = widget.isSelected
+        ? widget.selectedBorderWidth
+        : widget.borderWidth;
+
+    final isBorderlessHovered = isBorderlessBase && _isHovered && isInteractive;
+    final bgColor = isBorderlessHovered
+        ? Color.alphaBlend(
+            colors.textPrimary.withValues(alpha: isDark ? 0.05 : 0.03),
+            baseBgColor,
+          )
+        : baseBgColor;
+
+    final fallbackBorder = context.flatFallbackBorderColor;
+    final flatBorderColor = resolvedBorderWidth <= 0 && fallbackBorder != null
+        ? (_isHovered && isInteractive ? colors.borderHover : fallbackBorder)
+        : null;
 
     final resolvedBorderColor = widget.isSelected
         ? (widget.selectedBorderColor ?? colors.primary)
@@ -196,16 +216,13 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
               ? colors.borderHover
               : (widget.borderColor ?? colors.borderDefault));
 
-    final resolvedBorderWidth = widget.isSelected
-        ? widget.selectedBorderWidth
-        : widget.borderWidth;
-
-    final isDark = context.isDarkMode;
     List<BoxShadow>? shadows;
-    if (resolvedBorderWidth <= 0) {
+    if (isBorderlessBase) {
       shadows = widget.elevated
           ? context.shadowElevated
-          : context.shadowSurface;
+          : (isBorderlessHovered
+                ? context.shadowSurfaceHover
+                : context.shadowSurface);
     } else if (widget.elevated) {
       shadows = context.shadowSubtle;
     } else if (!isDark && _isHovered && isInteractive) {
@@ -213,19 +230,39 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     }
 
     final borderRadius = BorderRadius.circular(widget.radius);
-    Widget inner = widget.padding != null
-        ? Padding(padding: widget.padding!, child: widget.child)
-        : widget.child;
+    final surfaceTone = baseBgColor == colors.elevatedBackground
+        ? AppSurfaceTone.elevated
+        : AppSurfaceTone.card;
+    Widget inner = AppSurfaceToneScope(
+      tone: surfaceTone,
+      child: widget.padding != null
+          ? Padding(padding: widget.padding!, child: widget.child)
+          : widget.child,
+    );
     if (widget.clipBehavior != Clip.none) {
       // 使用 ClipRRect 生成 ClipRRectLayer，避免 Container(clipBehavior) 触发开销更高的 ClipPathLayer
+      final clipInset = isBorderlessBase ? 0.0 : resolvedBorderWidth;
       inner = ClipRRect(
         borderRadius: BorderRadius.circular(
-          (widget.radius - resolvedBorderWidth).clamp(0.0, widget.radius),
+          (widget.radius - clipInset).clamp(0.0, widget.radius),
         ),
         clipBehavior: widget.clipBehavior,
         child: inner,
       );
     }
+
+    // 无框卡片的选中高亮与扁平兜底描边统一走 foregroundDecoration，避免在 0px 与 1.5px
+    // 之间切换时 AnimatedContainer 改变内部 border padding 引起内容收缩抖动。
+    final BoxBorder? foregroundBorder = isBorderlessBase
+        ? (resolvedBorderWidth > 0
+              ? Border.all(
+                  color: resolvedBorderColor,
+                  width: resolvedBorderWidth,
+                )
+              : (flatBorderColor != null
+                    ? Border.all(color: flatBorderColor, width: 1.0)
+                    : null))
+        : null;
 
     Widget content = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
@@ -233,11 +270,14 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: borderRadius,
-        border: resolvedBorderWidth > 0
+        border: !isBorderlessBase && resolvedBorderWidth > 0
             ? Border.all(color: resolvedBorderColor, width: resolvedBorderWidth)
             : null,
         boxShadow: shadows ?? const <BoxShadow>[],
       ),
+      foregroundDecoration: foregroundBorder != null
+          ? BoxDecoration(borderRadius: borderRadius, border: foregroundBorder)
+          : null,
       child: inner,
     );
 

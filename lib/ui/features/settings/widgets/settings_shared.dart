@@ -156,15 +156,11 @@ class SettingsIdentityFormFields extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         AppFieldLabel(label: descriptionLabel),
         const SizedBox(height: 6),
-        TextField(
+        AppTextField(
           controller: descriptionController,
           minLines: 2,
           maxLines: 4,
-          style: const TextStyle(fontSize: 12, height: 1.4),
-          decoration: appSoftInputDecoration(
-            context,
-            hintText: descriptionHint,
-          ),
+          hintText: descriptionHint,
         ),
       ],
     );

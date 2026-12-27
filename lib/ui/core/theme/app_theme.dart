@@ -23,7 +23,7 @@ class AppTheme {
 
   static const Color charcoal = Color(0xFF111111);
   static const Color graphite = Color(0xFF615D59);
-  static const Color stone = Color(0xFF757575);
+  static const Color stone = Color(0xFF706C68);
 
   static const Color coral = Color(0xFFF64932);
 

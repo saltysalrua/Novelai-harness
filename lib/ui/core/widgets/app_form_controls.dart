@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -55,20 +56,27 @@ InputDecoration appSoftInputDecoration(
   int? errorMaxLines,
 }) {
   final colors = context.colors;
+  final isDark = context.isDarkMode;
+  final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
   final resolvedFill =
       fillColor ??
       (readOnly
-          ? Color.alphaBlend(
-              colors.mutedBackground.withValues(alpha: 0.65),
-              colors.cardBackground,
-            )
-          : colors.elevatedBackground);
+          ? (isOnElevated && isDark
+                ? Color.alphaBlend(
+                    colors.canvasBackground.withValues(alpha: 0.45),
+                    colors.cardBackground,
+                  )
+                : Color.alphaBlend(
+                    colors.mutedBackground.withValues(alpha: 0.65),
+                    colors.cardBackground,
+                  ))
+          : (isOnElevated ? colors.cardBackground : colors.elevatedBackground));
   final idleSide = outlined
       ? BorderSide(
           color: readOnly ? colors.borderSubtle : colors.borderDefault,
           width: 1,
         )
-      : BorderSide.none;
+      : context.flatFallbackBorderSide;
   return InputDecoration(
     isDense: true,
     hintText: hintText != null && hintText.isNotEmpty ? hintText : null,
@@ -80,7 +88,11 @@ InputDecoration appSoftInputDecoration(
     fillColor: resolvedFill,
     hoverColor: readOnly
         ? resolvedFill
-        : colors.mutedBackground.withValues(alpha: 0.55),
+        : (isOnElevated
+              ? (isDark
+                    ? colors.canvasBackground.withValues(alpha: 0.55)
+                    : colors.mutedBackground.withValues(alpha: 0.85))
+              : colors.mutedBackground.withValues(alpha: 0.55)),
     contentPadding:
         contentPadding ??
         (singleLine
@@ -520,15 +532,21 @@ class AppSoftContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final resolvedColor = color ?? colors.elevatedBackground;
+    final tone = resolvedColor == colors.elevatedBackground
+        ? AppSurfaceTone.elevated
+        : AppSurfaceTone.card;
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? context.colors.elevatedBackground,
+        color: resolvedColor,
         borderRadius: BorderRadius.circular(radius),
+        border: context.flatFallbackBorder,
         boxShadow: context.shadowSurface,
       ),
-      child: child,
+      child: AppSurfaceToneScope(tone: tone, child: child),
     );
   }
 }
@@ -591,6 +609,7 @@ class AppSelectableItemCard extends StatelessWidget {
   final List<Widget> headerTrailing;
   final Widget? subtitleTrailing;
   final double? width;
+  final bool outlined;
 
   const AppSelectableItemCard({
     super.key,
@@ -604,19 +623,28 @@ class AppSelectableItemCard extends StatelessWidget {
     this.headerTrailing = const [],
     this.subtitleTrailing,
     this.width = 270,
+    this.outlined = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = context.isDarkMode;
     final highlighted = showCheckbox && isSelected;
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
       radius: AppRadius.lg,
-      selectedBackgroundColor: colors.primary.withValues(alpha: 0.05),
-      selectedBorderColor: colors.primary.withValues(alpha: 0.55),
+      borderWidth: outlined ? 1.0 : 0.0,
+      selectedBorderWidth: 1.5,
+      selectedBackgroundColor: Color.alphaBlend(
+        colors.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+        colors.cardBackground,
+      ),
+      selectedBorderColor: colors.primary.withValues(
+        alpha: isDark ? 0.65 : 0.55,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -753,6 +781,7 @@ class AppSelectionPill extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
   final VoidCallback onTap;
+  final bool outlined;
 
   const AppSelectionPill({
     super.key,
@@ -761,12 +790,41 @@ class AppSelectionPill extends StatelessWidget {
     this.leading,
     this.trailing,
     required this.onTap,
+    this.outlined = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isDark = context.isDarkMode;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
     final radius = BorderRadius.circular(AppRadius.md);
+    final unselectedBg = isOnElevated
+        ? colors.cardBackground
+        : colors.elevatedBackground;
+    final unselectedHoverBg = isDark
+        ? Color.alphaBlend(
+            colors.textPrimary.withValues(alpha: 0.08),
+            unselectedBg,
+          )
+        : colors.mutedBackground;
+    final selectedHoverBg = Color.alphaBlend(
+      colors.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+      colors.cardBackground,
+    );
+    final selectedBorderColor = colors.primary.withValues(
+      alpha: isDark ? 0.6 : 0.5,
+    );
+    final selectedHoverBorderColor = colors.primary.withValues(
+      alpha: isDark ? 0.75 : 0.65,
+    );
+    final fallbackBorder = context.flatFallbackBorderColor;
+    final unselectedBorderColor = outlined
+        ? colors.borderDefault
+        : (fallbackBorder ?? Colors.transparent);
+    final unselectedHoverBorderColor = outlined
+        ? colors.borderHover
+        : (fallbackBorder != null ? colors.borderHover : Colors.transparent);
 
     return AppTactileSurface(
       tier: AppTactileTier.button,
@@ -775,18 +833,13 @@ class AppSelectionPill extends StatelessWidget {
       borderRadius: radius,
       focusBorderRadius: radius,
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      backgroundColor: isSelected
-          ? colors.primaryTint
-          : colors.elevatedBackground,
-      hoverColor: isSelected
-          ? colors.primaryTint
-          : colors.mutedBackground.withValues(alpha: 0.8),
-      borderColor: isSelected
-          ? colors.primary.withValues(alpha: 0.5)
-          : colors.borderDefault,
+      backgroundColor: isSelected ? colors.primaryTint : unselectedBg,
+      hoverColor: isSelected ? selectedHoverBg : unselectedHoverBg,
+      borderColor: isSelected ? selectedBorderColor : unselectedBorderColor,
       hoverBorderColor: isSelected
-          ? colors.primary.withValues(alpha: 0.5)
-          : colors.borderHover,
+          ? selectedHoverBorderColor
+          : unselectedHoverBorderColor,
+      boxShadow: outlined ? null : context.shadowControl,
       semanticButton: true,
       semanticSelected: isSelected,
       child: Row(
@@ -866,17 +919,25 @@ class AppGroupedSection extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor ?? colors.elevatedBackground,
             borderRadius: BorderRadius.circular(radius),
+            border: context.flatFallbackBorder,
             boxShadow: context.shadowSurface,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0 && spacing > 0) SizedBox(height: spacing),
-                children[i],
+          child: AppSurfaceToneScope(
+            tone:
+                (backgroundColor ?? colors.elevatedBackground) ==
+                    colors.elevatedBackground
+                ? AppSurfaceTone.elevated
+                : AppSurfaceTone.card,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0 && spacing > 0) SizedBox(height: spacing),
+                  children[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -926,7 +987,9 @@ class AppGroupedRowTile extends StatelessWidget {
       focusBorderRadius: radius,
       padding: padding,
       backgroundColor: isSelected ? colors.primaryTint : Colors.transparent,
-      hoverColor: isSelected ? colors.primaryTint : colors.cardBackground,
+      hoverColor: isSelected
+          ? colors.primaryTint
+          : context.groupedRowHoverColor,
       semanticButton: onTap != null,
       semanticSelected: isSelected ? true : null,
       child: Row(
