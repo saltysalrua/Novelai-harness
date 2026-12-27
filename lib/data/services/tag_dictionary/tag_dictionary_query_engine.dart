@@ -443,7 +443,7 @@ class _TagRecallCollector {
       if (cache.length >= 64) {
         for (final s in cache.values) {
           try {
-            s.dispose();
+            s.close();
           } catch (e, st) {
             DiagnosticLogger.logError(
               scope: 'TagDictionaryWorker',

@@ -205,7 +205,7 @@ class TagDictionaryService {
       final countRows = db.select('SELECT COUNT(*) AS c FROM tags');
       final total = (countRows.first['c'] as int?) ?? 0;
       if (total <= 0) {
-        db.dispose();
+        db.close();
         return false;
       }
       var schemaOk = false;
@@ -226,7 +226,7 @@ class TagDictionaryService {
         );
       }
       if (!schemaOk) {
-        db.dispose();
+        db.close();
         return false;
       }
       var fromInstalled = false;
@@ -428,11 +428,11 @@ class TagDictionaryService {
 
   void _closeDb() {
     try {
-      _lookupStmt?.dispose();
+      _lookupStmt?.close();
     } catch (_) {}
     _lookupStmt = null;
     try {
-      _db?.dispose();
+      _db?.close();
     } catch (_) {}
     _db = null;
   }

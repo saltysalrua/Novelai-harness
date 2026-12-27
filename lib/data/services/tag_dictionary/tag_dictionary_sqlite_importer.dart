@@ -31,7 +31,7 @@ int buildDiskDbFromTsvTask(
       fromInstalled: task.fromInstalled,
     );
   } finally {
-    db.dispose();
+    db.close();
   }
 }
 
@@ -185,8 +185,8 @@ int _importTsvRows(Database db, String raw) {
       lineStart = lineEnd + 1;
     }
   } finally {
-    insertGramStmt.dispose();
-    insertStmt.dispose();
+    insertGramStmt.close();
+    insertStmt.close();
   }
   return inserted;
 }

@@ -514,7 +514,7 @@ class PromptLibraryVectorService {
     _worker = null;
     _workerStarting = null;
     worker?.dispose();
-    _db?.dispose();
+    _db?.close();
     _db = null;
   }
 

@@ -104,7 +104,7 @@ _BuildOutput _buildTsvFromSqlite(_BuildInput input) {
     final tsv = buildTagTsv(rows, aliasMap);
     return _BuildOutput(tsv, rows.length);
   } finally {
-    db.dispose();
+    db.close();
   }
 }
 
