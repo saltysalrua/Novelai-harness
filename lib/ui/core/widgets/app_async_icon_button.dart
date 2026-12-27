@@ -5,12 +5,14 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
-/// 统一带异步加载与拦截连击指示的图标按钮 (复用于 [AppIconButton] 外壳)
+/// 统一带异步加载、成功绿色对勾与拦截连击指示的图标按钮 (复用于 [AppIconButton] 外壳)
 ///
 /// 在 `isLoading == true` 时通过 [AppIconSwap] 平滑将图标过渡为微型
-/// [AppMatrixDotLoader]，自动拦截重复连击与并发触发。
+/// [AppMatrixDotLoader]，自动拦截重复连击与并发触发；在 `isSuccess == true` 时
+/// 平滑切换为 [AppSuccessCheck] 绿色对勾路径描边动画。
 class AppAsyncIconButton extends StatelessWidget {
   final bool isLoading;
+  final bool isSuccess;
   final IconData icon;
   final VoidCallback? onPressed;
   final String? tooltip;
@@ -22,6 +24,7 @@ class AppAsyncIconButton extends StatelessWidget {
   final AppIconButtonVariant variant;
   final Color? iconColor;
   final Color? loadingColor;
+  final Color? successColor;
   final Color? backgroundColor;
   final Color? borderColor;
   final double radius;
@@ -30,6 +33,7 @@ class AppAsyncIconButton extends StatelessWidget {
   const AppAsyncIconButton({
     super.key,
     required this.isLoading,
+    this.isSuccess = false,
     required this.icon,
     this.onPressed,
     this.tooltip,
@@ -41,6 +45,7 @@ class AppAsyncIconButton extends StatelessWidget {
     this.variant = AppIconButtonVariant.outlined,
     this.iconColor,
     this.loadingColor,
+    this.successColor,
     this.backgroundColor,
     this.borderColor,
     this.radius = AppRadius.md,
@@ -55,7 +60,11 @@ class AppAsyncIconButton extends StatelessWidget {
         (variant == AppIconButtonVariant.primary
             ? colors.onPrimary
             : colors.primary);
+    final effectiveSuccessColor = successColor ?? colors.success;
     final currentTooltip = isLoading ? (loadingTooltip ?? tooltip) : tooltip;
+    final Object swapKey = isLoading
+        ? 'loading'
+        : (isSuccess ? 'success' : icon);
 
     return AppIconButton(
       icon: icon,
@@ -71,7 +80,7 @@ class AppAsyncIconButton extends StatelessWidget {
       enabled: enabled,
       busy: isLoading,
       contentBuilder: (_, fgColor, resolvedIconSize) => AppIconSwap(
-        swapKey: isLoading ? 'loading' : icon,
+        swapKey: swapKey,
         duration: AppMotionDurations.fast,
         enableBlur: false,
         child: isLoading
@@ -90,12 +99,20 @@ class AppAsyncIconButton extends StatelessWidget {
                   ),
                 ),
               )
-            : Icon(
-                icon,
-                key: ValueKey<IconData>(icon),
-                size: resolvedIconSize,
-                color: fgColor,
-              ),
+            : (isSuccess
+                  ? AppSuccessCheck(
+                      key: const ValueKey('success'),
+                      size: resolvedIconSize,
+                      strokeWidth: 2.0,
+                      color: effectiveSuccessColor,
+                      bobDistance: 3.0,
+                    )
+                  : Icon(
+                      icon,
+                      key: ValueKey<IconData>(icon),
+                      size: resolvedIconSize,
+                      color: fgColor,
+                    )),
       ),
     );
   }

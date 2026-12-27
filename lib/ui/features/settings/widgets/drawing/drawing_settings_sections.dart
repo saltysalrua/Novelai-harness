@@ -15,9 +15,17 @@ class _NovelAiSectionState extends State<_NovelAiSection>
     with SettingsDraftMutateMixin<_NovelAiSection> {
   DrawingSettingsDraft get _draft => widget.draft;
   int _fetchEpoch = 0;
+  bool _showFetchSuccess = false;
+  Timer? _fetchSuccessTimer;
 
   @override
   NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  void dispose() {
+    _fetchSuccessTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _fetchAllAccountInfos() async {
     final targets = [
@@ -28,7 +36,9 @@ class _NovelAiSectionState extends State<_NovelAiSection>
     if (targets.isEmpty) return;
 
     final epoch = ++_fetchEpoch;
+    _fetchSuccessTimer?.cancel();
     setState(() {
+      _showFetchSuccess = false;
       _draft.isFetchingAllNaiAccounts = true;
       for (final target in targets) {
         _draft.naiAccountStatuses[target.id] = const NovelAiKeyAccountStatus(
@@ -37,6 +47,8 @@ class _NovelAiSectionState extends State<_NovelAiSection>
       }
     });
 
+    var succeededCount = 0;
+    var failedCount = 0;
     try {
       await Future.wait(
         targets.map((target) async {
@@ -45,6 +57,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
               target.apiKey,
             );
             if (!mounted || epoch != _fetchEpoch) return;
+            succeededCount++;
             setState(() {
               _draft.naiAccountStatuses[target.id] = NovelAiKeyAccountStatus(
                 info: info,
@@ -52,6 +65,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
             });
           } catch (e) {
             if (!mounted || epoch != _fetchEpoch) return;
+            failedCount++;
             setState(() {
               _draft.naiAccountStatuses[target.id] = NovelAiKeyAccountStatus(
                 error: '$e',
@@ -62,7 +76,17 @@ class _NovelAiSectionState extends State<_NovelAiSection>
       );
     } finally {
       if (mounted && epoch == _fetchEpoch) {
-        setState(() => _draft.isFetchingAllNaiAccounts = false);
+        final allSucceeded = succeededCount > 0 && failedCount == 0;
+        setState(() {
+          _draft.isFetchingAllNaiAccounts = false;
+          _showFetchSuccess = allSucceeded;
+        });
+        if (allSucceeded) {
+          _fetchSuccessTimer = Timer(const Duration(milliseconds: 1600), () {
+            if (!mounted || epoch != _fetchEpoch) return;
+            setState(() => _showFetchSuccess = false);
+          });
+        }
       }
     }
   }
@@ -70,6 +94,7 @@ class _NovelAiSectionState extends State<_NovelAiSection>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
 
     return ListenableBuilder(
       listenable: _draft.naiKeysRevision,
@@ -78,91 +103,63 @@ class _NovelAiSectionState extends State<_NovelAiSection>
         final hasAnyKey = entries.any(
           (e) => e.keyController.text.trim().isNotEmpty,
         );
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final compactActions = constraints.maxWidth < 460;
-            final colors = context.colors;
-            final trailing = compactActions
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppIconButton(
-                        key: const Key('settings_fetch_all_nai_keys_button'),
-                        icon: Icons.refresh_rounded,
-                        size: 30,
-                        iconSize: 16,
-                        radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.tonal,
-                        busy: _draft.isFetchingAllNaiAccounts,
-                        tooltip: l10n.settingsFetchAllAccountInfo,
-                        onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      AppIconButton(
-                        key: const Key('settings_add_nai_key_button'),
-                        icon: Icons.add_rounded,
-                        size: 30,
-                        iconSize: 16,
-                        radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.tonal,
-                        backgroundColor: colors.primaryTint,
-                        iconColor: colors.primary,
-                        tooltip: l10n.settingsAddApiKey,
-                        onPressed: () => setState(_draft.addNaiKey),
-                      ),
-                    ],
-                  )
-                : Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: [
-                      AppActionButton(
-                        key: const Key('settings_fetch_all_nai_keys_button'),
-                        icon: Icons.refresh_rounded,
-                        label: l10n.settingsFetchAllAccountInfo,
-                        height: AppFormMetrics.toolbarHeight,
-                        isLoading: _draft.isFetchingAllNaiAccounts,
-                        onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
-                      ),
-                      AppActionButton(
-                        key: const Key('settings_add_nai_key_button'),
-                        icon: Icons.add_rounded,
-                        label: l10n.settingsAddApiKey,
-                        height: AppFormMetrics.toolbarHeight,
-                        variant: AppActionButtonVariant.tonal,
-                        onPressed: () => setState(_draft.addNaiKey),
-                      ),
-                    ],
-                  );
+        final trailing = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppAsyncIconButton(
+              key: const Key('settings_fetch_all_nai_keys_button'),
+              icon: Icons.refresh_rounded,
+              size: 30,
+              iconSize: 16,
+              loadingIndicatorSize: 14,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.tonal,
+              isLoading: _draft.isFetchingAllNaiAccounts,
+              isSuccess: _showFetchSuccess,
+              tooltip: l10n.settingsFetchAllAccountInfo,
+              onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            AppIconButton(
+              key: const Key('settings_add_nai_key_button'),
+              icon: Icons.add_rounded,
+              size: 30,
+              iconSize: 16,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.tonal,
+              backgroundColor: colors.primaryTint,
+              iconColor: colors.primary,
+              tooltip: l10n.settingsAddApiKey,
+              onPressed: () => setState(_draft.addNaiKey),
+            ),
+          ],
+        );
 
-            return AppSettingGroup(
-              title: l10n.settingsSectionNovelaiService,
-              trailing: trailing,
-              spacing: AppSpacing.sm,
-              children: [
-                for (var i = 0; i < entries.length; i++)
-                  _NovelAiKeyItemCard(
-                    key: ValueKey('nai_key_card_${entries[i].id}'),
-                    entry: entries[i],
-                    index: i,
-                    isActive: entries[i].id == _draft.activeNaiKeyId,
-                    canDelete: entries.length > 1,
-                    accountStatus: _draft.naiAccountStatuses[entries[i].id],
-                    onSelectActive: () => setState(
-                      () => _draft.selectActiveNaiKey(entries[i].id),
-                    ),
-                    onDelete: () =>
-                        setState(() => _draft.removeNaiKey(entries[i].id)),
-                  ),
-                AppSettingTile.switchTile(
-                  title: l10n.settingsStreamPreviewTitle,
-                  value: _draft.enableStreamPreview,
-                  onChanged: (val) =>
-                      mutateDraft(() => _draft.enableStreamPreview = val),
-                ),
-              ],
-            );
-          },
+        return AppSettingGroup(
+          title: l10n.settingsSectionNovelaiService,
+          trailing: trailing,
+          spacing: AppSpacing.sm,
+          children: [
+            for (var i = 0; i < entries.length; i++)
+              _NovelAiKeyItemCard(
+                key: ValueKey('nai_key_card_${entries[i].id}'),
+                entry: entries[i],
+                index: i,
+                isActive: entries[i].id == _draft.activeNaiKeyId,
+                canDelete: entries.length > 1,
+                accountStatus: _draft.naiAccountStatuses[entries[i].id],
+                onSelectActive: () =>
+                    setState(() => _draft.selectActiveNaiKey(entries[i].id)),
+                onDelete: () =>
+                    setState(() => _draft.removeNaiKey(entries[i].id)),
+              ),
+            AppSettingTile.switchTile(
+              title: l10n.settingsStreamPreviewTitle,
+              value: _draft.enableStreamPreview,
+              onChanged: (val) =>
+                  mutateDraft(() => _draft.enableStreamPreview = val),
+            ),
+          ],
         );
       },
     );
