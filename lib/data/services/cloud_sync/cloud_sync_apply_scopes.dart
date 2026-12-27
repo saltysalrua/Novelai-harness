@@ -2,6 +2,43 @@ part of '../cloud_sync_service.dart';
 
 /// 阶段二作用域应用：词库 / 待整理区 / 偏好设置 / Agent 套件 / 用量账本
 extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
+  void _enqueueWatermarkBlob({
+    required String hash,
+    required String path,
+    String? ext,
+  }) {
+    final wmExt = ext ?? 'png';
+    pendingUploadBlobs.putIfAbsent(
+      hash,
+      () => _PendingUploadBlobDescriptor(
+        hash: hash,
+        ext: wmExt,
+        mimeType: CloudSyncService._mimeFromExt(wmExt),
+        loadBytes: () async {
+          try {
+            final f = File(path);
+            final stat = await f.stat();
+            if (stat.type != FileSystemEntityType.file ||
+                stat.size <= 0 ||
+                stat.size > CloudSyncService._maxBlobBytes) {
+              return null;
+            }
+            final bytes = await f.readAsBytes();
+            return bytes.isEmpty ? null : bytes;
+          } catch (error, stackTrace) {
+            DiagnosticLogger.logError(
+              scope: 'CloudSyncApplyScopes',
+              operation: 'readWatermarkForUpload',
+              error: error,
+              stackTrace: stackTrace,
+            );
+            return null;
+          }
+        },
+      ),
+    );
+  }
+
   Future<void> _applyPromptLibraryScope() async {
     // -------------------- A. 应用词库 (prompt_library) --------------------
     final pl = ctx.promptLibrary;
@@ -495,37 +532,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
           } else if (pref.wmHash != null &&
               pref.wmPath != null &&
               mergedWmHash == pref.wmHash) {
-            final wmHash = pref.wmHash!;
-            final wmPath = pref.wmPath!;
-            final wmExt = pref.wmExt ?? 'png';
-            pendingUploadBlobs.putIfAbsent(
-              wmHash,
-              () => _PendingUploadBlobDescriptor(
-                hash: wmHash,
-                ext: wmExt,
-                mimeType: CloudSyncService._mimeFromExt(wmExt),
-                loadBytes: () async {
-                  try {
-                    final f = File(wmPath);
-                    final stat = await f.stat();
-                    if (stat.type != FileSystemEntityType.file ||
-                        stat.size <= 0 ||
-                        stat.size > CloudSyncService._maxBlobBytes) {
-                      return null;
-                    }
-                    final bytes = await f.readAsBytes();
-                    return bytes.isEmpty ? null : bytes;
-                  } catch (error, stackTrace) {
-                    DiagnosticLogger.logError(
-                      scope: 'CloudSyncApplyScopes',
-                      operation: 'readWatermarkForUpload',
-                      error: error,
-                      stackTrace: stackTrace,
-                    );
-                    return null;
-                  }
-                },
-              ),
+            _enqueueWatermarkBlob(
+              hash: pref.wmHash!,
+              path: pref.wmPath!,
+              ext: pref.wmExt,
             );
           }
           final pushTs = _ensurePushTimestampBeatsRemote(
@@ -603,37 +613,10 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
             ),
           ];
           if (pref.wmHash != null && pref.wmPath != null) {
-            final wmHash = pref.wmHash!;
-            final wmPath = pref.wmPath!;
-            final wmExt = pref.wmExt ?? 'png';
-            pendingUploadBlobs.putIfAbsent(
-              wmHash,
-              () => _PendingUploadBlobDescriptor(
-                hash: wmHash,
-                ext: wmExt,
-                mimeType: CloudSyncService._mimeFromExt(wmExt),
-                loadBytes: () async {
-                  try {
-                    final f = File(wmPath);
-                    final stat = await f.stat();
-                    if (stat.type != FileSystemEntityType.file ||
-                        stat.size <= 0 ||
-                        stat.size > CloudSyncService._maxBlobBytes) {
-                      return null;
-                    }
-                    final bytes = await f.readAsBytes();
-                    return bytes.isEmpty ? null : bytes;
-                  } catch (error, stackTrace) {
-                    DiagnosticLogger.logError(
-                      scope: 'CloudSyncApplyScopes',
-                      operation: 'readWatermarkForUpload',
-                      error: error,
-                      stackTrace: stackTrace,
-                    );
-                    return null;
-                  }
-                },
-              ),
+            _enqueueWatermarkBlob(
+              hash: pref.wmHash!,
+              path: pref.wmPath!,
+              ext: pref.wmExt,
             );
           }
           nextDigests[scopeId] = {'main': pref.localDigest};

@@ -186,8 +186,10 @@ void main() {
         modelId: 'gemini-3.1-flash-image',
         prompt: '重绘成 16:9 宽幅夜景',
         imageBytes: png,
-        aspectRatio: '16:9',
-        imageResolution: '2K',
+        options: const AiImageEditOptions(
+          aspectRatio: '16:9',
+          imageResolution: '2K',
+        ),
       );
 
       final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -210,7 +212,7 @@ void main() {
         modelId: 'gemini-3.1-flash-image',
         prompt: '提高分辨率',
         imageBytes: png,
-        imageResolution: '4K',
+        options: const AiImageEditOptions(imageResolution: '4K'),
       );
       final sent2 = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(sent2.containsKey('aspect_ratio'), isFalse);
@@ -229,7 +231,7 @@ void main() {
         modelId: 'gemini-3.1-flash-image',
         prompt: '保持竖幅',
         imageBytes: png,
-        aspectRatio: '2:3',
+        options: const AiImageEditOptions(aspectRatio: '2:3'),
       );
       final sent3 = jsonDecode(captured!.body) as Map<String, dynamic>;
       expect(sent3['image_config'], {'aspect_ratio': '2:3'});
@@ -571,10 +573,12 @@ void main() {
           prompt: '保留角色，输出透明背景立绘',
           imageBytes: png,
           protocol: LlmProtocol.googleInteractions,
-          aspectRatio: '1:4',
-          imageResolution: '8K',
-          transparentBackground: true,
-          thinkingLevel: 'high',
+          options: const AiImageEditOptions(
+            aspectRatio: '1:4',
+            imageResolution: '8K',
+            transparentBackground: true,
+            thinkingLevel: 'high',
+          ),
         );
 
         expect(
@@ -640,7 +644,9 @@ void main() {
           prompt: '把丝带改成 #1E3A8A 深蓝色',
           imageBytes: png,
           protocol: LlmProtocol.googleInteractions,
-          previousInteractionId: 'inter_nb3_001',
+          options: const AiImageEditOptions(
+            previousInteractionId: 'inter_nb3_001',
+          ),
         );
 
         // 非官方域名同时附带 Bearer 与 x-goog-api-key
@@ -688,11 +694,13 @@ void main() {
           prompt: '即使这里有残留文字也不应发送',
           imageBytes: png,
           protocol: LlmProtocol.googleInteractions,
-          task: AiImageEditTask.upscale,
-          imageResolution: '8K',
-          aspectRatio: '16:9',
-          transparentBackground: true,
-          previousInteractionId: 'inter_prev',
+          options: const AiImageEditOptions(
+            task: AiImageEditTask.upscale,
+            imageResolution: '8K',
+            aspectRatio: '16:9',
+            transparentBackground: true,
+            previousInteractionId: 'inter_prev',
+          ),
         );
 
         final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -756,8 +764,10 @@ void main() {
         prompt: '',
         imageBytes: layer0,
         protocol: LlmProtocol.googleInteractions,
-        task: AiImageEditTask.decompose,
-        transparentBackground: true,
+        options: const AiImageEditOptions(
+          task: AiImageEditTask.decompose,
+          transparentBackground: true,
+        ),
       );
 
       final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -817,8 +827,10 @@ void main() {
         prompt: '制作可编辑矢量海报',
         imageBytes: previewPng,
         protocol: LlmProtocol.googleInteractions,
-        task: AiImageEditTask.svgLayering,
-        previousInteractionId: 'should_be_ignored_for_svg',
+        options: const AiImageEditOptions(
+          task: AiImageEditTask.svgLayering,
+          previousInteractionId: 'should_be_ignored_for_svg',
+        ),
       );
 
       final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -870,11 +882,13 @@ void main() {
         modelId: 'google/gemini-nano-banana-3',
         prompt: '透明背景并输出分层矢量',
         imageBytes: layer0,
-        aspectRatio: '1:8',
-        imageResolution: '8K',
-        task: AiImageEditTask.svgLayering,
-        transparentBackground: true,
-        thinkingLevel: 'medium',
+        options: const AiImageEditOptions(
+          aspectRatio: '1:8',
+          imageResolution: '8K',
+          task: AiImageEditTask.svgLayering,
+          transparentBackground: true,
+          thinkingLevel: 'medium',
+        ),
       );
 
       final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -976,8 +990,10 @@ void main() {
         prompt: '把天空改成黄昏晚霞',
         imageBytes: sourcePng,
         protocol: LlmProtocol.openAiImages,
-        imageResolution: '1.5K',
-        transparentBackground: true,
+        options: const AiImageEditOptions(
+          imageResolution: '1.5K',
+          transparentBackground: true,
+        ),
       );
 
       expect(
@@ -1066,8 +1082,10 @@ void main() {
         prompt: '',
         imageBytes: fakePngBytes(),
         protocol: LlmProtocol.openAiImages,
-        task: AiImageEditTask.decompose,
-        transparentBackground: true,
+        options: const AiImageEditOptions(
+          task: AiImageEditTask.decompose,
+          transparentBackground: true,
+        ),
       );
 
       final sent = jsonDecode(captured!.body) as Map<String, dynamic>;
@@ -1103,7 +1121,7 @@ void main() {
           prompt: '转矢量',
           imageBytes: fakePngBytes(),
           protocol: LlmProtocol.openAiImages,
-          task: AiImageEditTask.svgLayering,
+          options: const AiImageEditOptions(task: AiImageEditTask.svgLayering),
         ),
         throwsA(isA<Exception>()),
       );
@@ -1220,7 +1238,7 @@ void main() {
         prompt: '',
         imageBytes: fakePngBytes(),
         protocol: LlmProtocol.openAiImages,
-        task: AiImageEditTask.decompose,
+        options: const AiImageEditOptions(task: AiImageEditTask.decompose),
       );
 
       expect(peakInFlight, greaterThan(1));

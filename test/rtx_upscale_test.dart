@@ -89,9 +89,11 @@ void main() {
       final result = await repo.upscale(
         apiKey: '',
         sourceImage: source,
-        saveDir: temp.path,
+        persistence: ImagePersistenceOptions(
+          saveDir: temp.path,
+          autoSave: false,
+        ),
         rtxScale: 2,
-        autoSave: false,
       );
       expect(service.received, bytes);
       expect(result.params.width, 128);
@@ -130,10 +132,12 @@ void main() {
       final result = await repo.upscale(
         apiKey: '',
         sourceImage: _source(bytes: _png(64, 64)),
-        saveDir: temp.path,
+        persistence: ImagePersistenceOptions(
+          saveDir: temp.path,
+          stripMetadata: true,
+          imageSaveTemplate: '{type}/{prefix}_{resolution}_{seed}',
+        ),
         rtxScale: 4,
-        stripMetadata: true,
-        imageSaveTemplate: '{type}/{prefix}_{resolution}_{seed}',
       );
       expect(result.params.width, 256);
       expect(result.isUnsaved, isFalse);
@@ -157,7 +161,7 @@ void main() {
         repo.upscale(
           apiKey: '',
           sourceImage: _source(),
-          saveDir: temp.path,
+          persistence: ImagePersistenceOptions(saveDir: temp.path),
           rtxScale: 2,
         ),
         throwsA(isA<RtxUpscaleException>()),
@@ -168,7 +172,7 @@ void main() {
         repo.upscale(
           apiKey: '',
           sourceImage: _source(bytes: _png(64, 64)),
-          saveDir: temp.path,
+          persistence: ImagePersistenceOptions(saveDir: temp.path),
           rtxScale: 2,
         ),
         throwsA(isA<RtxUpscaleException>()),
@@ -230,7 +234,7 @@ void main() {
       final operation = delayed.upscale(
         apiKey: '',
         sourceImage: _source(),
-        saveDir: temp.path,
+        persistence: ImagePersistenceOptions(saveDir: temp.path),
         rtxScale: 2,
       );
       delayed.cancelRtxUpscale();

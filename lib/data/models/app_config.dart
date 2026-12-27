@@ -630,4 +630,19 @@ class AppConfig {
       mcpServers: mcpServers ?? this.mcpServers,
     );
   }
+
+  /// 构造与当前应用设置对应的图像落盘与水印持久化参数对象。
+  ImagePersistenceOptions get imagePersistenceOptions =>
+      ImagePersistenceOptions(
+        saveDir: saveDirectory,
+        enablePersistence: enableImagePersistence,
+        maxImages: maxPersistentImages,
+        stripMetadata: stripMetadata,
+        enableWatermark: enableWatermark,
+        keepOriginalImage: keepOriginalImage,
+        watermarkConfig: watermarkConfig,
+        watermarkBytes: watermarkConfig.imageBytes,
+        autoSave: autoSaveImages,
+        imageSaveTemplate: imageSaveTemplate,
+      );
 }

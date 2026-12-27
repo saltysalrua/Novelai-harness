@@ -258,8 +258,10 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        autoSave: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          autoSave: true,
+        ),
       );
 
       expect(results, hasLength(1));
@@ -278,8 +280,10 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        autoSave: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          autoSave: true,
+        ),
       );
 
       expect(results, hasLength(1));
@@ -295,8 +299,10 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        autoSave: false,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          autoSave: false,
+        ),
       );
 
       expect(results, hasLength(1));

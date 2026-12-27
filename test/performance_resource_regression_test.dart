@@ -234,10 +234,12 @@ void main() {
           await repo.generate(
             apiKey: 'CANARY_NAI_KEY',
             params: const NaiGenerationParams(prompt: '1girl', seed: 1),
-            saveDir: '',
-            enablePersistence: false,
-            maxImages: maxImages,
-            autoSave: false,
+            persistence: const ImagePersistenceOptions(
+              saveDir: '',
+              enablePersistence: false,
+              maxImages: maxImages,
+              autoSave: false,
+            ),
           );
           expect(repo.history.length, lessThanOrEqualTo(maxImages));
           expect(
@@ -282,10 +284,12 @@ void main() {
           await repo.generate(
             apiKey: 'CANARY_NAI_KEY',
             params: NaiGenerationParams(prompt: 'test $i', seed: i + 1),
-            saveDir: dir.path,
-            enablePersistence: false,
-            maxImages: 3,
-            autoSave: false,
+            persistence: ImagePersistenceOptions(
+              saveDir: dir.path,
+              enablePersistence: false,
+              maxImages: 3,
+              autoSave: false,
+            ),
           );
         }
 
@@ -312,10 +316,12 @@ void main() {
             repo.generate(
               apiKey: 'CANARY_NAI_KEY',
               params: NaiGenerationParams(prompt: 'p$i', seed: i + 1),
-              saveDir: '',
-              enablePersistence: false,
-              maxImages: 5,
-              autoSave: false,
+              persistence: const ImagePersistenceOptions(
+                saveDir: '',
+                enablePersistence: false,
+                maxImages: 5,
+                autoSave: false,
+              ),
             ),
           for (var i = 0; i < 6; i++) repo.trimHistory(maxImages: 4),
         ]);
