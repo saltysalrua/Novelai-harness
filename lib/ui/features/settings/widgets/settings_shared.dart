@@ -19,6 +19,67 @@ mixin SettingsDraftMutateMixin<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// 统一设置页多子分段 State 的 `segmentNotifier` 双向同步生命周期封装。
+mixin SettingsSegmentStateMixin<W extends StatefulWidget, S extends Enum>
+    on State<W> {
+  S get initialSegment;
+  ValueNotifier<S>? get segmentNotifier;
+
+  ValueNotifier<S>? _attachedSegmentNotifier;
+  late S _activeSegment;
+
+  S get activeSegment => _activeSegment;
+
+  /// 子分段发生切换时的可选钩子（本地切换与外部 notifier 切换均会触发）。
+  void onSegmentSelected(S next) {}
+
+  @override
+  void initState() {
+    super.initState();
+    _attachedSegmentNotifier = segmentNotifier;
+    _activeSegment = _attachedSegmentNotifier?.value ?? initialSegment;
+    _attachedSegmentNotifier?.addListener(_onExternalSegmentChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant W oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextNotifier = segmentNotifier;
+    if (!identical(_attachedSegmentNotifier, nextNotifier)) {
+      _attachedSegmentNotifier?.removeListener(_onExternalSegmentChanged);
+      _attachedSegmentNotifier = nextNotifier;
+      _attachedSegmentNotifier?.addListener(_onExternalSegmentChanged);
+      if (nextNotifier != null) {
+        _activeSegment = nextNotifier.value;
+      }
+    }
+  }
+
+  void _onExternalSegmentChanged() {
+    final next = _attachedSegmentNotifier?.value;
+    if (next == null || next == _activeSegment || !mounted) return;
+    onSegmentSelected(next);
+    setState(() => _activeSegment = next);
+  }
+
+  void selectSegment(S next) {
+    if (_activeSegment == next) return;
+    onSegmentSelected(next);
+    setState(() => _activeSegment = next);
+    final notifier = _attachedSegmentNotifier;
+    if (notifier != null && notifier.value != next) {
+      notifier.value = next;
+    }
+  }
+
+  @override
+  void dispose() {
+    _attachedSegmentNotifier?.removeListener(_onExternalSegmentChanged);
+    _attachedSegmentNotifier = null;
+    super.dispose();
+  }
+}
+
 /// 响应式 ID / 名称 / 描述三段式表单块 (Skill 与 Tool 编辑器共用)
 ///
 /// 窄屏 (`< 420`) 自动退化为上下堆叠，宽屏并排展示 ID 与名称。

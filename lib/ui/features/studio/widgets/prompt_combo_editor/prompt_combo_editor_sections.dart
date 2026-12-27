@@ -244,196 +244,191 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         enableBlur: false,
         child: Padding(
           padding: const EdgeInsets.only(top: AppSpacing.sm),
-          child: TextField(
+          child: AppTextField(
             controller: _customCategoryController,
-            style: TextStyle(fontSize: 13, color: colors.textPrimary),
-            decoration: _softFieldDecoration(
-              context,
-              hintText: l10n.libraryEditFieldCustomCategoryHint,
-            ),
+            hintText: l10n.libraryEditFieldCustomCategoryHint,
           ),
         ),
       ),
       const SizedBox(height: 14),
 
-      // 3. 主提示词 (非风格分类) 或 前置词/后置词 (风格分类)
-      if (_isStyleCategory) ...[
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              _FieldLabel(text: l10n.libraryEditFieldPrefix),
-              AppToolChip(
-                icon: Icons.input_rounded,
-                label: l10n.libraryEditFillAllStyleFromWorkbench,
-                variant: AppToolChipVariant.tinted,
-                fontSize: 11.5,
-                iconSize: 13,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                onTap: _fillStyleFromCurrentWorkspace,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        AppErrorShake(
-          trigger: _styleShakeTrigger,
-          child: TextField(
-            controller: _prefixPromptController,
-            minLines: 3,
-            maxLines: 6,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: colors.textPrimary,
-            ),
-            decoration: _softFieldDecoration(
-              context,
-              hintText: l10n.libraryEditFieldPrefixHint,
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _FieldLabel(text: l10n.libraryEditFieldSuffix),
-        const SizedBox(height: 6),
-        TextField(
-          controller: _suffixPromptController,
-          minLines: 2,
-          maxLines: 5,
-          style: TextStyle(
-            fontSize: 13,
-            height: 1.5,
-            color: colors.textPrimary,
-          ),
-          decoration: _softFieldDecoration(
-            context,
-            hintText: l10n.libraryEditFieldSuffixHint,
-            contentPadding: const EdgeInsets.all(AppSpacing.md),
-          ),
-        ),
-      ] else ...[
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              _FieldLabel(text: '${l10n.libraryEditFieldPrompt} *'),
-              AppToolChip(
-                icon: Icons.input_rounded,
-                label: l10n.libraryEditFillFromPrompt,
-                variant: AppToolChipVariant.tinted,
-                fontSize: 11.5,
-                iconSize: 13,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                onTap: _fillFromCurrentWorkspacePrompt,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        AppErrorShake(
-          trigger: _promptShakeTrigger,
-          child: TextField(
-            controller: _promptController,
-            minLines: 5,
-            maxLines: 10,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: colors.textPrimary,
-            ),
-            decoration: _softFieldDecoration(
-              context,
-              hintText: l10n.libraryEditFieldPromptHint,
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
-            ),
-          ),
-        ),
-      ],
-
-      // 4. 负面提示词 (角色与风格分类时平滑展开)
-      AppPanelReveal(
-        visible: _supportsNegativePrompt,
-        openDuration: AppMotionDurations.fast,
-        closeDuration: AppMotionDurations.quick,
-        slideOffset: AppMotionDistances.base,
-        enableBlur: false,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Column(
+      // 3. 主提示词 (非风格分类) 或 前置词/后置词 (风格分类) + 4. 负面提示词
+      ValueListenableBuilder<TextEditingValue>(
+        valueListenable: _customCategoryController,
+        builder: (context, _, _) {
+          final isStyle = _isStyleCategory;
+          final supportsNegative = _supportsNegativePrompt;
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+              AppPanelReveal(
+                visible: isStyle,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _FieldLabel(text: l10n.metadataNegativePromptTitle),
-                        const SizedBox(width: AppSpacing.sm),
-                        Text(
-                          l10n.libraryEditCharacterOnlyBadge,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colors.error,
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          _FieldLabel(text: l10n.libraryEditFieldPrefix),
+                          AppToolChip(
+                            icon: Icons.input_rounded,
+                            label: l10n.libraryEditFillAllStyleFromWorkbench,
+                            variant: AppToolChipVariant.tinted,
+                            fontSize: 11.5,
+                            iconSize: 13,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            onTap: _fillStyleFromCurrentWorkspace,
                           ),
-                        ),
-                      ],
-                    ),
-                    AppToolChip(
-                      icon: Icons.input_rounded,
-                      label: l10n.libraryEditFillFromNegative,
-                      variant: AppToolChipVariant.tinted,
-                      fontSize: 11.5,
-                      iconSize: 13,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xs,
+                        ],
                       ),
-                      onTap: _fillFromCurrentWorkspaceNegative,
+                    ),
+                    const SizedBox(height: 6),
+                    AppErrorShake(
+                      trigger: _styleShakeTrigger,
+                      child: AppTextField(
+                        controller: _prefixPromptController,
+                        minLines: 3,
+                        maxLines: 6,
+                        hintText: l10n.libraryEditFieldPrefixHint,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _FieldLabel(text: l10n.libraryEditFieldSuffix),
+                    const SizedBox(height: 6),
+                    AppTextField(
+                      controller: _suffixPromptController,
+                      minLines: 2,
+                      maxLines: 5,
+                      hintText: l10n.libraryEditFieldSuffixHint,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _negativePromptController,
-                minLines: 3,
-                maxLines: 6,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: colors.textPrimary,
+              AppPanelReveal(
+                visible: !isStyle,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          _FieldLabel(text: '${l10n.libraryEditFieldPrompt} *'),
+                          AppToolChip(
+                            icon: Icons.input_rounded,
+                            label: l10n.libraryEditFillFromPrompt,
+                            variant: AppToolChipVariant.tinted,
+                            fontSize: 11.5,
+                            iconSize: 13,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            onTap: _fillFromCurrentWorkspacePrompt,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    AppErrorShake(
+                      trigger: _promptShakeTrigger,
+                      child: AppTextField(
+                        controller: _promptController,
+                        minLines: 5,
+                        maxLines: 10,
+                        hintText: l10n.libraryEditFieldPromptHint,
+                      ),
+                    ),
+                  ],
                 ),
-                decoration: _softFieldDecoration(
-                  context,
-                  hintText: l10n.libraryEditFieldNegativeHint,
-                  contentPadding: const EdgeInsets.all(AppSpacing.md),
+              ),
+
+              // 4. 负面提示词 (角色与风格分类时平滑展开)
+              AppPanelReveal(
+                visible: supportsNegative,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _FieldLabel(
+                                  text: l10n.metadataNegativePromptTitle,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  l10n.libraryEditCharacterOnlyBadge,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            AppToolChip(
+                              icon: Icons.input_rounded,
+                              label: l10n.libraryEditFillFromNegative,
+                              variant: AppToolChipVariant.tinted,
+                              fontSize: 11.5,
+                              iconSize: 13,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              onTap: _fillFromCurrentWorkspaceNegative,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      AppTextField(
+                        controller: _negativePromptController,
+                        minLines: 3,
+                        maxLines: 6,
+                        hintText: l10n.libraryEditFieldNegativeHint,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
-          ),
-        ),
+          );
+        },
       ),
       const SizedBox(height: 14),
 
@@ -444,13 +439,9 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
       // 5. 检索标签
       _FieldLabel(text: l10n.libraryEditFieldTags),
       const SizedBox(height: 6),
-      TextField(
+      AppTextField(
         controller: _tagsController,
-        style: TextStyle(fontSize: 13, color: colors.textPrimary),
-        decoration: _softFieldDecoration(
-          context,
-          hintText: l10n.libraryEditFieldTagsHint,
-        ),
+        hintText: l10n.libraryEditFieldTagsHint,
       ),
       const SizedBox(height: AppSpacing.lg),
 
@@ -578,21 +569,9 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: TextField(
+                        child: AppTextField(
                           controller: _characterDrafts[i].nameController,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textPrimary,
-                          ),
-                          decoration: _softFieldDecoration(
-                            context,
-                            hintText: l10n.libraryInboxCharacterNameHint,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                          ),
+                          hintText: l10n.libraryInboxCharacterNameHint,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -613,36 +592,18 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _characterDrafts[i].promptController,
                     minLines: 2,
                     maxLines: 4,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: colors.textPrimary,
-                    ),
-                    decoration: _softFieldDecoration(
-                      context,
-                      hintText: l10n.libraryInboxCharacterPromptHint,
-                      contentPadding: const EdgeInsets.all(10),
-                    ),
+                    hintText: l10n.libraryInboxCharacterPromptHint,
                   ),
                   const SizedBox(height: 6),
-                  TextField(
+                  AppTextField(
                     controller: _characterDrafts[i].negativeController,
                     minLines: 1,
                     maxLines: 3,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: colors.textPrimary,
-                    ),
-                    decoration: _softFieldDecoration(
-                      context,
-                      hintText: l10n.libraryInboxCharacterNegativeHint,
-                      contentPadding: const EdgeInsets.all(10),
-                    ),
+                    hintText: l10n.libraryInboxCharacterNegativeHint,
                   ),
                 ],
               ),
@@ -659,98 +620,98 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final currentId = widget.initialEntry?.id;
     final allEntries = widget.viewModel.library.entries;
     final existingSeriesGroups = groupEntriesBySeries(allEntries);
-    final currentSeries = _seriesController.text.trim();
-    final currentSeriesLower = currentSeries.toLowerCase();
-    final siblings = currentSeries.isEmpty
-        ? const <PromptComboEntry>[]
-        : allEntries
-              .where(
-                (e) =>
-                    e.id != currentId &&
-                    e.series.trim().toLowerCase() == currentSeriesLower,
-              )
-              .toList(growable: false);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _seriesController,
+      builder: (context, _, _) {
+        final currentSeries = _seriesController.text.trim();
+        final currentSeriesLower = currentSeries.toLowerCase();
+        final siblings = currentSeries.isEmpty
+            ? const <PromptComboEntry>[]
+            : allEntries
+                  .where(
+                    (e) =>
+                        e.id != currentId &&
+                        e.series.trim().toLowerCase() == currentSeriesLower,
+                  )
+                  .toList(growable: false);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _FieldLabel(text: l10n.libraryEditFieldSeries),
+            Row(
+              children: [
+                _FieldLabel(text: l10n.libraryEditFieldSeries),
+                if (siblings.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Text(
+                    '· ${l10n.librarySeriesCountBadge(siblings.length + 1)}',
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            Builder(
+              builder: (fieldCtx) => AppTextField(
+                controller: _seriesController,
+                hintText: l10n.libraryEditSeriesHint,
+                suffixIcon:
+                    currentSeries.isEmpty && existingSeriesGroups.isEmpty
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (currentSeries.isNotEmpty)
+                            AppIconButton(
+                              icon: Icons.close_rounded,
+                              size: 28,
+                              iconSize: 14.5,
+                              variant: AppIconButtonVariant.ghost,
+                              iconColor: colors.textMuted,
+                              tooltip: l10n.clear,
+                              onPressed: () => _seriesController.clear(),
+                            ),
+                          if (existingSeriesGroups.isNotEmpty)
+                            AppIconButton(
+                              icon: Icons.keyboard_arrow_down_rounded,
+                              size: 28,
+                              iconSize: 17,
+                              variant: AppIconButtonVariant.ghost,
+                              iconColor: colors.textSecondary,
+                              tooltip: l10n.librarySeriesLabel,
+                              onPressed: () => _openSeriesPickerPopover(
+                                fieldCtx,
+                                existingSeriesGroups,
+                              ),
+                            ),
+                          const SizedBox(width: AppSpacing.xs),
+                        ],
+                      ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 28,
+                  minHeight: 28,
+                ),
+              ),
+            ),
             if (siblings.isNotEmpty) ...[
-              const SizedBox(width: 6),
+              const SizedBox(height: 6),
               Text(
-                '· ${l10n.librarySeriesCountBadge(siblings.length + 1)}',
-                style: TextStyle(fontSize: 11, color: colors.textMuted),
+                '${l10n.libraryEditSeriesSiblings}：'
+                '${siblings.take(6).map((s) => s.title).join(' · ')}'
+                '${siblings.length > 6 ? ' 等 ${siblings.length} 项' : ''}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.4,
+                  color: colors.textMuted,
+                ),
               ),
             ],
           ],
-        ),
-        const SizedBox(height: 6),
-        Builder(
-          builder: (fieldCtx) => TextField(
-            controller: _seriesController,
-            style: TextStyle(fontSize: 13, color: colors.textPrimary),
-            decoration:
-                _softFieldDecoration(
-                  context,
-                  hintText: l10n.libraryEditSeriesHint,
-                ).copyWith(
-                  suffixIcon:
-                      currentSeries.isEmpty && existingSeriesGroups.isEmpty
-                      ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (currentSeries.isNotEmpty)
-                              AppIconButton(
-                                icon: Icons.close_rounded,
-                                size: 28,
-                                iconSize: 14.5,
-                                variant: AppIconButtonVariant.ghost,
-                                iconColor: colors.textMuted,
-                                tooltip: l10n.clear,
-                                onPressed: () => _seriesController.clear(),
-                              ),
-                            if (existingSeriesGroups.isNotEmpty)
-                              AppIconButton(
-                                icon: Icons.keyboard_arrow_down_rounded,
-                                size: 28,
-                                iconSize: 17,
-                                variant: AppIconButtonVariant.ghost,
-                                iconColor: colors.textSecondary,
-                                tooltip: l10n.librarySeriesLabel,
-                                onPressed: () => _openSeriesPickerPopover(
-                                  fieldCtx,
-                                  existingSeriesGroups,
-                                ),
-                              ),
-                            const SizedBox(width: AppSpacing.xs),
-                          ],
-                        ),
-                  suffixIconConstraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
-                  ),
-                ),
-          ),
-        ),
-        if (siblings.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            '${l10n.libraryEditSeriesSiblings}：'
-            '${siblings.take(6).map((s) => s.title).join(' · ')}'
-            '${siblings.length > 6 ? ' 等 ${siblings.length} 项' : ''}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.4,
-              color: colors.textMuted,
-            ),
-          ),
-        ],
-      ],
+        );
+      },
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -104,6 +105,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   late final TextEditingController _endpointController;
   late final TextEditingController _tokenController;
   late final TextEditingController _namespaceController;
+  late final Listenable _draftListenable;
   late final SmoothWheelScrollController _scrollController;
 
   bool _configExpanded = true;
@@ -119,27 +121,22 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   void initState() {
     super.initState();
     final cfg = widget.viewModel.library.syncConfig;
-    _endpointController = TextEditingController(text: cfg.endpoint)
-      ..addListener(_onDraftChanged);
-    _tokenController = TextEditingController(text: cfg.token)
-      ..addListener(_onDraftChanged);
-    _namespaceController = TextEditingController(text: cfg.namespace)
-      ..addListener(_onDraftChanged);
+    _endpointController = TextEditingController(text: cfg.endpoint);
+    _tokenController = TextEditingController(text: cfg.token);
+    _namespaceController = TextEditingController(text: cfg.namespace);
+    _draftListenable = Listenable.merge([
+      _endpointController,
+      _tokenController,
+      _namespaceController,
+    ]);
     _scrollController = SmoothWheelScrollController();
     _configExpanded = !cfg.isConfigured;
     _autoSyncEnabled = cfg.autoSyncEnabled;
     _autoSyncIntervalMinutes = cfg.normalizedAutoSyncIntervalMinutes;
   }
 
-  void _onDraftChanged() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void dispose() {
-    _endpointController.removeListener(_onDraftChanged);
-    _tokenController.removeListener(_onDraftChanged);
-    _namespaceController.removeListener(_onDraftChanged);
     _endpointController.dispose();
     _tokenController.dispose();
     _namespaceController.dispose();
@@ -283,16 +280,12 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.colors;
 
     return ListenableBuilder(
       listenable: widget.viewModel.promptLibraryNotifier,
       builder: (context, _) {
         final syncing = widget.viewModel.library.isSyncing;
         final stage = widget.viewModel.library.syncStage;
-        final draft = _draftConfig();
-        final isReady =
-            draft.isConfigured && draft.resolveApiUri('/api/health') != null;
         final lastSync = widget.viewModel.library.lastSyncAt;
         final lastSyncText = lastSync != null
             ? l10n.librarySyncLastSynced(
@@ -317,14 +310,23 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildStatusCard(
-                  context,
-                  l10n: l10n,
-                  draft: draft,
-                  isReady: isReady,
-                  syncing: syncing,
-                  stage: stage,
-                  lastSyncText: lastSyncText,
+                ListenableBuilder(
+                  listenable: _draftListenable,
+                  builder: (context, _) {
+                    final draft = _draftConfig();
+                    final isReady =
+                        draft.isConfigured &&
+                        draft.resolveApiUri('/api/health') != null;
+                    return _buildStatusCard(
+                      context,
+                      l10n: l10n,
+                      draft: draft,
+                      isReady: isReady,
+                      syncing: syncing,
+                      stage: stage,
+                      lastSyncText: lastSyncText,
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -336,18 +338,21 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   title: l10n.librarySyncConfigSection,
                   subtitle: _configExpanded
                       ? null
-                      : (_displayHost(draft) ??
+                      : (_displayHost(_draftConfig()) ??
                             l10n.librarySyncConfigCollapsedHint),
                   isExpanded: _configExpanded,
                   onExpansionChanged: (v) =>
                       setState(() => _configExpanded = v),
-                  trailing: _hasUnsavedDraft
-                      ? AppBadge.pill(
-                          label: l10n.librarySyncSaveConfig,
-                          variant: AppBadgeVariant.warning,
-                          fontSize: 10,
-                        )
-                      : null,
+                  trailing: ListenableBuilder(
+                    listenable: _draftListenable,
+                    builder: (context, _) => _hasUnsavedDraft
+                        ? AppBadge.pill(
+                            label: l10n.librarySyncSaveConfig,
+                            variant: AppBadgeVariant.warning,
+                            fontSize: 10,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -355,17 +360,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         label: l10n.settingsLibrarySyncEndpointTitle,
                       ),
                       const SizedBox(height: 5),
-                      TextField(
+                      AppTextField(
                         controller: _endpointController,
                         enabled: !syncing,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: colors.textPrimary,
-                        ),
-                        decoration: appSoftInputDecoration(
-                          context,
-                          hintText: l10n.settingsLibrarySyncEndpointHint,
-                        ),
+                        hintText: l10n.settingsLibrarySyncEndpointHint,
                       ),
                       const SizedBox(height: 10),
                       AppFieldLabel(label: l10n.settingsLibrarySyncTokenTitle),
@@ -384,27 +382,23 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       Row(
                         children: [
                           Expanded(
-                            child: TextField(
+                            child: AppTextField(
                               controller: _namespaceController,
                               enabled: !syncing,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: colors.textPrimary,
-                              ),
-                              decoration: appSoftInputDecoration(
-                                context,
-                                hintText: l10n.settingsLibrarySyncNamespaceHint,
-                              ),
+                              hintText: l10n.settingsLibrarySyncNamespaceHint,
                             ),
                           ),
                           const SizedBox(width: AppSpacing.sm),
-                          AppActionButton(
-                            icon: Icons.check_rounded,
-                            label: l10n.librarySyncSaveConfig,
-                            variant: AppActionButtonVariant.outlined,
-                            onPressed: (!syncing && _hasUnsavedDraft)
-                                ? _saveConfig
-                                : null,
+                          ListenableBuilder(
+                            listenable: _draftListenable,
+                            builder: (context, _) => AppActionButton(
+                              icon: Icons.check_rounded,
+                              label: l10n.librarySyncSaveConfig,
+                              variant: AppActionButtonVariant.outlined,
+                              onPressed: (!syncing && _hasUnsavedDraft)
+                                  ? _saveConfig
+                                  : null,
+                            ),
                           ),
                         ],
                       ),
@@ -424,34 +418,48 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _OverwriteActionRow(
-                        icon: Icons.cloud_upload_outlined,
-                        title: l10n.librarySyncForcePushMenu,
-                        subtitle: l10n.librarySyncForcePushHint,
-                        buttonLabel: l10n.librarySyncForcePushMenu,
-                        enabled: isReady && !syncing && !_testing,
-                        isSelected:
-                            _pendingOverwriteMode ==
-                            PromptLibrarySyncMode.forcePush,
-                        onPressed: () => setState(() {
-                          _pendingOverwriteMode =
-                              PromptLibrarySyncMode.forcePush;
-                        }),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _OverwriteActionRow(
-                        icon: Icons.cloud_download_outlined,
-                        title: l10n.librarySyncForcePullMenu,
-                        subtitle: l10n.librarySyncForcePullHint,
-                        buttonLabel: l10n.librarySyncForcePullMenu,
-                        enabled: isReady && !syncing && !_testing,
-                        isSelected:
-                            _pendingOverwriteMode ==
-                            PromptLibrarySyncMode.forcePull,
-                        onPressed: () => setState(() {
-                          _pendingOverwriteMode =
-                              PromptLibrarySyncMode.forcePull;
-                        }),
+                      ListenableBuilder(
+                        listenable: _draftListenable,
+                        builder: (context, _) {
+                          final draft = _draftConfig();
+                          final isReady =
+                              draft.isConfigured &&
+                              draft.resolveApiUri('/api/health') != null;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _OverwriteActionRow(
+                                icon: Icons.cloud_upload_outlined,
+                                title: l10n.librarySyncForcePushMenu,
+                                subtitle: l10n.librarySyncForcePushHint,
+                                buttonLabel: l10n.librarySyncForcePushMenu,
+                                enabled: isReady && !syncing && !_testing,
+                                isSelected:
+                                    _pendingOverwriteMode ==
+                                    PromptLibrarySyncMode.forcePush,
+                                onPressed: () => setState(() {
+                                  _pendingOverwriteMode =
+                                      PromptLibrarySyncMode.forcePush;
+                                }),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              _OverwriteActionRow(
+                                icon: Icons.cloud_download_outlined,
+                                title: l10n.librarySyncForcePullMenu,
+                                subtitle: l10n.librarySyncForcePullHint,
+                                buttonLabel: l10n.librarySyncForcePullMenu,
+                                enabled: isReady && !syncing && !_testing,
+                                isSelected:
+                                    _pendingOverwriteMode ==
+                                    PromptLibrarySyncMode.forcePull,
+                                onPressed: () => setState(() {
+                                  _pendingOverwriteMode =
+                                      PromptLibrarySyncMode.forcePull;
+                                }),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                       AppPanelReveal(
                         visible: _pendingOverwriteMode != null,
@@ -486,6 +494,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
           footerLeading: AppActionButton(
             icon: Icons.tune_rounded,
             label: l10n.cloudSyncOpenSettings,
+            height: AppFormMetrics.controlHeight,
             variant: AppActionButtonVariant.outlined,
             onPressed: syncing
                 ? null
@@ -503,19 +512,30 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
           actions: [
             AppActionButton(
               label: l10n.close,
+              height: AppFormMetrics.controlHeight,
               variant: AppActionButtonVariant.ghost,
               onPressed: syncing ? null : () => Navigator.of(context).pop(),
             ),
-            AppActionButton(
-              icon: Icons.cloud_sync_outlined,
-              label: syncing
-                  ? l10n.librarySyncingLabel
-                  : l10n.librarySyncMergeMenu,
-              variant: AppActionButtonVariant.primary,
-              isLoading: syncing,
-              onPressed: (!isReady || syncing || _testing)
-                  ? null
-                  : () => _runSync(PromptLibrarySyncMode.merge),
+            ListenableBuilder(
+              listenable: _draftListenable,
+              builder: (context, _) {
+                final draft = _draftConfig();
+                final isReady =
+                    draft.isConfigured &&
+                    draft.resolveApiUri('/api/health') != null;
+                return AppActionButton(
+                  icon: Icons.cloud_sync_outlined,
+                  label: syncing
+                      ? l10n.librarySyncingLabel
+                      : l10n.librarySyncMergeMenu,
+                  height: AppFormMetrics.controlHeight,
+                  variant: AppActionButtonVariant.primary,
+                  isLoading: syncing,
+                  onPressed: (!isReady || syncing || _testing)
+                      ? null
+                      : () => _runSync(PromptLibrarySyncMode.merge),
+                );
+              },
             ),
           ],
         );
@@ -697,50 +717,57 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
               ),
             ],
           ),
-          if (_autoSyncEnabled) ...[
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth < 340;
-                final labelWidget = Text(
-                  l10n.settingsLibrarySyncAutoIntervalTitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colors.textSecondary,
-                  ),
-                );
-                final dropdown = AppDropdown<int>.simple(
-                  key: const Key('library_sync_auto_interval_dropdown'),
-                  value: _autoSyncIntervalMinutes,
-                  items: PromptLibrarySyncConfig.allowedAutoSyncIntervals,
-                  labelOf: intervalLabel,
-                  variant: AppDropdownVariant.compact,
-                  width: isNarrow ? null : 170,
-                  isExpanded: isNarrow,
-                  enabled: !syncing,
-                  onChanged: (v) => _updateAutoSyncSetting(intervalMinutes: v),
-                );
-                if (isNarrow) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+          AppPanelReveal(
+            visible: _autoSyncEnabled,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isNarrow = constraints.maxWidth < 340;
+                  final labelWidget = Text(
+                    l10n.settingsLibrarySyncAutoIntervalTitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                    ),
+                  );
+                  final dropdown = AppDropdown<int>.simple(
+                    key: const Key('library_sync_auto_interval_dropdown'),
+                    value: _autoSyncIntervalMinutes,
+                    items: PromptLibrarySyncConfig.allowedAutoSyncIntervals,
+                    labelOf: intervalLabel,
+                    variant: AppDropdownVariant.compact,
+                    width: isNarrow ? null : 170,
+                    isExpanded: isNarrow,
+                    enabled: !syncing,
+                    onChanged: (v) =>
+                        _updateAutoSyncSetting(intervalMinutes: v),
+                  );
+                  if (isNarrow) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        labelWidget,
+                        const SizedBox(height: 6),
+                        dropdown,
+                      ],
+                    );
+                  }
+                  return Row(
                     children: [
-                      labelWidget,
-                      const SizedBox(height: 6),
+                      Expanded(child: labelWidget),
+                      const SizedBox(width: 10),
                       dropdown,
                     ],
                   );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: labelWidget),
-                    const SizedBox(width: 10),
-                    dropdown,
-                  ],
-                );
-              },
+                },
+              ),
             ),
-          ],
+          ),
         ],
       ),
     );

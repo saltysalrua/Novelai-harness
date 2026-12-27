@@ -29,9 +29,8 @@ typedef SessionCardContextMenuCallback =
 /// 会话列表主体（空状态 / 按时间分组的列表 + 稳定滚动条，纯参数驱动）
 class SessionListBody extends StatelessWidget {
   final ScrollController scrollController;
-  final List<SessionInfo> filtered;
+  final List<SessionListEntry> entries;
   final String? currentId;
-  final DateTime todayStart;
   final EdgeInsets listPadding;
   final double emptyTopInset;
   final bool hasActiveFilter;
@@ -47,9 +46,8 @@ class SessionListBody extends StatelessWidget {
   const SessionListBody({
     super.key,
     required this.scrollController,
-    required this.filtered,
+    required this.entries,
     required this.currentId,
-    required this.todayStart,
     required this.listPadding,
     this.emptyTopInset = 0,
     required this.hasActiveFilter,
@@ -66,7 +64,7 @@ class SessionListBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    if (filtered.isEmpty) {
+    if (entries.isEmpty) {
       return Padding(
         padding: EdgeInsets.only(top: emptyTopInset),
         child: AppEmptyState(
@@ -80,7 +78,6 @@ class SessionListBody extends StatelessWidget {
       );
     }
 
-    final entries = buildGroupedSessionEntries(filtered, l10n, todayStart);
     final theme = ScrollbarTheme.of(context);
     final list = ListView.builder(
       controller: scrollController,
@@ -89,24 +86,27 @@ class SessionListBody extends StatelessWidget {
       itemBuilder: (context, index) {
         final entry = entries[index];
         return switch (entry) {
-          SessionGroupHeader(:final label, :final isFirst) => Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.xs,
-              isFirst ? 2 : AppSpacing.md,
-              AppSpacing.xs,
-              6,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
-                color: context.colors.textMuted,
+          SessionGroupHeader(:final bucket, :final label, :final isFirst) =>
+            Padding(
+              key: ValueKey('session_group_${bucket.name}'),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.xs,
+                isFirst ? 2 : AppSpacing.md,
+                AppSpacing.xs,
+                6,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                  color: context.colors.textMuted,
+                ),
               ),
             ),
-          ),
           SessionItemEntry(:final session) => Padding(
+            key: ValueKey('session_item_${session.id}'),
             padding: const EdgeInsets.only(bottom: 6),
             child: SessionTileCard(
               session: session,
@@ -143,14 +143,16 @@ class SessionListBody extends StatelessWidget {
   }
 }
 
-/// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
-class SessionListCompactLayout extends StatelessWidget {
+/// 移动端与桌面端会话列表布局共享的不可变输入集合
+@immutable
+class SessionListLayoutProps {
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onSearchClear;
   final ScrollController scrollController;
   final List<SessionInfo> sessions;
   final List<SessionInfo> filtered;
+  final List<SessionListEntry> entries;
   final List<SessionFilterOption> filterOptions;
   final SessionFilter activeFilter;
   final bool hasActiveFilter;
@@ -172,14 +174,14 @@ class SessionListCompactLayout extends StatelessWidget {
   final ValueChanged<String> onToggleSelected;
   final SessionCardContextMenuCallback onShowSessionContextMenu;
 
-  const SessionListCompactLayout({
-    super.key,
+  const SessionListLayoutProps({
     required this.searchController,
     required this.onSearchChanged,
     required this.onSearchClear,
     required this.scrollController,
     required this.sessions,
     required this.filtered,
+    required this.entries,
     required this.filterOptions,
     required this.activeFilter,
     required this.hasActiveFilter,
@@ -201,19 +203,26 @@ class SessionListCompactLayout extends StatelessWidget {
     required this.onToggleSelected,
     required this.onShowSessionContextMenu,
   });
+}
+
+/// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
+class SessionListCompactLayout extends StatelessWidget {
+  final SessionListLayoutProps props;
+
+  const SessionListCompactLayout({super.key, required this.props});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
     final mediaPadding = MediaQuery.paddingOf(context);
-    final hasFilters = filterOptions.isNotEmpty;
+    final hasFilters = props.filterOptions.isNotEmpty;
     final targetTopReserve =
         mediaPadding.top +
         106.0 +
         (hasFilters ? 38.0 : 0.0) +
-        (selecting ? 48.0 : 0.0) +
-        (showBusyVisual ? 6.0 : 0.0);
+        (props.selecting ? 48.0 : 0.0) +
+        (props.showBusyVisual ? 6.0 : 0.0);
 
     final headerColumn = Column(
       mainAxisSize: MainAxisSize.min,
@@ -235,7 +244,7 @@ class SessionListCompactLayout extends StatelessWidget {
                 iconSize: 18,
                 radius: AppRadius.pill,
                 variant: AppIconButtonVariant.glass,
-                onPressed: showBusyVisual ? null : onBack,
+                onPressed: props.showBusyVisual ? null : props.onBack,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -253,10 +262,10 @@ class SessionListCompactLayout extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (sessions.isNotEmpty) ...[
+                    if (props.sessions.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       AppBadge.pill(
-                        label: '${sessions.length}',
+                        label: '${props.sessions.length}',
                         variant: AppBadgeVariant.neutral,
                         fontSize: 10.5,
                       ),
@@ -265,18 +274,20 @@ class SessionListCompactLayout extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              if (sessions.isNotEmpty) ...[
+              if (props.sessions.isNotEmpty) ...[
                 AppIconButton(
-                  icon: selecting
+                  icon: props.selecting
                       ? Icons.close_rounded
                       : Icons.checklist_rounded,
-                  tooltip: selecting ? l10n.cancel : l10n.sessionManage,
+                  tooltip: props.selecting ? l10n.cancel : l10n.sessionManage,
                   size: 36,
                   iconSize: 18,
                   radius: AppRadius.pill,
-                  iconColor: selecting ? colors.primary : null,
+                  iconColor: props.selecting ? colors.primary : null,
                   variant: AppIconButtonVariant.glass,
-                  onPressed: showBusyVisual ? null : onToggleSelecting,
+                  onPressed: props.showBusyVisual
+                      ? null
+                      : props.onToggleSelecting,
                 ),
                 const SizedBox(width: 6),
               ],
@@ -288,7 +299,9 @@ class SessionListCompactLayout extends StatelessWidget {
                 height: 36,
                 radius: AppRadius.pill,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: showBusyVisual ? null : onCreateNewSession,
+                onPressed: props.showBusyVisual
+                    ? null
+                    : props.onCreateNewSession,
               ),
             ],
           ),
@@ -302,13 +315,13 @@ class SessionListCompactLayout extends StatelessWidget {
             0,
           ),
           child: AppSearchField(
-            controller: searchController,
+            controller: props.searchController,
             hintText: l10n.sessionSearchHint,
             height: 38,
             fontSize: 13,
             radius: AppRadius.pill,
-            onChanged: onSearchChanged,
-            onClear: onSearchClear,
+            onChanged: props.onSearchChanged,
+            onClear: props.onSearchClear,
           ),
         ),
 
@@ -316,17 +329,17 @@ class SessionListCompactLayout extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: SessionFilterChipsBar(
-              options: filterOptions,
-              activeFilter: activeFilter,
+              options: props.filterOptions,
+              activeFilter: props.activeFilter,
               horizontalPadding: 12,
-              disabled: busy,
-              onSelectFilter: onSelectFilter,
+              disabled: props.busy,
+              onSelectFilter: props.onSelectFilter,
             ),
           ),
 
         // 批量选择条：采用与搜索栏一致的无外阴影柔底药丸，避免展开裁剪时阴影被硬切
         AppPanelReveal(
-          visible: selecting,
+          visible: props.selecting,
           openDuration: AppMotionDurations.fast,
           closeDuration: AppMotionDurations.quick,
           enableBlur: false,
@@ -348,19 +361,19 @@ class SessionListCompactLayout extends StatelessWidget {
                 border: Border.all(color: colors.borderDefault),
               ),
               child: SessionBatchControlsRow(
-                filtered: filtered,
-                selectedIds: selectedIds,
+                filtered: props.filtered,
+                selectedIds: props.selectedIds,
                 checkboxSize: 18,
-                busy: busy,
-                onToggleSelectAll: onToggleSelectAll,
-                onInvertSelection: onInvertSelection,
-                onDeleteSelected: onDeleteSelected,
+                busy: props.busy,
+                onToggleSelectAll: props.onToggleSelectAll,
+                onInvertSelection: props.onInvertSelection,
+                onDeleteSelected: props.onDeleteSelected,
               ),
             ),
           ),
         ),
 
-        if (showBusyVisual)
+        if (props.showBusyVisual)
           const Padding(
             padding: EdgeInsets.only(top: 6),
             child: AppProgressBar(value: null, height: 2),
@@ -374,7 +387,7 @@ class SessionListCompactLayout extends StatelessWidget {
         tween: Tween<double>(end: targetTopReserve),
         duration: AppMotion.resolveDuration(
           context,
-          selecting ? AppMotionDurations.fast : AppMotionDurations.quick,
+          props.selecting ? AppMotionDurations.fast : AppMotionDurations.quick,
         ),
         curve: AppMotionCurves.smoothOut,
         child: headerColumn,
@@ -390,10 +403,9 @@ class SessionListCompactLayout extends StatelessWidget {
                     final bottomReserve =
                         mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
                     return SessionListBody(
-                      scrollController: scrollController,
-                      filtered: filtered,
-                      currentId: currentId,
-                      todayStart: todayStart,
+                      scrollController: props.scrollController,
+                      entries: props.entries,
+                      currentId: props.currentId,
                       listPadding: EdgeInsets.fromLTRB(
                         14,
                         animatedTopReserve,
@@ -401,15 +413,15 @@ class SessionListCompactLayout extends StatelessWidget {
                         bottomReserve,
                       ),
                       emptyTopInset: animatedTopReserve,
-                      hasActiveFilter: hasActiveFilter,
+                      hasActiveFilter: props.hasActiveFilter,
                       compact: true,
-                      selecting: selecting,
-                      busy: busy,
-                      selectedIds: selectedIds,
-                      onTapSession: onTapSession,
-                      onEnterBatchWith: onEnterBatchWith,
-                      onToggleSelected: onToggleSelected,
-                      onShowSessionContextMenu: onShowSessionContextMenu,
+                      selecting: props.selecting,
+                      busy: props.busy,
+                      selectedIds: props.selectedIds,
+                      onTapSession: props.onTapSession,
+                      onEnterBatchWith: props.onEnterBatchWith,
+                      onToggleSelected: props.onToggleSelected,
+                      onShowSessionContextMenu: props.onShowSessionContextMenu,
                     );
                   },
                 ),
@@ -434,68 +446,15 @@ class SessionListCompactLayout extends StatelessWidget {
 
 /// 桌面端卡片形态：对齐 AgentChatCard 顶部节奏，搜索与管理合一、筛选与批量联动（纯参数驱动）
 class SessionListDesktopLayout extends StatelessWidget {
-  final TextEditingController searchController;
-  final ValueChanged<String> onSearchChanged;
-  final VoidCallback onSearchClear;
-  final ScrollController scrollController;
-  final List<SessionInfo> sessions;
-  final List<SessionInfo> filtered;
-  final List<SessionFilterOption> filterOptions;
-  final SessionFilter activeFilter;
-  final bool hasActiveFilter;
-  final String? currentId;
-  final DateTime todayStart;
-  final bool selecting;
-  final bool busy;
-  final bool showBusyVisual;
-  final Set<String> selectedIds;
-  final VoidCallback onBack;
-  final VoidCallback onToggleSelecting;
-  final VoidCallback onCreateNewSession;
-  final ValueChanged<SessionFilter> onSelectFilter;
-  final ValueChanged<bool> onToggleSelectAll;
-  final VoidCallback onInvertSelection;
-  final VoidCallback onDeleteSelected;
-  final ValueChanged<SessionInfo> onTapSession;
-  final ValueChanged<String> onEnterBatchWith;
-  final ValueChanged<String> onToggleSelected;
-  final SessionCardContextMenuCallback onShowSessionContextMenu;
+  final SessionListLayoutProps props;
 
-  const SessionListDesktopLayout({
-    super.key,
-    required this.searchController,
-    required this.onSearchChanged,
-    required this.onSearchClear,
-    required this.scrollController,
-    required this.sessions,
-    required this.filtered,
-    required this.filterOptions,
-    required this.activeFilter,
-    required this.hasActiveFilter,
-    required this.currentId,
-    required this.todayStart,
-    required this.selecting,
-    required this.busy,
-    required this.showBusyVisual,
-    required this.selectedIds,
-    required this.onBack,
-    required this.onToggleSelecting,
-    required this.onCreateNewSession,
-    required this.onSelectFilter,
-    required this.onToggleSelectAll,
-    required this.onInvertSelection,
-    required this.onDeleteSelected,
-    required this.onTapSession,
-    required this.onEnterBatchWith,
-    required this.onToggleSelected,
-    required this.onShowSessionContextMenu,
-  });
+  const SessionListDesktopLayout({super.key, required this.props});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final hasFilters = filterOptions.isNotEmpty;
+    final hasFilters = props.filterOptions.isNotEmpty;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -518,7 +477,7 @@ class SessionListDesktopLayout extends StatelessWidget {
                     iconSize: 16,
                     radius: AppRadius.pill,
                     variant: AppIconButtonVariant.ghost,
-                    onPressed: showBusyVisual ? null : onBack,
+                    onPressed: props.showBusyVisual ? null : props.onBack,
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
@@ -540,10 +499,10 @@ class SessionListDesktopLayout extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (sessions.isNotEmpty) ...[
+                        if (props.sessions.isNotEmpty) ...[
                           const SizedBox(width: 6),
                           AppBadge.pill(
-                            label: '${sessions.length}',
+                            label: '${props.sessions.length}',
                             variant: AppBadgeVariant.neutral,
                             fontSize: 10,
                           ),
@@ -560,7 +519,9 @@ class SessionListDesktopLayout extends StatelessWidget {
                     height: 28,
                     radius: AppRadius.pill,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    onPressed: showBusyVisual ? null : onCreateNewSession,
+                    onPressed: props.showBusyVisual
+                        ? null
+                        : props.onCreateNewSession,
                   ),
                 ],
               ),
@@ -579,21 +540,23 @@ class SessionListDesktopLayout extends StatelessWidget {
               children: [
                 Expanded(
                   child: AppSearchField(
-                    controller: searchController,
+                    controller: props.searchController,
                     hintText: l10n.sessionSearchHint,
                     height: 34,
                     fontSize: 12.5,
                     radius: AppRadius.lg,
-                    onChanged: onSearchChanged,
-                    onClear: onSearchClear,
+                    onChanged: props.onSearchChanged,
+                    onClear: props.onSearchClear,
                   ),
                 ),
-                if (sessions.isNotEmpty) ...[
+                if (props.sessions.isNotEmpty) ...[
                   const SizedBox(width: 6),
                   SessionManageTogglePill(
-                    selecting: selecting,
-                    label: selecting ? l10n.cancel : l10n.sessionManage,
-                    onTap: showBusyVisual ? null : onToggleSelecting,
+                    selecting: props.selecting,
+                    label: props.selecting ? l10n.cancel : l10n.sessionManage,
+                    onTap: props.showBusyVisual
+                        ? null
+                        : props.onToggleSelecting,
                   ),
                 ],
               ],
@@ -605,15 +568,15 @@ class SessionListDesktopLayout extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: 2),
               child: SessionFilterChipsBar(
-                options: filterOptions,
-                activeFilter: activeFilter,
+                options: props.filterOptions,
+                activeFilter: props.activeFilter,
                 horizontalPadding: 12,
-                disabled: busy,
-                onSelectFilter: onSelectFilter,
+                disabled: props.busy,
+                onSelectFilter: props.onSelectFilter,
               ),
             ),
 
-          if (hasActiveFilter && !selecting)
+          if (props.hasActiveFilter && !props.selecting)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
@@ -622,7 +585,7 @@ class SessionListDesktopLayout extends StatelessWidget {
                 2,
               ),
               child: Text(
-                '${filtered.length} / ${sessions.length}',
+                '${props.filtered.length} / ${props.sessions.length}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
@@ -634,7 +597,7 @@ class SessionListDesktopLayout extends StatelessWidget {
 
           // 批量选择条（位于列表上方保证全选复选框顺序一致）
           AppPanelReveal(
-            visible: selecting,
+            visible: props.selecting,
             openDuration: AppMotionDurations.fast,
             closeDuration: AppMotionDurations.quick,
             enableBlur: false,
@@ -656,44 +619,43 @@ class SessionListDesktopLayout extends StatelessWidget {
                   border: Border.all(color: colors.borderDefault),
                 ),
                 child: SessionBatchControlsRow(
-                  filtered: filtered,
-                  selectedIds: selectedIds,
+                  filtered: props.filtered,
+                  selectedIds: props.selectedIds,
                   checkboxSize: 16,
-                  busy: busy,
-                  onToggleSelectAll: onToggleSelectAll,
-                  onInvertSelection: onInvertSelection,
-                  onDeleteSelected: onDeleteSelected,
+                  busy: props.busy,
+                  onToggleSelectAll: props.onToggleSelectAll,
+                  onInvertSelection: props.onInvertSelection,
+                  onDeleteSelected: props.onDeleteSelected,
                 ),
               ),
             ),
           ),
 
-          if (showBusyVisual)
+          if (props.showBusyVisual)
             const AppProgressBar(value: null, height: 2, radius: 0),
 
           Expanded(
             child: Stack(
               children: [
                 SessionListBody(
-                  scrollController: scrollController,
-                  filtered: filtered,
-                  currentId: currentId,
-                  todayStart: todayStart,
+                  scrollController: props.scrollController,
+                  entries: props.entries,
+                  currentId: props.currentId,
                   listPadding: const EdgeInsets.fromLTRB(
                     AppSpacing.md,
                     10,
                     AppSpacing.md,
                     AppSpacing.md,
                   ),
-                  hasActiveFilter: hasActiveFilter,
+                  hasActiveFilter: props.hasActiveFilter,
                   compact: false,
-                  selecting: selecting,
-                  busy: busy,
-                  selectedIds: selectedIds,
-                  onTapSession: onTapSession,
-                  onEnterBatchWith: onEnterBatchWith,
-                  onToggleSelected: onToggleSelected,
-                  onShowSessionContextMenu: onShowSessionContextMenu,
+                  selecting: props.selecting,
+                  busy: props.busy,
+                  selectedIds: props.selectedIds,
+                  onTapSession: props.onTapSession,
+                  onEnterBatchWith: props.onEnterBatchWith,
+                  onToggleSelected: props.onToggleSelected,
+                  onShowSessionContextMenu: props.onShowSessionContextMenu,
                 ),
                 const Positioned(
                   top: 0,

@@ -67,6 +67,12 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
   DateTime? _cachedTodayStartForFiltered;
   List<SessionInfo> _cachedFilteredSessions = const [];
 
+  List<SessionInfo>? _cachedFilteredForEntries;
+  int _cachedFilteredLengthForEntries = -1;
+  DateTime? _cachedTodayStartForEntries;
+  String? _cachedLocaleForEntries;
+  List<SessionListEntry> _cachedGroupedEntries = const [];
+
   @override
   void initState() {
     super.initState();
@@ -143,6 +149,26 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
     _cachedQueryForFiltered = _searchQuery;
     _cachedTodayStartForFiltered = todayStart;
     _cachedFilteredSessions = next;
+    return next;
+  }
+
+  List<SessionListEntry> _getGroupedEntries(
+    List<SessionInfo> filtered,
+    AppLocalizations l10n,
+    DateTime todayStart,
+  ) {
+    if (identical(_cachedFilteredForEntries, filtered) &&
+        _cachedFilteredLengthForEntries == filtered.length &&
+        _cachedTodayStartForEntries == todayStart &&
+        _cachedLocaleForEntries == l10n.localeName) {
+      return _cachedGroupedEntries;
+    }
+    final next = buildGroupedSessionEntries(filtered, l10n, todayStart);
+    _cachedFilteredForEntries = filtered;
+    _cachedFilteredLengthForEntries = filtered.length;
+    _cachedTodayStartForEntries = todayStart;
+    _cachedLocaleForEntries = l10n.localeName;
+    _cachedGroupedEntries = next;
     return next;
   }
 
@@ -369,78 +395,49 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
         final sessions = widget.controller.sessions;
         final filterOptions = _getFilterOptions(sessions, l10n, todayStart);
         final filtered = _getFilteredSessions(sessions, todayStart);
+        final entries = _getGroupedEntries(filtered, l10n, todayStart);
         final currentId = widget.controller.currentSessionId;
         final hasActiveFilter =
             _searchQuery.isNotEmpty ||
             _activeFilter.kind != SessionFilterKind.all;
         _selectedIds.retainAll(sessions.map((s) => s.id));
 
+        final props = SessionListLayoutProps(
+          searchController: _searchController,
+          onSearchChanged: _onSearchChanged,
+          onSearchClear: _onSearchCleared,
+          scrollController: _scrollController,
+          sessions: sessions,
+          filtered: filtered,
+          entries: entries,
+          filterOptions: filterOptions,
+          activeFilter: _activeFilter,
+          hasActiveFilter: hasActiveFilter,
+          currentId: currentId,
+          todayStart: todayStart,
+          selecting: _selecting,
+          busy: _busy,
+          showBusyVisual: _showBusyVisual,
+          selectedIds: _selectedIds,
+          onBack: widget.onBack,
+          onToggleSelecting: _toggleSelecting,
+          onCreateNewSession: _createNewSession,
+          onSelectFilter: (filter) => setState(() => _activeFilter = filter),
+          onToggleSelectAll: (value) => _toggleSelectAll(filtered, value),
+          onInvertSelection: () => _invertFilteredSelection(filtered),
+          onDeleteSelected: _deleteSelected,
+          onTapSession: (session) => _handleTapSession(session, currentId),
+          onEnterBatchWith: _enterBatchWith,
+          onToggleSelected: _toggleSelected,
+          onShowSessionContextMenu: _showSessionContextMenu,
+        );
+
         return Focus(
           autofocus: true,
           onKeyEvent: _handleKeyEvent,
           child: widget.compact
-              ? SessionListCompactLayout(
-                  searchController: _searchController,
-                  onSearchChanged: _onSearchChanged,
-                  onSearchClear: _onSearchCleared,
-                  scrollController: _scrollController,
-                  sessions: sessions,
-                  filtered: filtered,
-                  filterOptions: filterOptions,
-                  activeFilter: _activeFilter,
-                  hasActiveFilter: hasActiveFilter,
-                  currentId: currentId,
-                  todayStart: todayStart,
-                  selecting: _selecting,
-                  busy: _busy,
-                  showBusyVisual: _showBusyVisual,
-                  selectedIds: _selectedIds,
-                  onBack: widget.onBack,
-                  onToggleSelecting: _toggleSelecting,
-                  onCreateNewSession: _createNewSession,
-                  onSelectFilter: (filter) =>
-                      setState(() => _activeFilter = filter),
-                  onToggleSelectAll: (value) =>
-                      _toggleSelectAll(filtered, value),
-                  onInvertSelection: () => _invertFilteredSelection(filtered),
-                  onDeleteSelected: _deleteSelected,
-                  onTapSession: (session) =>
-                      _handleTapSession(session, currentId),
-                  onEnterBatchWith: _enterBatchWith,
-                  onToggleSelected: _toggleSelected,
-                  onShowSessionContextMenu: _showSessionContextMenu,
-                )
-              : SessionListDesktopLayout(
-                  searchController: _searchController,
-                  onSearchChanged: _onSearchChanged,
-                  onSearchClear: _onSearchCleared,
-                  scrollController: _scrollController,
-                  sessions: sessions,
-                  filtered: filtered,
-                  filterOptions: filterOptions,
-                  activeFilter: _activeFilter,
-                  hasActiveFilter: hasActiveFilter,
-                  currentId: currentId,
-                  todayStart: todayStart,
-                  selecting: _selecting,
-                  busy: _busy,
-                  showBusyVisual: _showBusyVisual,
-                  selectedIds: _selectedIds,
-                  onBack: widget.onBack,
-                  onToggleSelecting: _toggleSelecting,
-                  onCreateNewSession: _createNewSession,
-                  onSelectFilter: (filter) =>
-                      setState(() => _activeFilter = filter),
-                  onToggleSelectAll: (value) =>
-                      _toggleSelectAll(filtered, value),
-                  onInvertSelection: () => _invertFilteredSelection(filtered),
-                  onDeleteSelected: _deleteSelected,
-                  onTapSession: (session) =>
-                      _handleTapSession(session, currentId),
-                  onEnterBatchWith: _enterBatchWith,
-                  onToggleSelected: _toggleSelected,
-                  onShowSessionContextMenu: _showSessionContextMenu,
-                ),
+              ? SessionListCompactLayout(props: props)
+              : SessionListDesktopLayout(props: props),
         );
       },
     );

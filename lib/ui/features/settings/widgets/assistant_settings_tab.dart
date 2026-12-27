@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -82,52 +83,43 @@ class AssistantSettingsTab extends StatefulWidget {
     this.showSegmentBar = true,
   });
 
+  static List<AppSegmentedItem<AssistantSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: AssistantSettingsSegment.presets,
+      icon: Icons.psychology_outlined,
+      label: l10n.assistantSegmentPresets,
+    ),
+    AppSegmentedItem(
+      value: AssistantSettingsSegment.runtime,
+      icon: Icons.settings_suggest_outlined,
+      label: l10n.assistantSegmentRuntime,
+    ),
+  ];
+
   @override
   State<AssistantSettingsTab> createState() => _AssistantSettingsTabState();
 }
 
-class _AssistantSettingsTabState extends State<AssistantSettingsTab> {
+class _AssistantSettingsTabState extends State<AssistantSettingsTab>
+    with
+        SettingsSegmentStateMixin<
+          AssistantSettingsTab,
+          AssistantSettingsSegment
+        > {
   late final SmoothWheelScrollController _runtimeScrollController =
       SmoothWheelScrollController();
-  late AssistantSettingsSegment _segment;
 
   @override
-  void initState() {
-    super.initState();
-    _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
-    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-  }
+  AssistantSettingsSegment get initialSegment => widget.initialSegment;
 
   @override
-  void didUpdateWidget(covariant AssistantSettingsTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
-      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
-      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-      if (widget.segmentNotifier != null) {
-        _segment = widget.segmentNotifier!.value;
-      }
-    }
-  }
-
-  void _onExternalSegmentChanged() {
-    final next = widget.segmentNotifier?.value;
-    if (next == null || next == _segment || !mounted) return;
-    setState(() => _segment = next);
-  }
-
-  void _selectSegment(AssistantSettingsSegment seg) {
-    if (_segment == seg) return;
-    setState(() => _segment = seg);
-    if (widget.segmentNotifier != null &&
-        widget.segmentNotifier!.value != seg) {
-      widget.segmentNotifier!.value = seg;
-    }
-  }
+  ValueNotifier<AssistantSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
 
   @override
   void dispose() {
-    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _runtimeScrollController.dispose();
     super.dispose();
   }
@@ -162,25 +154,14 @@ class _AssistantSettingsTabState extends State<AssistantSettingsTab> {
                 child: AppSegmentedCardBar<AssistantSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,
-                  items: [
-                    AppSegmentedItem(
-                      value: AssistantSettingsSegment.presets,
-                      icon: Icons.psychology_outlined,
-                      label: l10n.assistantSegmentPresets,
-                    ),
-                    AppSegmentedItem(
-                      value: AssistantSettingsSegment.runtime,
-                      icon: Icons.settings_suggest_outlined,
-                      label: l10n.assistantSegmentRuntime,
-                    ),
-                  ],
-                  selectedValue: _segment,
-                  onValueChanged: _selectSegment,
+                  items: AssistantSettingsTab.buildSegmentItems(l10n),
+                  selectedValue: activeSegment,
+                  onValueChanged: selectSegment,
                 ),
               ),
             Expanded(
               child: AppPageStack(
-                index: _segment.index,
+                index: activeSegment.index,
                 itemCount: AssistantSettingsSegment.values.length,
                 itemBuilder: (context, index) =>
                     switch (AssistantSettingsSegment.values[index]) {

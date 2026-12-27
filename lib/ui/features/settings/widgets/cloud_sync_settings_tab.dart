@@ -49,12 +49,32 @@ class CloudSyncSettingsTab extends StatefulWidget {
     this.showSegmentBar = true,
   });
 
+  static List<AppSegmentedItem<CloudSyncSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: CloudSyncSettingsSegment.config,
+      icon: Icons.tune_rounded,
+      label: l10n.cloudSyncConfigTab,
+    ),
+    AppSegmentedItem(
+      value: CloudSyncSettingsSegment.history,
+      icon: Icons.history_rounded,
+      label: l10n.cloudSyncHistoryButton,
+    ),
+  ];
+
   @override
   State<CloudSyncSettingsTab> createState() => _CloudSyncSettingsTabState();
 }
 
 class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
-    with SettingsDraftMutateMixin<CloudSyncSettingsTab> {
+    with
+        SettingsDraftMutateMixin<CloudSyncSettingsTab>,
+        SettingsSegmentStateMixin<
+          CloudSyncSettingsTab,
+          CloudSyncSettingsSegment
+        > {
   static const List<int> _budgetPresets = [100, 250, 500, 1000, 2000, 5000];
 
   late final SmoothWheelScrollController _scrollController =
@@ -65,9 +85,22 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   String _statusMessage = '';
   bool _statusIsSuccess = true;
   bool _legacyWorkerDetected = false;
-  late CloudSyncSettingsSegment _segment;
   late Listenable _statusListenable;
   late Listenable _maintenanceListenable;
+
+  @override
+  CloudSyncSettingsSegment get initialSegment => widget.initialSegment;
+
+  @override
+  ValueNotifier<CloudSyncSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
+
+  @override
+  void onSegmentSelected(CloudSyncSettingsSegment next) {
+    if (next == CloudSyncSettingsSegment.history) {
+      unawaited(widget.viewModel.cloudSync.loadHistory());
+    }
+  }
 
   CloudSyncSettingsDraft get _draft => widget.draft;
 
@@ -88,8 +121,6 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
   @override
   void initState() {
     super.initState();
-    _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
-    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
     _statusListenable = _buildStatusListenable();
     _maintenanceListenable = _buildMaintenanceListenable();
     if (widget.viewModel.cloudSync.history.isEmpty) {
@@ -105,22 +136,6 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
       _statusListenable = _buildStatusListenable();
       _maintenanceListenable = _buildMaintenanceListenable();
     }
-    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
-      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
-      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-      if (widget.segmentNotifier != null) {
-        _segment = widget.segmentNotifier!.value;
-      }
-    }
-  }
-
-  void _onExternalSegmentChanged() {
-    final next = widget.segmentNotifier?.value;
-    if (next == null || next == _segment || !mounted) return;
-    if (next == CloudSyncSettingsSegment.history) {
-      unawaited(widget.viewModel.cloudSync.loadHistory());
-    }
-    setState(() => _segment = next);
   }
 
   @override
@@ -128,7 +143,6 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
 
   @override
   void dispose() {
-    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _scrollController.dispose();
     super.dispose();
   }
@@ -220,18 +234,6 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     }
   }
 
-  void _selectSegment(CloudSyncSettingsSegment nextSegment) {
-    if (_segment == nextSegment) return;
-    if (nextSegment == CloudSyncSettingsSegment.history) {
-      unawaited(widget.viewModel.cloudSync.loadHistory());
-    }
-    setState(() => _segment = nextSegment);
-    if (widget.segmentNotifier != null &&
-        widget.segmentNotifier!.value != nextSegment) {
-      widget.segmentNotifier!.value = nextSegment;
-    }
-  }
-
   Future<void> _handleRunGc() async {
     final l10n = context.l10n;
     final cfg = _draft.toConfig();
@@ -286,26 +288,15 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                     key: const Key('cloud_sync_history_button'),
                     highlightSelectedIcon: true,
                     scrollable: true,
-                    items: [
-                      AppSegmentedItem(
-                        value: CloudSyncSettingsSegment.config,
-                        icon: Icons.tune_rounded,
-                        label: l10n.cloudSyncConfigTab,
-                      ),
-                      AppSegmentedItem(
-                        value: CloudSyncSettingsSegment.history,
-                        icon: Icons.history_rounded,
-                        label: l10n.cloudSyncHistoryButton,
-                      ),
-                    ],
-                    selectedValue: _segment,
-                    onValueChanged: _selectSegment,
+                    items: CloudSyncSettingsTab.buildSegmentItems(l10n),
+                    selectedValue: activeSegment,
+                    onValueChanged: selectSegment,
                   ),
                 ),
               ),
             Expanded(
               child: AppPageStack(
-                index: _segment.index,
+                index: activeSegment.index,
                 itemCount: CloudSyncSettingsSegment.values.length,
                 itemBuilder: (context, pageIndex) {
                   if (CloudSyncSettingsSegment.values[pageIndex] ==

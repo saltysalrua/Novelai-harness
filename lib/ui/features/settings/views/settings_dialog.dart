@@ -199,6 +199,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   CurvedAnimation? _routeCurve;
   Listenable? _attachedCloudSyncNotifier;
   final List<VoidCallback> _deferredDisposers = [];
+  final GlobalKey _pageStackKey = GlobalKey();
   final ValueNotifier<bool> _hasUnsavedChangesNotifier = ValueNotifier<bool>(
     false,
   );
@@ -214,6 +215,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ValueNotifier<ExtensionsSettingsSegment>(
         ExtensionsSettingsSegment.skills,
       );
+  final ValueNotifier<BillSettingsSegment> _billSegmentNotifier =
+      ValueNotifier<BillSettingsSegment>(BillSettingsSegment.models);
   final ValueNotifier<CloudSyncSettingsSegment> _cloudSyncSegmentNotifier =
       ValueNotifier<CloudSyncSettingsSegment>(CloudSyncSettingsSegment.config);
 
@@ -434,6 +437,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       () => BillSettingsTab(
         viewModel: widget.viewModel,
         controller: _settingsController,
+        segmentNotifier: _billSegmentNotifier,
+        showSegmentBar: false,
       ),
       () => CloudSyncSettingsTab(
         viewModel: widget.viewModel,
@@ -538,6 +543,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _librarySegmentNotifier.dispose();
     _assistantSegmentNotifier.dispose();
     _extensionsSegmentNotifier.dispose();
+    _billSegmentNotifier.dispose();
     _cloudSyncSegmentNotifier.dispose();
     _disposeDrafts();
     if (_ownsSettingsController) {
@@ -731,6 +737,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
         height: AppEdgeScrim.heightMd,
       ),
     );
+    final pageStack = KeyedSubtree(
+      key: _pageStackKey,
+      child: AppPageStack(
+        key: ValueKey<int>(_draftGeneration),
+        index: _activeTabIndex,
+        itemCount: _tabBuilders.length,
+        itemBuilder: (context, index) => _tabBuilders[index](),
+      ),
+    );
     final narrowSegmentBar = isNarrow ? _buildHeaderSegmentBar(context) : null;
     final Widget? narrowBody = isNarrow
         ? Stack(
@@ -772,16 +787,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                             ),
                           Expanded(
                             child: Stack(
-                              children: [
-                                AppPageStack(
-                                  key: ValueKey<int>(_draftGeneration),
-                                  index: _activeTabIndex,
-                                  itemCount: _tabBuilders.length,
-                                  itemBuilder: (context, index) =>
-                                      _tabBuilders[index](),
-                                ),
-                                topScrollFadeScrim,
-                              ],
+                              children: [pageStack, topScrollFadeScrim],
                             ),
                           ),
                         ],
@@ -808,18 +814,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   children: [
                     _buildContentHeader(context, isNarrow: false),
                     Expanded(
-                      child: Stack(
-                        children: [
-                          AppPageStack(
-                            key: ValueKey<int>(_draftGeneration),
-                            index: _activeTabIndex,
-                            itemCount: _tabBuilders.length,
-                            itemBuilder: (context, index) =>
-                                _tabBuilders[index](),
-                          ),
-                          topScrollFadeScrim,
-                        ],
-                      ),
+                      child: Stack(children: [pageStack, topScrollFadeScrim]),
                     ),
                   ],
                 ),

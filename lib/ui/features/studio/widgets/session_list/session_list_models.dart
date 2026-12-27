@@ -9,10 +9,15 @@ sealed class SessionListEntry {
 }
 
 final class SessionGroupHeader extends SessionListEntry {
+  final SessionTimeBucket bucket;
   final String label;
   final bool isFirst;
 
-  const SessionGroupHeader({required this.label, required this.isFirst});
+  const SessionGroupHeader({
+    required this.bucket,
+    required this.label,
+    required this.isFirst,
+  });
 }
 
 final class SessionItemEntry extends SessionListEntry {
@@ -236,6 +241,7 @@ List<SessionListEntry> buildGroupedSessionEntries(
     if (bucket != lastBucket) {
       entries.add(
         SessionGroupHeader(
+          bucket: bucket,
           label: sessionBucketLabel(l10n, bucket),
           isFirst: lastBucket == null,
         ),

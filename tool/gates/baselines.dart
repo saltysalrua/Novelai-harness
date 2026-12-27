@@ -153,7 +153,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/settings/widgets/cloud_sync/cloud_sync_maintenance_section.dart':
       3,
   'lib/ui/features/settings/widgets/cloud_sync_settings_tab.dart': 2,
-  'lib/ui/features/settings/widgets/danbooru_vector_pack_dialog.dart': 6,
+  'lib/ui/features/settings/widgets/danbooru_vector_pack_dialog.dart': 5,
   'lib/ui/features/settings/widgets/drawing/drawing_settings_sections.dart': 2,
   'lib/ui/features/settings/widgets/drawing_settings_tab.dart': 3,
   'lib/ui/features/settings/widgets/extensions/extensions_cards_and_dialogs.dart':
@@ -253,11 +253,11 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/precise_reference_page.dart': 7,
   'lib/ui/features/studio/widgets/prompt_combo_apply_dialog.dart': 17,
   'lib/ui/features/studio/widgets/prompt_combo_card.dart': 4,
-  'lib/ui/features/studio/widgets/prompt_combo_edit_dialog.dart': 8,
+  'lib/ui/features/studio/widgets/prompt_combo_edit_dialog.dart': 7,
   'lib/ui/features/studio/widgets/prompt_combo_editor/prompt_combo_editor_refs.dart':
       10,
   'lib/ui/features/studio/widgets/prompt_combo_editor/prompt_combo_editor_sections.dart':
-      26,
+      23,
   'lib/ui/features/studio/widgets/prompt_combo_editor/prompt_combo_picker_sheets.dart':
       7,
   'lib/ui/features/studio/widgets/prompt_editor_card.dart': 6,
@@ -266,7 +266,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/prompt_inbox_detail_dialog.dart': 14,
   'lib/ui/features/studio/widgets/prompt_inbox_organizer_log_panel.dart': 8,
   'lib/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart':
-      11,
+      10,
   'lib/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart':
       1,
   'lib/ui/features/studio/widgets/prompt_library/prompt_library_galleries.dart':
@@ -281,7 +281,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/prompt_resize_handle.dart': 1,
   'lib/ui/features/studio/widgets/prompt_series_widgets.dart': 13,
   'lib/ui/features/studio/widgets/prompts_page.dart': 4,
-  'lib/ui/features/studio/widgets/reference/precise_reference_cards.dart': 7,
+  'lib/ui/features/studio/widgets/reference/precise_reference_cards.dart': 3,
   'lib/ui/features/studio/widgets/resolution_pad_picker.dart': 5,
   'lib/ui/features/studio/widgets/resolution_pad_ratio_section.dart': 10,
   'lib/ui/features/studio/widgets/rewind/rewind_docks.dart': 5,

@@ -7,6 +7,7 @@ import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/media_store_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -356,58 +357,50 @@ class DrawingSettingsTab extends StatefulWidget {
     this.showSegmentBar = true,
   });
 
+  static List<AppSegmentedItem<DrawingSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: DrawingSettingsSegment.engine,
+      icon: Icons.brush_outlined,
+      label: l10n.drawingSegmentEngine,
+    ),
+    AppSegmentedItem(
+      value: DrawingSettingsSegment.storage,
+      icon: Icons.folder_outlined,
+      label: l10n.drawingSegmentStorage,
+    ),
+  ];
+
   @override
   State<DrawingSettingsTab> createState() => _DrawingSettingsTabState();
 }
 
-class _DrawingSettingsTabState extends State<DrawingSettingsTab> {
+class _DrawingSettingsTabState extends State<DrawingSettingsTab>
+    with SettingsSegmentStateMixin<DrawingSettingsTab, DrawingSettingsSegment> {
   late final SettingsController _controller;
   late final bool _ownsController;
   late final SmoothWheelScrollController _engineScrollController =
       SmoothWheelScrollController();
   late final SmoothWheelScrollController _storageScrollController =
       SmoothWheelScrollController();
-  late DrawingSettingsSegment _segment;
+
+  @override
+  DrawingSettingsSegment get initialSegment => widget.initialSegment;
+
+  @override
+  ValueNotifier<DrawingSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
-    _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
-    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant DrawingSettingsTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
-      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
-      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-      if (widget.segmentNotifier != null) {
-        _segment = widget.segmentNotifier!.value;
-      }
-    }
-  }
-
-  void _onExternalSegmentChanged() {
-    final next = widget.segmentNotifier?.value;
-    if (next == null || next == _segment || !mounted) return;
-    setState(() => _segment = next);
-  }
-
-  void _selectSegment(DrawingSettingsSegment seg) {
-    if (_segment == seg) return;
-    setState(() => _segment = seg);
-    if (widget.segmentNotifier != null &&
-        widget.segmentNotifier!.value != seg) {
-      widget.segmentNotifier!.value = seg;
-    }
   }
 
   @override
   void dispose() {
-    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _engineScrollController.dispose();
     _storageScrollController.dispose();
     if (_ownsController) {
@@ -438,25 +431,14 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab> {
                 child: AppSegmentedCardBar<DrawingSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,
-                  items: [
-                    AppSegmentedItem(
-                      value: DrawingSettingsSegment.engine,
-                      icon: Icons.brush_outlined,
-                      label: l10n.drawingSegmentEngine,
-                    ),
-                    AppSegmentedItem(
-                      value: DrawingSettingsSegment.storage,
-                      icon: Icons.folder_outlined,
-                      label: l10n.drawingSegmentStorage,
-                    ),
-                  ],
-                  selectedValue: _segment,
-                  onValueChanged: _selectSegment,
+                  items: DrawingSettingsTab.buildSegmentItems(l10n),
+                  selectedValue: activeSegment,
+                  onValueChanged: selectSegment,
                 ),
               ),
             Expanded(
               child: AppPageStack(
-                index: _segment.index,
+                index: activeSegment.index,
                 itemCount: DrawingSettingsSegment.values.length,
                 itemBuilder: (context, index) =>
                     switch (DrawingSettingsSegment.values[index]) {

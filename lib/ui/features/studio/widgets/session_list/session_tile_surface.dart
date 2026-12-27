@@ -53,7 +53,6 @@ class SessionTileCard extends StatelessWidget {
     final modelId = session.modelId?.trim() ?? '';
 
     return SessionTileSurface(
-      key: ValueKey('session_item_${session.id}'),
       compact: compact,
       isCurrent: isCurrent,
       isBatchSelected: isSelectedInBatch,

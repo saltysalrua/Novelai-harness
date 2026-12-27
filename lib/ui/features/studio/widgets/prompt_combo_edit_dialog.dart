@@ -17,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
@@ -144,9 +145,6 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           ? entry!.series.trim()
           : (widget.initialSeries?.trim() ?? ''),
     );
-    _seriesController.addListener(() {
-      if (mounted) setState(() {});
-    });
     _promptController = TextEditingController(text: entry?.prompt ?? '');
 
     final initialPrefix = entry != null && entry.isStyle
@@ -205,9 +203,6 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
       _vibeRefs.add(_DraftVibeRef.fromSaved(vibe));
     }
     _resolveInitialAspectRatio();
-    _customCategoryController.addListener(() {
-      if (mounted) setState(() {});
-    });
   }
 
   void _resolveInitialAspectRatio() {
@@ -608,37 +603,6 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
         duration: AppToastDurations.short,
       );
     }
-  }
-
-  InputDecoration _softFieldDecoration(
-    BuildContext context, {
-    required String hintText,
-    EdgeInsetsGeometry contentPadding = const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: 10,
-    ),
-  }) {
-    final colors = context.colors;
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
-      filled: true,
-      fillColor: colors.elevatedBackground,
-      hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
-      contentPadding: contentPadding,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        borderSide: BorderSide(color: colors.primary, width: 1.5),
-      ),
-    );
   }
 
   @override
