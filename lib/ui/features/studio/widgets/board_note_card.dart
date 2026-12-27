@@ -124,8 +124,8 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     color: colors.cardBackground,
                     shadowColor: context.isDarkMode
-                        ? Colors.black54
-                        : Colors.black26,
+                        ? AppChromeColors.black54
+                        : AppChromeColors.black26,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -159,7 +159,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                               child: Container(
                                 height: 28,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                  horizontal: AppSpacing.sm,
                                 ),
                                 decoration: BoxDecoration(
                                   color: color.withValues(alpha: 0.20),
@@ -198,7 +198,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                         onPressed: () =>
                                             controller.disconnectNote(note.id),
                                       ),
-                                    const SizedBox(width: 4),
+                                    const SizedBox(width: AppSpacing.xs),
                                     AppIconButton(
                                       icon: Icons.close_rounded,
                                       tooltip:
@@ -233,7 +233,12 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                           // 2. 便利贴文本编辑区 (填满卡片剩余高度，随缩放手柄调节)
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.sm,
+                                AppSpacing.xs,
+                                AppSpacing.sm,
+                                AppSpacing.sm,
+                              ),
                               child: TextField(
                                 controller: _textController,
                                 focusNode: _focusNode,

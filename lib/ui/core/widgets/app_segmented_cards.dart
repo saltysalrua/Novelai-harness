@@ -60,7 +60,10 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     this.scrollable = false,
     this.spacing = 3.0,
     this.trackPadding = const EdgeInsets.all(3),
-    this.itemPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    this.itemPadding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: 6,
+    ),
     this.expand = false,
     this.radius = AppRadius.md,
     this.minHeight = 0,
@@ -76,7 +79,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = context.isDarkMode;
     final innerRadius = (radius - 2).clamp(2.0, radius);
     final disableAnimations = AppMotion.shouldReduceMotion(context);
     final selectedIndex = items.indexWhere(
@@ -111,7 +114,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
               ? accent.withValues(alpha: 0.14)
               : (isDark
                     ? Color.alphaBlend(
-                        Colors.white.withValues(alpha: 0.08),
+                        AppChromeColors.overlayGlassHighlight,
                         colors.mutedBackground,
                       )
                     : colors.cardBackground);
@@ -123,13 +126,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
                 ? Border.all(color: accent.withValues(alpha: 0.35))
                 : null,
             boxShadow: item?.activeColor == null && !isDark
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.06),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ]
+                ? AppShadows.segmentedControlThumb
                 : null,
           );
         },
@@ -228,7 +225,7 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
         ? Duration.zero
         : AppMotionDurations.quick;
     final hoverBg = widget.isDark
-        ? Colors.white.withValues(alpha: 0.05)
+        ? AppChromeColors.white.withValues(alpha: 0.05)
         : colors.cardBackground.withValues(alpha: 0.65);
 
     Widget card = AppTactilePressable(
@@ -396,7 +393,10 @@ class AppOptionCard<T> extends StatefulWidget {
     this.onTap,
     this.onSelected,
     this.radius = AppRadius.md,
-    this.padding = const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: 10,
+      vertical: AppSpacing.sm,
+    ),
   });
 
   @override
@@ -470,7 +470,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
                 children: [
                   if (widget.icon != null) ...[
                     Icon(widget.icon, size: 18, color: currentTitle),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                   ],
                   // Flexible 防溢出：字体回退 (测试环境 Ahem 等宽字形) 或超长文案时
                   // 允许文本列收缩换行，而不是把 Row 撑爆

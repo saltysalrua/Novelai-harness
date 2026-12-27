@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
@@ -148,7 +149,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
     final enabled = params.stripBannedWords;
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -175,7 +176,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppToolChip(
                 icon: enabled ? Icons.check_rounded : Icons.close_rounded,
                 label: enabled
@@ -184,7 +185,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                 isSelected: enabled,
                 height: 28,
                 radius: 6,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 unselectedBackgroundColor: colors.canvasBackground,
                 borderColor: colors.borderDefault,
                 onTap: () => widget.viewModel.updateParams(
@@ -200,7 +201,7 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
             slideOffset: AppMotionDistances.base,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: TextField(
                 controller: _controller,
                 minLines: 2,
@@ -234,7 +235,10 @@ class _AffixFieldHeader extends StatelessWidget {
     final colors = context.colors;
     return Container(
       color: colors.elevatedBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 7,
+      ),
       child: Row(
         children: [
           AppBadge(

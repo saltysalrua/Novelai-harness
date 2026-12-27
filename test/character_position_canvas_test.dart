@@ -5,7 +5,7 @@ import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_card_item.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 
 import 'helpers/localized_test_app.dart';
 

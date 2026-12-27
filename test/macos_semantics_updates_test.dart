@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/main.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
-import 'package:novelai_harness/ui/core/theme/ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';

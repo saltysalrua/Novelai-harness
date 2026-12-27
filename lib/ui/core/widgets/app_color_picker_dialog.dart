@@ -180,7 +180,12 @@ class _AppColorPickerDialogState extends State<AppColorPickerDialog> {
       ],
       body: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+          padding: const EdgeInsets.fromLTRB(
+            22,
+            AppSpacing.sm,
+            22,
+            AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -513,12 +518,7 @@ class _GradientSlider extends StatelessWidget {
                               color: colors.borderHover,
                               width: 1.5,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
-                                blurRadius: 2,
-                              ),
-                            ],
+                            boxShadow: AppShadows.colorSwatchThumb,
                           ),
                         ),
                       ),

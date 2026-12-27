@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -169,8 +169,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     final isDownloadingThis = _downloadingKey == pack.file;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
       decoration: BoxDecoration(
         color: installed ? colors.primaryTint : colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -202,7 +205,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                           ),
                         ),
                         if (installed) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.sm),
                           AppBadge(
                             label:
                                 l10n.settingsDanbooruVectorPackInstalledBadge,
@@ -265,7 +268,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
             closeDuration: AppMotionDurations.quick,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: isDownloadingThis
                   ? ValueListenableBuilder<({double? ratio, String text})>(
                       valueListenable: _progressNotifier,
@@ -296,7 +299,12 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
         constraints: const BoxConstraints(maxHeight: 460),
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xl,
+            AppSpacing.xs,
+            AppSpacing.xl,
+            AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -340,7 +348,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 closeDuration: AppMotionDurations.quick,
                 enableBlur: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: isCustomDownloading
                       ? ValueListenableBuilder<({double? ratio, String text})>(
                           valueListenable: _progressNotifier,

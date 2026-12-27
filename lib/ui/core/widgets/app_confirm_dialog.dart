@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -64,7 +65,7 @@ class AppConfirmDialog extends StatelessWidget {
       autofocus: false,
       onClose: barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, 12),
+        padding: const EdgeInsets.fromLTRB(22, 6, 22, AppSpacing.md),
         child:
             contentWidget ??
             Text(
@@ -88,7 +89,10 @@ class AppConfirmDialog extends StatelessWidget {
           variant: isDestructive
               ? AppActionButtonVariant.danger
               : AppActionButtonVariant.primary,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: AppSpacing.sm,
+          ),
           autofocus: !isDestructive,
           onPressed: confirmAction,
         ),

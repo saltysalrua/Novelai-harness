@@ -3,7 +3,7 @@ import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -82,7 +82,7 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab> {
             : (constraints.maxWidth < 560 ? 16.0 : 32.0);
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 76),
+          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 76),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

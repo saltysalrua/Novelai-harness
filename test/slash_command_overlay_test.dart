@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/slash_command_catalog.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/slash_command_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/slash_suggestion_panel.dart';
 
 Skill _skill(String id, String name) => Skill(
   id: id,

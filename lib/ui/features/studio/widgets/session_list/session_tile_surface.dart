@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -7,12 +6,12 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
 typedef SessionContextMenuCallback =
@@ -71,7 +70,7 @@ class SessionTileCard extends StatelessWidget {
             children: [
               if (selecting)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
                   child: AppCheckbox(
                     value: isSelectedInBatch,
                     size: compact ? 18.0 : 16.0,
@@ -111,7 +110,7 @@ class SessionTileCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 formatSessionDateTime(session.lastModified, l10n),
                 style: TextStyle(
@@ -148,7 +147,7 @@ class SessionTileCard extends StatelessWidget {
 
           // 智能去重后的摘要预览
           if (showPreview) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpacing.xs),
             Text(
               preview,
               maxLines: 2,
@@ -161,7 +160,7 @@ class SessionTileCard extends StatelessWidget {
             ),
           ],
 
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
 
           // 底部低噪元数据条：消息数 · 模型芯片 · Token 统计 (弹性截断零溢出)
           Row(
@@ -181,7 +180,7 @@ class SessionTileCard extends StatelessWidget {
                 ),
               ),
               if (modelId.isNotEmpty) ...[
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -212,7 +211,7 @@ class SessionTileCard extends StatelessWidget {
                 if (modelId.isEmpty)
                   const Spacer()
                 else
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpacing.sm),
                 AppIconLabel(
                   leading: Icon(
                     Icons.token_outlined,

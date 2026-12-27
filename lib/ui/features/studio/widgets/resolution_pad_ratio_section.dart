@@ -127,7 +127,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
             _buildAspectGridRow(_ratioRow1, matchedPreset?.label),
             const SizedBox(height: 5),
             _buildAspectGridRow(_ratioRow2, matchedPreset?.label),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
 
             // 3. 总像素量小标题行 + 右侧紧凑「Opus 免费」锁胶囊
             Row(
@@ -148,7 +148,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                   borderRadius: BorderRadius.circular(AppRadius.pill),
                   focusBorderRadius: BorderRadius.circular(AppRadius.pill),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: AppSpacing.sm,
                     vertical: 3,
                   ),
                   backgroundColor: _lockOpusFree
@@ -174,7 +174,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                             ? colors.primary
                             : colors.textMuted,
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         l10n.opusFree,
                         style: TextStyle(
@@ -218,7 +218,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                 ],
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
 
             // 5. 紧凑无重复标题连续微调滑块
             AppNumberSlider(
@@ -306,7 +306,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
               Row(
                 children: [
                   Icon(Icons.star_rounded, size: 12, color: colors.primary),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     '${l10n.resolutionFavoritesSection} · ${favorites.length}',
                     style: TextStyle(
@@ -351,7 +351,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
               ),
             ],
             if (favorites.isNotEmpty && recents.isNotEmpty)
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             if (recents.isNotEmpty) ...[
               Row(
                 children: [
@@ -360,7 +360,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                     size: 12,
                     color: colors.textMuted,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Text(
                     l10n.resolutionRecentsSection,
                     style: TextStyle(
@@ -518,7 +518,10 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
           onTap: widget.onTap,
           borderRadius: BorderRadius.circular(AppRadius.sm),
           focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
           backgroundColor: isCurrent
               ? colors.primaryTint
               : colors.mutedBackground,
@@ -540,7 +543,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
                     color: isCurrent ? colors.primary : colors.textPrimary,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
               ],
               Text(
                 dimsText,
@@ -558,7 +561,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
               ),
               if (_hovered) ...[
                 if (widget.isFavorite && widget.onRename != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   _MiniChipAction(
                     icon: Icons.edit_outlined,
                     tooltip: l10n.resolutionRenameLabel,
@@ -567,7 +570,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
                   ),
                 ],
                 if (!widget.isFavorite && widget.onPromoteFavorite != null) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   _MiniChipAction(
                     icon: Icons.star_outline_rounded,
                     tooltip: l10n.resolutionFavoriteToggle,

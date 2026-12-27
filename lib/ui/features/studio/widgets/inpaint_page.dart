@@ -223,7 +223,7 @@ class _InpaintPageState extends State<InpaintPage> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(child: PageHeader(title: l10n.inpaintPageTitle)),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             AppActionButton(
               label: l10n.importImageDialogTitle,
               icon: Icons.add_photo_alternate_outlined,

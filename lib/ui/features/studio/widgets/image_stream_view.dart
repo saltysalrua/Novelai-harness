@@ -11,15 +11,15 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 
 part 'canvas/image_stream_cards.dart';
 
@@ -508,7 +508,12 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           final singleBottom = widget.compact ? compactBottomReserve : 24.0;
           return SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(20, singleTop, 20, singleBottom),
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              singleTop,
+              AppSpacing.xl,
+              singleBottom,
+            ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minHeight: (constraints.maxHeight - singleTop - singleBottom)
@@ -550,8 +555,8 @@ class _ImageStreamViewState extends State<ImageStreamView> {
             ),
             addAutomaticKeepAlives: false,
             padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
+              left: AppSpacing.xl,
+              right: AppSpacing.xl,
               top: topPadding,
               bottom: bottomPadding,
             ),
@@ -571,7 +576,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
             itemBuilder: (context, sliverIndex) {
               if (sliverIndex.isOdd) {
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
                   child: Center(
                     child: Container(
                       width: 8,

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
@@ -15,7 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// Tool 查看 Schema / 编辑 / 新建自定义工具对话框 (Pi 风格工具构建器)
@@ -138,7 +139,12 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         trigger: _errorShakeTrigger,
         child: SingleChildScrollView(
           controller: _scrollController,
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+          padding: const EdgeInsets.fromLTRB(
+            22,
+            AppSpacing.sm,
+            22,
+            AppSpacing.md,
+          ),
           child: isReadOnly
               ? _buildReadOnlySchemaBody(context)
               : _buildEditableFormBody(context),
@@ -195,7 +201,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
                 fontSize: 11,
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -218,7 +227,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         AppFieldLabel(label: l10n.toolFieldDescription),
         const SizedBox(height: 6),
         AppSoftContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
             desc.isNotEmpty ? desc : l10n.toolNoDescription,
             style: TextStyle(
@@ -235,7 +244,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         ),
         const SizedBox(height: 6),
         AppSoftContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
             _schemaController.text,
             style: TextStyle(
@@ -268,7 +277,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
           descriptionLabel: l10n.toolFieldDescription,
           descriptionHint: l10n.toolFieldDescriptionHint,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         SizedBox(
           width: double.infinity,
           child: Wrap(
@@ -313,10 +322,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
           ),
           decoration: appSoftInputDecoration(
             context,
-            contentPadding: const EdgeInsets.all(12),
+            contentPadding: const EdgeInsets.all(AppSpacing.md),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         AppFieldLabel(label: l10n.toolFieldOutputTemplate),
         const SizedBox(height: 6),
         TextField(
@@ -330,7 +339,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
           decoration: appSoftInputDecoration(
             context,
             hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),
-            contentPadding: const EdgeInsets.all(12),
+            contentPadding: const EdgeInsets.all(AppSpacing.md),
           ),
         ),
       ],
@@ -365,7 +374,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
                     color: colors.primary,
                   ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Text(
             l10n.toolCopySchema,
             style: TextStyle(

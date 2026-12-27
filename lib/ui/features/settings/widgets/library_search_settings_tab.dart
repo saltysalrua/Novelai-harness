@@ -21,7 +21,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/semantic_search_settings_section.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
@@ -193,7 +193,7 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
                 child: AppSegmentedCardBar<LibrarySearchSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,

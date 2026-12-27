@@ -64,7 +64,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     size: 32,
                     color: colors.textMuted.withValues(alpha: 0.7),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     l10n.libraryEditPosterTitle,
                     textAlign: TextAlign.center,
@@ -226,7 +226,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 4),
+            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
           ),
         ),
       ),
@@ -243,7 +243,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         slideOffset: AppMotionDistances.base,
         enableBlur: false,
         child: Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
           child: AppTextField(
             controller: _customCategoryController,
             hintText: l10n.libraryEditFieldCustomCategoryHint,
@@ -286,8 +286,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                             fontSize: 11.5,
                             iconSize: 13,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
                             ),
                             onTap: _fillStyleFromCurrentWorkspace,
                           ),
@@ -304,7 +304,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                         hintText: l10n.libraryEditFieldPrefixHint,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: AppSpacing.md),
                     _FieldLabel(text: l10n.libraryEditFieldSuffix),
                     const SizedBox(height: 6),
                     AppTextField(
@@ -341,8 +341,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                             fontSize: 11.5,
                             iconSize: 13,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
                             ),
                             onTap: _fillFromCurrentWorkspacePrompt,
                           ),
@@ -389,7 +389,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                                 _FieldLabel(
                                   text: l10n.metadataNegativePromptTitle,
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpacing.sm),
                                 Text(
                                   l10n.libraryEditCharacterOnlyBadge,
                                   style: TextStyle(
@@ -407,8 +407,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                               fontSize: 11.5,
                               iconSize: 13,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
                               ),
                               onTap: _fillFromCurrentWorkspaceNegative,
                             ),
@@ -443,15 +443,15 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
         controller: _tagsController,
         hintText: l10n.libraryEditFieldTagsHint,
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
 
       // 5.2 所属系列 (同一角色多形态或主题合集)
       _buildSeriesSection(context),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
 
       // 5.5 关联条目 (如服装关联所属角色)
       _buildLinkedEntriesSection(context),
-      const SizedBox(height: 16),
+      const SizedBox(height: AppSpacing.lg),
 
       // 6. 关联精准参考图与 Vibe Transfer
       _buildReferenceGuidesSection(context),
@@ -510,8 +510,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                   fontSize: 11,
                   iconSize: 12.5,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   onTap: _importCharactersFromWorkspace,
                 ),
@@ -522,8 +522,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                   fontSize: 11,
                   iconSize: 12.5,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
                   ),
                   onTap: () => _mutateState(
                     () => _characterDrafts.add(_DraftComboCharacter()),
@@ -534,10 +534,10 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           ],
         ),
         if (_characterDrafts.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.sm),
           for (var i = 0; i < _characterDrafts.length; i++) ...[
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
@@ -567,7 +567,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpacing.sm),
                       Expanded(
                         child: AppTextField(
                           controller: _characterDrafts[i].nameController,
@@ -685,7 +685,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                                 existingSeriesGroups,
                               ),
                             ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: AppSpacing.xs),
                         ],
                       ),
                 suffixIconConstraints: const BoxConstraints(
@@ -779,7 +779,12 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
             children: [
               for (final entry in selectedEntries)
                 Container(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 5, 4),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    AppSpacing.xs,
+                    5,
+                    AppSpacing.xs,
+                  ),
                   decoration: BoxDecoration(
                     color: colors.elevatedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
@@ -806,7 +811,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: AppSpacing.xs),
                       Text(
                         comboCategoryLabelOf(l10n, entry.category),
                         style: TextStyle(
@@ -843,8 +848,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     fontSize: 11.5,
                     iconSize: 13.5,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
                     onTap: () => _openLinkedEntriesPickerPopover(
                       btnCtx,

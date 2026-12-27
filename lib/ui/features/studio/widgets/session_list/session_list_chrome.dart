@@ -89,7 +89,12 @@ class SessionListBody extends StatelessWidget {
           SessionGroupHeader(:final bucket, :final label, :final isFirst) =>
             Padding(
               key: ValueKey('session_group_${bucket.name}'),
-              padding: EdgeInsets.fromLTRB(4, isFirst ? 2 : 12, 4, 6),
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.xs,
+                isFirst ? 2 : AppSpacing.md,
+                AppSpacing.xs,
+                6,
+              ),
               child: Text(
                 label,
                 style: TextStyle(
@@ -224,7 +229,12 @@ class SessionListCompactLayout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            0,
+          ),
           child: Row(
             children: [
               AppIconButton(
@@ -263,7 +273,7 @@ class SessionListCompactLayout extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               if (props.sessions.isNotEmpty) ...[
                 AppIconButton(
                   icon: props.selecting
@@ -288,7 +298,7 @@ class SessionListCompactLayout extends StatelessWidget {
                 iconSize: 15,
                 height: 36,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 onPressed: props.showBusyVisual
                     ? null
                     : props.onCreateNewSession,
@@ -298,7 +308,12 @@ class SessionListCompactLayout extends StatelessWidget {
         ),
 
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            10,
+            AppSpacing.md,
+            0,
+          ),
           child: AppSearchField(
             controller: props.searchController,
             hintText: l10n.sessionSearchHint,
@@ -312,7 +327,7 @@ class SessionListCompactLayout extends StatelessWidget {
 
         if (hasFilters)
           Padding(
-            padding: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
             child: SessionFilterChipsBar(
               options: props.filterOptions,
               activeFilter: props.activeFilter,
@@ -329,9 +344,17 @@ class SessionListCompactLayout extends StatelessWidget {
           closeDuration: AppMotionDurations.quick,
           enableBlur: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.sm,
+              AppSpacing.md,
+              2,
+            ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -456,7 +479,7 @@ class SessionListDesktopLayout extends StatelessWidget {
                     variant: AppIconButtonVariant.ghost,
                     onPressed: props.showBusyVisual ? null : props.onBack,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Row(
                       children: [
@@ -507,7 +530,12 @@ class SessionListDesktopLayout extends StatelessWidget {
 
           // 搜索与批量管理合一工具行
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              6,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -538,7 +566,7 @@ class SessionListDesktopLayout extends StatelessWidget {
           // 条件筛选胶囊条（空会话 / 时间范围 / 模型）
           if (hasFilters)
             Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: 2),
               child: SessionFilterChipsBar(
                 options: props.filterOptions,
                 activeFilter: props.activeFilter,
@@ -550,7 +578,12 @@ class SessionListDesktopLayout extends StatelessWidget {
 
           if (props.hasActiveFilter && !props.selecting)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                2,
+                AppSpacing.lg,
+                2,
+              ),
               child: Text(
                 '${props.filtered.length} / ${props.sessions.length}',
                 style: TextStyle(
@@ -569,11 +602,16 @@ class SessionListDesktopLayout extends StatelessWidget {
             closeDuration: AppMotionDurations.quick,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                AppSpacing.xs,
+              ),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 4,
+                  vertical: AppSpacing.xs,
                 ),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
@@ -603,7 +641,12 @@ class SessionListDesktopLayout extends StatelessWidget {
                   scrollController: props.scrollController,
                   entries: props.entries,
                   currentId: props.currentId,
-                  listPadding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  listPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    10,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
                   hasActiveFilter: props.hasActiveFilter,
                   compact: false,
                   selecting: props.selecting,

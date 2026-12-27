@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -12,6 +13,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
@@ -23,7 +25,6 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 
 part 'resolution_pad_ratio_section.dart';
 
@@ -324,7 +325,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: AppSpacing.xs),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -343,7 +344,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     iconColor: isFav ? colors.primary : colors.textMuted,
                     onPressed: () => _handleToggleCurrentFavorite(context),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                 ],
                 if (widget.showCostBadge)
                   AppBadge(
@@ -359,7 +360,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮 (仅在预览尺寸变化时局部刷新)
         ValueListenableBuilder<({int width, int height, bool isDragging})>(
@@ -416,7 +417,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     _applyDimensions(w, h);
                   },
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 _buildOrientationButton(
                   icon: Icons.crop_portrait_rounded,
                   tooltip: l10n.resolutionOrientationPortrait,
@@ -432,7 +433,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     _applyDimensions(w, h);
                   },
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
                 _buildOrientationButton(
                   icon: Icons.crop_square_rounded,
                   tooltip: ResolutionPresetHelper.supportsSquare(category)
@@ -452,7 +453,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         }
                       : null,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.xs),
 
                 // 宽高快速交换按钮
                 AppIconButton(
@@ -466,7 +467,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             );
           },
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         // 视图切换分段条：[ 手写板 | 比例像素 ]
         AppSegmentedCardBar<_ResolutionInputMode>(
@@ -489,7 +490,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
           fontSize: 12,
           onValueChanged: (mode) => setState(() => _inputMode = mode),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
 
         // 控制块 2：直接数值输入行 (两模式共用，高度 36，填满整行)
         Row(
@@ -508,7 +509,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
               child: Text(
                 '×',
                 style: TextStyle(
@@ -543,7 +544,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 ),
                 curve: AppMotionCurves.smoothOut,
                 height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: colors.mutedBackground,
@@ -810,7 +811,7 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpacing.xs),
           Expanded(
             child: Focus(
               onFocusChange: (hasFocus) {
@@ -1022,7 +1023,7 @@ class _ResolutionPadSelectionPainter extends CustomPainter {
     canvas.drawCircle(
       cornerHandle.translate(0, 0.8),
       6.0,
-      Paint()..color = Colors.black.withValues(alpha: 0.15),
+      Paint()..color = AppChromeColors.black.withValues(alpha: 0.15),
     );
     canvas.drawCircle(
       cornerHandle,
