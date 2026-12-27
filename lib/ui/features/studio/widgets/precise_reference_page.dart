@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -560,18 +561,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // 空状态或参考图卡片列表
         if (refs.isEmpty)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: context.flatFallbackBorder,
-              boxShadow: context.shadowSurface,
-            ),
-            child: AppEmptyState(
-              icon: Icons.style_outlined,
-              title: l10n.referenceEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.style_outlined,
+                title: l10n.referenceEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else
@@ -716,16 +715,13 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // V4 / V4.5 全局强度归一化开关 (仅编码式 Vibe 且存在条目时显示)
         if (vibes.isNotEmpty && model.usesEncodedVibeTransfer) ...[
-          Container(
+          AppCard(
+            borderWidth: 0,
+            radius: AppRadius.md,
+            backgroundColor: colors.elevatedBackground,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: context.flatFallbackBorder,
-              boxShadow: context.shadowSurface,
             ),
             child: Row(
               children: [
@@ -753,18 +749,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // 空状态或 Vibe 卡片列表
         if (vibes.isEmpty)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: context.flatFallbackBorder,
-              boxShadow: context.shadowSurface,
-            ),
-            child: AppEmptyState(
-              icon: Icons.auto_awesome_motion_outlined,
-              title: l10n.vibeEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.auto_awesome_motion_outlined,
+                title: l10n.vibeEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else
@@ -849,18 +843,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         const SizedBox(height: AppSpacing.lg),
 
         if (img2img == null)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: context.flatFallbackBorder,
-              boxShadow: context.shadowSurface,
-            ),
-            child: AppEmptyState(
-              icon: Icons.transform_outlined,
-              title: l10n.img2imgEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.transform_outlined,
+                title: l10n.img2imgEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else

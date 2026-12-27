@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -147,9 +148,9 @@ class PromptEditorCard extends StatelessWidget {
     final Widget framedEditorField = embedded
         ? editorField
         : Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppSpacing.sm,
-              AppSpacing.sm,
+              headerTags.isNotEmpty ? AppSpacing.xs : AppSpacing.sm,
               AppSpacing.sm,
               AppSpacing.xs,
             ),
@@ -362,6 +363,7 @@ class _QuickActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
     return AppTooltip(
       message: tooltip,
       child: AppTactileSurface(
@@ -370,7 +372,9 @@ class _QuickActionButton extends StatelessWidget {
         height: 28,
         constraints: const BoxConstraints(minWidth: 28),
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        backgroundColor: colors.cardBackground,
+        backgroundColor: isOnElevated
+            ? colors.cardBackground
+            : colors.elevatedBackground,
         hoverColor: context.isDarkMode
             ? colors.mutedBackground
             : colors.primaryTint,
@@ -401,7 +405,7 @@ class _QuickActionButton extends StatelessWidget {
   }
 }
 
-/// 只读标签面板 (灰底 + 与输入区隔开的细分割线)
+/// 只读标签面板 (圆角内嵌柔底，与 tonal 卡片层次保持一致)
 class _TagPanel extends StatelessWidget {
   final List<GrayTag> tags;
   final bool atTop;
@@ -411,25 +415,40 @@ class _TagPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.mutedBackground.withValues(alpha: atTop ? 0.5 : 0.35),
-        border: atTop
-            ? Border(bottom: BorderSide(color: colors.borderSubtle))
-            : Border(top: BorderSide(color: colors.borderSubtle)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < tags.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.xs),
-            _TagRow(tag: tags[i]),
-          ],
-        ],
+    return Padding(
+      padding: atTop
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              0,
+            )
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.mutedBackground.withValues(alpha: atTop ? 0.55 : 0.4),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < tags.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.xs),
+                _TagRow(tag: tags[i]),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -3,7 +3,6 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
@@ -23,25 +22,16 @@ class ParametersAdvancedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final params = viewModel.params;
 
     return AppCollapsibleSection(
       title: l10n.paramsSectionAdvanced,
-      isCard: true,
-      outlined: false,
-      backgroundColor: colors.elevatedBackground,
-      radius: AppRadius.lg,
-      headerPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.md,
-      ),
-      contentPadding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.xs,
-        AppSpacing.md,
-        AppSpacing.md,
+      isCard: false,
+      headerPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      contentPadding: const EdgeInsets.only(
+        top: AppSpacing.sm,
+        bottom: AppSpacing.sm,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,19 +83,6 @@ class ParametersAdvancedSection extends StatelessWidget {
                         onChanged: (val) =>
                             viewModel.canvas.setEnableWatermark(val),
                       ),
-                      AppPanelReveal(
-                        visible: showKeepOriginal,
-                        openDuration: AppMotionDurations.fast,
-                        closeDuration: AppMotionDurations.quick,
-                        slideOffset: AppMotionDistances.base,
-                        enableBlur: false,
-                        child: AppSettingTile.switchTile(
-                          title: l10n.paramsKeepOriginalImage,
-                          value: viewModel.canvas.keepOriginalImage,
-                          onChanged: (val) =>
-                              viewModel.canvas.setKeepOriginalImage(val),
-                        ),
-                      ),
                     ],
                   ),
                   AppPanelReveal(
@@ -124,6 +101,23 @@ class ParametersAdvancedSection extends StatelessWidget {
                               viewModel.canvas.updateWatermarkConfig(newCfg),
                           viewModel: viewModel,
                         ),
+                      ),
+                    ),
+                  ),
+                  AppPanelReveal(
+                    visible: showKeepOriginal,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: AppMotionDistances.base,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
+                      child: AppSettingTile.switchTile(
+                        title: l10n.paramsKeepOriginalImage,
+                        value: viewModel.canvas.keepOriginalImage,
+                        margin: EdgeInsets.zero,
+                        onChanged: (val) =>
+                            viewModel.canvas.setKeepOriginalImage(val),
                       ),
                     ),
                   ),

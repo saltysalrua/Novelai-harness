@@ -9,7 +9,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
-import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -167,20 +166,34 @@ class WatermarkPadPicker extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
 
-            // 3-4. 智能选位模式 & 自动对比度 (合并入分组容器)
-            AppSettingGroup(
-              children: [
-                AppSettingTile.switchTile(
-                  title: l10n.watermarkAutoPosition,
-                  value: config.autoPosition,
-                  onChanged: (v) => onChanged(config.copyWith(autoPosition: v)),
-                ),
-                AppSettingTile.switchTile(
-                  title: l10n.watermarkAutoContrast,
-                  value: config.autoContrast,
-                  onChanged: (v) => onChanged(config.copyWith(autoContrast: v)),
-                ),
-              ],
+            // 3-4. 智能选位模式 & 自动对比度 (二级内嵌卡片，与外层 elevatedBackground 形成清晰层次)
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: context.flatFallbackBorder,
+                boxShadow: context.shadowControl,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _WatermarkSwitchRow(
+                    title: l10n.watermarkAutoPosition,
+                    value: config.autoPosition,
+                    onChanged: (v) =>
+                        onChanged(config.copyWith(autoPosition: v)),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  _WatermarkSwitchRow(
+                    title: l10n.watermarkAutoContrast,
+                    value: config.autoContrast,
+                    onChanged: (v) =>
+                        onChanged(config.copyWith(autoContrast: v)),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
 
@@ -434,6 +447,61 @@ void showWatermarkSnackBar(BuildContext context, String message) {
   );
 }
 
+/// 水印面板内嵌开关行 (置于二级 cardBackground 容器中，整行可点击并带悬停反馈)
+class _WatermarkSwitchRow extends StatelessWidget {
+  final String title;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _WatermarkSwitchRow({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: AppTactileSurface(
+        tier: AppTactileTier.row,
+        onTap: () => onChanged(!value),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.sm,
+        ),
+        hoverColor: context.groupedRowHoverColor,
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
+        focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
+        semanticToggled: value,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            ExcludeSemantics(
+              child: AppSwitch(
+                value: value,
+                onChanged: onChanged,
+                semanticLabel: title,
+                canRequestFocus: false,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// 水印位置胶囊 (复用角色位置设定中的胶囊视觉与交互)
 class _WatermarkPositionPill extends StatelessWidget {
   final String label;
@@ -449,51 +517,46 @@ class _WatermarkPositionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final foreground = isSelected ? colors.onPrimary : colors.primary;
     return Tooltip(
       message: context.l10n.watermarkPositionPillTooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.button,
         onTap: onTap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 3,
+        ),
+        backgroundColor: isSelected ? colors.primary : colors.cardBackground,
+        hoverColor: isSelected
+            ? Color.alphaBlend(
+                colors.onPrimary.withValues(alpha: 0.12),
+                colors.primary,
+              )
+            : context.groupedRowHoverColor,
+        borderColor: isSelected ? null : context.flatFallbackBorderColor,
+        hoverBorderColor: !isSelected && context.isFlatShadowMode
+            ? colors.borderHover
+            : null,
+        boxShadow: isSelected ? null : context.shadowControl,
         borderRadius: BorderRadius.circular(AppRadius.pill),
         focusBorderRadius: BorderRadius.circular(AppRadius.pill),
         semanticButton: true,
-        child: AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
-          ),
-          curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 3,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected ? colors.primary : colors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            border: isSelected
-                ? Border.all(color: colors.primary, width: 1.0)
-                : context.flatFallbackBorder,
-            boxShadow: context.shadowControl,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.open_with_rounded,
-                size: 12,
-                color: isSelected ? colors.onPrimary : colors.primary,
+        semanticSelected: isSelected,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.open_with_rounded, size: 12, color: foreground),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              context.l10n.watermarkPositionPillLabel(label),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: foreground,
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                context.l10n.watermarkPositionPillLabel(label),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? colors.onPrimary : colors.primary,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

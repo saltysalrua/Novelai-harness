@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dar
 import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
@@ -23,7 +24,7 @@ enum AppDropdownVariant {
   /// 药丸胶囊形态 (高 28px，圆角 9999px，适合行内椭圆切换)
   pill,
 
-  /// 紧凑芯片形态 (高 28px，圆角 6px，暖纸/深灰底轻描边，适合提示词卡工具条与 AppToolChip 并排)
+  /// 紧凑芯片形态 (高 28px，圆角 6px，随表面色阶自适应无框微阴影，适合提示词卡工具条与 AppToolChip 并排)
   chip,
 
   /// 紧凑形态 (高 32px，圆角 8px，适合标题栏/工具条内嵌)
@@ -315,6 +316,9 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           : colors.textMuted.withValues(alpha: 0.45),
     );
 
+    final chipBaseBg = AppSurfaceToneScope.isOnElevatedSurface(context)
+        ? colors.cardBackground
+        : colors.elevatedBackground;
     final triggerFillColor = !widget.enabled
         ? colors.mutedBackground
         : switch (widget.variant) {
@@ -329,13 +333,14 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                       colors.mutedBackground,
                     )
                   : colors.mutedBackground,
-            AppDropdownVariant.chip => colors.canvasBackground,
+            AppDropdownVariant.chip =>
+              _isHovered
+                  ? Color.alphaBlend(colors.borderSubtle, chipBaseBg)
+                  : chipBaseBg,
             AppDropdownVariant.pill =>
               _isHovered ? colors.mutedBackground : colors.elevatedBackground,
           };
-    final hasStaticBorder =
-        widget.variant == AppDropdownVariant.chip ||
-        widget.variant == AppDropdownVariant.pill;
+    final hasStaticBorder = widget.variant == AppDropdownVariant.pill;
     final triggerBorderColor = !widget.enabled
         ? colors.borderSubtle
         : (_isHovered ? colors.borderHover : colors.borderDefault);

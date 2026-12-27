@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
@@ -229,34 +230,43 @@ Widget? buildPositivePromptToolbar(
 ) {
   if (viewModel.isComfyUiMode) return null;
   final params = viewModel.params;
-  final colors = context.colors;
   final l10n = context.l10n;
 
-  final quality = AppDropdown<String>.simple(
-    value: resolveQualityPreset(params),
-    items: NovelAiQualityTagsHelper.getAvailablePresets(params.model),
-    labelOf: (p) =>
-        '${l10n.promptsQualityTags}: ${promptPresetLabel(context, p)}',
-    variant: AppDropdownVariant.chip,
-    isExpanded: false,
-    onChanged: (preset) => applyPromptQualityPreset(viewModel, preset),
-  );
-  final transparent = AppToolChip(
-    isSelected: params.transparentBg,
-    icon: params.transparentBg ? Icons.check_rounded : Icons.close_rounded,
-    label: l10n.promptsTransparentBackground,
-    height: 28,
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-    unselectedBackgroundColor: colors.cardBackground,
-    borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
-    onTap: () => togglePromptTransparentBg(viewModel, promptController),
-  );
-  return Wrap(
-    alignment: WrapAlignment.end,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 6,
-    runSpacing: 6,
-    children: [if (params.model.isV5) transparent, quality],
+  return Builder(
+    builder: (toolbarContext) {
+      final colors = toolbarContext.colors;
+      final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(
+        toolbarContext,
+      );
+      final quality = AppDropdown<String>.simple(
+        value: resolveQualityPreset(params),
+        items: NovelAiQualityTagsHelper.getAvailablePresets(params.model),
+        labelOf: (p) =>
+            '${l10n.promptsQualityTags}: ${promptPresetLabel(toolbarContext, p)}',
+        variant: AppDropdownVariant.chip,
+        isExpanded: false,
+        onChanged: (preset) => applyPromptQualityPreset(viewModel, preset),
+      );
+      final transparent = AppToolChip(
+        isSelected: params.transparentBg,
+        icon: params.transparentBg ? Icons.check_rounded : Icons.close_rounded,
+        label: l10n.promptsTransparentBackground,
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        unselectedBackgroundColor: isOnElevated
+            ? colors.cardBackground
+            : colors.elevatedBackground,
+        borderColor: toolbarContext.flatFallbackBorderColor,
+        onTap: () => togglePromptTransparentBg(viewModel, promptController),
+      );
+      return Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [if (params.model.isV5) transparent, quality],
+      );
+    },
   );
 }
 
