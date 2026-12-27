@@ -312,14 +312,19 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              l10n.resolutionTitle,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
+            Expanded(
+              child: Text(
+                l10n.resolutionTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
+            const SizedBox(width: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -486,54 +491,18 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         ),
         const SizedBox(height: 8),
 
-        // 控制块 2：直接数值输入行 (两模式共用，高度 36，填满整行)
-        Row(
-          children: [
-            // 宽度输入框 (带前缀 'W')
-            Expanded(
-              child: _DimensionInputField(
-                prefix: 'W',
-                controller: _widthController,
-                focusNode: _widthFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.width;
-                  _applyDimensions(parsed, widget.height);
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                '×',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            // 高度输入框 (带前缀 'H')
-            Expanded(
-              child: _DimensionInputField(
-                prefix: 'H',
-                controller: _heightController,
-                focusNode: _heightFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.height;
-                  _applyDimensions(widget.width, parsed);
-                },
-              ),
-            ),
-            const SizedBox(width: 6),
-
+        // 控制块 2：直接数值输入行 (两模式共用，高度 36，窄宽度/高缩放下自动将比例徽章折行)
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 290;
             // 比例与像素总量徽章 (独立监听预览尺寸，避免拖拽重建整行输入框)
-            AnimatedContainer(
+            final ratioBadge = AnimatedContainer(
               duration: AppMotion.resolveDuration(
                 context,
                 AppMotionDurations.quick,
               ),
               curve: AppMotionCurves.smoothOut,
-              height: 36,
+              height: compact ? 28 : 36,
               padding: const EdgeInsets.symmetric(horizontal: 8),
               alignment: Alignment.center,
               decoration: BoxDecoration(
@@ -569,8 +538,57 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                       );
                     },
                   ),
-            ),
-          ],
+            );
+
+            final inputsRow = Row(
+              children: [
+                // 宽度输入框 (带前缀 'W')
+                Expanded(
+                  child: _DimensionInputField(
+                    prefix: 'W',
+                    controller: _widthController,
+                    focusNode: _widthFocusNode,
+                    onSubmitted: (val) {
+                      final parsed = int.tryParse(val) ?? widget.width;
+                      _applyDimensions(parsed, widget.height);
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '×',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+                // 高度输入框 (带前缀 'H')
+                Expanded(
+                  child: _DimensionInputField(
+                    prefix: 'H',
+                    controller: _heightController,
+                    focusNode: _heightFocusNode,
+                    onSubmitted: (val) {
+                      final parsed = int.tryParse(val) ?? widget.height;
+                      _applyDimensions(widget.width, parsed);
+                    },
+                  ),
+                ),
+                if (!compact) ...[const SizedBox(width: 6), ratioBadge],
+              ],
+            );
+
+            if (!compact) {
+              return inputsRow;
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [inputsRow, const SizedBox(height: 6), ratioBadge],
+            );
+          },
         ),
         const SizedBox(height: 10),
 

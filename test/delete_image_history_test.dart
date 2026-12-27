@@ -167,13 +167,17 @@ void main() {
 
         // 点击从历史记录删除
         await tester.tap(find.text('从历史记录删除'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-        // 菜单关闭，图片已删除
+        // 菜单关闭，图片已删除并展示限时撤回提示
         expect(find.text('从历史记录删除'), findsNothing);
         expect(vm.canvas.gallery.isEmpty, isTrue);
         expect(vm.canvas.selectedImage, isNull);
         expect(find.text('已从历史记录删除图片'), findsOneWidget);
+
+        // 等待撤回倒计时结束并提交软删，避免测试结束残留挂起定时器
+        await tester.pumpAndSettle();
       },
     );
   });
