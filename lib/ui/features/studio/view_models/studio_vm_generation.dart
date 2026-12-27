@@ -328,7 +328,7 @@ mixin _StudioGenerationMixin on _StudioCore {
   /// 刷新账号与体力信息（带代次校验，防止快速切换 Key 时旧响应回写覆盖新账号）
   @override
   Future<void> refreshAccountInfo({bool showError = false}) async {
-    final epoch = ++_accountRefreshEpoch;
+    final token = _accountRefreshGuard.next();
     final activeKeyId = _config.effectiveActiveNovelAiKeyId;
     final apiKey = _config.novelAiKey.trim();
     if (apiKey.isEmpty) {
@@ -350,14 +350,14 @@ mixin _StudioGenerationMixin on _StudioCore {
 
     try {
       final fetched = await _repository.fetchAccountInfo(apiKey: apiKey);
-      if (isDisposed || epoch != _accountRefreshEpoch) return;
+      if (!isAlive || !_accountRefreshGuard.isCurrent(token)) return;
       _accountInfo = fetched;
       if (activeKeyId.isNotEmpty) {
         _accountInfoByKeyId[activeKeyId] = fetched;
         _accountErrorByKeyId.remove(activeKeyId);
       }
     } catch (e) {
-      if (isDisposed || epoch != _accountRefreshEpoch) return;
+      if (!isAlive || !_accountRefreshGuard.isCurrent(token)) return;
       if (showError) {
         _accountInfo = null;
         if (activeKeyId.isNotEmpty) {
@@ -371,7 +371,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
       }
     } finally {
-      if (!isDisposed && epoch == _accountRefreshEpoch) {
+      if (isAlive && _accountRefreshGuard.isCurrent(token)) {
         _isLoadingAccount = false;
         notifyListeners();
       }
@@ -384,7 +384,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     final keys = _config.effectiveNovelAiKeys;
     if (keys.isEmpty) return;
 
-    final epoch = ++_refreshAllAccountsEpoch;
+    final token = _refreshAllAccountsGuard.next();
     _isRefreshingAllAccounts = true;
     for (final item in keys) {
       _accountErrorByKeyId.remove(item.id);
@@ -402,24 +402,24 @@ mixin _StudioGenerationMixin on _StudioCore {
           }
           try {
             final info = await _repository.fetchAccountInfo(apiKey: apiKey);
-            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
+            if (!isAlive || !_refreshAllAccountsGuard.isCurrent(token)) return;
             _accountInfoByKeyId[item.id] = info;
             _accountErrorByKeyId.remove(item.id);
             if (item.id == _config.effectiveActiveNovelAiKeyId) {
               _accountInfo = info;
             }
           } catch (e) {
-            if (isDisposed || epoch != _refreshAllAccountsEpoch) return;
+            if (!isAlive || !_refreshAllAccountsGuard.isCurrent(token)) return;
             _accountInfoByKeyId.remove(item.id);
             _accountErrorByKeyId[item.id] = '$e';
           }
-          if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
+          if (isAlive && _refreshAllAccountsGuard.isCurrent(token)) {
             notifyListeners();
           }
         }),
       );
     } finally {
-      if (!isDisposed && epoch == _refreshAllAccountsEpoch) {
+      if (isAlive && _refreshAllAccountsGuard.isCurrent(token)) {
         _isRefreshingAllAccounts = false;
         notifyListeners();
       }

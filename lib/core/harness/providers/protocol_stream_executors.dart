@@ -43,7 +43,7 @@ class AnthropicMessagesExecutor {
     this.supportsVision = true,
     this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
     this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.shared;
+  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
 
   Stream<HarnessEvent> execute({
     required String endpoint,

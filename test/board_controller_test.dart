@@ -26,7 +26,7 @@ NaiGeneratedImage _makeImage(String id) {
 }
 
 /// 隔离测试用假宿主：记录全部回调，不引入 StudioViewModel 构造涟漪
-class _FakeBoardHost implements BoardControllerHost {
+class _FakeBoardHost implements BoardHost {
   NaiGeneratedImage? selectedImage;
   final List<String> chatMessages = [];
   int notifyCount = 0;

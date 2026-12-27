@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 enum StudioSidebarTab { parameters, prompts, reference, inpaint, library }
 
 /// 布局持久化领域控制器的宿主最小接口。
-abstract interface class LayoutControllerHost {
+abstract interface class LayoutHost {
   void syncUiZoomInMemory(double zoom);
   void requestGlobalNotify();
 }
@@ -16,10 +16,15 @@ abstract interface class LayoutControllerHost {
 /// 工作台布局与持久化偏好独立领域控制器：
 /// 集中管理三栏分割线、侧栏页签与折叠、提示词输入框高度与 UI 缩放防抖落盘。
 class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
-  LayoutController({required this._host, required this._configService});
+  LayoutController({
+    required this._host,
+    required this._configService,
+    AppUiZoomController? uiZoomController,
+  }) : _uiZoomController = uiZoomController ?? AppUiZoomController.instance;
 
-  final LayoutControllerHost _host;
+  final LayoutHost _host;
   final ConfigService _configService;
+  final AppUiZoomController _uiZoomController;
 
   double _splitLeftWidth = 320.0;
   double _splitRightWidth = 400.0;
@@ -47,7 +52,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   double get splitLeftWidth => _splitLeftWidth;
   double get splitRightWidth => _splitRightWidth;
-  double get uiZoom => AppUiZoomController.instance.zoom.value;
+  double get uiZoom => _uiZoomController.zoom.value;
   StudioSidebarTab get activeSidebarTab => _activeSidebarTab;
   bool get promptTabbedMode => _promptTabbedMode;
   int get promptActiveTab => _promptActiveTab;
@@ -65,13 +70,12 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   double get characterNegativePromptHeight => _characterNegativePromptHeight;
 
   void _broadcastLocal() {
-    if (!isAlive) return;
-    super.notifyListeners();
+    notifyListeners();
   }
 
   void _broadcastShell() {
     if (!isAlive) return;
-    super.notifyListeners();
+    notifyListeners();
     _host.requestGlobalNotify();
   }
 
@@ -132,7 +136,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   double zoomOutUi() => _applyUiZoom(-AppUiZoomController.step);
 
   void resetUiZoom() {
-    AppUiZoomController.instance.reset();
+    _uiZoomController.reset();
     _host.syncUiZoomInMemory(1.0);
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = null;
@@ -141,7 +145,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   double _applyUiZoom(double delta) {
-    final value = AppUiZoomController.instance.adjust(delta);
+    final value = _uiZoomController.adjust(delta);
     _host.syncUiZoomInMemory(value);
     _uiZoomDirty = true;
     _uiZoomSaveTimer?.cancel();

@@ -4,7 +4,7 @@ part of 'studio_view_model.dart';
 /// 每个适配器只暴露对应 Controller 所需的窄接口，阻断跨领域直接耦合 StudioViewModel 全貌。
 
 /// 大画布领域控制器的宿主适配器
-class _StudioBoardHost implements BoardControllerHost {
+class _StudioBoardHost implements BoardHost {
   _StudioBoardHost(this._vm);
 
   final StudioViewModel _vm;
@@ -37,7 +37,7 @@ class _StudioBoardHost implements BoardControllerHost {
   String get boardSaveDirectory => _vm._config.saveDirectory;
 
   @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }
 
 /// 对话与会话领域控制器的宿主适配器
@@ -102,7 +102,7 @@ class _StudioChatSessionHost implements ChatSessionHost {
       _vm._handleSlashCommand(command);
 
   @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }
 
 /// 主画板与图库领域控制器的宿主适配器
@@ -230,8 +230,8 @@ class _StudioPromptLibraryHost implements PromptLibraryHost {
 }
 
 /// 全域云同步领域控制器的本地数据宿主适配器
-class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
-  _StudioCloudSyncAdapter(this._vm);
+class _StudioCloudSyncHost implements CloudSyncHost {
+  _StudioCloudSyncHost(this._vm);
 
   final StudioViewModel _vm;
 
@@ -253,7 +253,7 @@ class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
 
   @override
   PromptLibraryVectorService? get vectorService =>
-      PromptLibraryVectorService.instance;
+      _vm._promptLibraryVectorService;
 
   @override
   Future<void> onPromptLibraryApplied() => _vm.library.reloadFromDisk();
@@ -263,7 +263,7 @@ class _StudioCloudSyncAdapter implements CloudSyncLocalAdapter {
 
   @override
   Future<void> onUsageLedgerApplied() async {
-    _vm._notifyFromBoard();
+    _vm._notifyShell();
   }
 
   @override
@@ -323,7 +323,7 @@ class _StudioInboxOrganizerHost implements InboxOrganizerHost {
 }
 
 /// 局部修复领域控制器的宿主适配器
-class _StudioInpaintHost implements InpaintControllerHost {
+class _StudioInpaintHost implements InpaintHost {
   _StudioInpaintHost(this._vm);
 
   final StudioViewModel _vm;
@@ -385,7 +385,7 @@ class _StudioInpaintHost implements InpaintControllerHost {
   }) => _vm.reportError(message, source: source, notify: notify);
 
   @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }
 
 /// Harness 工具装配器的宿主适配器
@@ -631,11 +631,11 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
       _vm.workbench.recordRecentResolution(width, height);
 
   @override
-  void notifyHost() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }
 
 /// 工作台参数/角色/参考领域控制器的宿主适配器
-class _StudioWorkbenchHost implements WorkbenchControllerHost {
+class _StudioWorkbenchHost implements WorkbenchHost {
   _StudioWorkbenchHost(this._vm);
 
   final StudioViewModel _vm;
@@ -685,11 +685,11 @@ class _StudioWorkbenchHost implements WorkbenchControllerHost {
   }) => _vm.reportError(message, source: source, notify: notify);
 
   @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }
 
 /// ComfyUI 模式领域控制器的宿主适配器
-class _StudioComfyUiHost implements ComfyUiControllerHost {
+class _StudioComfyUiHost implements ComfyUiHost {
   _StudioComfyUiHost(this._vm);
 
   final StudioViewModel _vm;
@@ -746,13 +746,10 @@ class _StudioComfyUiHost implements ComfyUiControllerHost {
     AppNoticeSource source = AppNoticeSource.comfyUi,
     bool notify = true,
   }) => _vm.reportError(message, source: source, notify: notify);
-
-  @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
 }
 
 /// 布局持久化领域控制器的宿主适配器
-class _StudioLayoutHost implements LayoutControllerHost {
+class _StudioLayoutHost implements LayoutHost {
   _StudioLayoutHost(this._vm);
 
   final StudioViewModel _vm;
@@ -763,5 +760,5 @@ class _StudioLayoutHost implements LayoutControllerHost {
   }
 
   @override
-  void requestGlobalNotify() => _vm._notifyFromBoard();
+  void requestGlobalNotify() => _vm._notifyShell();
 }

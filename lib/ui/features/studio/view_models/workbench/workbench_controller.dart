@@ -11,6 +11,7 @@ import 'package:novelai_harness/data/services/notification_history_service.dart'
 import 'package:novelai_harness/data/services/prompt_token_counter_service.dart';
 import 'package:novelai_harness/data/services/vibe_transfer_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
@@ -23,7 +24,7 @@ part 'workbench_controller_img2img.dart';
 part 'workbench_controller_resolutions.dart';
 
 /// 工作台生图参数 / 多角色 / 参考引导控制器的宿主最小接口。
-abstract interface class WorkbenchControllerHost {
+abstract interface class WorkbenchHost {
   AppConfig get config;
   InpaintParams get inpaintParams;
   AppLocalizations get l10n;
@@ -61,16 +62,21 @@ class WorkbenchController extends ChangeNotifier
         _WorkbenchImg2ImgMixin,
         _WorkbenchResolutionsMixin {
   WorkbenchController({
-    required WorkbenchControllerHost host,
+    required WorkbenchHost host,
     required ConfigService configService,
     required NovelAiRepository repository,
     CanvasModeController? canvasMode,
+    TagSearchController? tagSearchController,
+    PromptTokenCounterService? promptTokenCounterService,
   }) {
     _host = host;
     _configService = configService;
     _repository = repository;
     _canvasMode = canvasMode ?? CanvasModeController();
     _ownsCanvasMode = canvasMode == null;
+    _tagSearchController = tagSearchController ?? TagSearchController();
+    _promptTokenCounterService =
+        promptTokenCounterService ?? PromptTokenCounterService.instance;
     _wasEditingCharacters = _canvasMode.isEditingCharacters;
     _canvasMode.addListener(_onCanvasModeChanged);
   }
@@ -90,11 +96,13 @@ class WorkbenchController extends ChangeNotifier
 }
 
 mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
-  late final WorkbenchControllerHost _host;
+  late final WorkbenchHost _host;
   late final ConfigService _configService;
   late final NovelAiRepository _repository;
   late final CanvasModeController _canvasMode;
   late final bool _ownsCanvasMode;
+  late final TagSearchController _tagSearchController;
+  late final PromptTokenCounterService _promptTokenCounterService;
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
   final ValueNotifier<int> _promptTextNotifier = ValueNotifier<int>(0);
@@ -107,8 +115,8 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
   String? _selectedCharacterId;
 
   // 参考引导态
-  int _preciseRefSeq = 0;
-  int _vibeRefSeq = 0;
+  final AsyncRequestGuard _preciseRefGuard = AsyncRequestGuard();
+  final AsyncRequestGuard _vibeRefGuard = AsyncRequestGuard();
   int _referenceSubTab = 0;
   final Set<String> _encodingVibeIds = <String>{};
 
@@ -117,19 +125,19 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
   bool get isEditingCharacterPositions => _canvasMode.isEditingCharacters;
   String? get selectedCharacterId => _selectedCharacterId;
   int get referenceSubTab => _referenceSubTab;
-  TagSearchController get tagSearch => TagSearchController.shared;
+  TagSearchController get tagSearch => _tagSearchController;
 
   ValueListenable<int> get promptTokenCounterReadyRevision =>
-      PromptTokenCounterService.instance.readyRevision;
+      _promptTokenCounterService.readyRevision;
 
   bool isPromptTokenCounterReady(NaiModel model) =>
-      PromptTokenCounterService.instance.isReady(model);
+      _promptTokenCounterService.isReady(model);
 
   PromptTokenUsage countPositivePromptTokens(NaiGenerationParams params) =>
-      PromptTokenCounterService.instance.countPositive(params);
+      _promptTokenCounterService.countPositive(params);
 
   PromptTokenUsage countNegativePromptTokens(NaiGenerationParams params) =>
-      PromptTokenCounterService.instance.countNegative(params);
+      _promptTokenCounterService.countNegative(params);
 
   Future<List<ParsedVibeData>> parseImportedVibeFile({
     required String fileName,
@@ -316,7 +324,7 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
   /// 预载当前 (或指定) 模型的提示词分词器；完成后通知提示词面板局部重建。
   Future<void> precachePromptTokenizers([NaiModel? model]) async {
     final target = model ?? _params.model;
-    final service = PromptTokenCounterService.instance;
+    final service = _promptTokenCounterService;
     if (service.isReady(target) || service.isLoading(target)) return;
     try {
       await service.precache(target);

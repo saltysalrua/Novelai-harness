@@ -2,8 +2,6 @@ part of 'studio_view_model.dart';
 
 /// 斜杠指令分发 (/help /params /preset /skill /clear /account /tag /upscale /nai)
 mixin _StudioSlashMixin on _StudioCore {
-  void _notifyFromSlash() => notifyListeners();
-
   Future<void> _handleSlashCommand(String command) =>
       SlashCommandDispatcher.dispatch(command, _StudioSlashHost(this));
 }
@@ -75,7 +73,7 @@ class _StudioSlashHost implements SlashCommandHost {
   @override
   void notifyView() {
     _vm.chat.notifyMessagesChanged();
-    _vm._notifyFromSlash();
+    _vm._notifyShell();
   }
 
   @override
