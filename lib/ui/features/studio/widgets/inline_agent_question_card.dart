@@ -411,7 +411,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                             icon: Icons.arrow_forward_rounded,
                             variant: currentAnswered
                                 ? AppActionButtonVariant.primary
-                                : AppActionButtonVariant.tonal,
+                                : AppActionButtonVariant.outlined,
                             height: 32,
                             radius: AppRadius.pill,
                             onPressed: () => _goToPage(activeIndex + 1),
@@ -606,34 +606,42 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 
         if (question.allowCustomInput && !isSingleBinaryConfirm) ...[
           const SizedBox(height: AppSpacing.sm),
-          TextField(
-            controller: _customControllers[qIndex],
-            style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
-            textInputAction: isLastPage
-                ? TextInputAction.done
-                : TextInputAction.next,
-            onChanged: (_) {
-              _autoAdvanceTimer?.cancel();
-              setState(() {});
-            },
-            onSubmitted: (_) {
-              if (!isLastPage && _isQuestionAnswered(qIndex)) {
-                _goToPage(qIndex + 1);
-              } else if (_isAllAnswered) {
-                _submit();
-              } else {
-                final nextUnanswered = _findFirstUnansweredIndex(after: qIndex);
-                if (nextUnanswered != null) {
-                  _goToPage(nextUnanswered);
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: context.shadowControl,
+            ),
+            child: TextField(
+              controller: _customControllers[qIndex],
+              style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
+              textInputAction: isLastPage
+                  ? TextInputAction.done
+                  : TextInputAction.next,
+              onChanged: (_) {
+                _autoAdvanceTimer?.cancel();
+                setState(() {});
+              },
+              onSubmitted: (_) {
+                if (!isLastPage && _isQuestionAnswered(qIndex)) {
+                  _goToPage(qIndex + 1);
+                } else if (_isAllAnswered) {
+                  _submit();
+                } else {
+                  final nextUnanswered = _findFirstUnansweredIndex(
+                    after: qIndex,
+                  );
+                  if (nextUnanswered != null) {
+                    _goToPage(nextUnanswered);
+                  }
                 }
-              }
-            },
-            decoration: appSoftInputDecoration(
-              context,
-              hintText: context.l10n.askCardCustomInputHint,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 9,
+              },
+              decoration: appSoftInputDecoration(
+                context,
+                hintText: context.l10n.askCardCustomInputHint,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 9,
+                ),
               ),
             ),
           ),

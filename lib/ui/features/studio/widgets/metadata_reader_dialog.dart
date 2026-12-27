@@ -369,6 +369,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           content: meta.prompt,
           backgroundColor: colors.elevatedBackground,
           borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
+          boxShadow: context.shadowSurface,
           onCopy: () => _copyText(meta.prompt, l10n.metadataCopiedPrompt),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -383,6 +384,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           content: meta.negativePrompt,
           backgroundColor: colors.elevatedBackground,
           borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
+          boxShadow: context.shadowSurface,
           onCopy: () =>
               _copyText(meta.negativePrompt, l10n.metadataCopiedNegativePrompt),
         ),

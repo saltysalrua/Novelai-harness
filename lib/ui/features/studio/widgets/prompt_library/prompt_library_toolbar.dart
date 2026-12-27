@@ -322,7 +322,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                       icon: Icons.chat_bubble_outline_rounded,
                       iconSize: 14,
                       label: l10n.libraryMenuSendToAgent,
-                      variant: AppActionButtonVariant.tonal,
+                      variant: AppActionButtonVariant.outlined,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
                         vertical: AppSpacing.xs,
@@ -333,7 +333,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                       icon: Icons.playlist_add_rounded,
                       iconSize: 15,
                       label: l10n.librarySeriesAddMembers,
-                      variant: AppActionButtonVariant.tonal,
+                      variant: AppActionButtonVariant.outlined,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
                         vertical: AppSpacing.xs,

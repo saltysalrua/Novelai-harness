@@ -207,6 +207,13 @@ class _PromptInboxOrganizerLogPanelState
         final modelLabel = vm.inboxOrganizer.modelLabel;
 
         final panelRadius = BorderRadius.circular(AppRadius.lg);
+        final panelBorder = running
+            ? Border.all(
+                color: colors.primary.withValues(
+                  alpha: context.isFlatShadowMode ? 0.5 : 0.35,
+                ),
+              )
+            : context.flatFallbackBorder;
         return Container(
           margin: const EdgeInsets.fromLTRB(
             AppSpacing.xl,
@@ -217,15 +224,11 @@ class _PromptInboxOrganizerLogPanelState
           decoration: BoxDecoration(
             color: colors.cardBackground,
             borderRadius: panelRadius,
+            boxShadow: context.shadowSurface,
           ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: panelRadius,
-            border: Border.all(
-              color: running
-                  ? colors.primary.withValues(alpha: 0.35)
-                  : colors.borderSubtle,
-            ),
-          ),
+          foregroundDecoration: panelBorder != null
+              ? BoxDecoration(borderRadius: panelRadius, border: panelBorder)
+              : null,
           clipBehavior: Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -63,6 +63,9 @@ class AppCopyableBox extends StatefulWidget {
   /// 自定义边框颜色
   final Color? borderColor;
 
+  /// 可选阴影 (例如 [ThemeContextExtensions.shadowSurface])
+  final List<BoxShadow>? boxShadow;
+
   /// 圆角大小，默认 [AppRadius.md] (8.0)
   final double radius;
 
@@ -85,6 +88,7 @@ class AppCopyableBox extends StatefulWidget {
     this.fontSize = 12,
     this.backgroundColor,
     this.borderColor,
+    this.boxShadow,
     this.radius = AppRadius.md,
     this.padding = const EdgeInsets.all(10.0),
   });
@@ -160,6 +164,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
         color: effectiveBg,
         borderRadius: BorderRadius.circular(widget.radius),
         border: Border.all(color: effectiveBorder),
+        boxShadow: widget.boxShadow,
       ),
       child: textWidget,
     );

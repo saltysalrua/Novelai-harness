@@ -142,7 +142,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
               iconSize: 17,
               variant: _showOrganizerLogs
                   ? AppIconButtonVariant.primary
-                  : AppIconButtonVariant.outlined,
+                  : AppIconButtonVariant.tonal,
               tooltip: label,
               onPressed: () =>
                   _mutateState(() => _showOrganizerLogs = !_showOrganizerLogs),
@@ -196,7 +196,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         icon: syncing ? Icons.sync_rounded : Icons.cloud_sync_outlined,
         size: 34,
         iconSize: 17,
-        variant: AppIconButtonVariant.outlined,
+        variant: AppIconButtonVariant.tonal,
         tooltip: tooltip,
         onPressed: syncing
             ? null
@@ -277,7 +277,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
             icon: Icons.more_horiz_rounded,
             size: 34,
             iconSize: 18,
-            variant: AppIconButtonVariant.outlined,
+            variant: AppIconButtonVariant.tonal,
             tooltip: l10n.libraryDataManagement,
             onPressed: () => openMenu(btnContext),
           );

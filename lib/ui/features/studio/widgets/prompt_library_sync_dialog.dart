@@ -397,7 +397,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                             builder: (context, _) => AppActionButton(
                               icon: Icons.check_rounded,
                               label: l10n.librarySyncSaveConfig,
-                              variant: AppActionButtonVariant.tonal,
+                              variant: AppActionButtonVariant.outlined,
                               onPressed: (!syncing && _hasUnsavedDraft)
                                   ? _saveConfig
                                   : null,
@@ -500,7 +500,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             icon: Icons.tune_rounded,
             label: l10n.cloudSyncOpenSettings,
             height: AppFormMetrics.controlHeight,
-            variant: AppActionButtonVariant.tonal,
+            variant: AppActionButtonVariant.outlined,
             onPressed: syncing
                 ? null
                 : () {
@@ -591,7 +591,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 label: _testing
                     ? l10n.librarySyncTesting
                     : l10n.librarySyncTestConnection,
-                variant: AppActionButtonVariant.tonal,
+                variant: AppActionButtonVariant.outlined,
                 isLoading: _testing,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -863,7 +863,7 @@ class _OverwriteActionRow extends StatelessWidget {
             );
             final actionBtn = AppActionButton(
               label: buttonLabel,
-              variant: AppActionButtonVariant.tonal,
+              variant: AppActionButtonVariant.outlined,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               onPressed: enabled ? onPressed : null,
             );

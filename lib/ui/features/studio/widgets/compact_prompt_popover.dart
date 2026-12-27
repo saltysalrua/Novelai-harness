@@ -546,15 +546,20 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
       categoryColors: widget.editorConfig.showTagCategoryColors,
     );
 
-    return DecoratedBox(
+    final borderRadius = BorderRadius.circular(AppRadius.md);
+    final flatBorder = context.flatFallbackBorder;
+
+    return Container(
       decoration: BoxDecoration(
         color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: context.flatFallbackBorder,
+        borderRadius: borderRadius,
         boxShadow: context.shadowControl,
       ),
+      foregroundDecoration: flatBorder != null
+          ? BoxDecoration(borderRadius: borderRadius, border: flatBorder)
+          : null,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: borderRadius,
         child: AppSurfaceToneScope(
           tone: AppSurfaceTone.card,
           child: Opacity(
