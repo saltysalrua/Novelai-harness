@@ -88,7 +88,11 @@ InputDecoration appSoftInputDecoration(
     fillColor: resolvedFill,
     hoverColor: readOnly
         ? resolvedFill
-        : colors.mutedBackground.withValues(alpha: 0.55),
+        : (isOnElevated
+              ? (isDark
+                    ? colors.canvasBackground.withValues(alpha: 0.55)
+                    : colors.mutedBackground.withValues(alpha: 0.85))
+              : colors.mutedBackground.withValues(alpha: 0.55)),
     contentPadding:
         contentPadding ??
         (singleLine
@@ -814,12 +818,13 @@ class AppSelectionPill extends StatelessWidget {
     final selectedHoverBorderColor = colors.primary.withValues(
       alpha: isDark ? 0.75 : 0.65,
     );
+    final fallbackBorder = context.flatFallbackBorderColor;
     final unselectedBorderColor = outlined
         ? colors.borderDefault
-        : context.flatFallbackBorderColor;
+        : (fallbackBorder ?? Colors.transparent);
     final unselectedHoverBorderColor = outlined
         ? colors.borderHover
-        : (context.isFlatShadowMode ? colors.borderHover : null);
+        : (fallbackBorder != null ? colors.borderHover : Colors.transparent);
 
     return AppTactileSurface(
       tier: AppTactileTier.button,

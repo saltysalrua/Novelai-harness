@@ -160,6 +160,7 @@ class _AppIconButtonState extends State<AppIconButton> {
     final double effectiveIconSize =
         widget.iconSize ?? (widget.size * 0.54).clamp(12.0, 24.0);
 
+    final fallbackBorder = context.flatFallbackBorderColor;
     // 计算各变体下的默认背景、边框、前景色与阴影
     final (
       Color bg,
@@ -212,7 +213,12 @@ class _AppIconButtonState extends State<AppIconButton> {
             (_isHovered && isInteractive
                 ? Color.alphaBlend(colors.borderSubtle, colors.mutedBackground)
                 : colors.mutedBackground),
-        widget.borderColor ?? Colors.transparent,
+        widget.borderColor ??
+            (fallbackBorder != null
+                ? (_isHovered && isInteractive
+                      ? colors.borderHover
+                      : fallbackBorder)
+                : Colors.transparent),
         widget.iconColor ??
             (_isHovered && isInteractive
                 ? colors.textPrimary

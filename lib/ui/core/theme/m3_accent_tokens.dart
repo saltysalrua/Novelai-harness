@@ -384,10 +384,10 @@ AppSurfaceTokens _buildFollowAccentSurfaces({
       Hct.from(hue, math.min(baseChroma * 0.70, 5.0), 91.0).toInt(),
     ),
     textSecondary: Color(
-      Hct.from(hue, math.min(baseChroma * 0.85, 6.0), 66.0).toInt(),
+      Hct.from(hue, math.min(baseChroma * 0.85, 6.0), 72.0).toInt(),
     ),
     textMuted: Color(
-      Hct.from(hue, math.min(baseChroma * 0.70, 5.0), 50.0).toInt(),
+      Hct.from(hue, math.min(baseChroma * 0.70, 5.0), 60.0).toInt(),
     ),
     isDarkSurface: true,
   );
@@ -522,11 +522,11 @@ AppSurfaceTokens _buildCustomSurfaces(Color customCanvas) {
       .max(91.0, _lighterWithFallback(cardTone, 9.0, fallback: 94.0))
       .clamp(89.0, 96.0);
   final double secTone = math
-      .max(66.0, _lighterWithFallback(cardTone, 5.0, fallback: 86.0))
-      .clamp(62.0, 92.0);
+      .max(72.0, _lighterWithFallback(cardTone, 5.0, fallback: 86.0))
+      .clamp(68.0, 92.0);
   final double mutedTextTone = math
-      .max(52.0, _lighterWithFallback(cardTone, 3.5, fallback: 74.0))
-      .clamp(48.0, 82.0);
+      .max(60.0, _lighterWithFallback(cardTone, 4.5, fallback: 78.0))
+      .clamp(56.0, 84.0);
   final borders = _buildTintedBorders(
     hue: hue,
     chroma: math.min(chroma * 0.70, 12.0),

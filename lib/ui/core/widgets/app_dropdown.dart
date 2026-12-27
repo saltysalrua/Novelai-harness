@@ -347,6 +347,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         widget.enabled &&
         !hasStaticBorder &&
         widget.variant != AppDropdownVariant.inline;
+    final fallbackBorder = context.flatFallbackBorderColor;
 
     final triggerContent = Builder(
       builder: (triggerContext) => MouseRegion(
@@ -391,13 +392,13 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   : (_isOpen
                         ? Border.all(color: colors.primary, width: 1.5)
                         : (widget.variant != AppDropdownVariant.inline &&
-                                  context.isFlatShadowMode
+                                  fallbackBorder != null
                               ? Border.all(
                                   color: !widget.enabled
                                       ? colors.borderSubtle
                                       : (_isHovered
                                             ? colors.borderHover
-                                            : context.flatFallbackBorderColor!),
+                                            : fallbackBorder),
                                 )
                               : null)),
               boxShadow: hasControlShadow ? context.shadowControl : null,

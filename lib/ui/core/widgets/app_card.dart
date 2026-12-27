@@ -192,12 +192,12 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         ? Color.alphaBlend(rawBgColor, colors.cardBackground)
         : rawBgColor;
 
+    final isBorderlessBase = widget.borderWidth <= 0;
     final resolvedBorderWidth = widget.isSelected
         ? widget.selectedBorderWidth
         : widget.borderWidth;
 
-    final isBorderlessHovered =
-        resolvedBorderWidth <= 0 && _isHovered && isInteractive;
+    final isBorderlessHovered = isBorderlessBase && _isHovered && isInteractive;
     final bgColor = isBorderlessHovered
         ? Color.alphaBlend(
             colors.textPrimary.withValues(alpha: isDark ? 0.05 : 0.03),
@@ -205,10 +205,9 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
           )
         : baseBgColor;
 
-    final flatBorderColor = resolvedBorderWidth <= 0 && context.isFlatShadowMode
-        ? (_isHovered && isInteractive
-              ? colors.borderHover
-              : context.flatFallbackBorderColor)
+    final fallbackBorder = context.flatFallbackBorderColor;
+    final flatBorderColor = resolvedBorderWidth <= 0 && fallbackBorder != null
+        ? (_isHovered && isInteractive ? colors.borderHover : fallbackBorder)
         : null;
 
     final resolvedBorderColor = widget.isSelected
@@ -217,12 +216,8 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
               ? colors.borderHover
               : (widget.borderColor ?? colors.borderDefault));
 
-    final effectiveBorderWidth = resolvedBorderWidth > 0
-        ? resolvedBorderWidth
-        : (flatBorderColor != null ? 1.0 : 0.0);
-
     List<BoxShadow>? shadows;
-    if (resolvedBorderWidth <= 0) {
+    if (isBorderlessBase) {
       shadows = widget.elevated
           ? context.shadowElevated
           : (isBorderlessHovered
@@ -246,14 +241,28 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     );
     if (widget.clipBehavior != Clip.none) {
       // 使用 ClipRRect 生成 ClipRRectLayer，避免 Container(clipBehavior) 触发开销更高的 ClipPathLayer
+      final clipInset = isBorderlessBase ? 0.0 : resolvedBorderWidth;
       inner = ClipRRect(
         borderRadius: BorderRadius.circular(
-          (widget.radius - effectiveBorderWidth).clamp(0.0, widget.radius),
+          (widget.radius - clipInset).clamp(0.0, widget.radius),
         ),
         clipBehavior: widget.clipBehavior,
         child: inner,
       );
     }
+
+    // 无框卡片的选中高亮与扁平兜底描边统一走 foregroundDecoration，避免在 0px 与 1.5px
+    // 之间切换时 AnimatedContainer 改变内部 border padding 引起内容收缩抖动。
+    final BoxBorder? foregroundBorder = isBorderlessBase
+        ? (resolvedBorderWidth > 0
+              ? Border.all(
+                  color: resolvedBorderColor,
+                  width: resolvedBorderWidth,
+                )
+              : (flatBorderColor != null
+                    ? Border.all(color: flatBorderColor, width: 1.0)
+                    : null))
+        : null;
 
     Widget content = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
@@ -261,13 +270,14 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: borderRadius,
-        border: resolvedBorderWidth > 0
+        border: !isBorderlessBase && resolvedBorderWidth > 0
             ? Border.all(color: resolvedBorderColor, width: resolvedBorderWidth)
-            : (flatBorderColor != null
-                  ? Border.all(color: flatBorderColor, width: 1.0)
-                  : null),
+            : null,
         boxShadow: shadows ?? const <BoxShadow>[],
       ),
+      foregroundDecoration: foregroundBorder != null
+          ? BoxDecoration(borderRadius: borderRadius, border: foregroundBorder)
+          : null,
       child: inner,
     );
 

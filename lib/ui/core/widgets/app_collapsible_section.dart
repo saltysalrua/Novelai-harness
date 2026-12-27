@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一手风琴式可折叠面板 (Collapsible Section / Accordion, `21-accordion`)
@@ -304,9 +305,13 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
 
     if (widget.isCard) {
       final cardRadius = BorderRadius.circular(widget.radius);
+      final resolvedBg = widget.backgroundColor ?? colors.cardBackground;
+      final surfaceTone = resolvedBg == colors.cardBackground
+          ? AppSurfaceTone.card
+          : AppSurfaceTone.elevated;
       panel = DecoratedBox(
         decoration: BoxDecoration(
-          color: widget.backgroundColor ?? colors.cardBackground,
+          color: resolvedBg,
           borderRadius: cardRadius,
           border: widget.outlined
               ? Border.all(color: colors.borderDefault)
@@ -316,7 +321,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
         child: ClipRRect(
           borderRadius: cardRadius,
           clipBehavior: Clip.antiAlias,
-          child: panel,
+          child: AppSurfaceToneScope(tone: surfaceTone, child: panel),
         ),
       );
     }

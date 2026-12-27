@@ -97,7 +97,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     borderFocus: Color(0xFF0075DE),
     textPrimary: Color(0xFF111111),
     textSecondary: Color(0xFF615D59),
-    textMuted: Color(0xFF686460),
+    textMuted: Color(0xFF706C68),
     primary: Color(0xFF0075DE),
     onPrimary: Color(0xFFFFFFFF),
     primaryLight: Color(0xFF62AEF0),
