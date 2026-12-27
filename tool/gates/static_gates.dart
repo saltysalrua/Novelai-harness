@@ -994,12 +994,22 @@ final RegExp _diagnosticSetSinkPattern = RegExp(
 );
 
 final RegExp rawColorLiteralPattern = RegExp(
-  r'(?<![a-zA-Z0-9_])(?:ui\.)?Color(?:\s*\(\s*0[xX][0-9a-fA-F]+|\.from(?:ARGB|RGBO)?\s*\()',
+  r'(?<![a-zA-Z0-9_])(?:ui\s*\.\s*)?Color(?:\s*\(\s*0[xX][0-9a-fA-F]+|\s*\.\s*from(?:ARGB|RGBO)?\s*\()',
 );
 
 final RegExp rawCollectionCastPattern = RegExp(
   r'\bas\s+(?:Map|List)\b(?!\s*<)|\bMap\s*<\s*dynamic\s*,\s*dynamic\s*>',
 );
+
+int _lineIndexAtOffset(String source, int offset) {
+  var lineIdx = 0;
+  for (var i = 0; i < offset; i++) {
+    if (source.codeUnitAt(i) == 0x0A) {
+      lineIdx++;
+    }
+  }
+  return lineIdx;
+}
 
 const Set<String> _rawColorAllowlist = {
   'lib/ui/core/widgets/app_color_picker_dialog.dart',
@@ -1112,6 +1122,7 @@ bool runRawColorLiteralGate(
   DateTime scriptStart, {
   String rootDir = '.',
   bool emitOutput = true,
+  List<String>? violationsOut,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
@@ -1141,18 +1152,20 @@ bool runRawColorLiteralGate(
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final maskedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: true),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
     );
-    for (var i = 0; i < maskedLines.length; i++) {
-      if (rawColorLiteralPattern.hasMatch(maskedLines[i])) {
-        final displayLine = i < rawLines.length
-            ? rawLines[i].trim()
-            : maskedLines[i].trim();
-        violations.add('$relPath:${i + 1}: $displayLine');
-      }
+    for (final match in rawColorLiteralPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$relPath:${lineIdx + 1}: $displayLine');
     }
   }
+
+  violationsOut?.addAll(violations);
 
   if (violations.isNotEmpty) {
     reporter.error(
@@ -1177,6 +1190,7 @@ bool runRawCollectionCastGate(
   DateTime scriptStart, {
   String rootDir = '.',
   bool emitOutput = true,
+  List<String>? violationsOut,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
@@ -1202,18 +1216,20 @@ bool runRawCollectionCastGate(
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final maskedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: true),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
     );
-    for (var i = 0; i < maskedLines.length; i++) {
-      if (rawCollectionCastPattern.hasMatch(maskedLines[i])) {
-        final displayLine = i < rawLines.length
-            ? rawLines[i].trim()
-            : maskedLines[i].trim();
-        violations.add('$relPath:${i + 1}: $displayLine');
-      }
+    for (final match in rawCollectionCastPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$relPath:${lineIdx + 1}: $displayLine');
     }
   }
+
+  violationsOut?.addAll(violations);
 
   if (violations.isNotEmpty) {
     reporter.error(

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'gate_utils.dart';
 import 'runner.dart';
 import 'static_gates.dart';
@@ -236,6 +238,123 @@ final after = Color.fromRGBO(1, 2, 3, 0.5);''';
         'raw-cast-ignore-$sample',
         'expected rawCollectionCastPattern NOT to match "$sample"',
       );
+    }
+  }
+
+  // 7. End-to-end gate scanning on multiline expressions, comments, and valid parameterized casts.
+  {
+    final tempDir = Directory.systemTemp.createTempSync('gates_self_check_');
+    try {
+      final violationsRoot = Directory('${tempDir.path}/violations');
+      final violationsLib = Directory('${violationsRoot.path}/lib')
+        ..createSync(recursive: true);
+      File('${violationsLib.path}/multiline_violations.dart').writeAsStringSync(
+        '''
+const accent = Color(
+  // Brand
+  0xffbbccdd,
+);
+Object read(Object? value) => value as
+    // Parsed collection
+    List;
+Map<
+  // Source
+  dynamic,
+  dynamic
+> entries = {};
+''',
+      );
+
+      final colorViolations = <String>[];
+      final colorGatePassed = runRawColorLiteralGate(
+        'self-check-raw-color-multiline',
+        scriptStart,
+        rootDir: violationsRoot.path,
+        emitOutput: false,
+        violationsOut: colorViolations,
+      );
+      expect(
+        !colorGatePassed && colorViolations.length == 1,
+        'gate-raw-color-multiline-count',
+        'expected 1 multiline color violation, got passed=$colorGatePassed violations=$colorViolations',
+      );
+      expect(
+        colorViolations.length == 1 &&
+            colorViolations.single.startsWith(
+              'lib/multiline_violations.dart:1:',
+            ),
+        'gate-raw-color-multiline-line',
+        'expected violation at line 1, got $colorViolations',
+      );
+
+      final castViolations = <String>[];
+      final castGatePassed = runRawCollectionCastGate(
+        'self-check-raw-cast-multiline',
+        scriptStart,
+        rootDir: violationsRoot.path,
+        emitOutput: false,
+        violationsOut: castViolations,
+      );
+      expect(
+        !castGatePassed && castViolations.length == 2,
+        'gate-raw-cast-multiline-count',
+        'expected 2 multiline collection cast violations, got passed=$castGatePassed violations=$castViolations',
+      );
+      expect(
+        castViolations.length == 2 &&
+            castViolations[0].startsWith('lib/multiline_violations.dart:5:') &&
+            castViolations[1].startsWith('lib/multiline_violations.dart:8:'),
+        'gate-raw-cast-multiline-lines',
+        'expected violations at lines 5 and 8, got $castViolations',
+      );
+
+      final validRoot = Directory('${tempDir.path}/valid');
+      final validLib = Directory('${validRoot.path}/lib')
+        ..createSync(recursive: true);
+      File('${validLib.path}/multiline_valid.dart').writeAsStringSync('''
+List<String> read(Object value) =>
+    value
+        as List
+        // Element type
+        <String>;
+Map<String, int> map(Object value) =>
+    value
+        as Map
+        // Key and value types
+        <String, int>;
+''');
+
+      final validColorViolations = <String>[];
+      final validColorGatePassed = runRawColorLiteralGate(
+        'self-check-raw-color-valid-multiline',
+        scriptStart,
+        rootDir: validRoot.path,
+        emitOutput: false,
+        violationsOut: validColorViolations,
+      );
+      expect(
+        validColorGatePassed && validColorViolations.isEmpty,
+        'gate-raw-color-valid-multiline',
+        'expected 0 color violations, got passed=$validColorGatePassed violations=$validColorViolations',
+      );
+
+      final validCastViolations = <String>[];
+      final validCastGatePassed = runRawCollectionCastGate(
+        'self-check-raw-cast-valid-multiline',
+        scriptStart,
+        rootDir: validRoot.path,
+        emitOutput: false,
+        violationsOut: validCastViolations,
+      );
+      expect(
+        validCastGatePassed && validCastViolations.isEmpty,
+        'gate-raw-cast-valid-multiline',
+        'expected 0 collection cast violations for valid multiline parameterized casts, got passed=$validCastGatePassed violations=$validCastViolations',
+      );
+    } finally {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
     }
   }
 
