@@ -2196,7 +2196,7 @@ void main() {
           ['e1'],
         );
       } finally {
-        db.dispose();
+        db.close();
       }
     });
   });
