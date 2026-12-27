@@ -67,8 +67,8 @@ class TokenUsage {
   }
 
   /// 已归一化的 Pi / 本地用量。旧外部 Pi 数据维持互斥口径，不盲目减缓存。
-  factory TokenUsage.fromJson(dynamic json) {
-    if (json is! Map) return const TokenUsage();
+  factory TokenUsage.fromJson(Object? json) {
+    if (json is! Map<Object?, Object?>) return const TokenUsage();
     if (json is Map<String, dynamic> && json.containsKey('prompt_tokens')) {
       return TokenUsage.fromOpenAiJson(json);
     }
@@ -84,9 +84,12 @@ class TokenUsage {
 
   /// 仅本应用旧账本 v1 / api=openai-chat 会话适用：旧 input 包含缓存。
   /// 惰性读取迁移，不覆盖原始会话；新记录自带口径标记，重复读取不再减一次。
-  factory TokenUsage.fromLegacyAppJson(dynamic json) {
+  factory TokenUsage.fromLegacyAppJson(Object? json) {
     final usage = TokenUsage.fromJson(json);
-    if (json is! Map || json['inputAccounting'] == 'exclusive') return usage;
+    if (json is! Map<Object?, Object?> ||
+        json['inputAccounting'] == 'exclusive') {
+      return usage;
+    }
     return TokenUsage(
       input: (usage.input - usage.cacheRead - usage.cacheWrite).clamp(
         0,

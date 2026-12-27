@@ -177,13 +177,10 @@ class AnthropicMessages {
   }
 
   static Map<String, dynamic>? _anthropicImageBlock(
-    Map<dynamic, dynamic> part,
+    Map<Object?, Object?> part,
   ) {
-    if (part['source'] is Map) {
-      return {
-        'type': 'image',
-        'source': Map<String, dynamic>.from(part['source'] as Map),
-      };
+    if (part['source'] case final Map<Object?, Object?> source) {
+      return {'type': 'image', 'source': Map<String, dynamic>.from(source)};
     }
     final rawUrl = switch (part['image_url']) {
       final String url => url,

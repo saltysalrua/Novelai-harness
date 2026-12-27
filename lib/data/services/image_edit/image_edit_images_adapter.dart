@@ -89,7 +89,7 @@ abstract final class ImagesGenerationsImageEditAdapter {
   ///
   /// 支持 `data[].url` 与 `data[].b64_json`；若图层拆分条目包含 `z_index`，
   /// 按 `z_index` 升序稳定排列，保证 Layer 0 (底图) 始终位于首位。
-  static ExtractedImageEditAssets extractAssets(dynamic decoded) {
+  static ExtractedImageEditAssets extractAssets(Object? decoded) {
     if (decoded is! Map<String, dynamic>) {
       return (candidates: const [], textReply: null, interactionId: null);
     }

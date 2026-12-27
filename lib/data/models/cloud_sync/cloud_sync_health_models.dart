@@ -64,9 +64,10 @@ class CloudSyncHealth {
     if (rawScopes is Map) {
       for (final entry in rawScopes.entries) {
         final scope = CloudSyncScope.fromId(entry.key.toString());
-        if (scope != null && entry.value is Map) {
+        if (entry.value case final Map<Object?, Object?> rawScope
+            when scope != null) {
           scopes[scope] = CloudSyncScopeHealth.fromJson(
-            Map<String, dynamic>.from(entry.value as Map),
+            Map<String, dynamic>.from(rawScope),
           );
         }
       }

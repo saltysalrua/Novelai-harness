@@ -95,7 +95,7 @@ abstract final class OpenAiChatImageEditAdapter {
   }
 
   /// 从完整响应 JSON 中提取全部图片 URL 候选 (data URL 与 http 链接)
-  static List<String> extractImageCandidates(dynamic decoded) {
+  static List<String> extractImageCandidates(Object? decoded) {
     if (decoded is! Map<String, dynamic>) return const [];
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) return const [];
@@ -135,7 +135,7 @@ abstract final class OpenAiChatImageEditAdapter {
   }
 
   /// 从 OpenAI 兼容 `/chat/completions` 响应提取全部位图与 SVG 候选
-  static ExtractedImageEditAssets extractAssets(dynamic decoded) {
+  static ExtractedImageEditAssets extractAssets(Object? decoded) {
     final urls = extractImageCandidates(decoded);
     final candidates = <ImageEditMediaCandidate>[];
     final seen = <String>{};
@@ -165,9 +165,11 @@ abstract final class OpenAiChatImageEditAdapter {
     void Function(ImageEditMediaCandidate) addCandidate,
   ) {
     final choices = decoded['choices'];
-    if (choices is! List || choices.isEmpty || choices[0] is! Map) return;
-    final message = (choices[0] as Map)['message'];
-    if (message is! Map) return;
+    if (choices is! List<Object?> || choices.isEmpty) return;
+    final first = choices[0];
+    if (first is! Map<Object?, Object?>) return;
+    final message = first['message'];
+    if (message is! Map<Object?, Object?>) return;
     final content = message['content'];
     if (content is String && content.isNotEmpty) {
       for (final svg in extractInlineSvgs(content)) {
@@ -210,7 +212,7 @@ abstract final class OpenAiChatImageEditAdapter {
   }
 
   /// 从 message 中提取模型附带的纯文字回复 (去掉图片 URL 与内联 SVG，供结果摘要展示)
-  static String? _extractPlainText(dynamic decoded) {
+  static String? _extractPlainText(Object? decoded) {
     if (decoded is! Map<String, dynamic>) return null;
     final choices = decoded['choices'];
     if (choices is! List || choices.isEmpty) return null;

@@ -84,16 +84,16 @@ class AnthropicMessagesExecutor {
     if (cachePolicy.mode == LlmCacheMode.anthropic &&
         requestBody['messages'] is List) {
       cachePolicy.apply(requestBody, promptCacheKey);
-      if (capabilityCache.isCacheFieldUnsupported(
+      if (requestBody['tools'] case final List<Object?> rawTools
+          when capabilityCache.isCacheFieldUnsupported(
             endpoint,
             model,
             'tools.cache_control',
-          ) &&
-          requestBody['tools'] is List) {
+          )) {
         requestBody['tools'] = [
-          for (final tool in requestBody['tools'] as List)
-            if (tool is Map)
-              Map<String, dynamic>.from(tool)..remove('cache_control')
+          for (final tool in rawTools)
+            if (tool case final Map<Object?, Object?> toolMap)
+              Map<String, dynamic>.from(toolMap)..remove('cache_control')
             else
               tool,
         ];

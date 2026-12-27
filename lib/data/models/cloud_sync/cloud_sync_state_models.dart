@@ -310,28 +310,30 @@ class CloudSyncState {
     }
     final scopeTombstones = <String, Map<String, DateTime>>{};
     final rawTombs = json['scopeTombstones'];
-    if (rawTombs is Map) {
+    if (rawTombs is Map<Object?, Object?>) {
       for (final scopeEntry in rawTombs.entries) {
-        if (scopeEntry.value is! Map) continue;
-        final map = <String, DateTime>{};
-        for (final item in (scopeEntry.value as Map).entries) {
-          if (item.value is String) {
-            final dt = DateTime.tryParse(item.value as String)?.toUtc();
-            if (dt != null) map[item.key.toString()] = dt;
+        if (scopeEntry.value case final Map<Object?, Object?> scopeMap) {
+          final map = <String, DateTime>{};
+          for (final item in scopeMap.entries) {
+            if (item.value case final String iso) {
+              final dt = DateTime.tryParse(iso)?.toUtc();
+              if (dt != null) map[item.key.toString()] = dt;
+            }
           }
+          scopeTombstones[scopeEntry.key.toString()] = map;
         }
-        scopeTombstones[scopeEntry.key.toString()] = map;
       }
     }
     final pushedDocDigests = <String, Map<String, String>>{};
     final rawDigests = json['pushedDocDigests'];
-    if (rawDigests is Map) {
+    if (rawDigests is Map<Object?, Object?>) {
       for (final scopeEntry in rawDigests.entries) {
-        if (scopeEntry.value is! Map) continue;
-        pushedDocDigests[scopeEntry.key.toString()] = {
-          for (final item in (scopeEntry.value as Map).entries)
-            item.key.toString(): item.value.toString(),
-        };
+        if (scopeEntry.value case final Map<Object?, Object?> scopeMap) {
+          pushedDocDigests[scopeEntry.key.toString()] = {
+            for (final item in scopeMap.entries)
+              item.key.toString(): item.value.toString(),
+          };
+        }
       }
     }
     final pushedDocUpdatedAt = <String, String>{};
@@ -343,19 +345,18 @@ class CloudSyncState {
     }
     final baseDocPayloads = <String, Map<String, Map<String, dynamic>>>{};
     final rawBasePayloads = json['baseDocPayloads'];
-    if (rawBasePayloads is Map) {
+    if (rawBasePayloads is Map<Object?, Object?>) {
       for (final scopeEntry in rawBasePayloads.entries) {
-        if (scopeEntry.value is! Map) continue;
-        final docs = <String, Map<String, dynamic>>{};
-        for (final docEntry in (scopeEntry.value as Map).entries) {
-          if (docEntry.value is Map) {
-            docs[docEntry.key.toString()] = Map<String, dynamic>.from(
-              docEntry.value as Map,
-            );
+        if (scopeEntry.value case final Map<Object?, Object?> scopeMap) {
+          final docs = <String, Map<String, dynamic>>{};
+          for (final docEntry in scopeMap.entries) {
+            if (docEntry.value case final Map<Object?, Object?> docMap) {
+              docs[docEntry.key.toString()] = Map<String, dynamic>.from(docMap);
+            }
           }
-        }
-        if (docs.isNotEmpty) {
-          baseDocPayloads[scopeEntry.key.toString()] = docs;
+          if (docs.isNotEmpty) {
+            baseDocPayloads[scopeEntry.key.toString()] = docs;
+          }
         }
       }
     }
@@ -375,36 +376,39 @@ class CloudSyncState {
     }
     final sessionFingerprints = <String, SessionSyncFingerprint>{};
     final rawSessionFp = json['sessionFingerprints'];
-    if (rawSessionFp is Map) {
+    if (rawSessionFp is Map<Object?, Object?>) {
       for (final e in rawSessionFp.entries) {
-        if (e.value is! Map) continue;
-        final parsed = SessionSyncFingerprint.fromJson(
-          Map<String, dynamic>.from(e.value as Map),
-        );
-        if (parsed != null) sessionFingerprints[e.key.toString()] = parsed;
+        if (e.value case final Map<Object?, Object?> rawMap) {
+          final parsed = SessionSyncFingerprint.fromJson(
+            Map<String, dynamic>.from(rawMap),
+          );
+          if (parsed != null) sessionFingerprints[e.key.toString()] = parsed;
+        }
       }
     }
     final vectorFingerprints = <String, VectorSyncFingerprint>{};
     final rawVectorFp = json['vectorFingerprints'];
-    if (rawVectorFp is Map) {
+    if (rawVectorFp is Map<Object?, Object?>) {
       for (final e in rawVectorFp.entries) {
-        if (e.value is! Map) continue;
-        final parsed = VectorSyncFingerprint.fromJson(
-          Map<String, dynamic>.from(e.value as Map),
-        );
-        if (parsed != null) vectorFingerprints[e.key.toString()] = parsed;
+        if (e.value case final Map<Object?, Object?> rawMap) {
+          final parsed = VectorSyncFingerprint.fromJson(
+            Map<String, dynamic>.from(rawMap),
+          );
+          if (parsed != null) vectorFingerprints[e.key.toString()] = parsed;
+        }
       }
     }
     final skillResourceFingerprints = <String, SkillResourceFingerprint>{};
     final rawSkillFp = json['skillResourceFingerprints'];
-    if (rawSkillFp is Map) {
+    if (rawSkillFp is Map<Object?, Object?>) {
       for (final e in rawSkillFp.entries) {
-        if (e.value is! Map) continue;
-        final parsed = SkillResourceFingerprint.fromJson(
-          Map<String, dynamic>.from(e.value as Map),
-        );
-        if (parsed != null) {
-          skillResourceFingerprints[e.key.toString()] = parsed;
+        if (e.value case final Map<Object?, Object?> rawMap) {
+          final parsed = SkillResourceFingerprint.fromJson(
+            Map<String, dynamic>.from(rawMap),
+          );
+          if (parsed != null) {
+            skillResourceFingerprints[e.key.toString()] = parsed;
+          }
         }
       }
     }

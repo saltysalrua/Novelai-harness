@@ -42,8 +42,8 @@ NaiGenerationParams _naiGenerationParamsFromJson(Map<String, dynamic> json) {
   }
 
   List<NaiCharacterPrompt> characters = const [];
-  if (json['characterPrompts'] is List) {
-    characters = (json['characterPrompts'] as List)
+  if (json['characterPrompts'] case final List<Object?> rawChars) {
+    characters = rawChars
         .whereType<Map<String, dynamic>>()
         .map(NaiCharacterPrompt.fromJson)
         .toList();

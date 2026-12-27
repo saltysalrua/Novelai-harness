@@ -738,9 +738,9 @@ abstract final class _SessionLogCodec {
     }
   }
 
-  static String _joinContentText(dynamic content) {
+  static String _joinContentText(Object? content) {
     if (content is String) return content;
-    if (content is List) {
+    if (content is List<Object?>) {
       final buffer = StringBuffer();
       for (final part in content) {
         if (part is Map<String, dynamic> && part['type'] == 'text') {

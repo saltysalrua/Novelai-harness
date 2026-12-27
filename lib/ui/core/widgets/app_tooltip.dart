@@ -348,8 +348,9 @@ class _AppTooltipState extends State<AppTooltip>
 
   @override
   Widget build(BuildContext context) {
-    Widget result = OverlayPortal.targetsRootOverlay(
+    Widget result = OverlayPortal(
       controller: _portalController,
+      overlayLocation: OverlayChildLocation.rootOverlay,
       overlayChildBuilder: _buildOverlay,
       child: widget.child,
     );

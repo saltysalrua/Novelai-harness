@@ -10,6 +10,7 @@
 //   dart run tool/gates.dart               # 全量门禁：format + dart analyze + flutter test + cloudflare
 //   dart run tool/gates.dart format        # 仅格式与 lint 检查 (dart format + cloudflare worker check)
 //   dart run tool/gates.dart analyze       # 仅静态检查
+//   dart run tool/gates.dart self-check    # 仅运行门禁词法器与规则自检
 //   dart run tool/gates.dart test          # 仅全量测试
 //   dart run tool/gates.dart test test/app_card_test.dart ...  # 指定测试文件
 //   dart run tool/gates.dart cloudflare    # 仅运行 Cloudflare Worker 同步服务测试
@@ -23,6 +24,7 @@ import 'dart:io';
 
 import 'gates/lock.dart';
 import 'gates/runner.dart';
+import 'gates/self_check.dart';
 
 Future<void> main(List<String> args) async {
   scriptStart = DateTime.now();
@@ -106,6 +108,10 @@ Future<void> main(List<String> args) async {
         exitCode = await runFormatGate() ? 0 : 1;
       case 'analyze':
         exitCode = await runAnalyzeGate() ? 0 : 1;
+      case 'self-check':
+        exitCode = runGatesSelfCheck('门禁 · gates self-check', scriptStart)
+            ? 0
+            : 1;
       case 'test':
         exitCode =
             await runGate(
@@ -143,7 +149,7 @@ Future<void> main(List<String> args) async {
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
-          '用法: dart run tool/gates.dart [all|format|analyze|test [路径...]|cloudflare|install-hooks|pre-commit|pre-push]',
+          '用法: dart run tool/gates.dart [all|format|analyze|self-check|test [路径...]|cloudflare|install-hooks|pre-commit|pre-push]',
         );
         exitCode = 1;
     }

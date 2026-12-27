@@ -50,8 +50,8 @@ class LlmModelPricing {
   }
 
   /// 从 models.dev 或兼容网关的 `cost` 对象解析 (单位：USD / 1M tokens)
-  static LlmModelPricing? fromPerMillionMap(dynamic raw) {
-    if (raw is! Map) return null;
+  static LlmModelPricing? fromPerMillionMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
     final pricing = LlmModelPricing(
       inputPerMillion: _parseRate(raw['input'] ?? raw['prompt']),
       outputPerMillion: _parseRate(raw['output'] ?? raw['completion']),
@@ -66,8 +66,8 @@ class LlmModelPricing {
   }
 
   /// 从 OpenRouter 等网关的 `pricing` 对象解析 (单位：USD / 1 token -> 换算为 USD / 1M tokens)
-  static LlmModelPricing? fromPerTokenMap(dynamic raw) {
-    if (raw is! Map) return null;
+  static LlmModelPricing? fromPerTokenMap(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
     final pricing = LlmModelPricing(
       inputPerMillion: _parseRate(
         raw['prompt'] ?? raw['input'],
@@ -89,7 +89,7 @@ class LlmModelPricing {
     return pricing.hasAnyPrice ? pricing : null;
   }
 
-  static double? _parseRate(dynamic raw, {double scale = 1.0}) {
+  static double? _parseRate(Object? raw, {double scale = 1.0}) {
     final double? parsed = switch (raw) {
       final num n => n.toDouble(),
       final String s => double.tryParse(s.trim()),
@@ -110,8 +110,8 @@ class LlmModelPricing {
       'cacheWritePerMillion': cacheWritePerMillion,
   };
 
-  static LlmModelPricing? fromJson(dynamic raw) {
-    if (raw is! Map) return null;
+  static LlmModelPricing? fromJson(Object? raw) {
+    if (raw is! Map<Object?, Object?>) return null;
     final pricing = LlmModelPricing(
       inputPerMillion: _parseRate(raw['inputPerMillion']),
       outputPerMillion: _parseRate(raw['outputPerMillion']),

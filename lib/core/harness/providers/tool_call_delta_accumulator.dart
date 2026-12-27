@@ -9,8 +9,8 @@ class ToolCallDeltaAccumulator {
   bool get isEmpty => _drafts.isEmpty;
 
   /// 从单个 tool_call 或 delta 对象中提取 Gemini `thought_signature`。
-  static String? extractThoughtSignature(dynamic tc) {
-    if (tc is! Map) return null;
+  static String? extractThoughtSignature(Object? tc) {
+    if (tc is! Map<Object?, Object?>) return null;
     final direct = tc['thought_signature'];
     if (direct is String && direct.isNotEmpty) return direct;
     final extra = tc['extra_content'];
