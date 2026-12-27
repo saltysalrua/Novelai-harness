@@ -12,9 +12,11 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copyable_box.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
 import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -326,14 +328,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       const SizedBox(height: AppSpacing.md),
 
       if (!meta.hasData) ...[
-        Container(
+        AppSoftContainer(
+          radius: AppRadius.md,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Row(
             children: [
@@ -369,7 +368,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           icon: Icons.text_fields_rounded,
           content: meta.prompt,
           backgroundColor: colors.elevatedBackground,
-          borderColor: Colors.transparent,
+          borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
           onCopy: () => _copyText(meta.prompt, l10n.metadataCopiedPrompt),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -383,7 +382,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           icon: Icons.remove_circle_outline_rounded,
           content: meta.negativePrompt,
           backgroundColor: colors.elevatedBackground,
-          borderColor: Colors.transparent,
+          borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
           onCopy: () =>
               _copyText(meta.negativePrompt, l10n.metadataCopiedNegativePrompt),
         ),
@@ -446,6 +445,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: context.flatFallbackBorder,
           ),
           child: Text(
             l10n.metadataDimensions(widthStr, heightStr),
@@ -563,31 +563,39 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             decoration: BoxDecoration(
               color: colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
+              border: context.flatFallbackBorder,
+              boxShadow: context.shadowSurface,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.charPromptDefaultName(idx + 1),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.primary,
+            child: AppSurfaceToneScope(
+              tone: AppSurfaceTone.elevated,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.charPromptDefaultName(idx + 1),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                SelectableText(
-                  prompt,
-                  style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                ),
-                if (neg.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
                   SelectableText(
-                    l10n.metadataNegativePrefix(neg),
-                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
+                    prompt,
+                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
                   ),
+                  if (neg.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    SelectableText(
+                      l10n.metadataNegativePrefix(neg),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           );
         }),
@@ -599,7 +607,6 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     BuildContext context,
     ImageMetadataResult meta,
   ) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final items = <_ParamItem>[
       _ParamItem(
@@ -635,14 +642,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       children: [
         _SectionTitle(text: l10n.metadataParametersTitle),
         const SizedBox(height: 6),
-        Container(
+        AppSoftContainer(
+          radius: AppRadius.md,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           child: Column(
             children: items.map((item) {
@@ -681,16 +685,21 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
+            border: context.flatFallbackBorder,
+            boxShadow: context.shadowSurface,
           ),
           padding: const EdgeInsets.all(10),
-          child: SingleChildScrollView(
-            child: SelectableText(
-              rawJson,
-              style: TextStyle(
-                fontSize: 11,
-                fontFamily: AppTheme.monoFontFamily,
-                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                color: colors.textPrimary,
+          child: AppSurfaceToneScope(
+            tone: AppSurfaceTone.elevated,
+            child: SingleChildScrollView(
+              child: SelectableText(
+                rawJson,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
           ),
@@ -712,8 +721,16 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         vertical: 9,
       ),
       decoration: BoxDecoration(
-        color: hasWatermark ? colors.primaryTint : colors.elevatedBackground,
+        color: hasWatermark
+            ? Color.alphaBlend(colors.primaryTint, colors.cardBackground)
+            : colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        border: hasWatermark
+            ? (context.isFlatShadowMode
+                  ? Border.all(color: colors.primary.withValues(alpha: 0.35))
+                  : null)
+            : context.flatFallbackBorder,
+        boxShadow: context.shadowSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

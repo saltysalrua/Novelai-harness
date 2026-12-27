@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -335,15 +336,10 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. 轻盈单卡状态摘要（无嵌套卡片、高信噪比两行）
-          Container(
+          AppSoftContainer(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.borderSubtle),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -436,11 +432,14 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: colors.errorSurface.withValues(alpha: 0.8),
+                  color: colors.errorSurface,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
-                    color: colors.error.withValues(alpha: 0.35),
+                    color: colors.error.withValues(
+                      alpha: context.isFlatShadowMode ? 0.42 : 0.22,
+                    ),
                   ),
+                  boxShadow: context.shadowSurface,
                 ),
                 child: Row(
                   children: [

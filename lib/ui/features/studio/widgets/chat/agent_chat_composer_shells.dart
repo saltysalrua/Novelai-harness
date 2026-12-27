@@ -326,9 +326,11 @@ class AgentChatDesktopComposer extends StatelessWidget {
       builder: (context, hasFocus, child) => AppCard(
         radius: AppRadius.xl,
         backgroundColor: colors.elevatedBackground,
-        borderColor: hasFocus
-            ? colors.primary.withValues(alpha: 0.65)
-            : colors.borderDefault,
+        selectedBackgroundColor: colors.elevatedBackground,
+        borderWidth: 0,
+        isSelected: hasFocus,
+        selectedBorderColor: colors.primary.withValues(alpha: 0.65),
+        selectedBorderWidth: 1.2,
         child: child!,
       ),
       child: Column(
@@ -490,7 +492,7 @@ class AgentChatSendOrStopButton extends StatelessWidget {
             radius: AppRadius.pill,
             tooltip: compact ? l10n.chatStopOutputMobile : l10n.chatStopOutput,
             iconColor: colors.error,
-            variant: AppIconButtonVariant.outlined,
+            variant: AppIconButtonVariant.tonal,
             onPressed: onStop,
           )
         : AppAsyncIconButton(
