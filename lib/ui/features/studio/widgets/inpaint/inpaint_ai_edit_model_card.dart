@@ -35,6 +35,10 @@ class InpaintAiEditModelCard extends StatelessWidget {
     }
 
     return AppCollapsibleSection(
+      isCard: true,
+      outlined: false,
+      backgroundColor: colors.elevatedBackground,
+      radius: AppRadius.lg,
       initiallyExpanded: true,
       headerPadding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,

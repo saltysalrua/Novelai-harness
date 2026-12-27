@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -127,35 +128,50 @@ class PromptEditorCard extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final actions = showQuickActions && !readOnly;
+    final Widget editorField = ResizableTextField(
+      controller: controller,
+      onChanged: onChanged,
+      hintText: hintText,
+      defaultHeight: _defaultInputHeight,
+      initialHeight: initialHeight,
+      onHeightChanged: onHeightChanged,
+      minHeight: minHeight,
+      maxHeight: maxHeight,
+      resizeTooltip: l10n.promptsResizePromptTooltip,
+      enableAutocomplete: enableAutocomplete && !readOnly,
+      showTranslation: showTranslation,
+      readOnly: readOnly,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      style: TextStyle(fontSize: 14, height: 1.48, color: colors.textPrimary),
+      hintStyle: TextStyle(fontSize: 13, height: 1.48, color: colors.textMuted),
+    );
+    final Widget framedEditorField = embedded
+        ? editorField
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              headerTags.isNotEmpty ? AppSpacing.xs : AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: context.flatFallbackBorder,
+                boxShadow: context.shadowControl,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: editorField,
+              ),
+            ),
+          );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (headerTags.isNotEmpty) _TagPanel(tags: headerTags, atTop: true),
-        ResizableTextField(
-          controller: controller,
-          onChanged: onChanged,
-          hintText: hintText,
-          defaultHeight: _defaultInputHeight,
-          initialHeight: initialHeight,
-          onHeightChanged: onHeightChanged,
-          minHeight: minHeight,
-          maxHeight: maxHeight,
-          resizeTooltip: l10n.promptsResizePromptTooltip,
-          enableAutocomplete: enableAutocomplete && !readOnly,
-          showTranslation: showTranslation,
-          readOnly: readOnly,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.48,
-            color: colors.textPrimary,
-          ),
-          hintStyle: TextStyle(
-            fontSize: 13,
-            height: 1.48,
-            color: colors.textMuted,
-          ),
-        ),
+        framedEditorField,
         if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
         if (toolbar != null || actions)
           Padding(
@@ -234,7 +250,12 @@ class PromptEditorCard extends StatelessWidget {
       ],
     );
     if (embedded) return content;
-    return AppCard(padding: EdgeInsets.zero, child: content);
+    return AppCard(
+      padding: EdgeInsets.zero,
+      backgroundColor: colors.elevatedBackground,
+      borderWidth: 0,
+      child: content,
+    );
   }
 }
 
@@ -342,39 +363,49 @@ class _QuickActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
     return AppTooltip(
       message: tooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.micro,
         onTap: onTap,
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        backgroundColor: colors.canvasBackground,
-        hoverColor: colors.primary.withValues(alpha: 0.1),
-        borderColor: colors.borderSubtle,
-        hoverBorderColor: colors.borderHover,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        height: 28,
+        constraints: const BoxConstraints(minWidth: 28),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        backgroundColor: isOnElevated
+            ? colors.cardBackground
+            : colors.elevatedBackground,
+        hoverColor: context.isDarkMode
+            ? colors.mutedBackground
+            : colors.primaryTint,
+        borderColor: context.flatFallbackBorderColor,
+        hoverBorderColor: context.isFlatShadowMode ? colors.borderHover : null,
+        boxShadow: context.shadowControl,
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
         semanticLabel: tooltip,
         semanticButton: true,
-        child: Center(
-          widthFactor: 1.0,
-          child: icon != null
-              ? Icon(icon, size: 13, color: colors.textSecondary)
-              : Text(
-                  label ?? '',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
+        builder: (context, isHovered) {
+          final foreground = isHovered ? colors.primary : colors.textPrimary;
+          return Center(
+            widthFactor: 1.0,
+            child: icon != null
+                ? Icon(icon, size: 14, color: foreground)
+                : Text(
+                    label ?? '',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: foreground,
+                    ),
                   ),
-                ),
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-/// 只读标签面板 (灰底 + 与输入区隔开的细分割线)
+/// 只读标签面板 (圆角内嵌柔底，与 tonal 卡片层次保持一致)
 class _TagPanel extends StatelessWidget {
   final List<GrayTag> tags;
   final bool atTop;
@@ -384,25 +415,40 @@ class _TagPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: colors.mutedBackground.withValues(alpha: atTop ? 0.5 : 0.35),
-        border: atTop
-            ? Border(bottom: BorderSide(color: colors.borderSubtle))
-            : Border(top: BorderSide(color: colors.borderSubtle)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < tags.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.xs),
-            _TagRow(tag: tags[i]),
-          ],
-        ],
+    return Padding(
+      padding: atTop
+          ? const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.sm,
+              AppSpacing.sm,
+              0,
+            )
+          : const EdgeInsets.fromLTRB(
+              AppSpacing.sm,
+              AppSpacing.xs,
+              AppSpacing.sm,
+              AppSpacing.xs,
+            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.mutedBackground.withValues(alpha: atTop ? 0.55 : 0.4),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < tags.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.xs),
+                _TagRow(tag: tags[i]),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

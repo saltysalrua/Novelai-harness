@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -19,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -559,17 +561,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // 空状态或参考图卡片列表
         if (refs.isEmpty)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: AppEmptyState(
-              icon: Icons.style_outlined,
-              title: l10n.referenceEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.style_outlined,
+                title: l10n.referenceEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else
@@ -714,15 +715,13 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // V4 / V4.5 全局强度归一化开关 (仅编码式 Vibe 且存在条目时显示)
         if (vibes.isNotEmpty && model.usesEncodedVibeTransfer) ...[
-          Container(
+          AppCard(
+            borderWidth: 0,
+            radius: AppRadius.md,
+            backgroundColor: colors.elevatedBackground,
             padding: const EdgeInsets.symmetric(
-              horizontal: 10,
+              horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
             ),
             child: Row(
               children: [
@@ -750,17 +749,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
 
         // 空状态或 Vibe 卡片列表
         if (vibes.isEmpty)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: AppEmptyState(
-              icon: Icons.auto_awesome_motion_outlined,
-              title: l10n.vibeEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.auto_awesome_motion_outlined,
+                title: l10n.vibeEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else
@@ -845,17 +843,16 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         const SizedBox(height: AppSpacing.lg),
 
         if (img2img == null)
-          Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: colors.mutedBackground.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.borderSubtle),
-            ),
-            child: AppEmptyState(
-              icon: Icons.transform_outlined,
-              title: l10n.img2imgEmptyTitle,
-              isCompact: true,
+          AppCard(
+            borderWidth: 0,
+            backgroundColor: colors.elevatedBackground,
+            child: SizedBox(
+              width: double.infinity,
+              child: AppEmptyState(
+                icon: Icons.transform_outlined,
+                title: l10n.img2imgEmptyTitle,
+                isCompact: true,
+              ),
             ),
           )
         else
@@ -910,14 +907,14 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           AppActionButton(
             label: l10n.referencePasteImage,
             icon: Icons.content_paste_rounded,
-            variant: AppActionButtonVariant.outlined,
+            variant: AppActionButtonVariant.tonal,
             onPressed: _pasteFromClipboard,
           ),
         if (_currentCanvasImage(vm) != null)
           AppActionButton(
             label: l10n.referenceUseCanvasImage,
             icon: Icons.image_outlined,
-            variant: AppActionButtonVariant.outlined,
+            variant: AppActionButtonVariant.tonal,
             onPressed: _addCurrentCanvasImage,
           ),
       ],

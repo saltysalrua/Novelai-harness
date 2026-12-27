@@ -3,7 +3,6 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
@@ -23,14 +22,13 @@ class ParametersAdvancedSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final params = viewModel.params;
 
     return AppCollapsibleSection(
       title: l10n.paramsSectionAdvanced,
       isCard: false,
-      headerPadding: const EdgeInsets.symmetric(vertical: 10),
+      headerPadding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       contentPadding: const EdgeInsets.only(
         top: AppSpacing.sm,
         bottom: AppSpacing.sm,
@@ -59,8 +57,6 @@ class ParametersAdvancedSection extends StatelessWidget {
             onChanged: (n) =>
                 viewModel.updateParams(params.copyWith(noiseSchedule: n)),
           ),
-          const SizedBox(height: 14),
-          Divider(height: 1, color: colors.borderSubtle),
           const SizedBox(height: AppSpacing.md),
           ListenableBuilder(
             listenable: TickerMode.valuesOf(context).enabled
@@ -73,17 +69,21 @@ class ParametersAdvancedSection extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AppSettingTile.switchTile(
-                    title: l10n.paramsStripMetadata,
-                    value: viewModel.canvas.stripMetadata,
-                    onChanged: (val) => viewModel.canvas.setStripMetadata(val),
-                  ),
-                  const SizedBox(height: 10),
-                  AppSettingTile.switchTile(
-                    title: l10n.paramsAddWatermark,
-                    value: viewModel.canvas.enableWatermark,
-                    onChanged: (val) =>
-                        viewModel.canvas.setEnableWatermark(val),
+                  AppSettingGroup(
+                    children: [
+                      AppSettingTile.switchTile(
+                        title: l10n.paramsStripMetadata,
+                        value: viewModel.canvas.stripMetadata,
+                        onChanged: (val) =>
+                            viewModel.canvas.setStripMetadata(val),
+                      ),
+                      AppSettingTile.switchTile(
+                        title: l10n.paramsAddWatermark,
+                        value: viewModel.canvas.enableWatermark,
+                        onChanged: (val) =>
+                            viewModel.canvas.setEnableWatermark(val),
+                      ),
+                    ],
                   ),
                   AppPanelReveal(
                     visible: viewModel.canvas.enableWatermark,
@@ -92,7 +92,7 @@ class ParametersAdvancedSection extends StatelessWidget {
                     slideOffset: AppMotionDistances.base,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
                       child: ValueListenableBuilder<WatermarkConfig>(
                         valueListenable: viewModel.canvas.watermarkNotifier,
                         builder: (context, wmConfig, _) => WatermarkPadPicker(
@@ -111,10 +111,11 @@ class ParametersAdvancedSection extends StatelessWidget {
                     slideOffset: AppMotionDistances.base,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(top: AppSpacing.md),
                       child: AppSettingTile.switchTile(
                         title: l10n.paramsKeepOriginalImage,
                         value: viewModel.canvas.keepOriginalImage,
+                        margin: EdgeInsets.zero,
                         onChanged: (val) =>
                             viewModel.canvas.setKeepOriginalImage(val),
                       ),

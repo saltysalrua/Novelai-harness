@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -44,82 +45,88 @@ class ParametersComfyConnectionCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.borderDefault),
+          color: colors.elevatedBackground,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: context.flatFallbackBorder,
+          boxShadow: context.shadowSurface,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                AnimatedContainer(
-                  duration: AppMotion.resolveDuration(
-                    context,
-                    AppMotionDurations.quick,
-                  ),
-                  curve: AppMotionCurves.smoothOut,
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: statusColor,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: AppTextSwap(
-                    text: statusText,
-                    enableBlur: false,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
+        child: AppSurfaceToneScope(
+          tone: AppSurfaceTone.elevated,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  AnimatedContainer(
+                    duration: AppMotion.resolveDuration(
+                      context,
+                      AppMotionDurations.quick,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: statusColor,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                ),
-                AppAsyncIconButton(
-                  isLoading: status == ComfyUiConnectionStatus.connecting,
-                  icon: Icons.refresh_rounded,
-                  size: 26,
-                  iconSize: 16,
-                  variant: AppIconButtonVariant.ghost,
-                  tooltip: l10n.dockRefreshTooltip,
-                  onPressed: viewModel.comfyUi.refreshStatus,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              viewModel.config.comfyUiBaseUrl,
-              style: TextStyle(
-                fontSize: 12,
-                fontFamily: AppTheme.monoFontFamily,
-                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                color: colors.textSecondary,
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: AppTextSwap(
+                      text: statusText,
+                      enableBlur: false,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  AppAsyncIconButton(
+                    isLoading: status == ComfyUiConnectionStatus.connecting,
+                    icon: Icons.refresh_rounded,
+                    size: 26,
+                    iconSize: 16,
+                    variant: AppIconButtonVariant.ghost,
+                    tooltip: l10n.dockRefreshTooltip,
+                    onPressed: viewModel.comfyUi.refreshStatus,
+                  ),
+                ],
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            if (status == ComfyUiConnectionStatus.connected && state != null)
+              const SizedBox(height: AppSpacing.sm),
               Text(
-                state.canDrive
-                    ? l10n.comfyBridgeNodeSummary(
-                        state.promptNodeIds.length,
-                        state.resolutionNodeIds.length,
-                        state.paramsNodeIds.length,
-                      )
-                    : l10n.comfyBridgeNoPanelHint,
+                viewModel.config.comfyUiBaseUrl,
                 style: TextStyle(
                   fontSize: 12,
-                  color: state.canDrive ? colors.textSecondary : colors.warning,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  color: colors.textSecondary,
                 ),
-              )
-            else if (viewModel.comfyUi.lastError != null)
-              Text(
-                viewModel.comfyUi.lastError!,
-                style: TextStyle(fontSize: 12, color: colors.error),
               ),
-          ],
+              const SizedBox(height: AppSpacing.sm),
+              if (status == ComfyUiConnectionStatus.connected && state != null)
+                Text(
+                  state.canDrive
+                      ? l10n.comfyBridgeNodeSummary(
+                          state.promptNodeIds.length,
+                          state.resolutionNodeIds.length,
+                          state.paramsNodeIds.length,
+                        )
+                      : l10n.comfyBridgeNoPanelHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: state.canDrive
+                        ? colors.textSecondary
+                        : colors.warning,
+                  ),
+                )
+              else if (viewModel.comfyUi.lastError != null)
+                Text(
+                  viewModel.comfyUi.lastError!,
+                  style: TextStyle(fontSize: 12, color: colors.error),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -146,21 +153,25 @@ class ParametersComfySamplingSection extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: colors.cardBackground,
+          color: colors.elevatedBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.borderDefault),
+          border: context.flatFallbackBorder,
+          boxShadow: context.shadowSurface,
         ),
-        child: Row(
-          children: [
-            Icon(Icons.tune_rounded, size: 14, color: colors.textMuted),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                l10n.comfyOptionsPendingHint,
-                style: TextStyle(fontSize: 12, color: colors.textSecondary),
+        child: AppSurfaceToneScope(
+          tone: AppSurfaceTone.elevated,
+          child: Row(
+            children: [
+              Icon(Icons.tune_rounded, size: 14, color: colors.textMuted),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  l10n.comfyOptionsPendingHint,
+                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
