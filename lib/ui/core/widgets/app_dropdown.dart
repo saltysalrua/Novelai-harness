@@ -264,13 +264,13 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         28.0,
         6.0,
         12.0,
-        const EdgeInsets.symmetric(horizontal: 8),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
       AppDropdownVariant.compact => (
         32.0,
         AppRadius.md,
         12.0,
-        const EdgeInsets.symmetric(horizontal: 8),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
       AppDropdownVariant.inline => (
         32.0,
@@ -380,7 +380,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   currentItem.trailing!,
                 ],
                 if (widget.showChevron) ...[
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppSpacing.xs),
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
                     duration: chevronDuration,
@@ -651,7 +651,12 @@ class _AppDropdownPopoverSheetState<T>
           children: [
             if (widget.showSearch) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  AppSpacing.xs,
+                  6,
+                ),
                 child: AppSearchField(
                   autofocus: isDesktop,
                   focusNode: _searchFocusNode,
@@ -676,7 +681,9 @@ class _AppDropdownPopoverSheetState<T>
             Flexible(
               child: filtered.isEmpty
                   ? Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xxl,
+                      ),
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -757,7 +764,7 @@ class _AppDropdownPopoverSheetState<T>
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
-                                      vertical: 8,
+                                      vertical: AppSpacing.sm,
                                     ),
                                     child: Row(
                                       children: [
@@ -793,7 +800,7 @@ class _AppDropdownPopoverSheetState<T>
                                           const SizedBox(width: 6),
                                           item.trailing!,
                                         ] else if (isSelected) ...[
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: AppSpacing.sm),
                                           Icon(
                                             Icons.check_rounded,
                                             size: 15,

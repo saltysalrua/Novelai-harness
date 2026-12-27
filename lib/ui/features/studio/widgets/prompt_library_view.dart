@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
@@ -28,15 +29,14 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_apply_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_detail_dialog.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_panel.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_log_panel.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_sync_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_series_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -850,8 +850,13 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           margin: widget.compact
               ? EdgeInsets.zero
               : (widget.connectedLeft
-                    ? const EdgeInsets.fromLTRB(0, 8, 8, 8)
-                    : const EdgeInsets.all(8)),
+                    ? const EdgeInsets.fromLTRB(
+                        0,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                        AppSpacing.sm,
+                      )
+                    : const EdgeInsets.all(AppSpacing.sm)),
           decoration: widget.compact
               ? BoxDecoration(color: colors.canvasBackground)
               : ShapeDecoration(
@@ -1013,7 +1018,7 @@ class _PromptLibraryImportDialogState
       barrierDismissible: !_importing,
       onClose: _importing ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 14),
+        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 14),
         child: AppErrorShake(
           controller: _shakeController,
           child: TextField(
@@ -1033,7 +1038,7 @@ class _PromptLibraryImportDialogState
               hintText: '[{"title": "...", "prompt": "..."}]',
               errorText: _errorText,
               errorMaxLines: 3,
-              contentPadding: const EdgeInsets.all(12),
+              contentPadding: const EdgeInsets.all(AppSpacing.md),
             ),
             onChanged: (_) {
               if (_errorText != null) setState(() => _errorText = null);

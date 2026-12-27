@@ -22,7 +22,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
 part 'cloud_sync_diff_cards.dart';
@@ -370,14 +370,14 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 4, 22, 10),
+            padding: const EdgeInsets.fromLTRB(22, AppSpacing.xs, 22, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (widget.plan.warnings.isNotEmpty)
                   CloudSyncWarningBanner(
                     warnings: widget.plan.warnings,
-                    margin: const EdgeInsets.only(bottom: 8),
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
                   ),
                 if (items.length >= 6) ...[
                   AppSearchField(
@@ -401,7 +401,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                       });
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                 ],
                 Wrap(
                   spacing: 8,
@@ -447,7 +447,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             variant: AppActionButtonVariant.ghost,
                             height: 28,
                             iconSize: 14,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                            ),
                             onPressed: () => _toggleExpandAll(
                               expandableVisible,
                               allExpanded,
@@ -481,7 +483,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           ),
           Expanded(
             child: Container(
-              margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              margin: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
               decoration: BoxDecoration(
                 color: colors.cardBackground,
                 borderRadius: BorderRadius.circular(AppRadius.xl),
@@ -497,7 +504,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                     )
                   : ListView.builder(
                       controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        10,
+                        AppSpacing.lg,
+                        14,
+                      ),
                       itemCount: _cachedRows.length,
                       itemBuilder: (context, index) {
                         final row = _cachedRows[index];

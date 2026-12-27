@@ -1011,6 +1011,37 @@ int _lineIndexAtOffset(String source, int offset) {
   return lineIdx;
 }
 
+final RegExp _rawColorsShorthandPattern = RegExp(
+  r'(?<![a-zA-Z0-9_])Colors\.(?!transparent\b)[a-zA-Z0-9_]+',
+);
+
+final RegExp _inlineBoxShadowPattern = RegExp(
+  r'(?<![a-zA-Z0-9_])BoxShadow\s*\(',
+);
+
+final RegExp _rawThemeBrightnessPattern = RegExp(
+  r'Theme\.of\s*\([^)]*\)\s*\.brightness',
+);
+
+final RegExp _rawEdgeInsetsCallPattern = RegExp(
+  r'(?<![a-zA-Z0-9_])EdgeInsets\.(?:all|symmetric|only|fromLTRB)\s*\(',
+);
+
+final RegExp _rawSizedBoxCallPattern = RegExp(
+  r'(?<![a-zA-Z0-9_])SizedBox\s*\(',
+);
+
+final RegExp _numericLiteralArgPattern = RegExp(r'^\d+(?:\.\d+)?$');
+
+final Map<double, String> _exactSpacingScaleTokens = {
+  4.0: 'AppSpacing.xs',
+  8.0: 'AppSpacing.sm',
+  12.0: 'AppSpacing.md',
+  16.0: 'AppSpacing.lg',
+  20.0: 'AppSpacing.xl',
+  24.0: 'AppSpacing.xxl',
+};
+
 const Set<String> _rawColorAllowlist = {
   'lib/ui/core/widgets/app_color_picker_dialog.dart',
   'lib/data/services/annotation_overlay_renderer.dart',
@@ -1163,13 +1194,22 @@ bool runRawColorLiteralGate(
           : '';
       violations.add('$relPath:${lineIdx + 1}: $displayLine');
     }
+    if (relPath.startsWith('lib/ui/')) {
+      for (final match in _rawColorsShorthandPattern.allMatches(maskedSource)) {
+        final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+        final displayLine = lineIdx < rawLines.length
+            ? rawLines[lineIdx].trim()
+            : '';
+        violations.add('$relPath:${lineIdx + 1}: $displayLine');
+      }
+    }
   }
 
   violationsOut?.addAll(violations);
 
   if (violations.isNotEmpty) {
     reporter.error(
-      '[gates] 检测到 ${violations.length} 处裸 Color 字面量构造（请改用 context.colors / AppChromeColors / Colors.*）：',
+      '[gates] 检测到 ${violations.length} 处裸 Color(0x...) / Color.from* 或非透明 Colors.* 字面量（请改用 context.colors / AppChromeColors，仅允许 Colors.transparent）：',
     );
     for (final v in violations) {
       reporter.error('  - $v');
@@ -1242,5 +1282,285 @@ bool runRawCollectionCastGate(
   }
 
   reporter.info('[gates] 已扫描 $scannedFiles 个非生成源码文件，0 处裸集合强转违规。');
+  return reporter.pass();
+}
+
+/// 静态 UI 阴影与亮度 Token 门禁：
+/// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成代码直接写内联 `BoxShadow(...)`
+/// 或直接调用 `Theme.of(context).brightness`，统一使用 `AppShadows` / `ThemeContextX`
+/// (`context.shadowSubtle` / `context.shadowElevated` / `context.shadowDialog` /
+/// `context.isDarkMode` / `context.themeBrightness`)。
+bool runUiChromeTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行阴影与亮度令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final shadowViolations = <String>[];
+  final brightnessViolations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (relPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(relPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+
+    for (final match in _inlineBoxShadowPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      shadowViolations.add('$relPath:${lineIdx + 1}: $displayLine');
+    }
+
+    for (final match in _rawThemeBrightnessPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      brightnessViolations.add('$relPath:${lineIdx + 1}: $displayLine');
+    }
+  }
+
+  if (shadowViolations.isNotEmpty || brightnessViolations.isNotEmpty) {
+    if (shadowViolations.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${shadowViolations.length} 处内联 BoxShadow(...) 调用（请统一使用 AppShadows 或 context.shadowSubtle/Elevated/Dialog）：',
+      );
+      for (final v in shadowViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    if (brightnessViolations.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${brightnessViolations.length} 处直接 Theme.of(context).brightness 调用（请统一使用 context.isDarkMode 或 context.themeBrightness）：',
+      );
+      for (final v in brightnessViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    final total = shadowViolations.length + brightnessViolations.length;
+    return reporter.fail('$total 处违规');
+  }
+
+  reporter.info('[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处内联 BoxShadow 与裸亮度查询违规。');
+  return reporter.pass();
+}
+
+List<String> _splitTopLevelArgs(String inner) {
+  final args = <String>[];
+  var depth = 0;
+  final buf = StringBuffer();
+  for (var i = 0; i < inner.length; i++) {
+    final ch = inner[i];
+    if (ch == '(' || ch == '[' || ch == '{') {
+      depth++;
+    } else if (ch == ')' || ch == ']' || ch == '}') {
+      depth--;
+    }
+    if (ch == ',' && depth == 0) {
+      args.add(buf.toString().trim());
+      buf.clear();
+    } else {
+      buf.write(ch);
+    }
+  }
+  if (buf.isNotEmpty) {
+    args.add(buf.toString().trim());
+  }
+  return args;
+}
+
+/// 静态间距 Token 门禁：
+/// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）命中 `AppSpacing` 标尺
+///    (`4` / `8` / `12` / `16` / `20` / `24`) 的裸数字 `EdgeInsets.*` 与无子组件单轴
+///    间隔 `SizedBox(width: ...)` / `SizedBox(height: ...)`；
+/// 2. 对非标尺存量裸数字间距调用执行对称精确棘轮 (`kRawSpacingBaseline`)，禁止新增并在
+///    清理存量时要求同步收紧基线；允许 `EdgeInsets.zero`、`SizedBox.shrink()` 与
+///    带 `child` 或双轴尺寸的 `SizedBox`。
+bool runAppSpacingTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppSpacing 令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final exactMatchViolations = <String>[];
+  final actualOffScaleCounts = <String, int>{};
+  var scannedFiles = 0;
+  var totalOffScaleCalls = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (relPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(relPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+
+    var offScaleInFile = 0;
+
+    for (final match in _rawEdgeInsetsCallPattern.allMatches(maskedSource)) {
+      final openIdx = match.end - 1;
+      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      if (endIdx == -1) continue;
+      final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
+      final args = _splitTopLevelArgs(inner);
+      final exactSuggestions = <String>[];
+      var hasOffScale = false;
+      for (final arg in args) {
+        if (arg.isEmpty) continue;
+        final colonIdx = arg.indexOf(':');
+        final val = (colonIdx == -1 ? arg : arg.substring(colonIdx + 1)).trim();
+        if (!_numericLiteralArgPattern.hasMatch(val)) continue;
+        final numVal = double.tryParse(val);
+        if (numVal == null || numVal == 0.0) continue;
+        final token = _exactSpacingScaleTokens[numVal];
+        if (token != null) {
+          exactSuggestions.add('$val -> $token');
+        } else {
+          hasOffScale = true;
+        }
+      }
+      if (exactSuggestions.isNotEmpty) {
+        final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+        final displayLine = lineIdx < rawLines.length
+            ? rawLines[lineIdx].trim()
+            : '';
+        exactMatchViolations.add(
+          '$relPath:${lineIdx + 1}: $displayLine (建议改用 ${exactSuggestions.join(', ')})',
+        );
+      } else if (hasOffScale) {
+        offScaleInFile++;
+      }
+    }
+
+    for (final match in _rawSizedBoxCallPattern.allMatches(maskedSource)) {
+      final openIdx = match.end - 1;
+      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      if (endIdx == -1) continue;
+      final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
+      final args = _splitTopLevelArgs(inner);
+      final argMap = <String, String>{};
+      for (final arg in args) {
+        if (arg.isEmpty) continue;
+        final colonIdx = arg.indexOf(':');
+        if (colonIdx == -1) continue;
+        final key = arg.substring(0, colonIdx).trim();
+        final val = arg.substring(colonIdx + 1).trim();
+        argMap[key] = val;
+      }
+      if (argMap.containsKey('child')) continue;
+      final hasWidth = argMap.containsKey('width');
+      final hasHeight = argMap.containsKey('height');
+      if (hasWidth == hasHeight) continue;
+      final val = (hasWidth ? argMap['width'] : argMap['height'])!;
+      if (!_numericLiteralArgPattern.hasMatch(val)) continue;
+      final numVal = double.tryParse(val);
+      if (numVal == null || numVal == 0.0) continue;
+      final token = _exactSpacingScaleTokens[numVal];
+      if (token != null) {
+        final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+        final displayLine = lineIdx < rawLines.length
+            ? rawLines[lineIdx].trim()
+            : '';
+        exactMatchViolations.add(
+          '$relPath:${lineIdx + 1}: $displayLine (建议改用 $token)',
+        );
+      } else {
+        offScaleInFile++;
+      }
+    }
+
+    if (offScaleInFile > 0) {
+      actualOffScaleCounts[relPath] = offScaleInFile;
+      totalOffScaleCalls += offScaleInFile;
+    }
+  }
+
+  final ratchet = evaluateSymmetricRatchet(
+    actualCounts: actualOffScaleCounts,
+    baseline: kRawSpacingBaseline,
+    formatRegression: (path, actual, allowed) =>
+        '$path: 裸间距调用超出基线 (actual=$actual, baseline=$allowed)',
+    formatStale: (path, actual, allowed) =>
+        '$path: 裸间距基线陈旧，请同步收紧 kRawSpacingBaseline (actual=$actual, baseline=$allowed)',
+  );
+
+  if (exactMatchViolations.isNotEmpty || ratchet.hasFailures) {
+    if (exactMatchViolations.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${exactMatchViolations.length} 处命中 AppSpacing 标尺的裸数字间距调用（请统一使用 AppSpacing.xs/sm/md/lg/xl/xxl）：',
+      );
+      for (final v in exactMatchViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.regressions.isNotEmpty) {
+      reporter.error('[gates] 检测到新增非标尺裸间距调用（请优先使用 AppSpacing 标尺令牌）：');
+      for (final v in ratchet.regressions) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.staleEntries.isNotEmpty) {
+      reporter.error('[gates] 检测到陈旧的 kRawSpacingBaseline 基线条目（棘轮要求同步收紧或删除）：');
+      for (final v in ratchet.staleEntries) {
+        reporter.error('  - $v');
+      }
+    }
+    final totalFailures =
+        exactMatchViolations.length +
+        ratchet.regressions.length +
+        ratchet.staleEntries.length;
+    return reporter.fail('$totalFailures 处违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处标尺裸间距违规，共 $totalOffScaleCalls 处基线内非标尺间距调用，0 处新增回归，0 处陈旧基线。',
+  );
   return reporter.pass();
 }

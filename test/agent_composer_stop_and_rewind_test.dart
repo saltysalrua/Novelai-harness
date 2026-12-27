@@ -12,7 +12,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart'
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/chat_image_attachment.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/localized_test_app.dart';

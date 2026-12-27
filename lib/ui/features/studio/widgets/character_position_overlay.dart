@@ -183,16 +183,10 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
       children: [
         // 三分参考线
         Center(
-          child: Container(
-            width: 1,
-            color: Colors.white.withValues(alpha: 0.2),
-          ),
+          child: Container(width: 1, color: AppChromeColors.overlayGridLine),
         ),
         Center(
-          child: Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.2),
-          ),
+          child: Container(height: 1, color: AppChromeColors.overlayGridLine),
         ),
 
         // 锚点渲染
@@ -338,14 +332,14 @@ class _CharacterPositionOverlayState extends State<CharacterPositionOverlay> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.85),
+            color: AppChromeColors.black.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(color: Colors.white24),
+            border: Border.all(color: AppChromeColors.overlayHudBorder),
           ),
           child: Text(
             '${(_dragX * 100).toInt()}% , ${(_dragY * 100).toInt()}%',
             style: const TextStyle(
-              color: Colors.white,
+              color: AppChromeColors.white,
               fontSize: 11,
               fontFamily: AppTheme.monoFontFamily,
               fontFamilyFallback: AppTheme.monoFontFamilyFallback,
@@ -381,12 +375,12 @@ class _GridCellTile extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: isSelectedCell
-              ? Colors.white.withValues(alpha: 0.22)
+              ? AppChromeColors.white.withValues(alpha: 0.22)
               : Colors.transparent,
           border: Border.all(
             color: isSelectedCell
-                ? Colors.white.withValues(alpha: 0.95)
-                : Colors.white.withValues(alpha: 0.14),
+                ? AppChromeColors.white.withValues(alpha: 0.95)
+                : AppChromeColors.white.withValues(alpha: 0.14),
             width: isSelectedCell ? 2.0 : 0.8,
           ),
         ),
@@ -422,19 +416,13 @@ class _AnchorCircle extends StatelessWidget {
         width: diameter,
         height: diameter,
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : color,
+          color: isSelected ? AppChromeColors.white : color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: isSelected ? color : Colors.white,
+            color: isSelected ? color : AppChromeColors.white,
             width: isSelected ? 2.5 : 2.0,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: isDragging ? 10 : 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.overlayPinActive(isDragging: isDragging),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -442,7 +430,7 @@ class _AnchorCircle extends StatelessWidget {
           style: TextStyle(
             fontSize: diameter * 0.42,
             fontWeight: FontWeight.w800,
-            color: isSelected ? color : Colors.white,
+            color: isSelected ? color : AppChromeColors.white,
           ),
         ),
       ),
