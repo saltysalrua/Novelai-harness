@@ -33,7 +33,7 @@ class AnlasCalculator {
   static const int opusFreeMaxSteps = 28;
 
   /// Opus 免费像素数上限 (1024x1024)
-  static const int opusFreeMaxPixels = 1024 * 1024;
+  static const int opusFreeMaxPixels = AnlasPricing.opusFreeMaxPixels;
 
   /// Opus 用户官方超分免费的最大输入面积 (640x640)
   static const int opusFreeUpscaleMaxInputPixels = 640 * 640;

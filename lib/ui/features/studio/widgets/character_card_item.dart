@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
@@ -281,8 +282,25 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                           size: 26,
                           iconSize: 15,
                           radius: 6,
-                          onPressed: () => viewModel.workbench
-                              .removeCharacterPrompt(character.id),
+                          onPressed: () {
+                            final wb = viewModel.workbench;
+                            final snapshot = wb.removeCharacterPromptWithUndo(
+                              character.id,
+                            );
+                            if (snapshot == null) return;
+                            showUndoToast(
+                              context,
+                              message: l10n.undoDeletedCharacter(
+                                character.name,
+                              ),
+                              onUndo: () => wb.restoreCharacterPrompt(
+                                snapshot.character,
+                                snapshot.index,
+                                previousSelectedId: snapshot.previousSelectedId,
+                              ),
+                              onCommit: wb.flushPendingParameterSave,
+                            );
+                          },
                         ),
                       ],
                     ),

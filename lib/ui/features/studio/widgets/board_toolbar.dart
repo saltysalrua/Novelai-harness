@@ -92,7 +92,7 @@ class BoardAnnotationToolbar extends StatelessWidget {
               BoardToolbarItem(
                 key: const Key('board_pick_history_ref_button'),
                 icon: Icons.collections_outlined,
-                label: l10n.annotHistoryTitle.trim(),
+                label: l10n.history,
                 isSelected: false,
                 onTap: onPickHistoryReference!,
               ),

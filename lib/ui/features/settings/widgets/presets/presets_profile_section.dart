@@ -16,7 +16,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
             children: [
               AppActionButton(
                 icon: Icons.add_rounded,
-                label: l10n.presetNewButton,
+                label: l10n.commonNew,
                 variant: AppActionButtonVariant.primary,
                 height: AppFormMetrics.toolbarHeight,
                 onPressed: () => _mutateState(
@@ -251,7 +251,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            l10n.presetCopyPrompt,
+                            l10n.canvasActionCopyPrompt,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,

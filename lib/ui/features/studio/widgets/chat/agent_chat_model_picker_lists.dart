@@ -98,21 +98,58 @@ class _ModelPickerPresetList extends StatelessWidget {
   }
 }
 
+typedef _PickerProviderGroup = ({
+  LlmProviderConfig provider,
+  List<LlmModelConfig> models,
+});
+
+sealed class _ModelListEntry {
+  const _ModelListEntry();
+}
+
+final class _ModelListHeaderEntry extends _ModelListEntry {
+  final LlmProviderConfig provider;
+  final int count;
+  final bool isFirst;
+
+  const _ModelListHeaderEntry({
+    required this.provider,
+    required this.count,
+    required this.isFirst,
+  });
+}
+
+final class _ModelListItemEntry extends _ModelListEntry {
+  final LlmProviderConfig provider;
+  final LlmModelConfig model;
+  final bool useCompositeKey;
+
+  const _ModelListItemEntry({
+    required this.provider,
+    required this.model,
+    required this.useCompositeKey,
+  });
+}
+
 class _ModelPickerModelList extends StatelessWidget {
-  final List<LlmModelConfig> models;
+  final List<_PickerProviderGroup> groups;
+  final String activeProviderId;
   final String activeModelId;
-  final ValueChanged<String> onSelectModel;
+  final bool showGroupHeaders;
+  final void Function(String providerId, String modelId) onSelectModel;
 
   const _ModelPickerModelList({
-    required this.models,
+    required this.groups,
+    required this.activeProviderId,
     required this.activeModelId,
+    required this.showGroupHeaders,
     required this.onSelectModel,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    if (models.isEmpty) {
+    if (groups.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 28),
         child: Center(
@@ -124,61 +161,154 @@ class _ModelPickerModelList extends StatelessWidget {
         ),
       );
     }
-    return AppPopoverListView(
-      padding: EdgeInsets.zero,
-      itemCount: models.length,
-      itemBuilder: (context, index) {
-        final model = models[index];
-        final isSelected = model.id == activeModelId;
-        return AppTactileSurface(
-          key: ValueKey('chat_model_option_${model.id}'),
-          tier: AppTactileTier.row,
-          onTap: () => onSelectModel(model.id),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          focusBorderRadius: BorderRadius.circular(AppRadius.md),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          backgroundColor: isSelected ? colors.primaryTint : null,
-          hoverColor: isSelected
-              ? colors.primaryTint
-              : colors.mutedBackground.withValues(alpha: 0.6),
-          semanticButton: true,
-          semanticSelected: isSelected,
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  model.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected ? colors.primary : colors.textPrimary,
-                  ),
-                ),
-              ),
-              if (model.isMultimodal) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.visibility_outlined,
-                  size: 13,
-                  color: colors.success,
-                ),
-              ],
-              if (model.supportsThinking) ...[
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.psychology_outlined,
-                  size: 13,
-                  color: colors.primary,
-                ),
-              ],
-              const SizedBox(width: 8),
-              _PickerSelectedCheck(isSelected: isSelected),
-            ],
+
+    final modelIdCounts = <String, int>{};
+    for (final group in groups) {
+      for (final model in group.models) {
+        modelIdCounts[model.id] = (modelIdCounts[model.id] ?? 0) + 1;
+      }
+    }
+
+    final entries = <_ModelListEntry>[];
+    for (var i = 0; i < groups.length; i++) {
+      final group = groups[i];
+      if (showGroupHeaders) {
+        entries.add(
+          _ModelListHeaderEntry(
+            provider: group.provider,
+            count: group.models.length,
+            isFirst: i == 0,
           ),
         );
+      }
+      for (final model in group.models) {
+        final duplicate = (modelIdCounts[model.id] ?? 0) > 1;
+        entries.add(
+          _ModelListItemEntry(
+            provider: group.provider,
+            model: model,
+            useCompositeKey: duplicate,
+          ),
+        );
+      }
+    }
+
+    return AppPopoverListView(
+      padding: EdgeInsets.zero,
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return switch (entry) {
+          _ModelListHeaderEntry(
+            :final provider,
+            :final count,
+            :final isFirst,
+          ) =>
+            Padding(
+              padding: EdgeInsets.fromLTRB(10, isFirst ? 2 : 10, 10, 4),
+              child: Row(
+                children: [
+                  if (provider.id == activeProviderId) ...[
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Expanded(
+                    child: Text(
+                      provider.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          _ModelListItemEntry(
+            :final provider,
+            :final model,
+            :final useCompositeKey,
+          ) =>
+            _buildModelRow(
+              colors: colors,
+              provider: provider,
+              model: model,
+              useCompositeKey: useCompositeKey,
+            ),
+        };
       },
+    );
+  }
+
+  Widget _buildModelRow({
+    required AppColorsExtension colors,
+    required LlmProviderConfig provider,
+    required LlmModelConfig model,
+    required bool useCompositeKey,
+  }) {
+    final isSelected =
+        provider.id == activeProviderId && model.id == activeModelId;
+    final keyStr = useCompositeKey
+        ? 'chat_model_option_${provider.id}_${model.id}'
+        : 'chat_model_option_${model.id}';
+    return AppTactileSurface(
+      key: ValueKey(keyStr),
+      tier: AppTactileTier.row,
+      onTap: () => onSelectModel(provider.id, model.id),
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      backgroundColor: isSelected ? colors.primaryTint : null,
+      hoverColor: isSelected
+          ? colors.primaryTint
+          : colors.mutedBackground.withValues(alpha: 0.6),
+      semanticButton: true,
+      semanticSelected: isSelected,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              model.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? colors.primary : colors.textPrimary,
+              ),
+            ),
+          ),
+          if (model.isMultimodal) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.visibility_outlined, size: 13, color: colors.success),
+          ],
+          if (model.supportsThinking) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.psychology_outlined, size: 13, color: colors.primary),
+          ],
+          const SizedBox(width: 8),
+          _PickerSelectedCheck(isSelected: isSelected),
+        ],
+      ),
     );
   }
 }

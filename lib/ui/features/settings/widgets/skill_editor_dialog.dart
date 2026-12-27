@@ -332,7 +332,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                     AppBadge(
                       label: isBuiltin
                           ? l10n.settingsBadgeBuiltin
-                          : l10n.settingsBadgeCustom,
+                          : l10n.commonCustom,
                       variant: isBuiltin
                           ? AppBadgeVariant.neutral
                           : AppBadgeVariant.warning,
@@ -557,9 +557,9 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
             idController: _idController,
             nameController: _nameController,
             descriptionController: _descController,
-            idLabel: l10n.skillFieldId,
+            idLabel: l10n.toolFieldId,
             idHint: l10n.skillFieldIdHint,
-            nameLabel: l10n.skillFieldName,
+            nameLabel: l10n.toolFieldName,
             nameHint: l10n.skillFieldNameHint,
             descriptionLabel: l10n.skillFieldDescription,
             descriptionHint: l10n.skillFieldDescriptionHint,

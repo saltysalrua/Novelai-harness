@@ -1,6 +1,17 @@
 part of 'chat_session_controller.dart';
 
 mixin _ChatSessionStreamingMixin on _ChatSessionCore {
+  String? _libraryContext(String text, Set<String> suppressedKeys) {
+    final index = _host.promptLibraryMentionIndex;
+    return resolveLibraryCharactersForMessage(
+      text,
+      index.entries,
+      index: index,
+      sanitizeText: _host.params.textForAgent,
+      suppressedImplicitKeys: suppressedKeys,
+    );
+  }
+
   /// 在对话流运行中排入纠偏（steering）或顺延（follow-up）输入。
   /// 未在运行时返回 false，调用方可退回常规 [sendChatMessage]。
   bool enqueueChatMessage(
@@ -20,12 +31,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       );
       return false;
     }
-    final llmContext = resolveLibraryCharactersForMessage(
-      trimmed,
-      _host.promptLibraryEntries,
-      sanitizeText: _host.params.textForAgent,
-      suppressedImplicitKeys: suppressedImplicitLibraryKeys,
-    );
+    final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
     if (steering) {
       _harness.enqueueSteering(trimmed, images: images, llmContext: llmContext);
     } else {
@@ -117,11 +123,9 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     final attemptReasons = <String>[];
 
     try {
-      final llmContext = resolveLibraryCharactersForMessage(
+      final llmContext = _libraryContext(
         trimmed,
-        _host.promptLibraryEntries,
-        sanitizeText: _host.params.textForAgent,
-        suppressedImplicitKeys: suppressedImplicitLibraryKeys,
+        suppressedImplicitLibraryKeys,
       );
       final stream = _harness.send(
         trimmed,

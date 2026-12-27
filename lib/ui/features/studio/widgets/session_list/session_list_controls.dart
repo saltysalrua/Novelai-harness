@@ -184,7 +184,7 @@ class SessionBatchControlsRow extends StatelessWidget {
             size: 28,
             iconSize: 16,
             radius: AppRadius.pill,
-            tooltip: l10n.sessionDeleteAction,
+            tooltip: l10n.delete,
             iconColor: colors.error,
             variant: AppIconButtonVariant.ghost,
             onPressed: busy || selectedIds.isEmpty ? null : onDeleteSelected,

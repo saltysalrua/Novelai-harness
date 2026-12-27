@@ -77,7 +77,7 @@ String formatCloudSyncSummary(AppLocalizations l10n, CloudSyncResult result) {
 
 /// 格式化云同步历史记录的触发模式文案（供历史弹窗与快捷浮窗共用）
 String cloudSyncModeLabel(AppLocalizations l10n, CloudSyncHistoryRecord rec) {
-  if (rec.isAuto) return l10n.cloudSyncHistoryModeAuto;
+  if (rec.isAuto) return l10n.commonAuto;
   return switch (rec.mode) {
     PromptLibrarySyncMode.forcePush => l10n.cloudSyncHistoryModeForcePush,
     PromptLibrarySyncMode.forcePull => l10n.cloudSyncHistoryModeForcePull,
@@ -263,7 +263,7 @@ class CloudSyncStatusCard extends StatelessWidget {
         ? (
             Icons.cloud_off_outlined,
             colors.warning,
-            l10n.librarySyncStatusUnconfigured,
+            l10n.commonNotConfigured,
             AppBadgeVariant.warning,
           )
         : hasError

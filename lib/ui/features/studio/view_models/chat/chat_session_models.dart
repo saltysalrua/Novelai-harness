@@ -144,7 +144,7 @@ abstract interface class ChatSessionHost {
   AppConfig get config;
   NaiGenerationParams get params;
   AppLocalizations get l10n;
-  List<PromptComboEntry> get promptLibraryEntries;
+  PromptLibraryMentionIndex get promptLibraryMentionIndex;
   ThinkingEffort get currentThinkingEffort;
 
   void setThinkingEffortQuietly(ThinkingEffort effort);

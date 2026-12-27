@@ -278,16 +278,16 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.text('回溯历史时刻'), findsOneWidget);
+    expect(find.text('回溯对话'), findsOneWidget);
     await tester.tap(find.text('#2'));
     // 列表项同时有双击确认，单击要等双击窗口结束才会选中。
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('已选择第 #'), findsOneWidget);
-    await tester.tap(find.text('回到此时刻'));
+    await tester.tap(find.text('回到此处'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('回溯历史时刻'), findsNothing);
+    expect(find.text('回溯对话'), findsNothing);
     expect(viewModel.chat.isChatStreaming, isFalse);
     expect(viewModel.chat.messages.map((m) => m.id), [
       'keep_user',

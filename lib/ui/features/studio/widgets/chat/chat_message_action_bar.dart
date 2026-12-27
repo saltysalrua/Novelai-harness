@@ -64,6 +64,11 @@ class MessageActionBar extends StatelessWidget {
   final String? rewindTooltip;
   final VoidCallback? onRewind;
 
+  /// 从此条消息分叉出独立会话的按钮（可选）
+  final Key? forkKey;
+  final String? forkTooltip;
+  final VoidCallback? onFork;
+
   /// 未悬停整条消息时的常态图标不透明度（助手回复常态清晰，用户气泡略柔和）
   final double restAlpha;
 
@@ -79,6 +84,9 @@ class MessageActionBar extends StatelessWidget {
     this.rewindKey,
     this.rewindTooltip,
     this.onRewind,
+    this.forkKey,
+    this.forkTooltip,
+    this.onFork,
     this.restAlpha = 0.82,
   });
 
@@ -129,6 +137,22 @@ class MessageActionBar extends StatelessWidget {
                       tooltip: rewindTooltip,
                       variant: AppIconButtonVariant.ghost,
                       onPressed: onRewind,
+                    ),
+                  if (onRewind != null && onFork != null)
+                    const SizedBox(width: 2),
+                  if (onRewind == null && copyText != null && onFork != null)
+                    const SizedBox(width: 2),
+                  if (onFork != null)
+                    AppIconButton(
+                      key: forkKey,
+                      icon: Icons.alt_route_rounded,
+                      size: _buttonSize,
+                      iconSize: 17,
+                      radius: AppRadius.pill,
+                      iconColor: idleIconColor,
+                      tooltip: forkTooltip,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: onFork,
                     ),
                 ],
               ),

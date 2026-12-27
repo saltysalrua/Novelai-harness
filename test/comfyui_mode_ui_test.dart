@@ -178,7 +178,7 @@ void main() {
     await tester.pumpWidget(buildTestWidget(PromptsPage(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('质量词'), findsNothing);
+    expect(find.textContaining('质量标签'), findsNothing);
     expect(find.textContaining('UC 预设'), findsNothing);
     expect(find.textContaining('透明背景'), findsNothing);
   });
@@ -192,7 +192,7 @@ void main() {
     await tester.pumpWidget(buildTestWidget(PromptsPage(viewModel: viewModel)));
     await tester.pumpAndSettle();
 
-    expect(find.text('质量词: 标准'), findsOneWidget);
+    expect(find.text('质量标签: 标准'), findsOneWidget);
     expect(find.text('UC 预设: 强力'), findsNWidgets(2));
   });
 

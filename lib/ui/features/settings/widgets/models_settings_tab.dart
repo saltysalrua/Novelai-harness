@@ -248,7 +248,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           title: l10n.settingsSectionProviderSelection,
           trailing: AppActionButton(
             icon: Icons.add_rounded,
-            label: l10n.settingsNewProviderButton,
+            label: l10n.commonNew,
             height: AppFormMetrics.toolbarHeight,
             onPressed: () => setState(
               () => _draft.addNewProvider(

@@ -685,7 +685,12 @@ class AgentHarness {
     recorder?.rewindToMessageCount(keepCount);
     final keptIds = {for (final m in _messages) m.id};
     _collapsedImageMessageIds.retainAll(keptIds);
-    if (keepCount <= _contextStartIndex) {
+    // 在 onContextChanged 重新保存之前恢复共同前缀，避免把旧分支的笔记带入新版本。
+    if (recorder case final SessionCheckpointReader reader) {
+      final checkpoint = reader.loadContextState();
+      _resetCompaction();
+      restoreContextState(checkpoint);
+    } else if (keepCount <= _contextStartIndex) {
       _resetCompaction();
     } else {
       _anchor.resetIfAnyDeltaDropped(keptIds);

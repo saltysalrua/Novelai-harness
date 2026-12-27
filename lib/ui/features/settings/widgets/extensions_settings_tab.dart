@@ -567,7 +567,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
                   ),
                   AppActionButton(
                     icon: Icons.add_rounded,
-                    label: l10n.presetNewSkill,
+                    label: l10n.skillDialogNewTitle,
                     height: AppFormMetrics.controlHeight,
                     onPressed: _openNewSkillDialog,
                   ),
@@ -618,9 +618,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab> {
               runSpacing: 6,
               children: [
                 for (final entry in [
-                  (_SkillFilterMode.all, l10n.skillFilterAll),
-                  (_SkillFilterMode.builtin, l10n.skillFilterBuiltin),
-                  (_SkillFilterMode.custom, l10n.skillFilterCustom),
+                  (_SkillFilterMode.all, l10n.commonAll),
+                  (_SkillFilterMode.builtin, l10n.settingsBadgeBuiltin),
+                  (_SkillFilterMode.custom, l10n.commonCustom),
                   (_SkillFilterMode.packaged, l10n.skillFilterPackaged),
                 ])
                   AppToolChip(

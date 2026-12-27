@@ -161,7 +161,7 @@ void main() {
       // 搜索 "alpha" 并叠加 "仅绘图模型" 过滤，只应命中 Image Alpha
       await tester.enterText(find.byType(AppSearchField), 'alpha');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('仅绘图模型'));
+      await tester.tap(find.text('仅图像模型'));
       await tester.pumpAndSettle();
 
       expect(find.text('Image Alpha'), findsOneWidget);

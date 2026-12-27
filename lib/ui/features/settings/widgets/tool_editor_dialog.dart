@@ -188,7 +188,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
               AppBadge(
                 label: tool.isBuiltin
                     ? l10n.settingsBadgeBuiltin
-                    : l10n.settingsBadgeCustom,
+                    : l10n.commonCustom,
                 variant: tool.isBuiltin
                     ? AppBadgeVariant.neutral
                     : AppBadgeVariant.success,

@@ -239,7 +239,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             items: [
               AppSegmentedItem(
                 value: AppBackgroundMode.defaultNotion,
-                label: l10n.backgroundModeDefault,
+                label: l10n.commonDefault,
               ),
               AppSegmentedItem(
                 value: AppBackgroundMode.followAccent,
@@ -247,7 +247,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
               ),
               AppSegmentedItem(
                 value: AppBackgroundMode.custom,
-                label: l10n.backgroundModeCustom,
+                label: l10n.commonCustom,
               ),
             ],
             onValueChanged: (mode) =>
@@ -275,7 +275,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       presets: kLightBackgroundPresets,
                       hasCustomValue: _draft.customLightBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundLightColor,
-                      resetTooltip: l10n.settingsBackgroundReset,
+                      resetTooltip: l10n.commonReset,
                       onSelectPreset: (color) => mutateDraft(() {
                         _draft.customLightBackgroundColor =
                             color.toARGB32() ==
@@ -320,7 +320,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                       presets: kDarkBackgroundPresets,
                       hasCustomValue: _draft.customDarkBackgroundColor != null,
                       tooltip: l10n.settingsBackgroundDarkColor,
-                      resetTooltip: l10n.settingsBackgroundReset,
+                      resetTooltip: l10n.commonReset,
                       onSelectPreset: (color) => mutateDraft(() {
                         _draft.customDarkBackgroundColor =
                             color.toARGB32() ==
@@ -360,7 +360,7 @@ class _AppearanceSectionState extends State<_AppearanceSection>
             value: _draft.localePreference,
             items: AppLocalePreference.values,
             labelOf: (locale) => switch (locale) {
-              AppLocalePreference.system => l10n.localeSystem,
+              AppLocalePreference.system => l10n.themeModeSystem,
               AppLocalePreference.zh => l10n.localeChinese,
               AppLocalePreference.en => l10n.localeEnglish,
             },

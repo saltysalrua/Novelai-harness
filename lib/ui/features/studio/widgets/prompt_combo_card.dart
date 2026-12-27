@@ -169,7 +169,7 @@ class PromptComboCard extends StatelessWidget {
         const ContextMenuDivider(),
         ContextMenuItem(
           icon: Icons.copy_outlined,
-          label: l10n.libraryMenuCopyPrompt,
+          label: l10n.canvasActionCopyPrompt,
           onTap: () => _copyToClipboard(context),
         ),
         ContextMenuItem(
@@ -249,7 +249,7 @@ class PromptComboCard extends StatelessWidget {
             const SizedBox(width: 4),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
-              tooltip: l10n.libraryCardSendToAgentTooltip,
+              tooltip: l10n.libraryMenuSendToAgent,
               backgroundColor: colors.primaryTint,
               foregroundColor: colors.primary,
               onTap: onSendToAgent!,
@@ -284,7 +284,7 @@ class PromptComboCard extends StatelessWidget {
             const SizedBox(width: 4),
             PromptSoftActionPill(
               icon: Icons.chat_bubble_outline_rounded,
-              tooltip: l10n.libraryCardSendToAgentTooltip,
+              tooltip: l10n.libraryMenuSendToAgent,
               backgroundColor: colors.primaryTint,
               foregroundColor: colors.primary,
               onTap: onSendToAgent!,
@@ -338,7 +338,7 @@ class PromptComboCard extends StatelessWidget {
           const SizedBox(width: 4),
           PromptSoftActionPill(
             icon: Icons.chat_bubble_outline_rounded,
-            tooltip: l10n.libraryCardSendToAgentTooltip,
+            tooltip: l10n.libraryMenuSendToAgent,
             backgroundColor: colors.primaryTint,
             foregroundColor: colors.primary,
             onTap: onSendToAgent!,
@@ -440,7 +440,7 @@ class PromptComboCard extends StatelessWidget {
     final iconSize = compact ? 13.5 : 14.5;
     return [
       PromptCopyIconButton(
-        tooltip: l10n.libraryMenuCopyPrompt,
+        tooltip: l10n.canvasActionCopyPrompt,
         size: btnSize,
         iconSize: iconSize,
         onCopy: () => _copyToClipboard(context),

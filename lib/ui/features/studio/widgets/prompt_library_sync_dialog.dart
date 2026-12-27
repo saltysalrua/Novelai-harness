@@ -531,10 +531,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
     final (String badgeLabel, AppBadgeVariant badgeVariant) = syncing
         ? (stage ?? l10n.librarySyncingLabel, AppBadgeVariant.primary)
         : !isReady
-        ? (l10n.librarySyncStatusUnconfigured, AppBadgeVariant.warning)
+        ? (l10n.commonNotConfigured, AppBadgeVariant.warning)
         : switch (_healthTone) {
             _SyncHealthTone.ok => (
-              l10n.librarySyncStatusConnected,
+              l10n.commonConnected,
               AppBadgeVariant.success,
             ),
             _SyncHealthTone.error => (

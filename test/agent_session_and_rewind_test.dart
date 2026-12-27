@@ -87,9 +87,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('回溯历史时刻'), findsOneWidget);
+    expect(find.text('回溯对话'), findsOneWidget);
     expect(find.text('取消'), findsOneWidget);
-    expect(find.text('回到此时刻'), findsOneWidget);
+    expect(find.text('回到此处'), findsOneWidget);
     expect(find.text('ESC 退出'), findsOneWidget);
   });
 
@@ -136,7 +136,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('回溯历史时刻'), findsOneWidget);
+    expect(find.text('回溯对话'), findsOneWidget);
 
     // 点击回溯视图上的返回图标 (返回对话 (ESC))
     await tester.tap(find.byTooltip('返回对话 (ESC)'));

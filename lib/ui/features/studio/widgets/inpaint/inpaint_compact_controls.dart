@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -23,6 +24,7 @@ class InpaintCompactTopBar extends StatelessWidget {
   final bool hasImage;
   final bool isReviewingResult;
   final bool canSaveActiveResult;
+  final bool isSavingActiveResult;
   final bool hasMask;
   final bool canUndoMask;
   final bool canRedoMask;
@@ -45,6 +47,7 @@ class InpaintCompactTopBar extends StatelessWidget {
     required this.hasImage,
     required this.isReviewingResult,
     required this.canSaveActiveResult,
+    required this.isSavingActiveResult,
     required this.hasMask,
     required this.canUndoMask,
     required this.canRedoMask,
@@ -253,8 +256,9 @@ class InpaintCompactTopBar extends StatelessWidget {
               surface: AppFloatingDockSurface.glassPill,
               radius: AppRadius.pill,
               padding: const EdgeInsets.all(3),
-              child: AppIconButton(
+              child: AppAsyncIconButton(
                 key: const Key('inpaint_save_result_button'),
+                isLoading: isSavingActiveResult,
                 icon: Icons.download_rounded,
                 tooltip: l10n.save,
                 size: 30,
@@ -536,7 +540,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                           AppIconButton(
                             key: const Key('inpaint_mobile_import_button'),
                             icon: Icons.add_photo_alternate_outlined,
-                            tooltip: l10n.inpaintImportImage,
+                            tooltip: l10n.importImageDialogTitle,
                             size: 36,
                             iconSize: 18.5,
                             radius: AppRadius.pill,
@@ -555,7 +559,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                         AppIconButton(
                           key: const Key('mobile_inpaint_params_toggle'),
                           icon: Icons.tune_rounded,
-                          tooltip: l10n.inpaintParamsToggleTooltip,
+                          tooltip: l10n.inpaintPageTitle,
                           size: 36,
                           iconSize: 18.5,
                           radius: AppRadius.pill,

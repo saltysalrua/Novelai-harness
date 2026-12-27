@@ -18,7 +18,12 @@ class _MentionIndexAccumulator {
 
   final searchableEntries = <_SearchableEntry>[];
   final searchableByCategory = <String, List<_SearchableEntry>>{};
-  final characterAliases = <_IndexedCharacterAlias>[];
+  final characterAliases = <_ImplicitCharacterAlias>[];
+
+  /// 通用描述词集合（见 [resolveGenericImplicitAliases]），决定别名是否要求独立出现
+  final Set<String> genericAliases;
+
+  _MentionIndexAccumulator({required this.genericAliases});
 
   void addEntry(PromptComboEntry entry) {
     _indexTitles(entry);
@@ -76,14 +81,9 @@ class _MentionIndexAccumulator {
 
   void _indexCharacterAliases(PromptComboEntry entry) {
     if (!entry.isCharacter) return;
-    for (final alias in _candidateAliasesForTitle(entry.title)) {
-      final compiled = _CompiledImplicitAlias.tryCompile(alias);
-      if (compiled != null) {
-        characterAliases.add(
-          _IndexedCharacterAlias(entry: entry, matcher: compiled),
-        );
-      }
-    }
+    characterAliases.addAll(
+      _buildImplicitCharacterAliases(entry, genericAliases: genericAliases),
+    );
   }
 }
 

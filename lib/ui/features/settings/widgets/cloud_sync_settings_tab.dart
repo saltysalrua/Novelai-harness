@@ -139,7 +139,7 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
     if (!cfg.isConfigured) {
       setState(() {
         _statusIsSuccess = false;
-        _statusMessage = l10n.librarySyncStatusUnconfigured;
+        _statusMessage = l10n.commonNotConfigured;
       });
       return;
     }

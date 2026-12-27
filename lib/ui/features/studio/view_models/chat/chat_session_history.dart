@@ -23,44 +23,41 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     if (epoch != _sessionNavigationEpoch) return;
     final snapshot = await _sessionLog.loadSessionAsync(sessionId);
     if (epoch != _sessionNavigationEpoch) return;
-    var thinkingEffortChanged = false;
+    final thinkingEffortChanged = _restoreHistory(snapshot);
     if (snapshot != null) {
-      _harness.setMessages(snapshot.messages);
-      _harness.restoreContextState(_sessionLog.loadContextState());
-      _sessionModelUsage = {
-        for (final e in snapshot.sessionUsage.entries)
-          _host.displayNameForModelKey(e.key): e.value,
-      };
-      if (snapshot.thinkingLevel != null) {
-        final effort = _host.config.activeLlmProvider.activeModel
-            .normalizeThinkingEffort(
-              ThinkingEffort.fromId(snapshot.thinkingLevel),
-            );
-        if (effort != _host.currentThinkingEffort) {
-          _host.setThinkingEffortQuietly(effort);
-          // 恢复的思考强度必须重建 Provider，否则只刷新 UI 不生效
-          _host.rebuildHarnessAndTools();
-          thinkingEffortChanged = true;
-        }
-      }
       _host.setStatusMessage(
         _host.l10n.vmSessionSwitched(snapshot.sessionTitle ?? sessionId),
       );
-    } else {
-      _harness.setMessages([]);
-      _harness.restoreContextState(_sessionLog.loadContextState());
-      _sessionModelUsage = {};
     }
     unawaited(_configService.saveActiveSessionId(currentSessionId));
-    // 新时间线：以当前工作台参数为基线重新起算
-    _paramJournal.reset(_host.params);
-    _composerRestore = null;
-    _lastModelError = null;
     await refreshSessions(notify: false);
     _broadcastLocal();
     if (thinkingEffortChanged) {
       _host.requestGlobalNotify();
     }
+  }
+
+  /// 会话与分支切换共用恢复流程，返回思考强度是否发生变化。
+  bool _restoreHistory(SessionSnapshot? snapshot) {
+    _harness.setMessages(snapshot?.messages ?? const []);
+    _harness.restoreContextState(_sessionLog.loadContextState());
+    _sessionModelUsage = {
+      if (snapshot != null)
+        for (final e in snapshot.sessionUsage.entries)
+          _host.displayNameForModelKey(e.key): e.value,
+    };
+    _paramJournal.reset(_host.params);
+    _composerRestore = null;
+    _lastModelError = null;
+
+    final level = snapshot?.thinkingLevel;
+    if (level == null) return false;
+    final effort = _host.config.activeLlmProvider.activeModel
+        .normalizeThinkingEffort(ThinkingEffort.fromId(level));
+    if (effort == _host.currentThinkingEffort) return false;
+    _host.setThinkingEffortQuietly(effort);
+    _host.rebuildHarnessAndTools();
+    return true;
   }
 
   /// 创建全新会话
@@ -82,6 +79,45 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     _host.setStatusMessage(_host.l10n.vmSessionCreated);
     await refreshSessions(notify: false);
     _broadcastLocal();
+  }
+
+  /// 软删除单个会话（供撤回弹窗使用；到期后由 [commitSoftDeletedSession] 真删）
+  Future<({bool wasCurrent})?> softDeleteSession(String sessionId) async {
+    if (!_sessions.any((s) => s.id == sessionId) ||
+        _softDeletedSessionIds.contains(sessionId)) {
+      return null;
+    }
+    final wasCurrent = sessionId == currentSessionId;
+    if (wasCurrent && _isChatStreaming) {
+      await abortChat();
+    }
+    _softDeletedSessionIds.add(sessionId);
+    final remaining = sessions;
+    if (wasCurrent && remaining.isNotEmpty) {
+      await switchSession(remaining.first.id);
+    } else {
+      _broadcastLocal();
+    }
+    return (wasCurrent: wasCurrent);
+  }
+
+  /// 撤回软删除的单个会话
+  Future<void> restoreSoftDeletedSession(
+    String sessionId, {
+    bool restoreActive = false,
+  }) async {
+    if (!_softDeletedSessionIds.remove(sessionId)) return;
+    if (restoreActive) {
+      await switchSession(sessionId);
+    } else {
+      _broadcastLocal();
+    }
+  }
+
+  /// 提交软删除的单个会话（真正删除磁盘记录并写入云同步 tombstone）
+  Future<void> commitSoftDeletedSession(String sessionId) async {
+    if (!_softDeletedSessionIds.remove(sessionId)) return;
+    await deleteSession(sessionId);
   }
 
   /// 删除指定会话
@@ -188,5 +224,58 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     _chatDraft = text;
     _chatDraftSaveTimer?.cancel();
     unawaited(_configService.saveChatDraft(text));
+  }
+}
+
+mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
+  /// 活跃路径上第 [messageIndex] 条消息（与 [messages] 下标对齐）的版本分支信息；
+  /// 该位置只有一个版本或下标越界时返回 null。
+  SessionBranchInfo? messageBranchAt(int messageIndex) {
+    final branch = _sessionLog.branchInfoForMessage(messageIndex);
+    return branch != null && branch.hasSiblings ? branch : null;
+  }
+
+  /// 把第 [messageIndex] 条消息切换到兄弟版本 [siblingEntryId]，其后续记录一并切换到该版本所在的路径。
+  Future<void> switchMessageBranch(
+    int messageIndex,
+    String siblingEntryId,
+  ) async {
+    final epoch = ++_sessionNavigationEpoch;
+    if (_isChatStreaming) await abortChat();
+    if (epoch != _sessionNavigationEpoch || isDisposed) return;
+    final branch = messageBranchAt(messageIndex);
+    if (branch == null || !branch.siblingEntryIds.contains(siblingEntryId)) {
+      return;
+    }
+    _harness.memoryChanged();
+    final snapshot = await _sessionLog.loadBranchAsync(siblingEntryId);
+    if (epoch != _sessionNavigationEpoch || snapshot == null || isDisposed) {
+      return;
+    }
+    if (_restoreHistory(snapshot)) _host.requestGlobalNotify();
+    _host.setStatusMessage(_host.l10n.vmBranchSwitched);
+    _broadcastLocal();
+  }
+
+  /// 以 [messageId] 为终点分叉出一个独立新会话并切换过去（原会话保持不变）。
+  Future<void> forkSessionFromMessage(String messageId) async {
+    final epoch = ++_sessionNavigationEpoch;
+    if (_isChatStreaming) await abortChat();
+    if (epoch != _sessionNavigationEpoch || isDisposed) return;
+    final index = _harness.messages.indexWhere((m) => m.id == messageId);
+    if (index < 0) return;
+    _harness.memoryChanged();
+    // 切换前 Harness 仍属于来源会话，不能将它的完整检查点写到分叉文件。
+    final forkedId = await _sessionLog.forkSessionFromMessage(
+      index,
+      activate: false,
+    );
+    if (forkedId == null || epoch != _sessionNavigationEpoch || isDisposed) {
+      return;
+    }
+    await switchSession(forkedId);
+    if (currentSessionId != forkedId || isDisposed) return;
+    _host.setStatusMessage(_host.l10n.vmSessionForked);
+    _broadcastLocal();
   }
 }

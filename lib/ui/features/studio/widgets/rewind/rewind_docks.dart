@@ -78,7 +78,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
           Row(
             children: [
               AppActionButton(
-                label: l10n.rewindCancelButton,
+                label: l10n.cancel,
                 variant: AppActionButtonVariant.outlined,
                 height: 38,
                 radius: AppRadius.pill,

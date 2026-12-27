@@ -307,6 +307,72 @@ void main() {
   });
 
   group('StudioViewModel.saveCurrentImageToDisk', () {
+    test('手动保存连点只写一份脱敏成品，图库与本地一致且不改原图', () async {
+      final vm = StudioViewModel(
+        repository: repo,
+        initialConfig: AppConfig(
+          saveDirectory: saveDir.path,
+          stripMetadata: true,
+        ),
+      );
+      addTearDown(vm.dispose);
+      final png = encodeSolidTestPng(width: 64, height: 64, a: 254);
+      final image = NaiGeneratedImage(
+        id: 'manual-save',
+        bytes: png,
+        params: _params,
+        seed: 42,
+        isOpusFree: false,
+        isUnsaved: true,
+        createdAt: DateTime.now(),
+      );
+      repo.addImageForTesting(image);
+      vm.canvas.selectImage(image);
+      final gallery = <Uint8List>[];
+      repo.galleryExportFn = (bytes, _) async => gallery.add(bytes);
+
+      final saves = await Future.wait([
+        vm.canvas.saveCurrentImageToDisk(),
+        vm.canvas.saveCurrentImageToDisk(),
+      ]);
+
+      expect(saves.first, isTrue);
+      expect(gallery, hasLength(1));
+      final saved = repo.history.single;
+      expect(gallery.single[25], 2);
+      expect(await File(saved.localFilePath!).readAsBytes(), gallery.single);
+      expect(await File(saved.originalFilePath!).readAsBytes(), png);
+      expect(
+        saveDir.listSync().whereType<File>().where(
+          (f) => f.path.endsWith('.png'),
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('保存期间插入新图，落盘结果只回写原记录', () async {
+      final original = NaiGeneratedImage(
+        id: 'original',
+        bytes: kTestPngBytes,
+        params: _params,
+        seed: 42,
+        isOpusFree: false,
+        isUnsaved: true,
+        createdAt: DateTime.now(),
+      );
+      repo.addImageForTesting(original);
+      repo.galleryExportFn = (_, _) async {
+        repo.addImageForTesting(original.copyWith(id: 'newer'));
+      };
+      await repo.saveUnsavedImageToDisk(
+        imageId: original.id,
+        saveDir: saveDir.path,
+      );
+      expect(repo.history.map((image) => image.id), ['newer', 'original']);
+      expect(repo.history.first.isUnsaved, isTrue);
+      expect(repo.history.last.isUnsaved, isFalse);
+    });
+
     test('保存当前选中未保存图片并更新选中状态', () async {
       SharedPreferences.setMockInitialValues({});
       final sessionBase = Directory.systemTemp.createTempSync(
