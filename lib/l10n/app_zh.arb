@@ -1086,15 +1086,6 @@
     }
   },
   "libraryReturnToWorkbench": "返回工作台",
-  "libraryDeleteDialogTitle": "删除词组合",
-  "libraryDeleteDialogMessage": "确定要删除词组合「{title}」吗？此操作无法撤销。",
-  "@libraryDeleteDialogMessage": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "libraryDeletedCombo": "已删除词组合: {title}",
   "@libraryDeletedCombo": {
     "placeholders": {
@@ -1329,14 +1320,6 @@
   "sessionRenameTitle": "重命名会话",
   "sessionRenameHint": "请输入会话新名称...",
   "sessionDeleteTitle": "删除会话",
-  "sessionDeleteConfirm": "确定要永久删除会话 \"{title}\" 吗？此操作无法撤销。",
-  "@sessionDeleteConfirm": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "sessionDateFormat": "{month}月{day}日 {time}",
   "@sessionDateFormat": {
     "placeholders": {
@@ -3625,6 +3608,62 @@
       },
       "totalEntries": {
         "type": "int"
+      }
+    }
+  },
+  "chatProviderUseLastModel": "启用 · {model}",
+  "@chatProviderUseLastModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionModePad": "手写板",
+  "resolutionModeRatioMp": "比例像素",
+  "resolutionFavoriteAddTooltip": "收藏当前分辨率",
+  "resolutionFavoriteRemoveTooltip": "取消收藏",
+  "resolutionCustomRatioHint": "比例",
+  "resolutionTotalPixelsLabel": "总像素",
+  "resolutionRenameLabel": "设置备注名",
+  "resolutionRenameHint": "如：手机壁纸、横版封面",
+  "resolutionRemoveRecent": "移除记录",
+  "resolutionFavoriteToggle": "收藏分辨率",
+  "resolutionFavoritesSection": "收藏",
+  "resolutionRecentsSection": "近期",
+  "resolutionFavoritedToast": "已收藏 {size}",
+  "@resolutionFavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionUnfavoritedToast": "已取消收藏 {size}",
+  "@resolutionUnfavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionSetLabelAction": "设备注",
+  "commonUndo": "撤回",
+  "undoDeletedSession": "已删除会话「{title}」",
+  "@undoDeletedSession": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undoDeletedNote": "已删除便利贴",
+  "undoDeletedAnnotation": "已删除批注",
+  "undoDeletedCharacter": "已移除角色「{name}」",
+  "@undoDeletedCharacter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   }

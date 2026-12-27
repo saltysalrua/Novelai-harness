@@ -143,4 +143,34 @@ mixin _WorkbenchCharactersMixin on _WorkbenchControllerCore {
     }
     setCharacterPrompts(remaining);
   }
+
+  /// 移除指定角色并返回恢复快照（用于撤回弹窗）
+  ({NaiCharacterPrompt character, int index, String? previousSelectedId})?
+  removeCharacterPromptWithUndo(String id) {
+    final idx = _params.characterPrompts.indexWhere((c) => c.id == id);
+    if (idx < 0) return null;
+    final removed = _params.characterPrompts[idx];
+    final previousSelectedId = _selectedCharacterId;
+    removeCharacterPrompt(id);
+    return (
+      character: removed,
+      index: idx,
+      previousSelectedId: previousSelectedId,
+    );
+  }
+
+  /// 撤回移除的角色卡片并插回原位
+  void restoreCharacterPrompt(
+    NaiCharacterPrompt character,
+    int index, {
+    String? previousSelectedId,
+  }) {
+    if (_params.characterPrompts.any((c) => c.id == character.id)) return;
+    final next = List<NaiCharacterPrompt>.of(_params.characterPrompts);
+    next.insert(index.clamp(0, next.length), character);
+    if (previousSelectedId == character.id) {
+      _selectedCharacterId = character.id;
+    }
+    setCharacterPrompts(next);
+  }
 }

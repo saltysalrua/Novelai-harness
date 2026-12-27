@@ -1086,15 +1086,6 @@
     }
   },
   "libraryReturnToWorkbench": "Return to Workbench",
-  "libraryDeleteDialogTitle": "Delete Prompt Combo",
-  "libraryDeleteDialogMessage": "Are you sure you want to delete prompt combo \"{title}\"? This action cannot be undone.",
-  "@libraryDeleteDialogMessage": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "libraryDeletedCombo": "Deleted prompt combo: {title}",
   "@libraryDeletedCombo": {
     "placeholders": {
@@ -1329,14 +1320,6 @@
   "sessionRenameTitle": "Rename Session",
   "sessionRenameHint": "Enter a new session name...",
   "sessionDeleteTitle": "Delete Session",
-  "sessionDeleteConfirm": "Are you sure you want to permanently delete session \"{title}\"? This action cannot be undone.",
-  "@sessionDeleteConfirm": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "sessionDateFormat": "{month}/{day} {time}",
   "@sessionDateFormat": {
     "placeholders": {
@@ -3625,6 +3608,62 @@
       },
       "totalEntries": {
         "type": "int"
+      }
+    }
+  },
+  "chatProviderUseLastModel": "Use · {model}",
+  "@chatProviderUseLastModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionModePad": "Pad",
+  "resolutionModeRatioMp": "Ratio & MP",
+  "resolutionFavoriteAddTooltip": "Favorite resolution",
+  "resolutionFavoriteRemoveTooltip": "Remove favorite",
+  "resolutionCustomRatioHint": "Ratio",
+  "resolutionTotalPixelsLabel": "Pixels",
+  "resolutionRenameLabel": "Set label",
+  "resolutionRenameHint": "e.g. Phone wallpaper, Banner",
+  "resolutionRemoveRecent": "Remove record",
+  "resolutionFavoriteToggle": "Favorite",
+  "resolutionFavoritesSection": "Favorites",
+  "resolutionRecentsSection": "Recent",
+  "resolutionFavoritedToast": "Favorited {size}",
+  "@resolutionFavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionUnfavoritedToast": "Unfavorited {size}",
+  "@resolutionUnfavoritedToast": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "resolutionSetLabelAction": "Label",
+  "commonUndo": "Undo",
+  "undoDeletedSession": "Deleted session \"{title}\"",
+  "@undoDeletedSession": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undoDeletedNote": "Deleted sticky note",
+  "undoDeletedAnnotation": "Deleted annotation",
+  "undoDeletedCharacter": "Removed character \"{name}\"",
+  "@undoDeletedCharacter": {
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   }

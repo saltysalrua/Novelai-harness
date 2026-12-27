@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
@@ -155,8 +156,26 @@ class _BoardRectAnnotationOverlayState
               top: 4,
               child: _AnnotationDeleteChip(
                 tooltip: context.l10n.boardAnnotationDeleteRect,
-                onDelete: () => widget.viewModel.board
-                    .removeAnnotationFromImageNode(imgNode.id, ann.id),
+                onDelete: () {
+                  final board = widget.viewModel.board;
+                  final snapshot = board.softRemoveAnnotationFromImageNode(
+                    imgNode.id,
+                    ann.id,
+                  );
+                  if (snapshot == null) return;
+                  showUndoToast(
+                    context,
+                    message: context.l10n.undoDeletedAnnotation,
+                    onUndo: () => board.restoreAnnotationToImageNode(
+                      imgNode.id,
+                      annotation: snapshot.annotation,
+                      index: snapshot.index,
+                      previousNotes: snapshot.previousNotes,
+                      previousLinks: snapshot.previousLinks,
+                    ),
+                    onCommit: () => board.commitAnnotationRemoval(imgNode.id),
+                  );
+                },
               ),
             ),
 
@@ -432,8 +451,27 @@ class _BoardPointAnnotationOverlayState
               top: 4,
               child: _AnnotationDeleteChip(
                 tooltip: context.l10n.boardAnnotationDeletePoint,
-                onDelete: () => widget.viewModel.board
-                    .removeAnnotationFromImageNode(widget.imageNode.id, ann.id),
+                onDelete: () {
+                  final board = widget.viewModel.board;
+                  final snapshot = board.softRemoveAnnotationFromImageNode(
+                    widget.imageNode.id,
+                    ann.id,
+                  );
+                  if (snapshot == null) return;
+                  showUndoToast(
+                    context,
+                    message: context.l10n.undoDeletedAnnotation,
+                    onUndo: () => board.restoreAnnotationToImageNode(
+                      widget.imageNode.id,
+                      annotation: snapshot.annotation,
+                      index: snapshot.index,
+                      previousNotes: snapshot.previousNotes,
+                      previousLinks: snapshot.previousLinks,
+                    ),
+                    onCommit: () =>
+                        board.commitAnnotationRemoval(widget.imageNode.id),
+                  );
+                },
               ),
             ),
         ],

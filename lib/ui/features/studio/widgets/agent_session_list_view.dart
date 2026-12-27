@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
@@ -289,17 +290,23 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   Future<void> _showDeleteConfirmDialog(SessionInfo session) async {
     final l10n = context.l10n;
-    final confirmed = await showAppConfirmDialog(
+    ({bool wasCurrent})? snapshot;
+    await _runAction(() async {
+      snapshot = await widget.controller.softDeleteSession(session.id);
+    });
+    if (!mounted || snapshot == null) return;
+    final restoredWasCurrent = snapshot!.wasCurrent;
+    showUndoToast(
       context,
-      title: l10n.sessionDeleteTitle,
-      message: l10n.sessionDeleteConfirm(session.title),
-      confirmLabel: l10n.delete,
-      cancelLabel: l10n.cancel,
-      isDestructive: true,
+      message: l10n.undoDeletedSession(session.title),
+      onUndo: () => unawaited(
+        widget.controller.restoreSoftDeletedSession(
+          session.id,
+          restoreActive: restoredWasCurrent,
+        ),
+      ),
+      onCommit: () => widget.controller.commitSoftDeletedSession(session.id),
     );
-    if (mounted && confirmed == true) {
-      await _runAction(() => widget.controller.deleteSession(session.id));
-    }
   }
 
   void _showSessionContextMenu(

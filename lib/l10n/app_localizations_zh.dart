@@ -2020,14 +2020,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryReturnToWorkbench => '返回工作台';
 
   @override
-  String get libraryDeleteDialogTitle => '删除词组合';
-
-  @override
-  String libraryDeleteDialogMessage(String title) {
-    return '确定要删除词组合「$title」吗？此操作无法撤销。';
-  }
-
-  @override
   String libraryDeletedCombo(String title) {
     return '已删除词组合: $title';
   }
@@ -2364,11 +2356,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sessionDeleteTitle => '删除会话';
-
-  @override
-  String sessionDeleteConfirm(String title) {
-    return '确定要永久删除会话 \"$title\" 吗？此操作无法撤销。';
-  }
 
   @override
   String sessionDateFormat(int month, int day, String time) {
@@ -5704,5 +5691,78 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String organizerLogFinishSummary(int remainingInbox, int totalEntries) {
     return '剩余待整理 $remainingInbox 项 · 词库共 $totalEntries 条。';
+  }
+
+  @override
+  String chatProviderUseLastModel(String model) {
+    return '启用 · $model';
+  }
+
+  @override
+  String get resolutionModePad => '手写板';
+
+  @override
+  String get resolutionModeRatioMp => '比例像素';
+
+  @override
+  String get resolutionFavoriteAddTooltip => '收藏当前分辨率';
+
+  @override
+  String get resolutionFavoriteRemoveTooltip => '取消收藏';
+
+  @override
+  String get resolutionCustomRatioHint => '比例';
+
+  @override
+  String get resolutionTotalPixelsLabel => '总像素';
+
+  @override
+  String get resolutionRenameLabel => '设置备注名';
+
+  @override
+  String get resolutionRenameHint => '如：手机壁纸、横版封面';
+
+  @override
+  String get resolutionRemoveRecent => '移除记录';
+
+  @override
+  String get resolutionFavoriteToggle => '收藏分辨率';
+
+  @override
+  String get resolutionFavoritesSection => '收藏';
+
+  @override
+  String get resolutionRecentsSection => '近期';
+
+  @override
+  String resolutionFavoritedToast(String size) {
+    return '已收藏 $size';
+  }
+
+  @override
+  String resolutionUnfavoritedToast(String size) {
+    return '已取消收藏 $size';
+  }
+
+  @override
+  String get resolutionSetLabelAction => '设备注';
+
+  @override
+  String get commonUndo => '撤回';
+
+  @override
+  String undoDeletedSession(String title) {
+    return '已删除会话「$title」';
+  }
+
+  @override
+  String get undoDeletedNote => '已删除便利贴';
+
+  @override
+  String get undoDeletedAnnotation => '已删除批注';
+
+  @override
+  String undoDeletedCharacter(String name) {
+    return '已移除角色「$name」';
   }
 }

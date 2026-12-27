@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
@@ -425,7 +426,7 @@ class HistoryToggleButton extends StatelessWidget {
       variant: AppIconButtonVariant.glass,
       tooltip: context.l10n.canvasOpenHistoryTooltip,
       onPressed: () {
-        Tooltip.dismissAllToolTips();
+        AppTooltipCoordinator.dismissAll();
         onTap();
       },
     );

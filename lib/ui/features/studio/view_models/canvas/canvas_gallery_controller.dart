@@ -77,6 +77,7 @@ class CanvasGalleryController extends ChangeNotifier
 
   NaiGeneratedImage? _selectedImage;
   bool _hasUnseenLatest = false;
+  final Set<String> _softDeletedImageIds = <String>{};
 
   /// 当前选中图片 ID 局部通知器：供卡片边框、底部操作坞等细粒度订阅
   final ValueNotifier<String?> selectedImageIdNotifier = ValueNotifier<String?>(
@@ -112,7 +113,11 @@ class CanvasGalleryController extends ChangeNotifier
       gallery.isEmpty ||
       _selectedImage == null ||
       _selectedImage?.id == gallery.first.id;
-  List<NaiGeneratedImage> get gallery => _repository.history;
+  List<NaiGeneratedImage> get gallery => _softDeletedImageIds.isEmpty
+      ? _repository.history
+      : _repository.history
+            .where((img) => !_softDeletedImageIds.contains(img.id))
+            .toList(growable: false);
 
   /// 历史大图完整字节缓存通知器：避免大图加载逐帧触发 notifyListeners() 全局重建
   ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
@@ -253,6 +258,63 @@ class CanvasGalleryController extends ChangeNotifier
   void dismissUnseenBanner() {
     _hasUnseenLatest = false;
     _broadcastLocal();
+  }
+
+  /// 软删除历史记录中的单张图片（用于限时撤回弹窗；到期前不删磁盘与大画布节点）
+  ({String? previousSelectedId})? softDeleteImageFromHistory(String imageId) {
+    final currentGallery = gallery;
+    final deletedIndex = currentGallery.indexWhere((img) => img.id == imageId);
+    if (deletedIndex < 0) return null;
+
+    final previousSelectedId = _selectedImage?.id;
+    final wasSelected = previousSelectedId == imageId;
+    _softDeletedImageIds.add(imageId);
+
+    final remaining = gallery;
+    if (wasSelected) {
+      if (remaining.isNotEmpty) {
+        final nextIndex = deletedIndex < remaining.length
+            ? deletedIndex
+            : remaining.length - 1;
+        _selectedImage = remaining[nextIndex];
+        selectedImageIdNotifier.value = _selectedImage?.id;
+        unawaited(ensureImageLoaded(_selectedImage!));
+        scheduleAdaptiveAccent(_selectedImage!);
+      } else {
+        _selectedImage = null;
+        selectedImageIdNotifier.value = null;
+      }
+    }
+
+    if (remaining.isEmpty ||
+        (_selectedImage != null && _selectedImage!.id == remaining.first.id)) {
+      _hasUnseenLatest = false;
+    }
+    _broadcastLocal();
+    return (previousSelectedId: previousSelectedId);
+  }
+
+  /// 撤回软删除的单张历史图片
+  void restoreSoftDeletedImage(String imageId, {String? previousSelectedId}) {
+    if (!_softDeletedImageIds.remove(imageId)) return;
+    if (previousSelectedId == imageId || _selectedImage == null) {
+      for (final img in _repository.history) {
+        if (img.id == imageId) {
+          _selectedImage = img;
+          selectedImageIdNotifier.value = img.id;
+          unawaited(ensureImageLoaded(img));
+          scheduleAdaptiveAccent(img);
+          break;
+        }
+      }
+    }
+    _broadcastLocal();
+  }
+
+  /// 提交软删除的单张历史图片（真正从仓库、磁盘与大画布移除）
+  Future<void> commitSoftDeletedImage(String imageId) async {
+    if (!_softDeletedImageIds.remove(imageId)) return;
+    await deleteImageFromHistory(imageId);
   }
 
   /// 从历史记录中删除单张图片并同步持久化

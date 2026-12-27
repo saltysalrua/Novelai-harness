@@ -27,6 +27,7 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -701,27 +702,16 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
   }
 
-  Future<void> _confirmDelete(PromptComboEntry combo) async {
+  void _confirmDelete(PromptComboEntry combo) {
     final l10n = context.l10n;
-    final ok = await showAppConfirmDialog(
+    final lib = widget.viewModel.library;
+    if (!lib.softDeleteEntry(combo.id)) return;
+    showUndoToast(
       context,
-      title: l10n.libraryDeleteDialogTitle,
-      message: l10n.libraryDeleteDialogMessage(combo.title),
-      confirmLabel: l10n.delete,
-      cancelLabel: l10n.cancel,
-      isDestructive: true,
+      message: l10n.libraryDeletedCombo(combo.title),
+      onUndo: () => lib.restoreSoftDeletedEntry(combo.id),
+      onCommit: () => lib.commitSoftDeletedEntry(combo.id),
     );
-
-    if (ok == true) {
-      await widget.viewModel.library.deleteEntry(combo.id);
-      if (!mounted) return;
-      showAppToast(
-        context,
-        message: l10n.libraryDeletedCombo(combo.title),
-        tone: AppToastTone.info,
-        duration: AppToastDurations.brief,
-      );
-    }
   }
 
   void _askAgentToOrganizeInbox({PromptInboxItem? item}) {
@@ -766,14 +756,14 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     );
   }
 
-  Future<void> _deleteInboxItem(PromptInboxItem item) async {
-    await widget.viewModel.library.deleteInboxItem(item.id);
-    if (!mounted) return;
-    showAppToast(
+  void _deleteInboxItem(PromptInboxItem item) {
+    final lib = widget.viewModel.library;
+    if (!lib.softDeleteInboxItem(item.id)) return;
+    showUndoToast(
       context,
       message: context.l10n.libraryInboxDeleted,
-      tone: AppToastTone.info,
-      duration: AppToastDurations.brief,
+      onUndo: () => lib.restoreSoftDeletedInboxItem(item.id),
+      onCommit: () => lib.commitSoftDeletedInboxItem(item.id),
     );
   }
 

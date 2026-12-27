@@ -45,6 +45,7 @@ import 'package:novelai_harness/l10n/app_localizations.dart'
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/models/app_banner_models.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
+import 'package:novelai_harness/ui/core/pending_undo_registry.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/frame_rate_controller.dart';
@@ -843,6 +844,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 关闭前冲刷工作台、布局、全局配置与对话日志，不能只 cancel 防抖计时器。
   Future<void> flushPendingSaves({bool waitForImageLoads = true}) async {
+    await PendingUndoRegistry.instance.flushAll();
     if (_isRtxUpscaling) {
       _repository.cancelRtxUpscale();
       await _rtxOperation;
@@ -888,6 +890,7 @@ class StudioViewModel extends ChangeNotifier
 
   /// 全部落盘成功后、真正销毁窗口前的资源回收：终止 MCP 子进程避免残留。
   Future<void> prepareForDestroy() async {
+    await PendingUndoRegistry.instance.flushAll();
     await _mcpManager.dispose();
   }
 

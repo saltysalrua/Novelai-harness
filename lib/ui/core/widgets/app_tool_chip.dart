@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 工具坞按钮视觉呈现风格
 enum AppToolChipVariant {
@@ -237,11 +238,7 @@ class _AppToolChipState extends State<AppToolChip> {
     }
 
     if (widget.tooltip != null && widget.tooltip!.isNotEmpty) {
-      content = Tooltip(
-        message: widget.tooltip!,
-        waitDuration: AppMotionDurations.verySlow,
-        child: content,
-      );
+      content = AppTooltip(message: widget.tooltip!, child: content);
     }
 
     return content;

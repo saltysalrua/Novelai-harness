@@ -43,7 +43,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
               title: l10n.settings,
               tooltip: l10n.close,
               onTap: () {
-                Tooltip.dismissAllToolTips();
+                AppTooltipCoordinator.dismissAll();
                 unawaited(_handleExitRequest());
               },
             ),
@@ -291,7 +291,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                     vertical: 6,
                   ),
                   onTap: () {
-                    Tooltip.dismissAllToolTips();
+                    AppTooltipCoordinator.dismissAll();
                     unawaited(_handleExitRequest());
                   },
                 ),
@@ -445,7 +445,7 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
       container: true,
       button: true,
       label: widget.tooltip,
-      child: Tooltip(
+      child: AppTooltip(
         message: widget.tooltip,
         excludeFromSemantics: true,
         child: Material(

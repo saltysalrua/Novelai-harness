@@ -2147,14 +2147,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryReturnToWorkbench => 'Return to Workbench';
 
   @override
-  String get libraryDeleteDialogTitle => 'Delete Prompt Combo';
-
-  @override
-  String libraryDeleteDialogMessage(String title) {
-    return 'Are you sure you want to delete prompt combo \"$title\"? This action cannot be undone.';
-  }
-
-  @override
   String libraryDeletedCombo(String title) {
     return 'Deleted prompt combo: $title';
   }
@@ -2541,11 +2533,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionDeleteTitle => 'Delete Session';
-
-  @override
-  String sessionDeleteConfirm(String title) {
-    return 'Are you sure you want to permanently delete session \"$title\"? This action cannot be undone.';
-  }
 
   @override
   String sessionDateFormat(int month, int day, String time) {
@@ -6030,5 +6017,78 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String organizerLogFinishSummary(int remainingInbox, int totalEntries) {
     return '$remainingInbox inbox item(s) remaining · $totalEntries library entries total.';
+  }
+
+  @override
+  String chatProviderUseLastModel(String model) {
+    return 'Use · $model';
+  }
+
+  @override
+  String get resolutionModePad => 'Pad';
+
+  @override
+  String get resolutionModeRatioMp => 'Ratio & MP';
+
+  @override
+  String get resolutionFavoriteAddTooltip => 'Favorite resolution';
+
+  @override
+  String get resolutionFavoriteRemoveTooltip => 'Remove favorite';
+
+  @override
+  String get resolutionCustomRatioHint => 'Ratio';
+
+  @override
+  String get resolutionTotalPixelsLabel => 'Pixels';
+
+  @override
+  String get resolutionRenameLabel => 'Set label';
+
+  @override
+  String get resolutionRenameHint => 'e.g. Phone wallpaper, Banner';
+
+  @override
+  String get resolutionRemoveRecent => 'Remove record';
+
+  @override
+  String get resolutionFavoriteToggle => 'Favorite';
+
+  @override
+  String get resolutionFavoritesSection => 'Favorites';
+
+  @override
+  String get resolutionRecentsSection => 'Recent';
+
+  @override
+  String resolutionFavoritedToast(String size) {
+    return 'Favorited $size';
+  }
+
+  @override
+  String resolutionUnfavoritedToast(String size) {
+    return 'Unfavorited $size';
+  }
+
+  @override
+  String get resolutionSetLabelAction => 'Label';
+
+  @override
+  String get commonUndo => 'Undo';
+
+  @override
+  String undoDeletedSession(String title) {
+    return 'Deleted session \"$title\"';
+  }
+
+  @override
+  String get undoDeletedNote => 'Deleted sticky note';
+
+  @override
+  String get undoDeletedAnnotation => 'Deleted annotation';
+
+  @override
+  String undoDeletedCharacter(String name) {
+    return 'Removed character \"$name\"';
   }
 }

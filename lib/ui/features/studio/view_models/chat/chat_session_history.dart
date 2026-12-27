@@ -81,6 +81,45 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     _broadcastLocal();
   }
 
+  /// 软删除单个会话（供撤回弹窗使用；到期后由 [commitSoftDeletedSession] 真删）
+  Future<({bool wasCurrent})?> softDeleteSession(String sessionId) async {
+    if (!_sessions.any((s) => s.id == sessionId) ||
+        _softDeletedSessionIds.contains(sessionId)) {
+      return null;
+    }
+    final wasCurrent = sessionId == currentSessionId;
+    if (wasCurrent && _isChatStreaming) {
+      await abortChat();
+    }
+    _softDeletedSessionIds.add(sessionId);
+    final remaining = sessions;
+    if (wasCurrent && remaining.isNotEmpty) {
+      await switchSession(remaining.first.id);
+    } else {
+      _broadcastLocal();
+    }
+    return (wasCurrent: wasCurrent);
+  }
+
+  /// 撤回软删除的单个会话
+  Future<void> restoreSoftDeletedSession(
+    String sessionId, {
+    bool restoreActive = false,
+  }) async {
+    if (!_softDeletedSessionIds.remove(sessionId)) return;
+    if (restoreActive) {
+      await switchSession(sessionId);
+    } else {
+      _broadcastLocal();
+    }
+  }
+
+  /// 提交软删除的单个会话（真正删除磁盘记录并写入云同步 tombstone）
+  Future<void> commitSoftDeletedSession(String sessionId) async {
+    if (!_softDeletedSessionIds.remove(sessionId)) return;
+    await deleteSession(sessionId);
+  }
+
   /// 删除指定会话
   Future<void> deleteSession(String sessionId) => deleteSessions([sessionId]);
 

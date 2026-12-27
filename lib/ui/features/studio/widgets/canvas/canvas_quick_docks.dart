@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -238,7 +239,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             variant: AppIconButtonVariant.ghost,
             tooltip: l10n.sidebarExpandTooltip,
             onPressed: () {
-              Tooltip.dismissAllToolTips();
+              AppTooltipCoordinator.dismissAll();
               viewModel.layout.toggleLeftSidebarCollapsed();
             },
           ),

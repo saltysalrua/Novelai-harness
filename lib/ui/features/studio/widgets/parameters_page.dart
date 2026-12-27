@@ -117,9 +117,20 @@ class _ParametersPageState extends State<ParametersPage> {
               width: params.width,
               height: params.height,
               isOpusFree: params.isOpusFree,
-              onChanged: (dims) => viewModel.updateParams(
-                params.copyWith(width: dims.width, height: dims.height),
-              ),
+              showCostBadge: !viewModel.isComfyUiMode,
+              defaultOpusFreeLock: viewModel.config.opusFreeMode,
+              favoriteResolutions: viewModel.workbench.favoriteResolutions,
+              recentResolutions: viewModel.workbench.recentResolutions,
+              onChanged: (dims) =>
+                  viewModel.workbench.applyResolution(dims.width, dims.height),
+              onToggleFavorite: () => viewModel.workbench
+                  .toggleFavoriteResolution(params.width, params.height),
+              onToggleFavoriteEntry: (w, h) =>
+                  viewModel.workbench.toggleFavoriteResolution(w, h),
+              onRenameFavoriteEntry: (w, h, label) =>
+                  viewModel.workbench.renameFavoriteResolution(w, h, label),
+              onRemoveRecentEntry: (w, h) =>
+                  viewModel.workbench.removeRecentResolution(w, h),
             ),
             const SizedBox(height: 18),
             AppNumberSlider.integer(

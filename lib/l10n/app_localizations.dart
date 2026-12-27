@@ -3842,18 +3842,6 @@ abstract class AppLocalizations {
   /// **'返回工作台'**
   String get libraryReturnToWorkbench;
 
-  /// No description provided for @libraryDeleteDialogTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除词组合'**
-  String get libraryDeleteDialogTitle;
-
-  /// No description provided for @libraryDeleteDialogMessage.
-  ///
-  /// In zh, this message translates to:
-  /// **'确定要删除词组合「{title}」吗？此操作无法撤销。'**
-  String libraryDeleteDialogMessage(String title);
-
   /// No description provided for @libraryDeletedCombo.
   ///
   /// In zh, this message translates to:
@@ -4453,12 +4441,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'删除会话'**
   String get sessionDeleteTitle;
-
-  /// No description provided for @sessionDeleteConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'确定要永久删除会话 \"{title}\" 吗？此操作无法撤销。'**
-  String sessionDeleteConfirm(String title);
 
   /// No description provided for @sessionDateFormat.
   ///
@@ -10415,6 +10397,132 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'剩余待整理 {remainingInbox} 项 · 词库共 {totalEntries} 条。'**
   String organizerLogFinishSummary(int remainingInbox, int totalEntries);
+
+  /// No description provided for @chatProviderUseLastModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用 · {model}'**
+  String chatProviderUseLastModel(String model);
+
+  /// No description provided for @resolutionModePad.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写板'**
+  String get resolutionModePad;
+
+  /// No description provided for @resolutionModeRatioMp.
+  ///
+  /// In zh, this message translates to:
+  /// **'比例像素'**
+  String get resolutionModeRatioMp;
+
+  /// No description provided for @resolutionFavoriteAddTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏当前分辨率'**
+  String get resolutionFavoriteAddTooltip;
+
+  /// No description provided for @resolutionFavoriteRemoveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消收藏'**
+  String get resolutionFavoriteRemoveTooltip;
+
+  /// No description provided for @resolutionCustomRatioHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'比例'**
+  String get resolutionCustomRatioHint;
+
+  /// No description provided for @resolutionTotalPixelsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'总像素'**
+  String get resolutionTotalPixelsLabel;
+
+  /// No description provided for @resolutionRenameLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置备注名'**
+  String get resolutionRenameLabel;
+
+  /// No description provided for @resolutionRenameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如：手机壁纸、横版封面'**
+  String get resolutionRenameHint;
+
+  /// No description provided for @resolutionRemoveRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除记录'**
+  String get resolutionRemoveRecent;
+
+  /// No description provided for @resolutionFavoriteToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏分辨率'**
+  String get resolutionFavoriteToggle;
+
+  /// No description provided for @resolutionFavoritesSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get resolutionFavoritesSection;
+
+  /// No description provided for @resolutionRecentsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'近期'**
+  String get resolutionRecentsSection;
+
+  /// No description provided for @resolutionFavoritedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已收藏 {size}'**
+  String resolutionFavoritedToast(String size);
+
+  /// No description provided for @resolutionUnfavoritedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消收藏 {size}'**
+  String resolutionUnfavoritedToast(String size);
+
+  /// No description provided for @resolutionSetLabelAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'设备注'**
+  String get resolutionSetLabelAction;
+
+  /// No description provided for @commonUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤回'**
+  String get commonUndo;
+
+  /// No description provided for @undoDeletedSession.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除会话「{title}」'**
+  String undoDeletedSession(String title);
+
+  /// No description provided for @undoDeletedNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除便利贴'**
+  String get undoDeletedNote;
+
+  /// No description provided for @undoDeletedAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'已删除批注'**
+  String get undoDeletedAnnotation;
+
+  /// No description provided for @undoDeletedCharacter.
+  ///
+  /// In zh, this message translates to:
+  /// **'已移除角色「{name}」'**
+  String undoDeletedCharacter(String name);
 }
 
 class _AppLocalizationsDelegate

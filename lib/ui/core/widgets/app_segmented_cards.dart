@@ -338,7 +338,7 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
     }
 
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
-      card = Tooltip(message: item.tooltip!, child: card);
+      card = AppTooltip(message: item.tooltip!, child: card);
     }
 
     return Semantics(

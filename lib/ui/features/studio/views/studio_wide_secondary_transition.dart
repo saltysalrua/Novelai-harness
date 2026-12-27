@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/resizable_split_view.dart';
@@ -115,7 +116,10 @@ class StudioWideLayout extends StatelessWidget {
                           viewModel: viewModel,
                           activeTab: viewModel.layout.activeSidebarTab,
                         ),
-                        centerChild: ImageCanvasCard(viewModel: viewModel),
+                        centerChild: AppToastCenterAnchor(
+                          active: !isLibraryTab,
+                          child: ImageCanvasCard(viewModel: viewModel),
+                        ),
                         rightChild: viewModel.board.isAnnotatingImage
                             ? AnnotationHistoryStrip(viewModel: viewModel)
                             : AgentChatCard(

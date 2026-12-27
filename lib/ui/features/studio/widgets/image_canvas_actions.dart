@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
@@ -671,11 +672,18 @@ List<ContextMenuAction> buildImageContextMenuActions(
       icon: Icons.delete_outline_rounded,
       label: l10n.canvasActionDeleteFromHistory,
       isDestructive: true,
-      onTap: () async {
-        await viewModel.canvas.deleteImageFromHistory(image.id);
-        if (context.mounted) {
-          showCanvasSnackBar(context, l10n.vmHistoryDeleted);
-        }
+      onTap: () {
+        final snapshot = viewModel.canvas.softDeleteImageFromHistory(image.id);
+        if (snapshot == null) return;
+        showUndoToast(
+          context,
+          message: l10n.vmHistoryDeleted,
+          onUndo: () => viewModel.canvas.restoreSoftDeletedImage(
+            image.id,
+            previousSelectedId: snapshot.previousSelectedId,
+          ),
+          onCommit: () => viewModel.canvas.commitSoftDeletedImage(image.id),
+        );
       },
     ),
     ContextMenuItem(

@@ -207,7 +207,7 @@ class _MobileStageATopBar extends StatelessWidget {
                         radius: AppRadius.pill,
                         tooltip: l10n.canvasOpenHistoryTooltip,
                         onPressed: () {
-                          Tooltip.dismissAllToolTips();
+                          AppTooltipCoordinator.dismissAll();
                           viewModel.layout.setCanvasHistoryOpen(true);
                         },
                       ),
@@ -359,7 +359,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Flexible(
-                  child: Tooltip(
+                  child: AppTooltip(
                     message: isComfy
                         ? l10n.comfyBackendComfyUI
                         : l10n.dockRefreshTooltip,
@@ -430,7 +430,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                       color: colors.borderSubtle,
                     ),
                   ),
-                  Tooltip(
+                  AppTooltip(
                     message: l10n.dockSwitchApiKeyTooltip,
                     child: AppTactilePressable(
                       tier: AppTactileTier.button,
@@ -618,7 +618,7 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
           Row(
             children: [
               Expanded(
-                child: Tooltip(
+                child: AppTooltip(
                   message: l10n.mobileTabCanvas,
                   child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_0'),
@@ -637,7 +637,7 @@ class _MobileStageIndicatorState extends State<_MobileStageIndicator> {
                 ),
               ),
               Expanded(
-                child: Tooltip(
+                child: AppTooltip(
                   message: l10n.mobileTabChat,
                   child: AppTactilePressable(
                     key: const Key('mobile_stage_dot_1'),

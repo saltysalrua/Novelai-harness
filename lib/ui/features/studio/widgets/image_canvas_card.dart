@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_bottom_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_history_overlays.dart';
@@ -314,7 +315,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
   }
 
   void _setHistoryOpen(bool isOpen) {
-    Tooltip.dismissAllToolTips();
+    AppTooltipCoordinator.dismissAll();
     if (_isHistoryOpen != isOpen) {
       setState(() => _isHistoryOpen = isOpen);
     }

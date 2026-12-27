@@ -80,6 +80,8 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   PromptLibraryMentionIndex _mentionIndex = PromptLibraryMentionIndex.empty;
   PromptLibrarySortMode _sortMode = PromptLibrarySortMode.newest;
   List<PromptInboxItem> _inboxItems = const [];
+  final Set<String> _softDeletedEntryIds = <String>{};
+  final Set<String> _softDeletedInboxIds = <String>{};
 
   bool _isSyncing = false;
   String? _syncStage;
@@ -113,14 +115,63 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   /// 供外部子控制器（如后台整理器）通知词库视图同步刷新状态。
   void notifyExternalChange() => notifyListeners();
 
-  /// 当前词组合条目列表 (返回已冻结快照，避免每次读取分配新列表)
-  List<PromptComboEntry> get entries => _entries;
+  /// 当前词组合条目列表 (过滤软删项后返回不可变视图)
+  List<PromptComboEntry> get entries => _softDeletedEntryIds.isEmpty
+      ? _entries
+      : _entries
+            .where((e) => !_softDeletedEntryIds.contains(e.id))
+            .toList(growable: false);
 
   /// 当前词库 `@` 提及与隐式匹配只读索引快照（仅在词库条目快照变更时重建）
   PromptLibraryMentionIndex get mentionIndex => _mentionIndex;
 
-  /// 当前词库待整理区条目列表 (返回已冻结快照)
-  List<PromptInboxItem> get inboxItems => _inboxItems;
+  /// 当前词库待整理区条目列表 (过滤软删项后返回不可变视图)
+  List<PromptInboxItem> get inboxItems => _softDeletedInboxIds.isEmpty
+      ? _inboxItems
+      : _inboxItems
+            .where((e) => !_softDeletedInboxIds.contains(e.id))
+            .toList(growable: false);
+
+  bool softDeleteEntry(String id) {
+    if (!_entries.any((e) => e.id == id) || _softDeletedEntryIds.contains(id)) {
+      return false;
+    }
+    _softDeletedEntryIds.add(id);
+    notifyListeners();
+    return true;
+  }
+
+  void restoreSoftDeletedEntry(String id) {
+    if (_softDeletedEntryIds.remove(id)) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> commitSoftDeletedEntry(String id) async {
+    if (!_softDeletedEntryIds.remove(id)) return;
+    await deleteEntry(id);
+  }
+
+  bool softDeleteInboxItem(String id) {
+    if (!_inboxItems.any((e) => e.id == id) ||
+        _softDeletedInboxIds.contains(id)) {
+      return false;
+    }
+    _softDeletedInboxIds.add(id);
+    notifyListeners();
+    return true;
+  }
+
+  void restoreSoftDeletedInboxItem(String id) {
+    if (_softDeletedInboxIds.remove(id)) {
+      notifyListeners();
+    }
+  }
+
+  Future<void> commitSoftDeletedInboxItem(String id) async {
+    if (!_softDeletedInboxIds.remove(id)) return;
+    await deleteInboxItem(id);
+  }
 
   /// 当前词库画廊排序模式
   PromptLibrarySortMode get sortMode => _sortMode;

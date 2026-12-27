@@ -22,6 +22,7 @@ import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -85,7 +86,7 @@ class SettingsDialog extends StatefulWidget {
     StudioViewModel viewModel, {
     int initialTabIndex = drawingTabIndex,
   }) async {
-    Tooltip.dismissAllToolTips();
+    AppTooltipCoordinator.dismissAll();
     bool isStudioLeftCollapsed = false;
     try {
       isStudioLeftCollapsed = viewModel.layout.isLeftSidebarCollapsed;
