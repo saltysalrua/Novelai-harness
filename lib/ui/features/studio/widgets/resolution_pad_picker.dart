@@ -312,14 +312,19 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              l10n.resolutionTitle,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: colors.textPrimary,
+            Expanded(
+              child: Text(
+                l10n.resolutionTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
+            const SizedBox(width: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -527,48 +532,57 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             const SizedBox(width: 6),
 
             // 比例与像素总量徽章 (独立监听预览尺寸，避免拖拽重建整行输入框)
-            AnimatedContainer(
-              duration: AppMotion.resolveDuration(
-                context,
-                AppMotionDurations.quick,
+            Flexible(
+              child: AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.mutedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: colors.borderDefault),
+                ),
+                child:
+                    ValueListenableBuilder<
+                      ({int width, int height, bool isDragging})
+                    >(
+                      valueListenable: _previewNotifier,
+                      builder: (context, preview, _) {
+                        final label = _computeRatioAndMp(
+                          preview.width,
+                          preview.height,
+                        );
+                        final style = TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textSecondary,
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        );
+                        if (preview.isDragging) {
+                          return Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: style,
+                          );
+                        }
+                        return AppTextSwap(
+                          text: label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          enableBlur: false,
+                          alignment: Alignment.center,
+                          style: style,
+                        );
+                      },
+                    ),
               ),
-              curve: AppMotionCurves.smoothOut,
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.mutedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderDefault),
-              ),
-              child:
-                  ValueListenableBuilder<
-                    ({int width, int height, bool isDragging})
-                  >(
-                    valueListenable: _previewNotifier,
-                    builder: (context, preview, _) {
-                      final label = _computeRatioAndMp(
-                        preview.width,
-                        preview.height,
-                      );
-                      final style = TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      );
-                      if (preview.isDragging) {
-                        return Text(label, style: style);
-                      }
-                      return AppTextSwap(
-                        text: label,
-                        enableBlur: false,
-                        alignment: Alignment.center,
-                        style: style,
-                      );
-                    },
-                  ),
             ),
           ],
         ),
