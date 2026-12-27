@@ -63,8 +63,8 @@
 每次正式版与预发布均附带 `SHA256SUMS.txt` 与 GitHub Artifact Attestations 构建溯源证明，下载后可校验文件完整性与来源：
 
 ```bash
-# 验证 SHA-256 校验和
-sha256sum -c SHA256SUMS.txt
+# 验证已下载文件的 SHA-256 校验和（GNU coreutils；确认输出中包含 <file>: OK）
+sha256sum -c --ignore-missing SHA256SUMS.txt
 
 # 验证 GitHub Artifact Attestation 构建溯源（需要 GitHub CLI）
 gh attestation verify <file> --owner saltysalrua

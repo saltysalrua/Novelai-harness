@@ -137,25 +137,9 @@ Future<void> main(List<String> args) async {
         );
         exitCode = okSecrets ? 0 : 1;
       case 'pre-push':
-        final runCf =
-            hasCloudflareChangesForPush() &&
-            discoverCloudflareTestFiles().isNotEmpty;
-        final totalGates = runCf ? 2 : 1;
-        if (runCf) {
-          final okCf = await runCloudflareGate(
-            '门禁 1/$totalGates · cloudflare worker test',
-          );
-          if (!okCf) {
-            exitCode = 1;
-            break;
-          }
-        }
-        final okSecrets = await runSecretScanGate(
-          stagedOnly: false,
-          stepIndex: runCf ? 2 : 1,
-          totalGates: totalGates,
-        );
-        exitCode = okSecrets ? 0 : 1;
+        final remoteName = args.length > 1 ? args[1] : null;
+        final okPrePush = await runPrePushGate(remoteName: remoteName);
+        exitCode = okPrePush ? 0 : 1;
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
