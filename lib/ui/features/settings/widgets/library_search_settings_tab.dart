@@ -117,59 +117,55 @@ class LibrarySearchSettingsTab extends StatefulWidget {
     this.showSegmentBar = true,
   });
 
+  static List<AppSegmentedItem<LibrarySearchSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: LibrarySearchSettingsSegment.tagsAndSemantic,
+      icon: Icons.manage_search_rounded,
+      label: l10n.librarySegmentTagsAndSemantic,
+    ),
+    AppSegmentedItem(
+      value: LibrarySearchSettingsSegment.organizer,
+      icon: Icons.auto_awesome_mosaic_outlined,
+      label: l10n.librarySegmentOrganizer,
+    ),
+  ];
+
   @override
   State<LibrarySearchSettingsTab> createState() =>
       _LibrarySearchSettingsTabState();
 }
 
-class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab> {
+class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
+    with
+        SettingsSegmentStateMixin<
+          LibrarySearchSettingsTab,
+          LibrarySearchSettingsSegment
+        > {
   late final SettingsController _controller;
   late final bool _ownsController;
   late final SmoothWheelScrollController _tagsScrollController =
       SmoothWheelScrollController();
   late final SmoothWheelScrollController _organizerScrollController =
       SmoothWheelScrollController();
-  late LibrarySearchSettingsSegment _segment;
+
+  @override
+  LibrarySearchSettingsSegment get initialSegment => widget.initialSegment;
+
+  @override
+  ValueNotifier<LibrarySearchSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
 
   @override
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
-    _segment = widget.segmentNotifier?.value ?? widget.initialSegment;
-    widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant LibrarySearchSettingsTab oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.segmentNotifier != widget.segmentNotifier) {
-      oldWidget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
-      widget.segmentNotifier?.addListener(_onExternalSegmentChanged);
-      if (widget.segmentNotifier != null) {
-        _segment = widget.segmentNotifier!.value;
-      }
-    }
-  }
-
-  void _onExternalSegmentChanged() {
-    final next = widget.segmentNotifier?.value;
-    if (next == null || next == _segment || !mounted) return;
-    setState(() => _segment = next);
-  }
-
-  void _selectSegment(LibrarySearchSettingsSegment seg) {
-    if (_segment == seg) return;
-    setState(() => _segment = seg);
-    if (widget.segmentNotifier != null &&
-        widget.segmentNotifier!.value != seg) {
-      widget.segmentNotifier!.value = seg;
-    }
   }
 
   @override
   void dispose() {
-    widget.segmentNotifier?.removeListener(_onExternalSegmentChanged);
     _tagsScrollController.dispose();
     _organizerScrollController.dispose();
     if (_ownsController) {
@@ -201,25 +197,14 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab> {
                 child: AppSegmentedCardBar<LibrarySearchSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,
-                  items: [
-                    AppSegmentedItem(
-                      value: LibrarySearchSettingsSegment.tagsAndSemantic,
-                      icon: Icons.manage_search_rounded,
-                      label: l10n.librarySegmentTagsAndSemantic,
-                    ),
-                    AppSegmentedItem(
-                      value: LibrarySearchSettingsSegment.organizer,
-                      icon: Icons.auto_awesome_mosaic_outlined,
-                      label: l10n.librarySegmentOrganizer,
-                    ),
-                  ],
-                  selectedValue: _segment,
-                  onValueChanged: _selectSegment,
+                  items: LibrarySearchSettingsTab.buildSegmentItems(l10n),
+                  selectedValue: activeSegment,
+                  onValueChanged: selectSegment,
                 ),
               ),
             Expanded(
               child: AppPageStack(
-                index: _segment.index,
+                index: activeSegment.index,
                 itemCount: LibrarySearchSettingsSegment.values.length,
                 itemBuilder: (context, index) =>
                     switch (LibrarySearchSettingsSegment.values[index]) {

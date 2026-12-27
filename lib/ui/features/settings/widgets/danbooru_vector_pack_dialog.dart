@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -56,12 +60,12 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
   late final SettingsController _controller;
   late final bool _ownsController;
   late final TextEditingController _customUrlController;
+  late final SmoothWheelScrollController _scrollController;
+  late final ValueNotifier<({double? ratio, String text})> _progressNotifier;
 
   List<DanbooruVectorPackOption> _packs =
       DanbooruVectorPackCatalog.builtinPacks;
   String? _downloadingKey;
-  double? _progressRatio;
-  String _progressText = '';
   String _errorText = '';
 
   bool get _isBusy => _downloadingKey != null;
@@ -72,11 +76,18 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
     _customUrlController = TextEditingController(text: widget.initialCustomUrl);
+    _scrollController = SmoothWheelScrollController();
+    _progressNotifier = ValueNotifier<({double? ratio, String text})>((
+      ratio: null,
+      text: '',
+    ));
     unawaited(_refreshManifest());
   }
 
   @override
   void dispose() {
+    _progressNotifier.dispose();
+    _scrollController.dispose();
     _customUrlController.dispose();
     if (_ownsController) {
       _controller.dispose();
@@ -113,10 +124,12 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
     if (_isBusy) return;
     final cleanUrl = url.trim();
     if (cleanUrl.isEmpty) return;
+    _progressNotifier.value = (
+      ratio: null,
+      text: context.l10n.settingsDanbooruVectorIndexDownloading,
+    );
     setState(() {
       _downloadingKey = key;
-      _progressRatio = null;
-      _progressText = context.l10n.settingsDanbooruVectorIndexDownloading;
       _errorText = '';
     });
     try {
@@ -128,15 +141,12 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
           final recMb = (received / (1024 * 1024)).toStringAsFixed(1);
           if (total != null && total > 0) {
             final totMb = (total / (1024 * 1024)).toStringAsFixed(1);
-            setState(() {
-              _progressRatio = (received / total).clamp(0.0, 1.0);
-              _progressText = '$recMb / $totMb MB';
-            });
+            _progressNotifier.value = (
+              ratio: (received / total).clamp(0.0, 1.0),
+              text: '$recMb / $totMb MB',
+            );
           } else {
-            setState(() {
-              _progressRatio = null;
-              _progressText = '$recMb MB';
-            });
+            _progressNotifier.value = (ratio: null, text: '$recMb MB');
           }
         },
       );
@@ -144,10 +154,9 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       Navigator.of(context).pop(info);
     } catch (e) {
       if (!mounted) return;
+      _progressNotifier.value = (ratio: null, text: '');
       setState(() {
         _downloadingKey = null;
-        _progressRatio = null;
-        _progressText = '';
         _errorText = e.toString();
       });
     }
@@ -194,23 +203,13 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                         ),
                         if (installed) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.primary.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                            ),
-                            child: Text(
-                              l10n.settingsDanbooruVectorPackInstalledBadge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: colors.primary,
-                              ),
-                            ),
+                          AppBadge(
+                            label:
+                                l10n.settingsDanbooruVectorPackInstalledBadge,
+                            variant: AppBadgeVariant.primary,
+                            shape: AppBadgeShape.rounded,
+                            fontSize: 10,
+                            animate: false,
                           ),
                         ],
                       ],
@@ -227,28 +226,55 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 ),
               ),
               const SizedBox(width: 10),
-              AppActionButton(
-                icon: Icons.cloud_download_rounded,
-                label: isDownloadingThis ? _progressText : l10n.commonDownload,
-                height: AppFormMetrics.toolbarHeight,
-                variant: installed
-                    ? AppActionButtonVariant.outlined
-                    : AppActionButtonVariant.primary,
-                isLoading: isDownloadingThis,
-                onPressed: _isBusy
-                    ? null
-                    : () => _startDownload(
-                        key: pack.file,
-                        url: pack.downloadUrl,
-                        expectedSha256: pack.sha256,
-                      ),
-              ),
+              if (isDownloadingThis)
+                ValueListenableBuilder<({double? ratio, String text})>(
+                  valueListenable: _progressNotifier,
+                  builder: (context, progress, _) => AppActionButton(
+                    icon: Icons.cloud_download_rounded,
+                    label: progress.text,
+                    height: AppFormMetrics.toolbarHeight,
+                    variant: installed
+                        ? AppActionButtonVariant.outlined
+                        : AppActionButtonVariant.primary,
+                    isLoading: true,
+                    onPressed: null,
+                  ),
+                )
+              else
+                AppActionButton(
+                  icon: Icons.cloud_download_rounded,
+                  label: l10n.commonDownload,
+                  height: AppFormMetrics.toolbarHeight,
+                  variant: installed
+                      ? AppActionButtonVariant.outlined
+                      : AppActionButtonVariant.primary,
+                  isLoading: false,
+                  onPressed: _isBusy
+                      ? null
+                      : () => _startDownload(
+                          key: pack.file,
+                          url: pack.downloadUrl,
+                          expectedSha256: pack.sha256,
+                        ),
+                ),
             ],
           ),
-          if (isDownloadingThis) ...[
-            const SizedBox(height: 8),
-            AppProgressBar(value: _progressRatio, height: 4),
-          ],
+          AppPanelReveal(
+            visible: isDownloadingThis,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: isDownloadingThis
+                  ? ValueListenableBuilder<({double? ratio, String text})>(
+                      valueListenable: _progressNotifier,
+                      builder: (context, progress, _) =>
+                          AppProgressBar(value: progress.ratio, height: 4),
+                    )
+                  : const AppProgressBar(value: 0, height: 4),
+            ),
+          ),
         ],
       ),
     );
@@ -269,38 +295,71 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       body: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 460),
         child: SingleChildScrollView(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final pack in _packs) _buildPackRow(context, pack),
               const SizedBox(height: 6),
-              AppInputActionRow(
-                controller: _customUrlController,
-                hintText: l10n.settingsDanbooruVectorPackCustomUrlHint,
-                enabled: !_isBusy,
-                maxWidth: null,
-                fillColor: colors.cardBackground,
-                actionIcon: Icons.link_rounded,
-                actionLabel: isCustomDownloading
-                    ? _progressText
-                    : l10n.commonDownload,
-                actionLoading: isCustomDownloading,
-                onActionPressed: _isBusy
-                    ? null
-                    : () => _startDownload(
-                        key: '__custom__',
-                        url: _customUrlController.text,
-                      ),
+              if (isCustomDownloading)
+                ValueListenableBuilder<({double? ratio, String text})>(
+                  valueListenable: _progressNotifier,
+                  builder: (context, progress, _) => AppInputActionRow(
+                    controller: _customUrlController,
+                    hintText: l10n.settingsDanbooruVectorPackCustomUrlHint,
+                    enabled: false,
+                    maxWidth: null,
+                    fillColor: colors.cardBackground,
+                    actionIcon: Icons.link_rounded,
+                    actionLabel: progress.text,
+                    actionLoading: true,
+                    onActionPressed: null,
+                  ),
+                )
+              else
+                AppInputActionRow(
+                  controller: _customUrlController,
+                  hintText: l10n.settingsDanbooruVectorPackCustomUrlHint,
+                  enabled: !_isBusy,
+                  maxWidth: null,
+                  fillColor: colors.cardBackground,
+                  actionIcon: Icons.link_rounded,
+                  actionLabel: l10n.commonDownload,
+                  actionLoading: false,
+                  onActionPressed: _isBusy
+                      ? null
+                      : () => _startDownload(
+                          key: '__custom__',
+                          url: _customUrlController.text,
+                        ),
+                ),
+              AppPanelReveal(
+                visible: isCustomDownloading,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: isCustomDownloading
+                      ? ValueListenableBuilder<({double? ratio, String text})>(
+                          valueListenable: _progressNotifier,
+                          builder: (context, progress, _) =>
+                              AppProgressBar(value: progress.ratio, height: 4),
+                        )
+                      : const AppProgressBar(value: 0, height: 4),
+                ),
               ),
-              if (isCustomDownloading) ...[
-                const SizedBox(height: 8),
-                AppProgressBar(value: _progressRatio, height: 4),
-              ],
-              if (_errorText.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                AppStatusBanner(isSuccess: false, message: _errorText),
-              ],
+              AppPanelReveal(
+                visible: _errorText.isNotEmpty,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: AppStatusBanner(isSuccess: false, message: _errorText),
+                ),
+              ),
             ],
           ),
         ),

@@ -119,147 +119,78 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     );
   }
 
+  static const EdgeInsets _headerSegmentItemPadding = EdgeInsets.symmetric(
+    horizontal: 11,
+    vertical: 5,
+  );
+
+  Widget _buildHeaderSegmentedBar<T>({
+    Key? key,
+    required ValueNotifier<T> notifier,
+    required List<AppSegmentedItem<T>> items,
+  }) {
+    return ValueListenableBuilder<T>(
+      valueListenable: notifier,
+      builder: (context, segment, _) => AppSegmentedCardBar<T>(
+        key: key,
+        highlightSelectedIcon: true,
+        scrollable: true,
+        fontSize: 12.5,
+        itemPadding: _headerSegmentItemPadding,
+        items: items,
+        selectedValue: segment,
+        onValueChanged: (next) => notifier.value = next,
+      ),
+    );
+  }
+
   /// 当前分页若有二级分段，返回紧凑分段胶囊（宽屏置于标头同行右侧，窄屏置于白卡顶部）
   Widget? _buildHeaderSegmentBar(BuildContext context) {
     final l10n = context.l10n;
-    const itemPadding = EdgeInsets.symmetric(horizontal: 11, vertical: 5);
 
     return switch (_activeTabIndex) {
-      SettingsDialog.drawingTabIndex =>
-        ValueListenableBuilder<DrawingSettingsSegment>(
-          valueListenable: _drawingSegmentNotifier,
-          builder: (context, segment, _) =>
-              AppSegmentedCardBar<DrawingSettingsSegment>(
-                highlightSelectedIcon: true,
-                scrollable: true,
-                fontSize: 12.5,
-                itemPadding: itemPadding,
-                items: [
-                  AppSegmentedItem(
-                    value: DrawingSettingsSegment.engine,
-                    icon: Icons.brush_outlined,
-                    label: l10n.drawingSegmentEngine,
-                  ),
-                  AppSegmentedItem(
-                    value: DrawingSettingsSegment.storage,
-                    icon: Icons.folder_outlined,
-                    label: l10n.drawingSegmentStorage,
-                  ),
-                ],
-                selectedValue: segment,
-                onValueChanged: (next) => _drawingSegmentNotifier.value = next,
-              ),
-        ),
-      SettingsDialog.librarySearchTabIndex =>
-        ValueListenableBuilder<LibrarySearchSettingsSegment>(
-          valueListenable: _librarySegmentNotifier,
-          builder: (context, segment, _) =>
-              AppSegmentedCardBar<LibrarySearchSettingsSegment>(
-                highlightSelectedIcon: true,
-                scrollable: true,
-                fontSize: 12.5,
-                itemPadding: itemPadding,
-                items: [
-                  AppSegmentedItem(
-                    value: LibrarySearchSettingsSegment.tagsAndSemantic,
-                    icon: Icons.manage_search_rounded,
-                    label: l10n.librarySegmentTagsAndSemantic,
-                  ),
-                  AppSegmentedItem(
-                    value: LibrarySearchSettingsSegment.organizer,
-                    icon: Icons.auto_awesome_mosaic_outlined,
-                    label: l10n.librarySegmentOrganizer,
-                  ),
-                ],
-                selectedValue: segment,
-                onValueChanged: (next) => _librarySegmentNotifier.value = next,
-              ),
-        ),
-      SettingsDialog.assistantTabIndex =>
-        ValueListenableBuilder<AssistantSettingsSegment>(
-          valueListenable: _assistantSegmentNotifier,
-          builder: (context, segment, _) =>
-              AppSegmentedCardBar<AssistantSettingsSegment>(
-                highlightSelectedIcon: true,
-                scrollable: true,
-                fontSize: 12.5,
-                itemPadding: itemPadding,
-                items: [
-                  AppSegmentedItem(
-                    value: AssistantSettingsSegment.presets,
-                    icon: Icons.psychology_outlined,
-                    label: l10n.assistantSegmentPresets,
-                  ),
-                  AppSegmentedItem(
-                    value: AssistantSettingsSegment.runtime,
-                    icon: Icons.settings_suggest_outlined,
-                    label: l10n.assistantSegmentRuntime,
-                  ),
-                ],
-                selectedValue: segment,
-                onValueChanged: (next) =>
-                    _assistantSegmentNotifier.value = next,
-              ),
-        ),
+      SettingsDialog.drawingTabIndex => _buildHeaderSegmentedBar(
+        notifier: _drawingSegmentNotifier,
+        items: DrawingSettingsTab.buildSegmentItems(l10n),
+      ),
+      SettingsDialog.librarySearchTabIndex => _buildHeaderSegmentedBar(
+        notifier: _librarySegmentNotifier,
+        items: LibrarySearchSettingsTab.buildSegmentItems(l10n),
+      ),
+      SettingsDialog.assistantTabIndex => _buildHeaderSegmentedBar(
+        notifier: _assistantSegmentNotifier,
+        items: AssistantSettingsTab.buildSegmentItems(l10n),
+      ),
       SettingsDialog.extensionsTabIndex => ListenableBuilder(
         listenable: Listenable.merge([
           widget.viewModel,
           _extensionsSegmentNotifier,
         ]),
         builder: (context, _) {
-          final skillCount = widget.viewModel.availableSkills.length;
-          final mcpCount = widget.viewModel.mcpServers.length;
           return AppSegmentedCardBar<ExtensionsSettingsSegment>(
             highlightSelectedIcon: true,
             scrollable: true,
             fontSize: 12.5,
-            itemPadding: itemPadding,
-            items: [
-              AppSegmentedItem(
-                value: ExtensionsSettingsSegment.skills,
-                icon: Icons.auto_stories_outlined,
-                label: l10n.extensionsSegmentSkills,
-                badgeLabel: '$skillCount',
-              ),
-              AppSegmentedItem(
-                value: ExtensionsSettingsSegment.mcp,
-                icon: Icons.hub_outlined,
-                label: l10n.extensionsSegmentMcp,
-                badgeLabel: '$mcpCount',
-              ),
-            ],
+            itemPadding: _headerSegmentItemPadding,
+            items: ExtensionsSettingsTab.buildSegmentItems(
+              l10n,
+              skillCount: widget.viewModel.availableSkills.length,
+              mcpCount: widget.viewModel.mcpServers.length,
+            ),
             selectedValue: _extensionsSegmentNotifier.value,
             onValueChanged: (next) => _extensionsSegmentNotifier.value = next,
           );
         },
       ),
-      SettingsDialog.cloudSyncTabIndex =>
-        ValueListenableBuilder<CloudSyncSettingsSegment>(
-          valueListenable: _cloudSyncSegmentNotifier,
-          builder: (context, segment, _) =>
-              AppSegmentedCardBar<CloudSyncSettingsSegment>(
-                key: const Key('cloud_sync_history_button'),
-                highlightSelectedIcon: true,
-                scrollable: true,
-                fontSize: 12.5,
-                itemPadding: itemPadding,
-                items: [
-                  AppSegmentedItem(
-                    value: CloudSyncSettingsSegment.config,
-                    icon: Icons.tune_rounded,
-                    label: l10n.cloudSyncConfigTab,
-                  ),
-                  AppSegmentedItem(
-                    value: CloudSyncSettingsSegment.history,
-                    icon: Icons.history_rounded,
-                    label: l10n.cloudSyncHistoryButton,
-                  ),
-                ],
-                selectedValue: segment,
-                onValueChanged: (next) =>
-                    _cloudSyncSegmentNotifier.value = next,
-              ),
-        ),
+      SettingsDialog.billTabIndex => _buildHeaderSegmentedBar(
+        notifier: _billSegmentNotifier,
+        items: BillSettingsTab.buildSegmentItems(l10n),
+      ),
+      SettingsDialog.cloudSyncTabIndex => _buildHeaderSegmentedBar(
+        key: const Key('cloud_sync_history_button'),
+        notifier: _cloudSyncSegmentNotifier,
+        items: CloudSyncSettingsTab.buildSegmentItems(l10n),
+      ),
       _ => null,
     };
   }

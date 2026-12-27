@@ -534,6 +534,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
       children: [
         AppActionButton(
           label: l10n.cancel,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.ghost,
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -551,6 +552,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               ? l10n.libraryEditSaveButton
               : l10n.libraryEditCreateButton,
           icon: Icons.check_rounded,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _isSaving ? null : _handleSave,
         ),

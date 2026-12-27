@@ -16,9 +16,11 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_metric_widgets.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
-enum _BillSection { models, images }
+/// 账单设置页内子分段
+enum BillSettingsSegment { models, images }
 
 class _ModelBillViewCache {
   final BillSummary summary;
@@ -110,21 +112,53 @@ class _ImageBillViewCache {
 class BillSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final SettingsController? controller;
+  final BillSettingsSegment initialSegment;
+  final ValueNotifier<BillSettingsSegment>? segmentNotifier;
+  final bool showSegmentBar;
 
-  const BillSettingsTab({super.key, required this.viewModel, this.controller});
+  const BillSettingsTab({
+    super.key,
+    required this.viewModel,
+    this.controller,
+    this.initialSegment = BillSettingsSegment.models,
+    this.segmentNotifier,
+    this.showSegmentBar = true,
+  });
+
+  static List<AppSegmentedItem<BillSettingsSegment>> buildSegmentItems(
+    AppLocalizations l10n,
+  ) => [
+    AppSegmentedItem(
+      value: BillSettingsSegment.models,
+      label: l10n.billTabModelUsage,
+      icon: Icons.receipt_long_rounded,
+    ),
+    AppSegmentedItem(
+      value: BillSettingsSegment.images,
+      label: l10n.billTabImageStats,
+      icon: Icons.photo_library_outlined,
+    ),
+  ];
 
   @override
   State<BillSettingsTab> createState() => _BillSettingsTabState();
 }
 
-class _BillSettingsTabState extends State<BillSettingsTab> {
+class _BillSettingsTabState extends State<BillSettingsTab>
+    with SettingsSegmentStateMixin<BillSettingsTab, BillSettingsSegment> {
   static const double _compactBreakpoint = 680.0;
 
   late final SettingsController _controller;
   late final bool _ownsController;
 
-  _BillSection _section = _BillSection.models;
   BillPeriod _billPeriod = BillPeriod.today;
+
+  @override
+  BillSettingsSegment get initialSegment => widget.initialSegment;
+
+  @override
+  ValueNotifier<BillSettingsSegment>? get segmentNotifier =>
+      widget.segmentNotifier;
 
   String _selectedProvider = '';
   String _modelQuery = '';
@@ -249,69 +283,63 @@ class _BillSettingsTabState extends State<BillSettingsTab> {
             ? (width - 1120) / 2
             : (width < 560 ? 16.0 : 32.0);
 
+        final periodBar = AppSegmentedCardBar<BillPeriod>(
+          scrollable: true,
+          items: [
+            for (final period in BillPeriod.values)
+              AppSegmentedItem(
+                value: period,
+                label: _periodLabel(l10n, period),
+              ),
+          ],
+          selectedValue: _billPeriod,
+          onValueChanged: _selectPeriod,
+        );
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppSectionHeader(title: l10n.settingsSectionUsageBill),
-                  AppControlFlow(
-                    spacing: AppSpacing.md,
-                    runSpacing: AppSpacing.sm,
-                    alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      AppSegmentedCardBar<_BillSection>(
-                        scrollable: true,
-                        items: [
-                          AppSegmentedItem(
-                            value: _BillSection.models,
-                            label: l10n.billTabModelUsage,
-                            icon: Icons.receipt_long_rounded,
-                          ),
-                          AppSegmentedItem(
-                            value: _BillSection.images,
-                            label: l10n.billTabImageStats,
-                            icon: Icons.photo_library_outlined,
-                          ),
-                        ],
-                        selectedValue: _section,
-                        onValueChanged: (next) {
-                          if (_section == next) return;
-                          setState(() => _section = next);
-                        },
-                      ),
-                      AppSegmentedCardBar<BillPeriod>(
-                        scrollable: true,
-                        items: [
-                          for (final period in BillPeriod.values)
-                            AppSegmentedItem(
-                              value: period,
-                              label: _periodLabel(l10n, period),
-                            ),
-                        ],
-                        selectedValue: _billPeriod,
-                        onValueChanged: _selectPeriod,
-                      ),
-                    ],
-                  ),
-                ],
+            if (widget.showSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSectionHeader(title: l10n.settingsSectionUsageBill),
+                    AppControlFlow(
+                      spacing: AppSpacing.md,
+                      runSpacing: AppSpacing.sm,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: [
+                        AppSegmentedCardBar<BillSettingsSegment>(
+                          scrollable: true,
+                          items: BillSettingsTab.buildSegmentItems(l10n),
+                          selectedValue: activeSegment,
+                          onValueChanged: selectSegment,
+                        ),
+                        periodBar,
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 8),
+                child: Align(alignment: Alignment.centerLeft, child: periodBar),
               ),
-            ),
             Expanded(
               child: AppPageStack(
-                index: _section.index,
-                itemCount: _BillSection.values.length,
+                index: activeSegment.index,
+                itemCount: BillSettingsSegment.values.length,
                 itemBuilder: (context, index) =>
-                    switch (_BillSection.values[index]) {
-                      _BillSection.models => _buildModelUsagePage(
+                    switch (BillSettingsSegment.values[index]) {
+                      BillSettingsSegment.models => _buildModelUsagePage(
                         context,
                         hPad: hPad,
                         isCompact: isCompact,
                       ),
-                      _BillSection.images => _buildImageStatsPage(
+                      BillSettingsSegment.images => _buildImageStatsPage(
                         context,
                         hPad: hPad,
                         isCompact: isCompact,

@@ -6,6 +6,7 @@ import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -13,6 +14,8 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/shared/widgets/prompt_organizer_category_selector.dart';
 
@@ -50,6 +53,7 @@ class _PromptInboxOrganizerSettingsDialogState
   late Set<String> _excludedCategories;
   late String _presetId;
   late final TextEditingController _customInstructionsController;
+  late final SmoothWheelScrollController _scrollController;
   Timer? _instructionsSaveTimer;
 
   @override
@@ -65,6 +69,7 @@ class _PromptInboxOrganizerSettingsDialogState
     _customInstructionsController = TextEditingController(
       text: widget.viewModel.inboxOrganizer.customInstructions,
     );
+    _scrollController = SmoothWheelScrollController();
   }
 
   @override
@@ -74,6 +79,7 @@ class _PromptInboxOrganizerSettingsDialogState
       _instructionsSaveTimer = null;
       unawaited(_persist());
     }
+    _scrollController.dispose();
     _customInstructionsController.dispose();
     super.dispose();
   }
@@ -192,6 +198,7 @@ class _PromptInboxOrganizerSettingsDialogState
       width: 480,
       minimalChrome: true,
       body: SingleChildScrollView(
+        controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -228,73 +235,89 @@ class _PromptInboxOrganizerSettingsDialogState
                       },
                     ),
                   ),
-                  if (selectedProvider != null) ...[
-                    const SizedBox(height: 10),
-                    _buildResponsiveDropdownRow(
-                      label: l10n.libraryInboxOrganizerModelTitle,
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textSecondary,
-                      ),
-                      dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
-                        value: models.any((m) => m.id == _modelId)
-                            ? _modelId
-                            : '',
-                        items: ['', ...models.map((m) => m.id)],
-                        labelOf: (id) => id.isEmpty
-                            ? l10n.settingsFollowMainModel
-                            : models.firstWhere((m) => m.id == id).name,
-                        variant: AppDropdownVariant.compact,
-                        width: isNarrow ? null : 190,
-                        isExpanded: isNarrow,
-                        onChanged: (id) {
-                          setState(() {
-                            _modelId = id;
-                            final nextModel = _resolveEffectiveModel(providers);
-                            if (nextModel == null ||
-                                !nextModel.availableThinkingLevels.any(
-                                  (e) => e.id == _thinkingEffort,
-                                )) {
-                              _thinkingEffort = '';
-                            }
-                          });
-                          unawaited(_persist());
-                        },
-                      ),
-                    ),
-                  ],
-                  if (thinkingLevels.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    _buildResponsiveDropdownRow(
-                      label: l10n.libraryInboxOrganizerThinkingEffortTitle,
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: colors.textSecondary,
-                      ),
-                      dropdownBuilder: (isNarrow) => AppDropdown<String>.simple(
-                        key: const Key(
-                          'inbox_organizer_thinking_effort_dropdown',
+                  AppPanelReveal(
+                    visible: selectedProvider != null,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _buildResponsiveDropdownRow(
+                        label: l10n.libraryInboxOrganizerModelTitle,
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
                         ),
-                        value: validThinkingEffortId,
-                        items: ['', ...thinkingLevels.map((e) => e.id)],
-                        labelOf: (id) => id.isEmpty
-                            ? defaultEffortLabel
-                            : thinkingEffortLabelOf(
-                                l10n,
-                                ThinkingEffort.fromId(id),
-                              ),
-                        variant: AppDropdownVariant.compact,
-                        width: isNarrow ? null : 190,
-                        isExpanded: isNarrow,
-                        onChanged: (id) {
-                          setState(() => _thinkingEffort = id);
-                          unawaited(_persist());
-                        },
+                        dropdownBuilder: (isNarrow) =>
+                            AppDropdown<String>.simple(
+                              value: models.any((m) => m.id == _modelId)
+                                  ? _modelId
+                                  : '',
+                              items: ['', ...models.map((m) => m.id)],
+                              labelOf: (id) => id.isEmpty
+                                  ? l10n.settingsFollowMainModel
+                                  : models.firstWhere((m) => m.id == id).name,
+                              variant: AppDropdownVariant.compact,
+                              width: isNarrow ? null : 190,
+                              isExpanded: isNarrow,
+                              onChanged: (id) {
+                                setState(() {
+                                  _modelId = id;
+                                  final nextModel = _resolveEffectiveModel(
+                                    providers,
+                                  );
+                                  if (nextModel == null ||
+                                      !nextModel.availableThinkingLevels.any(
+                                        (e) => e.id == _thinkingEffort,
+                                      )) {
+                                    _thinkingEffort = '';
+                                  }
+                                });
+                                unawaited(_persist());
+                              },
+                            ),
                       ),
                     ),
-                  ],
+                  ),
+                  AppPanelReveal(
+                    visible: thinkingLevels.isNotEmpty,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    enableBlur: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _buildResponsiveDropdownRow(
+                        label: l10n.libraryInboxOrganizerThinkingEffortTitle,
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                        dropdownBuilder: (isNarrow) =>
+                            AppDropdown<String>.simple(
+                              key: const Key(
+                                'inbox_organizer_thinking_effort_dropdown',
+                              ),
+                              value: validThinkingEffortId,
+                              items: ['', ...thinkingLevels.map((e) => e.id)],
+                              labelOf: (id) => id.isEmpty
+                                  ? defaultEffortLabel
+                                  : thinkingEffortLabelOf(
+                                      l10n,
+                                      ThinkingEffort.fromId(id),
+                                    ),
+                              variant: AppDropdownVariant.compact,
+                              width: isNarrow ? null : 190,
+                              isExpanded: isNarrow,
+                              onChanged: (id) {
+                                setState(() => _thinkingEffort = id);
+                                unawaited(_persist());
+                              },
+                            ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -418,22 +441,14 @@ class _PromptInboxOrganizerSettingsDialogState
                     ),
                   ),
                   const SizedBox(height: 6),
-                  TextField(
-                    key: const Key('inbox_organizer_custom_instructions_field'),
+                  AppTextField(
+                    fieldKey: const Key(
+                      'inbox_organizer_custom_instructions_field',
+                    ),
                     controller: _customInstructionsController,
                     minLines: 2,
                     maxLines: 5,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: colors.textPrimary,
-                    ),
-                    decoration: appSoftInputDecoration(
-                      context,
-                      hintText:
-                          l10n.libraryInboxOrganizerCustomInstructionsHint,
-                      contentPadding: const EdgeInsets.all(10),
-                    ),
+                    hintText: l10n.libraryInboxOrganizerCustomInstructionsHint,
                     onChanged: (_) => _scheduleInstructionsPersist(),
                   ),
                 ],
@@ -445,6 +460,7 @@ class _PromptInboxOrganizerSettingsDialogState
       actions: [
         AppActionButton(
           label: l10n.close,
+          height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.outlined,
           onPressed: () {
             _instructionsSaveTimer?.cancel();

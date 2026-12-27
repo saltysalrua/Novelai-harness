@@ -142,6 +142,7 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final ValueChanged<String>? onChanged;
   final Widget? suffixIcon;
+  final BoxConstraints? suffixIconConstraints;
   final int? errorMaxLines;
 
   const AppTextField({
@@ -163,6 +164,7 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.onChanged,
     this.suffixIcon,
+    this.suffixIconConstraints,
     this.errorMaxLines,
   });
 
@@ -212,6 +214,7 @@ class AppTextField extends StatelessWidget {
         singleLine: singleLine,
         fillColor: fillColor,
         suffixIcon: suffixIcon,
+        suffixIconConstraints: suffixIconConstraints,
         errorMaxLines: errorMaxLines,
         contentPadding: singleLine
             ? const EdgeInsets.symmetric(horizontal: 10, vertical: 9)
