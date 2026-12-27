@@ -3,6 +3,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 
@@ -77,18 +78,22 @@ class AppSettingGroup extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: context.flatFallbackBorder,
             boxShadow: context.shadowSurface,
           ),
-          child: _AppSettingGroupScope(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0 && spacing > 0) SizedBox(height: spacing),
-                  children[i],
+          child: AppSurfaceToneScope(
+            tone: AppSurfaceTone.elevated,
+            child: _AppSettingGroupScope(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0 && spacing > 0) SizedBox(height: spacing),
+                    children[i],
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
@@ -240,7 +245,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
               ));
     final resolvedRadius = inGroup ? AppRadius.md : AppRadius.lg;
     final resolvedBg = inGroup
-        ? ((interactive && _hovered) ? colors.cardBackground : null)
+        ? ((interactive && _hovered) ? context.groupedRowHoverColor : null)
         : ((interactive && _hovered)
               ? Color.alphaBlend(
                   colors.mutedBackground.withValues(alpha: 0.72),
@@ -255,6 +260,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
       decoration: BoxDecoration(
         color: resolvedBg,
         borderRadius: BorderRadius.circular(resolvedRadius),
+        border: inGroup ? null : context.flatFallbackBorder,
         boxShadow: inGroup ? null : context.shadowSurface,
       ),
       child: LayoutBuilder(

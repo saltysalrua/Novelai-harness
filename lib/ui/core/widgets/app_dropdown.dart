@@ -390,7 +390,16 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   ? Border.all(color: triggerBorderColor)
                   : (_isOpen
                         ? Border.all(color: colors.primary, width: 1.5)
-                        : null),
+                        : (widget.variant != AppDropdownVariant.inline &&
+                                  context.isFlatShadowMode
+                              ? Border.all(
+                                  color: !widget.enabled
+                                      ? colors.borderSubtle
+                                      : (_isHovered
+                                            ? colors.borderHover
+                                            : context.flatFallbackBorderColor!),
+                                )
+                              : null)),
               boxShadow: hasControlShadow ? context.shadowControl : null,
             ),
             child: Row(
@@ -528,7 +537,7 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
     );
 
     final isRaised = _isOpen || (_isHovered && widget.enabled);
-    final bgColor = isRaised ? colors.cardBackground : null;
+    final bgColor = isRaised ? context.groupedRowHoverColor : null;
     final valueColor = !widget.enabled
         ? colors.textMuted
         : (_isOpen || widget.highlightValue

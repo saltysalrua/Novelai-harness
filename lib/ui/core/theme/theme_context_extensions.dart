@@ -22,6 +22,35 @@ extension ThemeContextX on BuildContext {
   /// 当前主题亮度 (供 [AppShadows] 亮暗自适应阴影使用)
   Brightness get themeBrightness => Theme.of(this).brightness;
 
+  /// 当前是否处于「关闭阴影 (纯扁平)」模式 (`shadowScale <= 0.01`)
+  bool get isFlatShadowMode => colors.shadowScale <= 0.01;
+
+  /// 纯扁平模式下为无框色阶表面兜底的 1px 极细边界色；开启阴影时返回 null 保持无框低噪
+  Color? get flatFallbackBorderColor => isFlatShadowMode
+      ? (isDarkMode ? colors.borderSubtle : colors.borderDefault)
+      : null;
+
+  /// 纯扁平模式下为无框色阶容器兜底的 1px 细边框；开启阴影时返回 null
+  Border? get flatFallbackBorder {
+    final color = flatFallbackBorderColor;
+    return color != null ? Border.all(color: color) : null;
+  }
+
+  /// 纯扁平模式下用于 InputBorder 等需要 [BorderSide] 的 1px 极细描边
+  BorderSide get flatFallbackBorderSide {
+    final color = flatFallbackBorderColor;
+    return color != null ? BorderSide(color: color, width: 1) : BorderSide.none;
+  }
+
+  /// 浅底分组容器 (`elevatedBackground`) 内交互行的悬停填充色：
+  /// 亮暗双端均保持清晰可辨的色阶对比，避免回落 `cardBackground` 导致亮色隐形或暗色下陷。
+  Color get groupedRowHoverColor => isDarkMode
+      ? Color.alphaBlend(
+          colors.textPrimary.withValues(alpha: 0.07),
+          colors.elevatedBackground,
+        )
+      : colors.mutedBackground;
+
   Color get _shadowTint => isDarkMode ? Colors.black : colors.textPrimary;
 
   /// L1 控件层轻量双层阴影 (自动响应外观设置中的「界面阴影」强度)
@@ -37,6 +66,15 @@ extension ThemeContextX on BuildContext {
     brightness: themeBrightness,
     scale: colors.shadowScale,
   );
+
+  /// L2 无框卡片悬停时的轻柔微浮起阴影 (自动响应「界面阴影」强度，扁平模式下返回空)
+  List<BoxShadow> get shadowSurfaceHover => isFlatShadowMode
+      ? const <BoxShadow>[]
+      : AppShadows.surface(
+          _shadowTint,
+          brightness: themeBrightness,
+          scale: (colors.shadowScale * 1.4).clamp(0.0, 2.2),
+        );
 
   /// L3 主面板层轻柔三层阴影 (自动响应外观设置中的「界面阴影」强度)
   List<BoxShadow> get shadowPanel => AppShadows.panel(

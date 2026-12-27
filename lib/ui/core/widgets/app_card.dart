@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一标准卡片外壳与选区包装器 (Standard Card Shell)
@@ -182,13 +183,33 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     final colors = context.colors;
     final isInteractive = _isInteractive;
 
+    final isDark = context.isDarkMode;
     final rawBgColor = widget.isSelected
         ? (widget.selectedBackgroundColor ?? colors.cardBackground)
         : (widget.backgroundColor ?? colors.cardBackground);
     // 半透明背景色先与 cardBackground 合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
-    final bgColor = rawBgColor.a < 1.0
+    final baseBgColor = rawBgColor.a < 1.0
         ? Color.alphaBlend(rawBgColor, colors.cardBackground)
         : rawBgColor;
+
+    final resolvedBorderWidth = widget.isSelected
+        ? widget.selectedBorderWidth
+        : widget.borderWidth;
+
+    final isBorderlessHovered =
+        resolvedBorderWidth <= 0 && _isHovered && isInteractive;
+    final bgColor = isBorderlessHovered
+        ? Color.alphaBlend(
+            colors.textPrimary.withValues(alpha: isDark ? 0.05 : 0.03),
+            baseBgColor,
+          )
+        : baseBgColor;
+
+    final flatBorderColor = resolvedBorderWidth <= 0 && context.isFlatShadowMode
+        ? (_isHovered && isInteractive
+              ? colors.borderHover
+              : context.flatFallbackBorderColor)
+        : null;
 
     final resolvedBorderColor = widget.isSelected
         ? (widget.selectedBorderColor ?? colors.primary)
@@ -196,16 +217,17 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
               ? colors.borderHover
               : (widget.borderColor ?? colors.borderDefault));
 
-    final resolvedBorderWidth = widget.isSelected
-        ? widget.selectedBorderWidth
-        : widget.borderWidth;
+    final effectiveBorderWidth = resolvedBorderWidth > 0
+        ? resolvedBorderWidth
+        : (flatBorderColor != null ? 1.0 : 0.0);
 
-    final isDark = context.isDarkMode;
     List<BoxShadow>? shadows;
     if (resolvedBorderWidth <= 0) {
       shadows = widget.elevated
           ? context.shadowElevated
-          : context.shadowSurface;
+          : (isBorderlessHovered
+                ? context.shadowSurfaceHover
+                : context.shadowSurface);
     } else if (widget.elevated) {
       shadows = context.shadowSubtle;
     } else if (!isDark && _isHovered && isInteractive) {
@@ -213,14 +235,20 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     }
 
     final borderRadius = BorderRadius.circular(widget.radius);
-    Widget inner = widget.padding != null
-        ? Padding(padding: widget.padding!, child: widget.child)
-        : widget.child;
+    final surfaceTone = baseBgColor == colors.elevatedBackground
+        ? AppSurfaceTone.elevated
+        : AppSurfaceTone.card;
+    Widget inner = AppSurfaceToneScope(
+      tone: surfaceTone,
+      child: widget.padding != null
+          ? Padding(padding: widget.padding!, child: widget.child)
+          : widget.child,
+    );
     if (widget.clipBehavior != Clip.none) {
       // 使用 ClipRRect 生成 ClipRRectLayer，避免 Container(clipBehavior) 触发开销更高的 ClipPathLayer
       inner = ClipRRect(
         borderRadius: BorderRadius.circular(
-          (widget.radius - resolvedBorderWidth).clamp(0.0, widget.radius),
+          (widget.radius - effectiveBorderWidth).clamp(0.0, widget.radius),
         ),
         clipBehavior: widget.clipBehavior,
         child: inner,
@@ -235,7 +263,9 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         borderRadius: borderRadius,
         border: resolvedBorderWidth > 0
             ? Border.all(color: resolvedBorderColor, width: resolvedBorderWidth)
-            : null,
+            : (flatBorderColor != null
+                  ? Border.all(color: flatBorderColor, width: 1.0)
+                  : null),
         boxShadow: shadows ?? const <BoxShadow>[],
       ),
       child: inner,

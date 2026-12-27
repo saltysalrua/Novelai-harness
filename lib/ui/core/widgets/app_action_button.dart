@@ -201,7 +201,14 @@ class _AppActionButtonState extends State<AppActionButton> {
             : colors.mutedBackground,
     };
     final borderColor = switch (widget.variant) {
-      AppActionButtonVariant.outlined => Colors.transparent,
+      AppActionButtonVariant.outlined =>
+        context.isFlatShadowMode
+            ? (visuallyActive
+                  ? (_isHovered && enabled
+                        ? colors.borderHover
+                        : context.flatFallbackBorderColor!)
+                  : colors.borderSubtle)
+            : Colors.transparent,
       AppActionButtonVariant.primary => colors.primary.withValues(
         alpha: visuallyActive ? 1.0 : 0.5,
       ),

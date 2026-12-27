@@ -310,7 +310,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           borderRadius: cardRadius,
           border: widget.outlined
               ? Border.all(color: colors.borderDefault)
-              : null,
+              : context.flatFallbackBorder,
           boxShadow: widget.outlined ? null : context.shadowSurface,
         ),
         child: ClipRRect(
