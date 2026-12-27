@@ -27,10 +27,6 @@ class ConfigSecretCoordinator {
   Map<String, String>? _confirmedSecrets;
   Map<String, String>? _activeLoadSnapshot;
 
-  // ignore: deprecated_member_use_from_same_package
-  bool get usesSeparateSecretStore =>
-      _secretStore is! SharedPreferencesSecretStore;
-
   void clearWarning() {
     warning = null;
   }
@@ -79,9 +75,6 @@ class ConfigSecretCoordinator {
       return legacy ?? '';
     }
     final stored = secretRead.value;
-    if (!usesSeparateSecretStore) {
-      return stored ?? '';
-    }
     if (stored != null && stored.isNotEmpty) {
       if (legacy != null) {
         await _enqueueWrite(() => prefs.remove(key));
@@ -283,18 +276,16 @@ class ConfigSecretCoordinator {
       if (!readAllFailed) {
         warning = null;
       }
-      if (usesSeparateSecretStore) {
-        if (prefs.containsKey(ConfigStorageKeys.novelAiKey)) {
-          await prefs.remove(ConfigStorageKeys.novelAiKey);
+      if (prefs.containsKey(ConfigStorageKeys.novelAiKey)) {
+        await prefs.remove(ConfigStorageKeys.novelAiKey);
+      }
+      for (final legacyKey in topLevelSecrets.keys) {
+        if (prefs.containsKey(legacyKey)) {
+          await prefs.remove(legacyKey);
         }
-        for (final legacyKey in topLevelSecrets.keys) {
-          if (prefs.containsKey(legacyKey)) {
-            await prefs.remove(legacyKey);
-          }
-        }
-        if (prefs.containsKey(ConfigStorageKeys.llmApiKey)) {
-          await prefs.remove(ConfigStorageKeys.llmApiKey);
-        }
+      }
+      if (prefs.containsKey(ConfigStorageKeys.llmApiKey)) {
+        await prefs.remove(ConfigStorageKeys.llmApiKey);
       }
     } on SecretStoreException catch (error) {
       warning = error;
@@ -343,7 +334,7 @@ class ConfigSecretCoordinator {
           );
           profiles.add(parsed.copyWith(apiKey: resolvedKey));
         }
-        if (needsJsonRewrite && usesSeparateSecretStore && warning == null) {
+        if (needsJsonRewrite && warning == null) {
           await _enqueueWrite(
             () => prefs.setString(
               ConfigStorageKeys.novelAiKeys,
@@ -433,9 +424,7 @@ class ConfigSecretCoordinator {
           );
           providers.add(parsed.copyWith(apiKey: resolved));
         }
-        if (needsProvidersJsonRewrite &&
-            usesSeparateSecretStore &&
-            warning == null) {
+        if (needsProvidersJsonRewrite && warning == null) {
           await _enqueueWrite(
             () => prefs.setString(
               ConfigStorageKeys.llmProviders,
@@ -443,9 +432,7 @@ class ConfigSecretCoordinator {
             ),
           );
         }
-        if (usesSeparateSecretStore &&
-            warning == null &&
-            prefs.containsKey(ConfigStorageKeys.llmApiKey)) {
+        if (warning == null && prefs.containsKey(ConfigStorageKeys.llmApiKey)) {
           await _enqueueWrite(() => prefs.remove(ConfigStorageKeys.llmApiKey));
         }
       } catch (error, stackTrace) {
@@ -507,7 +494,7 @@ class ConfigSecretCoordinator {
     final String legacyKey;
     if (storedDeepSeekKey != null && storedDeepSeekKey.isNotEmpty) {
       legacyKey = storedDeepSeekKey;
-      if (usesSeparateSecretStore && legacyPrefsKey != null) {
+      if (legacyPrefsKey != null) {
         await _enqueueWrite(() => prefs.remove(ConfigStorageKeys.llmApiKey));
       }
     } else if (legacyPrefsKey != null && legacyPrefsKey.isNotEmpty) {
@@ -521,14 +508,12 @@ class ConfigSecretCoordinator {
           warning ??= error;
         }
       }
-      if (migrated && usesSeparateSecretStore) {
+      if (migrated) {
         await _enqueueWrite(() => prefs.remove(ConfigStorageKeys.llmApiKey));
       }
       legacyKey = legacyPrefsKey;
     } else {
-      if (usesSeparateSecretStore &&
-          warning == null &&
-          legacyPrefsKey != null) {
+      if (warning == null && legacyPrefsKey != null) {
         await _enqueueWrite(() => prefs.remove(ConfigStorageKeys.llmApiKey));
       }
       legacyKey =
@@ -582,7 +567,7 @@ class ConfigSecretCoordinator {
           parsed.copyWith(headers: resolvedHeaders, env: resolvedEnv),
         );
       }
-      if (needsMcpJsonRewrite && usesSeparateSecretStore && warning == null) {
+      if (needsMcpJsonRewrite && warning == null) {
         await _enqueueWrite(
           () => prefs.setString(
             ConfigStorageKeys.mcpServers,

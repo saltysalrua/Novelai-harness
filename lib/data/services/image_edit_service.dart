@@ -32,12 +32,6 @@ class ImageEditService {
   /// 图层拆分模式未填写自定义指令时的默认拆层提示词
   static const String defaultDecomposePrompt = kDefaultDecomposePrompt;
 
-  /// OpenAI 兼容网关执行直接超分且未填指令时的默认提示词
-  static const String defaultUpscaleChatPrompt = kDefaultUpscaleChatPrompt;
-
-  /// 分层 SVG 模式未填写自定义指令时的默认提示词
-  static const String defaultSvgLayeringPrompt = kDefaultSvgLayeringPrompt;
-
   /// 远程媒体下载默认体积上限 (50 MiB)
   static const int defaultMaxMediaDownloadBytes = kDefaultMaxMediaDownloadBytes;
 
@@ -83,21 +77,6 @@ class ImageEditService {
   /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
   static String imagesGenerationsEndpoint(String baseUrl) =>
       ImagesGenerationsImageEditAdapter.endpoint(baseUrl);
-
-  /// 是否为火山方舟 Seedream 系列模型 ID
-  static bool isSeedreamModel(String modelId) => isSeedreamModelId(modelId);
-
-  /// 规范化 Google Interactions API 模型 ID (剥离前导 `models/`)
-  static String normalizeGoogleModelId(String rawModelId) =>
-      normalizeGoogleImageModelId(rawModelId);
-
-  /// 是否为 Nano Banana 3 系列模型 ID
-  static bool isNanoBanana3Model(String modelId) =>
-      isNanoBanana3ModelId(modelId);
-
-  /// 根据文件头魔数探测输入位图 MIME 类型
-  static String detectImageMimeType(Uint8List bytes) =>
-      detectImageEditMimeType(bytes);
 
   /// 校验字节是否为受支持的位图格式 (PNG / JPEG / WebP / GIF)
   static bool looksLikeImage(Uint8List bytes) => looksLikeRasterImage(bytes);
@@ -493,6 +472,4 @@ class ImageEditService {
 
   static List<String> extractImageCandidates(dynamic decoded) =>
       OpenAiChatImageEditAdapter.extractImageCandidates(decoded);
-
-  static Uint8List? base64TryDecode(String input) => tryDecodeBase64(input);
 }

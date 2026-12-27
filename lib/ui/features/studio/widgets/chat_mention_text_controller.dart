@@ -297,9 +297,6 @@ class ChatMentionTextController extends TextEditingController {
     }
   }
 
-  /// 判断码位是否属于本控制器分配的占位符
-  bool isMentionCodeUnit(int codeUnit) => _tokenTitles.containsKey(codeUnit);
-
   /// 选区范围内是否包含任意行内卡片占位符
   bool containsMentionInRange(int start, int end) {
     final raw = text;

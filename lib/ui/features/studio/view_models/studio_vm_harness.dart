@@ -365,13 +365,6 @@ mixin _StudioHarnessMixin on _StudioCore {
     }
   });
 
-  /// 从标准 SKILL.md 导入技能
-  Future<Skill> importSkillFromMd(String mdContent, {String? defaultId}) async {
-    final skill = Skill.fromSkillMd(mdContent, defaultId: defaultId);
-    await saveCustomSkill(skill);
-    return skill;
-  }
-
   // ------------------------- 自定义工具管理 -------------------------
 
   /// 保存/更新自定义扩展工具

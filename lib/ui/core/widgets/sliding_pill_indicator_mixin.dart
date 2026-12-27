@@ -33,17 +33,11 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
   /// 驱动指示器位置插值的曲线动画。
   Animation<double> get pillAnimation => _pillCurvedAnimation;
 
-  /// 当前起点矩形。
-  Rect? get pillFromRect => _pillFromRect;
-
   /// 当前终点矩形。
   Rect? get pillToRect => _pillToRect;
 
   /// 是否已测量出有效目标矩形。
   bool get hasPillRect => _pillToRect != null;
-
-  /// 当前是否正处于滑移动画进行中。
-  bool get isPillAnimating => _pillSlideController.isAnimating;
 
   @override
   void initState() {

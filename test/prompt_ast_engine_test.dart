@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/data/services/prompt_ast_engine.dart';
+import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 
 void main() {
   group('PromptAstEngine tokenization and parsing tests', () {

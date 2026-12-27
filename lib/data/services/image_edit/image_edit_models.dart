@@ -60,9 +60,6 @@ class ImageEditResult {
 
   /// 首张生成位图 (向后兼容单图调用方；纯 SVG 无位图预览时为空字节)
   Uint8List get imageBytes => images.isNotEmpty ? images.first : Uint8List(0);
-
-  bool get hasRasterImages => images.isNotEmpty;
-  bool get hasSvgOutputs => svgOutputs.isNotEmpty;
 }
 
 /// 解析出的单个媒体候选 (区分位图与 SVG)
@@ -101,12 +98,6 @@ String normalizeGoogleImageModelId(String rawModelId) {
     return trimmed.substring('models/'.length);
   }
   return trimmed;
-}
-
-/// 是否为 Nano Banana 3 系列模型 ID
-bool isNanoBanana3ModelId(String modelId) {
-  final lower = normalizeGoogleImageModelId(modelId).toLowerCase();
-  return lower.contains('nano-banana-3');
 }
 
 /// 规范化 upscale 档位 (upscale 至少 2K，支持 2K / 4K / 8K)

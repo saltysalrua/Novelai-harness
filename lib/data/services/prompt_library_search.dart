@@ -95,29 +95,6 @@ class PromptLibrarySearchService {
     return out;
   }
 
-  /// 提取条目的全部提示词标签 (涵盖 prompt / prefix / suffix / characterPrompts / tags)
-  static List<String> extractEntryTags(PromptComboEntry entry) {
-    final out = <String>[];
-    final seen = <String>{};
-    void collect(String text) {
-      for (final tag in extractPromptTags(text)) {
-        if (seen.add(tag)) out.add(tag);
-      }
-    }
-
-    collect(entry.prompt);
-    collect(entry.prefixPrompt);
-    collect(entry.suffixPrompt);
-    for (final ch in entry.characterPrompts) {
-      collect(ch.prompt);
-    }
-    for (final t in entry.tags) {
-      final norm = normalizePromptTag(t);
-      if (norm.isNotEmpty && seen.add(norm)) out.add(norm);
-    }
-    return out;
-  }
-
   /// 多维检索词库条目，按相关性降序返回命中列表
   static List<PromptLibrarySearchHit> searchEntries(
     List<PromptComboEntry> entries, {

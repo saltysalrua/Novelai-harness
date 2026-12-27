@@ -62,7 +62,6 @@ const Map<String, int> kHarnessToolsToDartUiBaseline = {};
 const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/canvas_board_models.dart': 1,
   'lib/data/models/image_annotation.dart': 1,
-  'lib/data/models/image_palette.dart': 1,
   'lib/data/models/inpaint_models.dart': 1,
   'lib/data/repositories/novelai_repository.dart': 1,
   'lib/data/services/annotation_overlay_renderer.dart': 2,

@@ -139,10 +139,6 @@ class AgentHarness {
     return removed;
   }
 
-  void clearQueuedInputs() {
-    if (_inputQueue.clear()) onContextChanged?.call();
-  }
-
   String? _compactionSummary;
   String? _compactedMemorySnapshot;
   final Set<String> _collapsedImageMessageIds = {};
