@@ -257,103 +257,111 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+            border: context.flatFallbackBorder,
+            boxShadow: context.shadowSurface,
           ),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppActionButton(
-                    icon: Icons.arrow_back_rounded,
-                    iconSize: 14,
-                    label: l10n.commonAll,
-                    variant: AppActionButtonVariant.ghost,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
+          child: AppSurfaceToneScope(
+            tone: AppSurfaceTone.elevated,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppActionButton(
+                      icon: Icons.arrow_back_rounded,
+                      iconSize: 14,
+                      label: l10n.commonAll,
+                      variant: AppActionButtonVariant.ghost,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      onPressed: () {
+                        _mutateState(() => _activeSeriesFilter = null);
+                        if (_gridScrollController.hasClients) {
+                          _gridScrollController.jumpTo(0);
+                        }
+                      },
                     ),
-                    onPressed: () {
-                      _mutateState(() => _activeSeriesFilter = null);
-                      if (_gridScrollController.hasClients) {
-                        _gridScrollController.jumpTo(0);
-                      }
-                    },
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(Icons.layers_outlined, size: 15, color: colors.primary),
-                  const SizedBox(width: 5),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    child: Text(
-                      seriesName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+                    const SizedBox(width: AppSpacing.xs),
+                    Icon(
+                      Icons.layers_outlined,
+                      size: 15,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 5),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: Text(
+                        seriesName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n.librarySeriesCountBadge(memberCount),
-                    style: TextStyle(fontSize: 11.5, color: colors.textMuted),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  AppActionButton(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    iconSize: 14,
-                    label: l10n.libraryMenuSendToAgent,
-                    variant: AppActionButtonVariant.outlined,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: AppSpacing.xs,
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n.librarySeriesCountBadge(memberCount),
+                      style: TextStyle(fontSize: 11.5, color: colors.textMuted),
                     ),
-                    onPressed: () => _sendSeriesToAgent(seriesName),
-                  ),
-                  AppActionButton(
-                    icon: Icons.playlist_add_rounded,
-                    iconSize: 15,
-                    label: l10n.librarySeriesAddMembers,
-                    variant: AppActionButtonVariant.outlined,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: AppSpacing.xs,
+                  ],
+                ),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    AppActionButton(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      iconSize: 14,
+                      label: l10n.libraryMenuSendToAgent,
+                      variant: AppActionButtonVariant.outlined,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: AppSpacing.xs,
+                      ),
+                      onPressed: () => _sendSeriesToAgent(seriesName),
                     ),
-                    onPressed: () =>
-                        _manageSeriesMembers(initialSeriesName: seriesName),
-                  ),
-                  AppIconButton(
-                    icon: Icons.drive_file_rename_outline_rounded,
-                    size: 28,
-                    iconSize: 15,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.libraryMenuRenameSeries,
-                    onPressed: () => _renameSeries(seriesName),
-                  ),
-                  AppIconButton(
-                    icon: Icons.link_off_rounded,
-                    size: 28,
-                    iconSize: 15,
-                    iconColor: colors.error,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.libraryMenuDissolveSeries,
-                    onPressed: () => _confirmDissolveSeries(seriesName),
-                  ),
-                ],
-              ),
-            ],
+                    AppActionButton(
+                      icon: Icons.playlist_add_rounded,
+                      iconSize: 15,
+                      label: l10n.librarySeriesAddMembers,
+                      variant: AppActionButtonVariant.outlined,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: AppSpacing.xs,
+                      ),
+                      onPressed: () =>
+                          _manageSeriesMembers(initialSeriesName: seriesName),
+                    ),
+                    AppIconButton(
+                      icon: Icons.drive_file_rename_outline_rounded,
+                      size: 28,
+                      iconSize: 15,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.libraryMenuRenameSeries,
+                      onPressed: () => _renameSeries(seriesName),
+                    ),
+                    AppIconButton(
+                      icon: Icons.link_off_rounded,
+                      size: 28,
+                      iconSize: 15,
+                      iconColor: colors.error,
+                      variant: AppIconButtonVariant.ghost,
+                      tooltip: l10n.libraryMenuDissolveSeries,
+                      onPressed: () => _confirmDissolveSeries(seriesName),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -410,7 +418,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               iconSize: 18,
               variant: current != PromptLibrarySortMode.newest
                   ? AppIconButtonVariant.primary
-                  : AppIconButtonVariant.outlined,
+                  : AppIconButtonVariant.tonal,
               tooltip:
                   '${l10n.librarySortTooltip}：${_sortModeLabel(context, current)}',
               onPressed: () {
@@ -485,7 +493,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         iconSize: 17,
         variant: active
             ? AppIconButtonVariant.primary
-            : AppIconButtonVariant.outlined,
+            : AppIconButtonVariant.tonal,
         tooltip: l10n.libraryGroupBySeriesTooltip,
         onPressed: () {
           _mutateState(() {
@@ -535,67 +543,69 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(
-                    color: colors.primary.withValues(alpha: 0.35),
-                  ),
+                  border: context.flatFallbackBorder,
+                  boxShadow: context.shadowSurface,
                 ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: Center(
-                        child: AppMatrixDotLoader(
-                          variant: AppMatrixDotVariant.orbit,
-                          rounded: true,
-                          dotSize: 1.9,
-                          gap: 1.4,
-                          baseColor: colors.primary.withValues(alpha: 0.25),
-                          activeColor: colors.primary,
+                child: AppSurfaceToneScope(
+                  tone: AppSurfaceTone.elevated,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: Center(
+                          child: AppMatrixDotLoader(
+                            variant: AppMatrixDotVariant.orbit,
+                            rounded: true,
+                            dotSize: 1.9,
+                            gap: 1.4,
+                            baseColor: colors.primary.withValues(alpha: 0.25),
+                            activeColor: colors.primary,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: AppShimmerText(
-                        text:
-                            vm.inboxOrganizer.status ??
-                            l10n.libraryInboxRunningBanner,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        baseColor: colors.textSecondary,
-                        highlightColor: colors.textPrimary,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textPrimary,
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: AppShimmerText(
+                          text:
+                              vm.inboxOrganizer.status ??
+                              l10n.libraryInboxRunningBanner,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          baseColor: colors.textSecondary,
+                          highlightColor: colors.textPrimary,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    AppActionButton(
-                      icon: Icons.notes_rounded,
-                      label: l10n.libraryInboxViewLogs,
-                      variant: AppActionButtonVariant.ghost,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: AppSpacing.xs,
+                      const SizedBox(width: AppSpacing.sm),
+                      AppActionButton(
+                        icon: Icons.notes_rounded,
+                        label: l10n.libraryInboxViewLogs,
+                        variant: AppActionButtonVariant.ghost,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: AppSpacing.xs,
+                        ),
+                        onPressed: () =>
+                            _mutateState(() => _showOrganizerLogs = true),
                       ),
-                      onPressed: () =>
-                          _mutateState(() => _showOrganizerLogs = true),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    AppActionButton(
-                      icon: Icons.stop_rounded,
-                      label: l10n.libraryInboxStopOrganizing,
-                      variant: AppActionButtonVariant.danger,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: AppSpacing.xs,
+                      const SizedBox(width: AppSpacing.xs),
+                      AppActionButton(
+                        icon: Icons.stop_rounded,
+                        label: l10n.libraryInboxStopOrganizing,
+                        variant: AppActionButtonVariant.danger,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: AppSpacing.xs,
+                        ),
+                        onPressed: vm.inboxOrganizer.abort,
                       ),
-                      onPressed: vm.inboxOrganizer.abort,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

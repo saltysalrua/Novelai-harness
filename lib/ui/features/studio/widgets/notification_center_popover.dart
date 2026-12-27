@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -324,12 +325,8 @@ class _NotificationRecordCard extends StatelessWidget {
       AppNoticeLevel.info => (colors.info, Icons.info_outline_rounded),
     };
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderSubtle),
-      ),
+    return AppSoftContainer(
+      radius: AppRadius.md,
       padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.sm, 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

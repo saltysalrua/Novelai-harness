@@ -491,7 +491,7 @@ class PromptComboCard extends StatelessWidget {
       backgroundColor: compact
           ? colors.cardBackground
           : colors.elevatedBackground,
-      borderColor: compact ? colors.borderSubtle : colors.borderDefault,
+      borderWidth: 0,
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

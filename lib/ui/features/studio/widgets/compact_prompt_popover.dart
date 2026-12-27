@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -440,6 +441,8 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
 
         return AppCollapsibleSection(
           title: l10n.charPromptDeckTabCharacter,
+          outlined: false,
+          backgroundColor: context.colors.elevatedBackground,
           trailing: AppBadge(
             label: l10n.quickPromptCharactersCount(
               enabledCount,
@@ -543,86 +546,97 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
       categoryColors: widget.editorConfig.showTagCategoryColors,
     );
 
+    final borderRadius = BorderRadius.circular(AppRadius.md);
+    final flatBorder = context.flatFallbackBorder;
+
     return Container(
       decoration: BoxDecoration(
-        color: colors.canvasBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: character.enabled ? colors.borderDefault : colors.borderSubtle,
-        ),
+        color: colors.cardBackground,
+        borderRadius: borderRadius,
+        boxShadow: context.shadowControl,
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Opacity(
-        opacity: character.enabled ? 1.0 : 0.6,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 5, 6, 5),
-              child: Row(
-                children: [
-                  AppBadge(
-                    label: '${widget.index + 1}',
-                    fontSize: 10,
-                    variant: AppBadgeVariant.neutral,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
+      foregroundDecoration: flatBorder != null
+          ? BoxDecoration(borderRadius: borderRadius, border: flatBorder)
+          : null,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: AppSurfaceToneScope(
+          tone: AppSurfaceTone.card,
+          child: Opacity(
+            opacity: character.enabled ? 1.0 : 0.6,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 5, 6, 5),
+                  child: Row(
+                    children: [
+                      AppBadge(
+                        label: '${widget.index + 1}',
+                        fontSize: 10,
+                        variant: AppBadgeVariant.neutral,
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      AppToolChip(
+                        isSelected: character.enabled,
+                        icon: character.enabled
+                            ? Icons.visibility_rounded
+                            : Icons.visibility_off_rounded,
+                        label: character.enabled
+                            ? l10n.charPromptEnable
+                            : l10n.charPromptDisable,
+                        fontSize: 11,
+                        iconSize: 12,
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        onTap: () => viewModel.workbench.updateCharacterPrompt(
+                          character.copyWith(enabled: !character.enabled),
+                        ),
+                      ),
+                    ],
                   ),
-                  AppToolChip(
-                    isSelected: character.enabled,
-                    icon: character.enabled
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    label: character.enabled
-                        ? l10n.charPromptEnable
-                        : l10n.charPromptDisable,
-                    fontSize: 11,
-                    iconSize: 12,
-                    height: 24,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    onTap: () => viewModel.workbench.updateCharacterPrompt(
-                      character.copyWith(enabled: !character.enabled),
-                    ),
+                ),
+                Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+                ResizableTextField(
+                  controller: _controller,
+                  onChanged: (value) => viewModel.workbench
+                      .updateCharacterPrompt(character.copyWith(prompt: value)),
+                  hintText: l10n.charPromptPromptHint,
+                  defaultHeight: 54,
+                  minHeight: 44,
+                  maxHeight: 140,
+                  enableAutocomplete: widget.editorConfig.enableTagAutocomplete,
+                  showTranslation: widget.editorConfig.showTagTranslations,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
                   ),
-                ],
-              ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.42,
+                    color: colors.textPrimary,
+                  ),
+                  hintStyle: TextStyle(
+                    fontSize: 12,
+                    height: 1.42,
+                    color: colors.textMuted,
+                  ),
+                ),
+              ],
             ),
-            Divider(height: 1, thickness: 1, color: colors.borderSubtle),
-            ResizableTextField(
-              controller: _controller,
-              onChanged: (value) => viewModel.workbench.updateCharacterPrompt(
-                character.copyWith(prompt: value),
-              ),
-              hintText: l10n.charPromptPromptHint,
-              defaultHeight: 54,
-              minHeight: 44,
-              maxHeight: 140,
-              enableAutocomplete: widget.editorConfig.enableTagAutocomplete,
-              showTranslation: widget.editorConfig.showTagTranslations,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.42,
-                color: colors.textPrimary,
-              ),
-              hintStyle: TextStyle(
-                fontSize: 12,
-                height: 1.42,
-                color: colors.textMuted,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

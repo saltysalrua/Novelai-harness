@@ -60,9 +60,17 @@ class ChatModelErrorCard extends StatelessWidget {
           10,
         ),
         decoration: BoxDecoration(
-          color: colors.error.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: colors.error.withValues(alpha: 0.28)),
+          color: Color.alphaBlend(
+            colors.error.withValues(alpha: context.isDarkMode ? 0.12 : 0.08),
+            colors.cardBackground,
+          ),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(
+            color: colors.error.withValues(
+              alpha: context.isFlatShadowMode ? 0.42 : 0.22,
+            ),
+          ),
+          boxShadow: context.shadowSurface,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,11 +192,10 @@ class ChatModelErrorCard extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(AppSpacing.sm),
                   decoration: BoxDecoration(
-                    color: colors.cardBackground.withValues(alpha: 0.7),
+                    color: colors.cardBackground,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(
-                      color: colors.borderSubtle.withValues(alpha: 0.7),
-                    ),
+                    border: context.flatFallbackBorder,
+                    boxShadow: context.shadowControl,
                   ),
                   child: BoundedSelectableText(
                     text: attemptReasons.join('\n'),

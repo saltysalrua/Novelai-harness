@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -336,6 +337,8 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 // 连接配置折叠区：未配置时默认展开，已配置好后默认收起
                 AppCollapsibleSection(
                   title: l10n.librarySyncConfigSection,
+                  outlined: false,
+                  backgroundColor: context.colors.elevatedBackground,
                   subtitle: _configExpanded
                       ? null
                       : (_displayHost(_draftConfig()) ??
@@ -410,6 +413,8 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 // 强制覆盖与恢复区：折叠收起 + 内联确认（避免弹窗叠弹窗双重黑屏）
                 AppCollapsibleSection(
                   title: l10n.librarySyncOverwriteSection,
+                  outlined: false,
+                  backgroundColor: context.colors.elevatedBackground,
                   isExpanded: _overwriteExpanded,
                   onExpansionChanged: (v) => setState(() {
                     _overwriteExpanded = v;
@@ -800,76 +805,87 @@ class _OverwriteActionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
         color: isSelected
-            ? colors.errorSurface.withValues(alpha: 0.45)
-            : colors.elevatedBackground,
+            ? Color.alphaBlend(
+                colors.error.withValues(
+                  alpha: context.isDarkMode ? 0.14 : 0.08,
+                ),
+                colors.cardBackground,
+              )
+            : colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: isSelected
-              ? colors.error.withValues(alpha: 0.45)
-              : colors.borderSubtle,
-        ),
+        border: isSelected
+            ? Border.all(
+                color: colors.error.withValues(
+                  alpha: context.isFlatShadowMode ? 0.5 : 0.4,
+                ),
+              )
+            : context.flatFallbackBorder,
+        boxShadow: context.shadowControl,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 340;
-          final header = Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(
-                  icon,
-                  size: 16,
-                  color: isSelected ? colors.error : colors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 11, color: colors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-          final actionBtn = AppActionButton(
-            label: buttonLabel,
-            variant: AppActionButtonVariant.outlined,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            onPressed: enabled ? onPressed : null,
-          );
-          if (isNarrow) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: AppSurfaceToneScope(
+        tone: AppSurfaceTone.card,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow = constraints.maxWidth < 340;
+            final header = Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                header,
-                const SizedBox(height: AppSpacing.sm),
-                Align(alignment: Alignment.centerRight, child: actionBtn),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: isSelected ? colors.error : colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(fontSize: 11, color: colors.textMuted),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             );
-          }
-          return Row(
-            children: [
-              Expanded(child: header),
-              const SizedBox(width: 10),
-              actionBtn,
-            ],
-          );
-        },
+            final actionBtn = AppActionButton(
+              label: buttonLabel,
+              variant: AppActionButtonVariant.outlined,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              onPressed: enabled ? onPressed : null,
+            );
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(alignment: Alignment.centerRight, child: actionBtn),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: header),
+                const SizedBox(width: 10),
+                actionBtn,
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -898,7 +914,12 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.errorSurface,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.error.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: colors.error.withValues(
+            alpha: context.isFlatShadowMode ? 0.5 : 0.35,
+          ),
+        ),
+        boxShadow: context.shadowControl,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
