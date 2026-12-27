@@ -25,6 +25,12 @@ final RegExp _rawRadiusPattern = RegExp(
 
 final RegExp _rawMonospacePattern = RegExp(r'''['"]monospace['"]''');
 
+final RegExp _rawHapticFeedbackPattern = RegExp(r'\bHapticFeedback\.');
+
+final RegExp _rawTooltipWaitDurationPattern = RegExp(
+  r'\bwaitDuration\s*:\s*(?:const\s+)?Duration\s*\(',
+);
+
 final RegExp _dartIdentifierPattern = RegExp(r'\b[A-Za-z_][A-Za-z0-9_]*\b');
 
 final RegExp _arbPlaceholderPattern = RegExp(
@@ -1264,5 +1270,80 @@ bool runRawColorLiteralGate(
   }
 
   reporter.info('[gates] 已扫描 $scannedFiles 个非主题/非白名单源码文件，0 处裸 Color 字面量违规。');
+  return reporter.pass();
+}
+
+/// 静态触感与 Tooltip 延迟 Token 门禁：
+/// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接调用
+/// `HapticFeedback.*` 或向 `waitDuration:` 传入裸 `Duration(...)` 字面量，
+/// 统一使用 `AppHaptics` 与 `AppMotionDurations` 令牌。
+bool runUiHapticsAndTooltipTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 UI 触感与 Tooltip 延迟令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final violations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final normalizedPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (normalizedPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(normalizedPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final strippedLines = const LineSplitter().convert(
+      stripDartCommentsPreservingLines(rawSource),
+    );
+    for (var i = 0; i < strippedLines.length; i++) {
+      final line = strippedLines[i];
+      final hasRawHaptic = _rawHapticFeedbackPattern.hasMatch(line);
+      final hasRawWaitDuration = _rawTooltipWaitDurationPattern.hasMatch(line);
+      if (hasRawHaptic || hasRawWaitDuration) {
+        final displayLine = i < rawLines.length
+            ? rawLines[i].trim()
+            : line.trim();
+        final reason = switch ((hasRawHaptic, hasRawWaitDuration)) {
+          (true, true) => 'HapticFeedback / waitDuration',
+          (true, false) => 'HapticFeedback (请改用 AppHaptics)',
+          (false, true) => 'waitDuration (请改用 AppMotionDurations)',
+          (false, false) => '',
+        };
+        violations.add('$normalizedPath:${i + 1}: [$reason] $displayLine');
+      }
+    }
+  }
+
+  if (violations.isNotEmpty) {
+    reporter.error(
+      '[gates] 检测到 ${violations.length} 处绕过 AppHaptics / AppMotionDurations 的违规调用：',
+    );
+    for (final v in violations) {
+      reporter.error('  - $v');
+    }
+    return reporter.fail('${violations.length} 处违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸 HapticFeedback 或 Tooltip waitDuration 违规。',
+  );
   return reporter.pass();
 }

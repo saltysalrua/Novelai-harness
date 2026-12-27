@@ -231,16 +231,17 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
       ),
     );
 
-    if (_showFocusHighlight && enabled && widget.canRequestFocus) {
-      track = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(color: colors.borderFocus, width: 2.0),
-        ),
-        child: track,
-      );
-    }
+    final canFocus = enabled && widget.canRequestFocus;
+    track = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: (_showFocusHighlight && canFocus)
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: colors.borderFocus, width: 2.0),
+            )
+          : const BoxDecoration(),
+      child: track,
+    );
 
     Widget interactive = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -251,37 +252,35 @@ class _AppSwitchState extends State<AppSwitch> with TickerProviderStateMixin {
       child: track,
     );
 
-    if (enabled && widget.canRequestFocus) {
-      interactive = FocusableActionDetector(
-        enabled: enabled,
-        mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: (show) {
-          if (_showFocusHighlight != show) {
-            setState(() => _showFocusHighlight = show);
-          }
-        },
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              _handleToggle();
-              return null;
-            },
-          ),
-          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-            onInvoke: (_) {
-              _handleToggle();
-              return null;
-            },
-          ),
-        },
-        child: interactive,
-      );
-    } else {
-      interactive = MouseRegion(
-        cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-        child: interactive,
-      );
-    }
+    interactive = FocusableActionDetector(
+      enabled: canFocus,
+      mouseCursor: enabled
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onShowFocusHighlight: (show) {
+        final next = canFocus && show;
+        if (_showFocusHighlight != next) {
+          setState(() => _showFocusHighlight = next);
+        }
+      },
+      actions: canFocus
+          ? <Type, Action<Intent>>{
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) {
+                  _handleToggle();
+                  return null;
+                },
+              ),
+              ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                onInvoke: (_) {
+                  _handleToggle();
+                  return null;
+                },
+              ),
+            }
+          : null,
+      child: interactive,
+    );
 
     return Semantics(
       toggled: widget.value,

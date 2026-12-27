@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -177,7 +178,7 @@ class _AgentSessionListViewState extends State<AgentSessionListView> {
 
   void _enterBatchWith(String id) {
     if (_busy) return;
-    unawaited(HapticFeedback.selectionClick());
+    AppHaptics.selection();
     setState(() {
       _selecting = true;
       _selectedIds

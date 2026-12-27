@@ -19,14 +19,17 @@ class AppContextMenuRegion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final show = onShow;
-    if (show == null) return child;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (details) => show(details.globalPosition),
-      onLongPressStart: (details) {
-        AppHaptics.medium();
-        show(details.globalPosition);
-      },
+      onSecondaryTapUp: show != null
+          ? (details) => show(details.globalPosition)
+          : null,
+      onLongPressStart: show != null
+          ? (details) {
+              AppHaptics.medium();
+              show(details.globalPosition);
+            }
+          : null,
       child: child,
     );
   }

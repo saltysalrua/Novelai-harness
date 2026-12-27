@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -117,7 +118,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       return;
     }
     if (widget.compact && _selectedCheckpointIndex != index) {
-      unawaited(HapticFeedback.selectionClick());
+      AppHaptics.selection();
     }
     setState(() => _selectedCheckpointIndex = index);
   }

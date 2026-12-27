@@ -115,6 +115,12 @@ abstract final class AppMotionDurations {
   /// 160ms - Tooltip 目标间位移动画 (`--tt-move-dur`)
   static const Duration tooltipMove = Duration(milliseconds: 160);
 
+  /// 200ms - 点击触发 Tooltip 延迟 (如表格角标说明)
+  static const Duration tooltipTapDelay = staggerExit;
+
+  /// 600ms - 窗口壳层/分割线 Tooltip 悬停延迟
+  static const Duration tooltipChromeDelay = Duration(milliseconds: 600);
+
   /// 80ms - 错误晃动主摆幅段 (`--shake-dur-a`)
   static const Duration shakeLegA = micro;
 

@@ -353,22 +353,28 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
+    final canHorizontalDrag =
+        widget.onValueChanged != null && widget.items.length > 1;
     Widget result = stack;
     if (widget.scrollable) {
       result = _DesktopHorizontalScroller(child: result);
-    } else if (widget.onValueChanged != null && widget.items.length > 1) {
+    } else {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: _handleHorizontalDragUpdate,
-        onHorizontalDragEnd: _handleHorizontalDragEnd,
+        onHorizontalDragUpdate: canHorizontalDrag
+            ? _handleHorizontalDragUpdate
+            : null,
+        onHorizontalDragEnd: canHorizontalDrag
+            ? _handleHorizontalDragEnd
+            : null,
         child: result,
       );
     }
 
-    if (widget.onValueChanged == null) {
-      return Opacity(opacity: 0.58, child: result);
-    }
-    return result;
+    return Opacity(
+      opacity: widget.onValueChanged == null ? 0.58 : 1.0,
+      child: result,
+    );
   }
 
   /// expand 模式下用 Expanded 均分
@@ -550,21 +556,21 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       ),
     );
 
-    if (isEnabled) {
-      pill = MouseRegion(
-        onEnter: (_) {
-          if (!isSelected && _hoveredIndex != index) {
-            setState(() => _hoveredIndex = index);
-          }
-        },
-        onExit: (_) {
-          if (_hoveredIndex == index) {
-            setState(() => _hoveredIndex = null);
-          }
-        },
-        child: pill,
-      );
-    }
+    pill = MouseRegion(
+      onEnter: isEnabled
+          ? (_) {
+              if (!isSelected && _hoveredIndex != index) {
+                setState(() => _hoveredIndex = index);
+              }
+            }
+          : null,
+      onExit: (_) {
+        if (_hoveredIndex == index) {
+          setState(() => _hoveredIndex = null);
+        }
+      },
+      child: pill,
+    );
 
     if (item.tooltip != null && item.tooltip!.isNotEmpty) {
       pill = AppTooltip(message: item.tooltip!, child: pill);

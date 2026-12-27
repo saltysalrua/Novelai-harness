@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -463,125 +464,133 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
       child: handle,
     );
 
-    if (_showFocusHighlight && widget.enabled) {
-      content = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          border: Border.all(color: colors.borderFocus, width: 2.0),
-        ),
-        child: content,
-      );
-    }
+    content = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: (_showFocusHighlight && widget.enabled)
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: colors.borderFocus, width: 2.0),
+            )
+          : const BoxDecoration(),
+      child: content,
+    );
 
-    if (widget.enabled) {
-      content = GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: _handleTap,
-        onVerticalDragStart: isVertical
-            ? (_) {
-                _cancelDoubleTapWindow();
-                setState(() {
-                  _isDragging = true;
-                  _isTapPinned = false;
-                });
-                _hideBarImmediately();
-                widget.onDragStart?.call();
-              }
-            : null,
-        onVerticalDragUpdate: isVertical
-            ? (details) => widget.onDelta(details.delta.dy)
-            : null,
-        onVerticalDragEnd: isVertical
-            ? (_) {
-                setState(() => _isDragging = false);
-                widget.onDragEnd?.call();
-                _syncBarVisibility();
-              }
-            : null,
-        onVerticalDragCancel: isVertical
-            ? () {
-                setState(() => _isDragging = false);
-                widget.onDragEnd?.call();
-                _syncBarVisibility();
-              }
-            : null,
-        onHorizontalDragStart: !isVertical
-            ? (_) {
-                _cancelDoubleTapWindow();
-                setState(() {
-                  _isDragging = true;
-                  _isTapPinned = false;
-                });
-                _hideBarImmediately();
-                widget.onDragStart?.call();
-              }
-            : null,
-        onHorizontalDragUpdate: !isVertical
-            ? (details) => widget.onDelta(details.delta.dx)
-            : null,
-        onHorizontalDragEnd: !isVertical
-            ? (_) {
-                setState(() => _isDragging = false);
-                widget.onDragEnd?.call();
-                _syncBarVisibility();
-              }
-            : null,
-        onHorizontalDragCancel: !isVertical
-            ? () {
-                setState(() => _isDragging = false);
-                widget.onDragEnd?.call();
-                _syncBarVisibility();
-              }
-            : null,
-        child: content,
-      );
+    final canVerticalDrag = widget.enabled && isVertical;
+    final canHorizontalDrag = widget.enabled && !isVertical;
+    content = GestureDetector(
+      behavior: widget.enabled
+          ? HitTestBehavior.opaque
+          : HitTestBehavior.deferToChild,
+      onTap: widget.enabled ? _handleTap : null,
+      onVerticalDragStart: canVerticalDrag
+          ? (_) {
+              _cancelDoubleTapWindow();
+              setState(() {
+                _isDragging = true;
+                _isTapPinned = false;
+              });
+              _hideBarImmediately();
+              widget.onDragStart?.call();
+            }
+          : null,
+      onVerticalDragUpdate: canVerticalDrag
+          ? (details) => widget.onDelta(details.delta.dy)
+          : null,
+      onVerticalDragEnd: canVerticalDrag
+          ? (_) {
+              setState(() => _isDragging = false);
+              widget.onDragEnd?.call();
+              _syncBarVisibility();
+            }
+          : null,
+      onVerticalDragCancel: canVerticalDrag
+          ? () {
+              setState(() => _isDragging = false);
+              widget.onDragEnd?.call();
+              _syncBarVisibility();
+            }
+          : null,
+      onHorizontalDragStart: canHorizontalDrag
+          ? (_) {
+              _cancelDoubleTapWindow();
+              setState(() {
+                _isDragging = true;
+                _isTapPinned = false;
+              });
+              _hideBarImmediately();
+              widget.onDragStart?.call();
+            }
+          : null,
+      onHorizontalDragUpdate: canHorizontalDrag
+          ? (details) => widget.onDelta(details.delta.dx)
+          : null,
+      onHorizontalDragEnd: canHorizontalDrag
+          ? (_) {
+              setState(() => _isDragging = false);
+              widget.onDragEnd?.call();
+              _syncBarVisibility();
+            }
+          : null,
+      onHorizontalDragCancel: canHorizontalDrag
+          ? () {
+              setState(() => _isDragging = false);
+              widget.onDragEnd?.call();
+              _syncBarVisibility();
+            }
+          : null,
+      child: content,
+    );
 
-      content = TapRegion(
-        groupId: _tapRegionGroupId,
-        onTapOutside: (_) {
-          if (_isTapPinned) {
-            _dismissControls();
-          }
-        },
-        child: content,
-      );
+    content = TapRegion(
+      enabled: widget.enabled,
+      groupId: _tapRegionGroupId,
+      onTapOutside: widget.enabled
+          ? (_) {
+              if (_isTapPinned) {
+                _dismissControls();
+              }
+            }
+          : null,
+      child: content,
+    );
 
-      content = FocusableActionDetector(
-        focusNode: widget.focusNode,
-        enabled: widget.enabled,
-        mouseCursor: cursor,
-        shortcuts: _buildShortcuts(),
-        actions: _buildActions(),
-        onFocusChange: (hasFocus) {
-          if (_isFocused != hasFocus) {
-            setState(() => _isFocused = hasFocus);
-          }
-          if (!hasFocus && _showFocusHighlight) {
-            setState(() => _showFocusHighlight = false);
-          }
+    content = FocusableActionDetector(
+      focusNode: widget.focusNode,
+      enabled: widget.enabled,
+      mouseCursor: widget.enabled ? cursor : MouseCursor.defer,
+      shortcuts: widget.enabled ? _buildShortcuts() : null,
+      actions: widget.enabled ? _buildActions() : null,
+      onFocusChange: (hasFocus) {
+        if (!widget.enabled) return;
+        if (_isFocused != hasFocus) {
+          setState(() => _isFocused = hasFocus);
+        }
+        if (!hasFocus && _showFocusHighlight) {
+          setState(() => _showFocusHighlight = false);
+        }
+        _syncBarVisibility();
+      },
+      onShowFocusHighlight: (show) {
+        if (!widget.enabled) return;
+        if (_showFocusHighlight != show) {
+          setState(() => _showFocusHighlight = show);
           _syncBarVisibility();
-        },
-        onShowFocusHighlight: (show) {
-          if (_showFocusHighlight != show) {
-            setState(() => _showFocusHighlight = show);
-            _syncBarVisibility();
-          }
-        },
-        onShowHoverHighlight: (hovered) {
-          if (_isHovered != hovered) {
-            setState(() => _isHovered = hovered);
-          }
-        },
-        child: content,
-      );
-    }
+        }
+      },
+      onShowHoverHighlight: (hovered) {
+        final next = widget.enabled && hovered;
+        if (_isHovered != next) {
+          setState(() => _isHovered = next);
+        }
+      },
+      child: content,
+    );
 
     final tooltipMsg = widget.tooltip ?? defaultTooltip;
     if (tooltipMsg.isNotEmpty) {
       content = Tooltip(
         message: tooltipMsg,
-        waitDuration: const Duration(milliseconds: 600),
+        waitDuration: AppMotionDurations.tooltipChromeDelay,
         excludeFromSemantics: true,
         child: content,
       );
