@@ -936,6 +936,15 @@
       }
     }
   },
+  "dockFree": "Free",
+  "dockAnlasAmount": "{amount} Anlas",
+  "@dockAnlasAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
   "dockGenerateNeedPoints": "生成图片 (需点数)",
   "dockNoAccountInfo": "未获取账号信息 (请检查 API Key)",
   "dockAiEditing": "AI 编辑中...",

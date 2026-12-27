@@ -249,7 +249,7 @@ class AppFloatingDock extends StatelessWidget {
         };
     final isDark = brightness == Brightness.dark;
     // 桌面玻璃的底色与阴影独立于背景采样，保持静止与运动时的材质一致。
-    final effectiveBg =
+    final rawBg =
         backgroundColor ??
         switch (surface) {
           AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
@@ -269,13 +269,6 @@ class AppFloatingDock extends StatelessWidget {
                   )
                 : colors.cardBackground,
         };
-    final effectiveBorder =
-        borderColor ??
-        switch (surface) {
-          AppFloatingDockSurface.glassPill ||
-          AppFloatingDockSurface.glassDock => AppGlass.border(brightness),
-          AppFloatingDockSurface.card => colors.borderDefault,
-        };
     final effectiveShadows =
         shadows ??
         switch (surface) {
@@ -288,6 +281,23 @@ class AppFloatingDock extends StatelessWidget {
                 ? AppGlass.dockShadows(brightness)
                 : AppGlass.mobileDockShadows(brightness),
           AppFloatingDockSurface.card => context.shadowElevated,
+        };
+    // 移动端没有实时背景采样。半透明填充与阴影叠加时，Skia / Impeller
+    // 会把阴影透过填充混合到圆角边缘，形成黑边。先把表面和画布预混合为
+    // 不透明颜色，再绘制阴影，确保阴影只落在表面外侧。
+    final effectiveBg =
+        !useDesktopGlass && effectiveShadows.isNotEmpty && rawBg.a < 1.0
+        ? Color.alphaBlend(rawBg, colors.canvasBackground)
+        : rawBg;
+    final effectiveBorder =
+        borderColor ??
+        switch (surface) {
+          AppFloatingDockSurface.glassPill ||
+          AppFloatingDockSurface.glassDock =>
+            !useDesktopGlass && !isDark
+                ? colors.borderSubtle
+                : AppGlass.border(brightness),
+          AppFloatingDockSurface.card => colors.borderDefault,
         };
     final borderRadius = BorderRadius.circular(radius);
 

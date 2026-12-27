@@ -936,6 +936,15 @@
       }
     }
   },
+  "dockFree": "Free",
+  "dockAnlasAmount": "{amount} Anlas",
+  "@dockAnlasAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
   "dockGenerateNeedPoints": "Generate Image (Costs Anlas)",
   "dockNoAccountInfo": "Account info unavailable (Check API Key)",
   "dockAiEditing": "AI Editing...",

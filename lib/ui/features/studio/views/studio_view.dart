@@ -27,7 +27,6 @@ import 'package:novelai_harness/ui/features/studio/views/studio_narrow_layout.da
 import 'package:novelai_harness/ui/features/studio/views/studio_pending_prompt_coordinator.dart';
 import 'package:novelai_harness/ui/features/studio/views/studio_wide_secondary_transition.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/cloud_sync_popover.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/notification_center_popover.dart';

@@ -314,6 +314,12 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 600;
         final hPad = isNarrow ? 8.0 : 20.0;
+        final galleryPadding = EdgeInsets.fromLTRB(
+          hPad,
+          widget.topHeaderInset > 0 ? AppEdgeScrim.heightXs : 2,
+          hPad,
+          isNarrow ? 14 : 20,
+        );
         final spacing = isNarrow ? 8.0 : 14.0;
         final usableWidth = (constraints.maxWidth - hPad * 2).clamp(
           200.0,
@@ -345,7 +351,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           );
           return SingleChildScrollView(
             controller: _gridScrollController,
-            padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
+            padding: galleryPadding,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -463,7 +469,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
 
         return SingleChildScrollView(
           controller: _gridScrollController,
-          padding: EdgeInsets.fromLTRB(hPad, 2, hPad, isNarrow ? 14 : 20),
+          padding: galleryPadding,
           child: ListenableBuilder(
             listenable: _virtualizedGridListenable,
             builder: (context, _) {

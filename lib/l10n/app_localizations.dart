@@ -3440,6 +3440,18 @@ abstract class AppLocalizations {
   /// **'生成图片 ({cost} Anlas)'**
   String dockGenerateWithCost(int cost);
 
+  /// No description provided for @dockFree.
+  ///
+  /// In zh, this message translates to:
+  /// **'Free'**
+  String get dockFree;
+
+  /// No description provided for @dockAnlasAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{amount} Anlas'**
+  String dockAnlasAmount(int amount);
+
   /// No description provided for @dockGenerateNeedPoints.
   ///
   /// In zh, this message translates to:

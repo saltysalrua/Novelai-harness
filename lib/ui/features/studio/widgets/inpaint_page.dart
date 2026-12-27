@@ -21,11 +21,13 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 class InpaintPage extends StatefulWidget {
   final StudioViewModel viewModel;
   final bool showHeader;
+  final double topContentInset;
 
   const InpaintPage({
     super.key,
     required this.viewModel,
     this.showHeader = true,
+    this.topContentInset = 0,
   });
 
   @override
@@ -127,7 +129,8 @@ class _InpaintPageState extends State<InpaintPage> {
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
             AppSpacing.lg,
-            widget.showHeader ? AppSpacing.lg : AppSpacing.md,
+            (widget.showHeader ? AppSpacing.lg : AppSpacing.md) +
+                widget.topContentInset,
             AppSpacing.lg,
             AppSpacing.lg,
           ),

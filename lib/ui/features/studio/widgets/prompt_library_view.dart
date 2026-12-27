@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
@@ -57,6 +58,9 @@ class PromptLibraryView extends StatefulWidget {
   /// 窄屏移动端紧凑模式：贴边全屏画布、合并顶部工具条并与双列高密度瀑布流协同。
   final bool compact;
 
+  /// 窄屏全屏返回栏预留的顶部内容空间。
+  final double topHeaderInset;
+
   const PromptLibraryView({
     super.key,
     required this.viewModel,
@@ -65,6 +69,7 @@ class PromptLibraryView extends StatefulWidget {
     this.connectedLeft = false,
     this.onExpandSidebar,
     this.compact = false,
+    this.topHeaderInset = 0,
   });
 
   @override
@@ -872,6 +877,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (widget.topHeaderInset > 0)
+                SizedBox(height: widget.topHeaderInset),
               // 1. 开放式顶栏与内联分类筛选 (同一画布，零分隔线、零套壳)
               _buildHeader(context, allEntries.length),
               _buildCategoryBar(
@@ -904,27 +911,43 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
               ),
               _buildOrganizerStatusOrLogs(context),
 
-              // 2. 瀑布流画廊主体
+              // 搜索与分类栏固定，画廊在实际滚动边缘渐隐。
               Expanded(
-                child: _isInboxSelected
-                    ? (filteredInbox.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildInboxEmptyState(
-                                context,
-                                allInboxItems.isEmpty,
-                              );
-                            }()
-                          : _buildInboxMasonryGallery(filteredInbox))
-                    : (filtered.isEmpty
-                          ? () {
-                              _isVirtualizationActive = false;
-                              return _buildEmptyState(
-                                context,
-                                allEntries.isEmpty,
-                              );
-                            }()
-                          : _buildMasonryGallery(filtered)),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _isInboxSelected
+                        ? (filteredInbox.isEmpty
+                              ? () {
+                                  _isVirtualizationActive = false;
+                                  return _buildInboxEmptyState(
+                                    context,
+                                    allInboxItems.isEmpty,
+                                  );
+                                }()
+                              : _buildInboxMasonryGallery(filteredInbox))
+                        : (filtered.isEmpty
+                              ? () {
+                                  _isVirtualizationActive = false;
+                                  return _buildEmptyState(
+                                    context,
+                                    allEntries.isEmpty,
+                                  );
+                                }()
+                              : _buildMasonryGallery(filtered)),
+                    if (widget.topHeaderInset > 0)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: AppEdgeScrim.smooth(
+                          side: AppEdgeScrimSide.top,
+                          height: AppEdgeScrim.heightXs,
+                          scrimColor: colors.canvasBackground,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),

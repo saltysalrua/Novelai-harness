@@ -80,7 +80,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
           currentStep: viewModel.liveCurrentStep,
           totalSteps: viewModel.liveTotalSteps,
           estimatedCost: estimatedCost,
-          compact: false,
+          forSemantics: true,
         );
         final label = resolveGenerateActionLabel(
           context,
@@ -98,6 +98,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
 
         return Tooltip(
           message: fullTooltip,
+          excludeFromSemantics: true,
           child: Semantics(
             container: true,
             button: true,
@@ -159,15 +160,18 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                             ),
                           ),
                           const SizedBox(width: 5),
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: compact ? 12.5 : 13,
-                              fontWeight: FontWeight.w600,
-                              color: fgColor,
-                              fontFeatures: isGenerating
-                                  ? const [FontFeature.tabularFigures()]
-                                  : null,
+                          ExcludeSemantics(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: compact ? 12.5 : 13,
+                                fontWeight: FontWeight.w600,
+                                color: fgColor,
+                                fontFeatures: isGenerating
+                                    ? const [FontFeature.tabularFigures()]
+                                    : null,
+                              ),
                             ),
                           ),
                         ],

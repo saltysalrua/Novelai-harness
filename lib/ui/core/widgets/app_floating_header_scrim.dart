@@ -114,6 +114,9 @@ class AppFloatingHeaderScrim extends StatelessWidget {
   /// 是否自动包裹 `SafeArea(bottom: false)`；桌面卡片/浮窗内部可设为 false
   final bool useSafeArea;
 
+  /// 是否使用五段非线性渐隐，降低滚动内容顶部的硬折线。
+  final bool smooth;
+
   /// 顶部悬浮头部内容
   final Widget header;
 
@@ -125,6 +128,7 @@ class AppFloatingHeaderScrim extends StatelessWidget {
     this.midStopAlpha = 0.92,
     this.scrimColor,
     this.useSafeArea = true,
+    this.smooth = false,
   });
 
   @override
@@ -135,13 +139,19 @@ class AppFloatingHeaderScrim extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          child: AppEdgeScrim(
-            side: AppEdgeScrimSide.top,
-            height: scrimHeight,
-            stops: stops,
-            midStopAlpha: midStopAlpha,
-            scrimColor: scrimColor,
-          ),
+          child: smooth
+              ? AppEdgeScrim.smooth(
+                  side: AppEdgeScrimSide.top,
+                  height: scrimHeight,
+                  scrimColor: scrimColor,
+                )
+              : AppEdgeScrim(
+                  side: AppEdgeScrimSide.top,
+                  height: scrimHeight,
+                  stops: stops,
+                  midStopAlpha: midStopAlpha,
+                  scrimColor: scrimColor,
+                ),
         ),
         Positioned(
           top: 0,

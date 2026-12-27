@@ -1908,6 +1908,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get dockFree => 'Free';
+
+  @override
+  String dockAnlasAmount(int amount) {
+    return '$amount Anlas';
+  }
+
+  @override
   String get dockGenerateNeedPoints => 'Generate Image (Costs Anlas)';
 
   @override

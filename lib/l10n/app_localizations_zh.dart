@@ -1794,6 +1794,14 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get dockFree => 'Free';
+
+  @override
+  String dockAnlasAmount(int amount) {
+    return '$amount Anlas';
+  }
+
+  @override
   String get dockGenerateNeedPoints => '生成图片 (需点数)';
 
   @override
