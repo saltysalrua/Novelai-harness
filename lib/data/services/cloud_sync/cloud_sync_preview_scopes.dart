@@ -4,7 +4,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
   Future<({List<CloudSyncDiffItem> items, _PreparedSyncContext context})>
   _prepareAllEnabledScopes({
     required CloudSyncConfig config,
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     required PromptLibrarySyncMode mode,
     required bool isAuto,
     required CloudSyncState initialState,
@@ -203,7 +203,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
   bool _isPreviewScopeRunnable(
     CloudSyncScope scope,
     CloudSyncConfig config,
-    CloudSyncLocalAdapter adapter,
+    CloudSyncHost adapter,
   ) {
     if (!config.isScopeEnabled(scope)) return false;
     return switch (scope) {

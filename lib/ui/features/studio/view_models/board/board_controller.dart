@@ -23,7 +23,7 @@ part 'board_controller_actions.dart';
 /// [boardSaveDirectory] 属宿主共享底座 (决策门 §8：Controller 不得私有化复制)，
 /// 其余为决策门点名的最小回调三项 (sendChatMessage / onBoardStatus /
 /// requestGlobalNotify)。跨画布模式互斥由底层 [CanvasModeController] 统一承载。
-abstract interface class BoardControllerHost {
+abstract interface class BoardHost {
   /// 宿主当前选中的图片 (共享底座只读)
   NaiGeneratedImage? get boardSelectedImage;
 
@@ -52,13 +52,13 @@ abstract interface class BoardControllerHost {
 /// 自由大画布领域控制器：图片节点 / 便利贴 / 批注选区 / 连线与布局持久化。
 ///
 /// 阶段 4D 批准的唯一拆分试点，整域自 studio_vm_annotations.dart (930 行)
-/// 平移而来，方法签名保持不变；宿主经 [BoardControllerHost] 最小接口交互。
+/// 平移而来，方法签名保持不变；宿主经 [BoardHost] 最小接口交互。
 ///
 /// 通知策略：
-/// - 画板内部节点/连线/选区/便签等变更仅经 [notifyListeners] 触发局部 `super.notifyListeners()`，
+/// - 画板内部节点/连线/选区/便签等变更仅经 [notifyListeners] 触发局部通知，
 ///   由 [FreeformAnnotationBoard] 局部重建消费，不触发宿主全局刷新；
 /// - 批注模式开关切换或宿主选中图片历史批注变更时经 [_broadcastShell] 同步触发
-///   局部通知与 [BoardControllerHost.requestGlobalNotify]。
+///   局部通知与 [BoardHost.requestGlobalNotify]。
 ///
 /// 迟到写入防护：dispose 后所有广播与宿主回调用 [isAlive] 卫语句拦截，
 /// 异步链 (await 仓库落盘 / 字节解码) 在恢复执行前必须复查存活状态。
@@ -74,7 +74,7 @@ abstract class _BoardControllerBase extends ChangeNotifier
     _canvasMode.addListener(_onCanvasModeChanged);
   }
 
-  final BoardControllerHost _host;
+  final BoardHost _host;
   final NovelAiRepository _repository;
   final CanvasModeController _canvasMode;
   final bool _ownsCanvasMode;

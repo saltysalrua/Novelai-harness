@@ -27,7 +27,7 @@ class TagBrowserDialog extends StatefulWidget {
   /// 是否显示中文释义 (设置项控制)
   final bool showTranslation;
 
-  /// 标签查询回调（未注入时默认走 TagSearchController.shared）
+  /// 标签查询回调（未注入时默认走 TagSearchController）
   final Future<List<TagSuggestion>> Function(String query, {int limit})?
   onSearchTags;
 
@@ -101,8 +101,10 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
 
     // AppSearchField 已自带 120ms 防抖，这里直接检索并用递增序号防过期结果覆盖
     final results =
-        await (widget.onSearchTags ??
-            TagSearchController.shared.searchOfflineTags)(q, limit: 30);
+        await (widget.onSearchTags ?? TagSearchController().searchOfflineTags)(
+          q,
+          limit: 30,
+        );
     if (!mounted || seq != _searchSeq) return;
     setState(() {
       _searchResults = results;

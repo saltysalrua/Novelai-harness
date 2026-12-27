@@ -9,11 +9,12 @@ import 'package:novelai_harness/data/services/comfyui_service.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/notification_history_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 
 /// ComfyUI 模式领域控制器的宿主最小接口。
-abstract interface class ComfyUiControllerHost {
+abstract interface class ComfyUiHost {
   AppConfig get config;
   NaiGenerationParams get params;
   AppLocalizations get l10n;
@@ -36,7 +37,6 @@ abstract interface class ComfyUiControllerHost {
     AppNoticeSource source = AppNoticeSource.comfyUi,
     bool notify = true,
   });
-  void requestGlobalNotify();
 }
 
 /// ComfyUI 模式独立领域控制器：
@@ -47,8 +47,10 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   static const Duration _pollInterval = Duration(seconds: 2);
   static const Duration _waitTimeout = Duration(minutes: 15);
 
-  final ComfyUiControllerHost _host;
+  final ComfyUiHost _host;
   final NovelAiRepository _repository;
+  final AsyncRequestGuard _statusGuard = AsyncRequestGuard();
+  final AsyncRequestGuard _optionsGuard = AsyncRequestGuard();
 
   ComfyUiService? _service;
   ComfyUiBridgeState? _bridgeState;
@@ -64,13 +66,6 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   String get sampler => _host.config.comfyUiSampler;
   String get scheduler => _host.config.comfyUiScheduler;
 
-  void _broadcastShell() {
-    if (!isAlive) return;
-    // ComfyUI 连接探测与选项列表刷新仅由订阅 viewModel.comfyUi 的局部面板消费，
-    // 不再反向回传全局 StudioViewModel，避免无关面板重建。
-    super.notifyListeners();
-  }
-
   Future<void> setSampler(String value) =>
       _host.updateConfig(_host.config.copyWith(comfyUiSampler: value));
 
@@ -79,13 +74,15 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   /// 配置变化且关闭 ComfyUI 模式时重置连接快照。
   void resetDisconnectedState() {
+    _statusGuard.invalidate();
+    _optionsGuard.invalidate();
     _status = ComfyUiConnectionStatus.disconnected;
     _bridgeState = null;
-    _broadcastShell();
+    notifyListeners();
   }
 
   /// ComfyUI 相关配置字段（如采样器/调度器/地址）变更时通知局部面板刷新。
-  void notifyConfigChanged() => _broadcastShell();
+  void notifyConfigChanged() => notifyListeners();
 
   ({String promptNodeId, String? resolutionNodeId, String? paramsNodeId})
   _resolveNodeTargets(ComfyUiBridgeState state) {
@@ -120,33 +117,51 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   Future<void> refreshStatus() async {
     if (!_host.config.comfyUiEnabled) {
       resetDisconnectedState();
-      _broadcastShell();
       return;
     }
+    final token = _statusGuard.next();
+    _optionsGuard.invalidate();
     _status = ComfyUiConnectionStatus.connecting;
-    _broadcastShell();
+    notifyListeners();
     try {
-      _bridgeState = await _ensureService().fetchBridgeState();
-      if (!isAlive) return;
+      final fetchedState = await _ensureService().fetchBridgeState();
+      if (!isAlive ||
+          !_statusGuard.isCurrent(token) ||
+          !_host.config.comfyUiEnabled) {
+        return;
+      }
+      _bridgeState = fetchedState;
       _status = ComfyUiConnectionStatus.connected;
       _lastError = null;
       await refreshOptions();
+      if (!isAlive || !_statusGuard.isCurrent(token)) return;
     } on ComfyUiBridgeException catch (e) {
-      if (!isAlive) return;
+      if (!isAlive || !_statusGuard.isCurrent(token)) return;
       _bridgeState = null;
       _status = ComfyUiConnectionStatus.disconnected;
       _lastError = e.message;
     } finally {
-      if (isAlive) _broadcastShell();
+      if (_statusGuard.isCurrent(token)) {
+        notifyListeners();
+      }
     }
   }
 
   /// 重新拉取 ComfyUI 可用采样器/调度器清单 (失败静默保持旧值)
   Future<void> refreshOptions() async {
-    if (!_host.config.comfyUiEnabled) return;
+    if (!_host.config.comfyUiEnabled) {
+      _optionsGuard.invalidate();
+      return;
+    }
+    final token = _optionsGuard.next();
     try {
       final fetched = await _ensureService().fetchOptionCatalog();
-      if (isAlive) _options = fetched;
+      if (!isAlive ||
+          !_optionsGuard.isCurrent(token) ||
+          !_host.config.comfyUiEnabled) {
+        return;
+      }
+      _options = fetched;
     } on ComfyUiBridgeException {
       // 旧版插件无 /object_info 或节点未注册时保持 null，不阻断主流程
     }
@@ -155,16 +170,13 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   /// 测试钩子：直接注入模拟的采样器/调度器清单 (绕过网络)
   void setOptionCatalogForTesting(ComfyUiOptionCatalog? catalog) {
     _options = catalog;
-    _broadcastShell();
+    notifyListeners();
   }
 
-  /// 切换 ComfyUI 模式开关 (经 updateConfig 统一持久化)
+  /// 切换 ComfyUI 模式开关 (经 updateConfig 统一持久化并触发状态探测)
   Future<void> setMode(bool enabled) async {
     if (_host.config.comfyUiEnabled == enabled) return;
     await _host.updateConfig(_host.config.copyWith(comfyUiEnabled: enabled));
-    if (isAlive && enabled) {
-      unawaited(refreshStatus());
-    }
   }
 
   /// 标记中止当前 ComfyUI 出图等待
@@ -184,7 +196,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
     _host.setGenerating(true);
     _host.clearErrorMessage();
     _host.setStatusMessage(_host.l10n.vmComfyPushing);
-    _broadcastShell();
+    notifyListeners();
 
     try {
       final service = _ensureService();
@@ -258,7 +270,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
       await service.queue();
       if (!isAlive) return;
       _host.setStatusMessage(_host.l10n.vmComfyQueued);
-      _broadcastShell();
+      notifyListeners();
 
       final deadline = DateTime.now().add(_waitTimeout);
       ComfyUiBridgeImage? fresh;
@@ -329,7 +341,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
       _host.setGenerating(false);
       if (isAlive) {
         _host.liveProgressController.clear();
-        _broadcastShell();
+        notifyListeners();
       }
     }
   }
@@ -337,6 +349,8 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
   @override
   void dispose() {
     markDisposed();
+    _statusGuard.invalidate();
+    _optionsGuard.invalidate();
     _service?.close();
     _service = null;
     super.dispose();

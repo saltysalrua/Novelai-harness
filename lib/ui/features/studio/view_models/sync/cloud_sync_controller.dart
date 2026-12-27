@@ -10,6 +10,7 @@ import 'package:novelai_harness/data/services/prompt_library_vector_service.dart
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
@@ -22,7 +23,7 @@ import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_
 /// - 统一调度全部 8 个用户可选模块的批量同步与远端配置应用防回环保护
 class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   CloudSyncController({
-    required this._adapter,
+    required this._host,
     required this._libraryService,
     required this._syncService,
     this._syncChangeBus,
@@ -30,7 +31,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     _syncChangeBus?.addListener(_onLocalDirty);
   }
 
-  final CloudSyncLocalAdapter _adapter;
+  final CloudSyncHost _host;
   final PromptLibraryService _libraryService;
   final CloudSyncService _syncService;
   final SyncChangeBus? _syncChangeBus;
@@ -50,7 +51,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     _localConfigTrackTimer = Timer(const Duration(milliseconds: 400), () {
       if (!isAlive || _isApplyingRemote) return;
       unawaited(
-        _syncService.recordLocalConfigChange(_adapter.readConfig()).catchError((
+        _syncService.recordLocalConfigChange(_host.readConfig()).catchError((
           Object error,
           StackTrace stackTrace,
         ) {
@@ -80,7 +81,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   int _consecutiveAutoFailures = 0;
   DateTime? _autoBackoffUntil;
   int _pendingConflictCount = 0;
-  int _remoteConfigApplyEpoch = 0;
+  final AsyncRequestGuard _remoteConfigApplyGuard = AsyncRequestGuard();
   List<CloudSyncHistoryRecord> _history = const [];
 
   Timer? _autoSyncDebounceTimer;
@@ -90,7 +91,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   Duration _debounceDelay = const Duration(seconds: 8);
   Duration _minAutoCooldown = const Duration(seconds: 30);
 
-  CloudSyncConfig get syncConfig => _adapter.readConfig().cloudSyncConfig;
+  CloudSyncConfig get syncConfig => _host.readConfig().cloudSyncConfig;
   bool get isSyncing => _isSyncing;
   bool get isTesting => _isTesting;
   bool get isCleaningUp => _isCleaningUp;
@@ -105,7 +106,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   int get lastWorkerProtocolVersion => _lastWorkerProtocolVersion;
   int get pendingConflictCount => _pendingConflictCount;
   bool get hasPendingConflicts => _pendingConflictCount > 0;
-  int get remoteConfigApplyEpoch => _remoteConfigApplyEpoch;
+  int get remoteConfigApplyEpoch => _remoteConfigApplyGuard.current;
   List<CloudSyncHistoryRecord> get history => List.unmodifiable(_history);
   bool get isBudgetExhausted => _dailyRequestsUsed >= dailyRequestBudget;
   bool get isAutoPausedByFailures => _consecutiveAutoFailures >= 3;
@@ -161,8 +162,8 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   Future<void> saveConfig(CloudSyncConfig config) async {
-    final cur = _adapter.readConfig();
-    await _adapter.applyConfig(
+    final cur = _host.readConfig();
+    await _host.applyConfig(
       cur.copyWith(
         promptSyncEndpoint: config.endpoint.trim(),
         promptSyncToken: config.token.trim(),
@@ -241,7 +242,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     try {
       final plan = await _syncService.previewSync(
         cfg,
-        adapter: _adapter,
+        adapter: _host,
         mode: mode,
         isAuto: false,
         onStatus: (stage) {
@@ -286,16 +287,16 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     _lastSyncError = null;
     notifyListeners();
 
-    final guardedAdapter = _GuardedRemoteApplyAdapter(
-      _adapter,
+    final guardedHost = _GuardedRemoteApplyHost(
+      _host,
       onApplyingChanged: (applying) => _isApplyingRemote = applying,
-      onConfigApplied: () => _remoteConfigApplyEpoch++,
+      onConfigApplied: _remoteConfigApplyGuard.next,
     );
 
     try {
       final result = await _syncService.applySyncPlan(
         plan,
-        adapter: guardedAdapter,
+        adapter: guardedHost,
         resolutions: resolutions,
         conflictPolicy: conflictPolicy,
         onStatus: (stage) {
@@ -354,16 +355,16 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
     notifyListeners();
 
-    final guardedAdapter = _GuardedRemoteApplyAdapter(
-      _adapter,
+    final guardedHost = _GuardedRemoteApplyHost(
+      _host,
       onApplyingChanged: (applying) => _isApplyingRemote = applying,
-      onConfigApplied: () => _remoteConfigApplyEpoch++,
+      onConfigApplied: _remoteConfigApplyGuard.next,
     );
 
     try {
       final result = await _syncService.sync(
         cfg,
-        adapter: guardedAdapter,
+        adapter: guardedHost,
         mode: mode,
         isAuto: isAuto,
         onStatus: (stage) {
@@ -474,14 +475,14 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 }
 
-class _GuardedRemoteApplyAdapter implements CloudSyncLocalAdapter {
-  _GuardedRemoteApplyAdapter(
+class _GuardedRemoteApplyHost implements CloudSyncHost {
+  _GuardedRemoteApplyHost(
     this._inner, {
     required this.onApplyingChanged,
     required this.onConfigApplied,
   });
 
-  final CloudSyncLocalAdapter _inner;
+  final CloudSyncHost _inner;
   final void Function(bool applying) onApplyingChanged;
   final VoidCallback onConfigApplied;
 

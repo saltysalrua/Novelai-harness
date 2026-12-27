@@ -4228,7 +4228,7 @@ void main() {
   });
 }
 
-class _TestCloudSyncAdapter implements CloudSyncLocalAdapter {
+class _TestCloudSyncAdapter implements CloudSyncHost {
   _TestCloudSyncAdapter({
     required this.config,
     this.usageLedger,

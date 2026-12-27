@@ -57,7 +57,7 @@ class _ApplyPlanRunner {
   final CloudSyncPlan plan;
   final _PreparedSyncContext ctx;
   final _CountingHttpClient client;
-  final CloudSyncLocalAdapter adapter;
+  final CloudSyncHost adapter;
   final Map<String, CloudSyncResolution> resolutions;
   final CloudSyncConflictPolicy conflictPolicy;
   final void Function(String msg) status;
@@ -690,7 +690,7 @@ extension _CloudSyncApplyPlanExt on CloudSyncService {
   /// 阶段二：按用户（或策略）裁决后的 [resolutions] 执行同步计划，不重复 pull
   Future<CloudSyncResult> _executeSyncPlan(
     CloudSyncPlan plan, {
-    required CloudSyncLocalAdapter adapter,
+    required CloudSyncHost adapter,
     Map<String, CloudSyncResolution> resolutions = const {},
     CloudSyncConflictPolicy conflictPolicy = CloudSyncConflictPolicy.autoMerge,
     void Function(String stage)? onStatus,

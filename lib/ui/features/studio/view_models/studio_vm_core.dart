@@ -19,7 +19,20 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   late final bool _ownsRepository;
   late final SkillPackageService _skillPackageService;
   late final LocalFilePickerService _filePickerService;
+  late final MediaStoreService _mediaStoreService;
+  late final DanbooruSearchService _danbooruSearchService;
+  late final TagDictionaryUpdateService _tagDictionaryUpdateService;
+  late final DanbooruVectorIndexService _danbooruVectorIndexService;
+  late final WindowStateService _windowStateService;
+  late final PromptTokenCounterService _promptTokenCounterService;
+  late final PromptLibraryVectorService _promptLibraryVectorService;
+  late final ModelsDevCatalog _modelsDevCatalog;
   late final McpManager _mcpManager;
+
+  /// 领域控制器与斜杠宿主回调专用：触发工作台壳层广播刷新 UI。
+  void _notifyShell() {
+    notifyListeners();
+  }
 
   Future<PickedFilePayload?> pickLocalFile({
     PickedFileKind type = PickedFileKind.custom,
@@ -129,11 +142,11 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
   NaiAccountInfo? _accountInfo;
   bool _isLoadingAccount = false;
-  int _accountRefreshEpoch = 0;
+  final AsyncRequestGuard _accountRefreshGuard = AsyncRequestGuard();
   final Map<String, NaiAccountInfo> _accountInfoByKeyId = {};
   final Map<String, String> _accountErrorByKeyId = {};
   bool _isRefreshingAllAccounts = false;
-  int _refreshAllAccountsEpoch = 0;
+  final AsyncRequestGuard _refreshAllAccountsGuard = AsyncRequestGuard();
   bool _isGenerating = false;
   bool _isRtxUpscaling = false;
   bool _rtxDisposed = false;
@@ -300,7 +313,7 @@ mixin _StudioCore on SafeChangeNotifierMixin {
       if (hit != null) return hit;
     }
     // 3. 回退 models.dev 官方参考单价缓存
-    return ModelsDevCatalog.instance.lookupCached(trimmedModel)?.pricing;
+    return _modelsDevCatalog.lookupCached(trimmedModel)?.pricing;
   }
 
   /// 按周期聚合账单 (供应商 id 自动映射为名称，同名行合并，并按定价计算美元费用)
@@ -439,7 +452,7 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   };
 
   void _notifyNotificationChanged() {
-    if (!isDisposed) {
+    if (isAlive) {
       notificationNotifier.value++;
     }
   }

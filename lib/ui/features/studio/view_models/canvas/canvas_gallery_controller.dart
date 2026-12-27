@@ -17,6 +17,7 @@ import 'package:novelai_harness/data/services/palette_service.dart';
 import 'package:novelai_harness/data/services/watermark_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
@@ -61,8 +62,14 @@ class CanvasGalleryController extends ChangeNotifier
     required this._repository,
     required WatermarkConfig initialWatermarkConfig,
     CanvasModeController? canvasMode,
+    PaletteService? paletteService,
+    AppAccentController? accentController,
+    MediaStoreService? mediaStoreService,
   }) : _canvasMode = canvasMode ?? CanvasModeController(),
        _ownsCanvasMode = canvasMode == null,
+       _paletteService = paletteService ?? PaletteService.instance,
+       _accentController = accentController ?? AppAccentController.instance,
+       _mediaStoreService = mediaStoreService ?? MediaStoreService.instance,
        watermarkNotifier = ValueNotifier<WatermarkConfig>(
          initialWatermarkConfig,
        ) {
@@ -74,6 +81,10 @@ class CanvasGalleryController extends ChangeNotifier
   final NovelAiRepository _repository;
   final CanvasModeController _canvasMode;
   final bool _ownsCanvasMode;
+  final PaletteService _paletteService;
+  final AppAccentController _accentController;
+  final MediaStoreService _mediaStoreService;
+  final AsyncRequestGuard _accentExtractGuard = AsyncRequestGuard();
 
   NaiGeneratedImage? _selectedImage;
   bool _hasUnseenLatest = false;
@@ -125,8 +136,7 @@ class CanvasGalleryController extends ChangeNotifier
   // ------------------------- 内部广播 -------------------------
 
   void _broadcastLocal() {
-    if (isDisposed) return;
-    super.notifyListeners();
+    notifyListeners();
   }
 
   // ------------------------- 字节缓存与按需加载 -------------------------
@@ -331,8 +341,13 @@ class CanvasGalleryController extends ChangeNotifier
     if (_host.config.accentMode != AppAccentMode.adaptive) return;
     if (_lastAccentImageId == image.id) return;
     _accentDebounceTimer?.cancel();
+    final token = _accentExtractGuard.next();
     _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
-      if (isDisposed || _selectedImage?.id != image.id) return;
+      if (!isAlive ||
+          !_accentExtractGuard.isCurrent(token) ||
+          _selectedImage?.id != image.id) {
+        return;
+      }
       _lastAccentImageId = image.id;
       unawaited(() async {
         try {
@@ -343,13 +358,17 @@ class CanvasGalleryController extends ChangeNotifier
                     ? image.bytes
                     : (await ensureImageLoaded(image) ?? Uint8List(0)));
           if (bytes.isEmpty) return;
-          final palette = await PaletteService.instance.extract(
+          final palette = await _paletteService.extract(
             bytes,
             cacheKey: image.id,
           );
           if (palette == null) return;
-          if (isDisposed || _selectedImage?.id != image.id) return;
-          AppAccentController.instance.applyAdaptiveSeed(Color(palette.seed));
+          if (!isAlive ||
+              !_accentExtractGuard.isCurrent(token) ||
+              _selectedImage?.id != image.id) {
+            return;
+          }
+          _accentController.applyAdaptiveSeed(Color(palette.seed));
         } catch (e, st) {
           // 取色失败静默降级：保持当前主题不变
           DiagnosticLogger.logError(
@@ -379,14 +398,14 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 全局配置变更时同步水印通知器
   void syncWatermarkFromConfig(WatermarkConfig config) {
-    if (isDisposed) return;
+    if (!isAlive) return;
     if (watermarkNotifier.value != config) {
       watermarkNotifier.value = config;
     }
   }
 
   void setEditingWatermarkPosition(bool editing) {
-    if (isDisposed || isEditingWatermarkPosition == editing) return;
+    if (!isAlive || isEditingWatermarkPosition == editing) return;
     _wasEditingWatermark = editing;
     if (editing) {
       _canvasMode.enter(CanvasInteractionMode.watermarkPosition);
@@ -608,7 +627,7 @@ class CanvasGalleryController extends ChangeNotifier
   }) async {
     if (bytes.isEmpty) return null;
     final dims = await AnlasCalculator.decodeImageDimensions(bytes);
-    if (isDisposed) return null;
+    if (!isAlive) return null;
 
     final imported = await _repository.importImageToCanvas(
       bytes: bytes,
@@ -619,7 +638,7 @@ class CanvasGalleryController extends ChangeNotifier
       enablePersistence: _host.config.enableImagePersistence,
       maxImages: _host.config.maxPersistentImages,
     );
-    if (isDisposed) return null;
+    if (!isAlive) return null;
 
     _canvasMode.exit(CanvasInteractionMode.boardAnnotation);
     if (_host.activeSidebarTab == StudioSidebarTab.inpaint) {
@@ -632,7 +651,7 @@ class CanvasGalleryController extends ChangeNotifier
   // ------------------------- 画板/元数据/剪贴板/图库服务门面 -------------------------
 
   Future<ImagePalette?> extractPalette(Uint8List bytes, {String? cacheKey}) =>
-      PaletteService.instance.extract(bytes, cacheKey: cacheKey);
+      _paletteService.extract(bytes, cacheKey: cacheKey);
 
   Future<(Uint8List?, String?)> readClipboardImage() =>
       ImageMetadataService.readClipboardImageAsync();
@@ -643,30 +662,27 @@ class CanvasGalleryController extends ChangeNotifier
   Future<String?> extractBlindWatermark(Uint8List bytes) =>
       WatermarkService.extractBlindWatermarkAsync(bytes);
 
-  bool get isMediaStoreSupported => MediaStoreService.instance.isSupported;
+  bool get isMediaStoreSupported => _mediaStoreService.isSupported;
 
   Future<void> copyImageToAndroidClipboard(Uint8List bytes) =>
-      MediaStoreService.instance.copyImageToClipboard(bytes);
+      _mediaStoreService.copyImageToClipboard(bytes);
 
   Future<String> saveImageToAndroidDirectory(
     Uint8List bytes,
     String treeUri,
     String relativePath,
-  ) => MediaStoreService.instance.saveImageToDirectory(
-    bytes,
-    treeUri,
-    relativePath,
-  );
+  ) => _mediaStoreService.saveImageToDirectory(bytes, treeUri, relativePath);
 
   Future<String> saveImageToAndroidGallery(
     Uint8List bytes,
     String fileName, {
     required String subDir,
-  }) => MediaStoreService.instance.saveImage(bytes, fileName, subDir: subDir);
+  }) => _mediaStoreService.saveImage(bytes, fileName, subDir: subDir);
 
   @override
   void dispose() {
     markDisposed();
+    _accentExtractGuard.invalidate();
     _accentDebounceTimer?.cancel();
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {

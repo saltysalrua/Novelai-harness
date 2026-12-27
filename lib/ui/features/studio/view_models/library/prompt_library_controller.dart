@@ -18,6 +18,7 @@ import 'package:novelai_harness/data/services/skia_image_codec.dart'
     show downscalePreviewBytes;
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/auto_sync_timer_helper.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/sync/sync_change_bus.dart';
@@ -63,7 +64,11 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     required this._syncService,
     this._syncChangeBus,
     this.delegateAutoSyncToHost = false,
-  });
+    TagDictionaryService? tagDictionaryService,
+    PromptLibraryVectorService? vectorService,
+  }) : _tagDictionaryService =
+           tagDictionaryService ?? TagDictionaryService.instance,
+       _vectorService = vectorService ?? PromptLibraryVectorService.instance;
 
   void scheduleAutoSync();
   void scheduleVectorSync();
@@ -75,6 +80,10 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   final PromptLibrarySyncService _syncService;
   final SyncChangeBus? _syncChangeBus;
   final bool delegateAutoSyncToHost;
+  final TagDictionaryService _tagDictionaryService;
+  final PromptLibraryVectorService _vectorService;
+  final AsyncRequestGuard _entriesReloadGuard = AsyncRequestGuard();
+  final AsyncRequestGuard _inboxReloadGuard = AsyncRequestGuard();
 
   List<PromptComboEntry> _entries = const [];
   PromptLibraryMentionIndex _mentionIndex = PromptLibraryMentionIndex.empty;
@@ -210,20 +219,22 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   }
 
   Future<List<PromptComboEntry>> _reloadEntries() async {
+    final token = _entriesReloadGuard.next();
     final entries = await _libraryService.loadEntries();
-    if (!isAlive) return _entries;
+    if (!isAlive || !_entriesReloadGuard.isCurrent(token)) return _entries;
     _entries = List.unmodifiable(entries);
     _mentionIndex = PromptLibraryMentionIndex(_entries);
     // 词组合会注入标签自动补全建议，清掉查询缓存避免陈旧条目残留
-    TagDictionaryService.instance.clearQueryCache();
+    _tagDictionaryService.clearQueryCache();
     notifyListeners();
     scheduleVectorSync();
     return _entries;
   }
 
   Future<List<PromptInboxItem>> _reloadInbox() async {
+    final token = _inboxReloadGuard.next();
     final items = await _libraryService.loadInboxItems();
-    if (!isAlive) return _inboxItems;
+    if (!isAlive || !_inboxReloadGuard.isCurrent(token)) return _inboxItems;
     _inboxItems = List.unmodifiable(items);
     notifyListeners();
     return _inboxItems;
@@ -825,7 +836,9 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     _autoSyncPeriodicTimer = null;
     _vectorSyncDebounceTimer?.cancel();
     _vectorSyncDebounceTimer = null;
-    PromptLibraryVectorService.instance.releaseMemoryCache();
+    _entriesReloadGuard.invalidate();
+    _inboxReloadGuard.invalidate();
+    _vectorService.releaseMemoryCache();
     super.dispose();
   }
 }
@@ -839,5 +852,7 @@ class PromptLibraryController extends _PromptLibraryControllerBase
     required super.syncService,
     super.syncChangeBus,
     super.delegateAutoSyncToHost = false,
+    super.tagDictionaryService,
+    super.vectorService,
   });
 }

@@ -19,6 +19,7 @@ import 'package:novelai_harness/data/tools/novelai_tools.dart'
     show buildPaidGenerationReasons;
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations;
+import 'package:novelai_harness/ui/core/async_request_guard.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/param_snapshot_journal.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
@@ -120,16 +121,16 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 回溯后待放回输入框的草稿。输入栏消费后清空，避免会话切换后重复套用。
   ComposerRestore? _composerRestore;
-  int _composerRestoreEpoch = 0;
+  final AsyncRequestGuard _composerRestoreGuard = AsyncRequestGuard();
 
   /// 词库角色快捷插入到输入框的一次文本插入事件。
   ComposerInsertion? _composerInsertion;
-  int _composerInsertionEpoch = 0;
+  final AsyncRequestGuard _composerInsertionGuard = AsyncRequestGuard();
 
   AgentQuestionPrompt? _activeQuestionPrompt;
   ActiveQuestionView? _activeQuestionView;
   ChatModelError? _lastModelError;
-  int _sessionNavigationEpoch = 0;
+  final AsyncRequestGuard _sessionNavigationGuard = AsyncRequestGuard();
 
   // ------------------------- Getters -------------------------
 
@@ -298,8 +299,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   // ------------------------- 内部广播 -------------------------
 
   void _broadcastLocal() {
-    if (isDisposed) return;
-    super.notifyListeners();
+    notifyListeners();
   }
 
   /// 宿主或斜杠指令写入系统/信息消息或变更上下文状态时通知对话视图刷新。
@@ -403,9 +403,8 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
     final needsSpace = current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
     final inserted = needsSpace ? ' $mention' : mention;
     updateChatDraft('$current$inserted');
-    _composerInsertionEpoch++;
     _composerInsertion = ComposerInsertion(
-      epoch: _composerInsertionEpoch,
+      epoch: _composerInsertionGuard.next(),
       text: inserted,
       focus: true,
     );
@@ -421,9 +420,8 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
     final needsSpace = current.isNotEmpty && !RegExp(r'\s$').hasMatch(current);
     final inserted = needsSpace ? ' $mention' : mention;
     updateChatDraft('$current$inserted');
-    _composerInsertionEpoch++;
     _composerInsertion = ComposerInsertion(
-      epoch: _composerInsertionEpoch,
+      epoch: _composerInsertionGuard.next(),
       text: inserted,
       focus: true,
     );

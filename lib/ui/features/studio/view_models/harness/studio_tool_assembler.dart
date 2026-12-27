@@ -120,7 +120,7 @@ abstract interface class StudioToolAssemblerHost {
   void removeVibeReference(String id);
   void clearVibeReferences();
   void setNormalizeVibeStrength(bool value);
-  void notifyHost();
+  void requestGlobalNotify();
 }
 
 /// 纯装配器：负责同步技能注册表、构建并注册全部内置/自定义/MCP 工具、
@@ -156,7 +156,7 @@ class StudioToolAssembler {
       } else {
         if (!host.isGenerating) {
           host.setGenerating(true);
-          host.notifyHost();
+          host.requestGlobalNotify();
         }
         host.liveProgressController.updateFrame(
           previewBytes: progress.previewImage,
@@ -181,7 +181,7 @@ class StudioToolAssembler {
       if (applySeedAfter && host.params.seedTiming == NaiSeedTiming.after) {
         host.applySeedMutationAfter(image.seed);
       }
-      host.notifyHost();
+      host.requestGlobalNotify();
       if (refreshAccount) {
         unawaited(host.refreshAccountInfo());
       }
@@ -196,7 +196,7 @@ class StudioToolAssembler {
           agentWasViewingLatest = host.isViewingLatest;
           if (host.params.seedTiming == NaiSeedTiming.before) {
             host.applySeedMutationBefore();
-            host.notifyHost();
+            host.requestGlobalNotify();
           }
         },
         onProgress: handleAgentProgress,
@@ -217,7 +217,7 @@ class StudioToolAssembler {
         onUpscaled: (image) {
           host.recordImageGeneration(image, source: ImageGenSource.upscale);
           host.setSelectedImage(image);
-          host.notifyHost();
+          host.requestGlobalNotify();
         },
         getAccountInfo: () => host.accountInfo,
         onConfirmPaidUpscale: host.confirmPaidUpscale,

@@ -173,7 +173,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
     String series = '',
     bool allowRerank = true,
   }) {
-    return PromptLibraryVectorService.instance.searchHybrid(
+    return _vectorService.searchHybrid(
       _entries,
       query: query,
       config: _host.config.semanticSearch,
@@ -189,7 +189,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
     bool forceRebuild = false,
     void Function(int completed, int total)? onProgress,
   }) {
-    return PromptLibraryVectorService.instance.syncEntries(
+    return _vectorService.syncEntries(
       _entries,
       overrideConfig ?? _host.config.semanticSearch,
       forceRebuild: forceRebuild,
@@ -201,7 +201,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   Future<PromptLibraryVectorStats> getVectorIndexStats({
     SemanticSearchConfig? overrideConfig,
   }) {
-    return PromptLibraryVectorService.instance.getIndexStats(
+    return _vectorService.getIndexStats(
       _entries,
       overrideConfig ?? _host.config.semanticSearch,
     );
@@ -219,7 +219,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
       final latestCfg = _host.config.semanticSearch;
       if (!latestCfg.isEmbeddingReady || _entries.isEmpty) return;
       unawaited(
-        PromptLibraryVectorService.instance
+        _vectorService
             .syncEntries(_entries, latestCfg)
             .catchError(
               (_) => PromptLibraryVectorSyncResult(

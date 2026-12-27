@@ -4,9 +4,9 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   /// 刷新会话列表（[notify] 为 false 时由组合调用方在末尾统一触发一次通知）
   @override
   Future<void> refreshSessions({bool notify = true}) async {
-    if (isDisposed || !_sessionLog.isInitialized) return;
+    if (!isAlive || !_sessionLog.isInitialized) return;
     _sessions = await _sessionLog.listSessions();
-    if (isDisposed) return;
+    if (!isAlive) return;
     if (notify) {
       _broadcastLocal();
     }
@@ -14,15 +14,15 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 
   /// 切换至指定会话
   Future<void> switchSession(String sessionId) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
       await abortChat();
     }
     _harness.memoryChanged();
     await _sessionLog.flushWrites();
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final snapshot = await _sessionLog.loadSessionAsync(sessionId);
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     var thinkingEffortChanged = false;
     if (snapshot != null) {
       _harness.setMessages(snapshot.messages);
@@ -65,14 +65,14 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 
   /// 创建全新会话
   Future<void> createNewSession({String? title}) async {
-    final epoch = ++_sessionNavigationEpoch;
+    final token = _sessionNavigationGuard.next();
     if (_isChatStreaming) {
       await abortChat();
     }
     _harness.memoryChanged();
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     await _sessionLog.createSession(title: title);
-    if (epoch != _sessionNavigationEpoch) return;
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     _harness.setMessages([]);
     _sessionModelUsage = {};
     _paramJournal.reset(_host.params);
@@ -91,7 +91,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   Future<void> deleteSessions(Iterable<String> sessionIds) async {
     final ids = sessionIds.toSet();
     if (ids.isEmpty) return;
-    _sessionNavigationEpoch++;
+    _sessionNavigationGuard.invalidate();
     final isCurrent = ids.contains(currentSessionId);
     if (isCurrent && _isChatStreaming) await abortChat();
     if (isCurrent) _harness.memoryChanged();
@@ -179,9 +179,8 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
   }
 
   void _publishComposerRestore(String text, List<AgentMessageImage> images) {
-    _composerRestoreEpoch++;
     _composerRestore = ComposerRestore(
-      epoch: _composerRestoreEpoch,
+      epoch: _composerRestoreGuard.next(),
       text: text,
       images: List<AgentMessageImage>.unmodifiable(images),
     );
