@@ -155,3 +155,21 @@ String backgroundModeStorage(AppBackgroundMode mode) => switch (mode) {
   AppBackgroundMode.followAccent => 'follow_accent',
   AppBackgroundMode.custom => 'custom',
 };
+
+/// 界面表面阴影强度 (关闭纯扁平 / 轻柔微投影 / 立体鲜明分界)
+enum AppShadowIntensity { off, subtle, elevated }
+
+/// 存储字符串 → 阴影强度枚举 (未知/缺失值回退默认轻柔档)
+AppShadowIntensity parseShadowIntensity(String? raw) => switch (raw) {
+  'off' => AppShadowIntensity.off,
+  'elevated' => AppShadowIntensity.elevated,
+  _ => AppShadowIntensity.subtle,
+};
+
+/// 阴影强度枚举 → 存储字符串
+String shadowIntensityStorage(AppShadowIntensity intensity) =>
+    switch (intensity) {
+      AppShadowIntensity.off => 'off',
+      AppShadowIntensity.subtle => 'subtle',
+      AppShadowIntensity.elevated => 'elevated',
+    };

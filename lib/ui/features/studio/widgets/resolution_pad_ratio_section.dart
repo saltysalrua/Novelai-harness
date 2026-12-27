@@ -81,6 +81,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.lg),
+            boxShadow: context.shadowSurface,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -326,6 +327,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.lg),
+            boxShadow: context.shadowSurface,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,9 +349,9 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                 ],
                 selectedValue: effectiveFilter,
                 expand: true,
-                fontSize: 11.5,
+                fontSize: 12,
                 itemPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
+                  horizontal: AppSpacing.md,
                   vertical: AppSpacing.xs,
                 ),
                 onValueChanged: _setSavedFilter,
@@ -574,6 +576,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
               ? colors.primaryTint
               : colors.cardBackground,
           hoverColor: isCurrent ? colors.primaryTint : colors.mutedBackground,
+          boxShadow: context.shadowControl,
           semanticButton: true,
           semanticSelected: isCurrent,
           child: Row(
@@ -700,11 +703,12 @@ class _ResolutionGridCell extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.button,
       onTap: onTap,
-      height: 30,
+      height: 34,
       borderRadius: BorderRadius.circular(AppRadius.smMd),
       focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
       backgroundColor: selected ? colors.primaryTint : colors.cardBackground,
       hoverColor: selected ? colors.primaryTint : colors.mutedBackground,
+      boxShadow: context.shadowControl,
       semanticButton: true,
       semanticSelected: selected,
       child: Center(

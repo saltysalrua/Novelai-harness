@@ -26,6 +26,7 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
       backgroundMode = config.backgroundMode,
       customLightBackgroundColor = config.customLightBackgroundColor,
       customDarkBackgroundColor = config.customDarkBackgroundColor,
+      shadowIntensity = config.shadowIntensity,
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
       mobileDockConfig = config.mobileDockConfig,
@@ -43,6 +44,7 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
   AppBackgroundMode backgroundMode;
   String? customLightBackgroundColor;
   String? customDarkBackgroundColor;
+  AppShadowIntensity shadowIntensity;
   AppLocalePreference localePreference;
   double uiZoom;
   MobileDockConfig mobileDockConfig;
@@ -350,6 +352,28 @@ class _AppearanceSectionState extends State<_AppearanceSection>
                 ),
               ],
             ),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsShadowIntensity,
+          control: AppFormSegmentedControl<AppShadowIntensity>(
+            selectedValue: _draft.shadowIntensity,
+            items: [
+              AppSegmentedItem(
+                value: AppShadowIntensity.off,
+                label: l10n.commonOff,
+              ),
+              AppSegmentedItem(
+                value: AppShadowIntensity.subtle,
+                label: l10n.shadowIntensitySubtle,
+              ),
+              AppSegmentedItem(
+                value: AppShadowIntensity.elevated,
+                label: l10n.shadowIntensityElevated,
+              ),
+            ],
+            onValueChanged: (intensity) =>
+                mutateDraft(() => _draft.shadowIntensity = intensity),
           ),
         ),
         AppSettingTile(

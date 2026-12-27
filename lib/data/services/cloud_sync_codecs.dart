@@ -256,6 +256,7 @@ class CloudSyncCodecs {
       'backgroundMode': backgroundModeStorage(config.backgroundMode),
       'customLightBackgroundColor': config.customLightBackgroundColor,
       'customDarkBackgroundColor': config.customDarkBackgroundColor,
+      'shadowIntensity': shadowIntensityStorage(config.shadowIntensity),
       'localePreference': localePreferenceStorage(config.localePreference),
       'mobileDockConfig': config.mobileDockConfig.toJson(),
       'enableStreamPreview': config.enableStreamPreview,
@@ -408,6 +409,9 @@ class CloudSyncCodecs {
           ? nextDarkBg
           : base.customDarkBackgroundColor,
       clearCustomDarkBackgroundColor: hasDarkBg && nextDarkBg == null,
+      shadowIntensity: payload['shadowIntensity'] is String
+          ? parseShadowIntensity(payload['shadowIntensity'] as String)
+          : base.shadowIntensity,
       localePreference: payload['localePreference'] is String
           ? parseLocalePreference(payload['localePreference'] as String)
           : base.localePreference,

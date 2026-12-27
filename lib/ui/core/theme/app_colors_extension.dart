@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
 /// 应用语义色彩设计令牌 (ThemeExtension 体系)
@@ -49,6 +51,9 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   final Color tagCopyright;
   final Color tagMeta;
 
+  /// 界面表面阴影强度系数 (`0.0` = 关闭纯扁平，`1.0` = 轻柔默认，`1.75` = 立体)
+  final double shadowScale;
+
   const AppColorsExtension({
     required this.canvasBackground,
     required this.cardBackground,
@@ -77,6 +82,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     required this.tagCharacter,
     required this.tagCopyright,
     required this.tagMeta,
+    this.shadowScale = 1.0,
   });
 
   /// 亮色调色板 (Notion 暖纸本工作台)
@@ -172,6 +178,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     Color? tagCharacter,
     Color? tagCopyright,
     Color? tagMeta,
+    double? shadowScale,
   }) {
     return AppColorsExtension(
       canvasBackground: canvasBackground ?? this.canvasBackground,
@@ -201,6 +208,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       tagCharacter: tagCharacter ?? this.tagCharacter,
       tagCopyright: tagCopyright ?? this.tagCopyright,
       tagMeta: tagMeta ?? this.tagMeta,
+      shadowScale: shadowScale ?? this.shadowScale,
     );
   }
 
@@ -246,6 +254,7 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       tagCharacter: Color.lerp(tagCharacter, other.tagCharacter, t)!,
       tagCopyright: Color.lerp(tagCopyright, other.tagCopyright, t)!,
       tagMeta: Color.lerp(tagMeta, other.tagMeta, t)!,
+      shadowScale: lerpDouble(shadowScale, other.shadowScale, t) ?? shadowScale,
     );
   }
 }

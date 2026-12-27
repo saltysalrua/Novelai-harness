@@ -34,7 +34,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
   /// 外层轨道圆角大小，默认 [AppRadius.md] (8.0)；内层选项自动按同心圆角收敛
   final double radius;
 
-  /// 最小点击高度，默认 0
+  /// 最小点击高度，默认 30.0 (配合 3px 轨道内边距总高 36px，与表单控件齐平)
   final double minHeight;
 
   /// 文字字号，默认 13.0
@@ -66,7 +66,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     ),
     this.expand = false,
     this.radius = AppRadius.md,
-    this.minHeight = 0,
+    this.minHeight = 30.0,
     this.fontSize = 13.0,
     this.iconSize = 14.0,
     this.highlightSelectedIcon = false,
@@ -91,6 +91,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(radius),
+        boxShadow: context.shadowControl,
       ),
       child: AppSlidingSelectionBar(
         selectedIndex: selectedIndex,
@@ -124,8 +125,8 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
             border: item?.activeColor != null
                 ? Border.all(color: accent.withValues(alpha: 0.35))
                 : null,
-            boxShadow: item?.activeColor == null && !isDark
-                ? AppShadows.segmentedControlThumb
+            boxShadow: item?.activeColor == null
+                ? context.shadowSegmentedThumb
                 : null,
           );
         },

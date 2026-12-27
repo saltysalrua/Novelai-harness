@@ -185,6 +185,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackgroundColor => '画布背景色';
 
   @override
+  String get settingsShadowIntensity => '界面阴影';
+
+  @override
+  String get shadowIntensitySubtle => '轻柔';
+
+  @override
+  String get shadowIntensityElevated => '立体';
+
+  @override
   String get colorPickerTitle => '选择颜色';
 
   @override

@@ -460,6 +460,10 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? Duration.zero
         : AppMotionDurations.quick;
 
+    final effectiveMinHeight = widget.minHeight > 0
+        ? widget.minHeight
+        : (widget.variant == AppPillVariant.underline ? 0.0 : 30.0);
+
     Widget pill = AppTactilePressable(
       key: Key('segmented_pill_${item.value}'),
       tier: AppTactileTier.button,
@@ -471,7 +475,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       onTap: isEnabled ? () => widget.onValueChanged!(item.value) : null,
       child: Container(
         key: itemKey,
-        constraints: BoxConstraints(minHeight: widget.minHeight),
+        constraints: BoxConstraints(minHeight: effectiveMinHeight),
         padding: widget.itemPadding,
         // 测量前后始终保留同等边框占位 (1px 或底部 2px)，避免首帧测得高度含边框、
         // 次帧撤掉 decoration 后 Row 缩窄 2px，导致选中指示器底部描边被横向滚动视口裁掉 1~2px。

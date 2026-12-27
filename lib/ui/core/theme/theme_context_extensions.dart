@@ -24,6 +24,34 @@ extension ThemeContextX on BuildContext {
 
   Color get _shadowTint => isDarkMode ? Colors.black : colors.textPrimary;
 
+  /// L1 控件层轻量双层阴影 (自动响应外观设置中的「界面阴影」强度)
+  List<BoxShadow> get shadowControl => AppShadows.control(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
+  /// L2 分组/卡片层贴地双层阴影 (自动响应外观设置中的「界面阴影」强度)
+  List<BoxShadow> get shadowSurface => AppShadows.surface(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
+  /// L3 主面板层轻柔三层阴影 (自动响应外观设置中的「界面阴影」强度)
+  List<BoxShadow> get shadowPanel => AppShadows.panel(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
+  /// 分段选择器滑块自适应轻量双层阴影 (自动响应「界面阴影」强度)
+  List<BoxShadow> get shadowSegmentedThumb => AppShadows.segmentedThumb(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
+
   /// 卡片微弱浮起阴影 (亮暗自适应)
   List<BoxShadow> get shadowSubtle =>
       AppShadows.subtle(_shadowTint, brightness: themeBrightness);

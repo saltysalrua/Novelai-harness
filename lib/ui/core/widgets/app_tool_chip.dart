@@ -204,17 +204,32 @@ class _AppToolChipState extends State<AppToolChip> {
       },
     );
 
+    final hasVisibleBorder =
+        effectiveBorderColor != null && effectiveBorderColor.a > 0;
+    // 仅明确设置了实色未选底的无框芯片才附轻量阴影；透明工具栏芯片悬停绝不挂阴影，
+    // 防止阴影透过半透明悬停底显露灰闪。
+    final hasSurfaceShadow =
+        !hasVisibleBorder &&
+        widget.unselectedBackgroundColor != null &&
+        bgColor.a > 0;
+    final resolvedBg = (hasSurfaceShadow && bgColor.a < 1.0)
+        ? Color.alphaBlend(bgColor, colors.cardBackground)
+        : bgColor;
+
     Widget content = AnimatedContainer(
       duration: animDuration,
       curve: AppMotionCurves.smoothOut,
       height: widget.height,
       padding: widget.padding,
       decoration: BoxDecoration(
-        color: bgColor.a == 0 ? null : bgColor,
+        color: resolvedBg.a == 0 ? null : resolvedBg,
         borderRadius: BorderRadius.circular(widget.radius),
         border: effectiveBorderColor != null
             ? Border.all(color: effectiveBorderColor)
             : null,
+        boxShadow: hasSurfaceShadow
+            ? context.shadowControl
+            : const <BoxShadow>[],
       ),
       child: widget.height != null
           ? Center(widthFactor: 1.0, child: labelChild)

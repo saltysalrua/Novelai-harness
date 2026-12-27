@@ -217,7 +217,7 @@ class _AppIconButtonState extends State<AppIconButton> {
             (_isHovered && isInteractive
                 ? colors.textPrimary
                 : colors.textSecondary),
-        null,
+        showActiveSurface ? context.shadowControl : null,
       ),
       AppIconButtonVariant.glass => (
         widget.backgroundColor ?? Colors.transparent,
@@ -232,11 +232,18 @@ class _AppIconButtonState extends State<AppIconButton> {
 
     final isGhost = widget.variant == AppIconButtonVariant.ghost;
     final isGlass = widget.variant == AppIconButtonVariant.glass;
-    final Color? effectiveBg = showActiveSurface
+    final Color? rawBg = showActiveSurface
         ? (bg.a == 0 ? null : bg)
         : (isGhost || isGlass
               ? null
-              : colors.mutedBackground.withValues(alpha: 0.5));
+              : Color.alphaBlend(
+                  colors.mutedBackground.withValues(alpha: 0.5),
+                  colors.cardBackground,
+                ));
+    final bool hasShadow = rawBg != null && shadow != null && shadow.isNotEmpty;
+    final Color? effectiveBg = (hasShadow && rawBg.a < 1.0)
+        ? Color.alphaBlend(rawBg, colors.cardBackground)
+        : rawBg;
     final effectiveFg = showActiveSurface
         ? fg
         : colors.textMuted.withValues(alpha: 0.45);
@@ -299,7 +306,7 @@ class _AppIconButtonState extends State<AppIconButton> {
           border: effectiveBorder.a > 0
               ? Border.all(color: effectiveBorder)
               : null,
-          boxShadow: shadow,
+          boxShadow: hasShadow ? shadow : null,
         ),
         alignment: Alignment.center,
         child: innerIcon,

@@ -159,6 +159,7 @@ class MobileDockSettingsSection extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
                 ),
                 child: config.items.isEmpty
                     ? AppEmptyState(
@@ -288,6 +289,7 @@ class _DockLivePreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: context.shadowControl,
       ),
       child: Center(
         child: FittedBox(
@@ -533,10 +535,15 @@ class _HiddenDockItemChip extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.button,
       onTap: onAdd,
+      constraints: const BoxConstraints(minHeight: 34),
       borderRadius: BorderRadius.circular(AppRadius.pill),
       backgroundColor: colors.cardBackground,
       hoverColor: colors.mutedBackground,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      boxShadow: context.shadowControl,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 6,
+      ),
       semanticButton: true,
       child: AppIconLabel(
         leading: Row(

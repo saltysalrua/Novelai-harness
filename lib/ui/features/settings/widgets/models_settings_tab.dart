@@ -17,7 +17,6 @@ import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
-import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -397,6 +396,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
                 ),
                 child: Row(
                   children: [
@@ -415,7 +415,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                       value: _draft.thinkingParamFormat,
                       variant: AppDropdownVariant.tonal,
                       width: 156,
-                      height: 30,
+                      height: AppFormMetrics.toolbarHeight,
                       isExpanded: true,
                       items: ThinkingParamFormat.values
                           .map(
@@ -442,6 +442,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
                 ),
                 child: twoCol
                     ? Row(
@@ -600,8 +601,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   AppCollapsibleSection(
                     isCard: true,
                     outlined: false,
-                    backgroundColor: colors.mutedBackground.withValues(
-                      alpha: 0.55,
+                    backgroundColor: Color.alphaBlend(
+                      colors.mutedBackground.withValues(alpha: 0.55),
+                      colors.elevatedBackground,
                     ),
                     radius: AppRadius.md,
                     isExpanded: _advancedOptionsExpanded,

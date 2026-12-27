@@ -291,149 +291,174 @@ class _AppSearchFieldState extends State<AppSearchField>
       },
     );
 
-    if (!showDissolveOverlay) {
-      return SizedBox(height: widget.height, child: field);
+    Widget sizedField = SizedBox(
+      height: widget.height,
+      child: showDissolveOverlay
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                field,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(widget.radius),
+                      child: AnimatedBuilder(
+                        animation: _clearController,
+                        builder: (context, _) {
+                          final elapsedMs =
+                              _clearController.value *
+                              AppMotionDurations
+                                  .searchClearDissolve
+                                  .inMilliseconds;
+                          final textRaw = (elapsedMs / 400.0).clamp(0.0, 1.0);
+                          final easeT = AppMotionCurves.smoothOut
+                              .transform(textRaw)
+                              .clamp(0.0, 1.0);
+
+                          final outDy = AppMotionDistances.medium * easeT;
+                          final outOpacity = (1.0 - easeT).clamp(0.0, 1.0);
+                          final outSigma = AppMotionBlurs.small * easeT;
+
+                          final inDy =
+                              -AppMotionDistances.medium * (1.0 - easeT);
+                          final inOpacity = (0.55 + 0.45 * easeT).clamp(
+                            0.0,
+                            1.0,
+                          );
+                          final inSigma = AppMotionBlurs.small * (1.0 - easeT);
+
+                          // 底部光晕扫掠包络 (50ms 延迟 -> 15% 处达到峰值 -> 柔和消退)
+                          double glowOpacity = 0.0;
+                          if (elapsedMs > 50.0) {
+                            final gp = ((elapsedMs - 50.0) / 650.0).clamp(
+                              0.0,
+                              1.0,
+                            );
+                            const peakAt = 0.15;
+                            final env = gp < peakAt
+                                ? gp / peakAt
+                                : 1.0 - (gp - peakAt) / (1.0 - peakAt);
+                            glowOpacity = (env * (isDark ? 0.35 : 0.22)).clamp(
+                              0.0,
+                              1.0,
+                            );
+                          }
+
+                          Widget clearedTextWidget = Text(
+                            _clearingText,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            style: TextStyle(
+                              fontSize: widget.fontSize,
+                              color: colors.textPrimary,
+                            ),
+                          );
+                          if (outSigma > 0.05) {
+                            clearedTextWidget = ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: outSigma,
+                                sigmaY: outSigma,
+                              ),
+                              child: clearedTextWidget,
+                            );
+                          }
+
+                          Widget placeholderWidget = Text(
+                            effectiveHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: widget.fontSize,
+                              color: colors.textMuted,
+                            ),
+                          );
+                          if (inSigma > 0.05) {
+                            placeholderWidget = ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: inSigma,
+                                sigmaY: inSigma,
+                              ),
+                              child: placeholderWidget,
+                            );
+                          }
+
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (glowOpacity > 0.005)
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Container(
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.bottomCenter,
+                                        end: Alignment.topCenter,
+                                        colors: [
+                                          colors.primary.withValues(
+                                            alpha: glowOpacity,
+                                          ),
+                                          colors.primary.withValues(alpha: 0.0),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 34,
+                                  right: 30,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Opacity(
+                                    opacity: inOpacity,
+                                    child: Transform.translate(
+                                      offset: Offset(0, inDy),
+                                      child: placeholderWidget,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (outOpacity > 0.005)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 34,
+                                    right: 30,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Opacity(
+                                      opacity: outOpacity,
+                                      child: Transform.translate(
+                                        offset: Offset(0, outDy),
+                                        child: clearedTextWidget,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : field,
+    );
+
+    if (!widget.outlined) {
+      sizedField = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          boxShadow: context.shadowControl,
+        ),
+        child: sizedField,
+      );
     }
 
-    return SizedBox(
-      height: widget.height,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          field,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(widget.radius),
-                child: AnimatedBuilder(
-                  animation: _clearController,
-                  builder: (context, _) {
-                    final elapsedMs =
-                        _clearController.value *
-                        AppMotionDurations.searchClearDissolve.inMilliseconds;
-                    final textRaw = (elapsedMs / 400.0).clamp(0.0, 1.0);
-                    final easeT = AppMotionCurves.smoothOut
-                        .transform(textRaw)
-                        .clamp(0.0, 1.0);
-
-                    final outDy = AppMotionDistances.medium * easeT;
-                    final outOpacity = (1.0 - easeT).clamp(0.0, 1.0);
-                    final outSigma = AppMotionBlurs.small * easeT;
-
-                    final inDy = -AppMotionDistances.medium * (1.0 - easeT);
-                    final inOpacity = (0.55 + 0.45 * easeT).clamp(0.0, 1.0);
-                    final inSigma = AppMotionBlurs.small * (1.0 - easeT);
-
-                    // 底部光晕扫掠包络 (50ms 延迟 -> 15% 处达到峰值 -> 柔和消退)
-                    double glowOpacity = 0.0;
-                    if (elapsedMs > 50.0) {
-                      final gp = ((elapsedMs - 50.0) / 650.0).clamp(0.0, 1.0);
-                      const peakAt = 0.15;
-                      final env = gp < peakAt
-                          ? gp / peakAt
-                          : 1.0 - (gp - peakAt) / (1.0 - peakAt);
-                      glowOpacity = (env * (isDark ? 0.35 : 0.22)).clamp(
-                        0.0,
-                        1.0,
-                      );
-                    }
-
-                    Widget clearedTextWidget = Text(
-                      _clearingText,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: TextStyle(
-                        fontSize: widget.fontSize,
-                        color: colors.textPrimary,
-                      ),
-                    );
-                    if (outSigma > 0.05) {
-                      clearedTextWidget = ImageFiltered(
-                        imageFilter: ImageFilter.blur(
-                          sigmaX: outSigma,
-                          sigmaY: outSigma,
-                        ),
-                        child: clearedTextWidget,
-                      );
-                    }
-
-                    Widget placeholderWidget = Text(
-                      effectiveHint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: widget.fontSize,
-                        color: colors.textMuted,
-                      ),
-                    );
-                    if (inSigma > 0.05) {
-                      placeholderWidget = ImageFiltered(
-                        imageFilter: ImageFilter.blur(
-                          sigmaX: inSigma,
-                          sigmaY: inSigma,
-                        ),
-                        child: placeholderWidget,
-                      );
-                    }
-
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (glowOpacity > 0.005)
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              height: 10,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.bottomCenter,
-                                  end: Alignment.topCenter,
-                                  colors: [
-                                    colors.primary.withValues(
-                                      alpha: glowOpacity,
-                                    ),
-                                    colors.primary.withValues(alpha: 0.0),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 34, right: 30),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Opacity(
-                              opacity: inOpacity,
-                              child: Transform.translate(
-                                offset: Offset(0, inDy),
-                                child: placeholderWidget,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (outOpacity > 0.005)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 34, right: 30),
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: Opacity(
-                                opacity: outOpacity,
-                                child: Transform.translate(
-                                  offset: Offset(0, outDy),
-                                  child: clearedTextWidget,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return sizedField;
   }
 }

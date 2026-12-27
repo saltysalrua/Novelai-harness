@@ -32,6 +32,9 @@ class AccentThemeState {
   /// 自定义深色画布背景色 (null = 默认暗灰)
   final Color? customDarkBackground;
 
+  /// 界面表面阴影强度 (关闭 / 轻柔 / 立体)
+  final AppShadowIntensity shadowIntensity;
+
   const AccentThemeState({
     required this.mode,
     required this.variant,
@@ -39,6 +42,7 @@ class AccentThemeState {
     this.backgroundMode = AppBackgroundMode.defaultNotion,
     this.customLightBackground,
     this.customDarkBackground,
+    this.shadowIntensity = AppShadowIntensity.subtle,
   });
 
   bool get isAdaptive => mode == AppAccentMode.adaptive;
@@ -50,6 +54,7 @@ class AccentThemeState {
     AppBackgroundMode? backgroundMode,
     Color? customLightBackground,
     Color? customDarkBackground,
+    AppShadowIntensity? shadowIntensity,
   }) => AccentThemeState(
     mode: mode,
     variant: variant ?? this.variant,
@@ -57,6 +62,7 @@ class AccentThemeState {
     backgroundMode: backgroundMode ?? this.backgroundMode,
     customLightBackground: customLightBackground ?? this.customLightBackground,
     customDarkBackground: customDarkBackground ?? this.customDarkBackground,
+    shadowIntensity: shadowIntensity ?? this.shadowIntensity,
   );
 
   @override
@@ -69,7 +75,8 @@ class AccentThemeState {
       other.customLightBackground?.toARGB32() ==
           customLightBackground?.toARGB32() &&
       other.customDarkBackground?.toARGB32() ==
-          customDarkBackground?.toARGB32();
+          customDarkBackground?.toARGB32() &&
+      other.shadowIntensity == shadowIntensity;
 
   @override
   int get hashCode => Object.hash(
@@ -79,6 +86,7 @@ class AccentThemeState {
     backgroundMode,
     customLightBackground?.toARGB32(),
     customDarkBackground?.toARGB32(),
+    shadowIntensity,
   );
 }
 
@@ -115,6 +123,7 @@ class AppAccentController {
         backgroundMode: config.backgroundMode,
         customLightBackground: lightBg,
         customDarkBackground: darkBg,
+        shadowIntensity: config.shadowIntensity,
       );
       if (current != target) {
         state.value = target;
@@ -133,6 +142,7 @@ class AppAccentController {
       backgroundMode: config.backgroundMode,
       customLightBackground: lightBg,
       customDarkBackground: darkBg,
+      shadowIntensity: config.shadowIntensity,
     );
     if (state.value != target) {
       state.value = target;
@@ -151,6 +161,7 @@ class AppAccentController {
       backgroundMode: current.backgroundMode,
       customLightBackground: current.customLightBackground,
       customDarkBackground: current.customDarkBackground,
+      shadowIntensity: current.shadowIntensity,
     );
   }
 

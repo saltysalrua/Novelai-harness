@@ -114,6 +114,7 @@ class AppTheme {
       customBackground: isDark
           ? accent?.customDarkBackground
           : accent?.customLightBackground,
+      shadowIntensity: accent?.shadowIntensity ?? AppShadowIntensity.subtle,
     );
   }
 
@@ -125,6 +126,7 @@ class AppTheme {
     AppAccentVariant variant = AppAccentVariant.tonalSpot,
     AppBackgroundMode backgroundMode = AppBackgroundMode.defaultNotion,
     Color? customBackground,
+    AppShadowIntensity shadowIntensity = AppShadowIntensity.subtle,
   }) {
     final isDark = brightness == Brightness.dark;
     final AppSurfaceTokens? surfaceTokens = buildSurfaceTokens(
@@ -150,12 +152,19 @@ class AppTheme {
             variant: variant,
             surfaceColor: surfacedColors.cardBackground,
           );
-    final colors = _applyAccentTokens(
-      surfacedColors,
-      tokens,
-      harmonizeDefaultTint: surfaceTokens != null,
-      isDarkSurface: effectiveDark,
-    );
+    final shadowScale = switch (shadowIntensity) {
+      AppShadowIntensity.off => 0.0,
+      AppShadowIntensity.subtle => 1.0,
+      AppShadowIntensity.elevated => 1.75,
+    };
+    final colors =
+        _applyAccentTokens(
+              surfacedColors,
+              tokens,
+              harmonizeDefaultTint: surfaceTokens != null,
+              isDarkSurface: effectiveDark,
+            ).copyWith(shadowScale: shadowScale)
+            as AppColorsExtension;
 
     final Color darkContainerMid =
         Color.lerp(colors.cardBackground, colors.elevatedBackground, 0.5) ??

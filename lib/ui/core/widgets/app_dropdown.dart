@@ -343,6 +343,11 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         ? colors.textMuted
         : colors.textMuted.withValues(alpha: 0.45);
 
+    final hasControlShadow =
+        widget.enabled &&
+        !hasStaticBorder &&
+        widget.variant != AppDropdownVariant.inline;
+
     final triggerContent = Builder(
       builder: (triggerContext) => MouseRegion(
         onEnter: widget.enabled
@@ -386,6 +391,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
                   : (_isOpen
                         ? Border.all(color: colors.primary, width: 1.5)
                         : null),
+              boxShadow: hasControlShadow ? context.shadowControl : null,
             ),
             child: Row(
               mainAxisSize: widget.isExpanded
@@ -430,10 +436,216 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
   }
 }
 
-/// 整行分组下拉选择器（与「模型总览 → 默认模型」`AppGroupedRowTile` 同款视觉）：
+/// 通用整行分组锚定浮层选择器（与「模型与采样器」`AppDropdownRowTile` 共享 100% 同源外观与交互）：
+/// 左侧标题 + 右侧等宽当前值与平滑旋转下拉箭头，整行点击在右侧锚定弹出浮层。
+///
+/// 适合放在 `AppSettingGroup` 卡片内替代盒套盒的独立下拉框或居中模态选择器，
+/// 既供 [AppDropdownRowTile] 内部复用，也供跨供应商分组模型选择器等自定义浮层直接复用。
+class AppPopoverRowTile<T> extends StatefulWidget {
+  final String title;
+  final String valueLabel;
+  final bool enabled;
+  final bool valueMonospace;
+  final bool highlightValue;
+  final double? menuWidth;
+  final double minMenuWidth;
+  final double maxMenuWidth;
+  final double maxMenuHeight;
+  final WidgetBuilder popoverBuilder;
+  final ValueChanged<T>? onSelected;
+
+  const AppPopoverRowTile({
+    super.key,
+    required this.title,
+    required this.valueLabel,
+    required this.popoverBuilder,
+    this.onSelected,
+    this.enabled = true,
+    this.valueMonospace = true,
+    this.highlightValue = false,
+    this.menuWidth,
+    this.minMenuWidth = 220.0,
+    this.maxMenuWidth = 320.0,
+    this.maxMenuHeight = 380.0,
+  });
+
+  @override
+  State<AppPopoverRowTile<T>> createState() => _AppPopoverRowTileState<T>();
+}
+
+class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
+  final GlobalKey _anchorKey = GlobalKey();
+  bool _isOpen = false;
+  bool _isHovered = false;
+
+  @override
+  void didUpdateWidget(covariant AppPopoverRowTile<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled && _isHovered) {
+      _isHovered = false;
+    }
+  }
+
+  Future<void> _openPopover(BuildContext fallbackContext) async {
+    final anchorContext = _anchorKey.currentContext ?? fallbackContext;
+    final renderBox = anchorContext.findRenderObject() as RenderBox?;
+    final anchorWidth = (renderBox != null && renderBox.hasSize)
+        ? renderBox.size.width
+        : widget.minMenuWidth;
+    final effectiveMinWidth =
+        widget.menuWidth ?? math.max(anchorWidth, widget.minMenuWidth);
+    final effectiveMaxWidth =
+        widget.menuWidth ?? math.max(anchorWidth, widget.maxMenuWidth);
+
+    setState(() => _isOpen = true);
+    try {
+      final result = await showAnchoredPopover<T>(
+        context: anchorContext,
+        preferAbove: false,
+        autofocus: false,
+        gap: AppSpacing.xs,
+        minWidth: effectiveMinWidth,
+        maxWidth: effectiveMaxWidth,
+        maxHeight: widget.maxMenuHeight,
+        builder: widget.popoverBuilder,
+      );
+      if (result != null) {
+        widget.onSelected?.call(result);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOpen = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final chevronDuration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.dropdownOpen,
+    );
+
+    final isRaised = _isOpen || (_isHovered && widget.enabled);
+    final bgColor = isRaised ? colors.cardBackground : null;
+    final valueColor = !widget.enabled
+        ? colors.textMuted
+        : (_isOpen || widget.highlightValue
+              ? colors.primary
+              : colors.textSecondary);
+
+    return Builder(
+      builder: (rowContext) => MouseRegion(
+        cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: widget.enabled
+            ? (_) {
+                if (!_isHovered) setState(() => _isHovered = true);
+              }
+            : null,
+        onExit: widget.enabled
+            ? (_) {
+                if (_isHovered) setState(() => _isHovered = false);
+              }
+            : null,
+        child: AppTactilePressable(
+          tier: AppTactileTier.row,
+          maxTiltDeg: 0.0,
+          hapticTier: AppHapticTier.selection,
+          enabled: widget.enabled,
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
+          semanticContainer: true,
+          semanticButton: true,
+          semanticExpanded: _isOpen,
+          semanticLabel: widget.title,
+          semanticValue: widget.valueLabel,
+          onTap: widget.enabled ? () => _openPopover(rowContext) : null,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: widget.enabled
+                        ? colors.textPrimary
+                        : colors.textMuted,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                      key: _anchorKey,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.valueLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
+                            style: widget.valueMonospace
+                                ? AppTheme.monoStyle(
+                                    fontSize: 12,
+                                    fontWeight: _isOpen
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: valueColor,
+                                  )
+                                : TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: _isOpen
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: valueColor,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        TweenAnimationBuilder<double>(
+                          tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
+                          duration: chevronDuration,
+                          curve: AppMotionCurves.segmentSnap,
+                          builder: (context, angle, child) =>
+                              Transform.rotate(angle: angle, child: child),
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 16,
+                            color: _isOpen ? colors.primary : colors.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 整行分组下拉选择器（底层复用 [AppPopoverRowTile]）：
 /// 左侧标题 + 右侧等宽当前值与下拉箭头，整行点击在右侧锚定展开 `_AppDropdownPopoverSheet`，
 /// 适合放在 `AppSettingGroup` 卡片内替代盒套盒的独立下拉框。
-class AppDropdownRowTile<T> extends StatefulWidget {
+class AppDropdownRowTile<T> extends StatelessWidget {
   final String title;
   final T value;
   final List<AppDropdownItem<T>> items;
@@ -501,210 +713,40 @@ class AppDropdownRowTile<T> extends StatefulWidget {
   }
 
   @override
-  State<AppDropdownRowTile<T>> createState() => _AppDropdownRowTileState<T>();
-}
-
-class _AppDropdownRowTileState<T> extends State<AppDropdownRowTile<T>> {
-  final GlobalKey _anchorKey = GlobalKey();
-  bool _isOpen = false;
-  bool _isHovered = false;
-
-  @override
-  void didUpdateWidget(covariant AppDropdownRowTile<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.enabled && _isHovered) {
-      _isHovered = false;
-    }
-  }
-
-  Future<void> _openPopover(
-    BuildContext fallbackContext,
-    List<AppDropdownItem<T>> effectiveItems,
-  ) async {
-    final anchorContext = _anchorKey.currentContext ?? fallbackContext;
-    final renderBox = anchorContext.findRenderObject() as RenderBox?;
-    final anchorWidth = (renderBox != null && renderBox.hasSize)
-        ? renderBox.size.width
-        : 220.0;
-    final effectiveMinWidth = widget.menuWidth ?? math.max(anchorWidth, 220.0);
-    final effectiveMaxWidth = widget.menuWidth ?? math.max(anchorWidth, 320.0);
-
-    setState(() => _isOpen = true);
-    try {
-      final result = await showAnchoredPopover<({T value})>(
-        context: anchorContext,
-        preferAbove: false,
-        autofocus: false,
-        gap: AppSpacing.xs,
-        minWidth: effectiveMinWidth,
-        maxWidth: effectiveMaxWidth,
-        maxHeight: 380,
-        builder: (_) => _AppDropdownPopoverSheet<T>(
-          items: effectiveItems,
-          selectedValue: widget.value,
-          fontSize: 12.5,
-          multilineMenu: widget.multilineMenu,
-          showSearch: widget.searchable ?? (effectiveItems.length >= 8),
-        ),
-      );
-      if (result != null) {
-        widget.onChanged(result.value);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isOpen = false);
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final hoverDuration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
-    );
-    final chevronDuration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.dropdownOpen,
-    );
-
-    final bool valueExists = widget.items.any(
-      (item) => item.value == widget.value,
-    );
+    final bool valueExists = items.any((item) => item.value == value);
     final List<AppDropdownItem<T>> effectiveItems = valueExists
-        ? widget.items
+        ? items
         : [
             AppDropdownItem<T>(
-              value: widget.value,
+              value: value,
               label:
-                  widget.danglingLabel ??
+                  danglingLabel ??
                   context.maybeL10n?.commonUnrecognizedOption ??
                   '未识别',
               icon: Icons.help_outline_rounded,
             ),
-            ...widget.items,
+            ...items,
           ];
     final currentItem = effectiveItems.firstWhere(
-      (item) => item.value == widget.value,
+      (item) => item.value == value,
       orElse: () => effectiveItems.first,
     );
 
-    final bgColor = (_isOpen || (_isHovered && widget.enabled))
-        ? colors.cardBackground
-        : colors.cardBackground.withValues(alpha: 0);
-    final valueColor = !widget.enabled
-        ? colors.textMuted
-        : (_isOpen || widget.highlightValue
-              ? colors.primary
-              : colors.textSecondary);
-
-    return Builder(
-      builder: (rowContext) => MouseRegion(
-        cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: widget.enabled
-            ? (_) {
-                if (!_isHovered) setState(() => _isHovered = true);
-              }
-            : null,
-        onExit: widget.enabled
-            ? (_) {
-                if (_isHovered) setState(() => _isHovered = false);
-              }
-            : null,
-        child: AppTactilePressable(
-          tier: AppTactileTier.row,
-          maxTiltDeg: 0.0,
-          hapticTier: AppHapticTier.selection,
-          enabled: widget.enabled,
-          focusBorderRadius: BorderRadius.circular(AppRadius.md),
-          semanticContainer: true,
-          semanticButton: true,
-          semanticExpanded: _isOpen,
-          semanticLabel: widget.title,
-          semanticValue: currentItem.label,
-          onTap: widget.enabled
-              ? () => _openPopover(rowContext, effectiveItems)
-              : null,
-          child: AnimatedContainer(
-            duration: hoverDuration,
-            curve: AppMotionCurves.smoothOut,
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            decoration: BoxDecoration(
-              color: bgColor,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: widget.enabled
-                        ? colors.textPrimary
-                        : colors.textMuted,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Row(
-                      key: _anchorKey,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            currentItem.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
-                            style: widget.valueMonospace
-                                ? AppTheme.monoStyle(
-                                    fontSize: 12,
-                                    fontWeight: _isOpen
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: valueColor,
-                                  )
-                                : TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: _isOpen
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: valueColor,
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
-                          duration: chevronDuration,
-                          curve: AppMotionCurves.segmentSnap,
-                          builder: (context, angle, child) =>
-                              Transform.rotate(angle: angle, child: child),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: _isOpen ? colors.primary : colors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return AppPopoverRowTile<({T value})>(
+      title: title,
+      valueLabel: currentItem.label,
+      enabled: enabled,
+      valueMonospace: valueMonospace,
+      highlightValue: highlightValue,
+      menuWidth: menuWidth,
+      onSelected: (result) => onChanged(result.value),
+      popoverBuilder: (_) => _AppDropdownPopoverSheet<T>(
+        items: effectiveItems,
+        selectedValue: value,
+        fontSize: 12.5,
+        multilineMenu: multilineMenu,
+        showSearch: searchable ?? (effectiveItems.length >= 8),
       ),
     );
   }

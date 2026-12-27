@@ -191,6 +191,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackgroundColor => 'Canvas Background';
 
   @override
+  String get settingsShadowIntensity => 'Surface Shadows';
+
+  @override
+  String get shadowIntensitySubtle => 'Subtle';
+
+  @override
+  String get shadowIntensityElevated => 'Elevated';
+
+  @override
   String get colorPickerTitle => 'Pick a Color';
 
   @override

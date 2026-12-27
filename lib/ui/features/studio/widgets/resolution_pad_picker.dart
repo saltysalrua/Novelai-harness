@@ -369,10 +369,10 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               selectedValue: _inputMode,
               expand: false,
               itemPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
+                horizontal: AppSpacing.md,
                 vertical: AppSpacing.xs,
               ),
-              fontSize: 11.5,
+              fontSize: 12,
               onValueChanged: (mode) => setState(() => _inputMode = mode),
             ),
           ],
@@ -423,6 +423,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                   decoration: BoxDecoration(
                     color: colors.mutedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
+                    boxShadow: context.shadowControl,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -504,6 +505,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 decoration: BoxDecoration(
                   color: colors.mutedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
                 ),
                 child: Row(
                   children: [
@@ -565,6 +567,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         colors.borderSubtle,
                         colors.mutedBackground,
                       ),
+                boxShadow: context.shadowControl,
                 semanticButton: true,
                 semanticSelected: isFav,
                 semanticLabel: isFav
@@ -639,111 +642,115 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         if (_inputMode == _ResolutionInputMode.pad)
           AspectRatio(
             aspectRatio: 1.0,
-            child: Container(
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
+                boxShadow: context.shadowSurface,
               ),
-              clipBehavior: Clip.antiAlias,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final size = constraints.biggest;
-                  const margin = 6.0;
-                  final side = min(
-                    size.width - margin * 2,
-                    size.height - margin * 2,
-                  );
-                  final origin = Offset(
-                    (size.width - side) / 2,
-                    size.height - (size.height - side) / 2,
-                  );
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                clipBehavior: Clip.antiAlias,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final size = constraints.biggest;
+                    const margin = 6.0;
+                    final side = min(
+                      size.width - margin * 2,
+                      size.height - margin * 2,
+                    );
+                    final origin = Offset(
+                      (size.width - side) / 2,
+                      size.height - (size.height - side) / 2,
+                    );
 
-                  return AppPanGestureRegion(
-                    key: const ValueKey('resolution_pan_surface'),
-                    onTapUp: (details) {
-                      final pos = details.localPosition;
-                      final handles = _getHandles(origin, side);
-                      if (_hit(pos, handles.corner, 18) ||
-                          _hit(pos, handles.top, 16) ||
-                          _hit(pos, handles.right, 16)) {
-                        return;
-                      }
-                      _handlePos(pos, origin, side, 'corner');
-                    },
-                    onPanDown: (details) {
-                      final pos = details.localPosition;
-                      final hd = _getHandles(origin, side);
-                      if (_hit(pos, hd.corner, 18)) {
-                        _dragMode = 'corner';
-                        _previewNotifier.value = (
-                          width: _width,
-                          height: _height,
-                          isDragging: true,
-                        );
-                      } else if (_hit(pos, hd.top, 16)) {
-                        _dragMode = 'top';
-                        _previewNotifier.value = (
-                          width: _width,
-                          height: _height,
-                          isDragging: true,
-                        );
-                      } else if (_hit(pos, hd.right, 16)) {
-                        _dragMode = 'right';
-                        _previewNotifier.value = (
-                          width: _width,
-                          height: _height,
-                          isDragging: true,
-                        );
-                      } else {
-                        _dragMode = 'corner';
-                        _handlePos(pos, origin, side, _dragMode!);
-                      }
-                    },
-                    onPanUpdate: (details) {
-                      if (_dragMode != null) {
-                        _handlePos(
-                          details.localPosition,
-                          origin,
-                          side,
-                          _dragMode!,
-                        );
-                      }
-                    },
-                    onPanEnd: (_) => _finishDrag(),
-                    onPanCancel: () => _finishDrag(cancelled: true),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            size: size,
-                            isComplex: true,
-                            painter: _ResolutionPadGridPainter(
-                              padMax: _padMax,
-                              origin: origin,
-                              side: side,
-                              colors: colors,
+                    return AppPanGestureRegion(
+                      key: const ValueKey('resolution_pan_surface'),
+                      onTapUp: (details) {
+                        final pos = details.localPosition;
+                        final handles = _getHandles(origin, side);
+                        if (_hit(pos, handles.corner, 18) ||
+                            _hit(pos, handles.top, 16) ||
+                            _hit(pos, handles.right, 16)) {
+                          return;
+                        }
+                        _handlePos(pos, origin, side, 'corner');
+                      },
+                      onPanDown: (details) {
+                        final pos = details.localPosition;
+                        final hd = _getHandles(origin, side);
+                        if (_hit(pos, hd.corner, 18)) {
+                          _dragMode = 'corner';
+                          _previewNotifier.value = (
+                            width: _width,
+                            height: _height,
+                            isDragging: true,
+                          );
+                        } else if (_hit(pos, hd.top, 16)) {
+                          _dragMode = 'top';
+                          _previewNotifier.value = (
+                            width: _width,
+                            height: _height,
+                            isDragging: true,
+                          );
+                        } else if (_hit(pos, hd.right, 16)) {
+                          _dragMode = 'right';
+                          _previewNotifier.value = (
+                            width: _width,
+                            height: _height,
+                            isDragging: true,
+                          );
+                        } else {
+                          _dragMode = 'corner';
+                          _handlePos(pos, origin, side, _dragMode!);
+                        }
+                      },
+                      onPanUpdate: (details) {
+                        if (_dragMode != null) {
+                          _handlePos(
+                            details.localPosition,
+                            origin,
+                            side,
+                            _dragMode!,
+                          );
+                        }
+                      },
+                      onPanEnd: (_) => _finishDrag(),
+                      onPanCancel: () => _finishDrag(cancelled: true),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // 静态背景点阵与坐标轴图层 (独立 RepaintBoundary，拖拽期间零重绘)
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              size: size,
+                              isComplex: true,
+                              painter: _ResolutionPadGridPainter(
+                                padMax: _padMax,
+                                origin: origin,
+                                side: side,
+                                colors: colors,
+                              ),
                             ),
                           ),
-                        ),
-                        // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
-                        RepaintBoundary(
-                          child: CustomPaint(
-                            size: size,
-                            painter: _ResolutionPadSelectionPainter(
-                              previewListenable: _previewNotifier,
-                              padMax: _padMax,
-                              origin: origin,
-                              side: side,
-                              colors: colors,
+                          // 动态前景选区、尺寸徽标与手柄图层 (由 ValueNotifier 驱动重绘，零 Widget rebuild)
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              size: size,
+                              painter: _ResolutionPadSelectionPainter(
+                                previewListenable: _previewNotifier,
+                                padMax: _padMax,
+                                origin: origin,
+                                side: side,
+                                colors: colors,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           )

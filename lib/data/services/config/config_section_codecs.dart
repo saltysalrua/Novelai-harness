@@ -298,6 +298,9 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.customLightBackground:
           config.customLightBackgroundColor,
       ConfigStorageKeys.customDarkBackground: config.customDarkBackgroundColor,
+      ConfigStorageKeys.shadowIntensity: shadowIntensityStorage(
+        config.shadowIntensity,
+      ),
       ConfigStorageKeys.localePreference: localePreferenceStorage(
         config.localePreference,
       ),

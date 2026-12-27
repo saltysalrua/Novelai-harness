@@ -46,10 +46,14 @@ class FixedAffixesCardContent extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: ColoredBox(
+            DecoratedBox(
+              decoration: BoxDecoration(
                 color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                boxShadow: context.shadowControl,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -89,10 +93,14 @@ class FixedAffixesCardContent extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: ColoredBox(
+            DecoratedBox(
+              decoration: BoxDecoration(
                 color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                boxShadow: context.shadowControl,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

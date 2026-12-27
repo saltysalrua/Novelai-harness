@@ -189,6 +189,7 @@ abstract final class _CloudSyncDiffCodecs {
     'accentVariant': '强调色方案',
     'accentSeedColor': '手动强调色',
     'backgroundMode': '背景色模式',
+    'shadowIntensity': '界面阴影',
     'localePreference': '界面语言',
     'prefixPrompt': '固定前缀提示词',
     'suffixPrompt': '固定后缀提示词',

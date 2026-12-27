@@ -11,6 +11,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        boxShadow: context.shadowPanel,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -119,6 +120,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       decoration: BoxDecoration(
         color: colors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.xl),
+        boxShadow: context.shadowPanel,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -275,8 +277,8 @@ extension _SettingsDialogLayout on _SettingsDialogState {
   }
 
   static const EdgeInsets _headerSegmentItemPadding = EdgeInsets.symmetric(
-    horizontal: 11,
-    vertical: 5,
+    horizontal: AppSpacing.md,
+    vertical: 6,
   );
 
   Widget _buildHeaderSegmentedBar<T>({

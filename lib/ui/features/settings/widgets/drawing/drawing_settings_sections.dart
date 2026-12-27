@@ -247,6 +247,7 @@ class _NovelAiKeyItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: context.shadowControl,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

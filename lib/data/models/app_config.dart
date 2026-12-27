@@ -64,6 +64,9 @@ class AppConfig {
   /// 自定义深色模式画布背景色 (#RRGGBB，null = 使用默认暗灰 #191919)
   final String? customDarkBackgroundColor;
 
+  /// 界面表面阴影强度 (关闭 / 轻柔 / 立体)，由 AppAccentController 映射到主题
+  final AppShadowIntensity shadowIntensity;
+
   /// 语言偏好 (跟随系统/中文/English)，由 AppLocaleController 映射到 MaterialApp
   final AppLocalePreference localePreference;
 
@@ -305,6 +308,7 @@ class AppConfig {
     this.backgroundMode = AppBackgroundMode.defaultNotion,
     this.customLightBackgroundColor,
     this.customDarkBackgroundColor,
+    this.shadowIntensity = AppShadowIntensity.subtle,
     this.localePreference = AppLocalePreference.system,
     this.uiZoom = 1.0,
     this.mobileDockConfig = const MobileDockConfig(),
@@ -407,6 +411,7 @@ class AppConfig {
     bool clearCustomLightBackgroundColor = false,
     String? customDarkBackgroundColor,
     bool clearCustomDarkBackgroundColor = false,
+    AppShadowIntensity? shadowIntensity,
     AppLocalePreference? localePreference,
     double? uiZoom,
     MobileDockConfig? mobileDockConfig,
@@ -537,6 +542,7 @@ class AppConfig {
       customDarkBackgroundColor: clearCustomDarkBackgroundColor
           ? null
           : (customDarkBackgroundColor ?? this.customDarkBackgroundColor),
+      shadowIntensity: shadowIntensity ?? this.shadowIntensity,
       localePreference: localePreference ?? this.localePreference,
       uiZoom: uiZoom ?? this.uiZoom,
       mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,

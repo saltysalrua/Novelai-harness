@@ -286,6 +286,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
             decoration: BoxDecoration(
               color: colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: context.shadowSurface,
             ),
             child: Row(
               children: [
@@ -741,6 +742,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
           focusBorderRadius: BorderRadius.circular(AppRadius.md),
           backgroundColor: colors.primaryTint,
           hoverColor: colors.primary.withValues(alpha: 0.18),
+          boxShadow: context.shadowControl,
           semanticButton: true,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -797,6 +799,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        boxShadow: context.shadowControl,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

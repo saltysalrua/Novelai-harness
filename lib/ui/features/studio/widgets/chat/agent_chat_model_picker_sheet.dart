@@ -420,6 +420,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(AppRadius.lg),
         ),
+        boxShadow: AppShadows.upwardPopover(context.themeBrightness),
       ),
       child: Row(
         children: [

@@ -621,6 +621,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       customDarkBackgroundColor: _appearanceDraft.customDarkBackgroundColor,
       clearCustomDarkBackgroundColor:
           _appearanceDraft.customDarkBackgroundColor == null,
+      shadowIntensity: _appearanceDraft.shadowIntensity,
       localePreference: _appearanceDraft.localePreference,
       uiZoom: _appearanceDraft.uiZoom,
       mobileDockConfig: _appearanceDraft.mobileDockConfig,

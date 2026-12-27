@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -78,6 +77,7 @@ class AppSettingGroup extends StatelessWidget {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.lg),
+            boxShadow: context.shadowSurface,
           ),
           child: _AppSettingGroupScope(
             child: Column(
@@ -216,10 +216,6 @@ class _AppSettingTileState extends State<AppSettingTile> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final interactive = widget.onTap != null;
-    final hoverDuration = AppMotion.resolveDuration(
-      context,
-      AppMotionDurations.quick,
-    );
 
     final inGroup = _AppSettingGroupScope.isGrouped(context);
     final isSwitchRow =
@@ -244,9 +240,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
               ));
     final resolvedRadius = inGroup ? AppRadius.md : AppRadius.lg;
     final resolvedBg = inGroup
-        ? ((interactive && _hovered)
-              ? colors.cardBackground
-              : colors.cardBackground.withValues(alpha: 0))
+        ? ((interactive && _hovered) ? colors.cardBackground : null)
         : ((interactive && _hovered)
               ? Color.alphaBlend(
                   colors.mutedBackground.withValues(alpha: 0.72),
@@ -254,13 +248,14 @@ class _AppSettingTileState extends State<AppSettingTile> {
                 )
               : colors.elevatedBackground);
 
-    final Widget card = AnimatedContainer(
-      duration: hoverDuration,
-      curve: AppMotionCurves.smoothOut,
+    // 瞬时切换悬停背景（与 AppNavTile / AppTactileSurface 一致），
+    // 避免鼠标扫过列表时出现透明底与阴影交叉插值的灰闪现象
+    final Widget card = Container(
       padding: resolvedPadding,
       decoration: BoxDecoration(
         color: resolvedBg,
         borderRadius: BorderRadius.circular(resolvedRadius),
+        boxShadow: inGroup ? null : context.shadowSurface,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {

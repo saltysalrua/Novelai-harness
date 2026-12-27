@@ -35,22 +35,24 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                 key: Key('inbox_organizer_cat_$category'),
                 tier: AppTactileTier.button,
                 onTap: () => onToggleCategory(category),
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                constraints: const BoxConstraints(minHeight: 34),
+                borderRadius: BorderRadius.circular(AppRadius.md),
                 backgroundColor: allowed
-                    ? colors.primaryTint.withValues(alpha: 0.7)
-                    : colors.elevatedBackground,
+                    ? colors.primaryTint
+                    : colors.cardBackground,
                 hoverColor: allowed
                     ? colors.primaryTint
-                    : colors.mutedBackground.withValues(alpha: 0.7),
+                    : colors.mutedBackground,
                 borderColor: allowed
-                    ? colors.primary.withValues(alpha: 0.55)
-                    : colors.borderSubtle,
+                    ? colors.primary.withValues(alpha: 0.45)
+                    : Colors.transparent,
                 hoverBorderColor: allowed
-                    ? colors.primary.withValues(alpha: 0.75)
-                    : colors.borderHover,
+                    ? colors.primary.withValues(alpha: 0.65)
+                    : Colors.transparent,
+                boxShadow: context.shadowControl,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
+                  horizontal: AppSpacing.md,
+                  vertical: 6,
                 ),
                 semanticLabel: label,
                 semanticToggled: allowed,

@@ -169,7 +169,10 @@ class _AppActionButtonState extends State<AppActionButton> {
                       colors.mutedBackground,
                     )
                   : colors.mutedBackground)
-            : colors.mutedBackground.withValues(alpha: 0.65),
+            : Color.alphaBlend(
+                colors.mutedBackground.withValues(alpha: 0.65),
+                colors.cardBackground,
+              ),
       AppActionButtonVariant.primary =>
         visuallyActive
             ? (_isHovered && enabled ? colors.primaryDark : colors.primary)
@@ -189,9 +192,12 @@ class _AppActionButtonState extends State<AppActionButton> {
             : colors.mutedBackground.withValues(alpha: 0),
       AppActionButtonVariant.tonal =>
         visuallyActive
-            ? (_isHovered && enabled
-                  ? colors.primary.withValues(alpha: 0.18)
-                  : colors.primaryTint)
+            ? Color.alphaBlend(
+                _isHovered && enabled
+                    ? colors.primary.withValues(alpha: 0.18)
+                    : colors.primaryTint,
+                colors.cardBackground,
+              )
             : colors.mutedBackground,
     };
     final borderColor = switch (widget.variant) {
@@ -311,6 +317,12 @@ class _AppActionButtonState extends State<AppActionButton> {
           )
         : text;
 
+    final List<BoxShadow> boxShadow = switch (widget.variant) {
+      AppActionButtonVariant.outlined ||
+      AppActionButtonVariant.tonal when visuallyActive => context.shadowControl,
+      _ => const <BoxShadow>[],
+    };
+
     final surface = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
@@ -325,6 +337,7 @@ class _AppActionButtonState extends State<AppActionButton> {
         border: widget.variant == AppActionButtonVariant.ghost
             ? null
             : Border.all(color: borderColor),
+        boxShadow: boxShadow,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

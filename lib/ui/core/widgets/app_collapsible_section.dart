@@ -303,16 +303,21 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     );
 
     if (widget.isCard) {
-      panel = Container(
+      final cardRadius = BorderRadius.circular(widget.radius);
+      panel = DecoratedBox(
         decoration: BoxDecoration(
           color: widget.backgroundColor ?? colors.cardBackground,
-          borderRadius: BorderRadius.circular(widget.radius),
+          borderRadius: cardRadius,
           border: widget.outlined
               ? Border.all(color: colors.borderDefault)
               : null,
+          boxShadow: widget.outlined ? null : context.shadowSurface,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: panel,
+        child: ClipRRect(
+          borderRadius: cardRadius,
+          clipBehavior: Clip.antiAlias,
+          child: panel,
+        ),
       );
     }
 

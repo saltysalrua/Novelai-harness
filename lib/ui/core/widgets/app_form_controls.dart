@@ -58,7 +58,10 @@ InputDecoration appSoftInputDecoration(
   final resolvedFill =
       fillColor ??
       (readOnly
-          ? colors.mutedBackground.withValues(alpha: 0.65)
+          ? Color.alphaBlend(
+              colors.mutedBackground.withValues(alpha: 0.65),
+              colors.cardBackground,
+            )
           : colors.elevatedBackground);
   final idleSide = outlined
       ? BorderSide(
@@ -228,6 +231,16 @@ class AppTextField extends StatelessWidget {
     if (singleLine) {
       field = Theme(
         data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
+        child: field,
+      );
+    }
+
+    if (!outlined && errorText == null) {
+      field = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          boxShadow: context.shadowControl,
+        ),
         child: field,
       );
     }
@@ -513,6 +526,7 @@ class AppSoftContainer extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? context.colors.elevatedBackground,
         borderRadius: BorderRadius.circular(radius),
+        boxShadow: context.shadowSurface,
       ),
       child: child,
     );
@@ -757,6 +771,7 @@ class AppSelectionPill extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.button,
       onTap: onTap,
+      constraints: const BoxConstraints(minHeight: 34),
       borderRadius: radius,
       focusBorderRadius: radius,
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
@@ -851,6 +866,7 @@ class AppGroupedSection extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor ?? colors.elevatedBackground,
             borderRadius: BorderRadius.circular(radius),
+            boxShadow: context.shadowSurface,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -905,6 +921,7 @@ class AppGroupedRowTile extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.row,
       onTap: onTap,
+      constraints: const BoxConstraints(minHeight: 40),
       borderRadius: radius,
       focusBorderRadius: radius,
       padding: padding,

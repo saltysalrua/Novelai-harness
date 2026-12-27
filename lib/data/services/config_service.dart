@@ -172,6 +172,9 @@ abstract class _ConfigServiceCore {
       customDarkBackgroundColor: prefs.getString(
         ConfigStorageKeys.customDarkBackground,
       ),
+      shadowIntensity: parseShadowIntensity(
+        prefs.getString(ConfigStorageKeys.shadowIntensity),
+      ),
       localePreference: parseLocalePreference(
         prefs.getString(ConfigStorageKeys.localePreference),
       ),

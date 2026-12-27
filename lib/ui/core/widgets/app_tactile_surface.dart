@@ -53,6 +53,12 @@ class AppTactileSurface extends StatefulWidget {
   /// 边框宽度，默认 1.0
   final double borderWidth;
 
+  /// 常态阴影 (无边框触感卡片/胶囊可用多层阴影替代描边)
+  final List<BoxShadow>? boxShadow;
+
+  /// 悬停态阴影 (缺省沿用 [boxShadow])
+  final List<BoxShadow>? hoverBoxShadow;
+
   /// 内部内边距
   final EdgeInsetsGeometry? padding;
 
@@ -114,6 +120,8 @@ class AppTactileSurface extends StatefulWidget {
     this.borderColor,
     this.hoverBorderColor,
     this.borderWidth = 1.0,
+    this.boxShadow,
+    this.hoverBoxShadow,
     this.padding,
     this.alignment,
     this.width,
@@ -189,8 +197,21 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
         ? (widget.hoverBorderColor ?? widget.borderColor)
         : widget.borderColor;
 
+    final effectiveShadows = hovered
+        ? (widget.hoverBoxShadow ?? widget.boxShadow)
+        : widget.boxShadow;
+    final hasShadows =
+        hasVisibleBg && effectiveShadows != null && effectiveShadows.isNotEmpty;
+    // 带阴影表面必须先合成为 100% 不透明实色，防止底部阴影透过半透明背景显露成脏灰底
+    final resolvedBg = (hasShadows && effectiveBg.a < 1.0)
+        ? Color.alphaBlend(effectiveBg, colors.cardBackground)
+        : effectiveBg;
+
     final hasDecoration =
-        hasVisibleBg || hasBorder || widget.clipBehavior != Clip.none;
+        hasVisibleBg ||
+        hasBorder ||
+        hasShadows ||
+        widget.clipBehavior != Clip.none;
     final inner = widget.builder?.call(context, hovered) ?? widget.child!;
 
     final surface = Container(
@@ -202,7 +223,7 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
       clipBehavior: hasDecoration ? widget.clipBehavior : Clip.none,
       decoration: hasDecoration
           ? BoxDecoration(
-              color: hasVisibleBg ? effectiveBg : null,
+              color: hasVisibleBg ? resolvedBg : null,
               borderRadius: resolvedRadius,
               border: hasBorder
                   ? Border.all(
@@ -210,6 +231,7 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
                       width: widget.borderWidth,
                     )
                   : null,
+              boxShadow: hasShadows ? effectiveShadows : null,
             )
           : null,
       child: inner,

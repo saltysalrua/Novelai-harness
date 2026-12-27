@@ -124,12 +124,123 @@ abstract final class AppGlass {
   };
 }
 
-/// 统一阴影层级 (亮暗自适应)
+/// 统一阴影层级 (亮暗自适应轻盈多层阴影)
 ///
-/// 亮色模式维持 Notion 轻投影；暗色模式保持克制的深色下沉投影，
-/// 不做外扩发光 (spreadRadius = 0)，层级区分由表面底色与描边承担。
+/// 采用克制的贴地接触影 (Contact Shadow) + 轻柔环境影 (Ambient) 保留扁平轻纸感，
+/// 同时经 [scale] 响应外观设置中的「界面阴影」强度（`0.0` 关闭 / `1.0` 轻柔 / `1.75` 立体）；
+/// 暗色模式严格保持 `spreadRadius = 0` 且零彩色外发光。
 abstract final class AppShadows {
-  /// 卡片微弱浮起 (微质感，适合工作台悬浮操作坞)
+  static List<BoxShadow> _scaleLayers(
+    List<({double alpha, double blur, double dy})> specs, {
+    required Color shadowColor,
+    required double scale,
+  }) {
+    if (scale <= 0.01) return const <BoxShadow>[];
+    final blurFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.45;
+    final offsetFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.35;
+    return [
+      for (final s in specs)
+        BoxShadow(
+          color: shadowColor.withValues(
+            alpha: (s.alpha * scale).clamp(0.0, 0.72),
+          ),
+          blurRadius: s.blur * blurFactor,
+          offset: Offset(0, s.dy * offsetFactor),
+        ),
+    ];
+  }
+
+  /// L1 控件层轻量双层阴影 (无边框输入框、搜索框、下拉框、柔和按钮、小卡片)
+  static List<BoxShadow> control(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.045, blur: 1.0, dy: 0.5),
+          (alpha: 0.028, blur: 3.0, dy: 1.0),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.22, blur: 1.5, dy: 0.5),
+          (alpha: 0.14, blur: 4.0, dy: 1.5),
+        ],
+      },
+      shadowColor: shadowColor,
+      scale: scale,
+    );
+  }
+
+  /// L2 分组/卡片层贴地双层阴影 (设置分组大卡、无框内容卡、折叠面板、供应商侧栏)
+  static List<BoxShadow> surface(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.042, blur: 1.5, dy: 0.5),
+          (alpha: 0.032, blur: 5.0, dy: 1.5),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.28, blur: 2.0, dy: 1.0),
+          (alpha: 0.18, blur: 6.0, dy: 2.0),
+        ],
+      },
+      shadowColor: shadowColor,
+      scale: scale,
+    );
+  }
+
+  /// L3 主面板层轻柔三层阴影 (设置整页主白卡、窄屏主容器)
+  static List<BoxShadow> panel(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.04, blur: 2.0, dy: 1.0),
+          (alpha: 0.042, blur: 8.0, dy: 2.5),
+          (alpha: 0.03, blur: 18.0, dy: 6.0),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.34, blur: 2.0, dy: 1.0),
+          (alpha: 0.24, blur: 10.0, dy: 3.0),
+          (alpha: 0.18, blur: 20.0, dy: 6.0),
+        ],
+      },
+      shadowColor: shadowColor,
+      scale: scale,
+    );
+  }
+
+  /// 分段选择器滑块自适应轻量双层投影 (亮暗双端均有克制的滑块边界)
+  static List<BoxShadow> segmentedThumb(
+    Color shadowColor, {
+    Brightness brightness = Brightness.light,
+    double scale = 1.0,
+  }) {
+    return _scaleLayers(
+      switch (brightness) {
+        Brightness.light => const [
+          (alpha: 0.055, blur: 1.5, dy: 0.5),
+          (alpha: 0.038, blur: 4.0, dy: 1.0),
+        ],
+        Brightness.dark => const [
+          (alpha: 0.26, blur: 1.5, dy: 0.5),
+          (alpha: 0.16, blur: 4.0, dy: 1.5),
+        ],
+      },
+      shadowColor: shadowColor,
+      scale: scale,
+    );
+  }
+
+  /// 卡片微弱浮起 (双层微质感，适合工作台悬浮操作坞与卡片悬停)
   static List<BoxShadow> subtle(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -137,22 +248,32 @@ abstract final class AppShadows {
     return switch (brightness) {
       Brightness.light => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.06),
-          blurRadius: 8,
+          color: shadowColor.withValues(alpha: 0.045),
+          blurRadius: 1.5,
+          offset: const Offset(0, 0.5),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.04),
+          blurRadius: 6,
           offset: const Offset(0, 2),
         ),
       ],
       Brightness.dark => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.24),
-          blurRadius: 8,
+          color: shadowColor.withValues(alpha: 0.26),
+          blurRadius: 2,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.18),
+          blurRadius: 7,
           offset: const Offset(0, 2),
         ),
       ],
     };
   }
 
-  /// 下拉菜单与浮动弹出层
+  /// 下拉菜单与浮动弹出层 (三层阴影)
   static List<BoxShadow> elevated(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -160,22 +281,42 @@ abstract final class AppShadows {
     return switch (brightness) {
       Brightness.light => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.12),
-          blurRadius: 16,
-          offset: const Offset(0, 4),
+          color: shadowColor.withValues(alpha: 0.055),
+          blurRadius: 2.5,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.075),
+          blurRadius: 10,
+          offset: const Offset(0, 3.5),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.055),
+          blurRadius: 20,
+          offset: const Offset(0, 7),
         ),
       ],
       Brightness.dark => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.40),
-          blurRadius: 18,
+          color: shadowColor.withValues(alpha: 0.42),
+          blurRadius: 3,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.34),
+          blurRadius: 12,
           offset: const Offset(0, 4),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.24),
+          blurRadius: 22,
+          offset: const Offset(0, 7),
         ),
       ],
     };
   }
 
-  /// 模态居中弹窗
+  /// 模态居中弹窗 (三层深阴影)
   static List<BoxShadow> dialog(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -183,15 +324,35 @@ abstract final class AppShadows {
     return switch (brightness) {
       Brightness.light => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.20),
-          blurRadius: 28,
-          offset: const Offset(0, 8),
+          color: shadowColor.withValues(alpha: 0.07),
+          blurRadius: 3.5,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.10),
+          blurRadius: 16,
+          offset: const Offset(0, 5),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.12),
+          blurRadius: 32,
+          offset: const Offset(0, 10),
         ),
       ],
       Brightness.dark => [
         BoxShadow(
           color: shadowColor.withValues(alpha: 0.50),
-          blurRadius: 32,
+          blurRadius: 4,
+          offset: const Offset(0, 1),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.40),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
+        ),
+        BoxShadow(
+          color: shadowColor.withValues(alpha: 0.32),
+          blurRadius: 34,
           offset: const Offset(0, 10),
         ),
       ],

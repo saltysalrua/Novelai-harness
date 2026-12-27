@@ -246,6 +246,15 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
     )!;
     final cardOpacity = _cardOpacity(t, isClosing: isClosing);
     final cardRadius = ui.lerpDouble(AppRadius.lg, AppRadius.xl, t)!;
+    final cardBorderRadius = BorderRadius.circular(cardRadius);
+    final panelShadows = cardOpacity <= 0.01
+        ? const <BoxShadow>[]
+        : [
+            for (final s in context.shadowPanel)
+              s.copyWith(
+                color: s.color.withValues(alpha: s.color.a * cardOpacity),
+              ),
+          ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -262,25 +271,31 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
           ),
         ),
         Expanded(
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
               0,
               AppSpacing.sm,
               AppSpacing.sm,
               AppSpacing.sm,
             ),
-            decoration: BoxDecoration(
-              color: colors.cardBackground.withValues(
-                alpha: colors.cardBackground.a * cardOpacity,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.cardBackground.withValues(
+                  alpha: colors.cardBackground.a * cardOpacity,
+                ),
+                borderRadius: cardBorderRadius,
+                boxShadow: panelShadows,
               ),
-              borderRadius: BorderRadius.circular(cardRadius),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: OverflowBox(
-              minWidth: isAtRest ? null : finalCardInnerWidth,
-              maxWidth: isAtRest ? null : finalCardInnerWidth,
-              alignment: Alignment.topRight,
-              child: wideCardContentChild,
+              child: ClipRRect(
+                borderRadius: cardBorderRadius,
+                clipBehavior: Clip.antiAlias,
+                child: OverflowBox(
+                  minWidth: isAtRest ? null : finalCardInnerWidth,
+                  maxWidth: isAtRest ? null : finalCardInnerWidth,
+                  alignment: Alignment.topRight,
+                  child: wideCardContentChild,
+                ),
+              ),
             ),
           ),
         ),

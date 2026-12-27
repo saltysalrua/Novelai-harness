@@ -191,6 +191,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
         border: isSelectedInCanvas
             ? Border.all(color: colors.primary, width: 1.8)
             : null,
+        boxShadow: context.shadowSurface,
       ),
       child: AnimatedOpacity(
         duration: animDuration,
@@ -347,11 +348,15 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
               ),
               const SizedBox(height: AppSpacing.sm),
 
-              // 正向提示词输入区（柔和卡片底块，零硬线框）
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: ColoredBox(
+              // 正向提示词输入区（多层轻投影卡片底块，零硬线框）
+              DecoratedBox(
+                decoration: BoxDecoration(
                   color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: ResizableTextField(
                     controller: _promptController,
                     onChanged: (value) =>
@@ -381,11 +386,15 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
               ),
               const SizedBox(height: AppSpacing.sm),
 
-              // 负面提示词输入区（柔和卡片底块，零硬线框）
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: ColoredBox(
+              // 负面提示词输入区（多层轻投影卡片底块，零硬线框）
+              DecoratedBox(
+                decoration: BoxDecoration(
                   color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  boxShadow: context.shadowControl,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                   child: ResizableTextField(
                     controller: _negativeController,
                     onChanged: (value) =>
@@ -473,6 +482,7 @@ class _PositionPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: isSelected ? colors.primary : colors.cardBackground,
             borderRadius: BorderRadius.circular(AppRadius.pill),
+            boxShadow: context.shadowControl,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

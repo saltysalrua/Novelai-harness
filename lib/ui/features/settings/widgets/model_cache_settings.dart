@@ -77,7 +77,10 @@ class ModelCacheSettings extends StatelessWidget {
           expand: embedded,
           scrollable: !embedded,
           fontSize: 12,
-          itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          itemPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: 6,
+          ),
           onValueChanged: _selectTier,
           items: [
             AppSegmentedItem(value: _CacheTier.off, label: l10n.commonOff),

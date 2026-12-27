@@ -202,7 +202,11 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
 
     final isDark = context.isDarkMode;
     List<BoxShadow>? shadows;
-    if (widget.elevated) {
+    if (resolvedBorderWidth <= 0) {
+      shadows = widget.elevated
+          ? context.shadowElevated
+          : context.shadowSurface;
+    } else if (widget.elevated) {
       shadows = context.shadowSubtle;
     } else if (!isDark && _isHovered && isInteractive) {
       shadows = context.shadowSubtle;

@@ -434,6 +434,24 @@ abstract class AppLocalizations {
   /// **'画布背景色'**
   String get settingsBackgroundColor;
 
+  /// No description provided for @settingsShadowIntensity.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面阴影'**
+  String get settingsShadowIntensity;
+
+  /// No description provided for @shadowIntensitySubtle.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻柔'**
+  String get shadowIntensitySubtle;
+
+  /// No description provided for @shadowIntensityElevated.
+  ///
+  /// In zh, this message translates to:
+  /// **'立体'**
+  String get shadowIntensityElevated;
+
   /// No description provided for @colorPickerTitle.
   ///
   /// In zh, this message translates to:

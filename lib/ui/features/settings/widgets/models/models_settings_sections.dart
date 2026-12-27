@@ -81,66 +81,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
     return '${provider.name} · $modelLabel';
   }
 
-  /// 弹出统一的无框「选择模型」弹层（用于模型总览的默认对话、AI 图像编辑、压缩、整理模型）
-  Future<void> _openRoleModelPicker({
-    required String title,
-    required String currentProviderId,
-    required String currentModelId,
-    required String? clearLabel,
-    required bool imageModelsOnly,
-    required void Function(String providerId, String modelId) onSelected,
-  }) async {
-    final l10n = context.l10n;
-    final providers = _draft.snapshotProviders(
-      l10n.settingsCustomProviderDefaultName,
-    );
-    final isNarrow = MediaQuery.sizeOf(context).width < 680;
-    final content = _RoleModelPickerBody(
-      title: title,
-      providers: providers,
-      selectedProviderId: currentProviderId,
-      selectedModelId: currentModelId,
-      clearLabel: clearLabel,
-      imageModelsOnly: imageModelsOnly,
-      onPick: (providerId, modelId) {
-        Navigator.of(context).pop();
-        _mutateState(() => onSelected(providerId, modelId));
-      },
-    );
-
-    if (isNarrow) {
-      await showAppBottomSheet<void>(
-        context: context,
-        maxHeightFactor: 0.76,
-        builder: (_) => content,
-      );
-      return;
-    }
-
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AppDialogScaffold(
-        title: title,
-        minimalChrome: true,
-        width: 460,
-        maxHeight: 540,
-        body: _RoleModelPickerBody(
-          title: null,
-          providers: providers,
-          selectedProviderId: currentProviderId,
-          selectedModelId: currentModelId,
-          clearLabel: clearLabel,
-          imageModelsOnly: imageModelsOnly,
-          onPick: (providerId, modelId) {
-            Navigator.of(context).pop();
-            _mutateState(() => onSelected(providerId, modelId));
-          },
-        ),
-      ),
-    );
-  }
-
-  /// 一级页：模型总览（统一单行风格的供应商入口 + 全部默认模型）
+  /// 一级页：模型总览（统一单行风格的供应商入口 + 与「绘画 → 模型与采样器」同款的默认模型锚定下拉行）
   Widget _buildOverviewView(BuildContext context) {
     final l10n = context.l10n;
     final providers = _draft.snapshotProviders(
@@ -200,7 +141,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppGroupedSection(
+              AppSettingGroup(
                 title: l10n.settingsModelsProviderSection,
                 children: [
                   AppGroupedRowTile(
@@ -215,36 +156,52 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),
-              AppGroupedSection(
+              AppSettingGroup(
                 title: l10n.settingsModelsDefaultSection,
                 children: [
                   for (var i = 0; i < roleItems.length; i++)
-                    AppGroupedRowTile(
-                      key: ValueKey('models_overview_role_$i'),
-                      title: roleItems[i].labelOf(l10n),
-                      valueText: _formatModelSummary(
-                        providers,
-                        providerId: roleItems[i].getProviderId(),
-                        modelId: roleItems[i].getModelId(),
-                        emptyLabel: roleItems[i].emptyLabelOf(l10n),
-                      ),
-                      onTap: () {
-                        final item = roleItems[i];
-                        final allowClear = i != 0;
-                        unawaited(
-                          _openRoleModelPicker(
-                            title: item.labelOf(l10n),
-                            currentProviderId: item.getProviderId(),
-                            currentModelId: item.getModelId(),
-                            clearLabel: allowClear
-                                ? item.emptyLabelOf(l10n)
-                                : null,
-                            imageModelsOnly: item.imageModelsOnly,
-                            onSelected: item.onChanged,
-                          ),
-                        );
-                      },
-                    ),
+                    () {
+                      final item = roleItems[i];
+                      final allowClear = i != 0;
+                      return AppPopoverRowTile<
+                        ({String providerId, String modelId})
+                      >(
+                        key: ValueKey('models_overview_role_$i'),
+                        title: item.labelOf(l10n),
+                        valueLabel: _formatModelSummary(
+                          providers,
+                          providerId: item.getProviderId(),
+                          modelId: item.getModelId(),
+                          emptyLabel: item.emptyLabelOf(l10n),
+                        ),
+                        minMenuWidth: 280,
+                        maxMenuWidth: 380,
+                        maxMenuHeight: 420,
+                        onSelected: (picked) => _mutateState(
+                          () =>
+                              item.onChanged(picked.providerId, picked.modelId),
+                        ),
+                        popoverBuilder: (popoverContext) =>
+                            _RoleModelPickerBody(
+                              providers: _draft.snapshotProviders(
+                                l10n.settingsCustomProviderDefaultName,
+                              ),
+                              selectedProviderId: item.getProviderId(),
+                              selectedModelId: item.getModelId(),
+                              clearLabel: allowClear
+                                  ? item.emptyLabelOf(l10n)
+                                  : null,
+                              imageModelsOnly: item.imageModelsOnly,
+                              onPick: (providerId, modelId) =>
+                                  Navigator.of(
+                                    popoverContext,
+                                  ).pop<({String providerId, String modelId})>((
+                                    providerId: providerId,
+                                    modelId: modelId,
+                                  )),
+                            ),
+                      );
+                    }(),
                 ],
               ),
             ],
@@ -307,6 +264,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: context.shadowSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -414,6 +372,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                 ),
                 backgroundColor: colors.elevatedBackground,
                 hoverColor: colors.mutedBackground,
+                boxShadow: context.shadowControl,
                 semanticButton: true,
                 child: Row(
                   children: [
@@ -791,9 +750,8 @@ class _ProviderSwitchBottomSheetState
   }
 }
 
-/// 跨供应商统一「默认模型」选择器主体（搜索 + 可选清空/跟随项 + 按供应商分组列表）
+/// 跨供应商统一「默认模型」锚定浮层选择器主体（搜索 + 可选清空/跟随项 + 按供应商分组列表）
 class _RoleModelPickerBody extends StatefulWidget {
-  final String? title;
   final List<LlmProviderConfig> providers;
   final String selectedProviderId;
   final String selectedModelId;
@@ -802,7 +760,6 @@ class _RoleModelPickerBody extends StatefulWidget {
   final void Function(String providerId, String modelId) onPick;
 
   const _RoleModelPickerBody({
-    required this.title,
     required this.providers,
     required this.selectedProviderId,
     required this.selectedModelId,
@@ -854,33 +811,24 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
         widget.selectedModelId.trim().isEmpty;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        AppSpacing.lg,
-      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.title != null) ...[
-            Text(
-              widget.title!,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.sm,
             ),
-            const SizedBox(height: AppSpacing.md),
-          ],
-          AppSearchField(
-            hintText: l10n.settingsSearchModelHint,
-            debounceDuration: const Duration(milliseconds: 120),
-            onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
+            child: AppSearchField(
+              hintText: l10n.settingsSearchModelHint,
+              debounceDuration: const Duration(milliseconds: 120),
+              onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
+            ),
           ),
-          const SizedBox(height: AppSpacing.sm),
           if (widget.clearLabel != null && _query.isEmpty) ...[
             AppTactileSurface(
               tier: AppTactileTier.row,
