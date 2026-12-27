@@ -41,11 +41,13 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        enablePersistence: true,
-        enableWatermark: true,
-        watermarkBytes: watermarkPng,
-        autoSave: false,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          enablePersistence: true,
+          enableWatermark: true,
+          watermarkBytes: watermarkPng,
+          autoSave: false,
+        ),
       );
 
       expect(results, hasLength(1));
@@ -75,8 +77,10 @@ void main() {
       final results = await repo.generate(
         apiKey: 'test-key',
         params: _params,
-        saveDir: saveDir.path,
-        autoSave: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          autoSave: true,
+        ),
       );
 
       final image = results.first;
@@ -152,7 +156,7 @@ void main() {
 
       final saved = await repo.saveUnsavedImageToDisk(
         imageId: 'u1',
-        saveDir: saveDir.path,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
       );
 
       expect(saved, isNotNull);
@@ -168,7 +172,7 @@ void main() {
       // 重复保存直接返回不再写文件
       final again = await repo.saveUnsavedImageToDisk(
         imageId: 'u1',
-        saveDir: saveDir.path,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
       );
       expect(again!.isUnsaved, isFalse);
       expect(again.localFilePath, equals(saved.localFilePath));
@@ -195,9 +199,11 @@ void main() {
 
       final saved = await repo.saveUnsavedImageToDisk(
         imageId: 'u2',
-        saveDir: saveDir.path,
-        stripMetadata: true,
-        keepOriginalImage: true,
+        persistence: ImagePersistenceOptions(
+          saveDir: saveDir.path,
+          stripMetadata: true,
+          keepOriginalImage: true,
+        ),
       );
 
       expect(saved, isNotNull);
@@ -366,7 +372,7 @@ void main() {
       };
       await repo.saveUnsavedImageToDisk(
         imageId: original.id,
-        saveDir: saveDir.path,
+        persistence: ImagePersistenceOptions(saveDir: saveDir.path),
       );
       expect(repo.history.map((image) => image.id), ['newer', 'original']);
       expect(repo.history.first.isUnsaved, isTrue);

@@ -71,14 +71,22 @@ class NovelAiService {
     }
   }
 
+  void _requireApiKey(String apiKey, {bool shortMessage = false}) {
+    if (apiKey.trim().isEmpty) {
+      throw NovelAiException(
+        shortMessage
+            ? '未配置 NovelAI API Key。'
+            : '未配置 NovelAI API Key，请在设置中输入有效的 Token。',
+      );
+    }
+  }
+
   /// 实时流式生成插画 (输出中间去噪步数预览与最终成图)
   Stream<NaiStreamProgress> generateImageStream({
     required String apiKey,
     required NaiGenerationParams params,
   }) async* {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
-    }
+    _requireApiKey(apiKey);
 
     // 官方流式端点仅支持 V4+ 模型，旧模型静默降级为标准 ZIP 归档模式
     // (必须在拿锁前判断：generateImage 内部会自行加锁，不可重入)
@@ -131,9 +139,7 @@ class NovelAiService {
     required String apiKey,
     required NaiGenerationParams params,
   }) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
-    }
+    _requireApiKey(apiKey);
 
     return _lock.runExclusive(() async {
       final preparedRefs = await _preparePreciseReferences(
@@ -180,11 +186,9 @@ class NovelAiService {
     required NaiModel model,
     double informationExtracted = 1.0,
   }) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
-    }
+    _requireApiKey(apiKey);
     if (!model.usesEncodedVibeTransfer) {
-      throw StateError('当前模型 (${model.label}) 不使用服务端 Vibe 编码。');
+      throw NovelAiException('当前模型 (${model.label}) 不使用服务端 Vibe 编码。');
     }
     return _lock.runExclusive(
       () => _encodeVibeLocked(
@@ -245,7 +249,7 @@ class NovelAiService {
     }
 
     if (response.bodyBytes.isEmpty) {
-      throw Exception('Vibe 编码响应为空。');
+      throw const NovelAiException('Vibe 编码响应为空。');
     }
     return base64EncodeIsolated(response.bodyBytes);
   }
@@ -270,7 +274,7 @@ class NovelAiService {
       }
       final raw = vibe.rawImageBytes;
       if (raw == null || raw.isEmpty) {
-        throw StateError('Vibe「${vibe.displayName}」缺少当前模型编码且无原始图片。');
+        throw NovelAiException('Vibe「${vibe.displayName}」缺少当前模型编码且无原始图片。');
       }
       final encoding = await _encodeVibeLocked(
         apiKey: apiKey,
@@ -294,9 +298,7 @@ class NovelAiService {
     double strength = 0.70,
     double noise = 0.00,
   }) async* {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
-    }
+    _requireApiKey(apiKey);
 
     if (!params.model.isV4OrAbove) {
       final images = await generateInfill(
@@ -384,9 +386,7 @@ class NovelAiService {
     double strength = 0.70,
     double noise = 0.00,
   }) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key，请在设置中输入有效的 Token。');
-    }
+    _requireApiKey(apiKey);
 
     final preparedRefs = await _preparePreciseReferences(
       params,
@@ -428,9 +428,7 @@ class NovelAiService {
     required String apiKey,
     required Uint8List imageBytes,
   }) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key。');
-    }
+    _requireApiKey(apiKey, shortMessage: true);
 
     return _lock.runExclusive(() async {
       http.Response response = await _postMultipartUpscale(
@@ -452,7 +450,7 @@ class NovelAiService {
 
       final raw = response.bodyBytes;
       if (raw.isEmpty) {
-        throw Exception('未从返回数据中解析到放大后的图片。');
+        throw const NovelAiException('未从返回数据中解析到放大后的图片。');
       }
 
       // 优先按 ZIP 归档解包；非打包响应则直接作为裸图片字节返回
@@ -546,9 +544,7 @@ class NovelAiService {
 
   /// 查询账号与 V5 体力池信息
   Future<NaiAccountInfo> fetchAccountInfo({required String apiKey}) async {
-    if (apiKey.trim().isEmpty) {
-      throw Exception('未配置 NovelAI API Key。');
-    }
+    _requireApiKey(apiKey, shortMessage: true);
 
     final uri = Uri.parse(_userDataEndpoint);
     final response = await _httpClient

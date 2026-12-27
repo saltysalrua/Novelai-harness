@@ -26,7 +26,6 @@ class HarnessInputQueue {
   int get steeringLength => _steering.length;
   int get followUpLength => _followUp.length;
   bool get hasSteering => _steering.isNotEmpty;
-  bool get hasFollowUp => _followUp.isNotEmpty;
   List<QueuedAgentInput> get steeringItems => List.unmodifiable(_steering);
   List<QueuedAgentInput> get followUpItems => List.unmodifiable(_followUp);
 

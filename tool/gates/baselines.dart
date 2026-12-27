@@ -17,8 +17,6 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/atomic_file_writer.dart': 4,
   'lib/data/services/cloud_sync_crypto.dart': 1,
   'lib/data/services/cloud_sync_service.dart': 2,
-  'lib/data/services/comfyui_service.dart': 2,
-  'lib/data/services/danbooru_search_service.dart': 1,
   'lib/data/services/danbooru_vector/danbooru_vector_bundle_downloader.dart': 3,
   'lib/data/services/novelai/novelai_msgpack_stream.dart': 1,
   'lib/data/services/prompt_library/prompt_library_preview_asset_store.dart': 7,
@@ -64,7 +62,6 @@ const Map<String, int> kHarnessToolsToDartUiBaseline = {};
 const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/canvas_board_models.dart': 1,
   'lib/data/models/image_annotation.dart': 1,
-  'lib/data/models/image_palette.dart': 1,
   'lib/data/models/inpaint_models.dart': 1,
   'lib/data/repositories/novelai_repository.dart': 1,
   'lib/data/services/annotation_overlay_renderer.dart': 2,

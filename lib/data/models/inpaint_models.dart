@@ -203,6 +203,47 @@ abstract final class AiEditOptions {
   static const List<String> uiThinkingLevels = ['', ...thinkingLevels];
 }
 
+/// AI 整图编辑请求选项参数对象（封装比例、分辨率、任务类型、透明背景、思考强度与多轮会话 ID）。
+class AiImageEditOptions {
+  final String aspectRatio;
+  final String imageResolution;
+  final AiImageEditTask task;
+  final bool transparentBackground;
+  final String thinkingLevel;
+  final String? previousInteractionId;
+
+  const AiImageEditOptions({
+    this.aspectRatio = '',
+    this.imageResolution = '',
+    this.task = AiImageEditTask.edit,
+    this.transparentBackground = false,
+    this.thinkingLevel = '',
+    this.previousInteractionId,
+  });
+
+  AiImageEditOptions copyWith({
+    String? aspectRatio,
+    String? imageResolution,
+    AiImageEditTask? task,
+    bool? transparentBackground,
+    String? thinkingLevel,
+    String? previousInteractionId,
+    bool clearPreviousInteractionId = false,
+  }) {
+    return AiImageEditOptions(
+      aspectRatio: aspectRatio ?? this.aspectRatio,
+      imageResolution: imageResolution ?? this.imageResolution,
+      task: task ?? this.task,
+      transparentBackground:
+          transparentBackground ?? this.transparentBackground,
+      thinkingLevel: thinkingLevel ?? this.thinkingLevel,
+      previousInteractionId: clearPreviousInteractionId
+          ? null
+          : (previousInteractionId ?? this.previousInteractionId),
+    );
+  }
+}
+
 /// 焦点重绘几何信息 (对齐 Aaalice / NovelAI 空间布局标准)
 class InpaintGeometry {
   /// 待修复目标在原图中的绝对像素矩形边界

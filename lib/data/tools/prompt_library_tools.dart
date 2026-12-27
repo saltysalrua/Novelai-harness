@@ -96,6 +96,42 @@ typedef PromptLibraryApplyEntryCallback =
       Set<String>? selectedVibeRefIds,
     });
 
+/// 校验并规范化批量工具参数（非空对象数组 [listKey]，或单条参数兜底）。
+({List<Map<String, dynamic>>? specs, ToolResult? error}) _normalizeBatchSpecs(
+  String toolCallId,
+  Map<String, dynamic> args,
+  String listKey,
+) {
+  final rawSpecs = args[listKey];
+  final specs = <Map<String, dynamic>>[];
+  if (rawSpecs != null) {
+    if (rawSpecs is! List || rawSpecs.isEmpty) {
+      return (
+        specs: null,
+        error: ToolResult.error(
+          toolCallId: toolCallId,
+          content: '$listKey 必须是非空对象数组。',
+        ),
+      );
+    }
+    for (final item in rawSpecs) {
+      if (item is! Map) {
+        return (
+          specs: null,
+          error: ToolResult.error(
+            toolCallId: toolCallId,
+            content: '$listKey 必须是非空对象数组。',
+          ),
+        );
+      }
+      specs.add(item.cast<String, dynamic>());
+    }
+  } else {
+    specs.add(args);
+  }
+  return (specs: specs, error: null);
+}
+
 /// 格式化单条词库条目为可读文本
 String formatPromptComboEntry(
   PromptComboEntry entry, {

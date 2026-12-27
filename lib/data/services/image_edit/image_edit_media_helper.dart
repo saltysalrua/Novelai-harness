@@ -5,8 +5,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
-import 'package:novelai_harness/data/models/image_binary_helpers.dart';
 import 'package:novelai_harness/data/services/image_edit/image_edit_models.dart';
 
 /// SVG 魔数探测时最多解码的头部 UTF-8 字节数 (覆盖 BOM、XML 声明、注释与 DOCTYPE)

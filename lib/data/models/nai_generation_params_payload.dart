@@ -282,34 +282,6 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
     ));
   }
 
-  Future<Map<String, dynamic>> _buildInfillApiPayloadAsync({
-    required Uint8List sourceBytes,
-    required Uint8List maskBytes,
-    required int requestWidth,
-    required int requestHeight,
-    double strength = 0.70,
-    double noise = 0.00,
-    bool streaming = false,
-    List<String>? preparedReferenceImages,
-  }) async {
-    final encoded = await Future.wait<String>([
-      base64EncodeIsolated(sourceBytes),
-      base64EncodeIsolated(maskBytes),
-    ]);
-    return _buildInfillApiPayload(
-      sourceBytes: sourceBytes,
-      maskBytes: maskBytes,
-      requestWidth: requestWidth,
-      requestHeight: requestHeight,
-      strength: strength,
-      noise: noise,
-      streaming: streaming,
-      preparedReferenceImages: preparedReferenceImages,
-      preparedSourceBase64: encoded[0],
-      preparedMaskBase64: encoded[1],
-    );
-  }
-
   Map<String, dynamic> _buildInfillApiPayload({
     required Uint8List sourceBytes,
     required Uint8List maskBytes,

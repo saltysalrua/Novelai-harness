@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/prompt_organizer_log_
 
 export 'package:novelai_harness/ui/features/studio/widgets/prompt_inbox_organizer_settings_dialog.dart';
 
-/// 待整理区后台整理实时日志面板（监听独立 inboxOrganizerNotifier，不引发全局重建）
+/// 待整理区后台整理实时日志面板（监听独立 inboxOrganizer 分片通知器，不引发全局重建）
 ///
 /// 视觉语言与 Agent 对话卡片保持一致：
 /// 顶部矩阵点动效 + 呼吸扫光状态栏；正文按时间线轨道呈现系统节点、可折叠思考/工具详情与柔和错误卡片。

@@ -7,10 +7,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
 import 'package:novelai_harness/data/services/image_file_store.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
     show MediaGalleryExportFn;
@@ -379,34 +379,30 @@ class NovelAiHistoryStore {
   Future<({String? filePath, String? originalFilePath, bool isUnsaved})>
   persistImageFiles({
     required List<int> rawBytes,
-    required String saveDir,
     required String baseName,
     required ImageSaveContext namingContext,
-    String imageSaveTemplate = '',
-    required bool autoSave,
-    required bool stripMetadata,
-    required bool enableWatermark,
-    required bool keepOriginalImage,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
+    required ImagePersistenceOptions persistence,
     String? existingOriginalPath,
   }) async {
+    final saveDir = persistence.saveDir;
     final originalPath =
         existingOriginalPath ??
         await writeImageFile(cacheDirOf(saveDir), '$baseName.png', rawBytes);
     if (saveDir.isNotEmpty && originalPath == null) {
       throw FileSystemException('无法保存工作台原图缓存', cacheDirOf(saveDir));
     }
-    if (!autoSave) {
+    if (!persistence.autoSave) {
       return (
         filePath: originalPath,
         originalFilePath: originalPath,
         isUnsaved: true,
       );
     }
+    final watermarkConfig = persistence.watermarkConfig;
+    final watermarkBytes = persistence.watermarkBytes;
     final needsProcessing =
-        stripMetadata ||
-        (enableWatermark &&
+        persistence.stripMetadata ||
+        (persistence.enableWatermark &&
             watermarkBytes != null &&
             watermarkBytes.isNotEmpty) ||
         (watermarkConfig?.blindEnabled == true &&
@@ -419,15 +415,15 @@ class NovelAiHistoryStore {
     final fileBytes = needsProcessing
         ? await WatermarkService.processExportImage(
             rawBytes: source,
-            stripMetadata: stripMetadata,
-            enableWatermark: enableWatermark,
+            stripMetadata: persistence.stripMetadata,
+            enableWatermark: persistence.enableWatermark,
             watermarkConfig: watermarkConfig,
             watermarkBytes: watermarkBytes,
           )
         : source;
     String? filePath;
     final relativePath = ImageSavePathService.resolve(
-      imageSaveTemplate,
+      persistence.imageSaveTemplate,
       namingContext,
     );
     if (saveDir.isNotEmpty) {
@@ -436,7 +432,9 @@ class NovelAiHistoryStore {
           root: saveDir,
           relativePath: relativePath,
           bytes: fileBytes,
-          originalBytes: needsProcessing && keepOriginalImage ? rawBytes : null,
+          originalBytes: needsProcessing && persistence.keepOriginalImage
+              ? rawBytes
+              : null,
         );
       } on FileSystemException {
         // 导出失败仍保留原图缓存与未保存状态，允许用户更换目录后重试。

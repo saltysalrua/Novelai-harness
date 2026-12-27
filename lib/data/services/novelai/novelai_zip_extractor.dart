@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/data/models/novelai_exception.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
 
 const int _maxNovelAiZipEntries = 32;
@@ -36,7 +37,7 @@ List<Uint8List> extractImagesFromNovelAiZipBytes(
   }
 
   if (images.isEmpty) {
-    throw Exception('压缩包内未找到有效图像文件。');
+    throw const NovelAiException('压缩包内未找到有效图像文件。');
   }
 
   return images;
@@ -51,7 +52,7 @@ Future<List<Uint8List>> extractImagesFromNovelAiZipIsolated(
       IsolateBytes(zipBytes),
     );
   } catch (e) {
-    throw Exception('解析图片数据流失败: $e');
+    throw NovelAiException('解析图片数据流失败: $e');
   }
 }
 

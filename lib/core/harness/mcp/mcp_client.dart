@@ -237,8 +237,9 @@ class HttpMcpClient implements McpClient {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final detail = response.body.trim();
-      throw StateError(
+      throw McpException(
         'MCP HTTP 请求失败 (${response.statusCode})${detail.isNotEmpty ? ': ${_truncate(detail, 240)}' : ''}',
+        statusCode: response.statusCode,
       );
     }
 
@@ -253,7 +254,10 @@ class HttpMcpClient implements McpClient {
     if (decoded['error'] case final Map<Object?, Object?> err) {
       final code = err['code'];
       final message = err['message'] ?? '未知错误';
-      throw StateError('MCP 错误 ($code): $message');
+      throw McpException(
+        'MCP 错误 ($code): $message',
+        rpcCode: code is int ? code : int.tryParse('$code'),
+      );
     }
     return decoded['result'];
   }
@@ -374,7 +378,7 @@ class StdioMcpClient implements McpClient {
           final tail = _stderrTail.isEmpty
               ? ''
               : '\nstderr: ${_stderrTail.join(' | ')}';
-          _failAllPending(StateError('MCP 进程已退出 (code=$code)$tail'));
+          _failAllPending(McpException('MCP 进程已退出 (code=$code)$tail'));
           _initialized = false;
         }
       }),
@@ -413,7 +417,7 @@ class StdioMcpClient implements McpClient {
   void _writeJsonLine(Map<String, dynamic> payload) {
     final process = _process;
     if (process == null) {
-      throw StateError('MCP Stdio 进程未启动。');
+      throw const McpException('MCP Stdio 进程未启动。');
     }
     process.stdin.writeln(jsonEncode(payload));
   }
@@ -440,8 +444,10 @@ class StdioMcpClient implements McpClient {
         },
       );
       if (response['error'] case final Map<Object?, Object?> err) {
-        throw StateError(
-          'MCP 错误 (${err['code']}): ${err['message'] ?? '未知错误'}',
+        final code = err['code'];
+        throw McpException(
+          'MCP 错误 ($code): ${err['message'] ?? '未知错误'}',
+          rpcCode: code is int ? code : int.tryParse('$code'),
         );
       }
       return response['result'];

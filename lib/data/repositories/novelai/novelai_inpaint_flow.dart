@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
+import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai/novelai_history_store.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/image_edit_service.dart';
 import 'package:novelai_harness/data/services/image_metadata_service.dart';
-import 'package:novelai_harness/data/services/image_save_path_service.dart';
 import 'package:novelai_harness/data/services/inpaint_service.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart'
@@ -195,33 +195,20 @@ class NovelAiInpaintFlow {
 
   Future<NaiGeneratedImage> _persistInpaintResult({
     required List<int> rawFinal,
-    required NaiGenerationParams requestParams,
+    required NaiGenerationParams displayParams,
     required int seed,
-    required int srcW,
-    required int srcH,
-    required String saveDir,
-    required bool enablePersistence,
-    required int maxImages,
-    required bool stripMetadata,
-    required bool enableWatermark,
-    required bool keepOriginalImage,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    required bool autoSave,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
     String filePrefix = 'nai_inpaint',
     String idSuffix = 'inpaint',
     bool persistHistoryNow = true,
     String? outputModel,
-    bool isAiEdited = false,
   }) async {
     final now = DateTime.now();
     final timeStr = DateFormat('yyyyMMdd_HHmmss').format(now);
-    final displayParams = requestParams.copyWith(width: srcW, height: srcH);
+    final isAiEdited = outputModel != null;
 
     final files = await historyStore.persistImageFiles(
       rawBytes: rawFinal,
-      saveDir: saveDir,
       baseName: '${filePrefix}_${timeStr}_$seed',
       namingContext: ImageSaveContext(
         params: displayParams,
@@ -230,13 +217,7 @@ class NovelAiInpaintFlow {
         prefix: filePrefix,
         outputModel: outputModel,
       ),
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
+      persistence: persistence,
     );
     final generatedImage = await historyStore.recordGenerated(
       id: '${now.millisecondsSinceEpoch}_$idSuffix',
@@ -254,9 +235,9 @@ class NovelAiInpaintFlow {
 
     if (persistHistoryNow) {
       await historyStore.finalizeHistoryUpdate(
-        saveDir: saveDir,
-        enablePersistence: enablePersistence,
-        maxImages: maxImages,
+        saveDir: persistence.saveDir,
+        enablePersistence: persistence.enablePersistence,
+        maxImages: persistence.maxImages,
       );
     }
     return generatedImage;
@@ -267,16 +248,7 @@ class NovelAiInpaintFlow {
     required Uint8List sourceImageBytes,
     required InpaintParams inpaintParams,
     required NaiGenerationParams generationParams,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async* {
     final prepared = await _prepareInpaintRequest(
       sourceImageBytes: sourceImageBytes,
@@ -304,20 +276,12 @@ class NovelAiInpaintFlow {
         );
         final generatedImage = await _persistInpaintResult(
           rawFinal: rawFinal,
-          requestParams: prepared.requestParams,
+          displayParams: prepared.requestParams.copyWith(
+            width: prepared.srcW,
+            height: prepared.srcH,
+          ),
           seed: prepared.seed,
-          srcW: prepared.srcW,
-          srcH: prepared.srcH,
-          saveDir: saveDir,
-          enablePersistence: enablePersistence,
-          maxImages: maxImages,
-          stripMetadata: stripMetadata,
-          enableWatermark: enableWatermark,
-          keepOriginalImage: keepOriginalImage,
-          watermarkConfig: watermarkConfig,
-          watermarkBytes: watermarkBytes,
-          autoSave: autoSave,
-          imageSaveTemplate: imageSaveTemplate,
+          persistence: persistence,
         );
         yield NaiStreamProgress.finalResult(
           finalImage: rawFinal,
@@ -335,16 +299,7 @@ class NovelAiInpaintFlow {
     required Uint8List sourceImageBytes,
     required InpaintParams inpaintParams,
     required NaiGenerationParams generationParams,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
   }) async {
     final prepared = await _prepareInpaintRequest(
       sourceImageBytes: sourceImageBytes,
@@ -375,20 +330,12 @@ class NovelAiInpaintFlow {
 
     return _persistInpaintResult(
       rawFinal: rawFinal,
-      requestParams: prepared.requestParams,
+      displayParams: prepared.requestParams.copyWith(
+        width: prepared.srcW,
+        height: prepared.srcH,
+      ),
       seed: prepared.seed,
-      srcW: prepared.srcW,
-      srcH: prepared.srcH,
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
+      persistence: persistence,
     );
   }
 
@@ -398,25 +345,11 @@ class NovelAiInpaintFlow {
     required String prompt,
     required Uint8List sourceImageBytes,
     required NaiGenerationParams generationParams,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
+    AiImageEditOptions editOptions = const AiImageEditOptions(),
   }) async {
     final trimmedPrompt = prompt.trim();
-    if (task == AiImageEditTask.edit && trimmedPrompt.isEmpty) {
+    if (editOptions.task == AiImageEditTask.edit && trimmedPrompt.isEmpty) {
       throw StateError('请输入 AI 整图编辑的修改指令。');
     }
 
@@ -427,37 +360,23 @@ class NovelAiInpaintFlow {
       prompt: trimmedPrompt,
       imageBytes: sourceImageBytes,
       protocol: provider.protocol,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
+      options: editOptions,
     );
 
     final baseSeed = generateRandomSeed();
     final savedImages = await _persistAiEditImages(
       images: result.images,
       trimmedPrompt: trimmedPrompt,
-      task: task,
+      task: editOptions.task,
       modelId: modelId,
       baseSeed: baseSeed,
       generationParams: generationParams,
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
+      persistence: persistence,
     );
 
     final svgFilePaths = await _writeSvgOutputs(
       svgOutputs: result.svgOutputs,
-      saveDir: saveDir,
+      saveDir: persistence.saveDir,
       baseSeed: baseSeed,
     );
 
@@ -476,16 +395,7 @@ class NovelAiInpaintFlow {
     required String modelId,
     required int baseSeed,
     required NaiGenerationParams generationParams,
-    required String saveDir,
-    required bool enablePersistence,
-    required int maxImages,
-    required bool stripMetadata,
-    required bool enableWatermark,
-    required bool keepOriginalImage,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    required bool autoSave,
-    required String imageSaveTemplate,
+    required ImagePersistenceOptions persistence,
   }) async {
     final totalImages = images.length;
     final persisted = List<NaiGeneratedImage?>.filled(totalImages, null);
@@ -507,25 +417,13 @@ class NovelAiInpaintFlow {
       final isMultiLayer = totalImages > 1;
       persisted[i] = await _persistInpaintResult(
         rawFinal: bytes,
-        requestParams: displayParams,
+        displayParams: displayParams,
         seed: baseSeed + i,
-        srcW: srcW,
-        srcH: srcH,
-        saveDir: saveDir,
-        enablePersistence: enablePersistence,
-        maxImages: maxImages,
-        stripMetadata: stripMetadata,
-        enableWatermark: enableWatermark,
-        keepOriginalImage: keepOriginalImage,
-        watermarkConfig: watermarkConfig,
-        watermarkBytes: watermarkBytes,
-        autoSave: autoSave,
-        imageSaveTemplate: imageSaveTemplate,
+        persistence: persistence,
         filePrefix: isMultiLayer ? 'nai_ai_edit_layer$i' : 'nai_ai_edit',
         idSuffix: isMultiLayer ? 'ai_edit_layer$i' : 'ai_edit',
         persistHistoryNow: false,
         outputModel: modelId,
-        isAiEdited: true,
       );
     }
 
@@ -534,9 +432,9 @@ class NovelAiInpaintFlow {
     );
     if (savedImages.isNotEmpty) {
       await historyStore.finalizeHistoryUpdate(
-        saveDir: saveDir,
-        enablePersistence: enablePersistence,
-        maxImages: maxImages,
+        saveDir: persistence.saveDir,
+        enablePersistence: persistence.enablePersistence,
+        maxImages: persistence.maxImages,
       );
     }
     return savedImages;
@@ -574,22 +472,8 @@ class NovelAiInpaintFlow {
     required String prompt,
     required Uint8List sourceImageBytes,
     required NaiGenerationParams generationParams,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
-    required String saveDir,
-    bool enablePersistence = true,
-    int maxImages = 50,
-    bool stripMetadata = false,
-    bool enableWatermark = false,
-    bool keepOriginalImage = false,
-    WatermarkConfig? watermarkConfig,
-    Uint8List? watermarkBytes,
-    bool autoSave = true,
-    String imageSaveTemplate = '',
+    required ImagePersistenceOptions persistence,
+    AiImageEditOptions editOptions = const AiImageEditOptions(),
   }) async {
     final outcome = await editImageAiBatch(
       provider: provider,
@@ -597,22 +481,8 @@ class NovelAiInpaintFlow {
       prompt: prompt,
       sourceImageBytes: sourceImageBytes,
       generationParams: generationParams,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
-      saveDir: saveDir,
-      enablePersistence: enablePersistence,
-      maxImages: maxImages,
-      stripMetadata: stripMetadata,
-      enableWatermark: enableWatermark,
-      keepOriginalImage: keepOriginalImage,
-      watermarkConfig: watermarkConfig,
-      watermarkBytes: watermarkBytes,
-      autoSave: autoSave,
-      imageSaveTemplate: imageSaveTemplate,
+      persistence: persistence,
+      editOptions: editOptions,
     );
     final primary = outcome.primaryImage;
     if (primary == null) {

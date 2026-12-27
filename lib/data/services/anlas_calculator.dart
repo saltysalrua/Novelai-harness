@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:novelai_harness/data/models/anlas_pricing.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
-import 'package:novelai_harness/data/services/prompt_image_probe.dart';
+import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 
 export 'package:novelai_harness/data/models/anlas_pricing.dart';

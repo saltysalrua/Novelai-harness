@@ -17,7 +17,7 @@ import 'package:novelai_harness/data/services/image_edit/image_edit_models.dart'
 import 'package:novelai_harness/data/services/image_edit/image_edit_openai_chat_adapter.dart';
 
 export 'package:novelai_harness/data/services/image_edit/image_edit_models.dart'
-    show ImageEditResult;
+    show ImageEditException, ImageEditResult;
 
 /// AI 整图编辑服务：支持三协议调用外部绘图 / 图像编辑模型
 ///
@@ -31,12 +31,6 @@ class ImageEditService {
 
   /// 图层拆分模式未填写自定义指令时的默认拆层提示词
   static const String defaultDecomposePrompt = kDefaultDecomposePrompt;
-
-  /// OpenAI 兼容网关执行直接超分且未填指令时的默认提示词
-  static const String defaultUpscaleChatPrompt = kDefaultUpscaleChatPrompt;
-
-  /// 分层 SVG 模式未填写自定义指令时的默认提示词
-  static const String defaultSvgLayeringPrompt = kDefaultSvgLayeringPrompt;
 
   /// 远程媒体下载默认体积上限 (50 MiB)
   static const int defaultMaxMediaDownloadBytes = kDefaultMaxMediaDownloadBytes;
@@ -83,21 +77,6 @@ class ImageEditService {
   /// 计算 `/images/generations` 完整端点 (火山方舟 Seedream / OpenAI Images)
   static String imagesGenerationsEndpoint(String baseUrl) =>
       ImagesGenerationsImageEditAdapter.endpoint(baseUrl);
-
-  /// 是否为火山方舟 Seedream 系列模型 ID
-  static bool isSeedreamModel(String modelId) => isSeedreamModelId(modelId);
-
-  /// 规范化 Google Interactions API 模型 ID (剥离前导 `models/`)
-  static String normalizeGoogleModelId(String rawModelId) =>
-      normalizeGoogleImageModelId(rawModelId);
-
-  /// 是否为 Nano Banana 3 系列模型 ID
-  static bool isNanoBanana3Model(String modelId) =>
-      isNanoBanana3ModelId(modelId);
-
-  /// 根据文件头魔数探测输入位图 MIME 类型
-  static String detectImageMimeType(Uint8List bytes) =>
-      detectImageEditMimeType(bytes);
 
   /// 校验字节是否为受支持的位图格式 (PNG / JPEG / WebP / GIF)
   static bool looksLikeImage(Uint8List bytes) => looksLikeRasterImage(bytes);
@@ -176,12 +155,7 @@ class ImageEditService {
     required String prompt,
     required Uint8List imageBytes,
     LlmProtocol protocol = LlmProtocol.openAiChat,
-    String aspectRatio = '',
-    String imageResolution = '',
-    AiImageEditTask task = AiImageEditTask.edit,
-    bool transparentBackground = false,
-    String thinkingLevel = '',
-    String? previousInteractionId,
+    AiImageEditOptions options = const AiImageEditOptions(),
     Duration timeout = const Duration(seconds: 300),
   }) async {
     final useInteractions = protocol == LlmProtocol.googleInteractions;
@@ -192,7 +166,7 @@ class ImageEditService {
       _ => chatCompletionsEndpoint(baseUrl),
     };
     if (endpoint.isEmpty) {
-      throw Exception('请先在设置中配置绘图模型供应商的基础 URL');
+      throw const ImageEditException('请先在设置中配置绘图模型供应商的基础 URL');
     }
 
     final endpointUri = Uri.parse(endpoint);
@@ -202,12 +176,7 @@ class ImageEditService {
       modelId: modelId,
       prompt: prompt,
       imageBytes: imageBytes,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
+      options: options,
     );
 
     final headers = _buildRequestHeaders(
@@ -230,7 +199,7 @@ class ImageEditService {
     );
 
     if (parsed.totalCandidates == 0) {
-      throw Exception(
+      throw ImageEditException(
         '绘图模型未返回图片。请确认所选模型具备图像输出能力 (如 nano banana / gpt-image)，'
         '或查看模型文字回复: ${parsed.textReply}',
       );
@@ -291,7 +260,7 @@ class ImageEditService {
           .post(endpointUri, headers: headers, body: body)
           .timeout(timeout);
     } catch (e) {
-      throw Exception('网络连接失败 ($endpoint): $e');
+      throw ImageEditException('网络连接失败 ($endpoint): $e');
     }
 
     // 429 频控：等待后单次重试 (与 NovelAI 请求同策略)
@@ -302,7 +271,7 @@ class ImageEditService {
             .post(endpointUri, headers: headers, body: body)
             .timeout(timeout);
       } catch (e) {
-        throw Exception('网络连接失败 ($endpoint): $e');
+        throw ImageEditException('网络连接失败 ($endpoint): $e');
       }
     }
 
@@ -315,7 +284,10 @@ class ImageEditService {
         trimFallback: false,
         maxFallbackLength: 200,
       );
-      throw Exception('服务端响应错误 (HTTP ${response.statusCode}): $detail');
+      throw ImageEditException(
+        '服务端响应错误 (HTTP ${response.statusCode}): $detail',
+        statusCode: response.statusCode,
+      );
     }
     return response;
   }
@@ -337,7 +309,7 @@ class ImageEditService {
     }
 
     if (rasterImages.isEmpty && svgOutputs.isEmpty) {
-      throw Exception('绘图模型返回的图片数据无法解析或下载。');
+      throw const ImageEditException('绘图模型返回的图片数据无法解析或下载。');
     }
 
     return ImageEditResult(
@@ -355,12 +327,7 @@ class ImageEditService {
     required String modelId,
     required String prompt,
     required Uint8List imageBytes,
-    required String aspectRatio,
-    required String imageResolution,
-    required AiImageEditTask task,
-    required bool transparentBackground,
-    required String thinkingLevel,
-    required String? previousInteractionId,
+    required AiImageEditOptions options,
   }) {
     final payloadBytes = IsolateBytes(imageBytes);
     return runIsolated(_encodeEditRequestWorker, (
@@ -369,12 +336,12 @@ class ImageEditService {
       modelId: modelId,
       prompt: prompt,
       imageBytes: payloadBytes,
-      aspectRatio: aspectRatio,
-      imageResolution: imageResolution,
-      task: task,
-      transparentBackground: transparentBackground,
-      thinkingLevel: thinkingLevel,
-      previousInteractionId: previousInteractionId,
+      aspectRatio: options.aspectRatio,
+      imageResolution: options.imageResolution,
+      task: options.task,
+      transparentBackground: options.transparentBackground,
+      thinkingLevel: options.thinkingLevel,
+      previousInteractionId: options.previousInteractionId,
     ));
   }
 
@@ -468,7 +435,7 @@ class ImageEditService {
     try {
       decoded = jsonDecode(utf8.decode(respBytes, allowMalformed: true));
     } catch (e) {
-      throw Exception('响应不是有效的 JSON: $e');
+      throw ImageEditException('响应不是有效的 JSON: $e');
     }
 
     final extracted = args.useInteractions
@@ -505,6 +472,4 @@ class ImageEditService {
 
   static List<String> extractImageCandidates(Object? decoded) =>
       OpenAiChatImageEditAdapter.extractImageCandidates(decoded);
-
-  static Uint8List? base64TryDecode(String input) => tryDecodeBase64(input);
 }

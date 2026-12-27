@@ -1,6 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// models.dev 在线模型能力目录
@@ -52,19 +53,23 @@ class ModelsDevCatalog {
   }
 
   Future<Map<String, List<ModelsDevModelInfo>>> _load() async {
-    final response = await _client
-        .get(Uri.parse(catalogUrl))
-        .timeout(const Duration(seconds: 25));
-    if (response.statusCode != 200) {
-      throw Exception('models.dev 目录请求失败 (HTTP ${response.statusCode})');
-    }
-    final decoded = jsonDecode(
-      utf8.decode(response.bodyBytes, allowMalformed: true),
+    final decoded = await getJsonWithStatusMapping<ModelCatalogException>(
+      client: _client,
+      uri: Uri.parse(catalogUrl),
+      timeout: const Duration(seconds: 25),
+      statusPrefixBuilder: (code) => 'models.dev 目录请求失败 (HTTP $code)',
+      invalidJsonMessage: 'models.dev 目录格式异常',
+      timeoutMessage: 'models.dev 目录请求超时',
+      failurePrefix: 'models.dev 目录请求失败',
+      exceptionBuilder: (message, {statusCode}) =>
+          ModelCatalogException(message, statusCode: statusCode),
+      expectJsonObject: true,
+      statusErrorBuilder: (statusCode, _) => ModelCatalogException(
+        'models.dev 目录请求失败 (HTTP $statusCode)',
+        statusCode: statusCode,
+      ),
     );
-    if (decoded is! Map<String, dynamic>) {
-      throw Exception('models.dev 目录格式异常');
-    }
-    final index = _buildIndex(decoded);
+    final index = _buildIndex(decoded! as Map<String, dynamic>);
     _cachedIndex = index;
     return index;
   }

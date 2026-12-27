@@ -3225,7 +3225,6 @@
   "cloudSyncDiffRemoteSide": "Cloud",
   "cloudSyncDiffNoMatchingItems": "No changes match this filter",
   "cloudSyncHistoryButton": "Sync History",
-  "cloudSyncHistoryTitle": "Cloud Sync History",
   "cloudSyncHistoryEmpty": "No sync history yet",
   "cloudSyncHistoryModeManual": "Manual",
   "cloudSyncHistoryModeForcePush": "Force Push",

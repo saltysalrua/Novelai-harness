@@ -60,7 +60,7 @@ class DanbooruSearchTagsTool extends AgentTool {
     final categories = _parseTagCategories(args);
 
     try {
-      final results = await _withToolTimeout(
+      final results = await withToolTimeout(
         _service.searchTags(
           query,
           limit: limit,
@@ -68,6 +68,7 @@ class DanbooruSearchTagsTool extends AgentTool {
           categories: categories,
         ),
         const Duration(seconds: 100),
+        onTimeout: _danbooruTimeoutError,
       );
 
       if (results.isEmpty) {

@@ -1,7 +1,6 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:http/http.dart' as http;
-
+import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
@@ -333,20 +332,6 @@ class DanbooruSearchService {
 
   // ── 内部 ────────────────────────────────────────────────
 
-  /// 服务连通性探测 (HF Space 冷启动可能要数十秒唤醒)
-  Future<bool> healthCheck() async {
-    try {
-      final resp = await _client
-          .get(Uri.parse('$_baseUrl/health'))
-          .timeout(const Duration(seconds: 15));
-      if (resp.statusCode != 200) return false;
-      final j = jsonDecode(utf8.decode(resp.bodyBytes));
-      return j is Map && j['loaded'] == true;
-    } catch (_) {
-      return false;
-    }
-  }
-
   static bool _isTransientHttpStatus(int code) =>
       code == 429 ||
       code == 500 ||
@@ -355,87 +340,56 @@ class DanbooruSearchService {
       code == 504 ||
       (code >= 520 && code <= 524);
 
+  static bool _isHtmlSleepPage(String trimmed) =>
+      trimmed.startsWith('<!') || trimmed.toLowerCase().startsWith('<html');
+
   static String? _extractErrorDetail(String rawBody) {
     final trimmed = rawBody.trim();
     if (trimmed.isEmpty) return null;
-    if (trimmed.startsWith('<!') || trimmed.toLowerCase().startsWith('<html')) {
+    if (_isHtmlSleepPage(trimmed)) {
       return '在线服务暂时不可用或正在休眠唤醒';
     }
-    try {
-      final parsed = jsonDecode(trimmed);
-      if (parsed is Map) {
-        final detail = parsed['error'] ?? parsed['detail'] ?? parsed['message'];
-        if (detail != null) {
-          final text = detail.toString().trim();
-          if (text.isNotEmpty) return text;
-        }
-      }
-    } catch (_) {}
-    return trimmed.length > 160 ? '${trimmed.substring(0, 160)}…' : trimmed;
+    final extracted = extractHttpErrorMessage(
+      trimmed,
+      trimMessage: true,
+      maxFallbackLength: 160,
+      truncationSuffix: '…',
+    );
+    return extracted.isEmpty ? null : extracted;
   }
 
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> body,
     Duration timeout,
-  ) async {
-    final maxAttempts = _retryDelays.length + 1;
-    final encodedBody = jsonEncode(body);
-    final uri = Uri.parse('$_baseUrl$path');
-
-    for (var attempt = 0; attempt < maxAttempts; attempt++) {
-      final hasRetryLeft = attempt < _retryDelays.length;
-      try {
-        final resp = await _client
-            .post(
-              uri,
-              headers: const {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-              },
-              body: encodedBody,
-            )
-            .timeout(timeout);
-
-        final rawText = utf8.decode(resp.bodyBytes, allowMalformed: true);
-        if (resp.statusCode != 200) {
-          if (hasRetryLeft && _isTransientHttpStatus(resp.statusCode)) {
-            await Future<void>.delayed(_retryDelays[attempt]);
-            continue;
-          }
-          final detail = _extractErrorDetail(rawText);
-          throw DanbooruSearchException(
-            detail != null
-                ? '服务返回 HTTP ${resp.statusCode} ($detail)'
-                : '服务返回 HTTP ${resp.statusCode}',
-            statusCode: resp.statusCode,
-          );
-        }
-
-        final trimmed = rawText.trim();
-        if (trimmed.startsWith('<!') ||
-            trimmed.toLowerCase().startsWith('<html')) {
-          if (hasRetryLeft) {
-            await Future<void>.delayed(_retryDelays[attempt]);
-            continue;
-          }
-          throw const DanbooruSearchException('在线服务返回非 JSON 页面，可能正在休眠或维护');
-        }
-
-        final Object? decoded;
-        try {
-          decoded = jsonDecode(trimmed);
-        } on FormatException {
-          if (hasRetryLeft) {
-            await Future<void>.delayed(_retryDelays[attempt]);
-            continue;
-          }
-          throw const DanbooruSearchException('服务返回 JSON 格式异常');
-        }
-
-        if (decoded is! Map<String, dynamic>) {
-          throw const DanbooruSearchException('服务返回格式异常');
-        }
+  ) {
+    return postJsonObjectWithStatusMapping<DanbooruSearchException>(
+      client: _client,
+      uri: Uri.parse('$_baseUrl$path'),
+      headers: const {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: body,
+      timeout: timeout,
+      statusPrefixBuilder: (code) => '服务返回 HTTP $code',
+      invalidJsonMessage: '服务返回格式异常',
+      timeoutMessage: '请求超时，服务可能正在唤醒或繁忙',
+      failurePrefix: '网络请求失败',
+      exceptionBuilder: (message, {statusCode}) =>
+          DanbooruSearchException(message, statusCode: statusCode),
+      statusErrorBuilder: (statusCode, rawBody) {
+        final detail = _extractErrorDetail(rawBody);
+        return DanbooruSearchException(
+          detail != null
+              ? '服务返回 HTTP $statusCode ($detail)'
+              : '服务返回 HTTP $statusCode',
+          statusCode: statusCode,
+        );
+      },
+      formatExceptionBuilder: (_, _) =>
+          const DanbooruSearchException('服务返回 JSON 格式异常'),
+      envelopeValidator: (decoded, _) {
         // 纠错后仍无有效标签时服务端返回 {"error": ...}
         if (decoded.containsKey('error')) {
           final invalid = decoded['invalid_tags'];
@@ -444,21 +398,14 @@ class DanbooruSearchService {
               : '';
           throw DanbooruSearchException('${decoded['error']}$invalidHint');
         }
-        return decoded;
-      } on DanbooruSearchException {
-        rethrow;
-      } on TimeoutException {
-        throw const DanbooruSearchException('请求超时，服务可能正在唤醒或繁忙');
-      } catch (e) {
-        if (hasRetryLeft) {
-          await Future<void>.delayed(_retryDelays[attempt]);
-          continue;
-        }
-        throw DanbooruSearchException('网络请求失败: $e');
-      }
-    }
-
-    throw const DanbooruSearchException('请求失败');
+      },
+      retryDelays: _retryDelays,
+      isTransientStatus: _isTransientHttpStatus,
+      retryOnDecodeError: true,
+      retryOnTransportError: true,
+      isRetryableHtmlBody: _isHtmlSleepPage,
+      htmlBodyErrorMessage: '在线服务返回非 JSON 页面，可能正在休眠或维护',
+    );
   }
 
   /// 收集服务端的标签拼写纠错映射 (原词 -> 规范标签)
