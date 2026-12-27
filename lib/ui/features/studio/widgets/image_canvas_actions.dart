@@ -376,6 +376,15 @@ Future<void> exportImageToCustomDirectory(
   BuildContext context,
   StudioViewModel viewModel,
   NaiGeneratedImage image,
+) => viewModel.canvas.runImageSave(
+  image.id,
+  () => _exportImageToCustomDirectory(context, viewModel, image),
+);
+
+Future<void> _exportImageToCustomDirectory(
+  BuildContext context,
+  StudioViewModel viewModel,
+  NaiGeneratedImage image,
 ) async {
   try {
     if (isMobilePlatform) {
@@ -474,22 +483,23 @@ Future<void> saveOrExportSelectedCanvasImage(
   BuildContext context,
   StudioViewModel viewModel,
 ) async {
+  final canvas = viewModel.canvas;
+  final image = canvas.selectedImage;
+  if (image == null || canvas.savingImageIdsNotifier.value.contains(image.id)) {
+    return;
+  }
   final l10n = context.l10n;
   if (viewModel.config.saveDirectory.isEmpty) {
-    final image = viewModel.canvas.selectedImage;
-    if (image == null) return;
     await exportImageToCustomDirectory(context, viewModel, image);
     return;
   }
 
-  final ok = await viewModel.canvas.saveCurrentImageToDisk();
+  final path = await canvas.saveImageToDisk(image);
   if (!context.mounted) return;
   showCanvasSnackBar(
     context,
-    ok
-        ? l10n.canvasSavedImage(
-            viewModel.canvas.selectedImage?.localFilePath ?? '',
-          )
+    path != null
+        ? l10n.canvasSavedImage(path)
         : (viewModel.errorMessage ?? l10n.canvasSaveFailed),
   );
 }
@@ -597,7 +607,9 @@ List<ContextMenuAction> buildImageContextMenuActions(
     ContextMenuItem(
       icon: Icons.drive_file_move_outlined,
       label: l10n.canvasSaveToFolder,
-      onTap: () => exportImageToCustomDirectory(context, viewModel, image),
+      onTap: viewModel.canvas.savingImageIdsNotifier.value.contains(image.id)
+          ? null
+          : () => exportImageToCustomDirectory(context, viewModel, image),
     ),
     const ContextMenuDivider(),
     ContextMenuItem(

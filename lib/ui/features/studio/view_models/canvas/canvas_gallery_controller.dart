@@ -83,6 +83,9 @@ class CanvasGalleryController extends ChangeNotifier
     null,
   );
 
+  /// 保存/另存为按图片互斥，切换选图后仍能保存其他图片。
+  final savingImageIdsNotifier = ValueNotifier<Set<String>>(const {});
+
   /// 自适应取色：最近一次已提取主色的图片 id (去重，避免重复 Isolate 提取)
   String? _lastAccentImageId;
   Timer? _accentDebounceTimer;
@@ -477,59 +480,85 @@ class CanvasGalleryController extends ChangeNotifier
 
   // ------------------------- 保存 / 导出 / 外部导入 -------------------------
 
-  /// 手动保存当前选中的未保存 (缓存) 图片到本地存储目录 (可指定自定义目录)。
+  /// 从点击（包括挑选目录）到写入结束都持有该 ID，异常和取消也会释放。
+  Future<T?> runImageSave<T>(String imageId, Future<T> Function() save) async {
+    if (isDisposed || savingImageIdsNotifier.value.contains(imageId)) {
+      return null;
+    }
+    savingImageIdsNotifier.value = {...savingImageIdsNotifier.value, imageId};
+    try {
+      return await save();
+    } finally {
+      if (!isDisposed) {
+        savingImageIdsNotifier.value = {...savingImageIdsNotifier.value}
+          ..remove(imageId);
+      }
+    }
+  }
+
   Future<bool> saveCurrentImageToDisk({String? customDir}) async {
     final image = _selectedImage;
-    if (image == null || !image.isUnsaved) return false;
+    return image != null &&
+        await saveImageToDisk(image, customDir: customDir) != null;
+  }
 
-    await ensureImageLoaded(image);
-
+  /// 仓储把一次导出产生的字节同时交给本地目录和图库。返回本次保存的路径，
+  /// 不依赖异步操作结束时的画板选图。
+  Future<String?> saveImageToDisk(
+    NaiGeneratedImage image, {
+    String? customDir,
+  }) => runImageSave<String?>(image.id, () async {
+    if (!image.isUnsaved) return null;
+    final config = _host.config;
     final targetDir = (customDir != null && customDir.isNotEmpty)
         ? customDir
-        : _host.config.saveDirectory;
+        : config.saveDirectory;
     if (targetDir.isEmpty) {
       _host.reportError(
         _host.l10n.vmGenNoSaveDir,
         source: AppNoticeSource.generation,
       );
-      return false;
+      return null;
     }
 
     try {
       final saved = await _repository.saveUnsavedImageToDisk(
         imageId: image.id,
-        imageSaveTemplate: _host.config.imageSaveTemplate,
+        imageSaveTemplate: config.imageSaveTemplate,
         saveDir: targetDir,
-        enablePersistence: _host.config.enableImagePersistence,
-        maxImages: _host.config.maxPersistentImages,
-        stripMetadata: _host.config.stripMetadata,
-        enableWatermark: _host.config.enableWatermark,
-        keepOriginalImage: _host.config.keepOriginalImage,
-        watermarkConfig: _host.config.watermarkConfig,
-        watermarkBytes: _host.config.watermarkConfig.imageBytes,
-        fallbackBytes: image.bytes.isNotEmpty ? image.bytes : null,
+        enablePersistence: config.enableImagePersistence,
+        maxImages: config.maxPersistentImages,
+        stripMetadata: config.stripMetadata,
+        enableWatermark: config.enableWatermark,
+        keepOriginalImage: config.keepOriginalImage,
+        watermarkConfig: config.watermarkConfig,
+        watermarkBytes: config.watermarkConfig.imageBytes,
+        fallbackBytes: getImageBytes(image),
       );
-      if (saved == null) {
+      if (isDisposed) return null;
+      if (saved == null || saved.localFilePath == null) {
         _host.reportError(
           _host.l10n.vmGenSaveFailedNoTarget,
           source: AppNoticeSource.generation,
         );
-        return false;
+        return null;
       }
       if (_selectedImage?.id == saved.id) {
         _selectedImage = saved;
       }
       _host.setStatusMessage(_host.l10n.vmGenSavedTo(saved.localFilePath!));
       _broadcastLocal();
-      return true;
+      return saved.localFilePath;
     } catch (e) {
-      _host.reportError(
-        _host.l10n.vmGenSaveFailed('$e'),
-        source: AppNoticeSource.generation,
-      );
-      return false;
+      if (!isDisposed) {
+        _host.reportError(
+          _host.l10n.vmGenSaveFailed('$e'),
+          source: AppNoticeSource.generation,
+        );
+      }
+      return null;
     }
-  }
+  });
 
   /// 导出任意图片到指定文件夹 (由原生文件选择器挑选)。
   Future<bool> exportImageToDirectory(
@@ -582,22 +611,25 @@ class CanvasGalleryController extends ChangeNotifier
     NaiGeneratedImage image, {
     bool raw = false,
   }) async {
+    final config = _host.config;
     final bytes = await ensureImageLoaded(image) ?? image.bytes;
-    final rawBytes = image.isImportedReference
-        ? bytes
-        : ImageMetadataService.embedNovelAiMetadata(
-            pngBytes: bytes,
-            params: image.params,
-            seed: image.seed,
-          );
-    if (raw) return rawBytes;
-
-    return WatermarkService.processExportImage(
-      rawBytes: rawBytes,
-      stripMetadata: _host.config.stripMetadata,
-      enableWatermark: _host.config.enableWatermark,
-      watermarkConfig: _host.config.watermarkConfig,
-      watermarkBytes: _host.config.watermarkConfig.imageBytes,
+    if (bytes.isEmpty) return bytes;
+    if (!raw) {
+      final exported = await WatermarkService.processExportImage(
+        rawBytes: bytes,
+        stripMetadata: config.stripMetadata,
+        enableWatermark: config.enableWatermark,
+        watermarkConfig: config.watermarkConfig,
+        watermarkBytes: config.watermarkConfig.imageBytes,
+      );
+      // 需要脱敏或已重编码时，跳过原先会被丢弃的整图元数据写入。
+      if (config.stripMetadata || !identical(exported, bytes)) return exported;
+    }
+    if (image.isImportedReference) return bytes;
+    return ImageMetadataService.embedNovelAiMetadata(
+      pngBytes: bytes,
+      params: image.params,
+      seed: image.seed,
     );
   }
 
@@ -673,6 +705,7 @@ class CanvasGalleryController extends ChangeNotifier
       _canvasMode.dispose();
     }
     selectedImageIdNotifier.dispose();
+    savingImageIdsNotifier.dispose();
     watermarkNotifier.dispose();
     super.dispose();
   }
