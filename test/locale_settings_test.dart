@@ -184,7 +184,7 @@ void main() {
       expect(draft.localePreference, AppLocalePreference.system);
 
       // 语言下拉当前显示「跟随系统」，展开并选择 English
-      await tester.tap(find.byType(AppDropdown<AppLocalePreference>));
+      await tester.tap(find.byType(AppDropdownRowTile<AppLocalePreference>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();

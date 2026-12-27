@@ -248,7 +248,6 @@
     }
   },
   "settingsEndpointUrlNotConfigured": "URL not configured",
-  "settingsSectionProviderProfile": "Provider Profile & Endpoint",
   "settingsSectionModels": "Models",
   "settingsSectionImageEdit": "AI Image Edit",
   "settingsDeleteCurrentProviderTooltip": "Delete current provider",
@@ -1963,7 +1962,6 @@
   "bootOpenSettings": "Open app settings",
   "bootContinueAnyway": "Continue anyway (temporary memory)",
   "bootStorageFallbackBanner": "Image storage directory unavailable; running in temporary memory mode. Check permissions or free space.",
-  "settingsSectionContextManagement": "Context management",
   "settingsAutoCompaction": "Automatic compaction",
   "settingsBackgroundCompaction": "Background compaction",
   "settingsCompactionProvider": "Compaction provider",
@@ -2780,7 +2778,6 @@
       }
     }
   },
-  "settingsSectionInboxOrganizer": "Library Background Organizer",
   "libraryInboxOrganizerCategoriesTitle": "Allowed Split Categories",
   "libraryInboxOrganizerCategoriesHint": "Unchecked categories will not be extracted by the background organizer",
   "libraryInboxOrganizerAtLeastOneCategory": "Keep at least one category enabled",
@@ -3697,5 +3694,24 @@
     }
   },
   "resolutionFavoritedShort": "Saved",
-  "resolutionFavoriteShort": "Save"
+  "resolutionFavoriteShort": "Save",
+  "settingsSectionDisplay": "Display & Language",
+  "settingsSectionColorsAndBackground": "Colors & Background",
+  "settingsSectionAppearanceOverview": "Appearance & Display",
+  "settingsSectionDockPreview": "Behavior & Preview",
+  "settingsSectionDockItems": "Dock Items",
+  "settingsSectionTagDictionary": "Tag Dictionary",
+  "settingsSectionLocalVectorIndex": "Local Vector Index",
+  "settingsSectionSemanticRerank": "Semantic Rerank",
+  "settingsSectionRemoteTagSource": "Remote Tag Source",
+  "settingsSectionInboxModel": "Organizer Model",
+  "settingsSectionInboxPresetAndTrigger": "Preset & Trigger",
+  "settingsSectionInboxCategories": "Categories",
+  "settingsSectionInboxInstructions": "Custom Instructions",
+  "settingsSectionContextCompaction": "Context Compaction",
+  "settingsSectionHistoryImages": "History Image Retention",
+  "cloudSyncScopeGroupContent": "Content & Data",
+  "cloudSyncScopeGroupConfig": "Settings & Accounts",
+  "settingsSectionProviderBasic": "Profile & Auth",
+  "settingsSectionProviderEndpoint": "Endpoint & Protocol"
 }

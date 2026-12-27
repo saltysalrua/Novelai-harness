@@ -279,12 +279,14 @@ class _BillSettingsTabState extends State<BillSettingsTab>
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final isCompact = width < _compactBreakpoint;
-        final hPad = width > 1184
-            ? (width - 1120) / 2
-            : (width < 560 ? 16.0 : 32.0);
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          width,
+          maxContentWidth: SettingsPageMetrics.billMaxWidth,
+        );
 
         final periodBar = AppSegmentedCardBar<BillPeriod>(
-          scrollable: true,
+          expand: isCompact && !widget.showSegmentBar,
+          scrollable: !(isCompact && !widget.showSegmentBar),
           items: [
             for (final period in BillPeriod.values)
               AppSegmentedItem(
@@ -301,7 +303,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 10),
+                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -322,34 +324,26 @@ class _BillSettingsTabState extends State<BillSettingsTab>
                     ),
                   ],
                 ),
-              )
-            else
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  hPad,
-                  AppSpacing.md,
-                  hPad,
-                  AppSpacing.sm,
-                ),
-                child: Align(alignment: Alignment.centerLeft, child: periodBar),
               ),
             Expanded(
               child: AppPageStack(
                 index: activeSegment.index,
                 itemCount: BillSettingsSegment.values.length,
-                itemBuilder: (context, index) =>
-                    switch (BillSettingsSegment.values[index]) {
-                      BillSettingsSegment.models => _buildModelUsagePage(
-                        context,
-                        hPad: hPad,
-                        isCompact: isCompact,
-                      ),
-                      BillSettingsSegment.images => _buildImageStatsPage(
-                        context,
-                        hPad: hPad,
-                        isCompact: isCompact,
-                      ),
-                    },
+                itemBuilder: (context, index) => switch (BillSettingsSegment
+                    .values[index]) {
+                  BillSettingsSegment.models => _buildModelUsagePage(
+                    context,
+                    hPad: hPad,
+                    isCompact: isCompact,
+                    inlinePeriodBar: widget.showSegmentBar ? null : periodBar,
+                  ),
+                  BillSettingsSegment.images => _buildImageStatsPage(
+                    context,
+                    hPad: hPad,
+                    isCompact: isCompact,
+                    inlinePeriodBar: widget.showSegmentBar ? null : periodBar,
+                  ),
+                },
               ),
             ),
           ],
@@ -518,6 +512,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     BuildContext context, {
     required double hPad,
     required bool isCompact,
+    Widget? inlinePeriodBar,
   }) {
     final l10n = context.l10n;
     final summary = _cachedSummary;
@@ -531,20 +526,29 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     final pricedCount = view.pricedCount;
     final unpricedCount = view.unpricedCount;
     final hasFilters = view.hasFilters;
+    final topPad = SettingsPageMetrics.topPadding(
+      showSegmentBar: widget.showSegmentBar,
+    );
 
     return SingleChildScrollView(
       controller: _modelScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
+      padding: EdgeInsets.fromLTRB(
+        hPad,
+        topPad,
+        hPad,
+        SettingsPageMetrics.bottomScrollPadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (summary.models.isNotEmpty) ...[
-            _buildFilterBar(
+            _buildToolbar(
               isCompact: isCompact,
+              periodBar: inlinePeriodBar,
               dropdown: AppDropdown<String>(
                 value: effectiveProvider,
                 variant: AppDropdownVariant.compact,
-                height: 34,
+                height: AppFormMetrics.toolbarHeight,
                 items: [
                   AppDropdownItem(
                     value: '',
@@ -558,12 +562,12 @@ class _BillSettingsTabState extends State<BillSettingsTab>
               searchField: AppSearchField(
                 controller: _modelSearchController,
                 hintText: l10n.billFilterSearchHint,
-                height: 34,
+                height: AppFormMetrics.toolbarHeight,
                 onChanged: (v) => setState(() => _modelQuery = v),
                 onClear: () => setState(() => _modelQuery = ''),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             BillKpiGrid(
               isCompact: isCompact,
               items: [
@@ -594,7 +598,10 @@ class _BillSettingsTabState extends State<BillSettingsTab>
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
+          ] else if (inlinePeriodBar != null) ...[
+            Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
+            const SizedBox(height: AppSpacing.lg),
           ],
           if (summary.models.isEmpty)
             AppEmptyState(
@@ -634,6 +641,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     BuildContext context, {
     required double hPad,
     required bool isCompact,
+    Widget? inlinePeriodBar,
   }) {
     final l10n = context.l10n;
     final summary = _cachedImageSummary;
@@ -647,20 +655,29 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     final topSourceValue = view.topSourceValue;
     final topSourceFootnote = view.topSourceFootnote;
     final hasFilters = view.hasFilters;
+    final topPad = SettingsPageMetrics.topPadding(
+      showSegmentBar: widget.showSegmentBar,
+    );
 
     return SingleChildScrollView(
       controller: _imageScrollController,
-      padding: EdgeInsets.fromLTRB(hPad, AppSpacing.xs, hPad, 76),
+      padding: EdgeInsets.fromLTRB(
+        hPad,
+        topPad,
+        hPad,
+        SettingsPageMetrics.bottomScrollPadding,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (summary.rows.isNotEmpty) ...[
-            _buildFilterBar(
+            _buildToolbar(
               isCompact: isCompact,
+              periodBar: inlinePeriodBar,
               dropdown: AppDropdown<String>(
                 value: effectiveSource,
                 variant: AppDropdownVariant.compact,
-                height: 34,
+                height: AppFormMetrics.toolbarHeight,
                 items: [
                   AppDropdownItem(value: '', label: l10n.billFilterAllSources),
                   for (final s in observedSources)
@@ -674,12 +691,12 @@ class _BillSettingsTabState extends State<BillSettingsTab>
               searchField: AppSearchField(
                 controller: _imageSearchController,
                 hintText: l10n.billFilterSearchHint,
-                height: 34,
+                height: AppFormMetrics.toolbarHeight,
                 onChanged: (v) => setState(() => _imageModelQuery = v),
                 onClear: () => setState(() => _imageModelQuery = ''),
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             BillKpiGrid(
               isCompact: isCompact,
               items: [
@@ -706,7 +723,10 @@ class _BillSettingsTabState extends State<BillSettingsTab>
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
+          ] else if (inlinePeriodBar != null) ...[
+            Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
+            const SizedBox(height: AppSpacing.lg),
           ],
           if (summary.rows.isEmpty)
             AppEmptyState(
@@ -745,8 +765,9 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     );
   }
 
-  Widget _buildFilterBar({
+  Widget _buildToolbar({
     required bool isCompact,
+    required Widget? periodBar,
     required Widget dropdown,
     required Widget searchField,
   }) {
@@ -754,18 +775,44 @@ class _BillSettingsTabState extends State<BillSettingsTab>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (periodBar != null) ...[
+            Align(alignment: Alignment.centerLeft, child: periodBar),
+            const SizedBox(height: AppSpacing.sm),
+          ],
           dropdown,
           const SizedBox(height: AppSpacing.sm),
           searchField,
         ],
       );
     }
-    return Row(
-      children: [
-        SizedBox(width: 200, child: dropdown),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(child: searchField),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final filterControls = Row(
+          children: [
+            SizedBox(width: 180, child: dropdown),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: searchField),
+          ],
+        );
+        if (periodBar == null) return filterControls;
+        if (constraints.maxWidth >= 780) {
+          return Row(
+            children: [
+              periodBar,
+              const SizedBox(width: AppSpacing.md),
+              Expanded(child: filterControls),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(alignment: Alignment.centerLeft, child: periodBar),
+            const SizedBox(height: AppSpacing.sm),
+            filterControls,
+          ],
+        );
+      },
     );
   }
 }

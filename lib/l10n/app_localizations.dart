@@ -956,12 +956,6 @@ abstract class AppLocalizations {
   /// **'未配置 URL'**
   String get settingsEndpointUrlNotConfigured;
 
-  /// No description provided for @settingsSectionProviderProfile.
-  ///
-  /// In zh, this message translates to:
-  /// **'供应商信息与接口'**
-  String get settingsSectionProviderProfile;
-
   /// No description provided for @settingsSectionModels.
   ///
   /// In zh, this message translates to:
@@ -5942,12 +5936,6 @@ abstract class AppLocalizations {
   /// **'图片存储目录不可用，当前以临时内存模式运行；请检查权限或剩余空间。'**
   String get bootStorageFallbackBanner;
 
-  /// No description provided for @settingsSectionContextManagement.
-  ///
-  /// In zh, this message translates to:
-  /// **'上下文管理'**
-  String get settingsSectionContextManagement;
-
   /// No description provided for @settingsAutoCompaction.
   ///
   /// In zh, this message translates to:
@@ -8349,12 +8337,6 @@ abstract class AppLocalizations {
   /// **'已将「{title}」发送到助手输入框'**
   String librarySentComboToAgent(String title);
 
-  /// No description provided for @settingsSectionInboxOrganizer.
-  ///
-  /// In zh, this message translates to:
-  /// **'词库后台整理'**
-  String get settingsSectionInboxOrganizer;
-
   /// No description provided for @libraryInboxOrganizerCategoriesTitle.
   ///
   /// In zh, this message translates to:
@@ -10607,6 +10589,120 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收藏'**
   String get resolutionFavoriteShort;
+
+  /// No description provided for @settingsSectionDisplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示与语言'**
+  String get settingsSectionDisplay;
+
+  /// No description provided for @settingsSectionColorsAndBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'配色与背景'**
+  String get settingsSectionColorsAndBackground;
+
+  /// No description provided for @settingsSectionAppearanceOverview.
+  ///
+  /// In zh, this message translates to:
+  /// **'外观与显示'**
+  String get settingsSectionAppearanceOverview;
+
+  /// No description provided for @settingsSectionDockPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'行为与预览'**
+  String get settingsSectionDockPreview;
+
+  /// No description provided for @settingsSectionDockItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'图标排序'**
+  String get settingsSectionDockItems;
+
+  /// No description provided for @settingsSectionTagDictionary.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签词库'**
+  String get settingsSectionTagDictionary;
+
+  /// No description provided for @settingsSectionLocalVectorIndex.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地向量索引'**
+  String get settingsSectionLocalVectorIndex;
+
+  /// No description provided for @settingsSectionSemanticRerank.
+  ///
+  /// In zh, this message translates to:
+  /// **'语义重排'**
+  String get settingsSectionSemanticRerank;
+
+  /// No description provided for @settingsSectionRemoteTagSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'远程标签源'**
+  String get settingsSectionRemoteTagSource;
+
+  /// No description provided for @settingsSectionInboxModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理模型'**
+  String get settingsSectionInboxModel;
+
+  /// No description provided for @settingsSectionInboxPresetAndTrigger.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设与触发'**
+  String get settingsSectionInboxPresetAndTrigger;
+
+  /// No description provided for @settingsSectionInboxCategories.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用分类'**
+  String get settingsSectionInboxCategories;
+
+  /// No description provided for @settingsSectionInboxInstructions.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义指令'**
+  String get settingsSectionInboxInstructions;
+
+  /// No description provided for @settingsSectionContextCompaction.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文压缩'**
+  String get settingsSectionContextCompaction;
+
+  /// No description provided for @settingsSectionHistoryImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'历史图片保留'**
+  String get settingsSectionHistoryImages;
+
+  /// No description provided for @cloudSyncScopeGroupContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'创作与内容'**
+  String get cloudSyncScopeGroupContent;
+
+  /// No description provided for @cloudSyncScopeGroupConfig.
+  ///
+  /// In zh, this message translates to:
+  /// **'配置与账号'**
+  String get cloudSyncScopeGroupConfig;
+
+  /// No description provided for @settingsSectionProviderBasic.
+  ///
+  /// In zh, this message translates to:
+  /// **'基本信息与认证'**
+  String get settingsSectionProviderBasic;
+
+  /// No description provided for @settingsSectionProviderEndpoint.
+  ///
+  /// In zh, this message translates to:
+  /// **'接口与协议'**
+  String get settingsSectionProviderEndpoint;
 }
 
 class _AppLocalizationsDelegate

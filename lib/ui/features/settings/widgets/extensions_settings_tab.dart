@@ -25,9 +25,8 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -428,16 +427,19 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 1264
-            ? (constraints.maxWidth - 1200) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
-        final topPad = widget.showSegmentBar ? 2.0 : 16.0;
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+          maxContentWidth: SettingsPageMetrics.gridMaxWidth,
+        );
+        final topPad = SettingsPageMetrics.topPadding(
+          showSegmentBar: widget.showSegmentBar,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.lg, hPad, 14),
+                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
                 child: AppSegmentedCardBar<ExtensionsSettingsSegment>(
                   highlightSelectedIcon: true,
                   items: ExtensionsSettingsTab.buildSegmentItems(
@@ -457,7 +459,12 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                   controller: index == 0
                       ? _skillsScrollController
                       : _mcpScrollController,
-                  padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
+                  padding: EdgeInsets.fromLTRB(
+                    hPad,
+                    topPad,
+                    hPad,
+                    SettingsPageMetrics.bottomScrollPadding,
+                  ),
                   child: index == 0
                       ? _buildSkillsSection(context)
                       : _buildMcpSection(context),
@@ -475,106 +482,110 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     final l10n = context.l10n;
     final allSkills = widget.viewModel.availableSkills;
 
-    final dropArea = ValueListenableBuilder<bool>(
-      valueListenable: _isDraggingFileNotifier,
-      builder: (context, isDraggingFile, _) {
-        return AnimatedContainer(
-          duration: AppMotion.resolveDuration(
-            context,
-            AppMotionDurations.quick,
+    final actionButtons = AppControlFlow(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        AppActionButton(
+          icon: Icons.folder_zip_outlined,
+          label: l10n.skillImportArchive,
+          variant: AppActionButtonVariant.primary,
+          height: AppFormMetrics.controlHeight,
+          onPressed: _importFromArchiveOrFile,
+        ),
+        if (_isDesktop)
+          AppActionButton(
+            icon: Icons.folder_open_outlined,
+            label: l10n.skillImportFolder,
+            height: AppFormMetrics.controlHeight,
+            onPressed: _importFromFolder,
           ),
-          curve: AppMotionCurves.smoothOut,
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDraggingFile
-                ? colors.primaryTint
-                : colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: isDraggingFile
-                ? Border.all(color: colors.primary, width: 1.5)
-                : context.flatFallbackBorder,
-            boxShadow: context.shadowSurface,
-          ),
-          child: AppSurfaceToneScope(
-            tone: AppSurfaceTone.elevated,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: colors.primaryTint,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                      ),
-                      child: Icon(
-                        isDraggingFile
-                            ? Icons.file_download_done_rounded
-                            : Icons.folder_zip_outlined,
-                        size: 18,
-                        color: colors.primary,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(
-                        isDraggingFile
-                            ? l10n.skillDropActiveTitle
-                            : l10n.skillDropHintTitle,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: isDraggingFile
-                              ? colors.primary
-                              : colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                AppControlFlow(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    AppActionButton(
-                      icon: Icons.folder_zip_outlined,
-                      label: l10n.skillImportArchive,
-                      variant: AppActionButtonVariant.primary,
-                      height: AppFormMetrics.controlHeight,
-                      onPressed: _importFromArchiveOrFile,
-                    ),
-                    if (_isDesktop)
-                      AppActionButton(
-                        icon: Icons.folder_open_outlined,
-                        label: l10n.skillImportFolder,
-                        height: AppFormMetrics.controlHeight,
-                        onPressed: _importFromFolder,
-                      ),
-                    AppActionButton(
-                      icon: Icons.content_paste_outlined,
-                      label: l10n.skillImportPaste,
-                      height: AppFormMetrics.controlHeight,
-                      onPressed: _importFromPaste,
-                    ),
-                    AppActionButton(
-                      icon: Icons.add_rounded,
-                      label: l10n.skillDialogNewTitle,
-                      variant: AppActionButtonVariant.tonal,
-                      height: AppFormMetrics.controlHeight,
-                      onPressed: _openNewSkillDialog,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+        AppActionButton(
+          icon: Icons.content_paste_outlined,
+          label: l10n.skillImportPaste,
+          height: AppFormMetrics.controlHeight,
+          onPressed: _importFromPaste,
+        ),
+        AppActionButton(
+          icon: Icons.add_rounded,
+          label: l10n.skillDialogNewTitle,
+          variant: AppActionButtonVariant.tonal,
+          height: AppFormMetrics.controlHeight,
+          onPressed: _openNewSkillDialog,
+        ),
+      ],
     );
+
+    final dropArea = _isDesktop
+        ? ValueListenableBuilder<bool>(
+            valueListenable: _isDraggingFileNotifier,
+            builder: (context, isDraggingFile, _) {
+              return AnimatedContainer(
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: isDraggingFile
+                      ? colors.primaryTint
+                      : colors.elevatedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: isDraggingFile
+                      ? Border.all(color: colors.primary, width: 1.5)
+                      : context.flatFallbackBorder,
+                  boxShadow: context.shadowSurface,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: colors.primaryTint,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: Icon(
+                            isDraggingFile
+                                ? Icons.file_download_done_rounded
+                                : Icons.folder_zip_outlined,
+                            size: 18,
+                            color: colors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Text(
+                            isDraggingFile
+                                ? l10n.skillDropActiveTitle
+                                : l10n.skillDropHintTitle,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: isDraggingFile
+                                  ? colors.primary
+                                  : colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    actionButtons,
+                  ],
+                ),
+              );
+            },
+          )
+        : AppSettingGroup(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [actionButtons],
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,9 +667,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                filters,
-                const SizedBox(height: AppSpacing.sm),
                 search,
+                const SizedBox(height: AppSpacing.sm),
+                filters,
               ],
             );
           },
@@ -689,39 +700,25 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                 isCompact: true,
               );
             }
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                const spacing = 10.0;
-                final columns = (constraints.maxWidth / 270).floor().clamp(
-                  1,
-                  4,
-                );
-                final cardWidth =
-                    (constraints.maxWidth - spacing * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: spacing,
-                  runSpacing: spacing,
-                  children: [
-                    for (final skill in filtered)
-                      SkillCard(
-                        width: cardWidth,
-                        skill: skill,
-                        isEnabled: false,
-                        showToggleCheckbox: false,
-                        isOverridden: widget.viewModel.isBuiltinSkillOverridden(
-                          skill.id,
-                        ),
-                        onEdit: _openEditSkillDialog,
-                        onExport: _exportSkillPackage,
-                        onResetDefault:
-                            widget.viewModel.isBuiltinSkillOverridden(skill.id)
-                            ? () => _resetBuiltinSkill(skill)
-                            : null,
-                        onDelete: !skill.isBuiltin
-                            ? () => _deleteSkill(skill)
-                            : null,
-                      ),
-                  ],
+            return AppResponsiveGrid(
+              itemCount: filtered.length,
+              itemBuilder: (index, cardWidth) {
+                final skill = filtered[index];
+                return SkillCard(
+                  width: cardWidth,
+                  skill: skill,
+                  isEnabled: false,
+                  showToggleCheckbox: false,
+                  isOverridden: widget.viewModel.isBuiltinSkillOverridden(
+                    skill.id,
+                  ),
+                  onEdit: _openEditSkillDialog,
+                  onExport: _exportSkillPackage,
+                  onResetDefault:
+                      widget.viewModel.isBuiltinSkillOverridden(skill.id)
+                      ? () => _resetBuiltinSkill(skill)
+                      : null,
+                  onDelete: !skill.isBuiltin ? () => _deleteSkill(skill) : null,
                 );
               },
             );
@@ -733,6 +730,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Widget _buildMcpSection(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
 
     return ValueListenableBuilder<int>(
       valueListenable: widget.viewModel.mcpStateNotifier,
@@ -746,57 +744,88 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
         );
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AppSectionHeader(
-              title:
-                  '${l10n.extensionsSegmentMcp} (${servers.length} · ${l10n.mcpToolsCount(totalTools)})',
-              trailing: AppControlFlow(
-                spacing: 6,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Row(
                 children: [
-                  AppActionButton(
-                    icon: Icons.add_rounded,
-                    label: l10n.mcpAddServer,
-                    variant: AppActionButtonVariant.primary,
-                    height: AppFormMetrics.toolbarHeight,
-                    onPressed: _openNewMcpServerDialog,
-                  ),
-                  AppActionButton(
-                    icon: Icons.data_object_rounded,
-                    label: l10n.mcpImportJson,
-                    variant: AppActionButtonVariant.tonal,
-                    height: AppFormMetrics.toolbarHeight,
-                    onPressed: _openImportMcpJsonDialog,
+                  Expanded(
+                    child: Text(
+                      '${l10n.extensionsSegmentMcp} (${servers.length} · ${l10n.mcpToolsCount(totalTools)})',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textSecondary,
+                      ),
+                    ),
                   ),
                   if (servers.isNotEmpty) ...[
-                    AppActionButton(
-                      icon: Icons.copy_rounded,
-                      label: l10n.mcpExportJson,
-                      height: AppFormMetrics.toolbarHeight,
-                      onPressed: _copyMcpJson,
-                    ),
-                    AppActionButton(
-                      icon: Icons.refresh_rounded,
-                      label: l10n.mcpReconnectAll,
-                      height: AppFormMetrics.toolbarHeight,
+                    AppAsyncIconButton(
                       isLoading: isAnyConnecting,
+                      icon: Icons.refresh_rounded,
+                      size: 30,
+                      iconSize: 15,
+                      loadingIndicatorSize: 14,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.tonal,
+                      tooltip: l10n.mcpReconnectAll,
                       onPressed: isAnyConnecting
                           ? null
                           : () => widget.viewModel.reconnectAllMcpServers(),
                     ),
+                    const SizedBox(width: AppSpacing.xs),
+                    AppIconButton(
+                      icon: Icons.copy_rounded,
+                      size: 30,
+                      iconSize: 15,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.tonal,
+                      tooltip: l10n.mcpExportJson,
+                      onPressed: _copyMcpJson,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
                   ],
+                  AppIconButton(
+                    icon: Icons.data_object_rounded,
+                    size: 30,
+                    iconSize: 15,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.tonal,
+                    tooltip: l10n.mcpImportJson,
+                    onPressed: _openImportMcpJsonDialog,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.add_rounded,
+                    size: 30,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.tonal,
+                    backgroundColor: colors.primaryTint,
+                    iconColor: colors.primary,
+                    tooltip: l10n.mcpAddServer,
+                    onPressed: _openNewMcpServerDialog,
+                  ),
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
             if (servers.isEmpty)
-              AppEmptyState(
-                icon: Icons.extension_outlined,
-                title: l10n.mcpEmptyTitle,
+              AppSettingGroup(
+                children: [
+                  AppEmptyState(
+                    icon: Icons.extension_outlined,
+                    title: l10n.mcpEmptyTitle,
+                    isCompact: true,
+                  ),
+                ],
               )
             else
               Column(
+                spacing: AppSpacing.sm,
                 children: [
-                  for (final server in servers) ...[
+                  for (final server in servers)
                     _McpServerCard(
                       server: server,
                       state: widget.viewModel.mcpServerState(server.id),
@@ -807,8 +836,6 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                       onEdit: () => _openEditMcpServerDialog(server),
                       onDelete: () => _deleteMcpServer(server),
                     ),
-                    const SizedBox(height: 10),
-                  ],
                 ],
               ),
           ],

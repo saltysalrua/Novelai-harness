@@ -217,6 +217,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ValueNotifier<ExtensionsSettingsSegment>(
         ExtensionsSettingsSegment.skills,
       );
+  final ValueNotifier<AppearanceSettingsSegment> _appearanceSegmentNotifier =
+      ValueNotifier<AppearanceSettingsSegment>(
+        AppearanceSettingsSegment.general,
+      );
   final ValueNotifier<BillSettingsSegment> _billSegmentNotifier =
       ValueNotifier<BillSettingsSegment>(BillSettingsSegment.models);
   final ValueNotifier<CloudSyncSettingsSegment> _cloudSyncSegmentNotifier =
@@ -462,6 +466,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       () => AppearanceSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
         draft: _appearanceDraft,
+        segmentNotifier: _appearanceSegmentNotifier,
+        showSegmentBar: false,
       ),
       () => BillSettingsTab(
         viewModel: widget.viewModel,
@@ -572,6 +578,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _librarySegmentNotifier.dispose();
     _assistantSegmentNotifier.dispose();
     _extensionsSegmentNotifier.dispose();
+    _appearanceSegmentNotifier.dispose();
     _billSegmentNotifier.dispose();
     _cloudSyncSegmentNotifier.dispose();
     _disposeDrafts();

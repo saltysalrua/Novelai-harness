@@ -206,7 +206,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('外观与界面'));
         await tester.pumpAndSettle();
-        final language = find.byType(AppDropdown<AppLocalePreference>);
+        final language = find.byType(AppDropdownRowTile<AppLocalePreference>);
         await tester.ensureVisible(language);
         await tester.tap(language);
         await tester.pumpAndSettle();
@@ -246,7 +246,7 @@ void main() {
         expect(AppLocaleController.instance.locale.value, const Locale('zh'));
 
         Future<void> choose<T>(T value) async {
-          final dropdown = find.byType(AppDropdown<T>);
+          final dropdown = find.byType(AppDropdownRowTile<T>);
           await tester.ensureVisible(dropdown);
           await tester.tap(dropdown);
           await tester.pumpAndSettle();

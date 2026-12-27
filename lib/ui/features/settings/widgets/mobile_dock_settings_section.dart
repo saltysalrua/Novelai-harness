@@ -90,175 +90,181 @@ class MobileDockSettingsSection extends StatelessWidget {
     final colors = context.colors;
     final hidden = config.hiddenItems;
 
-    return AppSettingGroup(
-      title: l10n.settingsSectionMobileDock,
-      trailing: config.isDefault
-          ? null
-          : AppActionButton(
-              key: const Key('settings_mobile_dock_reset_button'),
-              icon: Icons.restart_alt_rounded,
-              label: l10n.commonReset,
-              variant: AppActionButtonVariant.ghost,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              onPressed: () => onChanged(const MobileDockConfig()),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSettingTile(
-          title: l10n.settingsMobileDockBehaviorTitle,
-          control: AppFormSegmentedControl<MobileDockComposerMode>(
-            selectedValue: config.composerMode,
-            items: [
-              AppSegmentedItem(
-                key: const Key('settings_mobile_dock_mode_merged'),
-                value: MobileDockComposerMode.merged,
-                label: l10n.settingsMobileDockModeMerged,
+        AppSettingGroup(
+          title: l10n.settingsSectionDockPreview,
+          trailing: config.isDefault
+              ? null
+              : AppActionButton(
+                  key: const Key('settings_mobile_dock_reset_button'),
+                  icon: Icons.restart_alt_rounded,
+                  label: l10n.commonReset,
+                  variant: AppActionButtonVariant.ghost,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  onPressed: () => onChanged(const MobileDockConfig()),
+                ),
+          children: [
+            AppSettingTile(
+              title: l10n.settingsMobileDockBehaviorTitle,
+              control: AppFormSegmentedControl<MobileDockComposerMode>(
+                selectedValue: config.composerMode,
+                items: [
+                  AppSegmentedItem(
+                    key: const Key('settings_mobile_dock_mode_merged'),
+                    value: MobileDockComposerMode.merged,
+                    label: l10n.settingsMobileDockModeMerged,
+                  ),
+                  AppSegmentedItem(
+                    key: const Key('settings_mobile_dock_mode_expanded'),
+                    value: MobileDockComposerMode.expanded,
+                    label: l10n.settingsMobileDockModeExpanded,
+                  ),
+                ],
+                onValueChanged: (mode) =>
+                    onChanged(config.withComposerMode(mode)),
               ),
-              AppSegmentedItem(
-                key: const Key('settings_mobile_dock_mode_expanded'),
-                value: MobileDockComposerMode.expanded,
-                label: l10n.settingsMobileDockModeExpanded,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.sm,
+                AppSpacing.xs,
               ),
-            ],
-            onValueChanged: (mode) => onChanged(config.withComposerMode(mode)),
-          ),
+              child: _DockLivePreview(config: config),
+            ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.sm,
-            AppSpacing.xs,
-            AppSpacing.sm,
-            AppSpacing.xs,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 实时预览舞台
-              _DockLivePreview(config: config),
-              const SizedBox(height: AppSpacing.md),
-
-              // 已启用图标（支持拖拽排序 / 前后移 / 隐藏）
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6, left: AppSpacing.xs),
-                child: Text(
-                  l10n.settingsMobileDockVisibleTitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
+        const SizedBox(height: AppSpacing.lg),
+        AppSettingGroup(
+          title: l10n.settingsSectionDockItems,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          spacing: AppSpacing.md,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(
+                    bottom: 6,
+                    left: AppSpacing.xs,
+                  ),
+                  child: Text(
+                    l10n.settingsMobileDockVisibleTitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.xs,
-                  horizontal: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: context.shadowControl,
-                ),
-                child: config.items.isEmpty
-                    ? AppEmptyState(
-                        icon: Icons.dock_rounded,
-                        title: l10n.settingsMobileDockEmptyHint,
-                        isCompact: true,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 14,
-                        ),
-                      )
-                    : ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        buildDefaultDragHandles: false,
-                        itemCount: config.items.length,
-                        onReorderItem: (oldIndex, newIndex) {
-                          AppHaptics.selection();
-                          onChanged(config.moveItem(oldIndex, newIndex));
-                        },
-                        proxyDecorator: (child, index, animation) {
-                          return Material(
-                            color: colors.elevatedBackground,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                            elevation: 3,
-                            shadowColor: AppChromeColors.black.withValues(
-                              alpha: 0.14,
-                            ),
-                            child: child,
-                          );
-                        },
-                        itemBuilder: (context, index) {
-                          final item = config.items[index];
-                          return _ActiveDockItemRow(
-                            key: ValueKey(
-                              'mobile_dock_order_${item.storageValue}',
-                            ),
-                            index: index,
-                            total: config.items.length,
-                            item: item,
-                            onMoveUp: index > 0
-                                ? () => onChanged(
-                                    config.moveItem(index, index - 1),
-                                  )
-                                : null,
-                            onMoveDown: index < config.items.length - 1
-                                ? () => onChanged(
-                                    config.moveItem(index, index + 1),
-                                  )
-                                : null,
-                            onHide: () => onChanged(config.removeItem(item)),
-                          );
-                        },
-                      ),
-              ),
-
-              // 未启用图标池（点按加回）
-              AppPanelReveal(
-                visible: hidden.isNotEmpty,
-                enableBlur: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.md),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: 6,
-                          left: AppSpacing.xs,
-                        ),
-                        child: Text(
-                          l10n.settingsMobileDockHiddenTitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textSecondary,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppSpacing.xs,
+                    horizontal: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.cardBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    boxShadow: context.shadowControl,
+                  ),
+                  child: config.items.isEmpty
+                      ? AppEmptyState(
+                          icon: Icons.dock_rounded,
+                          title: l10n.settingsMobileDockEmptyHint,
+                          isCompact: true,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 14,
                           ),
-                        ),
-                      ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final item in hidden)
-                            _HiddenDockItemChip(
-                              key: ValueKey(
-                                'mobile_dock_add_${item.storageValue}',
+                        )
+                      : ReorderableListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          itemCount: config.items.length,
+                          onReorderItem: (oldIndex, newIndex) {
+                            AppHaptics.selection();
+                            onChanged(config.moveItem(oldIndex, newIndex));
+                          },
+                          proxyDecorator: (child, index, animation) {
+                            return Material(
+                              color: colors.elevatedBackground,
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              elevation: 3,
+                              shadowColor: AppChromeColors.black.withValues(
+                                alpha: 0.14,
                               ),
+                              child: child,
+                            );
+                          },
+                          itemBuilder: (context, index) {
+                            final item = config.items[index];
+                            return _ActiveDockItemRow(
+                              key: ValueKey(
+                                'mobile_dock_order_${item.storageValue}',
+                              ),
+                              index: index,
+                              total: config.items.length,
                               item: item,
-                              onAdd: () => onChanged(config.addItem(item)),
-                            ),
-                        ],
+                              onMoveUp: index > 0
+                                  ? () => onChanged(
+                                      config.moveItem(index, index - 1),
+                                    )
+                                  : null,
+                              onMoveDown: index < config.items.length - 1
+                                  ? () => onChanged(
+                                      config.moveItem(index, index + 1),
+                                    )
+                                  : null,
+                              onHide: () => onChanged(config.removeItem(item)),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+            AppPanelReveal(
+              visible: hidden.isNotEmpty,
+              enableBlur: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: 6,
+                      left: AppSpacing.xs,
+                    ),
+                    child: Text(
+                      l10n.settingsMobileDockHiddenTitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textSecondary,
                       ),
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in hidden)
+                        _HiddenDockItemChip(
+                          key: ValueKey('mobile_dock_add_${item.storageValue}'),
+                          item: item,
+                          onAdd: () => onChanged(config.addItem(item)),
+                        ),
                     ],
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     );

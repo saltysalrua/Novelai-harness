@@ -210,6 +210,7 @@ class CloudSyncStatusCard extends StatelessWidget {
   final String? lastSyncError;
   final VoidCallback? onResolveConflicts;
   final bool showLastResultSummary;
+  final bool embedded;
 
   const CloudSyncStatusCard({
     super.key,
@@ -232,6 +233,7 @@ class CloudSyncStatusCard extends StatelessWidget {
     this.lastSyncError,
     this.onResolveConflicts,
     this.showLastResultSummary = true,
+    this.embedded = false,
   });
 
   @override
@@ -300,206 +302,213 @@ class CloudSyncStatusCard extends StatelessWidget {
           )
         : l10n.librarySyncNeverSynced;
 
-    return AppSoftContainer(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // 1. 顶部连接状态主行（限宽保护右侧长状态文案，防止窄屏挤爆左侧主机名与 E2EE 徽章）
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final maxBadgeWidth = (constraints.maxWidth * 0.38).clamp(
-                72.0,
-                148.0,
-              );
-              return Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: emblemColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(emblemIcon, size: 19, color: emblemColor),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 1. 顶部连接状态主行（限宽保护右侧长状态文案，防止窄屏挤爆左侧主机名与 E2EE 徽章）
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final maxBadgeWidth = (constraints.maxWidth * 0.38).clamp(
+              72.0,
+              148.0,
+            );
+            return Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: emblemColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              hostLabel ?? l10n.cloudSyncConnectionSection,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                            if (e2eeActive)
-                              const AppBadge(
-                                label: 'E2EE',
-                                icon: Icons.lock_outline_rounded,
-                                variant: AppBadgeVariant.neutral,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
-                                fontSize: 9.5,
-                                iconSize: 10,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          lastSyncText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: colors.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: maxBadgeWidth),
-                    child: AppBadge(
-                      label: badgeLabel,
-                      variant: badgeVariant,
-                      shape: AppBadgeShape.pill,
-                      animate: false,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-
-          // 2. 同步/测试中流光进度条
-          AppPanelReveal(
-            visible: busy,
-            enableBlur: false,
-            child: const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: AppProgressBar(value: null, height: 3),
-            ),
-          ),
-
-          // 3. 配额进度与最近同步变更摘要
-          if (isReady) ...[
-            const SizedBox(height: AppSpacing.md),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: AppSpacing.sm,
-              ),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(color: colors.borderSubtle),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: Alignment.center,
+                  child: Icon(emblemIcon, size: 19, color: emblemColor),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            hostLabel ?? l10n.cloudSyncConnectionSection,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          if (e2eeActive)
+                            const AppBadge(
+                              label: 'E2EE',
+                              icon: Icons.lock_outline_rounded,
+                              variant: AppBadgeVariant.neutral,
+                              shape: AppBadgeShape.pill,
+                              animate: false,
+                              fontSize: 9.5,
+                              iconSize: 10,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
                       Text(
-                        l10n.cloudSyncDailyBudgetUsage(
-                          dailyRequestsUsed,
-                          dailyRequestBudget,
-                        ),
+                        lastSyncText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: budgetExhausted
-                              ? colors.error
-                              : colors.textSecondary,
+                          color: colors.textMuted,
                         ),
                       ),
-                      if (showLastResultSummary && lastResult != null)
-                        _LastResultCompactStrip(result: lastResult!),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  AppProgressBar(
-                    value: budgetRatio,
-                    height: 4,
-                    useThresholdColors: true,
-                    invertThresholds: true,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxBadgeWidth),
+                  child: AppBadge(
+                    label: badgeLabel,
+                    variant: badgeVariant,
+                    shape: AppBadgeShape.pill,
+                    animate: false,
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+              ],
+            );
+          },
+        ),
 
-          // 4. 冲突提醒横幅
-          if (hasConflicts) ...[
-            const SizedBox(height: 10),
-            _SemanticAlertBox(
-              icon: Icons.warning_amber_rounded,
-              accent: colors.warning,
-              background: colors.warning.withValues(alpha: 0.1),
-              borderColor: colors.warning.withValues(alpha: 0.4),
-              message: l10n.cloudSyncPendingConflictsBanner(
-                pendingConflictCount,
-              ),
-              trailing: onResolveConflicts != null
-                  ? AppActionButton(
-                      label: l10n.cloudSyncResolveConflictsButton,
-                      variant: AppActionButtonVariant.outlined,
-                      height: 28,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      onPressed: busy ? null : onResolveConflicts,
-                    )
-                  : null,
-            ),
-          ],
+        // 2. 同步/测试中流光进度条
+        AppPanelReveal(
+          visible: busy,
+          enableBlur: false,
+          child: const Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: AppProgressBar(value: null, height: 3),
+          ),
+        ),
 
-          // 5. 自动同步熔断暂停提醒
-          if (isAutoPausedByFailures && !hasError) ...[
-            const SizedBox(height: 10),
-            _SemanticAlertBox(
-              icon: Icons.pause_circle_outline_rounded,
-              accent: colors.warning,
-              background: colors.warning.withValues(alpha: 0.1),
-              borderColor: colors.warning.withValues(alpha: 0.4),
-              message: l10n.cloudSyncAutoPausedBanner,
+        // 3. 配额进度与最近同步变更摘要
+        if (isReady) ...[
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
             ),
-          ],
-
-          // 6. 状态反馈 / 错误横幅（支持一键复制错误）
-          if (statusMessage != null && statusMessage!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            _buildStatusOrErrorRow(
-              context,
-              isSuccess: statusIsSuccess,
-              message: statusMessage!,
+            decoration: BoxDecoration(
+              color: colors.cardBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.borderSubtle),
             ),
-          ] else if (hasError) ...[
-            const SizedBox(height: 10),
-            _buildStatusOrErrorRow(
-              context,
-              isSuccess: false,
-              message: l10n.librarySyncFailed(lastSyncError!),
-              copyText: lastSyncError,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.cloudSyncDailyBudgetUsage(
+                        dailyRequestsUsed,
+                        dailyRequestBudget,
+                      ),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: budgetExhausted
+                            ? colors.error
+                            : colors.textSecondary,
+                      ),
+                    ),
+                    if (showLastResultSummary && lastResult != null)
+                      _LastResultCompactStrip(result: lastResult!),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                AppProgressBar(
+                  value: budgetRatio,
+                  height: 4,
+                  useThresholdColors: true,
+                  invertThresholds: true,
+                ),
+              ],
             ),
-          ],
+          ),
         ],
-      ),
+
+        // 4. 冲突提醒横幅
+        if (hasConflicts) ...[
+          const SizedBox(height: 10),
+          _SemanticAlertBox(
+            icon: Icons.warning_amber_rounded,
+            accent: colors.warning,
+            background: colors.warning.withValues(alpha: 0.1),
+            borderColor: colors.warning.withValues(alpha: 0.4),
+            message: l10n.cloudSyncPendingConflictsBanner(pendingConflictCount),
+            trailing: onResolveConflicts != null
+                ? AppActionButton(
+                    label: l10n.cloudSyncResolveConflictsButton,
+                    variant: AppActionButtonVariant.outlined,
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    onPressed: busy ? null : onResolveConflicts,
+                  )
+                : null,
+          ),
+        ],
+
+        // 5. 自动同步熔断暂停提醒
+        if (isAutoPausedByFailures && !hasError) ...[
+          const SizedBox(height: 10),
+          _SemanticAlertBox(
+            icon: Icons.pause_circle_outline_rounded,
+            accent: colors.warning,
+            background: colors.warning.withValues(alpha: 0.1),
+            borderColor: colors.warning.withValues(alpha: 0.4),
+            message: l10n.cloudSyncAutoPausedBanner,
+          ),
+        ],
+
+        // 6. 状态反馈 / 错误横幅（支持一键复制错误）
+        if (statusMessage != null && statusMessage!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildStatusOrErrorRow(
+            context,
+            isSuccess: statusIsSuccess,
+            message: statusMessage!,
+          ),
+        ] else if (hasError) ...[
+          const SizedBox(height: 10),
+          _buildStatusOrErrorRow(
+            context,
+            isSuccess: false,
+            message: l10n.librarySyncFailed(lastSyncError!),
+            copyText: lastSyncError,
+          ),
+        ],
+      ],
     );
+
+    if (embedded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: content,
+      );
+    }
+
+    return AppSoftContainer(padding: const EdgeInsets.all(14), child: content);
   }
 
   Widget _buildStatusOrErrorRow(

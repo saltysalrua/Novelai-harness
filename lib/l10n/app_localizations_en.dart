@@ -509,9 +509,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsEndpointUrlNotConfigured => 'URL not configured';
 
   @override
-  String get settingsSectionProviderProfile => 'Provider Profile & Endpoint';
-
-  @override
   String get settingsSectionModels => 'Models';
 
   @override
@@ -3443,9 +3440,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Image storage directory unavailable; running in temporary memory mode. Check permissions or free space.';
 
   @override
-  String get settingsSectionContextManagement => 'Context management';
-
-  @override
   String get settingsAutoCompaction => 'Automatic compaction';
 
   @override
@@ -4833,9 +4827,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSectionInboxOrganizer => 'Library Background Organizer';
-
-  @override
   String get libraryInboxOrganizerCategoriesTitle => 'Allowed Split Categories';
 
   @override
@@ -6137,4 +6128,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resolutionFavoriteShort => 'Save';
+
+  @override
+  String get settingsSectionDisplay => 'Display & Language';
+
+  @override
+  String get settingsSectionColorsAndBackground => 'Colors & Background';
+
+  @override
+  String get settingsSectionAppearanceOverview => 'Appearance & Display';
+
+  @override
+  String get settingsSectionDockPreview => 'Behavior & Preview';
+
+  @override
+  String get settingsSectionDockItems => 'Dock Items';
+
+  @override
+  String get settingsSectionTagDictionary => 'Tag Dictionary';
+
+  @override
+  String get settingsSectionLocalVectorIndex => 'Local Vector Index';
+
+  @override
+  String get settingsSectionSemanticRerank => 'Semantic Rerank';
+
+  @override
+  String get settingsSectionRemoteTagSource => 'Remote Tag Source';
+
+  @override
+  String get settingsSectionInboxModel => 'Organizer Model';
+
+  @override
+  String get settingsSectionInboxPresetAndTrigger => 'Preset & Trigger';
+
+  @override
+  String get settingsSectionInboxCategories => 'Categories';
+
+  @override
+  String get settingsSectionInboxInstructions => 'Custom Instructions';
+
+  @override
+  String get settingsSectionContextCompaction => 'Context Compaction';
+
+  @override
+  String get settingsSectionHistoryImages => 'History Image Retention';
+
+  @override
+  String get cloudSyncScopeGroupContent => 'Content & Data';
+
+  @override
+  String get cloudSyncScopeGroupConfig => 'Settings & Accounts';
+
+  @override
+  String get settingsSectionProviderBasic => 'Profile & Auth';
+
+  @override
+  String get settingsSectionProviderEndpoint => 'Endpoint & Protocol';
 }

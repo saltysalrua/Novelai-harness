@@ -353,6 +353,11 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           );
         },
       ),
+      SettingsDialog.appearanceTabIndex => _buildHeaderSegmentedBar(
+        notifier: _appearanceSegmentNotifier,
+        items: AppearanceSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
+      ),
       SettingsDialog.billTabIndex => _buildHeaderSegmentedBar(
         notifier: _billSegmentNotifier,
         items: BillSettingsTab.buildSegmentItems(l10n),

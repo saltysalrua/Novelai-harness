@@ -6,61 +6,62 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
     final providers = _draft.snapshotProviders(
       l10n.settingsCustomProviderDefaultName,
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacing.xl),
-        AppSectionHeader(title: l10n.settingsSectionImageEdit),
-        AppSettingTile(
-          title: l10n.settingsImageEditModelTitle,
-          control: AppControlFlow(
-            alignment: WrapAlignment.end,
-            children: [
-              AppDropdown<String>(
-                value: _draft.imageEditProviderId,
-                variant: AppDropdownVariant.tonal,
-                width: AppFormMetrics.dropdownWidth,
-                height: AppFormMetrics.controlHeight,
-                items: [
-                  AppDropdownItem(value: '', label: l10n.commonNotConfigured),
-                  ...providers.map(
-                    (p) => AppDropdownItem(value: p.id, label: p.name),
-                  ),
-                ],
-                onChanged: (val) =>
-                    _mutateState(() => _draft.setImageEditProvider(val)),
-              ),
-              AppDropdown<String>(
-                value: _draft.imageEditModelId,
-                variant: AppDropdownVariant.tonal,
-                width: AppFormMetrics.dropdownWidthWide,
-                height: AppFormMetrics.controlHeight,
-                items: [
-                  AppDropdownItem(
-                    value: '',
-                    label: l10n.settingsDropdownNoModelSelected,
-                  ),
-                  ..._draft.imageEditProviderModels.map(
-                    (m) => AppDropdownItem(value: m.id, label: m.name),
-                  ),
-                  if (_draft.imageEditModelId.isNotEmpty &&
-                      !_draft.imageEditProviderModels.any(
-                        (m) => m.id == _draft.imageEditModelId,
-                      ))
-                    AppDropdownItem(
-                      value: _draft.imageEditModelId,
-                      label: l10n.settingsImageEditUnrecognizedModel(
-                        _draft.imageEditModelId,
-                      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: AppSettingGroup(
+        title: l10n.settingsSectionImageEdit,
+        children: [
+          AppSettingTile(
+            title: l10n.settingsImageEditModelTitle,
+            control: AppControlFlow(
+              alignment: WrapAlignment.end,
+              children: [
+                AppDropdown<String>(
+                  value: _draft.imageEditProviderId,
+                  variant: AppDropdownVariant.tonal,
+                  width: AppFormMetrics.dropdownWidth,
+                  height: AppFormMetrics.controlHeight,
+                  items: [
+                    AppDropdownItem(value: '', label: l10n.commonNotConfigured),
+                    ...providers.map(
+                      (p) => AppDropdownItem(value: p.id, label: p.name),
                     ),
-                ],
-                onChanged: (val) =>
-                    _mutateState(() => _draft.setImageEditModel(val)),
-              ),
-            ],
+                  ],
+                  onChanged: (val) =>
+                      _mutateState(() => _draft.setImageEditProvider(val)),
+                ),
+                AppDropdown<String>(
+                  value: _draft.imageEditModelId,
+                  variant: AppDropdownVariant.tonal,
+                  width: AppFormMetrics.dropdownWidthWide,
+                  height: AppFormMetrics.controlHeight,
+                  items: [
+                    AppDropdownItem(
+                      value: '',
+                      label: l10n.settingsDropdownNoModelSelected,
+                    ),
+                    ..._draft.imageEditProviderModels.map(
+                      (m) => AppDropdownItem(value: m.id, label: m.name),
+                    ),
+                    if (_draft.imageEditModelId.isNotEmpty &&
+                        !_draft.imageEditProviderModels.any(
+                          (m) => m.id == _draft.imageEditModelId,
+                        ))
+                      AppDropdownItem(
+                        value: _draft.imageEditModelId,
+                        label: l10n.settingsImageEditUnrecognizedModel(
+                          _draft.imageEditModelId,
+                        ),
+                      ),
+                  ],
+                  onChanged: (val) =>
+                      _mutateState(() => _draft.setImageEditModel(val)),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -127,16 +128,17 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hPad = constraints.maxWidth > 860
-            ? (constraints.maxWidth - 780) / 2
-            : (constraints.maxWidth < 560 ? 16.0 : 32.0);
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+          maxContentWidth: SettingsPageMetrics.compactFormMaxWidth,
+        );
         return SingleChildScrollView(
           controller: _overviewScrollController,
           padding: EdgeInsets.fromLTRB(
             hPad,
             AppSpacing.lg,
             hPad,
-            AppSpacing.xxl * 3,
+            SettingsPageMetrics.bottomScrollPadding,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -155,7 +157,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.lg),
               AppSettingGroup(
                 title: l10n.settingsModelsDefaultSection,
                 children: [

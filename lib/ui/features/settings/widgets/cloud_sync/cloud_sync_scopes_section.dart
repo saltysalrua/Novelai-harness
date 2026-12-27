@@ -1,7 +1,22 @@
 part of '../cloud_sync_settings_tab.dart';
 
-/// 同步内容勾选区 (8 个独立模块 + 加密/图片细项)
+/// 同步内容勾选区：按业务域拆分为「创作与内容」「配置与账号」两张 4 项精巧小卡，
+/// 宽屏双列对称并排、手机端两张短卡垂直排列，彻底消灭 10+ 行超大列表。
 class _CloudSyncScopesSection extends StatelessWidget {
+  static const List<CloudSyncScope> _contentScopes = [
+    CloudSyncScope.promptLibrary,
+    CloudSyncScope.promptInbox,
+    CloudSyncScope.sessions,
+    CloudSyncScope.libraryVectors,
+  ];
+
+  static const List<CloudSyncScope> _configScopes = [
+    CloudSyncScope.preferences,
+    CloudSyncScope.agentBundle,
+    CloudSyncScope.usageLedger,
+    CloudSyncScope.providerProfiles,
+  ];
+
   final CloudSyncSettingsDraft draft;
   final void Function(VoidCallback) mutateDraft;
 
@@ -10,69 +25,118 @@ class _CloudSyncScopesSection extends StatelessWidget {
     required this.mutateDraft,
   });
 
+  Widget _buildScopeSwitch(
+    BuildContext context,
+    AppLocalizations l10n,
+    CloudSyncScope scope,
+  ) {
+    return AppSettingTile.switchTile(
+      key: Key('cloud_sync_scope_${scope.id}'),
+      title: cloudSyncScopeLabel(l10n, scope),
+      value: draft.enabledScopes.contains(scope),
+      onChanged: (enabled) => mutateDraft(() {
+        final next = Set<CloudSyncScope>.from(draft.enabledScopes);
+        if (enabled) {
+          next.add(scope);
+        } else {
+          next.remove(scope);
+        }
+        draft.enabledScopes = next;
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
 
-    return AppSettingGroup(
-      title: l10n.cloudSyncScopesSection,
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppBadge(
-            label: l10n.cloudSyncScopesEnabledCount(
-              draft.enabledScopes.length,
-              CloudSyncScope.orderedAll.length,
-            ),
-            variant: draft.enabledScopes.isEmpty
-                ? AppBadgeVariant.warning
-                : AppBadgeVariant.neutral,
-            shape: AppBadgeShape.pill,
-            animate: false,
-            fontSize: 10.5,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          AppActionButton(
-            label: l10n.cloudSyncSelectDefaultScopes,
-            variant: AppActionButtonVariant.ghost,
-            height: AppFormMetrics.toolbarHeight,
-            onPressed: () => mutateDraft(
-              () => draft.enabledScopes = Set.of(CloudSyncScope.defaultEnabled),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          AppActionButton(
-            label: l10n.cloudSyncSelectAllScopes,
-            variant: AppActionButtonVariant.ghost,
-            height: AppFormMetrics.toolbarHeight,
-            onPressed: () => mutateDraft(
-              () => draft.enabledScopes = Set.of(CloudSyncScope.orderedAll),
-            ),
-          ),
-        ],
-      ),
+    final contentGroup = AppSettingGroup(
+      title: l10n.cloudSyncScopeGroupContent,
       children: [
-        for (final scope in CloudSyncScope.orderedAll) ...[
-          AppSettingTile.switchTile(
-            key: Key('cloud_sync_scope_${scope.id}'),
-            title: cloudSyncScopeLabel(l10n, scope),
-            value: draft.enabledScopes.contains(scope),
-            onChanged: (enabled) => mutateDraft(() {
-              final next = Set<CloudSyncScope>.from(draft.enabledScopes);
-              if (enabled) {
-                next.add(scope);
-              } else {
-                next.remove(scope);
-              }
-              draft.enabledScopes = next;
-            }),
-          ),
-          if (scope == CloudSyncScope.providerProfiles)
-            _buildE2eeNestedGroup(l10n, colors.cardBackground),
+        for (final scope in _contentScopes) ...[
+          _buildScopeSwitch(context, l10n, scope),
           if (scope == CloudSyncScope.sessions)
             _buildSessionImagesNestedGroup(l10n),
         ],
+      ],
+    );
+
+    final configGroup = AppSettingGroup(
+      title: l10n.cloudSyncScopeGroupConfig,
+      children: [
+        for (final scope in _configScopes) ...[
+          _buildScopeSwitch(context, l10n, scope),
+          if (scope == CloudSyncScope.providerProfiles)
+            _buildE2eeNestedGroup(l10n, colors.cardBackground),
+        ],
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.cloudSyncScopesSection,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AppBadge(
+                    label: l10n.cloudSyncScopesEnabledCount(
+                      draft.enabledScopes.length,
+                      CloudSyncScope.orderedAll.length,
+                    ),
+                    variant: draft.enabledScopes.isEmpty
+                        ? AppBadgeVariant.warning
+                        : AppBadgeVariant.neutral,
+                    shape: AppBadgeShape.pill,
+                    animate: false,
+                    fontSize: 10.5,
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppInlineLink(
+                    label: l10n.cloudSyncSelectDefaultScopes,
+                    onTap: () => mutateDraft(
+                      () => draft.enabledScopes = Set.of(
+                        CloudSyncScope.defaultEnabled,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  AppInlineLink(
+                    label: l10n.cloudSyncSelectAllScopes,
+                    onTap: () => mutateDraft(
+                      () => draft.enabledScopes = Set.of(
+                        CloudSyncScope.orderedAll,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SettingsResponsiveTwoColumn(left: contentGroup, right: configGroup),
       ],
     );
   }
@@ -83,6 +147,7 @@ class _CloudSyncScopesSection extends StatelessWidget {
       enableBlur: false,
       child: AppNestedGroup(
         child: Column(
+          spacing: AppSpacing.xs,
           children: [
             AppSettingTile.switchTile(
               key: const Key('cloud_sync_e2ee_switch'),

@@ -23,11 +23,10 @@ import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
@@ -130,37 +129,43 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
 
     return LayoutBuilder(
       builder: (context, outerConstraints) {
-        final hPad = outerConstraints.maxWidth > 1264
-            ? (outerConstraints.maxWidth - 1200) / 2
-            : (outerConstraints.maxWidth < 560 ? 16.0 : 32.0);
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          outerConstraints.maxWidth,
+          maxContentWidth: SettingsPageMetrics.gridMaxWidth,
+        );
         return SingleChildScrollView(
           controller: _scrollController,
-          padding: EdgeInsets.fromLTRB(hPad, widget.topPadding, hPad, 76),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            widget.topPadding,
+            hPad,
+            SettingsPageMetrics.bottomScrollPadding,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildPresetSelectionSection(context, currentPreset),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.lg),
               _buildPresetProfileSection(
                 context,
                 currentPreset,
                 isSelectedActive,
               ),
-              const SizedBox(height: AppSpacing.xl),
+              const SizedBox(height: AppSpacing.lg),
               _buildSkillsSection(
                 context,
                 currentPreset: currentPreset,
                 availableSkills: availableSkills,
                 enabledSkillCount: enabledSkillCount,
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: AppSpacing.lg),
               _buildToolsSection(
                 context,
                 currentPreset: currentPreset,
                 availableTools: availableTools,
                 enabledToolCount: enabledToolCount,
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: AppSpacing.lg),
               _buildModifiableParamsSection(
                 context,
                 currentPreset: currentPreset,

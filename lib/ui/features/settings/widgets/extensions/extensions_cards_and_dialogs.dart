@@ -42,65 +42,35 @@ class _McpServerCard extends StatelessWidget {
     };
 
     return AppCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(AppSpacing.md),
       radius: AppRadius.lg,
       backgroundColor: colors.elevatedBackground,
       borderWidth: 0,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 480;
+          final badges = Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            server.name,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: colors.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        AppBadge(
-                          label: server.transport == McpTransportType.http
-                              ? 'HTTP'
-                              : 'Stdio',
-                          variant: AppBadgeVariant.neutral,
-                          fontSize: 10,
-                        ),
-                        const SizedBox(width: 6),
-                        AppBadge(
-                          label: statusLabel,
-                          variant: statusVariant,
-                          fontSize: 10,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      server.endpointSummary,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        color: colors.textSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+              AppBadge(
+                label: server.transport == McpTransportType.http
+                    ? 'HTTP'
+                    : 'Stdio',
+                variant: AppBadgeVariant.neutral,
+                fontSize: 10,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              AppBadge(
+                label: statusLabel,
+                variant: statusVariant,
+                fontSize: 10,
+              ),
+            ],
+          );
+          final actionButtons = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               AppAsyncIconButton(
                 isLoading: isConnecting,
                 icon: Icons.refresh_rounded,
@@ -129,81 +99,173 @@ class _McpServerCard extends StatelessWidget {
                 tooltip: l10n.delete,
                 onPressed: onDelete,
               ),
-              const SizedBox(width: 6),
-              AppSwitch(value: server.enabled, onChanged: onToggle),
             ],
-          ),
-          AppPanelReveal(
-            visible: hasError,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: AppStatusBanner(
-                isSuccess: false,
-                message: state.errorMessage ?? '',
-              ),
-            ),
-          ),
-          if (state.tools.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppCollapsibleSection(
-              isCard: true,
-              outlined: false,
-              backgroundColor: colors.cardBackground,
-              radius: AppRadius.md,
-              headerPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm,
-              ),
-              contentPadding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                0,
-                AppSpacing.md,
-                AppSpacing.sm,
-              ),
-              title: l10n.mcpToolsCount(state.tools.length),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final tool in state.tools)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Row(
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (isNarrow) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        server.name,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    AppSwitch(value: server.enabled, onChanged: onToggle),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                badges,
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        server.endpointSummary,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                          color: colors.textSecondary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    actionButtons,
+                  ],
+                ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  server.name,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              badges,
+                            ],
+                          ),
+                          const SizedBox(height: 3),
                           Text(
-                            tool.exposedName,
+                            server.endpointSummary,
                             style: TextStyle(
                               fontSize: 11,
                               fontFamily: AppTheme.monoFontFamily,
                               fontFamilyFallback:
                                   AppTheme.monoFontFamilyFallback,
-                              fontWeight: FontWeight.w600,
-                              color: colors.primary,
+                              color: colors.textSecondary,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          if (tool.description.isNotEmpty) ...[
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Text(
-                                tool.description,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: colors.textSecondary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                ],
+                    const SizedBox(width: AppSpacing.sm),
+                    actionButtons,
+                    const SizedBox(width: 6),
+                    AppSwitch(value: server.enabled, onChanged: onToggle),
+                  ],
+                ),
+              AppPanelReveal(
+                visible: hasError,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: AppStatusBanner(
+                    isSuccess: false,
+                    message: state.errorMessage ?? '',
+                  ),
+                ),
               ),
-            ),
-          ],
-        ],
+              if (state.tools.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppCollapsibleSection(
+                  isCard: true,
+                  outlined: false,
+                  backgroundColor: colors.cardBackground,
+                  radius: AppRadius.md,
+                  headerPadding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  contentPadding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    0,
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                  ),
+                  title: l10n.mcpToolsCount(state.tools.length),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final tool in state.tools)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                tool.exposedName,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontFamily: AppTheme.monoFontFamily,
+                                  fontFamilyFallback:
+                                      AppTheme.monoFontFamilyFallback,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              if (tool.description.isNotEmpty) ...[
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    tool.description,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: colors.textSecondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

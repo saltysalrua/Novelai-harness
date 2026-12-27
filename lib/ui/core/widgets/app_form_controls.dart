@@ -14,6 +14,19 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
+/// 标记当前处于 [AppSettingTile] 窄屏单列折行态：
+/// 内部文本输入框、密钥框、组合行与分段单选条自动忽略桌面端限宽，等宽撑满整行，
+/// 彻底消灭手机端「长短不一的锯齿输入框」与「歪在左边的短分段条」。
+class AppFormStackedScope extends InheritedWidget {
+  const AppFormStackedScope({super.key, required super.child});
+
+  static bool isStacked(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppFormStackedScope>() != null;
+
+  @override
+  bool updateShouldNotify(covariant AppFormStackedScope oldWidget) => false;
+}
+
 /// 表单统一尺寸标尺：收拢输入框、下拉框、分段开关、行内按钮与工具栏控件高度，
 /// 彻底消灭「一大一小」「输入框与按钮基线错位」「下拉宽参差不齐」问题。
 abstract final class AppFormMetrics {
@@ -257,6 +270,10 @@ class AppTextField extends StatelessWidget {
       );
     }
 
+    final isStacked = AppFormStackedScope.isStacked(context);
+    if (isStacked) {
+      return SizedBox(width: double.infinity, child: field);
+    }
     if (width != null) {
       return SizedBox(width: width, child: field);
     }
@@ -390,7 +407,9 @@ class AppInputActionRow extends StatelessWidget {
       ],
     );
 
-    if (maxWidth == null) return row;
+    if (maxWidth == null || AppFormStackedScope.isStacked(context)) {
+      return row;
+    }
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth!),
       child: row,
@@ -417,11 +436,14 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final expandInStacked =
+        AppFormStackedScope.isStacked(context) && items.length <= 3;
     return AppSegmentedCardBar<T>(
       items: items,
       selectedValue: selectedValue,
       onValueChanged: onValueChanged,
-      scrollable: true,
+      expand: expandInStacked,
+      scrollable: !expandInStacked,
       radius: AppRadius.md,
       fontSize: 12,
       iconSize: 13.5,
@@ -429,16 +451,16 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       trackPadding: const EdgeInsets.all(3),
       itemPadding:
           itemPadding ??
-          const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
+          EdgeInsets.symmetric(
+            horizontal: expandInStacked ? AppSpacing.sm : AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
     );
   }
 }
 
-/// 逻辑子项缩进容器：用轻量左缩进表达「父开关/模式 → 依赖子项」的从属层级，
-/// 保持 Notion 极简低噪观感，不叠加彩色竖线装饰。
+/// 条件展开子项包装容器：与父选项左缘垂直对齐（零左侧缩进留空），
+/// 避免手机端与多层条件展开时出现错位与额外空白。
 class AppNestedGroup extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -447,10 +469,8 @@ class AppNestedGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: padding ?? const EdgeInsets.only(left: AppSpacing.lg),
-      child: child,
-    );
+    if (padding == null) return child;
+    return Padding(padding: padding!, child: child);
   }
 }
 
@@ -630,19 +650,23 @@ class AppSelectableItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = context.isDarkMode;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
+    final surfaceBase = isOnElevated
+        ? colors.cardBackground
+        : colors.elevatedBackground;
     final highlighted = showCheckbox && isSelected;
     final isMuted = showCheckbox && onTap == null;
     final baseBg = isMuted
         ? Color.alphaBlend(
             colors.mutedBackground.withValues(alpha: isDark ? 0.45 : 0.6),
-            colors.elevatedBackground,
+            surfaceBase,
           )
-        : colors.elevatedBackground;
+        : surfaceBase;
     final selectedBg = Color.alphaBlend(
       colors.primary.withValues(
         alpha: isMuted ? (isDark ? 0.08 : 0.05) : (isDark ? 0.14 : 0.08),
       ),
-      colors.elevatedBackground,
+      surfaceBase,
     );
     final selectedBorder = colors.primary.withValues(
       alpha: isMuted ? (isDark ? 0.34 : 0.28) : (isDark ? 0.65 : 0.55),
