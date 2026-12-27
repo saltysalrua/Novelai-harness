@@ -10,10 +10,9 @@ class _CloudSyncConnectionSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.cloudSyncConnectionSection,
       children: [
-        AppSectionHeader(title: l10n.cloudSyncConnectionSection),
         AppSettingTile(
           title: l10n.settingsLibrarySyncEndpointTitle,
           control: AppTextField(
@@ -61,10 +60,9 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.cloudSyncAutoAndQuotaSection,
       children: [
-        AppSectionHeader(title: l10n.cloudSyncAutoAndQuotaSection),
         AppSettingTile.switchTile(
           key: const Key('cloud_sync_auto_switch'),
           title: l10n.settingsLibrarySyncAutoTitle,
@@ -147,6 +145,8 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
     return AppCollapsibleSection(
       title: l10n.cloudSyncMaintenanceSection,
       isExpanded: isExpanded,
+      outlined: false,
+      backgroundColor: colors.elevatedBackground,
       onExpansionChanged: onExpansionChanged,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

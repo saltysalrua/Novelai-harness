@@ -16,7 +16,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -340,10 +339,9 @@ class _TagAutocompleteSectionState extends State<_TagAutocompleteSection>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionTagAutocomplete,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionTagAutocomplete),
         AppSettingTile.switchTile(
           title: l10n.settingsTagAutocompleteTitle,
           value: _draft.enableTagAutocomplete,
@@ -500,10 +498,9 @@ class _InboxOrganizerSectionState extends State<_InboxOrganizerSection>
         ? '${l10n.commonDefault} (${thinkingEffortLabelOf(l10n, effectiveOrganizerModel.defaultThinkingEffort)})'
         : l10n.commonDefault;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionInboxOrganizer,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionInboxOrganizer),
         AppSettingTile(
           title: l10n.libraryInboxOrganizerProviderTitle,
           control: AppDropdown.simple(

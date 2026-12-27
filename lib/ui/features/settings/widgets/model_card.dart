@@ -40,8 +40,10 @@ class ModelCard extends StatelessWidget {
       onTap: () => onSelect(model),
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, 6, 10),
       radius: AppRadius.lg,
-      selectedBackgroundColor: colors.primary.withValues(alpha: 0.05),
-      selectedBorderColor: colors.primary.withValues(alpha: 0.55),
+      backgroundColor: colors.elevatedBackground,
+      selectedBackgroundColor: colors.primaryTint,
+      borderWidth: 0,
+      selectedBorderWidth: 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

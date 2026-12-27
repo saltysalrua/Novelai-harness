@@ -176,7 +176,9 @@ class _AppNavTileState extends State<AppNavTile> {
             decoration: BoxDecoration(
               color: effectiveBg,
               borderRadius: BorderRadius.circular(widget.radius),
-              border: Border.all(color: effectiveBorderColor, width: 1.0),
+              border: effectiveBorderColor.a > 0
+                  ? Border.all(color: effectiveBorderColor, width: 1.0)
+                  : null,
             ),
             child: widget.axis == Axis.vertical
                 ? Column(

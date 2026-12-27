@@ -229,10 +229,9 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: borderRadius,
-        border: Border.all(
-          color: resolvedBorderColor,
-          width: resolvedBorderWidth,
-        ),
+        border: resolvedBorderWidth > 0
+            ? Border.all(color: resolvedBorderColor, width: resolvedBorderWidth)
+            : null,
         boxShadow: shadows ?? const <BoxShadow>[],
       ),
       child: inner,

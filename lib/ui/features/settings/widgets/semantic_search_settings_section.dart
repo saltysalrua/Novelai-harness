@@ -15,7 +15,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -451,10 +450,9 @@ class _SemanticSearchSettingsSectionState
                 )
               : null);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppSettingGroup(
+      title: l10n.settingsSectionSemanticSearch,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionSemanticSearch),
         AppSettingTile.switchTile(
           title: l10n.settingsSemanticEmbeddingEnable,
           value: _draft.embeddingEnabled,
@@ -485,7 +483,7 @@ class _SemanticSearchSettingsSectionState
                           radius: AppRadius.md,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           unselectedBackgroundColor: colors.cardBackground,
-                          borderColor: colors.borderDefault,
+                          borderColor: Colors.transparent,
                           onTap: () {
                             mutateDraft(() => _draft.applyPreset(preset));
                             unawaited(_refreshVectorStats());
@@ -616,7 +614,7 @@ class _SemanticSearchSettingsSectionState
                           size: AppFormMetrics.controlHeight,
                           iconSize: 16,
                           radius: AppRadius.md,
-                          variant: AppIconButtonVariant.outlined,
+                          variant: AppIconButtonVariant.tonal,
                           iconColor: colors.error,
                           tooltip: l10n.settingsDanbooruVectorIndexRemove,
                           onPressed: _danbooruIndexBusy

@@ -459,14 +459,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEndpointUrlNotConfigured => '未配置 URL';
 
   @override
-  String settingsFullEndpoint(String endpoint) {
-    return '完整接口地址: $endpoint';
-  }
-
-  @override
-  String get settingsSectionProviderSelection => '供应商选择';
-
-  @override
   String get settingsSectionProviderProfile => '供应商信息与接口';
 
   @override
@@ -3098,9 +3090,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get comfyOptionsPendingHint => '连接 ComfyUI 后自动获取可用采样器与调度器';
-
-  @override
-  String get settingsSectionComfy => 'ComfyUI 模式';
 
   @override
   String get settingsComfyEnabledTitle => '启用 ComfyUI 模式';
@@ -5762,4 +5751,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String undoDeletedCharacter(String name) {
     return '已移除角色「$name」';
   }
+
+  @override
+  String get settingsModelsProviderSection => '供应商与模型库';
+
+  @override
+  String get settingsModelsProviderSettings => '供应商设置';
+
+  @override
+  String settingsModelsProviderCountSummary(int count, String active) {
+    return '$count 个供应商 · $active';
+  }
+
+  @override
+  String get settingsModelsDefaultSection => '默认模型';
+
+  @override
+  String get settingsDefaultChatModelTitle => '默认对话模型';
+
+  @override
+  String get settingsCompactionModelTitle => '上下文压缩模型';
+
+  @override
+  String get settingsInboxOrganizerModelTitle => '词库后台整理模型';
+
+  @override
+  String get settingsFollowActiveModel => '跟随当前对话模型';
+
+  @override
+  String get settingsSwitchProviderTitle => '切换供应商';
+
+  @override
+  String get settingsSearchProviderHint => '搜索供应商';
+
+  @override
+  String settingsProviderModelCount(int count) {
+    return '$count 个模型';
+  }
+
+  @override
+  String get settingsProviderAdvancedOptions => '高级选项';
+
+  @override
+  String charPromptPositionedCount(int count) {
+    return '已定位 $count 位角色';
+  }
+
+  @override
+  String get resolutionFavoritedShort => '已收藏';
+
+  @override
+  String get resolutionFavoriteShort => '收藏';
 }

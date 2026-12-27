@@ -15,49 +15,44 @@ class _CloudSyncScopesSection extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.colors;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppSectionHeader(
-          title: l10n.cloudSyncScopesSection,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppBadge(
-                label: l10n.cloudSyncScopesEnabledCount(
-                  draft.enabledScopes.length,
-                  CloudSyncScope.orderedAll.length,
-                ),
-                variant: draft.enabledScopes.isEmpty
-                    ? AppBadgeVariant.warning
-                    : AppBadgeVariant.neutral,
-                shape: AppBadgeShape.pill,
-                animate: false,
-                fontSize: 10.5,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppActionButton(
-                label: l10n.cloudSyncSelectDefaultScopes,
-                variant: AppActionButtonVariant.ghost,
-                height: AppFormMetrics.toolbarHeight,
-                onPressed: () => mutateDraft(
-                  () => draft.enabledScopes = Set.of(
-                    CloudSyncScope.defaultEnabled,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              AppActionButton(
-                label: l10n.cloudSyncSelectAllScopes,
-                variant: AppActionButtonVariant.ghost,
-                height: AppFormMetrics.toolbarHeight,
-                onPressed: () => mutateDraft(
-                  () => draft.enabledScopes = Set.of(CloudSyncScope.orderedAll),
-                ),
-              ),
-            ],
+    return AppSettingGroup(
+      title: l10n.cloudSyncScopesSection,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppBadge(
+            label: l10n.cloudSyncScopesEnabledCount(
+              draft.enabledScopes.length,
+              CloudSyncScope.orderedAll.length,
+            ),
+            variant: draft.enabledScopes.isEmpty
+                ? AppBadgeVariant.warning
+                : AppBadgeVariant.neutral,
+            shape: AppBadgeShape.pill,
+            animate: false,
+            fontSize: 10.5,
           ),
-        ),
+          const SizedBox(width: AppSpacing.sm),
+          AppActionButton(
+            label: l10n.cloudSyncSelectDefaultScopes,
+            variant: AppActionButtonVariant.ghost,
+            height: AppFormMetrics.toolbarHeight,
+            onPressed: () => mutateDraft(
+              () => draft.enabledScopes = Set.of(CloudSyncScope.defaultEnabled),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          AppActionButton(
+            label: l10n.cloudSyncSelectAllScopes,
+            variant: AppActionButtonVariant.ghost,
+            height: AppFormMetrics.toolbarHeight,
+            onPressed: () => mutateDraft(
+              () => draft.enabledScopes = Set.of(CloudSyncScope.orderedAll),
+            ),
+          ),
+        ],
+      ),
+      children: [
         for (final scope in CloudSyncScope.orderedAll) ...[
           AppSettingTile.switchTile(
             key: Key('cloud_sync_scope_${scope.id}'),

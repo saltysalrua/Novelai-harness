@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -35,10 +36,9 @@ class FixedAffixesCardContent extends StatelessWidget {
     final isEnabled = params.applyFixedPrompts;
 
     return AppCard(
-      padding: EdgeInsets.zero,
-      borderColor: isEnabled
-          ? colors.borderDefault
-          : colors.borderDefault.withValues(alpha: 0.5),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      backgroundColor: colors.elevatedBackground,
+      borderWidth: 0,
       child: AnimatedOpacity(
         duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
@@ -46,56 +46,89 @@ class FixedAffixesCardContent extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _AffixFieldHeader(badge: l10n.promptsPrefixBadge),
-            Divider(height: 1, thickness: 1, color: colors.borderSubtle),
-            ResizableTextField(
-              controller: prefixController,
-              onChanged: (val) =>
-                  viewModel.updateParams(params.copyWith(prefixPrompt: val)),
-              hintText: '<artist>\n0.7::artist_name::, year 2026...',
-              defaultHeight: _defaultPrefixHeight,
-              initialHeight: viewModel.layout.prefixPromptHeight,
-              onHeightChanged: viewModel.layout.updatePrefixPromptHeight,
-              minHeight: 44,
-              maxHeight: 400,
-              resizeTooltip: l10n.affixResizePrefixTooltip,
-              enableAutocomplete: viewModel.config.enableTagAutocomplete,
-              showTranslation: viewModel.config.showTagTranslations,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.48,
-                color: colors.textPrimary,
-              ),
-              hintStyle: TextStyle(
-                fontSize: 13,
-                height: 1.48,
-                color: colors.textMuted,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: ColoredBox(
+                color: colors.cardBackground,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AffixFieldHeader(
+                      badge: l10n.promptsPrefixBadge,
+                      isPrimary: true,
+                    ),
+                    ResizableTextField(
+                      controller: prefixController,
+                      onChanged: (val) => viewModel.updateParams(
+                        params.copyWith(prefixPrompt: val),
+                      ),
+                      hintText: '<artist>\n0.7::artist_name::, year 2026...',
+                      defaultHeight: _defaultPrefixHeight,
+                      initialHeight: viewModel.layout.prefixPromptHeight,
+                      onHeightChanged:
+                          viewModel.layout.updatePrefixPromptHeight,
+                      minHeight: 44,
+                      maxHeight: 400,
+                      resizeTooltip: l10n.affixResizePrefixTooltip,
+                      enableAutocomplete:
+                          viewModel.config.enableTagAutocomplete,
+                      showTranslation: viewModel.config.showTagTranslations,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.48,
+                        color: colors.textPrimary,
+                      ),
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        height: 1.48,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            _AffixFieldHeader(badge: l10n.promptsSuffixBadge),
-            Divider(height: 1, thickness: 1, color: colors.borderSubtle),
-            ResizableTextField(
-              controller: suffixController,
-              onChanged: (val) =>
-                  viewModel.updateParams(params.copyWith(suffixPrompt: val)),
-              hintText: 'very aesthetic, masterpiece...',
-              defaultHeight: _defaultSuffixHeight,
-              initialHeight: viewModel.layout.suffixPromptHeight,
-              onHeightChanged: viewModel.layout.updateSuffixPromptHeight,
-              minHeight: 38,
-              maxHeight: 300,
-              resizeTooltip: l10n.affixResizeSuffixTooltip,
-              enableAutocomplete: viewModel.config.enableTagAutocomplete,
-              showTranslation: viewModel.config.showTagTranslations,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.48,
-                color: colors.textPrimary,
-              ),
-              hintStyle: TextStyle(
-                fontSize: 13,
-                height: 1.48,
-                color: colors.textMuted,
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: ColoredBox(
+                color: colors.cardBackground,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _AffixFieldHeader(
+                      badge: l10n.promptsSuffixBadge,
+                      isPrimary: false,
+                    ),
+                    ResizableTextField(
+                      controller: suffixController,
+                      onChanged: (val) => viewModel.updateParams(
+                        params.copyWith(suffixPrompt: val),
+                      ),
+                      hintText: 'very aesthetic, masterpiece...',
+                      defaultHeight: _defaultSuffixHeight,
+                      initialHeight: viewModel.layout.suffixPromptHeight,
+                      onHeightChanged:
+                          viewModel.layout.updateSuffixPromptHeight,
+                      minHeight: 38,
+                      maxHeight: 300,
+                      resizeTooltip: l10n.affixResizeSuffixTooltip,
+                      enableAutocomplete:
+                          viewModel.config.enableTagAutocomplete,
+                      showTranslation: viewModel.config.showTagTranslations,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.48,
+                        color: colors.textPrimary,
+                      ),
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        height: 1.48,
+                        color: colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -149,7 +182,9 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
     final enabled = params.stripBannedWords;
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      backgroundColor: colors.elevatedBackground,
+      borderWidth: 0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -184,10 +219,10 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                     : l10n.charPromptDisabled,
                 isSelected: enabled,
                 height: 28,
-                radius: 6,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                unselectedBackgroundColor: colors.canvasBackground,
-                borderColor: colors.borderDefault,
+                radius: AppRadius.pill,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                unselectedBackgroundColor: colors.cardBackground,
+                borderColor: Colors.transparent,
                 onTap: () => widget.viewModel.updateParams(
                   params.copyWith(stripBannedWords: !enabled),
                 ),
@@ -211,7 +246,12 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                   height: 1.4,
                   color: colors.textPrimary,
                 ),
-                decoration: InputDecoration(hintText: l10n.bannedWordsHint),
+                decoration: appSoftInputDecoration(
+                  context,
+                  hintText: l10n.bannedWordsHint,
+                  outlined: false,
+                  fillColor: colors.cardBackground,
+                ),
                 onChanged: (val) => widget.viewModel.updateParams(
                   widget.viewModel.params.copyWith(bannedWords: val),
                 ),
@@ -224,32 +264,34 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
   }
 }
 
-/// Prefix / Suffix 区块标头 (灰底 + 蓝色徽标)
+/// Prefix / Suffix 区块标头 (轻量无分隔线内嵌徽标)
 class _AffixFieldHeader extends StatelessWidget {
   final String badge;
+  final bool isPrimary;
 
-  const _AffixFieldHeader({required this.badge});
+  const _AffixFieldHeader({required this.badge, required this.isPrimary});
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      color: colors.elevatedBackground,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: 7,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.sm + 2,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        2,
       ),
-      child: Row(
-        children: [
-          AppBadge(
-            label: badge,
-            variant: AppBadgeVariant.primary,
-            shape: AppBadgeShape.rounded,
-            fontSize: 10,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-            animate: false,
-          ),
-        ],
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: AppBadge(
+          label: badge,
+          variant: isPrimary
+              ? AppBadgeVariant.primary
+              : AppBadgeVariant.neutral,
+          shape: AppBadgeShape.rounded,
+          fontSize: 10.5,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          animate: false,
+        ),
       ),
     );
   }

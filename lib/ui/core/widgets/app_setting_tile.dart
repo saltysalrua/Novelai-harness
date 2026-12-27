@@ -7,6 +7,96 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 
+/// 标记子树处于 [AppSettingGroup] 分组大容器内：
+/// 子级 [AppSettingTile] 自动去除独立外边距与独立卡底，改为无缝内嵌行与悬停浮起态。
+class _AppSettingGroupScope extends InheritedWidget {
+  const _AppSettingGroupScope({required super.child});
+
+  static bool isGrouped(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_AppSettingGroupScope>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(covariant _AppSettingGroupScope oldWidget) => false;
+}
+
+/// 统一设置分页分组大容器：顶部轻量分组标题（+ 可选尾部操作）+ 柔和圆角浅底容器，
+/// 将同组 [AppSettingTile] 收拢在一张无框大卡内，彻底取代逐行漂浮小方块。
+class AppSettingGroup extends StatelessWidget {
+  final String? title;
+  final Widget? trailing;
+  final List<Widget> children;
+  final EdgeInsetsGeometry padding;
+  final double spacing;
+
+  const AppSettingGroup({
+    super.key,
+    this.title,
+    this.trailing,
+    required this.children,
+    this.padding = const EdgeInsets.all(AppSpacing.sm),
+    this.spacing = AppSpacing.xs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (title != null || trailing != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (title != null)
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  trailing!,
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: _AppSettingGroupScope(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0 && spacing > 0) SizedBox(height: spacing),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// 统一设置项/开关卡片组件 (用于设置弹窗与参数高级选项)
 ///
 /// 统一设置项卡片，支持开关、按钮、自定义尾部控件
@@ -28,6 +118,9 @@ class AppSettingTile extends StatefulWidget {
   /// 是否为开关类型项 (开关始终保持横向紧凑 Row 排版，不受窄屏断点折行影响)
   final bool isSwitch;
 
+  /// 强制标题与右侧控件保持同行排布（适用于 2×/4× 等紧凑分段控件，避免在双栏窄卡中被误折行）
+  final bool keepInline;
+
   /// 可选开关语义状态（由 [AppSettingTile.switchTile] 透传，避免与内部控件 onTap 语义冲突）
   final bool? semanticToggled;
 
@@ -42,6 +135,7 @@ class AppSettingTile extends StatefulWidget {
     this.margin,
     this.onTap,
     this.isSwitch = false,
+    this.keepInline = false,
     this.semanticToggled,
   });
 
@@ -127,35 +221,46 @@ class _AppSettingTileState extends State<AppSettingTile> {
       AppMotionDurations.quick,
     );
 
+    final inGroup = _AppSettingGroupScope.isGrouped(context);
     final isSwitchRow =
         widget.isSwitch ||
         widget.control is Switch ||
         widget.control is AppSwitch;
     final resolvedMargin =
-        widget.margin ?? const EdgeInsets.only(bottom: AppSpacing.sm);
+        widget.margin ??
+        (inGroup
+            ? EdgeInsets.zero
+            : const EdgeInsets.only(bottom: AppSpacing.sm));
+    final resolvedPadding =
+        widget.padding ??
+        (inGroup
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              )
+            : const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ));
+    final resolvedRadius = inGroup ? AppRadius.md : AppRadius.lg;
+    final resolvedBg = inGroup
+        ? ((interactive && _hovered)
+              ? colors.cardBackground
+              : colors.cardBackground.withValues(alpha: 0))
+        : ((interactive && _hovered)
+              ? Color.alphaBlend(
+                  colors.mutedBackground.withValues(alpha: 0.72),
+                  colors.elevatedBackground,
+                )
+              : colors.elevatedBackground);
 
     final Widget card = AnimatedContainer(
       duration: hoverDuration,
       curve: AppMotionCurves.smoothOut,
-      padding:
-          widget.padding ??
-          const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
+      padding: resolvedPadding,
       decoration: BoxDecoration(
-        color: (interactive && _hovered)
-            ? Color.alphaBlend(
-                colors.mutedBackground.withValues(alpha: 0.72),
-                colors.elevatedBackground,
-              )
-            : colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(
-          color: (interactive && _hovered)
-              ? colors.borderDefault
-              : colors.borderSubtle,
-        ),
+        color: resolvedBg,
+        borderRadius: BorderRadius.circular(resolvedRadius),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -189,7 +294,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (isNarrow && !isSwitchRow) ...[
+              if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
                 titleColumn,
                 const SizedBox(height: AppSpacing.sm),
                 Align(alignment: Alignment.centerLeft, child: widget.control),
@@ -225,7 +330,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
         maxTiltDeg: 0.0,
         hapticTier: AppHapticTier.selection,
         enabled: interactive,
-        focusBorderRadius: BorderRadius.circular(AppRadius.lg),
+        focusBorderRadius: BorderRadius.circular(resolvedRadius),
         semanticToggled: interactive ? widget.semanticToggled : null,
         onTap: widget.onTap,
         child: card,

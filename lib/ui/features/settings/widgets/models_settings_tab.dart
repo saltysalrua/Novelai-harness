@@ -12,12 +12,16 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
@@ -39,17 +43,44 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 part 'models/models_settings_draft.dart';
 part 'models/models_settings_sections.dart';
 
-/// Models 页：多供应商管理、端点配置与模型卡片网格
+/// 模型总览中用于绑定单个业务角色默认模型（如上下文压缩、词库整理）的解耦描述。
+class ModelRoleBinding {
+  final String Function(AppLocalizations l10n) labelOf;
+  final String Function() getProviderId;
+  final String Function() getModelId;
+  final String Function(AppLocalizations l10n) emptyLabelOf;
+  final bool imageModelsOnly;
+  final void Function(String providerId, String modelId) onChanged;
+
+  const ModelRoleBinding({
+    required this.labelOf,
+    required this.getProviderId,
+    required this.getModelId,
+    required this.emptyLabelOf,
+    this.imageModelsOnly = false,
+    required this.onChanged,
+  });
+}
+
+/// Models 页：支持「模型总览（供应商入口 + 默认模型）→ 供应商设置（宽窄双端主从分栏）」两级结构
 class ModelsSettingsTab extends StatefulWidget {
   final StudioViewModel viewModel;
   final ModelsSettingsDraft draft;
   final SettingsController? controller;
+
+  /// 是否首屏先展示「模型总览」一级页，点击「供应商设置」下钻至供应商配置页。
+  final bool showOverviewFirst;
+
+  /// 附加到「默认模型」分组的跨模块模型角色绑定（上下文压缩、词库后台整理等）。
+  final List<ModelRoleBinding> extraRoleBindings;
 
   const ModelsSettingsTab({
     super.key,
     required this.viewModel,
     required this.draft,
     this.controller,
+    this.showOverviewFirst = false,
+    this.extraRoleBindings = const [],
   });
 
   @override
@@ -61,6 +92,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
   late final SettingsController _controller;
   late final bool _ownsController;
   late final SmoothWheelScrollController _scrollController;
+  late final SmoothWheelScrollController _overviewScrollController;
+  late bool _showingProviders;
+  bool _advancedOptionsExpanded = false;
   int _fetchErrorShakeTrigger = 0;
   String _cachedFetchStatus = '';
   bool _cachedFetchSuccess = false;
@@ -71,11 +105,14 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     _ownsController = widget.controller == null;
     _controller = widget.controller ?? SettingsController();
     _scrollController = SmoothWheelScrollController();
+    _overviewScrollController = SmoothWheelScrollController();
+    _showingProviders = !widget.showOverviewFirst;
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _overviewScrollController.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -232,7 +269,29 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     return '$base$path';
   }
 
-  /// 头部：供应商快捷切换条 / 统一配置卡片 / 整图编辑 / 模型列表工具栏
+  /// 拼装「高级选项」收起态单行摘要（如 `自动 · 流式 · 标准缓存`）
+  String _buildAdvancedSummary(AppLocalizations l10n) {
+    final thinkingLabel = thinkingParamFormatLabelOf(
+      l10n,
+      _draft.thinkingParamFormat,
+    );
+    final cacheLabel = switch (_draft.defaultCacheConfig.mode) {
+      LlmCacheMode.off => l10n.commonOff,
+      _ =>
+        _draft.defaultCacheConfig.retention == LlmCacheRetention.long
+            ? l10n.settingsCacheTierLong
+            : l10n.settingsCacheTierStandard,
+    };
+    final parts = <String>[
+      thinkingLabel,
+      if (_draft.streaming) l10n.settingsStreaming,
+      if (_draft.promptToolUse) l10n.settingsPromptToolUse,
+      cacheLabel,
+    ];
+    return parts.join(' · ');
+  }
+
+  /// 详情区头部：供应商信息与接口（含可折叠同色系高级选项）+ 模型列表工具栏
   Widget _buildHeaderSections(AppLocalizations l10n) {
     final colors = context.colors;
     if (_draft.fetchStatusMessage != null) {
@@ -243,61 +302,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 1. 供应商快捷选择条 (一键切换 + 新建)
-        AppSectionHeader(
-          title: l10n.settingsSectionProviderSelection,
-          trailing: AppActionButton(
-            icon: Icons.add_rounded,
-            label: l10n.commonNew,
-            height: AppFormMetrics.toolbarHeight,
-            onPressed: () => setState(
-              () => _draft.addNewProvider(
-                defaultName: l10n.settingsNewProviderDefaultName(
-                  _draft.providers.length + 1,
-                ),
-                fallbackName: l10n.settingsCustomProviderDefaultName,
-              ),
-            ),
-          ),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _draft.providers.map((p) {
-            final isSelected = p.id == _draft.selectedProviderId;
-            if (!isSelected) {
-              return _ProviderPill(
-                name: p.name,
-                modelCount: p.models.length,
-                isSelected: false,
-                onTap: () => setState(
-                  () => _draft.switchProvider(
-                    p.id,
-                    l10n.settingsCustomProviderDefaultName,
-                  ),
-                ),
-              );
-            }
-            return ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _draft.nameController,
-              builder: (context, value, _) {
-                final liveName = value.text.trim().isEmpty
-                    ? l10n.settingsCustomProviderDefaultName
-                    : value.text.trim();
-                return _ProviderPill(
-                  name: liveName,
-                  modelCount: p.models.length,
-                  isSelected: true,
-                  onTap: () {},
-                );
-              },
-            );
-          }).toList(),
-        ),
-
-        const SizedBox(height: 18),
-
-        // 2. 当前供应商信息与连接配置 (收拢进单一 Notion 轻噪卡片)
+        // 1. 当前供应商信息与连接配置（无框柔和色阶卡片）
         AppSectionHeader(
           title: l10n.settingsSectionProviderProfile,
           trailing: _draft.providers.length > 1
@@ -315,9 +320,11 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
         AppCard(
           padding: const EdgeInsets.all(AppSpacing.lg),
           radius: AppRadius.lg,
+          backgroundColor: colors.elevatedBackground,
+          borderWidth: 0,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final twoCol = constraints.maxWidth >= 480;
+              final twoCol = constraints.maxWidth >= 500;
 
               final nameField = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,6 +334,8 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   AppTextField(
                     controller: _draft.nameController,
                     hintText: l10n.settingsProviderNameHint,
+                    outlined: false,
+                    fillColor: colors.cardBackground,
                   ),
                 ],
               );
@@ -340,50 +349,15 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     controller: _draft.apiKeyController,
                     hintText: 'sk-...',
                     width: null,
-                  ),
-                ],
-              );
-
-              final urlField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
-                  const SizedBox(height: 6),
-                  AppTextField(
-                    controller: _draft.baseUrlController,
-                    hintText: 'https://api.deepseek.com/v1',
-                    monospace: true,
-                  ),
-                ],
-              );
-
-              final protocolField = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppFieldLabel(label: l10n.settingsThinkingParamFormat),
-                  const SizedBox(height: 6),
-                  AppDropdown<ThinkingParamFormat>(
-                    value: _draft.thinkingParamFormat,
-                    height: AppFormMetrics.controlHeight,
-                    isExpanded: true,
-                    items: ThinkingParamFormat.values
-                        .map(
-                          (f) => AppDropdownItem(
-                            value: f,
-                            label: thinkingParamFormatLabelOf(l10n, f),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) => setState(() {
-                      _draft.thinkingParamFormat = val;
-                      _draft.notifyChanged();
-                    }),
+                    outlined: false,
+                    fillColor: colors.cardBackground,
                   ),
                 ],
               );
 
               final protocolSelect = AppDropdown<LlmProtocol>(
                 value: _draft.protocol,
+                variant: AppDropdownVariant.tonal,
                 height: AppFormMetrics.controlHeight,
                 isExpanded: true,
                 items: LlmProtocol.values
@@ -400,10 +374,74 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 }),
               );
 
-              final behaviorToggles = AppSoftContainer(
+              final urlField = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
+                  const SizedBox(height: 6),
+                  AppTextField(
+                    controller: _draft.baseUrlController,
+                    hintText: 'https://api.deepseek.com/v1',
+                    monospace: true,
+                    outlined: false,
+                    fillColor: colors.cardBackground,
+                  ),
+                ],
+              );
+
+              final thinkingParamRow = Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 7,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.settingsThinkingParamFormat,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    AppDropdown<ThinkingParamFormat>(
+                      value: _draft.thinkingParamFormat,
+                      variant: AppDropdownVariant.tonal,
+                      width: 156,
+                      height: 30,
+                      isExpanded: true,
+                      items: ThinkingParamFormat.values
+                          .map(
+                            (f) => AppDropdownItem(
+                              value: f,
+                              label: thinkingParamFormatLabelOf(l10n, f),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) => setState(() {
+                        _draft.thinkingParamFormat = val;
+                        _draft.notifyChanged();
+                      }),
+                    ),
+                  ],
+                ),
+              );
+
+              final behaviorToggles = Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: twoCol
                     ? Row(
@@ -488,9 +526,9 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     const SizedBox(height: AppSpacing.sm),
                     protocolSelect,
                   ],
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 6),
 
-                  // 完整接口地址实时预览条 (局部监听，零表单重建)
+                  // 轻量单行完整接口地址预览与复制（不套额外背景盒）
                   ListenableBuilder(
                     listenable: _draft.baseUrlController,
                     builder: (context, _) {
@@ -502,22 +540,16 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                         _draft.protocol,
                         l10n.settingsEndpointUrlNotConfigured,
                       );
-                      return AppSoftContainer(
+                      return Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                          horizontal: AppSpacing.xs,
+                          vertical: 2,
                         ),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.link_rounded,
-                              size: 14,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                l10n.settingsFullEndpoint(fullEndpoint),
+                                fullEndpoint,
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontFamily: AppTheme.monoFontFamily,
@@ -528,7 +560,8 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (hasUrl)
+                            if (hasUrl) ...[
+                              const SizedBox(width: AppSpacing.sm),
                               AppTactileSurface(
                                 tier: AppTactileTier.micro,
                                 onTap: () {
@@ -551,10 +584,11 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 semanticButton: true,
                                 child: Icon(
                                   Icons.copy_rounded,
-                                  size: 13,
-                                  color: colors.textMuted,
+                                  size: 13.5,
+                                  color: colors.primary,
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       );
@@ -562,145 +596,187 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   ),
                   const SizedBox(height: AppSpacing.md),
 
-                  if (twoCol)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                  // 同色系无框可折叠「高级选项」：收纳思考参数、请求行为与默认缓存策略
+                  AppCollapsibleSection(
+                    isCard: true,
+                    outlined: false,
+                    backgroundColor: colors.mutedBackground.withValues(
+                      alpha: 0.55,
+                    ),
+                    radius: AppRadius.md,
+                    isExpanded: _advancedOptionsExpanded,
+                    onExpansionChanged: (next) =>
+                        setState(() => _advancedOptionsExpanded = next),
+                    headerPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 9,
+                    ),
+                    contentPadding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                    ),
+                    headerWidget: Row(
                       children: [
-                        Expanded(flex: 4, child: protocolField),
-                        const SizedBox(width: AppSpacing.md),
+                        Icon(
+                          Icons.tune_rounded,
+                          size: 15,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          l10n.settingsProviderAdvancedOptions,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          flex: 6,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              AppFieldLabel(
-                                label: l10n.settingsSectionProviderBehavior,
-                              ),
-                              const SizedBox(height: 6),
-                              behaviorToggles,
-                            ],
+                          child: Text(
+                            _buildAdvancedSummary(l10n),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ),
                       ],
-                    )
-                  else ...[
-                    protocolField,
-                    const SizedBox(height: 10),
-                    AppFieldLabel(label: l10n.settingsSectionProviderBehavior),
-                    const SizedBox(height: 6),
-                    behaviorToggles,
-                  ],
-                  const SizedBox(height: AppSpacing.md),
-                  Builder(
-                    builder: (context) {
-                      final totalModels = _draft.currentProvider.models.length;
-                      final divergentCount = _draft.divergentCacheModelCount;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AppFieldLabel(
-                            label: l10n.settingsProviderDefaultCache,
-                            trailing: totalModels > 0 && divergentCount == 0
-                                ? Text(
-                                    l10n.settingsProviderCacheAllSynced(
-                                      totalModels,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: colors.textMuted,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                          const SizedBox(height: 6),
-                          ModelCacheSettings(
-                            value: _draft.defaultCacheConfig,
-                            embedded: true,
-                            onChanged: (value) {
-                              setState(() {
-                                _draft.updateDefaultCacheConfig(
-                                  value,
-                                  l10n.settingsCustomProviderDefaultName,
-                                );
-                              });
-                            },
-                          ),
-                          AppPanelReveal(
-                            visible: divergentCount > 0,
-                            enableBlur: false,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.sm,
-                              ),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.sm,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        thinkingParamRow,
+                        const SizedBox(height: AppSpacing.sm),
+                        AppFieldLabel(
+                          label: l10n.settingsSectionProviderBehavior,
+                        ),
+                        const SizedBox(height: 6),
+                        behaviorToggles,
+                        const SizedBox(height: AppSpacing.md),
+                        Builder(
+                          builder: (context) {
+                            final totalModels =
+                                _draft.currentProvider.models.length;
+                            final divergentCount =
+                                _draft.divergentCacheModelCount;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AppFieldLabel(
+                                  label: l10n.settingsProviderDefaultCache,
+                                  trailing:
+                                      totalModels > 0 && divergentCount == 0
+                                      ? Text(
+                                          l10n.settingsProviderCacheAllSynced(
+                                            totalModels,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: colors.success,
+                                          ),
+                                        )
+                                      : null,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: colors.primaryTint.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.lg,
-                                  ),
+                                const SizedBox(height: 6),
+                                ModelCacheSettings(
+                                  value: _draft.defaultCacheConfig,
+                                  embedded: true,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      _draft.updateDefaultCacheConfig(
+                                        value,
+                                        l10n.settingsCustomProviderDefaultName,
+                                      );
+                                    });
+                                  },
                                 ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.sync_problem_rounded,
-                                      size: 15,
-                                      color: colors.primary,
+                                AppPanelReveal(
+                                  visible: divergentCount > 0,
+                                  enableBlur: false,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpacing.sm,
                                     ),
-                                    const SizedBox(width: AppSpacing.sm),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.settingsProviderCacheDivergedHint(
-                                          divergentCount,
-                                        ),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: colors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    AppActionButton(
-                                      label: l10n.settingsProviderCacheSyncAll,
-                                      icon: Icons.done_all_rounded,
-                                      iconSize: 14,
-                                      height: AppFormMetrics.toolbarHeight,
-                                      variant: AppActionButtonVariant.primary,
+                                    child: Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: AppSpacing.md,
+                                        vertical: AppSpacing.sm,
                                       ),
-                                      onPressed: () {
-                                        final count = _draft
-                                            .applyDefaultCacheToAllModels(
-                                              l10n.settingsCustomProviderDefaultName,
-                                            );
-                                        setState(() {});
-                                        if (count > 0) {
-                                          showAppToast(
-                                            context,
-                                            message: l10n
-                                                .settingsProviderApplyCacheDone(
-                                                  count,
-                                                ),
-                                            tone: AppToastTone.success,
-                                          );
-                                        }
-                                      },
+                                      decoration: BoxDecoration(
+                                        color: colors.primaryTint.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.lg,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.sync_problem_rounded,
+                                            size: 15,
+                                            color: colors.primary,
+                                          ),
+                                          const SizedBox(width: AppSpacing.sm),
+                                          Expanded(
+                                            child: Text(
+                                              l10n.settingsProviderCacheDivergedHint(
+                                                divergentCount,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                                color: colors.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          AppActionButton(
+                                            label: l10n
+                                                .settingsProviderCacheSyncAll,
+                                            icon: Icons.done_all_rounded,
+                                            iconSize: 14,
+                                            height:
+                                                AppFormMetrics.toolbarHeight,
+                                            variant:
+                                                AppActionButtonVariant.primary,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.md,
+                                            ),
+                                            onPressed: () {
+                                              final count = _draft
+                                                  .applyDefaultCacheToAllModels(
+                                                    l10n.settingsCustomProviderDefaultName,
+                                                  );
+                                              setState(() {});
+                                              if (count > 0) {
+                                                showAppToast(
+                                                  context,
+                                                  message: l10n
+                                                      .settingsProviderApplyCacheDone(
+                                                        count,
+                                                      ),
+                                                  tone: AppToastTone.success,
+                                                );
+                                              }
+                                            },
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -710,7 +786,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
 
         const SizedBox(height: 18),
 
-        // 3. 当前供应商模型列表与在线拉取 (与上方当前供应商配置保持连续)
+        // 2. 当前供应商模型列表与在线拉取
         AppSectionHeader(
           title: l10n.settingsSectionModels,
           trailing: AppControlFlow(
@@ -732,6 +808,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 label: l10n.settingsAddModel,
                 iconSize: 14,
                 height: AppFormMetrics.toolbarHeight,
+                variant: AppActionButtonVariant.tonal,
                 onPressed: _addModel,
               ),
             ],

@@ -54,6 +54,12 @@ class AppSearchField extends StatefulWidget {
   /// 圆角大小，默认 [AppRadius.md] (8px)
   final double radius;
 
+  /// 是否显示静止态外边框，默认 false（使用柔和色阶底承载，聚焦时自动高亮主色边框）
+  final bool outlined;
+
+  /// 自定义填充底色；未指定时无框态默认 `mutedBackground`，有框态默认 `cardBackground`
+  final Color? fillColor;
+
   const AppSearchField({
     super.key,
     this.controller,
@@ -67,6 +73,8 @@ class AppSearchField extends StatefulWidget {
     this.autofocus = false,
     this.focusNode,
     this.radius = AppRadius.md,
+    this.outlined = false,
+    this.fillColor,
   });
 
   @override
@@ -220,7 +228,9 @@ class _AppSearchFieldState extends State<AppSearchField>
           color: colors.textMuted,
         ),
         filled: true,
-        fillColor: colors.cardBackground,
+        fillColor:
+            widget.fillColor ??
+            (widget.outlined ? colors.cardBackground : colors.mutedBackground),
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
         prefixIconConstraints: const BoxConstraints(
@@ -256,11 +266,15 @@ class _AppSearchFieldState extends State<AppSearchField>
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: widget.outlined
+              ? BorderSide(color: colors.borderDefault)
+              : BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: widget.outlined
+              ? BorderSide(color: colors.borderDefault)
+              : BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),

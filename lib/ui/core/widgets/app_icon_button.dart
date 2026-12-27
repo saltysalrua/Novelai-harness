@@ -22,6 +22,9 @@ enum AppIconButtonVariant {
   /// 幽灵按钮/中性纯图标 (无外框无底色，仅 Hover 时显现背景)
   ghost,
 
+  /// 无框浅底色阶按钮 (柔和浅底 `mutedBackground`，零描边，适合窄屏工具图标与弹窗关闭/返回圆钮)
+  tonal,
+
   /// 独立毛玻璃悬浮圆钮 (整颗毛玻璃底盘/边框/阴影纳入按压缩放与 3D 倾斜)
   glass,
 }
@@ -197,6 +200,18 @@ class _AppIconButtonState extends State<AppIconButton> {
             (_isHovered && isInteractive
                 ? colors.mutedBackground
                 : Colors.transparent),
+        widget.borderColor ?? Colors.transparent,
+        widget.iconColor ??
+            (_isHovered && isInteractive
+                ? colors.textPrimary
+                : colors.textSecondary),
+        null,
+      ),
+      AppIconButtonVariant.tonal => (
+        widget.backgroundColor ??
+            (_isHovered && isInteractive
+                ? Color.alphaBlend(colors.borderSubtle, colors.mutedBackground)
+                : colors.mutedBackground),
         widget.borderColor ?? Colors.transparent,
         widget.iconColor ??
             (_isHovered && isInteractive

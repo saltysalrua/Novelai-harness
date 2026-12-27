@@ -8,7 +8,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -123,10 +122,9 @@ class _AppearanceSectionState extends State<_AppearanceSection>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionAppearance,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionAppearance),
         AppSettingTile(
           title: l10n.settingsThemeMode,
           control: AppFormSegmentedControl<AppThemeModePreference>(

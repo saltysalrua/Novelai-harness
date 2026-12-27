@@ -1,28 +1,179 @@
 part of 'settings_dialog.dart';
 
 extension _SettingsDialogLayout on _SettingsDialogState {
-  /// 窄屏顶部横向滚动分类胶囊栏 (无分隔线，直接融入柔和画布底)
-  Widget _buildHorizontalTabs(BuildContext context) {
+  /// 窄屏设置目录首页：无框圆角主卡片 + 三大领域分组直达，彻底取代拥挤的横向胶囊条。
+  Widget _buildNarrowDirectoryView(BuildContext context) {
     final l10n = context.l10n;
+    final colors = context.colors;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, 6),
-      child: AppSegmentedPillBar<int>(
-        scrollable: true,
-        variant: AppPillVariant.soft,
-        selectedValue: _activeTabIndex,
-        onValueChanged: (index) => _mutateState(() => _activeTabIndex = index),
-        items: [
-          for (
-            var i = 0;
-            i < _SettingsDialogState._settingsTabIcons.length;
-            i++
-          )
-            AppSegmentedItem<int>(
-              value: i,
-              label: _SettingsDialogState._settingsTabLabel(l10n, i),
-              icon: _SettingsDialogState._settingsTabIcons[i],
+    return Container(
+      margin: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.md,
             ),
+            child: Row(
+              children: [
+                AppIconButton(
+                  icon: Icons.arrow_back_rounded,
+                  size: 32,
+                  iconSize: 18,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.tonal,
+                  tooltip: l10n.close,
+                  onPressed: () {
+                    AppTooltipCoordinator.dismissAll();
+                    unawaited(_handleExitRequest());
+                  },
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    l10n.settings,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                84,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (
+                    var groupIndex = 0;
+                    groupIndex < _SettingsDialogState._desktopNavGroups.length;
+                    groupIndex++
+                  ) ...[
+                    if (groupIndex > 0) const SizedBox(height: AppSpacing.lg),
+                    AppGroupedSection(
+                      title: _SettingsDialogState._desktopNavGroups[groupIndex]
+                          .labelOf(l10n),
+                      children: [
+                        for (final i
+                            in _SettingsDialogState
+                                ._desktopNavGroups[groupIndex]
+                                .tabIndices)
+                          AppGroupedRowTile(
+                            key: ValueKey('settings_narrow_dir_tab_$i'),
+                            title: _SettingsDialogState._settingsTabLabel(
+                              l10n,
+                              i,
+                            ),
+                            leadingIcon:
+                                _SettingsDialogState._settingsTabIcons[i],
+                            isSelected: _activeTabIndex == i,
+                            onTap: () => _mutateState(() {
+                              _activeTabIndex = i;
+                              _narrowShowingDetail = true;
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 窄屏设置分页内页：返回目录标头 + 分组胶囊 + 等宽无框页内分段条 + 保活分页内容。
+  Widget _buildNarrowDetailView(
+    BuildContext context, {
+    required Widget pageStack,
+    required Widget topScrollFadeScrim,
+    required Widget? narrowSegmentBar,
+  }) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    final title = _SettingsDialogState._settingsTabLabel(l10n, _activeTabIndex);
+
+    return Container(
+      margin: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                AppIconButton(
+                  key: const ValueKey('settings_narrow_back_to_dir'),
+                  icon: Icons.arrow_back_rounded,
+                  size: 32,
+                  iconSize: 18,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.tonal,
+                  tooltip: l10n.settings,
+                  onPressed: () {
+                    AppTooltipCoordinator.dismissAll();
+                    _mutateState(() => _narrowShowingDetail = false);
+                  },
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (narrowSegmentBar != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.xs,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: narrowSegmentBar,
+            ),
+          Expanded(child: Stack(children: [pageStack, topScrollFadeScrim])),
         ],
       ),
     );
@@ -104,12 +255,13 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     required String label,
   }) {
     final colors = context.colors;
+    final isSelected = _activeTabIndex == index;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: AppNavTile(
         title: label,
         icon: icon,
-        isSelected: _activeTabIndex == index,
+        isSelected: isSelected,
         radius: AppRadius.lg,
         activeBackgroundColor: colors.primaryTint,
         activeBorderColor: Colors.transparent,
@@ -131,13 +283,16 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     Key? key,
     required ValueNotifier<T> notifier,
     required List<AppSegmentedItem<T>> items,
+    bool expandCompact = false,
   }) {
+    final shouldExpand = expandCompact && items.length <= 3;
     return ValueListenableBuilder<T>(
       valueListenable: notifier,
       builder: (context, segment, _) => AppSegmentedCardBar<T>(
         key: key,
         highlightSelectedIcon: true,
-        scrollable: true,
+        expand: shouldExpand,
+        scrollable: !shouldExpand,
         fontSize: 12.5,
         itemPadding: _headerSegmentItemPadding,
         items: items,
@@ -148,21 +303,27 @@ extension _SettingsDialogLayout on _SettingsDialogState {
   }
 
   /// 当前分页若有二级分段，返回紧凑分段胶囊（宽屏置于标头同行右侧，窄屏置于白卡顶部）
-  Widget? _buildHeaderSegmentBar(BuildContext context) {
+  Widget? _buildHeaderSegmentBar(
+    BuildContext context, {
+    bool expandCompact = false,
+  }) {
     final l10n = context.l10n;
 
     return switch (_activeTabIndex) {
       SettingsDialog.drawingTabIndex => _buildHeaderSegmentedBar(
         notifier: _drawingSegmentNotifier,
         items: DrawingSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
       ),
       SettingsDialog.librarySearchTabIndex => _buildHeaderSegmentedBar(
         notifier: _librarySegmentNotifier,
         items: LibrarySearchSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
       ),
       SettingsDialog.assistantTabIndex => _buildHeaderSegmentedBar(
         notifier: _assistantSegmentNotifier,
         items: AssistantSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
       ),
       SettingsDialog.extensionsTabIndex => ListenableBuilder(
         listenable: Listenable.merge([
@@ -170,16 +331,19 @@ extension _SettingsDialogLayout on _SettingsDialogState {
           _extensionsSegmentNotifier,
         ]),
         builder: (context, _) {
+          final items = ExtensionsSettingsTab.buildSegmentItems(
+            l10n,
+            skillCount: widget.viewModel.availableSkills.length,
+            mcpCount: widget.viewModel.mcpServers.length,
+          );
+          final shouldExpand = expandCompact && items.length <= 3;
           return AppSegmentedCardBar<ExtensionsSettingsSegment>(
             highlightSelectedIcon: true,
-            scrollable: true,
+            expand: shouldExpand,
+            scrollable: !shouldExpand,
             fontSize: 12.5,
             itemPadding: _headerSegmentItemPadding,
-            items: ExtensionsSettingsTab.buildSegmentItems(
-              l10n,
-              skillCount: widget.viewModel.availableSkills.length,
-              mcpCount: widget.viewModel.mcpServers.length,
-            ),
+            items: items,
             selectedValue: _extensionsSegmentNotifier.value,
             onValueChanged: (next) => _extensionsSegmentNotifier.value = next,
           );
@@ -188,11 +352,13 @@ extension _SettingsDialogLayout on _SettingsDialogState {
       SettingsDialog.billTabIndex => _buildHeaderSegmentedBar(
         notifier: _billSegmentNotifier,
         items: BillSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
       ),
       SettingsDialog.cloudSyncTabIndex => _buildHeaderSegmentedBar(
         key: const Key('cloud_sync_history_button'),
         notifier: _cloudSyncSegmentNotifier,
         items: CloudSyncSettingsTab.buildSegmentItems(l10n),
+        expandCompact: expandCompact,
       ),
       _ => null,
     };
@@ -311,7 +477,6 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   decoration: BoxDecoration(
                     color: colors.cardBackground,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: colors.borderDefault),
                     boxShadow: context.shadowElevated,
                   ),
                   child: Row(

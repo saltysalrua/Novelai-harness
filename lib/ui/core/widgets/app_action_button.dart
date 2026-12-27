@@ -21,6 +21,9 @@ enum AppActionButtonVariant {
 
   /// 无边框轻量行动 (如 取消 / 退出批注)
   ghost,
+
+  /// 无边框柔和主色淡底 (如 新建 / 添加模型，克制突出又不刺眼)
+  tonal,
 }
 
 /// 统一紧凑型带图标标签操作按钮 (阶段 3 垂直切片沉淀)
@@ -110,7 +113,8 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.primary => AppHapticTier.medium,
       AppActionButtonVariant.danger => AppHapticTier.heavy,
       AppActionButtonVariant.outlined ||
-      AppActionButtonVariant.ghost => AppHapticTier.light,
+      AppActionButtonVariant.ghost ||
+      AppActionButtonVariant.tonal => AppHapticTier.light,
     };
   }
 
@@ -153,15 +157,19 @@ class _AppActionButtonState extends State<AppActionButton> {
                   ? colors.textPrimary
                   : colors.textSecondary)
             : colors.textMuted,
+      AppActionButtonVariant.tonal =>
+        visuallyActive ? colors.primary : colors.textMuted,
     };
     final background = switch (widget.variant) {
       AppActionButtonVariant.outlined =>
-        (_isHovered && enabled)
-            ? Color.alphaBlend(
-                colors.mutedBackground.withValues(alpha: 0.55),
-                colors.cardBackground,
-              )
-            : colors.cardBackground,
+        visuallyActive
+            ? (_isHovered && enabled
+                  ? Color.alphaBlend(
+                      colors.borderSubtle,
+                      colors.mutedBackground,
+                    )
+                  : colors.mutedBackground)
+            : colors.mutedBackground.withValues(alpha: 0.65),
       AppActionButtonVariant.primary =>
         visuallyActive
             ? (_isHovered && enabled ? colors.primaryDark : colors.primary)
@@ -179,10 +187,15 @@ class _AppActionButtonState extends State<AppActionButton> {
         (_isHovered && enabled)
             ? colors.mutedBackground.withValues(alpha: 0.65)
             : colors.mutedBackground.withValues(alpha: 0),
+      AppActionButtonVariant.tonal =>
+        visuallyActive
+            ? (_isHovered && enabled
+                  ? colors.primary.withValues(alpha: 0.18)
+                  : colors.primaryTint)
+            : colors.mutedBackground,
     };
     final borderColor = switch (widget.variant) {
-      AppActionButtonVariant.outlined =>
-        (_isHovered && enabled) ? colors.borderHover : colors.borderDefault,
+      AppActionButtonVariant.outlined => Colors.transparent,
       AppActionButtonVariant.primary => colors.primary.withValues(
         alpha: visuallyActive ? 1.0 : 0.5,
       ),
@@ -190,6 +203,7 @@ class _AppActionButtonState extends State<AppActionButton> {
         alpha: visuallyActive ? 1.0 : 0.5,
       ),
       AppActionButtonVariant.ghost => Colors.transparent,
+      AppActionButtonVariant.tonal => Colors.transparent,
     };
 
     final textStyle = TextStyle(
@@ -198,7 +212,8 @@ class _AppActionButtonState extends State<AppActionButton> {
       leadingDistribution: TextLeadingDistribution.even,
       fontWeight:
           widget.variant == AppActionButtonVariant.primary ||
-              widget.variant == AppActionButtonVariant.danger
+              widget.variant == AppActionButtonVariant.danger ||
+              widget.variant == AppActionButtonVariant.tonal
           ? FontWeight.w600
           : FontWeight.w500,
       color: foreground,

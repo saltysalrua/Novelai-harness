@@ -72,10 +72,12 @@ class ModelCacheSettings extends StatelessWidget {
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 400;
 
-        final tierPicker = AppSegmentedPillBar<_CacheTier>(
+        final tierPicker = AppSegmentedCardBar<_CacheTier>(
           selectedValue: tier,
-          variant: AppPillVariant.soft,
-          scrollable: true,
+          expand: embedded,
+          scrollable: !embedded,
+          fontSize: 12,
+          itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           onValueChanged: _selectTier,
           items: [
             AppSegmentedItem(value: _CacheTier.off, label: l10n.commonOff),
@@ -95,6 +97,9 @@ class ModelCacheSettings extends StatelessWidget {
             : value.mode;
         final formatDropdown = AppDropdown<LlmCacheMode>.simple(
           value: formatMode,
+          variant: embedded
+              ? AppDropdownVariant.tonal
+              : AppDropdownVariant.standard,
           items: const [
             LlmCacheMode.auto,
             LlmCacheMode.openai,
@@ -114,6 +119,9 @@ class ModelCacheSettings extends StatelessWidget {
 
         final affinityDropdown = AppDropdown<LlmCacheAffinity>.simple(
           value: value.affinity,
+          variant: embedded
+              ? AppDropdownVariant.tonal
+              : AppDropdownVariant.standard,
           items: const [
             LlmCacheAffinity.off,
             LlmCacheAffinity.disabled,
@@ -141,16 +149,18 @@ class ModelCacheSettings extends StatelessWidget {
             child: AppCollapsibleSection(
               title: l10n.settingsCacheAdvanced,
               isCard: !embedded,
+              outlined: false,
+              backgroundColor: context.colors.elevatedBackground,
               initiallyExpanded: hasCustomAdvanced,
               headerPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
+                horizontal: AppSpacing.xs,
                 vertical: 6,
               ),
               contentPadding: const EdgeInsets.fromLTRB(
-                10,
                 AppSpacing.xs,
-                10,
-                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.xs,
+                AppSpacing.xs,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,25 +195,9 @@ class ModelCacheSettings extends StatelessWidget {
           );
         }
 
-        return AppSoftContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _EmbeddedRow(
-                label: l10n.settingsCachePolicy,
-                stacked: isNarrow,
-                expandControl: !isNarrow,
-                control: isNarrow
-                    ? tierPicker
-                    : Align(
-                        alignment: Alignment.centerRight,
-                        child: tierPicker,
-                      ),
-              ),
-              advancedSection,
-            ],
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [tierPicker, advancedSection],
         );
       },
     );
@@ -214,13 +208,11 @@ class _EmbeddedRow extends StatelessWidget {
   final String label;
   final Widget control;
   final bool stacked;
-  final bool expandControl;
 
   const _EmbeddedRow({
     required this.label,
     required this.control,
     this.stacked = false,
-    this.expandControl = false,
   });
 
   @override
@@ -238,9 +230,9 @@ class _EmbeddedRow extends StatelessWidget {
     }
     return Row(
       children: [
-        if (expandControl) labelWidget else Expanded(child: labelWidget),
+        Expanded(child: labelWidget),
         const SizedBox(width: AppSpacing.md),
-        if (expandControl) Expanded(child: control) else control,
+        control,
       ],
     );
   }

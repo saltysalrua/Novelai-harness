@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
@@ -191,6 +192,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late final bool _ownsSettingsController;
 
   int _activeTabIndex = SettingsDialog.drawingTabIndex;
+  bool _narrowShowingDetail = false;
   int _draftGeneration = 0;
   int _syncedDraftGeneration = 0;
   int _lastSyncedConfigEpoch = 0;
@@ -265,6 +267,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       0,
       _settingsTabIcons.length - 1,
     );
+    _narrowShowingDetail =
+        widget.initialTabIndex != SettingsDialog.drawingTabIndex;
     _bindRouteCurve(widget.transitionAnimation);
     try {
       _lastSyncedConfigEpoch =
@@ -405,6 +409,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
         viewModel: widget.viewModel,
         draft: _modelsDraft,
         controller: _settingsController,
+        showOverviewFirst: true,
+        extraRoleBindings: [
+          ModelRoleBinding(
+            labelOf: (l10n) => l10n.settingsCompactionModelTitle,
+            getProviderId: () => _assistantRuntimeDraft.compactionProviderId,
+            getModelId: () => _assistantRuntimeDraft.compactionModelId,
+            emptyLabelOf: (l10n) => l10n.settingsFollowActiveModel,
+            onChanged: (providerId, modelId) {
+              _assistantRuntimeDraft.compactionProviderId = providerId;
+              _assistantRuntimeDraft.compactionModelId = modelId;
+              _assistantRuntimeDraft.notifyChanged();
+            },
+          ),
+          ModelRoleBinding(
+            labelOf: (l10n) => l10n.settingsInboxOrganizerModelTitle,
+            getProviderId: () => _librarySearchDraft.inboxOrganizerProviderId,
+            getModelId: () => _librarySearchDraft.inboxOrganizerModelId,
+            emptyLabelOf: (l10n) => l10n.settingsFollowActiveModel,
+            onChanged: (providerId, modelId) {
+              _librarySearchDraft.inboxOrganizerProviderId = providerId;
+              _librarySearchDraft.inboxOrganizerModelId = modelId;
+              _librarySearchDraft.notifyChanged();
+            },
+          ),
+        ],
       ),
       () => AssistantSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
@@ -559,7 +588,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     );
     if (templateError != null) {
       _drawingSegmentNotifier.value = DrawingSettingsSegment.storage;
-      setState(() => _activeTabIndex = SettingsDialog.drawingTabIndex);
+      setState(() {
+        _activeTabIndex = SettingsDialog.drawingTabIndex;
+        _narrowShowingDetail = true;
+      });
       showAppToast(context, message: templateError, tone: AppToastTone.error);
       return;
     }
@@ -712,13 +744,17 @@ class _SettingsDialogState extends State<SettingsDialog> {
       node.requestFocus();
       return KeyEventResult.handled;
     }
+    final isNarrow = MediaQuery.sizeOf(context).width < 768;
+    if (isNarrow && _narrowShowingDetail) {
+      setState(() => _narrowShowingDetail = false);
+      return KeyEventResult.handled;
+    }
     unawaited(_handleExitRequest());
     return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final screenSize = MediaQuery.sizeOf(context);
     final isNarrow = screenSize.width < 768;
     final showCustomTitleBar =
@@ -746,55 +782,23 @@ class _SettingsDialogState extends State<SettingsDialog> {
         itemBuilder: (context, index) => _tabBuilders[index](),
       ),
     );
-    final narrowSegmentBar = isNarrow ? _buildHeaderSegmentBar(context) : null;
+    final narrowSegmentBar = isNarrow && _narrowShowingDetail
+        ? _buildHeaderSegmentBar(context, expandCompact: true)
+        : null;
     final Widget? narrowBody = isNarrow
         ? Stack(
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildContentHeader(context, isNarrow: true),
-                  _buildHorizontalTabs(context),
-                  Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.fromLTRB(
-                        AppSpacing.sm,
-                        AppSpacing.xs,
-                        AppSpacing.sm,
-                        AppSpacing.sm,
+              AppPageStack(
+                index: _narrowShowingDetail ? 1 : 0,
+                itemCount: 2,
+                itemBuilder: (context, index) => index == 0
+                    ? _buildNarrowDirectoryView(context)
+                    : _buildNarrowDetailView(
+                        context,
+                        pageStack: pageStack,
+                        topScrollFadeScrim: topScrollFadeScrim,
+                        narrowSegmentBar: narrowSegmentBar,
                       ),
-                      decoration: BoxDecoration(
-                        color: colors.cardBackground,
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                        border: Border.all(color: colors.borderSubtle),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (narrowSegmentBar != null)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.lg,
-                                10,
-                                AppSpacing.lg,
-                                AppSpacing.xs,
-                              ),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: narrowSegmentBar,
-                              ),
-                            ),
-                          Expanded(
-                            child: Stack(
-                              children: [pageStack, topScrollFadeScrim],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ),
               _buildFloatingSaveBar(context, isNarrow: true),
             ],
@@ -857,9 +861,15 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ),
       builder: (context, hasUnsavedChanges, child) {
         return PopScope<AppConfig>(
-          canPop: !hasUnsavedChanges || _isPopping,
+          canPop:
+              (!hasUnsavedChanges && !(isNarrow && _narrowShowingDetail)) ||
+              _isPopping,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop || _isPopping) return;
+            if (isNarrow && _narrowShowingDetail) {
+              setState(() => _narrowShowingDetail = false);
+              return;
+            }
             unawaited(_handleExitRequest());
           },
           child: child!,

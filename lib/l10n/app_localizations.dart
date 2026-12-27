@@ -938,18 +938,6 @@ abstract class AppLocalizations {
   /// **'未配置 URL'**
   String get settingsEndpointUrlNotConfigured;
 
-  /// No description provided for @settingsFullEndpoint.
-  ///
-  /// In zh, this message translates to:
-  /// **'完整接口地址: {endpoint}'**
-  String settingsFullEndpoint(String endpoint);
-
-  /// No description provided for @settingsSectionProviderSelection.
-  ///
-  /// In zh, this message translates to:
-  /// **'供应商选择'**
-  String get settingsSectionProviderSelection;
-
   /// No description provided for @settingsSectionProviderProfile.
   ///
   /// In zh, this message translates to:
@@ -5725,12 +5713,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'连接 ComfyUI 后自动获取可用采样器与调度器'**
   String get comfyOptionsPendingHint;
-
-  /// No description provided for @settingsSectionComfy.
-  ///
-  /// In zh, this message translates to:
-  /// **'ComfyUI 模式'**
-  String get settingsSectionComfy;
 
   /// No description provided for @settingsComfyEnabledTitle.
   ///
@@ -10517,6 +10499,96 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已移除角色「{name}」'**
   String undoDeletedCharacter(String name);
+
+  /// No description provided for @settingsModelsProviderSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'供应商与模型库'**
+  String get settingsModelsProviderSection;
+
+  /// No description provided for @settingsModelsProviderSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'供应商设置'**
+  String get settingsModelsProviderSettings;
+
+  /// No description provided for @settingsModelsProviderCountSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个供应商 · {active}'**
+  String settingsModelsProviderCountSummary(int count, String active);
+
+  /// No description provided for @settingsModelsDefaultSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认模型'**
+  String get settingsModelsDefaultSection;
+
+  /// No description provided for @settingsDefaultChatModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认对话模型'**
+  String get settingsDefaultChatModelTitle;
+
+  /// No description provided for @settingsCompactionModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'上下文压缩模型'**
+  String get settingsCompactionModelTitle;
+
+  /// No description provided for @settingsInboxOrganizerModelTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'词库后台整理模型'**
+  String get settingsInboxOrganizerModelTitle;
+
+  /// No description provided for @settingsFollowActiveModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随当前对话模型'**
+  String get settingsFollowActiveModel;
+
+  /// No description provided for @settingsSwitchProviderTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换供应商'**
+  String get settingsSwitchProviderTitle;
+
+  /// No description provided for @settingsSearchProviderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索供应商'**
+  String get settingsSearchProviderHint;
+
+  /// No description provided for @settingsProviderModelCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个模型'**
+  String settingsProviderModelCount(int count);
+
+  /// No description provided for @settingsProviderAdvancedOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'高级选项'**
+  String get settingsProviderAdvancedOptions;
+
+  /// No description provided for @charPromptPositionedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已定位 {count} 位角色'**
+  String charPromptPositionedCount(int count);
+
+  /// No description provided for @resolutionFavoritedShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'已收藏'**
+  String get resolutionFavoritedShort;
+
+  /// No description provided for @resolutionFavoriteShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏'**
+  String get resolutionFavoriteShort;
 }
 
 class _AppLocalizationsDelegate

@@ -75,162 +75,168 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
         final sliderValue = currentMp.clamp(0.25, sliderMax);
         final activeMpPreset = _matchClosestMpPreset(currentMp);
 
-        return Column(
+        return Container(
           key: const ValueKey('resolution_ratio_mp_panel'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. 比例小标题行 + 右侧紧凑自定义 W:H 输入（无多余外框、不重复交换按钮）
-            Row(
-              children: [
-                Text(
-                  l10n.resolutionCustomRatioHint,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const Spacer(),
-                AppNumericInputFrame(
-                  width: 66,
-                  height: 24,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: TextField(
-                    key: const ValueKey('resolution_custom_ratio_input'),
-                    controller: _customRatioController,
-                    focusNode: _customRatioFocusNode,
-                    textAlign: TextAlign.center,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. 比例小标题行 + 右侧紧凑自定义 W:H 输入
+              Row(
+                children: [
+                  Text(
+                    l10n.resolutionCustomRatioHint,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      fontFamily: AppTheme.monoFontFamily,
-                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      color: colors.textPrimary,
+                      color: colors.textSecondary,
                     ),
-                    decoration: const InputDecoration(
-                      contentPadding: EdgeInsets.zero,
-                      isDense: true,
-                      filled: false,
-                      hoverColor: Colors.transparent,
-                      border: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                    ),
-                    onSubmitted: _submitCustomRatio,
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-
-            // 2. 规整 2 × 4 等宽比例网格（严格对齐，不乱折行）
-            _buildAspectGridRow(_ratioRow1, matchedPreset?.label),
-            const SizedBox(height: 5),
-            _buildAspectGridRow(_ratioRow2, matchedPreset?.label),
-            const SizedBox(height: AppSpacing.md),
-
-            // 3. 总像素量小标题行 + 右侧紧凑「Opus 免费」锁胶囊
-            Row(
-              children: [
-                Text(
-                  '${l10n.resolutionTotalPixelsLabel} (MP)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textSecondary,
-                  ),
-                ),
-                const Spacer(),
-                AppTactileSurface(
-                  key: const ValueKey('resolution_lock_opus_free_switch'),
-                  tier: AppTactileTier.button,
-                  onTap: () => _toggleOpusFreeLock(!_lockOpusFree),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: 3,
-                  ),
-                  backgroundColor: _lockOpusFree
-                      ? colors.primaryTint
-                      : colors.mutedBackground,
-                  hoverColor: _lockOpusFree
-                      ? colors.primaryTint
-                      : colors.borderSubtle,
-                  borderColor: _lockOpusFree
-                      ? colors.primary.withValues(alpha: 0.4)
-                      : Colors.transparent,
-                  semanticButton: true,
-                  semanticSelected: _lockOpusFree,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _lockOpusFree
-                            ? Icons.lock_rounded
-                            : Icons.lock_open_rounded,
-                        size: 11,
-                        color: _lockOpusFree
-                            ? colors.primary
-                            : colors.textMuted,
+                  const Spacer(),
+                  AppNumericInputFrame(
+                    width: 68,
+                    height: 26,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: TextField(
+                      key: const ValueKey('resolution_custom_ratio_input'),
+                      controller: _customRatioController,
+                      focusNode: _customRatioFocusNode,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.textPrimary,
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        l10n.opusFree,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: _lockOpusFree
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: _lockOpusFree
-                              ? colors.primary
-                              : colors.textSecondary,
-                        ),
+                      decoration: const InputDecoration(
+                        contentPadding: EdgeInsets.zero,
+                        isDense: true,
+                        filled: false,
+                        hoverColor: Colors.transparent,
+                        border: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        enabledBorder: InputBorder.none,
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-
-            // 4. 5 等分满宽快捷像素档位（免费锁定下超限档位弱化，点击自动解锁）
-            Row(
-              children: [
-                for (
-                  var i = 0;
-                  i < ResolutionMath.quickMegapixelPresets.length;
-                  i++
-                ) ...[
-                  if (i > 0) const SizedBox(width: 5),
-                  Expanded(
-                    child: _buildMpPresetCell(
-                      mp: ResolutionMath.quickMegapixelPresets[i],
-                      selected:
-                          activeMpPreset ==
-                          ResolutionMath.quickMegapixelPresets[i],
-                      dimmedByLock:
-                          _lockOpusFree &&
-                          ResolutionMath.quickMegapixelPresets[i] * 1000000.0 >
-                              ResolutionMath.opusFreeMaxPixels,
+                      onSubmitted: _submitCustomRatio,
                     ),
                   ),
                 ],
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
+              ),
+              const SizedBox(height: 6),
 
-            // 5. 紧凑无重复标题连续微调滑块
-            AppNumberSlider(
-              value: sliderValue,
-              min: 0.25,
-              max: sliderMax,
-              fractionDigits: 2,
-              step: 0.05,
-              onPreviewChanged: _previewMegapixels,
-              onChanged: _commitMegapixels,
-            ),
-          ],
+              // 2. 规整 2 × 4 等宽比例网格（严格对齐，零硬边）
+              _buildAspectGridRow(_ratioRow1, matchedPreset?.label),
+              const SizedBox(height: 5),
+              _buildAspectGridRow(_ratioRow2, matchedPreset?.label),
+              const SizedBox(height: AppSpacing.md),
+
+              // 3. 总像素量小标题行 + 右侧紧凑「Opus 免费」锁胶囊
+              Row(
+                children: [
+                  Text(
+                    '${l10n.resolutionTotalPixelsLabel} (MP)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const Spacer(),
+                  AppTactileSurface(
+                    key: const ValueKey('resolution_lock_opus_free_switch'),
+                    tier: AppTactileTier.button,
+                    onTap: () => _toggleOpusFreeLock(!_lockOpusFree),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: 3,
+                    ),
+                    backgroundColor: _lockOpusFree
+                        ? colors.success.withValues(alpha: 0.14)
+                        : colors.mutedBackground,
+                    hoverColor: _lockOpusFree
+                        ? colors.success.withValues(alpha: 0.2)
+                        : colors.borderSubtle,
+                    semanticButton: true,
+                    semanticSelected: _lockOpusFree,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _lockOpusFree
+                              ? Icons.lock_rounded
+                              : Icons.lock_open_rounded,
+                          size: 11.5,
+                          color: _lockOpusFree
+                              ? colors.success
+                              : colors.textMuted,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          l10n.opusFree,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: _lockOpusFree
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: _lockOpusFree
+                                ? colors.success
+                                : colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+
+              // 4. 5 等分满宽快捷像素档位
+              Row(
+                children: [
+                  for (
+                    var i = 0;
+                    i < ResolutionMath.quickMegapixelPresets.length;
+                    i++
+                  ) ...[
+                    if (i > 0) const SizedBox(width: 5),
+                    Expanded(
+                      child: _buildMpPresetCell(
+                        mp: ResolutionMath.quickMegapixelPresets[i],
+                        selected:
+                            activeMpPreset ==
+                            ResolutionMath.quickMegapixelPresets[i],
+                        dimmedByLock:
+                            _lockOpusFree &&
+                            ResolutionMath.quickMegapixelPresets[i] *
+                                    1000000.0 >
+                                ResolutionMath.opusFreeMaxPixels,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+
+              // 5. 紧凑无重复标题连续微调滑块
+              AppNumberSlider(
+                value: sliderValue,
+                min: 0.25,
+                max: sliderMax,
+                fractionDigits: 2,
+                step: 0.05,
+                onPreviewChanged: _previewMegapixels,
+                onChanged: _commitMegapixels,
+              ),
+            ],
+          ),
         );
       },
     );
@@ -291,125 +297,163 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
     final favKeys = {for (final f in favorites) f.key};
     final recents = widget.recentResolutions
         .where((r) => !favKeys.contains(r.key))
-        .take(4)
-        .toList();
+        .toList(growable: false);
     final hasAny = favorites.isNotEmpty || recents.isNotEmpty;
+
+    final effectiveFilter = switch (_savedFilter) {
+      _SavedResolutionFilter.favorites when favorites.isEmpty =>
+        _SavedResolutionFilter.all,
+      _SavedResolutionFilter.recents when recents.isEmpty =>
+        _SavedResolutionFilter.all,
+      final f => f,
+    };
+
+    final displayItems = <({ResolutionEntry entry, bool isFavorite})>[
+      if (effectiveFilter != _SavedResolutionFilter.recents)
+        for (final f in favorites) (entry: f, isFavorite: true),
+      if (effectiveFilter != _SavedResolutionFilter.favorites)
+        for (final r in recents) (entry: r, isFavorite: false),
+    ];
+
+    final showFadeHint = displayItems.length > 4;
 
     return AppPanelReveal(
       visible: hasAny,
       child: Padding(
         padding: const EdgeInsets.only(top: AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (favorites.isNotEmpty) ...[
-              Row(
-                children: [
-                  Icon(Icons.star_rounded, size: 12, color: colors.primary),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    '${l10n.resolutionFavoritesSection} · ${favorites.length}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textMuted,
-                    ),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSegmentedCardBar<_SavedResolutionFilter>(
+                items: [
+                  AppSegmentedItem(
+                    value: _SavedResolutionFilter.all,
+                    label: l10n.commonAll,
+                  ),
+                  AppSegmentedItem(
+                    value: _SavedResolutionFilter.favorites,
+                    label: l10n.resolutionFavoritesSection,
+                  ),
+                  AppSegmentedItem(
+                    value: _SavedResolutionFilter.recents,
+                    label: l10n.resolutionRecentsSection,
                   ),
                 ],
+                selectedValue: effectiveFilter,
+                expand: true,
+                fontSize: 11.5,
+                itemPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                onValueChanged: _setSavedFilter,
               ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: [
-                  for (final entry in favorites)
-                    _SavedResolutionChip(
-                      key: ValueKey('resolution_saved_chip_${entry.key}'),
-                      entry: entry,
-                      isFavorite: true,
-                      isCurrent:
-                          entry.width == widget.width &&
-                          entry.height == widget.height,
-                      onTap: () => _applyDimensions(entry.width, entry.height),
-                      onShowContextMenu: (pos) => _showRecordContextMenu(
-                        context,
-                        position: pos,
-                        entry: entry,
-                        isFavorite: true,
-                      ),
-                      onRename: widget.onRenameFavoriteEntry != null
-                          ? () => _openRenameDialog(context, entry)
-                          : null,
-                      onPrimaryAction: widget.onToggleFavoriteEntry != null
-                          ? () => widget.onToggleFavoriteEntry!(
-                              entry.width,
-                              entry.height,
-                            )
-                          : null,
-                    ),
-                ],
-              ),
-            ],
-            if (favorites.isNotEmpty && recents.isNotEmpty)
               const SizedBox(height: AppSpacing.sm),
-            if (recents.isNotEmpty) ...[
-              Row(
+              Stack(
                 children: [
-                  Icon(
-                    Icons.history_rounded,
-                    size: 12,
-                    color: colors.textMuted,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    l10n.resolutionRecentsSection,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textMuted,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 168),
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.only(
+                        bottom: showFadeHint ? AppSpacing.xl : 0,
+                      ),
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < displayItems.length; i += 2) ...[
+                            if (i > 0) const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildSavedGridCard(
+                                    context,
+                                    displayItems[i].entry,
+                                    isFavorite: displayItems[i].isFavorite,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: i + 1 < displayItems.length
+                                      ? _buildSavedGridCard(
+                                          context,
+                                          displayItems[i + 1].entry,
+                                          isFavorite:
+                                              displayItems[i + 1].isFavorite,
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 5,
-                runSpacing: 5,
-                children: [
-                  for (final entry in recents)
-                    _SavedResolutionChip(
-                      key: ValueKey('resolution_saved_chip_${entry.key}'),
-                      entry: entry,
-                      isFavorite: false,
-                      isCurrent:
-                          entry.width == widget.width &&
-                          entry.height == widget.height,
-                      onTap: () => _applyDimensions(entry.width, entry.height),
-                      onShowContextMenu: (pos) => _showRecordContextMenu(
-                        context,
-                        position: pos,
-                        entry: entry,
-                        isFavorite: false,
+                  if (showFadeHint)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 28,
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [
+                                colors.elevatedBackground,
+                                colors.elevatedBackground.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      onPromoteFavorite: widget.onToggleFavoriteEntry != null
-                          ? () => widget.onToggleFavoriteEntry!(
-                              entry.width,
-                              entry.height,
-                            )
-                          : null,
-                      onPrimaryAction: widget.onRemoveRecentEntry != null
-                          ? () => widget.onRemoveRecentEntry!(
-                              entry.width,
-                              entry.height,
-                            )
-                          : null,
                     ),
                 ],
               ),
             ],
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSavedGridCard(
+    BuildContext context,
+    ResolutionEntry entry, {
+    required bool isFavorite,
+  }) {
+    return _SavedResolutionChip(
+      key: ValueKey('resolution_saved_chip_${entry.key}'),
+      entry: entry,
+      isFavorite: isFavorite,
+      isCurrent: entry.width == widget.width && entry.height == widget.height,
+      onTap: () => _applyDimensions(entry.width, entry.height),
+      onShowContextMenu: (pos) => _showRecordContextMenu(
+        context,
+        position: pos,
+        entry: entry,
+        isFavorite: isFavorite,
+      ),
+      onRename: isFavorite && widget.onRenameFavoriteEntry != null
+          ? () => _openRenameDialog(context, entry)
+          : null,
+      onPromoteFavorite: !isFavorite && widget.onToggleFavoriteEntry != null
+          ? () => widget.onToggleFavoriteEntry!(entry.width, entry.height)
+          : null,
+      onPrimaryAction: isFavorite
+          ? (widget.onToggleFavoriteEntry != null
+                ? () => widget.onToggleFavoriteEntry!(entry.width, entry.height)
+                : null)
+          : (widget.onRemoveRecentEntry != null
+                ? () => widget.onRemoveRecentEntry!(entry.width, entry.height)
+                : null),
     );
   }
 
@@ -506,7 +550,11 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
     final entry = widget.entry;
     final isCurrent = widget.isCurrent;
     final dimsText = '${entry.width}×${entry.height}';
-    final hasLabel = entry.label.isNotEmpty;
+    final subLabel = entry.label.isNotEmpty
+        ? entry.label
+        : (widget.isFavorite
+              ? l10n.resolutionFavoritesSection
+              : l10n.resolutionRecentsSection);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -516,70 +564,70 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
         child: AppTactileSurface(
           tier: AppTactileTier.button,
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
+            horizontal: AppSpacing.sm + 2,
+            vertical: AppSpacing.sm,
           ),
           backgroundColor: isCurrent
               ? colors.primaryTint
-              : colors.mutedBackground,
-          hoverColor: isCurrent ? colors.primaryTint : colors.borderSubtle,
-          borderColor: isCurrent
-              ? colors.primary.withValues(alpha: 0.45)
-              : Colors.transparent,
+              : colors.cardBackground,
+          hoverColor: isCurrent ? colors.primaryTint : colors.mutedBackground,
           semanticButton: true,
           semanticSelected: isCurrent,
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              if (hasLabel) ...[
-                Text(
-                  entry.label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: isCurrent ? colors.primary : colors.textPrimary,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-              ],
-              Text(
-                dimsText,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isCurrent && !hasLabel
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                  color: isCurrent
-                      ? colors.primary.withValues(alpha: hasLabel ? 0.85 : 1.0)
-                      : (hasLabel ? colors.textMuted : colors.textSecondary),
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dimsText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isCurrent ? colors.primary : colors.textPrimary,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isCurrent
+                            ? colors.primary.withValues(alpha: 0.8)
+                            : colors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: AppSpacing.xs),
               if (_hovered) ...[
-                if (widget.isFavorite && widget.onRename != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                if (widget.isFavorite && widget.onRename != null)
                   _MiniChipAction(
                     icon: Icons.edit_outlined,
                     tooltip: l10n.resolutionRenameLabel,
                     color: colors.textSecondary,
                     onTap: widget.onRename!,
                   ),
-                ],
-                if (!widget.isFavorite && widget.onPromoteFavorite != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
+                if (!widget.isFavorite && widget.onPromoteFavorite != null)
                   _MiniChipAction(
                     icon: Icons.star_outline_rounded,
                     tooltip: l10n.resolutionFavoriteToggle,
                     color: colors.primary,
                     onTap: widget.onPromoteFavorite!,
                   ),
-                ],
-                if (widget.onPrimaryAction != null) ...[
-                  const SizedBox(width: 2),
+                if (widget.onPrimaryAction != null)
                   _MiniChipAction(
                     icon: Icons.close_rounded,
                     tooltip: widget.isFavorite
@@ -588,8 +636,14 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
                     color: colors.textMuted,
                     onTap: widget.onPrimaryAction!,
                   ),
-                ],
-              ],
+              ] else
+                Icon(
+                  widget.isFavorite
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: 14,
+                  color: widget.isFavorite ? colors.primary : colors.textMuted,
+                ),
             ],
           ),
         ),
@@ -647,13 +701,10 @@ class _ResolutionGridCell extends StatelessWidget {
       tier: AppTactileTier.button,
       onTap: onTap,
       height: 30,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-      backgroundColor: selected ? colors.primaryTint : colors.mutedBackground,
-      hoverColor: selected ? colors.primaryTint : colors.borderSubtle,
-      borderColor: selected
-          ? colors.primary.withValues(alpha: 0.45)
-          : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppRadius.smMd),
+      focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
+      backgroundColor: selected ? colors.primaryTint : colors.cardBackground,
+      hoverColor: selected ? colors.primaryTint : colors.mutedBackground,
       semanticButton: true,
       semanticSelected: selected,
       child: Center(
@@ -666,10 +717,11 @@ class _ResolutionGridCell extends StatelessWidget {
             color: selected
                 ? colors.primary
                 : (dimmed
-                      ? colors.textMuted.withValues(alpha: 0.6)
-                      : colors.textSecondary),
+                      ? colors.textMuted.withValues(alpha: 0.55)
+                      : colors.textPrimary),
             fontFamily: AppTheme.monoFontFamily,
             fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),

@@ -245,15 +245,6 @@
     }
   },
   "settingsEndpointUrlNotConfigured": "未配置 URL",
-  "settingsFullEndpoint": "完整接口地址: {endpoint}",
-  "@settingsFullEndpoint": {
-    "placeholders": {
-      "endpoint": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSectionProviderSelection": "供应商选择",
   "settingsSectionProviderProfile": "供应商信息与接口",
   "settingsSectionModels": "模型列表",
   "settingsSectionImageEdit": "AI 图像编辑",
@@ -1927,7 +1918,6 @@
   "comfySchedulerLabel": "调度器",
   "comfyFollowWorkflow": "跟随工作流",
   "comfyOptionsPendingHint": "连接 ComfyUI 后自动获取可用采样器与调度器",
-  "settingsSectionComfy": "ComfyUI 模式",
   "settingsComfyEnabledTitle": "启用 ComfyUI 模式",
   "settingsComfyBaseUrlTitle": "服务地址",
   "settingsComfyBaseUrlHint": "http://192.168.1.20:8188",
@@ -3665,5 +3655,44 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsModelsProviderSection": "供应商与模型库",
+  "settingsModelsProviderSettings": "供应商设置",
+  "settingsModelsProviderCountSummary": "{count} 个供应商 · {active}",
+  "@settingsModelsProviderCountSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "active": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsModelsDefaultSection": "默认模型",
+  "settingsDefaultChatModelTitle": "默认对话模型",
+  "settingsCompactionModelTitle": "上下文压缩模型",
+  "settingsInboxOrganizerModelTitle": "词库后台整理模型",
+  "settingsFollowActiveModel": "跟随当前对话模型",
+  "settingsSwitchProviderTitle": "切换供应商",
+  "settingsSearchProviderHint": "搜索供应商",
+  "settingsProviderModelCount": "{count} 个模型",
+  "@settingsProviderModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsProviderAdvancedOptions": "高级选项",
+  "charPromptPositionedCount": "已定位 {count} 位角色",
+  "@charPromptPositionedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resolutionFavoritedShort": "已收藏",
+  "resolutionFavoriteShort": "收藏"
 }

@@ -500,14 +500,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsEndpointUrlNotConfigured => 'URL not configured';
 
   @override
-  String settingsFullEndpoint(String endpoint) {
-    return 'Full Endpoint: $endpoint';
-  }
-
-  @override
-  String get settingsSectionProviderSelection => 'Provider Selection';
-
-  @override
   String get settingsSectionProviderProfile => 'Provider Profile & Endpoint';
 
   @override
@@ -3332,9 +3324,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connect to ComfyUI to fetch the available samplers and schedulers';
 
   @override
-  String get settingsSectionComfy => 'ComfyUI Mode';
-
-  @override
   String get settingsComfyEnabledTitle => 'Enable ComfyUI mode';
 
   @override
@@ -6088,4 +6077,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String undoDeletedCharacter(String name) {
     return 'Removed character \"$name\"';
   }
+
+  @override
+  String get settingsModelsProviderSection => 'Providers & Models';
+
+  @override
+  String get settingsModelsProviderSettings => 'Provider Settings';
+
+  @override
+  String settingsModelsProviderCountSummary(int count, String active) {
+    return '$count providers · $active';
+  }
+
+  @override
+  String get settingsModelsDefaultSection => 'Default Models';
+
+  @override
+  String get settingsDefaultChatModelTitle => 'Default Chat Model';
+
+  @override
+  String get settingsCompactionModelTitle => 'Context Compaction Model';
+
+  @override
+  String get settingsInboxOrganizerModelTitle => 'Library Organizer Model';
+
+  @override
+  String get settingsFollowActiveModel => 'Follow active chat model';
+
+  @override
+  String get settingsSwitchProviderTitle => 'Switch Provider';
+
+  @override
+  String get settingsSearchProviderHint => 'Search providers';
+
+  @override
+  String settingsProviderModelCount(int count) {
+    return '$count models';
+  }
+
+  @override
+  String get settingsProviderAdvancedOptions => 'Advanced Options';
+
+  @override
+  String charPromptPositionedCount(int count) {
+    return '$count positioned';
+  }
+
+  @override
+  String get resolutionFavoritedShort => 'Saved';
+
+  @override
+  String get resolutionFavoriteShort => 'Save';
 }

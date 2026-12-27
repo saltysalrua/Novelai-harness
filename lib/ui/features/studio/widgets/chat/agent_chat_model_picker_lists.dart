@@ -242,6 +242,9 @@ class _ModelPickerModelList extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: colors.textMuted,
                     ),
                   ),

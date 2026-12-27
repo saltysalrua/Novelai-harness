@@ -161,10 +161,12 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. 顶部全宽分段指示栏 (复用 AppSegmentedCardBar，100% 宽度均分)
-          AppSegmentedCardBar<int>(
-            expand: true,
+          // 1. 顶部无框排版式下划线页签（多角色提示词 | 固定词缀）
+          AppSegmentedPillBar<int>(
+            variant: AppPillVariant.underline,
             enableDragSwitch: false,
+            spacing: AppSpacing.lg,
+            itemPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
             selectedValue: _activeTabIndex,
             onValueChanged: _switchTab,
             items: [
@@ -178,12 +180,13 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               AppSegmentedItem<int>(
                 value: 1,
                 label: l10n.charPromptDeckTabAffixes,
+                badge: isAffixesEnabled,
                 badgeLabel: isAffixesEnabled ? l10n.charPromptEnabled : null,
               ),
             ],
           ),
 
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.md),
 
           // 2. 二级操作栏 + 内容区合并为同一侧滑入场容器，避免上下动画脱节与工具栏交叉叠影
           AppPageSideBySide(
@@ -222,7 +225,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     );
   }
 
-  /// 角色提示词二级操作工具栏 (紧凑双选胶囊 + 添加角色按钮，流式排版永不溢出)
+  /// 角色提示词二级操作工具栏：统一 36px 等高按钮 + 右侧 116px 对齐列 + 舒展定位概览条
   Widget _buildCharacterPromptsToolbar({
     required StudioViewModel viewModel,
     required List<NaiCharacterPrompt> characters,
@@ -231,6 +234,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     required NaiGenerationParams params,
     required AppLocalizations l10n,
   }) {
+    final colors = context.colors;
     final addButton = _buildAddCharacterButtons(viewModel, supported, isFull);
     if (characters.isEmpty) {
       return KeyedSubtree(
@@ -239,42 +243,90 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       );
     }
 
+    final enabledChars = characters.where((c) => c.enabled).toList();
+    final isFreeCoords = params.model.supportsFreeCharacterPositioning;
+    final isAiMode = params.characterAiPosition;
+
     return KeyedSubtree(
       key: const ValueKey('char_toolbar'),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            AppSegmentedCardBar<bool>(
-              items: [
-                AppSegmentedItem(
-                  value: true,
-                  label: l10n.charPromptPositionAi,
-                  icon: Icons.auto_awesome_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppSegmentedCardBar<bool>(
+                items: [
+                  AppSegmentedItem(
+                    value: true,
+                    label: l10n.charPromptPositionAi,
+                  ),
+                  AppSegmentedItem(value: false, label: l10n.commonCustom),
+                ],
+                selectedValue: isAiMode,
+                minHeight: 30,
+                fontSize: 12,
+                itemPadding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
                 ),
-                AppSegmentedItem(
-                  value: false,
-                  label: l10n.commonCustom,
-                  icon: Icons.open_with_rounded,
-                ),
-              ],
-              selectedValue: params.characterAiPosition,
-              fontSize: 12,
-              iconSize: 13,
-              itemPadding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
+                onValueChanged: (isAi) =>
+                    viewModel.workbench.setCharacterAiPosition(isAi),
               ),
-              onValueChanged: (isAi) =>
-                  viewModel.workbench.setCharacterAiPosition(isAi),
+              const Spacer(),
+              addButton,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          // 舒展定位概览条：迷你 2D 预览点阵 + 简洁两行摘要 + 右侧等宽等高「画板编辑」键
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            decoration: BoxDecoration(
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: Row(
               children: [
+                _MiniPositionPreviewBox(
+                  characters: enabledChars,
+                  isAiMode: isAiMode,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isAiMode
+                            ? l10n.charPromptPositionAi
+                            : (isFreeCoords
+                                  ? 'V5 ${l10n.commonCustom}'
+                                  : l10n.commonCustom),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        l10n.charPromptPositionedCount(enabledChars.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
                 _CanvasEditDeckButton(
                   isCanvasEditing:
                       viewModel.workbench.isEditingCharacterPositions,
@@ -282,12 +334,10 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                     !viewModel.workbench.isEditingCharacterPositions,
                   ),
                 ),
-                const SizedBox(width: 6),
-                addButton,
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -308,7 +358,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     );
   }
 
-  /// 固定词缀二级操作工具栏 (画风库一键填入 / 存为画风 / 启用开关)
+  /// 固定词缀二级操作工具栏 (统一 36px 无框浅底按钮：画风库 / 存为画风 / 启用开关)
   Widget _buildFixedAffixesToolbar({
     required StudioViewModel viewModel,
     required bool isAffixesEnabled,
@@ -330,18 +380,18 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _StyleLibraryPickerButton(viewModel: viewModel),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.sm),
                 AppToolChip(
                   icon: Icons.bookmark_add_outlined,
                   label: l10n.affixSaveStyleLabel,
                   tooltip: l10n.affixSaveStyleTooltip,
-                  height: 28,
-                  radius: 6,
+                  height: 36,
+                  radius: AppRadius.md,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
+                    horizontal: AppSpacing.md,
                   ),
-                  unselectedBackgroundColor: colors.cardBackground,
-                  borderColor: colors.borderDefault,
+                  unselectedBackgroundColor: colors.elevatedBackground,
+                  borderColor: Colors.transparent,
                   onTap: () => _openSaveStyleDialog(viewModel),
                 ),
               ],
@@ -353,11 +403,11 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
               label:
                   '${l10n.charPromptDeckTabAffixes}: ${isAffixesEnabled ? l10n.charPromptEnabled : l10n.charPromptDisabled}',
               isSelected: isAffixesEnabled,
-              height: 28,
-              radius: 6,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              unselectedBackgroundColor: colors.cardBackground,
-              borderColor: colors.borderDefault,
+              height: 36,
+              radius: AppRadius.md,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              unselectedBackgroundColor: colors.elevatedBackground,
+              borderColor: Colors.transparent,
               onTap: () => viewModel.updateParams(
                 params.copyWith(applyFixedPrompts: !isAffixesEnabled),
               ),
@@ -416,6 +466,8 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     if (!supported) {
       return AppCard(
         padding: const EdgeInsets.all(AppSpacing.md),
+        backgroundColor: colors.elevatedBackground,
+        borderWidth: 0,
         child: Text(
           l10n.charPromptUnsupportedModel,
           style: TextStyle(
@@ -432,6 +484,8 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
           horizontal: 14,
           vertical: AppSpacing.lg,
         ),
+        backgroundColor: colors.elevatedBackground,
+        borderWidth: 0,
         child: AppEmptyState(
           icon: Icons.people_outline_rounded,
           title: l10n.charPromptEmptyTitle,
@@ -469,7 +523,60 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
   }
 }
 
-/// 画板位置编辑统一芯片按钮 (与其它工具栏芯片等高同圆角)
+/// 迷你 2D 角色坐标点阵预览方块（36×36）
+class _MiniPositionPreviewBox extends StatelessWidget {
+  final List<NaiCharacterPrompt> characters;
+  final bool isAiMode;
+
+  const _MiniPositionPreviewBox({
+    required this.characters,
+    required this.isAiMode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
+      ),
+      child: Stack(
+        children: [
+          for (var i = 0; i < characters.length && i < 6; i++)
+            () {
+              final c = characters[i];
+              final pos = (!isAiMode && c.useCustomPosition)
+                  ? (x: c.positionX, y: c.positionY)
+                  : NaiCharacterPositionLayout.positionForIndex(
+                      i,
+                      characters.length,
+                    );
+              final dotColor = i == 0
+                  ? colors.primary
+                  : (i == 1 ? colors.warning : colors.success);
+              return Positioned(
+                left: (pos.x.clamp(0.1, 0.9) * 36) - 3,
+                top: (pos.y.clamp(0.1, 0.9) * 36) - 3,
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              );
+            }(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 画板位置编辑统一芯片按钮 (36px 等高 + 116px 固定最小宽，与上方「添加角色」垂直对齐)
 class _CanvasEditDeckButton extends StatelessWidget {
   final bool isCanvasEditing;
   final VoidCallback onTap;
@@ -483,21 +590,24 @@ class _CanvasEditDeckButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return AppToolChip(
-      icon: Icons.control_camera_rounded,
-      label: isCanvasEditing
-          ? l10n.charPromptCanvasEditing
-          : l10n.charPromptCanvasEdit,
-      isSelected: isCanvasEditing,
-      height: 28,
-      radius: 6,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      unselectedBackgroundColor: colors.cardBackground,
-      borderColor: colors.borderDefault,
-      tooltip: isCanvasEditing
-          ? l10n.charPromptExitCanvasEditTooltip
-          : l10n.charPromptEnterCanvasEditTooltip,
-      onTap: onTap,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 116),
+      child: AppToolChip(
+        icon: Icons.open_with_rounded,
+        label: isCanvasEditing
+            ? l10n.charPromptCanvasEditing
+            : l10n.charPromptCanvasEdit,
+        isSelected: isCanvasEditing,
+        height: 36,
+        radius: AppRadius.md,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        unselectedBackgroundColor: colors.cardBackground,
+        borderColor: Colors.transparent,
+        tooltip: isCanvasEditing
+            ? l10n.charPromptExitCanvasEditTooltip
+            : l10n.charPromptEnterCanvasEditTooltip,
+        onTap: onTap,
+      ),
     );
   }
 }
@@ -620,61 +730,59 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
     );
 
     return Builder(
-      builder: (triggerContext) => AppTactileSurface(
-        tier: AppTactileTier.button,
-        onTap: () => _openMenu(triggerContext),
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-        borderRadius: BorderRadius.circular(AppRadius.smMd),
-        focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
-        backgroundColor: colors.cardBackground,
-        hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-        borderColor: colors.borderDefault,
-        hoverBorderColor: colors.borderHover,
-        semanticButton: true,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.person_add_alt_1_rounded,
-              size: 14,
-              color: colors.textMuted,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              l10n.charPromptAddCharacter,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: colors.textPrimary,
+      builder: (triggerContext) => ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 116),
+        child: AppTactileSurface(
+          tier: AppTactileTier.button,
+          onTap: () => _openMenu(triggerContext),
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
+          backgroundColor: colors.primaryTint,
+          hoverColor: colors.primary.withValues(alpha: 0.18),
+          semanticButton: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.add_rounded, size: 15, color: colors.primary),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                l10n.charPromptAddCharacter,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.primary,
+                ),
               ),
-            ),
-            const SizedBox(width: 2),
-            TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
-              duration: chevronDuration,
-              curve: AppMotionCurves.smoothOut,
-              builder: (context, scaleY, child) {
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
-                  child: child,
-                );
-              },
-              child: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 16,
-                color: colors.textMuted,
+              const SizedBox(width: 2),
+              TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
+                duration: chevronDuration,
+                curve: AppMotionCurves.smoothOut,
+                builder: (context, scaleY, child) {
+                  return Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.diagonal3Values(1.0, scaleY, 1.0),
+                    child: child,
+                  );
+                },
+                child: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: colors.primary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 不支持或已达上限时的禁用芯片 (与添加角色按钮同尺寸同圆角)
+/// 不支持或已达上限时的禁用芯片 (与添加角色按钮同 36px 等高同 116px 宽)
 class _AddCharacterLimitChip extends StatelessWidget {
   const _AddCharacterLimitChip();
 
@@ -683,15 +791,16 @@ class _AddCharacterLimitChip extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return Container(
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      height: 36,
+      constraints: const BoxConstraints(minWidth: 116),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.mutedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.smMd),
-        border: Border.all(color: colors.borderDefault),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.person_add_alt_rounded, size: 14, color: colors.textMuted),
           const SizedBox(width: AppSpacing.xs),
@@ -782,11 +891,11 @@ class _StyleLibraryPickerButton extends StatelessWidget {
             icon: Icons.palette_outlined,
             label: label,
             tooltip: l10n.affixStylePresetsTooltip,
-            height: 28,
-            radius: 6,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            unselectedBackgroundColor: colors.cardBackground,
-            borderColor: colors.borderDefault,
+            height: 36,
+            radius: AppRadius.md,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            unselectedBackgroundColor: colors.elevatedBackground,
+            borderColor: Colors.transparent,
             onTap: () => _openPopover(triggerContext),
           ),
         );

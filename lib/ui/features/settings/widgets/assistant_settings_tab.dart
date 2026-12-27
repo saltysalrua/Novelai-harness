@@ -8,7 +8,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -233,129 +232,141 @@ class _AgentRuntimeSectionState extends State<_AgentRuntimeSection>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionAgentLoop),
-        AppSettingTile(
-          title: l10n.settingsAgentMaxTurnsTitle,
-          control: const SizedBox.shrink(),
-          bottomChild: AppNumberSlider.integer(
-            value: _draft.agentMaxTurns,
-            min: 1,
-            max: 100,
-            onChanged: (v) => mutateDraft(() => _draft.agentMaxTurns = v),
-          ),
+        AppSettingGroup(
+          title: l10n.settingsSectionAgentLoop,
+          children: [
+            AppSettingTile(
+              title: l10n.settingsAgentMaxTurnsTitle,
+              control: const SizedBox.shrink(),
+              bottomChild: AppNumberSlider.integer(
+                value: _draft.agentMaxTurns,
+                min: 1,
+                max: 100,
+                onChanged: (v) => mutateDraft(() => _draft.agentMaxTurns = v),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(title: l10n.settingsSectionContextManagement),
-        AppSettingTile.switchTile(
-          title: l10n.settingsAutoCompaction,
-          value: _draft.compactionEnabled,
-          onChanged: (v) => mutateDraft(() => _draft.compactionEnabled = v),
-        ),
-        AppPanelReveal(
-          visible: _draft.compactionEnabled,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: Column(
-              children: [
-                AppSettingTile.switchTile(
-                  title: l10n.settingsBackgroundCompaction,
-                  value: _draft.backgroundCompaction,
-                  onChanged: (v) =>
-                      mutateDraft(() => _draft.backgroundCompaction = v),
-                ),
-                AppSettingTile(
-                  title: l10n.settingsCompactionProvider,
-                  control: AppDropdown.simple(
-                    value: summaryProvider?.id ?? '',
-                    items: ['', ...providers.map((p) => p.id)],
-                    width: AppFormMetrics.dropdownWidth,
-                    height: AppFormMetrics.controlHeight,
-                    labelOf: (id) => id.isEmpty
-                        ? l10n.settingsFollowMainModel
-                        : providers.firstWhere((p) => p.id == id).name,
-                    onChanged: (id) => mutateDraft(() {
-                      _draft.compactionProviderId = id;
-                      _draft.compactionModelId = '';
-                    }),
-                  ),
-                ),
-                AppPanelReveal(
-                  visible: summaryProvider != null,
-                  enableBlur: false,
-                  child: AppNestedGroup(
-                    child: AppSettingTile(
-                      title: l10n.settingsCompactionModel,
+        const SizedBox(height: AppSpacing.lg),
+        AppSettingGroup(
+          title: l10n.settingsSectionContextManagement,
+          children: [
+            AppSettingTile.switchTile(
+              title: l10n.settingsAutoCompaction,
+              value: _draft.compactionEnabled,
+              onChanged: (v) => mutateDraft(() => _draft.compactionEnabled = v),
+            ),
+            AppPanelReveal(
+              visible: _draft.compactionEnabled,
+              enableBlur: false,
+              child: AppNestedGroup(
+                child: Column(
+                  children: [
+                    AppSettingTile.switchTile(
+                      title: l10n.settingsBackgroundCompaction,
+                      value: _draft.backgroundCompaction,
+                      onChanged: (v) =>
+                          mutateDraft(() => _draft.backgroundCompaction = v),
+                    ),
+                    AppSettingTile(
+                      title: l10n.settingsCompactionProvider,
                       control: AppDropdown.simple(
-                        value:
-                            models.any((m) => m.id == _draft.compactionModelId)
-                            ? _draft.compactionModelId
-                            : '',
-                        items: ['', ...models.map((m) => m.id)],
+                        value: summaryProvider?.id ?? '',
+                        items: ['', ...providers.map((p) => p.id)],
                         width: AppFormMetrics.dropdownWidth,
                         height: AppFormMetrics.controlHeight,
                         labelOf: (id) => id.isEmpty
                             ? l10n.settingsFollowMainModel
-                            : models.firstWhere((m) => m.id == id).name,
-                        onChanged: (id) =>
-                            mutateDraft(() => _draft.compactionModelId = id),
+                            : providers.firstWhere((p) => p.id == id).name,
+                        onChanged: (id) => mutateDraft(() {
+                          _draft.compactionProviderId = id;
+                          _draft.compactionModelId = '';
+                        }),
                       ),
                     ),
+                    AppPanelReveal(
+                      visible: summaryProvider != null,
+                      enableBlur: false,
+                      child: AppNestedGroup(
+                        child: AppSettingTile(
+                          title: l10n.settingsCompactionModel,
+                          control: AppDropdown.simple(
+                            value:
+                                models.any(
+                                  (m) => m.id == _draft.compactionModelId,
+                                )
+                                ? _draft.compactionModelId
+                                : '',
+                            items: ['', ...models.map((m) => m.id)],
+                            width: AppFormMetrics.dropdownWidth,
+                            height: AppFormMetrics.controlHeight,
+                            labelOf: (id) => id.isEmpty
+                                ? l10n.settingsFollowMainModel
+                                : models.firstWhere((m) => m.id == id).name,
+                            onChanged: (id) => mutateDraft(
+                              () => _draft.compactionModelId = id,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.settingsAgentImageRetentionTitle,
+              control: AppFormSegmentedControl<_ImageRetentionMode>(
+                selectedValue: retentionMode,
+                items: [
+                  AppSegmentedItem(
+                    value: _ImageRetentionMode.perTurn,
+                    label: l10n.settingsAgentImageRetentionPerTurn,
+                  ),
+                  AppSegmentedItem(
+                    value: _ImageRetentionMode.recentCache,
+                    label: l10n.settingsAgentImageRetentionRecentCache,
+                  ),
+                  AppSegmentedItem(
+                    value: _ImageRetentionMode.always,
+                    label: l10n.settingsAgentImageRetentionAlways,
+                  ),
+                ],
+                onValueChanged: (mode) => mutateDraft(() {
+                  switch (mode) {
+                    case _ImageRetentionMode.perTurn:
+                      _draft.persistentImages = false;
+                      _draft.retainedHistoryImages = 0;
+                    case _ImageRetentionMode.recentCache:
+                      _draft.persistentImages = false;
+                      if (_draft.retainedHistoryImages <= 0) {
+                        _draft.retainedHistoryImages = 3;
+                      }
+                    case _ImageRetentionMode.always:
+                      _draft.persistentImages = true;
+                  }
+                }),
+              ),
+            ),
+            AppPanelReveal(
+              visible:
+                  !_draft.persistentImages && _draft.retainedHistoryImages > 0,
+              enableBlur: false,
+              child: AppNestedGroup(
+                child: AppSettingTile(
+                  title: l10n.settingsAgentRetainedImageCountTitle,
+                  control: const SizedBox.shrink(),
+                  bottomChild: AppNumberSlider.integer(
+                    value: _draft.retainedHistoryImages.clamp(1, 10),
+                    min: 1,
+                    max: 10,
+                    onChanged: (v) =>
+                        mutateDraft(() => _draft.retainedHistoryImages = v),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsAgentImageRetentionTitle,
-          control: AppFormSegmentedControl<_ImageRetentionMode>(
-            selectedValue: retentionMode,
-            items: [
-              AppSegmentedItem(
-                value: _ImageRetentionMode.perTurn,
-                label: l10n.settingsAgentImageRetentionPerTurn,
-              ),
-              AppSegmentedItem(
-                value: _ImageRetentionMode.recentCache,
-                label: l10n.settingsAgentImageRetentionRecentCache,
-              ),
-              AppSegmentedItem(
-                value: _ImageRetentionMode.always,
-                label: l10n.settingsAgentImageRetentionAlways,
-              ),
-            ],
-            onValueChanged: (mode) => mutateDraft(() {
-              switch (mode) {
-                case _ImageRetentionMode.perTurn:
-                  _draft.persistentImages = false;
-                  _draft.retainedHistoryImages = 0;
-                case _ImageRetentionMode.recentCache:
-                  _draft.persistentImages = false;
-                  if (_draft.retainedHistoryImages <= 0) {
-                    _draft.retainedHistoryImages = 3;
-                  }
-                case _ImageRetentionMode.always:
-                  _draft.persistentImages = true;
-              }
-            }),
-          ),
-        ),
-        AppPanelReveal(
-          visible: !_draft.persistentImages && _draft.retainedHistoryImages > 0,
-          enableBlur: false,
-          child: AppNestedGroup(
-            child: AppSettingTile(
-              title: l10n.settingsAgentRetainedImageCountTitle,
-              control: const SizedBox.shrink(),
-              bottomChild: AppNumberSlider.integer(
-                value: _draft.retainedHistoryImages.clamp(1, 10),
-                min: 1,
-                max: 10,
-                onChanged: (v) =>
-                    mutateDraft(() => _draft.retainedHistoryImages = v),
               ),
             ),
-          ),
+          ],
         ),
       ],
     );
@@ -371,10 +382,9 @@ class _WebSearchSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionWebSearch,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionWebSearch),
         AppSettingTile(
           title: l10n.settingsAnySearchKeyTitle,
           control: AppKeyField(

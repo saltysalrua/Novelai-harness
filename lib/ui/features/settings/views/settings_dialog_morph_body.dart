@@ -246,11 +246,6 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
     )!;
     final cardOpacity = _cardOpacity(t, isClosing: isClosing);
     final cardRadius = ui.lerpDouble(AppRadius.lg, AppRadius.xl, t)!;
-    final cardBorderColor = Color.lerp(
-      colors.borderDefault,
-      colors.borderSubtle,
-      t,
-    )!;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -279,11 +274,6 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
                 alpha: colors.cardBackground.a * cardOpacity,
               ),
               borderRadius: BorderRadius.circular(cardRadius),
-              border: Border.all(
-                color: cardBorderColor.withValues(
-                  alpha: cardBorderColor.a * cardOpacity,
-                ),
-              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: OverflowBox(

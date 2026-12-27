@@ -43,8 +43,14 @@ class AppCollapsibleSection extends StatefulWidget {
   /// 展开状态变更通知回调
   final ValueChanged<bool>? onExpansionChanged;
 
-  /// 是否以卡片容器形态呈现 (带白底/深底背景与细边框)，默认为 true
+  /// 是否以卡片容器形态呈现 (带背景与可选细边框)，默认为 true
   final bool isCard;
+
+  /// 卡片形态是否显示外边框，默认 true；设为 false 可实现同色系无框浅底折叠区
+  final bool outlined;
+
+  /// 卡片形态自定义背景色；未指定时默认使用 [AppColorsExtension.cardBackground]
+  final Color? backgroundColor;
 
   /// 头部内边距，默认 [horizontal: 12, vertical: 8]
   final EdgeInsetsGeometry headerPadding;
@@ -69,6 +75,8 @@ class AppCollapsibleSection extends StatefulWidget {
     this.initiallyExpanded = false,
     this.onExpansionChanged,
     this.isCard = true,
+    this.outlined = true,
+    this.backgroundColor,
     this.headerPadding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
       vertical: AppSpacing.sm,
@@ -297,9 +305,11 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
     if (widget.isCard) {
       panel = Container(
         decoration: BoxDecoration(
-          color: colors.cardBackground,
+          color: widget.backgroundColor ?? colors.cardBackground,
           borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: colors.borderDefault),
+          border: widget.outlined
+              ? Border.all(color: colors.borderDefault)
+              : null,
         ),
         clipBehavior: Clip.antiAlias,
         child: panel,

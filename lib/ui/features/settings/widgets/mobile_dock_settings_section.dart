@@ -11,15 +11,14 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 移动端 Stage A 底部悬浮栏可视化定制区块（纯参数驱动）：
 /// 1. 创作入口行为切换（合并长按 / 平铺展开）；
@@ -91,25 +90,22 @@ class MobileDockSettingsSection extends StatelessWidget {
     final colors = context.colors;
     final hidden = config.hiddenItems;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionMobileDock,
+      trailing: config.isDefault
+          ? null
+          : AppActionButton(
+              key: const Key('settings_mobile_dock_reset_button'),
+              icon: Icons.restart_alt_rounded,
+              label: l10n.commonReset,
+              variant: AppActionButtonVariant.ghost,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              onPressed: () => onChanged(const MobileDockConfig()),
+            ),
       children: [
-        AppSectionHeader(
-          title: l10n.settingsSectionMobileDock,
-          trailing: config.isDefault
-              ? null
-              : AppActionButton(
-                  key: const Key('settings_mobile_dock_reset_button'),
-                  icon: Icons.restart_alt_rounded,
-                  label: l10n.commonReset,
-                  variant: AppActionButtonVariant.ghost,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  onPressed: () => onChanged(const MobileDockConfig()),
-                ),
-        ),
         AppSettingTile(
           title: l10n.settingsMobileDockBehaviorTitle,
           control: AppFormSegmentedControl<MobileDockComposerMode>(
@@ -129,112 +125,138 @@ class MobileDockSettingsSection extends StatelessWidget {
             onValueChanged: (mode) => onChanged(config.withComposerMode(mode)),
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-
-        // 实时预览舞台
-        _DockLivePreview(config: config),
-        const SizedBox(height: AppSpacing.md),
-
-        // 已启用图标（支持拖拽排序 / 前后移 / 隐藏）
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text(
-            l10n.settingsMobileDockVisibleTitle,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.textSecondary,
-            ),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.sm,
+            AppSpacing.xs,
+            AppSpacing.sm,
+            AppSpacing.xs,
           ),
-        ),
-        AppSoftContainer(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.xs,
-            horizontal: 6,
-          ),
-          child: config.items.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.dock_rounded,
-                  title: l10n.settingsMobileDockEmptyHint,
-                  isCompact: true,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 14,
-                  ),
-                )
-              : ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  buildDefaultDragHandles: false,
-                  itemCount: config.items.length,
-                  onReorderItem: (oldIndex, newIndex) {
-                    AppHaptics.selection();
-                    onChanged(config.moveItem(oldIndex, newIndex));
-                  },
-                  proxyDecorator: (child, index, animation) {
-                    return Material(
-                      color: colors.elevatedBackground,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      elevation: 3,
-                      shadowColor: AppChromeColors.black.withValues(
-                        alpha: 0.14,
-                      ),
-                      child: child,
-                    );
-                  },
-                  itemBuilder: (context, index) {
-                    final item = config.items[index];
-                    return _ActiveDockItemRow(
-                      key: ValueKey('mobile_dock_order_${item.storageValue}'),
-                      index: index,
-                      total: config.items.length,
-                      item: item,
-                      onMoveUp: index > 0
-                          ? () => onChanged(config.moveItem(index, index - 1))
-                          : null,
-                      onMoveDown: index < config.items.length - 1
-                          ? () => onChanged(config.moveItem(index, index + 1))
-                          : null,
-                      onHide: () => onChanged(config.removeItem(item)),
-                    );
-                  },
-                ),
-        ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 实时预览舞台
+              _DockLivePreview(config: config),
+              const SizedBox(height: AppSpacing.md),
 
-        // 未启用图标池（点按加回）
-        AppPanelReveal(
-          visible: hidden.isNotEmpty,
-          enableBlur: false,
-          child: Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    l10n.settingsMobileDockHiddenTitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textSecondary,
-                    ),
+              // 已启用图标（支持拖拽排序 / 前后移 / 隐藏）
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, left: AppSpacing.xs),
+                child: Text(
+                  l10n.settingsMobileDockVisibleTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
                   ),
                 ),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final item in hidden)
-                      _HiddenDockItemChip(
-                        key: ValueKey('mobile_dock_add_${item.storageValue}'),
-                        item: item,
-                        onAdd: () => onChanged(config.addItem(item)),
-                      ),
-                  ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.xs,
+                  horizontal: 6,
                 ),
-              ],
-            ),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: config.items.isEmpty
+                    ? AppEmptyState(
+                        icon: Icons.dock_rounded,
+                        title: l10n.settingsMobileDockEmptyHint,
+                        isCompact: true,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 14,
+                        ),
+                      )
+                    : ReorderableListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        buildDefaultDragHandles: false,
+                        itemCount: config.items.length,
+                        onReorderItem: (oldIndex, newIndex) {
+                          AppHaptics.selection();
+                          onChanged(config.moveItem(oldIndex, newIndex));
+                        },
+                        proxyDecorator: (child, index, animation) {
+                          return Material(
+                            color: colors.elevatedBackground,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            elevation: 3,
+                            shadowColor: AppChromeColors.black.withValues(
+                              alpha: 0.14,
+                            ),
+                            child: child,
+                          );
+                        },
+                        itemBuilder: (context, index) {
+                          final item = config.items[index];
+                          return _ActiveDockItemRow(
+                            key: ValueKey(
+                              'mobile_dock_order_${item.storageValue}',
+                            ),
+                            index: index,
+                            total: config.items.length,
+                            item: item,
+                            onMoveUp: index > 0
+                                ? () => onChanged(
+                                    config.moveItem(index, index - 1),
+                                  )
+                                : null,
+                            onMoveDown: index < config.items.length - 1
+                                ? () => onChanged(
+                                    config.moveItem(index, index + 1),
+                                  )
+                                : null,
+                            onHide: () => onChanged(config.removeItem(item)),
+                          );
+                        },
+                      ),
+              ),
+
+              // 未启用图标池（点按加回）
+              AppPanelReveal(
+                visible: hidden.isNotEmpty,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.md),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: 6,
+                          left: AppSpacing.xs,
+                        ),
+                        child: Text(
+                          l10n.settingsMobileDockHiddenTitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final item in hidden)
+                            _HiddenDockItemChip(
+                              key: ValueKey(
+                                'mobile_dock_add_${item.storageValue}',
+                              ),
+                              item: item,
+                              onAdd: () => onChanged(config.addItem(item)),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -264,9 +286,8 @@ class _DockLivePreview extends StatelessWidget {
         vertical: AppSpacing.xl,
       ),
       decoration: BoxDecoration(
-        color: colors.canvasBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.borderSubtle),
+        color: colors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Center(
         child: FittedBox(
@@ -421,9 +442,8 @@ class _ActiveDockItemRow extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: colors.cardBackground,
+              color: colors.elevatedBackground,
               borderRadius: BorderRadius.circular(AppRadius.sm),
-              border: Border.all(color: colors.borderSubtle),
             ),
             child: Center(
               child: Icon(
@@ -514,8 +534,8 @@ class _HiddenDockItemChip extends StatelessWidget {
       tier: AppTactileTier.button,
       onTap: onAdd,
       borderRadius: BorderRadius.circular(AppRadius.pill),
-      backgroundColor: colors.elevatedBackground,
-      borderColor: colors.borderSubtle,
+      backgroundColor: colors.cardBackground,
+      hoverColor: colors.mutedBackground,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       semanticButton: true,
       child: AppIconLabel(

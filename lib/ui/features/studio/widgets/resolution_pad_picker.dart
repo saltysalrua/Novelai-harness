@@ -30,6 +30,8 @@ part 'resolution_pad_ratio_section.dart';
 
 enum _ResolutionInputMode { pad, ratioMp }
 
+enum _SavedResolutionFilter { all, favorites, recents }
+
 /// Notion 浅色风格与 2D 可视化交互手写板 + 比例像素模式相结合的分辨率选择器
 class ResolutionPadPicker extends StatefulWidget {
   final int width;
@@ -73,6 +75,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   String? _dragMode; // 'corner', 'top', 'right', 'both'
   bool _hasDragPreview = false;
   _ResolutionInputMode _inputMode = _ResolutionInputMode.pad;
+  _SavedResolutionFilter _savedFilter = _SavedResolutionFilter.all;
   bool _lockOpusFree = false;
 
   late final ValueNotifier<({int width, int height, bool isDragging})>
@@ -293,6 +296,11 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _applyDimensions(widget.height, widget.width);
   }
 
+  void _setSavedFilter(_SavedResolutionFilter next) {
+    if (_savedFilter == next) return;
+    setState(() => _savedFilter = next);
+  }
+
   String _computeRatioAndMp(int w, int h) =>
       ResolutionMath.formatAspectAndMp(w, h);
 
@@ -309,60 +317,69 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 标题行 + 星标收藏 + Opus 免费/需点数徽章
+        // 1. 顶栏：标题 + Opus 免费/需点数徽章 + 右侧紧凑 [手写板 | 比例像素] 模式切换
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Text(
-                l10n.resolutionTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
-                ),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      l10n.resolutionTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (widget.showCostBadge) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    AppBadge(
+                      label: widget.isOpusFree
+                          ? l10n.opusFree
+                          : l10n.inpaintPointsShort,
+                      variant: widget.isOpusFree
+                          ? AppBadgeVariant.success
+                          : AppBadgeVariant.warning,
+                      fontSize: 10,
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(width: AppSpacing.xs),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.onToggleFavorite != null) ...[
-                  AppIconButton(
-                    key: const ValueKey('resolution_favorite_toggle_button'),
-                    icon: isFav
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    tooltip: isFav
-                        ? l10n.resolutionFavoriteRemoveTooltip
-                        : l10n.resolutionFavoriteAddTooltip,
-                    size: 26,
-                    iconSize: 16,
-                    variant: AppIconButtonVariant.ghost,
-                    iconColor: isFav ? colors.primary : colors.textMuted,
-                    onPressed: () => _handleToggleCurrentFavorite(context),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                ],
-                if (widget.showCostBadge)
-                  AppBadge(
-                    label: widget.isOpusFree
-                        ? l10n.opusFree
-                        : l10n.inpaintPointsShort,
-                    variant: widget.isOpusFree
-                        ? AppBadgeVariant.success
-                        : AppBadgeVariant.warning,
-                    fontSize: 10,
-                  ),
+            const SizedBox(width: AppSpacing.sm),
+            AppSegmentedCardBar<_ResolutionInputMode>(
+              key: const ValueKey('resolution_mode_switcher'),
+              items: [
+                AppSegmentedItem<_ResolutionInputMode>(
+                  key: const ValueKey('resolution_mode_pad'),
+                  value: _ResolutionInputMode.pad,
+                  label: l10n.resolutionModePad,
+                ),
+                AppSegmentedItem<_ResolutionInputMode>(
+                  key: const ValueKey('resolution_mode_ratio_mp'),
+                  value: _ResolutionInputMode.ratioMp,
+                  label: l10n.resolutionModeRatioMp,
+                ),
               ],
+              selectedValue: _inputMode,
+              expand: false,
+              itemPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              ),
+              fontSize: 11.5,
+              onValueChanged: (mode) => setState(() => _inputMode = mode),
             ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // 控制块 1：官方预设分类选择器 + 舒适大尺寸方向与交换按钮 (仅在预览尺寸变化时局部刷新)
+        // 2. 官方预设下拉 + 集成式无框方向分段按钮
         ValueListenableBuilder<({int width, int height, bool isDragging})>(
           valueListenable: _previewNotifier,
           builder: (context, preview, _) {
@@ -376,13 +393,13 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
             );
             return Row(
               children: [
-                // 官方预设分类下拉框
                 Expanded(
                   child: AppDropdown<ResolutionCategory>.simple(
                     value: category,
+                    variant: AppDropdownVariant.tonal,
+                    height: 36,
                     items: ResolutionCategory.values,
                     labelOf: (cat) => cat.label,
-                    iconOf: (cat) => Icons.aspect_ratio_rounded,
                     onChanged: (cat) {
                       if (cat != ResolutionCategory.custom) {
                         var targetOrientation = orientation;
@@ -399,69 +416,76 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                     },
                   ),
                 ),
-                const SizedBox(width: 6),
-
-                // 方向按键组：横屏 / 竖屏 / 正方形 (38x38 舒适可点击尺寸)
-                _buildOrientationButton(
-                  icon: Icons.crop_landscape_rounded,
-                  tooltip: l10n.resolutionOrientationLandscape,
-                  isSelected: orientation == ResolutionOrientation.landscape,
-                  onTap: () {
-                    final cat = category == ResolutionCategory.custom
-                        ? ResolutionCategory.normal
-                        : category;
-                    final (w, h) = ResolutionPresetHelper.getDimensions(
-                      cat,
-                      ResolutionOrientation.landscape,
-                    );
-                    _applyDimensions(w, h);
-                  },
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                _buildOrientationButton(
-                  icon: Icons.crop_portrait_rounded,
-                  tooltip: l10n.resolutionOrientationPortrait,
-                  isSelected: orientation == ResolutionOrientation.portrait,
-                  onTap: () {
-                    final cat = category == ResolutionCategory.custom
-                        ? ResolutionCategory.normal
-                        : category;
-                    final (w, h) = ResolutionPresetHelper.getDimensions(
-                      cat,
-                      ResolutionOrientation.portrait,
-                    );
-                    _applyDimensions(w, h);
-                  },
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                _buildOrientationButton(
-                  icon: Icons.crop_square_rounded,
-                  tooltip: ResolutionPresetHelper.supportsSquare(category)
-                      ? l10n.resolutionOrientationSquare
-                      : l10n.resolutionOrientationSquareDisabled,
-                  isSelected: orientation == ResolutionOrientation.square,
-                  onTap: ResolutionPresetHelper.supportsSquare(category)
-                      ? () {
+                const SizedBox(width: AppSpacing.sm),
+                Container(
+                  height: 36,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: colors.mutedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildOrientationButton(
+                        icon: Icons.crop_landscape_rounded,
+                        tooltip: l10n.resolutionOrientationLandscape,
+                        isSelected:
+                            orientation == ResolutionOrientation.landscape,
+                        onTap: () {
                           final cat = category == ResolutionCategory.custom
                               ? ResolutionCategory.normal
                               : category;
                           final (w, h) = ResolutionPresetHelper.getDimensions(
                             cat,
-                            ResolutionOrientation.square,
+                            ResolutionOrientation.landscape,
                           );
                           _applyDimensions(w, h);
-                        }
-                      : null,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-
-                // 宽高快速交换按钮
-                AppIconButton(
-                  icon: Icons.swap_horiz_rounded,
-                  tooltip: l10n.resolutionSwapTooltip,
-                  size: 38,
-                  iconSize: 18,
-                  onPressed: _swapDimensions,
+                        },
+                      ),
+                      const SizedBox(width: 2),
+                      _buildOrientationButton(
+                        icon: Icons.crop_portrait_rounded,
+                        tooltip: l10n.resolutionOrientationPortrait,
+                        isSelected:
+                            orientation == ResolutionOrientation.portrait,
+                        onTap: () {
+                          final cat = category == ResolutionCategory.custom
+                              ? ResolutionCategory.normal
+                              : category;
+                          final (w, h) = ResolutionPresetHelper.getDimensions(
+                            cat,
+                            ResolutionOrientation.portrait,
+                          );
+                          _applyDimensions(w, h);
+                        },
+                      ),
+                      const SizedBox(width: 2),
+                      _buildOrientationButton(
+                        icon: Icons.crop_square_rounded,
+                        tooltip: ResolutionPresetHelper.supportsSquare(category)
+                            ? l10n.resolutionOrientationSquare
+                            : l10n.resolutionOrientationSquareDisabled,
+                        isSelected: orientation == ResolutionOrientation.square,
+                        onTap: ResolutionPresetHelper.supportsSquare(category)
+                            ? () {
+                                final cat =
+                                    category == ResolutionCategory.custom
+                                    ? ResolutionCategory.normal
+                                    : category;
+                                final (
+                                  w,
+                                  h,
+                                ) = ResolutionPresetHelper.getDimensions(
+                                  cat,
+                                  ResolutionOrientation.square,
+                                );
+                                _applyDimensions(w, h);
+                              }
+                            : null,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -469,126 +493,149 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // 视图切换分段条：[ 手写板 | 比例像素 ]
-        AppSegmentedCardBar<_ResolutionInputMode>(
-          key: const ValueKey('resolution_mode_switcher'),
-          items: [
-            AppSegmentedItem<_ResolutionInputMode>(
-              key: const ValueKey('resolution_mode_pad'),
-              value: _ResolutionInputMode.pad,
-              label: l10n.resolutionModePad,
-            ),
-            AppSegmentedItem<_ResolutionInputMode>(
-              key: const ValueKey('resolution_mode_ratio_mp'),
-              value: _ResolutionInputMode.ratioMp,
-              label: l10n.resolutionModeRatioMp,
-            ),
-          ],
-          selectedValue: _inputMode,
-          expand: true,
-          itemPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          fontSize: 12,
-          onValueChanged: (mode) => setState(() => _inputMode = mode),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-
-        // 控制块 2：直接数值输入行 (两模式共用，高度 36，填满整行)
+        // 3. 统一浅底尺寸条 (W / ⇄ / H) + 右侧独立等高收藏键
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // 宽度输入框 (带前缀 'W')
             Expanded(
-              flex: 3,
-              child: _DimensionInputField(
-                prefix: 'W',
-                controller: _widthController,
-                focusNode: _widthFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.width;
-                  _applyDimensions(parsed, widget.height);
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-              child: Text(
-                '×',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ),
-            // 高度输入框 (带前缀 'H')
-            Expanded(
-              flex: 3,
-              child: _DimensionInputField(
-                prefix: 'H',
-                controller: _heightController,
-                focusNode: _heightFocusNode,
-                onSubmitted: (val) {
-                  final parsed = int.tryParse(val) ?? widget.height;
-                  _applyDimensions(widget.width, parsed);
-                },
-              ),
-            ),
-            const SizedBox(width: 6),
-
-            // 比例与像素总量徽章 (独立监听预览尺寸，避免拖拽重建整行输入框)
-            Flexible(
-              flex: 4,
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                alignment: Alignment.center,
+              child: Container(
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                 decoration: BoxDecoration(
                   color: colors.mutedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(color: colors.borderDefault),
                 ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child:
-                      ValueListenableBuilder<
-                        ({int width, int height, bool isDragging})
-                      >(
-                        valueListenable: _previewNotifier,
-                        builder: (context, preview, _) {
-                          final label = _computeRatioAndMp(
-                            preview.width,
-                            preview.height,
-                          );
-                          final style = TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: colors.textSecondary,
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                          );
-                          if (preview.isDragging) {
-                            return Text(label, style: style);
-                          }
-                          return AppTextSwap(
-                            text: label,
-                            enableBlur: false,
-                            alignment: Alignment.center,
-                            style: style,
-                          );
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _DimensionInputField(
+                        prefix: 'W',
+                        controller: _widthController,
+                        focusNode: _widthFocusNode,
+                        onSubmitted: (val) {
+                          final parsed = int.tryParse(val) ?? widget.width;
+                          _applyDimensions(parsed, widget.height);
                         },
                       ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: AppIconButton(
+                        icon: Icons.swap_horiz_rounded,
+                        tooltip: l10n.resolutionSwapTooltip,
+                        size: 30,
+                        iconSize: 16,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.elevated,
+                        iconColor: colors.primary,
+                        onPressed: _swapDimensions,
+                      ),
+                    ),
+                    Expanded(
+                      child: _DimensionInputField(
+                        prefix: 'H',
+                        controller: _heightController,
+                        focusNode: _heightFocusNode,
+                        onSubmitted: (val) {
+                          final parsed = int.tryParse(val) ?? widget.height;
+                          _applyDimensions(widget.width, parsed);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
+            if (widget.onToggleFavorite != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              AppTactileSurface(
+                key: const ValueKey('resolution_favorite_toggle_button'),
+                tier: AppTactileTier.button,
+                onTap: () => _handleToggleCurrentFavorite(context),
+                height: 40,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                focusBorderRadius: BorderRadius.circular(AppRadius.md),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                backgroundColor: isFav
+                    ? colors.primaryTint
+                    : colors.mutedBackground,
+                hoverColor: isFav
+                    ? colors.primaryTint
+                    : Color.alphaBlend(
+                        colors.borderSubtle,
+                        colors.mutedBackground,
+                      ),
+                semanticButton: true,
+                semanticSelected: isFav,
+                semanticLabel: isFav
+                    ? l10n.resolutionFavoriteRemoveTooltip
+                    : l10n.resolutionFavoriteAddTooltip,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isFav ? Icons.star_rounded : Icons.star_outline_rounded,
+                      size: 16,
+                      color: isFav ? colors.primary : colors.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Text(
+                      isFav
+                          ? l10n.resolutionFavoritedShort
+                          : l10n.resolutionFavoriteShort,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isFav ? FontWeight.w600 : FontWeight.w500,
+                        color: isFav ? colors.primary : colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.xs),
 
-        // 3. 位于控制行下方的模式视图 (手写板 / 比例像素)
+        // 比例与像素总量极简等宽摘要（仅局部监听预览尺寸，零整行 rebuild）
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child:
+                ValueListenableBuilder<
+                  ({int width, int height, bool isDragging})
+                >(
+                  valueListenable: _previewNotifier,
+                  builder: (context, preview, _) {
+                    final label = _computeRatioAndMp(
+                      preview.width,
+                      preview.height,
+                    );
+                    final style = TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    );
+                    if (preview.isDragging) {
+                      return Text(label, style: style);
+                    }
+                    return AppTextSwap(
+                      text: label,
+                      enableBlur: false,
+                      alignment: Alignment.centerRight,
+                      style: style,
+                    );
+                  },
+                ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+
+        // 4. 模式视图 (手写板 / 比例像素)
         if (_inputMode == _ResolutionInputMode.pad)
           AspectRatio(
             aspectRatio: 1.0,
@@ -596,7 +643,6 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: colors.borderDefault),
               ),
               clipBehavior: Clip.antiAlias,
               child: LayoutBuilder(
@@ -718,18 +764,22 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   }) {
     final colors = context.colors;
     final isEnabled = onTap != null;
+    final isDark = context.isDarkMode;
     return AppIconButton(
       icon: icon,
       tooltip: tooltip,
-      size: 38,
-      iconSize: 18,
+      size: 30,
+      iconSize: 17,
+      radius: AppRadius.smMd,
+      variant: AppIconButtonVariant.ghost,
       enabled: isEnabled,
       onPressed: onTap,
-      backgroundColor: isEnabled && isSelected ? colors.primaryTint : null,
-      borderColor: isEnabled && isSelected ? colors.primary : null,
+      backgroundColor: isEnabled && isSelected
+          ? (isDark ? colors.elevatedBackground : colors.cardBackground)
+          : Colors.transparent,
       iconColor: isEnabled
           ? (isSelected ? colors.primary : colors.textSecondary)
-          : null,
+          : colors.textMuted.withValues(alpha: 0.4),
     );
   }
 
@@ -797,18 +847,26 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return AppNumericInputFrame(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      isFocused: _isFocused,
+    return AnimatedContainer(
+      duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+      curve: AppMotionCurves.smoothOut,
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: _isFocused ? colors.cardBackground : Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadius.smMd),
+        border: _isFocused
+            ? Border.all(color: colors.primary, width: 1.5)
+            : null,
+      ),
       child: Row(
         children: [
           Text(
             widget.prefix,
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: colors.textSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: colors.textMuted,
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -826,12 +884,13 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                 controller: widget.controller,
                 focusNode: widget.focusNode,
                 keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
+                textAlign: TextAlign.right,
                 style: TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontFamily: AppTheme.monoFontFamily,
                   fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   color: colors.textPrimary,
                 ),
                 decoration: const InputDecoration(

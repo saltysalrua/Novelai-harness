@@ -71,22 +71,48 @@ class _NovelAiSectionState extends State<_NovelAiSection>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListenableBuilder(
-          listenable: _draft.naiKeysRevision,
-          builder: (context, _) {
-            final entries = _draft.naiKeyEntries;
-            final hasAnyKey = entries.any(
-              (e) => e.keyController.text.trim().isNotEmpty,
-            );
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppSectionHeader(
-                  title: l10n.settingsSectionNovelaiService,
-                  trailing: Wrap(
+    return ListenableBuilder(
+      listenable: _draft.naiKeysRevision,
+      builder: (context, _) {
+        final entries = _draft.naiKeyEntries;
+        final hasAnyKey = entries.any(
+          (e) => e.keyController.text.trim().isNotEmpty,
+        );
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final compactActions = constraints.maxWidth < 460;
+            final colors = context.colors;
+            final trailing = compactActions
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIconButton(
+                        key: const Key('settings_fetch_all_nai_keys_button'),
+                        icon: Icons.refresh_rounded,
+                        size: 30,
+                        iconSize: 16,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.tonal,
+                        busy: _draft.isFetchingAllNaiAccounts,
+                        tooltip: l10n.settingsFetchAllAccountInfo,
+                        onPressed: hasAnyKey ? _fetchAllAccountInfos : null,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      AppIconButton(
+                        key: const Key('settings_add_nai_key_button'),
+                        icon: Icons.add_rounded,
+                        size: 30,
+                        iconSize: 16,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.tonal,
+                        backgroundColor: colors.primaryTint,
+                        iconColor: colors.primary,
+                        tooltip: l10n.settingsAddApiKey,
+                        onPressed: () => setState(_draft.addNaiKey),
+                      ),
+                    ],
+                  )
+                : Wrap(
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: [
@@ -103,12 +129,18 @@ class _NovelAiSectionState extends State<_NovelAiSection>
                         icon: Icons.add_rounded,
                         label: l10n.settingsAddApiKey,
                         height: AppFormMetrics.toolbarHeight,
+                        variant: AppActionButtonVariant.tonal,
                         onPressed: () => setState(_draft.addNaiKey),
                       ),
                     ],
-                  ),
-                ),
-                for (var i = 0; i < entries.length; i++) ...[
+                  );
+
+            return AppSettingGroup(
+              title: l10n.settingsSectionNovelaiService,
+              trailing: trailing,
+              spacing: AppSpacing.sm,
+              children: [
+                for (var i = 0; i < entries.length; i++)
                   _NovelAiKeyItemCard(
                     key: ValueKey('nai_key_card_${entries[i].id}'),
                     entry: entries[i],
@@ -122,28 +154,17 @@ class _NovelAiSectionState extends State<_NovelAiSection>
                     onDelete: () =>
                         setState(() => _draft.removeNaiKey(entries[i].id)),
                   ),
-                  if (i < entries.length - 1)
-                    const SizedBox(height: AppSpacing.sm),
-                ],
+                AppSettingTile.switchTile(
+                  title: l10n.settingsStreamPreviewTitle,
+                  value: _draft.enableStreamPreview,
+                  onChanged: (val) =>
+                      mutateDraft(() => _draft.enableStreamPreview = val),
+                ),
               ],
             );
           },
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        AppSettingTile.switchTile(
-          title: l10n.settingsStreamPreviewTitle,
-          value: _draft.enableStreamPreview,
-          onChanged: (val) =>
-              mutateDraft(() => _draft.enableStreamPreview = val),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(title: l10n.settingsSectionProtection),
-        AppSettingTile.switchTile(
-          title: l10n.settingsOpusTitle,
-          value: _draft.opusFreeMode,
-          onChanged: (val) => mutateDraft(() => _draft.opusFreeMode = val),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -174,19 +195,13 @@ class _NovelAiKeyItemCard extends StatelessWidget {
     final l10n = context.l10n;
     final colors = context.colors;
 
-    // 选中/未选中两端统一使用完全不透明实色，避免半透明与不透明间 Color.lerp 插值发灰闪烁
+    // 嵌于分组浅底容器内时以清晰卡片底浮起，选中态微微叠加主色淡彩
     final cardBg = isActive
         ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.06),
-            colors.elevatedBackground,
+            colors.primary.withValues(alpha: 0.04),
+            colors.cardBackground,
           )
-        : colors.elevatedBackground;
-    final cardBorder = isActive
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.45),
-            colors.borderSubtle,
-          )
-        : colors.borderSubtle;
+        : colors.cardBackground;
 
     final radioIndicator = _ActiveKeyRadioButton(
       isActive: isActive,
@@ -200,13 +215,15 @@ class _NovelAiKeyItemCard extends StatelessWidget {
       controller: entry.nameController,
       hintText:
           '${l10n.settingsApiKeyDefaultLabel(index + 1)} / ${l10n.settingsApiKeyNameHint}',
-      fillColor: colors.cardBackground,
+      outlined: false,
+      fillColor: colors.elevatedBackground,
     );
 
     final keyField = AppKeyField(
       controller: entry.keyController,
       hintText: 'pst-...',
-      fillColor: colors.cardBackground,
+      outlined: false,
+      fillColor: colors.elevatedBackground,
     );
 
     final deleteButton = canDelete
@@ -226,11 +243,10 @@ class _NovelAiKeyItemCard extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      padding: const EdgeInsets.all(AppSpacing.sm + 2),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: cardBorder),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -477,105 +493,23 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
   }
 }
 
-/// 2. 出厂默认生图参数区块
-class _DefaultGenerationSection extends StatefulWidget {
+/// 2A. 保护与模式分组（Opus 免点数保护 + ComfyUI 桥接 + Windows RTX 放大）
+class _ProtectionAndModeSection extends StatefulWidget {
   final DrawingSettingsDraft draft;
+  final bool showRtxUpscale;
 
-  const _DefaultGenerationSection({required this.draft});
+  const _ProtectionAndModeSection({
+    required this.draft,
+    required this.showRtxUpscale,
+  });
 
   @override
-  State<_DefaultGenerationSection> createState() =>
-      _DefaultGenerationSectionState();
+  State<_ProtectionAndModeSection> createState() =>
+      _ProtectionAndModeSectionState();
 }
 
-class _DefaultGenerationSectionState extends State<_DefaultGenerationSection>
-    with SettingsDraftMutateMixin<_DefaultGenerationSection> {
-  DrawingSettingsDraft get _draft => widget.draft;
-
-  @override
-  NotifiableSettingsDraft get settingsDraft => _draft;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppSectionHeader(title: l10n.settingsSectionModelAndSampler),
-        AppSettingTile(
-          title: l10n.settingsDefaultModelTitle,
-          control: AppDropdown.simple(
-            value: _draft.model,
-            items: NaiModel.values,
-            labelOf: (m) => m.label,
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (m) => mutateDraft(() => _draft.model = m),
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsDefaultSamplerTitle,
-          control: AppDropdown.simple(
-            value: _draft.sampler,
-            items: NaiSampler.values,
-            labelOf: (s) => s.label,
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (s) => mutateDraft(() => _draft.sampler = s),
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsDefaultNoiseScheduleTitle,
-          control: AppDropdown.simple(
-            value: _draft.noiseSchedule,
-            items: NoiseSchedule.values,
-            labelOf: (n) => n.label,
-            width: AppFormMetrics.dropdownWidth,
-            height: AppFormMetrics.controlHeight,
-            onChanged: (n) => mutateDraft(() => _draft.noiseSchedule = n),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        AppSectionHeader(title: l10n.settingsSectionDefaultStepsAndScale),
-        AppSettingTile(
-          title: l10n.settingsDefaultStepsTitle,
-          control: const SizedBox.shrink(),
-          bottomChild: AppNumberSlider.integer(
-            value: _draft.steps,
-            min: 1,
-            max: 50,
-            onChanged: (v) => mutateDraft(() => _draft.steps = v),
-          ),
-        ),
-        AppSettingTile(
-          title: l10n.settingsDefaultScaleTitle,
-          control: const SizedBox.shrink(),
-          bottomChild: AppNumberSlider(
-            value: _draft.scale,
-            min: 1.0,
-            max: 20.0,
-            fractionDigits: 1,
-            step: 0.5,
-            onChanged: (v) => mutateDraft(() => _draft.scale = v),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 3. ComfyUI 本地/局域网桥接区块
-class _ComfyUiSection extends StatefulWidget {
-  final DrawingSettingsDraft draft;
-
-  const _ComfyUiSection({required this.draft});
-
-  @override
-  State<_ComfyUiSection> createState() => _ComfyUiSectionState();
-}
-
-class _ComfyUiSectionState extends State<_ComfyUiSection>
-    with SettingsDraftMutateMixin<_ComfyUiSection> {
+class _ProtectionAndModeSectionState extends State<_ProtectionAndModeSection>
+    with SettingsDraftMutateMixin<_ProtectionAndModeSection> {
   DrawingSettingsDraft get _draft => widget.draft;
 
   @override
@@ -586,10 +520,14 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
     final l10n = context.l10n;
     final colors = context.colors;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionProtection,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionComfy),
+        AppSettingTile.switchTile(
+          title: l10n.settingsOpusTitle,
+          value: _draft.opusFreeMode,
+          onChanged: (val) => mutateDraft(() => _draft.opusFreeMode = val),
+        ),
         AppSettingTile.switchTile(
           title: l10n.settingsComfyEnabledTitle,
           value: _draft.comfyUiEnabled,
@@ -645,23 +583,42 @@ class _ComfyUiSectionState extends State<_ComfyUiSection>
             ),
           ),
         ),
+        if (widget.showRtxUpscale)
+          AppSettingTile(
+            title: l10n.settingsRtxScaleTitle,
+            keepInline: true,
+            control: AppFormSegmentedControl<int>(
+              selectedValue: _draft.rtxUpscaleScale == 4 ? 4 : 2,
+              itemPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.xs,
+              ),
+              items: const [
+                AppSegmentedItem(value: 2, label: '2×'),
+                AppSegmentedItem(value: 4, label: '4×'),
+              ],
+              onValueChanged: (scale) =>
+                  mutateDraft(() => _draft.rtxUpscaleScale = scale),
+            ),
+          ),
       ],
     );
   }
 }
 
-/// 4. Windows RTX 本地放大区块
-class _RtxUpscaleSection extends StatefulWidget {
+/// 2B. 模型与采样器分组（统一收拢在一张柔和圆角卡片内）
+class _ModelAndSamplerSection extends StatefulWidget {
   final DrawingSettingsDraft draft;
 
-  const _RtxUpscaleSection({required this.draft});
+  const _ModelAndSamplerSection({required this.draft});
 
   @override
-  State<_RtxUpscaleSection> createState() => _RtxUpscaleSectionState();
+  State<_ModelAndSamplerSection> createState() =>
+      _ModelAndSamplerSectionState();
 }
 
-class _RtxUpscaleSectionState extends State<_RtxUpscaleSection>
-    with SettingsDraftMutateMixin<_RtxUpscaleSection> {
+class _ModelAndSamplerSectionState extends State<_ModelAndSamplerSection>
+    with SettingsDraftMutateMixin<_ModelAndSamplerSection> {
   DrawingSettingsDraft get _draft => widget.draft;
 
   @override
@@ -670,21 +627,104 @@ class _RtxUpscaleSectionState extends State<_RtxUpscaleSection>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionModelAndSampler,
       children: [
-        AppSectionHeader(title: l10n.canvasActionRtxUpscale),
-        AppSettingTile(
-          title: l10n.settingsRtxScaleTitle,
-          control: AppFormSegmentedControl<int>(
-            selectedValue: _draft.rtxUpscaleScale == 4 ? 4 : 2,
-            items: const [
-              AppSegmentedItem(value: 2, label: '2×'),
-              AppSegmentedItem(value: 4, label: '4×'),
-            ],
-            onValueChanged: (scale) =>
-                mutateDraft(() => _draft.rtxUpscaleScale = scale),
-          ),
+        AppDropdownRowTile.simple(
+          title: l10n.settingsDefaultModelTitle,
+          value: _draft.model,
+          items: NaiModel.values,
+          labelOf: (m) => m.label,
+          onChanged: (m) => mutateDraft(() => _draft.model = m),
+        ),
+        AppDropdownRowTile.simple(
+          title: l10n.settingsDefaultSamplerTitle,
+          value: _draft.sampler,
+          items: NaiSampler.values,
+          labelOf: (s) => s.label,
+          onChanged: (s) => mutateDraft(() => _draft.sampler = s),
+        ),
+        AppDropdownRowTile.simple(
+          title: l10n.settingsDefaultNoiseScheduleTitle,
+          value: _draft.noiseSchedule,
+          items: NoiseSchedule.values,
+          labelOf: (n) => n.label,
+          onChanged: (n) => mutateDraft(() => _draft.noiseSchedule = n),
+        ),
+      ],
+    );
+  }
+}
+
+/// 3. 默认步数与提示词引导分组（宽屏两列并排，窄屏上下排布）
+class _DefaultStepsAndScaleSection extends StatefulWidget {
+  final DrawingSettingsDraft draft;
+
+  const _DefaultStepsAndScaleSection({required this.draft});
+
+  @override
+  State<_DefaultStepsAndScaleSection> createState() =>
+      _DefaultStepsAndScaleSectionState();
+}
+
+class _DefaultStepsAndScaleSectionState
+    extends State<_DefaultStepsAndScaleSection>
+    with SettingsDraftMutateMixin<_DefaultStepsAndScaleSection> {
+  DrawingSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final stepsTile = AppSettingTile(
+      title: l10n.settingsDefaultStepsTitle,
+      control: const SizedBox.shrink(),
+      bottomChild: AppNumberSlider.integer(
+        value: _draft.steps,
+        min: 1,
+        max: 50,
+        onChanged: (v) => mutateDraft(() => _draft.steps = v),
+      ),
+    );
+    final scaleTile = AppSettingTile(
+      title: l10n.settingsDefaultScaleTitle,
+      control: const SizedBox.shrink(),
+      bottomChild: AppNumberSlider(
+        value: _draft.scale,
+        min: 1.0,
+        max: 20.0,
+        fractionDigits: 1,
+        step: 0.5,
+        onChanged: (v) => mutateDraft(() => _draft.scale = v),
+      ),
+    );
+
+    return AppSettingGroup(
+      title: l10n.settingsSectionDefaultStepsAndScale,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= 560) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: stepsTile),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(child: scaleTile),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                stepsTile,
+                const SizedBox(height: AppSpacing.xs),
+                scaleTile,
+              ],
+            );
+          },
         ),
       ],
     );
@@ -776,10 +816,9 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
     final isAndroid =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return AppSettingGroup(
+      title: l10n.settingsSectionImageStorage,
       children: [
-        AppSectionHeader(title: l10n.settingsSectionImageStorage),
         AppSettingTile(
           title: l10n.settingsSaveDirTitle,
           subtitle: isAndroid ? l10n.settingsAndroidSaveDirSubtitle : null,
@@ -854,26 +893,22 @@ class _ImageStorageSectionState extends State<_ImageStorageSection>
           visible: _draft.enableImagePersistence,
           enableBlur: false,
           child: AppNestedGroup(
-            child: AppSettingTile(
+            child: AppDropdownRowTile.simple(
               title: l10n.settingsMaxImagesTitle,
-              control: AppDropdown.simple(
-                value:
-                    const [
-                      20,
-                      50,
-                      100,
-                      200,
-                      500,
-                    ].contains(_draft.maxPersistentImages)
-                    ? _draft.maxPersistentImages
-                    : 50,
-                items: const [20, 50, 100, 200, 500],
-                labelOf: l10n.settingsImageCount,
-                width: AppFormMetrics.dropdownWidth,
-                height: AppFormMetrics.controlHeight,
-                onChanged: (count) =>
-                    mutateDraft(() => _draft.maxPersistentImages = count),
-              ),
+              value:
+                  const [
+                    20,
+                    50,
+                    100,
+                    200,
+                    500,
+                  ].contains(_draft.maxPersistentImages)
+                  ? _draft.maxPersistentImages
+                  : 50,
+              items: const [20, 50, 100, 200, 500],
+              labelOf: l10n.settingsImageCount,
+              onChanged: (count) =>
+                  mutateDraft(() => _draft.maxPersistentImages = count),
             ),
           ),
         ),

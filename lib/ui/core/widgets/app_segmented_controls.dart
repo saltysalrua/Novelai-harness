@@ -105,6 +105,9 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
   /// 最小点击高度；触屏导航可设为 48，桌面紧凑控件保持原尺寸。
   final double minHeight;
 
+  /// 是否启用轨道内横向拖拽切换档位；当外层容器自带全区域滑动切页手势时应关闭以免竞技场冲突。
+  final bool enableDragSwitch;
+
   const AppSegmentedPillBar({
     super.key,
     required this.items,
@@ -120,6 +123,7 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
     this.expand = false,
     this.radius = AppRadius.pill,
     this.minHeight = 0,
+    this.enableDragSwitch = true,
   });
 
   @override
@@ -357,19 +361,17 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     );
 
     final canHorizontalDrag =
-        widget.onValueChanged != null && widget.items.length > 1;
+        widget.enableDragSwitch &&
+        widget.onValueChanged != null &&
+        widget.items.length > 1;
     Widget result = stack;
     if (widget.scrollable) {
       result = _DesktopHorizontalScroller(child: result);
-    } else {
+    } else if (canHorizontalDrag) {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onHorizontalDragUpdate: canHorizontalDrag
-            ? _handleHorizontalDragUpdate
-            : null,
-        onHorizontalDragEnd: canHorizontalDrag
-            ? _handleHorizontalDragEnd
-            : null,
+        onHorizontalDragUpdate: _handleHorizontalDragUpdate,
+        onHorizontalDragEnd: _handleHorizontalDragEnd,
         child: result,
       );
     }

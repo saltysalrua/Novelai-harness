@@ -46,7 +46,7 @@ InputDecoration appSoftInputDecoration(
   String? hintText,
   String? errorText,
   bool readOnly = false,
-  bool outlined = true,
+  bool outlined = false,
   bool singleLine = false,
   Color? fillColor,
   EdgeInsetsGeometry? contentPadding,
@@ -131,6 +131,7 @@ class AppTextField extends StatelessWidget {
   final String? errorText;
   final bool readOnly;
   final bool enabled;
+  final bool outlined;
   final bool obscureText;
   final bool monospace;
   final double? width;
@@ -153,6 +154,7 @@ class AppTextField extends StatelessWidget {
     this.errorText,
     this.readOnly = false,
     this.enabled = true,
+    this.outlined = false,
     this.obscureText = false,
     this.monospace = false,
     this.width,
@@ -211,6 +213,7 @@ class AppTextField extends StatelessWidget {
         hintText: hintText,
         errorText: errorText,
         readOnly: readOnly,
+        outlined: outlined,
         singleLine: singleLine,
         fillColor: fillColor,
         suffixIcon: suffixIcon,
@@ -248,6 +251,7 @@ class AppKeyField extends StatefulWidget {
   final String hintText;
   final double? width;
   final bool soft;
+  final bool outlined;
   final Color? fillColor;
 
   const AppKeyField({
@@ -256,6 +260,7 @@ class AppKeyField extends StatefulWidget {
     required this.hintText,
     this.width = AppFormMetrics.fieldWidth,
     this.soft = true,
+    this.outlined = false,
     this.fillColor,
   });
 
@@ -289,6 +294,7 @@ class _AppKeyFieldState extends State<AppKeyField> {
     return AppTextField(
       controller: widget.controller,
       hintText: widget.hintText,
+      outlined: widget.outlined,
       obscureText: _obscure,
       maxWidth: widget.width,
       fillColor: widget.fillColor,
@@ -374,12 +380,14 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
   final T selectedValue;
   final List<AppSegmentedItem<T>> items;
   final ValueChanged<T>? onValueChanged;
+  final EdgeInsetsGeometry? itemPadding;
 
   const AppFormSegmentedControl({
     super.key,
     required this.selectedValue,
     required this.items,
     required this.onValueChanged,
+    this.itemPadding,
   });
 
   @override
@@ -392,12 +400,14 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       radius: AppRadius.md,
       fontSize: 12,
       iconSize: 13.5,
-      minHeight: 28,
+      minHeight: 30,
       trackPadding: const EdgeInsets.all(3),
-      itemPadding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.xs,
-      ),
+      itemPadding:
+          itemPadding ??
+          const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
     );
   }
 }
@@ -665,7 +675,7 @@ class AppSelectableItemCard extends StatelessWidget {
               ?subtitleTrailing,
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             description,
             style: TextStyle(
@@ -777,6 +787,186 @@ class AppSelectionPill extends StatelessWidget {
             ),
           ),
           if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+        ],
+      ),
+    );
+  }
+}
+
+/// 无框浅底分组列表容器：外层可选分组标签 + 圆角浅底容器，内部直排单行选项，
+/// 以色阶层次替代 1px 描边分隔，统一设置目录、模型总览及分组表单的视觉语言。
+class AppGroupedSection extends StatelessWidget {
+  final String? title;
+  final Widget? titleTrailing;
+  final List<Widget> children;
+  final EdgeInsetsGeometry padding;
+  final double spacing;
+  final double radius;
+  final Color? backgroundColor;
+
+  const AppGroupedSection({
+    super.key,
+    this.title,
+    this.titleTrailing,
+    required this.children,
+    this.padding = const EdgeInsets.all(AppSpacing.xs),
+    this.spacing = AppSpacing.xs,
+    this.radius = AppRadius.lg,
+    this.backgroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (title != null || titleTrailing != null) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              children: [
+                if (title != null)
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                ?titleTrailing,
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            color: backgroundColor ?? colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0 && spacing > 0) SizedBox(height: spacing),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 无套娃单行分组列表项：用于设置目录行、模型总览入口、默认模型摘要行等。
+class AppGroupedRowTile extends StatelessWidget {
+  final String title;
+  final IconData? leadingIcon;
+  final String? valueText;
+  final bool valueMonospace;
+  final Widget? trailing;
+  final bool showChevron;
+  final bool isSelected;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+
+  const AppGroupedRowTile({
+    super.key,
+    required this.title,
+    this.leadingIcon,
+    this.valueText,
+    this.valueMonospace = true,
+    this.trailing,
+    this.showChevron = true,
+    this.isSelected = false,
+    this.onTap,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.sm,
+    ),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(AppRadius.md);
+    final fgColor = isSelected ? colors.primary : colors.textPrimary;
+
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: onTap,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      padding: padding,
+      backgroundColor: isSelected ? colors.primaryTint : Colors.transparent,
+      hoverColor: isSelected ? colors.primaryTint : colors.cardBackground,
+      semanticButton: onTap != null,
+      semanticSelected: isSelected ? true : null,
+      child: Row(
+        children: [
+          if (leadingIcon != null) ...[
+            Icon(
+              leadingIcon,
+              size: 16,
+              color: isSelected ? colors.primary : colors.textSecondary,
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          Flexible(
+            flex: valueText != null ? 0 : 1,
+            fit: valueText != null ? FlexFit.loose : FlexFit.tight,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: fgColor,
+              ),
+            ),
+          ),
+          if (valueText != null) ...[
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                valueText!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontFamily: valueMonospace ? AppTheme.monoFontFamily : null,
+                  fontFamilyFallback: valueMonospace
+                      ? AppTheme.monoFontFamilyFallback
+                      : null,
+                  color: isSelected ? colors.primary : colors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+          if (trailing != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            trailing!,
+          ],
+          if (showChevron) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 17,
+              color: isSelected ? colors.primary : colors.textMuted,
+            ),
+          ],
         ],
       ),
     );

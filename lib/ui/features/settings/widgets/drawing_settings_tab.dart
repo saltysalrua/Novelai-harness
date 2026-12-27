@@ -21,7 +21,6 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
-import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
@@ -440,38 +439,59 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab>
               child: AppPageStack(
                 index: activeSegment.index,
                 itemCount: DrawingSettingsSegment.values.length,
-                itemBuilder: (context, index) =>
-                    switch (DrawingSettingsSegment.values[index]) {
-                      DrawingSettingsSegment.engine => SingleChildScrollView(
-                        controller: _engineScrollController,
-                        padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _NovelAiSection(
+                itemBuilder: (context, index) => switch (DrawingSettingsSegment
+                    .values[index]) {
+                  DrawingSettingsSegment.engine => SingleChildScrollView(
+                    controller: _engineScrollController,
+                    padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _NovelAiSection(draft: draft, controller: _controller),
+                        const SizedBox(height: AppSpacing.lg),
+                        LayoutBuilder(
+                          builder: (context, sectionConstraints) {
+                            final protectionAndMode = _ProtectionAndModeSection(
                               draft: draft,
-                              controller: _controller,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _DefaultGenerationSection(draft: draft),
-                            const SizedBox(height: AppSpacing.lg),
-                            _ComfyUiSection(draft: draft),
-                            if (isWindows) ...[
-                              const SizedBox(height: AppSpacing.lg),
-                              _RtxUpscaleSection(draft: draft),
-                            ],
-                          ],
+                              showRtxUpscale: isWindows,
+                            );
+                            final modelAndSampler = _ModelAndSamplerSection(
+                              draft: draft,
+                            );
+                            if (sectionConstraints.maxWidth >= 720) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: protectionAndMode),
+                                  const SizedBox(width: AppSpacing.lg),
+                                  Expanded(child: modelAndSampler),
+                                ],
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                protectionAndMode,
+                                const SizedBox(height: AppSpacing.lg),
+                                modelAndSampler,
+                              ],
+                            );
+                          },
                         ),
-                      ),
-                      DrawingSettingsSegment.storage => SingleChildScrollView(
-                        controller: _storageScrollController,
-                        padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
-                        child: _ImageStorageSection(
-                          draft: draft,
-                          controller: _controller,
-                        ),
-                      ),
-                    },
+                        const SizedBox(height: AppSpacing.lg),
+                        _DefaultStepsAndScaleSection(draft: draft),
+                      ],
+                    ),
+                  ),
+                  DrawingSettingsSegment.storage => SingleChildScrollView(
+                    controller: _storageScrollController,
+                    padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 76),
+                    child: _ImageStorageSection(
+                      draft: draft,
+                      controller: _controller,
+                    ),
+                  ),
+                },
               ),
             ),
           ],

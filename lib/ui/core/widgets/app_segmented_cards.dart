@@ -91,7 +91,6 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: colors.borderSubtle),
       ),
       child: AppSlidingSelectionBar(
         selectedIndex: selectedIndex,

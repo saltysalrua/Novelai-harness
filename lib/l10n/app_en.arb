@@ -245,15 +245,6 @@
     }
   },
   "settingsEndpointUrlNotConfigured": "URL not configured",
-  "settingsFullEndpoint": "Full Endpoint: {endpoint}",
-  "@settingsFullEndpoint": {
-    "placeholders": {
-      "endpoint": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSectionProviderSelection": "Provider Selection",
   "settingsSectionProviderProfile": "Provider Profile & Endpoint",
   "settingsSectionModels": "Models",
   "settingsSectionImageEdit": "AI Image Edit",
@@ -1927,7 +1918,6 @@
   "comfySchedulerLabel": "Scheduler",
   "comfyFollowWorkflow": "Follow workflow",
   "comfyOptionsPendingHint": "Connect to ComfyUI to fetch the available samplers and schedulers",
-  "settingsSectionComfy": "ComfyUI Mode",
   "settingsComfyEnabledTitle": "Enable ComfyUI mode",
   "settingsComfyBaseUrlTitle": "Server address",
   "settingsComfyBaseUrlHint": "http://192.168.1.20:8188",
@@ -3665,5 +3655,44 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsModelsProviderSection": "Providers & Models",
+  "settingsModelsProviderSettings": "Provider Settings",
+  "settingsModelsProviderCountSummary": "{count} providers · {active}",
+  "@settingsModelsProviderCountSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "active": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsModelsDefaultSection": "Default Models",
+  "settingsDefaultChatModelTitle": "Default Chat Model",
+  "settingsCompactionModelTitle": "Context Compaction Model",
+  "settingsInboxOrganizerModelTitle": "Library Organizer Model",
+  "settingsFollowActiveModel": "Follow active chat model",
+  "settingsSwitchProviderTitle": "Switch Provider",
+  "settingsSearchProviderHint": "Search providers",
+  "settingsProviderModelCount": "{count} models",
+  "@settingsProviderModelCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsProviderAdvancedOptions": "Advanced Options",
+  "charPromptPositionedCount": "{count} positioned",
+  "@charPromptPositionedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "resolutionFavoritedShort": "Saved",
+  "resolutionFavoriteShort": "Save"
 }

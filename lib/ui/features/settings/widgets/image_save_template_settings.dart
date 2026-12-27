@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -144,7 +145,10 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
             SelectableText(
               widget.preview,
               key: const ValueKey('image-save-preview'),
-              style: const TextStyle(fontSize: 12),
+              style: AppTheme.monoStyle(
+                fontSize: 12,
+                color: context.colors.textSecondary,
+              ),
             ),
           ],
         ],

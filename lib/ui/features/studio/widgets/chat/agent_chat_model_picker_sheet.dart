@@ -144,95 +144,118 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                   )
                   .toList();
 
-        return Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (showSectionTabs) ...[
-                _ModelPickerSectionTabs(
-                  section: _section,
-                  onSectionChanged: (next) => setState(() => _section = next),
-                  onClose: () => Navigator.of(context).pop(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-              ],
-              Row(
+        final showThinkingFooter =
+            !isPresetsSection &&
+            activeModel.supportsThinking &&
+            availableLevels.isNotEmpty;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: AppSearchField(
-                      key: const ValueKey('chat_model_search_field'),
-                      hintText: isPresetsSection
-                          ? l10n.assistantSegmentPresets
-                          : l10n.settingsSearchModelHint,
-                      debounceDuration: const Duration(milliseconds: 150),
-                      onChanged: _handleQueryChanged,
+                  if (showSectionTabs) ...[
+                    _ModelPickerSectionTabs(
+                      section: _section,
+                      onSectionChanged: (next) =>
+                          setState(() => _section = next),
+                      onClose: () => Navigator.of(context).pop(),
                     ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppSearchField(
+                          key: const ValueKey('chat_model_search_field'),
+                          hintText: isPresetsSection
+                              ? l10n.assistantSegmentPresets
+                              : l10n.settingsSearchModelHint,
+                          debounceDuration: const Duration(milliseconds: 150),
+                          onChanged: _handleQueryChanged,
+                        ),
+                      ),
+                      if (!isPresetsSection && hasMultipleProviders) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 118),
+                          child: AppDropdown<String?>(
+                            key: const ValueKey('chat_provider_filter_bar'),
+                            value: effectiveProviderId,
+                            variant: AppDropdownVariant.tonal,
+                            height: 34,
+                            isExpanded: false,
+                            menuWidth: 184,
+                            searchable: providers.length >= 8,
+                            onChanged: _handleProviderFilterChanged,
+                            items: [
+                              AppDropdownItem<String?>(
+                                value: null,
+                                label: l10n.commonAll,
+                              ),
+                              for (final provider in providers)
+                                AppDropdownItem<String?>(
+                                  value: provider.id,
+                                  label: provider.name,
+                                  trailing: provider.id == activeProvider.id
+                                      ? Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: context.colors.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (!showSectionTabs) ...[
+                        const SizedBox(width: 6),
+                        AppIconButton(
+                          icon: Icons.close_rounded,
+                          size: 32,
+                          iconSize: 16,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.tonal,
+                          tooltip: l10n.close,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (!showSectionTabs) ...[
-                    const SizedBox(width: 6),
-                    AppIconButton(
-                      icon: Icons.close_rounded,
-                      size: 32,
-                      iconSize: 16,
-                      variant: AppIconButtonVariant.ghost,
-                      tooltip: l10n.close,
-                      onPressed: () => Navigator.of(context).pop(),
+                  if (showQuickSwitchProviderBar) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _QuickUseProviderRow(
+                      provider: browsingProvider,
+                      onTap: () => widget.viewModel.switchActiveProvider(
+                        browsingProvider.id,
+                      ),
                     ),
                   ],
                 ],
               ),
-              if (!isPresetsSection && hasMultipleProviders) ...[
-                const SizedBox(height: AppSpacing.sm),
-                AppSegmentedPillBar<String?>(
-                  key: const ValueKey('chat_provider_filter_bar'),
-                  variant: AppPillVariant.soft,
-                  scrollable: true,
-                  spacing: 6,
-                  itemPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: AppSpacing.xs,
-                  ),
-                  selectedValue: effectiveProviderId,
-                  onValueChanged: _handleProviderFilterChanged,
-                  items: [
-                    AppSegmentedItem<String?>(
-                      key: const ValueKey('chat_provider_filter_all'),
-                      value: null,
-                      label: l10n.commonAll,
-                    ),
-                    for (final provider in providers)
-                      AppSegmentedItem<String?>(
-                        key: ValueKey('chat_provider_filter_${provider.id}'),
-                        value: provider.id,
-                        label: provider.name,
-                        badge: provider.id == activeProvider.id,
-                      ),
-                  ],
+            ),
+            Flexible(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  0,
+                  AppSpacing.md,
+                  showThinkingFooter ? AppSpacing.sm : AppSpacing.md,
                 ),
-              ],
-              if (!isPresetsSection &&
-                  activeModel.supportsThinking &&
-                  availableLevels.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _ModelPickerThinkingBar(
-                  availableLevels: availableLevels,
-                  currentEffort: currentEffort,
-                  onEffortChanged: widget.viewModel.setThinkingEffort,
-                ),
-              ],
-              if (showQuickSwitchProviderBar) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _QuickUseProviderRow(
-                  provider: browsingProvider,
-                  onTap: () => widget.viewModel.switchActiveProvider(
-                    browsingProvider.id,
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.sm),
-              Flexible(
                 child: isPresetsSection
                     ? _ModelPickerPresetList(
                         presets: filteredPresets
@@ -261,8 +284,14 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                             .switchActiveProviderAndModel(providerId, modelId),
                       ),
               ),
-            ],
-          ),
+            ),
+            if (showThinkingFooter)
+              _ModelPickerThinkingBar(
+                availableLevels: availableLevels,
+                currentEffort: currentEffort,
+                onEffortChanged: widget.viewModel.setThinkingEffort,
+              ),
+          ],
         );
       },
     );
@@ -287,9 +316,8 @@ class _QuickUseProviderRow extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      backgroundColor: colors.primaryTint.withValues(alpha: 0.65),
+      backgroundColor: colors.primaryTint.withValues(alpha: 0.72),
       hoverColor: colors.primaryTint,
-      borderColor: colors.primary.withValues(alpha: 0.25),
       semanticButton: true,
       child: Row(
         children: [
@@ -330,39 +358,34 @@ class _ModelPickerSectionTabs extends StatelessWidget {
     final l10n = context.l10n;
     return Row(
       children: [
-        Expanded(
-          child: AppSegmentedCardBar<_ChatPickerSection>(
-            key: const ValueKey('chat_preset_selector'),
-            items: [
-              AppSegmentedItem<_ChatPickerSection>(
-                key: const ValueKey('chat_picker_tab_models'),
-                value: _ChatPickerSection.models,
-                label: l10n.settingsTabModels,
-              ),
-              AppSegmentedItem<_ChatPickerSection>(
-                key: const ValueKey('chat_picker_tab_presets'),
-                value: _ChatPickerSection.presets,
-                label: l10n.assistantSegmentPresets,
-              ),
-            ],
-            selectedValue: section,
-            expand: true,
-            radius: AppRadius.pill,
-            itemPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 5,
+        AppSegmentedCardBar<_ChatPickerSection>(
+          key: const ValueKey('chat_preset_selector'),
+          items: [
+            AppSegmentedItem<_ChatPickerSection>(
+              key: const ValueKey('chat_picker_tab_models'),
+              value: _ChatPickerSection.models,
+              label: l10n.settingsTabModels,
             ),
-            fontSize: 12.5,
-            onValueChanged: onSectionChanged,
-          ),
+            AppSegmentedItem<_ChatPickerSection>(
+              key: const ValueKey('chat_picker_tab_presets'),
+              value: _ChatPickerSection.presets,
+              label: l10n.assistantSegmentPresets,
+            ),
+          ],
+          selectedValue: section,
+          expand: false,
+          radius: AppRadius.md,
+          itemPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          fontSize: 12.5,
+          onValueChanged: onSectionChanged,
         ),
-        const SizedBox(width: 6),
+        const Spacer(),
         AppIconButton(
           icon: Icons.close_rounded,
-          size: 32,
+          size: 30,
           iconSize: 16,
           radius: AppRadius.pill,
-          variant: AppIconButtonVariant.ghost,
+          variant: AppIconButtonVariant.tonal,
           tooltip: l10n.close,
           onPressed: onClose,
         ),
@@ -389,17 +412,27 @@ class _ModelPickerThinkingBar extends StatelessWidget {
     return Container(
       key: const ValueKey('chat_thinking_selector'),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 6,
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderSubtle),
+        borderRadius: const BorderRadius.vertical(
+          bottom: Radius.circular(AppRadius.lg),
+        ),
       ),
       child: Row(
         children: [
           Icon(Icons.psychology_outlined, size: 15, color: colors.primary),
+          const SizedBox(width: 6),
+          Text(
+            l10n.settingsModelThinkingEffort,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
+            ),
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: AppSegmentedCardBar<ThinkingEffort>(
@@ -412,9 +445,10 @@ class _ModelPickerThinkingBar extends StatelessWidget {
               ],
               selectedValue: currentEffort,
               expand: true,
+              fontSize: 11.5,
               itemPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
+                horizontal: AppSpacing.sm,
+                vertical: 5,
               ),
               onValueChanged: onEffortChanged,
             ),
