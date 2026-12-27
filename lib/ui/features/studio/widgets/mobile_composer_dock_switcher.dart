@@ -517,6 +517,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final active = _activeOption;
+    final reduceMotion = AppMotion.shouldReduceMotion(context);
     final isHighlighted = _isMenuVisible && !_isClosing;
     final iconColor =
         isHighlighted ||
@@ -547,7 +548,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
           onLongPressEnd: _handleLongPressEnd,
           onLongPressCancel: _handleLongPressCancel,
           child: AnimatedScale(
-            scale: (_isPressed || isHighlighted) ? 0.92 : 1.0,
+            scale: (!reduceMotion && (_isPressed || isHighlighted))
+                ? 0.92
+                : 1.0,
             duration: AppMotion.resolveDuration(
               context,
               AppMotionDurations.mobileDockPressScale,

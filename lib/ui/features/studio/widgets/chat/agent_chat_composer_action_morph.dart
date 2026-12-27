@@ -62,7 +62,6 @@ class _ComposerActionMorphState extends State<_ComposerActionMorph>
 
   @override
   Widget build(BuildContext context) {
-    if (_controller.isCompleted) return widget.child;
     return AnimatedBuilder(
       animation: _controller,
       child: widget.child,

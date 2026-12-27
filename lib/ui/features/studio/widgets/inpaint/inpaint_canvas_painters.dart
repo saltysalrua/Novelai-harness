@@ -418,119 +418,121 @@ class _CompareSplitOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return IgnorePointer(
-      child: ListenableBuilder(
-        listenable: listenable,
-        builder: (context, _) {
-          final split = splitNotifier.value.clamp(0.0, 1.0);
-          final matrix = transformController.value;
-          final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
-          final splitSceneX = imageRect.left + split * imageRect.width;
-          final splitViewportX = MatrixUtils.transformPoint(
-            matrix,
-            Offset(splitSceneX, imageRect.top),
-          ).dx;
+    return RepaintBoundary(
+      child: IgnorePointer(
+        child: ListenableBuilder(
+          listenable: listenable,
+          builder: (context, _) {
+            final split = splitNotifier.value.clamp(0.0, 1.0);
+            final matrix = transformController.value;
+            final imgViewport = MatrixUtils.transformRect(matrix, imageRect);
+            final splitSceneX = imageRect.left + split * imageRect.width;
+            final splitViewportX = MatrixUtils.transformPoint(
+              matrix,
+              Offset(splitSceneX, imageRect.top),
+            ).dx;
 
-          final visibleTop = imgViewport.top.clamp(0.0, canvasSize.height);
-          final visibleBottom = imgViewport.bottom.clamp(
-            0.0,
-            canvasSize.height,
-          );
-          final lineHeight = visibleBottom - visibleTop;
-          if (lineHeight <= 4.0) return const SizedBox.shrink();
+            final visibleTop = imgViewport.top.clamp(0.0, canvasSize.height);
+            final visibleBottom = imgViewport.bottom.clamp(
+              0.0,
+              canvasSize.height,
+            );
+            final lineHeight = visibleBottom - visibleTop;
+            if (lineHeight <= 4.0) return const SizedBox.shrink();
 
-          final handleY = visibleTop + lineHeight / 2;
-          final leftWidth = splitViewportX - imgViewport.left;
-          final rightWidth = imgViewport.right - splitViewportX;
-          final labelTop = visibleTop + 8.0;
+            final handleY = visibleTop + lineHeight / 2;
+            final leftWidth = splitViewportX - imgViewport.left;
+            final rightWidth = imgViewport.right - splitViewportX;
+            final labelTop = visibleTop + 8.0;
 
-          Widget cornerBadge(String text) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.56),
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-            ),
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+            Widget cornerBadge(String text) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.56),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
               ),
-            ),
-          );
-
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // 垂直分隔线 (白色主线 + 深色外投影，明暗图均清晰可见)
-              Positioned(
-                left: splitViewportX - 1.0,
-                top: visibleTop,
-                width: 2.0,
-                height: lineHeight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.48),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
                 ),
               ),
+            );
 
-              // 中央圆形拉帘手柄
-              Positioned(
-                left: splitViewportX - 16,
-                top: handleY - 16,
-                width: 32,
-                height: 32,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.cardBackground,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.primary, width: 1.8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.compare_arrows_rounded,
-                    size: 16,
-                    color: colors.primary,
-                  ),
-                ),
-              ),
-
-              // 左侧「原图」小标
-              if (leftWidth >= 56 && lineHeight >= 52)
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // 垂直分隔线 (白色主线 + 深色外投影，明暗图均清晰可见)
                 Positioned(
-                  left: math.max(8.0, imgViewport.left + 8.0),
-                  top: labelTop,
-                  child: cornerBadge(beforeLabel),
+                  left: splitViewportX - 1.0,
+                  top: visibleTop,
+                  width: 2.0,
+                  height: lineHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.48),
+                          blurRadius: 4,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
 
-              // 右侧「结果」小标
-              if (rightWidth >= 56 && lineHeight >= 52)
+                // 中央圆形拉帘手柄
                 Positioned(
-                  right: math.max(
-                    8.0,
-                    canvasSize.width - imgViewport.right + 8.0,
+                  left: splitViewportX - 16,
+                  top: handleY - 16,
+                  width: 32,
+                  height: 32,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.cardBackground,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.primary, width: 1.8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.28),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.compare_arrows_rounded,
+                      size: 16,
+                      color: colors.primary,
+                    ),
                   ),
-                  top: labelTop,
-                  child: cornerBadge(afterLabel),
                 ),
-            ],
-          );
-        },
+
+                // 左侧「原图」小标
+                if (leftWidth >= 56 && lineHeight >= 52)
+                  Positioned(
+                    left: math.max(8.0, imgViewport.left + 8.0),
+                    top: labelTop,
+                    child: cornerBadge(beforeLabel),
+                  ),
+
+                // 右侧「结果」小标
+                if (rightWidth >= 56 && lineHeight >= 52)
+                  Positioned(
+                    right: math.max(
+                      8.0,
+                      canvasSize.width - imgViewport.right + 8.0,
+                    ),
+                    top: labelTop,
+                    child: cornerBadge(afterLabel),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
