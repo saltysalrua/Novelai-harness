@@ -596,6 +596,7 @@ class _PreparedSyncContext {
   final _PreparedDocScope? promptInbox;
   final _PreparedPreferencesScope? preferences;
   final _PreparedDocScope? agentBundle;
+  final Set<String> deferredSkillKeys;
   final _PreparedUsageLedgerScope? usageLedger;
   final _PreparedProviderProfilesScope? providerProfiles;
   final _PreparedDocScope? sessions;
@@ -615,6 +616,7 @@ class _PreparedSyncContext {
     this.promptInbox,
     this.preferences,
     this.agentBundle,
+    this.deferredSkillKeys = const {},
     this.usageLedger,
     this.providerProfiles,
     this.sessions,
