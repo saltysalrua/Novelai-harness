@@ -585,70 +585,131 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
               color: bgColor,
               borderRadius: BorderRadius.circular(AppRadius.md),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  widget.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: widget.enabled
-                        ? colors.textPrimary
-                        : colors.textMuted,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final titleStyle = TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: widget.enabled ? colors.textPrimary : colors.textMuted,
+                );
+                final valueStyle = widget.valueMonospace
+                    ? AppTheme.monoStyle(
+                        fontSize: 12,
+                        fontWeight: _isOpen ? FontWeight.w600 : FontWeight.w500,
+                        color: valueColor,
+                      )
+                    : TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: _isOpen ? FontWeight.w600 : FontWeight.w500,
+                        color: valueColor,
+                      );
+
+                final chevron = TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
+                  duration: chevronDuration,
+                  curve: AppMotionCurves.segmentSnap,
+                  builder: (context, angle, child) =>
+                      Transform.rotate(angle: angle, child: child),
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: _isOpen ? colors.primary : colors.textMuted,
                   ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Row(
-                      key: _anchorKey,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            widget.valueLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.right,
-                            style: widget.valueMonospace
-                                ? AppTheme.monoStyle(
-                                    fontSize: 12,
-                                    fontWeight: _isOpen
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: valueColor,
-                                  )
-                                : TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: _isOpen
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: valueColor,
-                                  ),
-                          ),
+                );
+
+                var useTwoLines = false;
+                if (constraints.maxWidth.isFinite &&
+                    constraints.maxWidth < 460) {
+                  final direction = Directionality.of(context);
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final titlePainter = TextPainter(
+                    text: TextSpan(text: widget.title, style: titleStyle),
+                    maxLines: 1,
+                    textDirection: direction,
+                    textScaler: scaler,
+                  )..layout();
+                  final valuePainter = TextPainter(
+                    text: TextSpan(text: widget.valueLabel, style: valueStyle),
+                    maxLines: 1,
+                    textDirection: direction,
+                    textScaler: scaler,
+                  )..layout();
+                  final requiredWidth =
+                      titlePainter.width +
+                      AppSpacing.md +
+                      valuePainter.width +
+                      AppSpacing.xs +
+                      16.0;
+                  useTwoLines = requiredWidth > constraints.maxWidth;
+                }
+
+                if (useTwoLines) {
+                  return Row(
+                    key: _anchorKey,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              widget.valueLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: valueStyle,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(end: _isOpen ? math.pi : 0.0),
-                          duration: chevronDuration,
-                          curve: AppMotionCurves.segmentSnap,
-                          builder: (context, angle, child) =>
-                              Transform.rotate(angle: angle, child: child),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: _isOpen ? colors.primary : colors.textMuted,
-                          ),
-                        ),
-                      ],
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      chevron,
+                    ],
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
                     ),
-                  ),
-                ),
-              ],
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          key: _anchorKey,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.valueLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: valueStyle,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            chevron,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

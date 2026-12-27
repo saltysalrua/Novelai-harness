@@ -52,25 +52,29 @@ class AppSettingGroup extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final titleWidget = title != null
-                    ? Text(
-                        title!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textSecondary,
+                    ? ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth,
+                        ),
+                        child: Text(
+                          title!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textSecondary,
+                          ),
                         ),
                       )
                     : null;
-                if (titleWidget != null &&
-                    trailing != null &&
-                    constraints.maxWidth < 480) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      titleWidget,
-                      const SizedBox(height: AppSpacing.xs),
-                      trailing!,
-                    ],
+                if (titleWidget != null && trailing != null) {
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [titleWidget, trailing!],
                   );
                 }
                 return Row(
@@ -80,10 +84,7 @@ class AppSettingGroup extends StatelessWidget {
                       Expanded(child: titleWidget)
                     else
                       const Spacer(),
-                    if (trailing != null) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      trailing!,
-                    ],
+                    ?trailing,
                   ],
                 );
               },

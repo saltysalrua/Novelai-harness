@@ -452,7 +452,7 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       itemPadding:
           itemPadding ??
           EdgeInsets.symmetric(
-            horizontal: expandInStacked ? AppSpacing.sm : AppSpacing.md,
+            horizontal: expandInStacked ? AppSpacing.xs : AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
     );
@@ -1036,62 +1036,144 @@ class AppGroupedRowTile extends StatelessWidget {
           : context.groupedRowHoverColor,
       semanticButton: onTap != null,
       semanticSelected: isSelected ? true : null,
-      child: Row(
-        children: [
-          if (leadingIcon != null) ...[
-            Icon(
-              leadingIcon,
-              size: 16,
-              color: isSelected ? colors.primary : colors.textSecondary,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Flexible(
-            flex: valueText != null ? 0 : 1,
-            fit: valueText != null ? FlexFit.loose : FlexFit.tight,
-            child: Text(
-              title,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final titleStyle = TextStyle(
+            fontSize: 13.5,
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: fgColor,
+          );
+          final valueStyle = TextStyle(
+            fontSize: 12,
+            fontFamily: valueMonospace ? AppTheme.monoFontFamily : null,
+            fontFamilyFallback: valueMonospace
+                ? AppTheme.monoFontFamilyFallback
+                : null,
+            color: isSelected ? colors.primary : colors.textSecondary,
+          );
+
+          var useTwoLines = false;
+          if (valueText != null &&
+              constraints.maxWidth.isFinite &&
+              constraints.maxWidth < 460) {
+            final direction = Directionality.of(context);
+            final scaler = MediaQuery.textScalerOf(context);
+            final titlePainter = TextPainter(
+              text: TextSpan(text: title, style: titleStyle),
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                color: fgColor,
-              ),
-            ),
-          ),
-          if (valueText != null) ...[
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                valueText!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontFamily: valueMonospace ? AppTheme.monoFontFamily : null,
-                  fontFamilyFallback: valueMonospace
-                      ? AppTheme.monoFontFamilyFallback
-                      : null,
+              textDirection: direction,
+              textScaler: scaler,
+            )..layout();
+            final valuePainter = TextPainter(
+              text: TextSpan(text: valueText, style: valueStyle),
+              maxLines: 1,
+              textDirection: direction,
+              textScaler: scaler,
+            )..layout();
+            final extraWidth =
+                (leadingIcon != null ? 16.0 + AppSpacing.sm : 0.0) +
+                AppSpacing.md +
+                (showChevron ? AppSpacing.xs + 17.0 : 0.0);
+            useTwoLines =
+                titlePainter.width + valuePainter.width + extraWidth >
+                constraints.maxWidth;
+          }
+
+          if (useTwoLines) {
+            return Row(
+              children: [
+                if (leadingIcon != null) ...[
+                  Icon(
+                    leadingIcon,
+                    size: 16,
+                    color: isSelected ? colors.primary : colors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        valueText!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: valueStyle,
+                      ),
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  trailing!,
+                ],
+                if (showChevron) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: isSelected ? colors.primary : colors.textMuted,
+                  ),
+                ],
+              ],
+            );
+          }
+
+          return Row(
+            children: [
+              if (leadingIcon != null) ...[
+                Icon(
+                  leadingIcon,
+                  size: 16,
                   color: isSelected ? colors.primary : colors.textSecondary,
                 ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Flexible(
+                flex: valueText != null ? 0 : 1,
+                fit: valueText != null ? FlexFit.loose : FlexFit.tight,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleStyle,
+                ),
               ),
-            ),
-          ],
-          if (trailing != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            trailing!,
-          ],
-          if (showChevron) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 17,
-              color: isSelected ? colors.primary : colors.textMuted,
-            ),
-          ],
-        ],
+              if (valueText != null) ...[
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    valueText!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: valueStyle,
+                  ),
+                ),
+              ],
+              if (trailing != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                trailing!,
+              ],
+              if (showChevron) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 17,
+                  color: isSelected ? colors.primary : colors.textMuted,
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }

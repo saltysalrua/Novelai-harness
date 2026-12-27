@@ -284,9 +284,20 @@ class _BillSettingsTabState extends State<BillSettingsTab>
           maxContentWidth: SettingsPageMetrics.billMaxWidth,
         );
 
+        final expandPeriod = isCompact && !widget.showSegmentBar;
         final periodBar = AppSegmentedCardBar<BillPeriod>(
-          expand: isCompact && !widget.showSegmentBar,
-          scrollable: !(isCompact && !widget.showSegmentBar),
+          expand: expandPeriod,
+          scrollable: !expandPeriod,
+          fontSize: 12.5,
+          itemPadding: expandPeriod
+              ? const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xs,
+                )
+              : const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
           items: [
             for (final period in BillPeriod.values)
               AppSegmentedItem(
