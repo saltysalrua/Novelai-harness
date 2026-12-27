@@ -23,7 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_combo_edit_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:pasteboard/pasteboard.dart';
@@ -495,7 +495,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           children: [
             Expanded(child: PageHeader(title: l10n.tabReference)),
             if (extraCost > 0 && !vm.isComfyUiMode) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.referenceCostPerGen(extraCost),
                 variant: AppBadgeVariant.warning,
@@ -641,7 +641,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           children: [
             Expanded(child: PageHeader(title: l10n.vibeTabTitle)),
             if (totalExtraCost > 0 && !vm.isComfyUiMode) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               AppBadge.pill(
                 label: l10n.referenceCostPerGen(totalExtraCost),
                 variant: AppBadgeVariant.warning,
@@ -715,7 +715,10 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
         // V4 / V4.5 全局强度归一化开关 (仅编码式 Vibe 且存在条目时显示)
         if (vibes.isNotEmpty && model.usesEncodedVibeTransfer) ...[
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: AppSpacing.sm,
+            ),
             decoration: BoxDecoration(
               color: colors.mutedBackground.withValues(alpha: 0.45),
               borderRadius: BorderRadius.circular(AppRadius.md),

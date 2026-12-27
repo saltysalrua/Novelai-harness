@@ -1,12 +1,13 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/md3_accent.dart';
+import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 
 /// 缩略图角标方位 (默认右上，对齐 canvas_history_sidebar 既有规范)
 enum AppThumbnailBadgePosition { topLeft, topRight }
@@ -149,13 +150,7 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
                             color: (widget.badgeColor ?? colors.primary)
                                 .withValues(alpha: 0.88),
                             borderRadius: BorderRadius.circular(AppRadius.sm),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.2),
-                                blurRadius: 3,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
+                            boxShadow: AppShadows.overlayBadge,
                           ),
                           child: Text(
                             widget.badgeLabel!,

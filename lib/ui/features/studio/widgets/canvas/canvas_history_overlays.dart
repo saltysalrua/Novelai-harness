@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 
 /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
@@ -112,7 +113,9 @@ class CanvasHistoryScrimOverlay extends StatelessWidget {
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onDismiss,
-          child: ColoredBox(color: Colors.black.withValues(alpha: 0.18 * t)),
+          child: ColoredBox(
+            color: AppChromeColors.black.withValues(alpha: 0.18 * t),
+          ),
         );
       },
     );

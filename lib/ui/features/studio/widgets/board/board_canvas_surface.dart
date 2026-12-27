@@ -5,9 +5,9 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_note_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 自由画板无限画布核心交互表面：

@@ -30,7 +30,7 @@ import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
@@ -146,7 +146,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
                 currentPreset,
                 isSelectedActive,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: AppSpacing.xl),
               _buildSkillsSection(
                 context,
                 currentPreset: currentPreset,

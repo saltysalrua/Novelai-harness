@@ -342,19 +342,9 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                                     ),
                                                 boxShadow: context.isDarkMode
                                                     ? context.shadowSubtle
-                                                    : [
-                                                        BoxShadow(
-                                                          color: colors.primary
-                                                              .withValues(
-                                                                alpha: 0.2,
-                                                              ),
-                                                          blurRadius: 8,
-                                                          offset: const Offset(
-                                                            0,
-                                                            2,
-                                                          ),
-                                                        ),
-                                                      ],
+                                                    : AppShadows.watermarkActive(
+                                                        colors.primary,
+                                                      ),
                                               ),
                                               child: RepaintBoundary(
                                                 child: ClipRRect(
@@ -508,14 +498,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                                   color: colors.primary,
                                                   width: 2.0,
                                                 ),
-                                                boxShadow: const [
-                                                  BoxShadow(
-                                                    color: AppChromeColors
-                                                        .overlayHandleShadow,
-                                                    blurRadius: 4,
-                                                    offset: Offset(0, 1),
-                                                  ),
-                                                ],
+                                                boxShadow:
+                                                    AppShadows.watermarkHandle,
                                               ),
                                               child: Center(
                                                 child: Icon(
@@ -552,8 +536,8 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                   child: IgnorePointer(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
+                                        horizontal: AppSpacing.sm,
+                                        vertical: AppSpacing.xs,
                                       ),
                                       decoration: BoxDecoration(
                                         color: AppChromeColors
@@ -562,16 +546,10 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                           AppRadius.smMd,
                                         ),
                                         border: Border.all(
-                                          color: Colors.white24,
+                                          color:
+                                              AppChromeColors.overlayHudBorder,
                                         ),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: AppChromeColors
-                                                .overlayHandleShadow,
-                                            blurRadius: 6,
-                                            offset: Offset(0, 2),
-                                          ),
-                                        ],
+                                        boxShadow: AppShadows.watermarkHud,
                                       ),
                                       child: Text(
                                         isResizing
@@ -583,7 +561,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
                                                 (posY * 100).toInt(),
                                               ),
                                         style: const TextStyle(
-                                          color: Colors.white,
+                                          color: AppChromeColors.white,
                                           fontSize: 11,
                                           fontFamily: AppTheme.monoFontFamily,
                                           fontFamilyFallback:
@@ -626,7 +604,7 @@ class _WatermarkPositionOverlayState extends State<WatermarkPositionOverlay> {
           decoration: BoxDecoration(
             color: colors.primary,
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 1.0),
+            border: Border.all(color: AppChromeColors.white, width: 1.0),
           ),
         ),
       ),
@@ -638,7 +616,7 @@ class _WatermarkGridGuidePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.25)
+      ..color = AppChromeColors.overlayGuideLine
       ..strokeWidth = 1.0;
 
     // 垂直三等分线

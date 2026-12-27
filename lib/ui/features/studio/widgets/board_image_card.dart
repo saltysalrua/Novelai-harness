@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/board_toolbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
 
 /// 浅色模式下参考图顶栏与缩放手柄的深炭色标识铬
@@ -180,17 +180,11 @@ class _BoardImageCardState extends State<BoardImageCard> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.black,
+                      color: AppChromeColors.black,
                       borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(AppRadius.md),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.26),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      boxShadow: AppShadows.boardCard,
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: LayoutBuilder(
@@ -463,7 +457,7 @@ class _BoardImageCardHeader extends StatelessWidget {
     final isDark = context.isDarkMode;
     final headerForeground = isMain
         ? colors.onPrimary
-        : (isDark ? colors.textPrimary : Colors.white);
+        : (isDark ? colors.textPrimary : AppChromeColors.white);
 
     return ValueListenableBuilder<bool>(
       valueListenable: isDragging,
@@ -480,7 +474,7 @@ class _BoardImageCardHeader extends StatelessWidget {
         onPanCancel: onPanEnd,
         child: Container(
           height: 28,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           decoration: BoxDecoration(
             color: isMain
                 ? colors.primary
@@ -490,13 +484,7 @@ class _BoardImageCardHeader extends StatelessWidget {
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppRadius.md),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 4,
-                offset: const Offset(0, 1),
-              ),
-            ],
+            boxShadow: AppShadows.boardToolbar,
           ),
           child: Row(
             children: [
@@ -539,7 +527,9 @@ class _BoardImageCardHeader extends StatelessWidget {
                   size: 24,
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
-                  iconColor: isDark ? colors.textSecondary : Colors.white70,
+                  iconColor: isDark
+                      ? colors.textSecondary
+                      : AppChromeColors.onDarkOverlayMuted,
                   onPressed: onRemove,
                 ),
             ],

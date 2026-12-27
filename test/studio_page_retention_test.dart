@@ -19,8 +19,8 @@ import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sideba
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_card.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint_page.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters_page.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompts_page.dart';

@@ -28,7 +28,7 @@ Future<T?> showAppBottomSheet<T>({
     context: context,
     useRootNavigator: useRootNavigator,
     backgroundColor: colors.cardBackground,
-    barrierColor: Colors.black.withValues(alpha: 0.5),
+    barrierColor: AppChromeColors.modalBarrier,
     isScrollControlled: true,
     clipBehavior: Clip.antiAlias,
     sheetAnimationStyle: sheetAnimationStyle,
@@ -60,11 +60,11 @@ Future<T?> showAppBottomSheet<T>({
               ),
               if (header != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                  padding: const EdgeInsets.fromLTRB(18, AppSpacing.md, 18, 6),
                   child: header,
                 )
               else
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpacing.sm),
               Flexible(child: Builder(builder: builder)),
             ],
           ),

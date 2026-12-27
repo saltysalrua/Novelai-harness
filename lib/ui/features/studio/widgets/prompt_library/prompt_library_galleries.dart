@@ -318,7 +318,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
           hPad,
           widget.topHeaderInset > 0 ? AppEdgeScrim.heightXs : 2,
           hPad,
-          isNarrow ? 14 : 20,
+          isNarrow ? 14 : AppSpacing.xl,
         );
         final spacing = isNarrow ? 8.0 : 14.0;
         final usableWidth = (constraints.maxWidth - hPad * 2).clamp(

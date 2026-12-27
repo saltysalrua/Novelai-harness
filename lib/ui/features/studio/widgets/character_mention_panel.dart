@@ -74,7 +74,7 @@ class CharacterMentionPanel extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: _LibraryMentionListBody(
             items: items,
             selectedIndex: selectedIndex,
@@ -167,7 +167,7 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
     final items = _resolveItems(allEntries);
 
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -383,7 +383,10 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
           onTap: () => widget.onExpandSeries?.call(null),
           borderRadius: BorderRadius.circular(AppRadius.sm),
           hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xs,
+          ),
           semanticLabel: l10n.commonBack,
           semanticButton: true,
           child: Row(
@@ -394,7 +397,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
                 size: 15,
                 color: colors.textSecondary,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 l10n.commonBack,
                 style: TextStyle(
@@ -406,7 +409,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
             ],
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
             series.name,
@@ -435,7 +438,10 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
       scrollable: true,
       variant: AppPillVariant.soft,
       spacing: 4,
-      itemPadding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      itemPadding: const EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: AppSpacing.xs,
+      ),
       selectedValue: selected,
       onValueChanged: (val) =>
           widget.onFilterChanged?.call(val == _kAllFilterSentinel ? null : val),
@@ -543,7 +549,7 @@ class _LibraryMentionRow extends StatelessWidget {
               isSeries: item.isSeries,
               size: 24,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Text(
                 title,
@@ -557,21 +563,21 @@ class _LibraryMentionRow extends StatelessWidget {
               ),
             ),
             if (trailingMeta.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 trailingMeta,
                 style: TextStyle(fontSize: 11, color: metaColor),
               ),
             ],
             if (isSeriesFolder) ...[
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
               Icon(
                 Icons.chevron_right_rounded,
                 size: 16,
                 color: active ? colors.primary : colors.textMuted,
               ),
             ] else if (isChecked) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Icon(Icons.check_rounded, size: 16, color: colors.primary),
             ],
           ],
@@ -700,7 +706,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
     final summary = entry?.displayPromptSummary.replaceAll('\n', ' ') ?? '';
 
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -713,7 +719,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
                 isSeries: seriesGroup != null,
                 size: 28,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -754,7 +760,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
             ],
           ),
           if (summary.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
             Text(
               summary,
               maxLines: 2,
@@ -839,8 +845,8 @@ class MentionChipPopoverSheet extends StatelessWidget {
                     label: le.title,
                     variant: AppActionButtonVariant.outlined,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
                     ),
                     onPressed: () {
                       Navigator.of(context).pop();

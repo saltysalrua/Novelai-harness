@@ -8,9 +8,9 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/context_menu.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
 
 /// 词库待整理区瀑布流卡片：
@@ -113,8 +113,8 @@ class PromptInboxCard extends StatelessWidget {
             ),
           Padding(
             padding: compact
-                ? const EdgeInsets.fromLTRB(8, 7, 8, 7)
-                : const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
+                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -126,7 +126,7 @@ class PromptInboxCard extends StatelessWidget {
                       size: compact ? 11 : 12,
                       color: colors.textMuted,
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: Text(
                         timeText,
@@ -242,7 +242,7 @@ class PromptInboxCard extends StatelessWidget {
                         onTap: onOrganizeWithAgent,
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    const SizedBox(width: AppSpacing.xs),
                     AppIconButton(
                       icon: Icons.library_add_outlined,
                       tooltip: l10n.libraryInboxManualConvert,

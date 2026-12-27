@@ -13,7 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/core/widgets/smooth_scroll_controller.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_cache_settings.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
@@ -254,7 +254,12 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           final isNarrow = constraints.maxWidth < 430;
           return SingleChildScrollView(
             controller: _scrollController,
-            padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+            padding: const EdgeInsets.fromLTRB(
+              22,
+              AppSpacing.sm,
+              22,
+              AppSpacing.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -282,7 +287,10 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                         visible: _reasoning,
                         enableBlur: false,
                         child: Padding(
-                          padding: const EdgeInsets.only(top: 8, bottom: 4),
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.sm,
+                            bottom: AppSpacing.xs,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -339,7 +347,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 AppFieldLabel(label: l10n.settingsModelSectionParameters),
                 const SizedBox(height: 6),
                 AppSoftContainer(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -350,7 +358,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                           color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       AppNumberSlider(
                         value: _temperature,
                         min: 0.0,
@@ -380,7 +388,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                 AppFieldLabel(label: l10n.settingsModelSectionPricing),
                 const SizedBox(height: 6),
                 AppSoftContainer(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, AppSpacing.md),
                   child: _buildPricingFields(context, isNarrow: isNarrow),
                 ),
               ],
@@ -455,7 +463,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: nameField),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(child: idField),
       ],
     );
@@ -512,7 +520,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: contextField),
-        const SizedBox(width: 12),
+        const SizedBox(width: AppSpacing.md),
         Expanded(child: maxTokensField),
       ],
     );
@@ -570,7 +578,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: inputField),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(child: outputField),
           ],
         ),
@@ -579,7 +587,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(child: cacheReadField),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpacing.md),
             Expanded(child: cacheWriteField),
           ],
         ),

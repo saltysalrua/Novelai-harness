@@ -14,11 +14,11 @@ import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_bottom_
 import 'package:novelai_harness/ui/features/studio/widgets/canvas/canvas_history_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_history_sidebar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/character_position_canvas_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/freeform_annotation_board.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/inpaint_canvas_overlay.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/inpaint_repair_canvas.dart';
 
 /// 中间画板卡片：垂直图像流 + 可收起历史侧边栏 + 浮动徽章/横幅 + 角色位置交互画板 + 外部图片拖拽与粘贴导入
 class ImageCanvasCard extends StatefulWidget {

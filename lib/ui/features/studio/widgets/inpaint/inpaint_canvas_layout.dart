@@ -1,4 +1,4 @@
-part of '../inpaint_canvas_overlay.dart';
+part of '../inpaint_repair_canvas.dart';
 
 extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
   Widget _buildOverlayBody(BuildContext context) {
@@ -34,7 +34,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 children: [
                   Center(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxl,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -46,7 +48,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                               color: context.colors.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: AppSpacing.md),
                           AppActionButton(
                             label: l10n.importImageDialogTitle,
                             icon: Icons.add_photo_alternate_outlined,
@@ -991,7 +993,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 width: 14,
                 height: 14,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppChromeColors.white,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: activeHandleIndex == corner
@@ -999,13 +1001,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                         : context.colors.primary,
                     width: 2.2,
                   ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 3,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
+                  boxShadow: AppShadows.inpaintHandle,
                 ),
               ),
             ),
