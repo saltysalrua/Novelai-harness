@@ -132,7 +132,11 @@ class AssistantMessageItem extends StatelessWidget {
                 ),
                 child: AgentMarkdownBody(data: content),
               ),
-            if (!isProcessOnly && (hasBody || onRewind != null)) ...[
+            if (!isProcessOnly &&
+                (hasBody ||
+                    onRewind != null ||
+                    (branch != null && onSwitchBranch != null) ||
+                    onFork != null)) ...[
               const SizedBox(height: 6),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -142,24 +146,25 @@ class AssistantMessageItem extends StatelessWidget {
                       branch: branch!,
                       onSwitchTo: onSwitchBranch!,
                     ),
-                  MessageActionBar(
-                    hoveredListenable: hoveredListenable,
-                    copyText: hasBody ? content : null,
-                    copyKey: ValueKey('assistant_msg_copy_${message.id}'),
-                    copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                    copiedTooltip: l10n?.commonCopied ?? '已复制',
-                    rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
-                    rewindIcon: Icons.history_rounded,
-                    rewindIconSize: 16.5,
-                    rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
-                    onRewind: onRewind != null
-                        ? () => onRewind!(message.id)
-                        : null,
-                    forkKey: ValueKey('assistant_msg_fork_${message.id}'),
-                    forkTooltip: l10n?.chatForkSessionTooltip,
-                    onFork: onFork,
-                    restAlpha: 0.85,
-                  ),
+                  if (hasBody || onRewind != null || onFork != null)
+                    MessageActionBar(
+                      hoveredListenable: hoveredListenable,
+                      copyText: hasBody ? content : null,
+                      copyKey: ValueKey('assistant_msg_copy_${message.id}'),
+                      copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                      copiedTooltip: l10n?.commonCopied ?? '已复制',
+                      rewindKey: ValueKey('assistant_msg_rewind_${message.id}'),
+                      rewindIcon: Icons.history_rounded,
+                      rewindIconSize: 16.5,
+                      rewindTooltip: l10n?.chatRewindToHereTooltip ?? '回退到此回复',
+                      onRewind: onRewind != null
+                          ? () => onRewind!(message.id)
+                          : null,
+                      forkKey: ValueKey('assistant_msg_fork_${message.id}'),
+                      forkTooltip: l10n?.chatForkSessionTooltip ?? '从此分叉新会话',
+                      onFork: onFork,
+                      restAlpha: 0.85,
+                    ),
                 ],
               ),
             ],

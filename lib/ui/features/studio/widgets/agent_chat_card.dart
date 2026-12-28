@@ -156,6 +156,11 @@ class AgentChatCardState extends State<AgentChatCard> {
   /// 悬浮「回到底部」按钮可见状态
   final ValueNotifier<bool> _showScrollToBottom = ValueNotifier<bool>(false);
 
+  /// 窄屏桌面端毛玻璃分组与动态模糊暂停控制器
+  final BackdropKey _compactBackdropKey = BackdropKey();
+  final AppFloatingDockMotionController _blurMotionController =
+      AppFloatingDockMotionController();
+
   bool get _extentFrozen =>
       _frozenMessages != null && (_thumbHeld || _listDragActive);
 
@@ -187,6 +192,7 @@ class AgentChatCardState extends State<AgentChatCard> {
 
   @override
   void dispose() {
+    _blurMotionController.dispose();
     _scrollController.dispose();
     _cardFocusNode.dispose();
     _showScrollToBottom.dispose();
@@ -330,6 +336,9 @@ class AgentChatCardState extends State<AgentChatCard> {
 
     // 跳底时记录基准：后续帧里像素显著低于它即为用户主动上翻
     _lastFollowTarget = _scrollController.position.pixels;
+    if (widget.compact) {
+      _blurMotionController.pulseMotion();
+    }
     _followStreamBottom(remainingFrames: 4, epoch: ++_followEpoch);
   }
 
@@ -353,6 +362,9 @@ class AgentChatCardState extends State<AgentChatCard> {
       final target = pos.maxScrollExtent;
       if ((pos.pixels - target).abs() > 0.5) {
         _lastFollowTarget = target;
+        if (widget.compact) {
+          _blurMotionController.pulseMotion();
+        }
         // 程序化跳转，排除出用户意图侦测
         _suppressScrollIntentNote = true;
         _scrollController.jumpTo(target);
@@ -426,6 +438,12 @@ class AgentChatCardState extends State<AgentChatCard> {
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
+    if (widget.compact &&
+        notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta != 0) {
+      _blurMotionController.pulseMotion();
+    }
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
       _noteUserScrollIntent();

@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -62,6 +63,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   final FocusNode _focusNode = FocusNode();
   final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
+  final BackdropKey _compactBackdropKey = BackdropKey();
+  final AppFloatingDockMotionController _blurMotionController =
+      AppFloatingDockMotionController();
   final Map<int, GlobalKey> _itemKeys = {};
   bool _confirming = false;
   bool _switchingBranch = false;
@@ -83,9 +87,19 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
   @override
   void dispose() {
+    _blurMotionController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  bool _handleCompactScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification &&
+        notification.scrollDelta != null &&
+        notification.scrollDelta != 0) {
+      _blurMotionController.pulseMotion();
+    }
+    return false;
   }
 
   List<ChatCheckpoint> _extractCheckpoints() =>
@@ -266,128 +280,139 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         hasCheckpoints || branchOverview.hasMultipleBranches;
     final bottomReserve = mediaPadding.bottom + (hasCheckpoints ? 124.0 : 24.0);
 
-    return ColoredBox(
-      color: colors.cardBackground,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: !hasTimelineContent
-                ? Padding(
-                    padding: EdgeInsets.only(top: topReserve),
-                    child: _buildEmptyState(l10n),
-                  )
-                : _buildTimelineList(
-                    context,
-                    checkpoints: checkpoints,
-                    branchOverview: branchOverview,
-                    selectedIndex: selectedIndex,
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      topReserve,
-                      AppSpacing.md,
-                      bottomReserve,
-                    ),
-                  ),
-          ),
-          Positioned.fill(
-            child: AppFloatingHeaderScrim(
-              scrimHeight: topReserve + 10,
-              stops: const [0.0, 0.74, 1.0],
-              midStopAlpha: 0.92,
-              header: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  0,
+    return BackdropGroup(
+      backdropKey: _compactBackdropKey,
+      child: AppFloatingDockBlurScope(
+        suspendBlur: _blurMotionController,
+        controller: _blurMotionController,
+        blurPills: false,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _handleCompactScrollNotification,
+          child: ColoredBox(
+            color: colors.cardBackground,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: !hasTimelineContent
+                      ? Padding(
+                          padding: EdgeInsets.only(top: topReserve),
+                          child: _buildEmptyState(l10n),
+                        )
+                      : _buildTimelineList(
+                          context,
+                          checkpoints: checkpoints,
+                          branchOverview: branchOverview,
+                          selectedIndex: selectedIndex,
+                          padding: EdgeInsets.fromLTRB(
+                            AppSpacing.md,
+                            topReserve,
+                            AppSpacing.md,
+                            bottomReserve,
+                          ),
+                        ),
                 ),
-                child: Row(
-                  children: [
-                    AppIconButton(
-                      icon: Icons.arrow_back_rounded,
-                      tooltip: l10n.rewindBackTooltip,
-                      size: 36,
-                      iconSize: 18,
-                      radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.glass,
-                      onPressed: _busy ? null : widget.onBack,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
+                Positioned.fill(
+                  child: AppFloatingHeaderScrim(
+                    scrimHeight: topReserve + 10,
+                    stops: const [0.0, 0.74, 1.0],
+                    midStopAlpha: 0.92,
+                    header: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                        AppSpacing.md,
+                        0,
+                      ),
                       child: Row(
                         children: [
-                          Flexible(
-                            child: Text(
-                              l10n.rewindTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: colors.textPrimary,
-                              ),
+                          AppIconButton(
+                            icon: Icons.arrow_back_rounded,
+                            tooltip: l10n.rewindBackTooltip,
+                            size: 36,
+                            iconSize: 18,
+                            radius: AppRadius.pill,
+                            variant: AppIconButtonVariant.glass,
+                            onPressed: _busy ? null : widget.onBack,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    l10n.rewindTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (hasCheckpoints) ...[
+                                  const SizedBox(width: 6),
+                                  AppBadge.pill(
+                                    label: '${checkpoints.length}',
+                                    variant: AppBadgeVariant.neutral,
+                                    fontSize: 10.5,
+                                  ),
+                                ],
+                                if (branchOverview.hasMultipleBranches) ...[
+                                  const SizedBox(width: AppSpacing.xs),
+                                  AppBadge.pill(
+                                    label: l10n.rewindBranchCountBadge(
+                                      branchOverview.totalBranches,
+                                    ),
+                                    icon: Icons.alt_route_rounded,
+                                    variant: AppBadgeVariant.primary,
+                                    fontSize: 10.5,
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (hasCheckpoints) ...[
-                            const SizedBox(width: 6),
-                            AppBadge.pill(
-                              label: '${checkpoints.length}',
-                              variant: AppBadgeVariant.neutral,
-                              fontSize: 10.5,
-                            ),
-                          ],
-                          if (branchOverview.hasMultipleBranches) ...[
-                            const SizedBox(width: AppSpacing.xs),
-                            AppBadge.pill(
-                              label: l10n.rewindBranchCountBadge(
-                                branchOverview.totalBranches,
-                              ),
-                              icon: Icons.alt_route_rounded,
-                              variant: AppBadgeVariant.primary,
-                              fontSize: 10.5,
-                            ),
-                          ],
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (hasCheckpoints) ...[
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: AppEdgeScrim(
-                side: AppEdgeScrimSide.bottom,
-                height: bottomReserve + 16,
-                stops: AppEdgeScrim.compactStops,
-                midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
-              ),
-            ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                  child: RewindCompactFloatingDock(
-                    checkpoints: checkpoints,
-                    selectedIndex: selectedIndex,
-                    confirming: _busy,
-                    onCancel: widget.onBack,
-                    onConfirm: () => _confirmRewind(checkpoints),
                   ),
                 ),
-              ),
+                if (hasCheckpoints) ...[
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: AppEdgeScrim(
+                      side: AppEdgeScrimSide.bottom,
+                      height: bottomReserve + 16,
+                      stops: AppEdgeScrim.compactStops,
+                      midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
+                    ),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: RewindCompactFloatingDock(
+                          checkpoints: checkpoints,
+                          selectedIndex: selectedIndex,
+                          confirming: _busy,
+                          onCancel: widget.onBack,
+                          onConfirm: () => _confirmRewind(checkpoints),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }

@@ -1679,5 +1679,37 @@ void main() {
         expect(checkpoints.containsKey(log.currentLeafEntryId), isTrue);
       },
     );
+
+    test('SessionBranchInfo compares all fields by value', () {
+      const a = SessionBranchInfo(
+        entryId: 'e2',
+        siblingEntryIds: ['e1', 'e2'],
+        siblingPreviews: ['first', 'second'],
+        index: 1,
+      );
+      final b = SessionBranchInfo(
+        entryId: 'e2',
+        siblingEntryIds: List<String>.from(['e1', 'e2']),
+        siblingPreviews: List<String>.from(['first', 'second']),
+        index: 1,
+      );
+      const differentIndex = SessionBranchInfo(
+        entryId: 'e2',
+        siblingEntryIds: ['e1', 'e2'],
+        siblingPreviews: ['first', 'second'],
+        index: 0,
+      );
+      const differentPreview = SessionBranchInfo(
+        entryId: 'e2',
+        siblingEntryIds: ['e1', 'e2'],
+        siblingPreviews: ['first', 'edited'],
+        index: 1,
+      );
+
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(a, isNot(equals(differentIndex)));
+      expect(a, isNot(equals(differentPreview)));
+    });
   });
 }
