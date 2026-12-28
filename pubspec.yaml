@@ -37,17 +37,17 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  http: ^1.5.0
+  http: ^1.7.0
   archive: ^3.6.1
   yaml: ^3.1.3
   path: ^1.9.0
-  path_provider: ^2.1.3
+  path_provider: ^2.1.7
   shared_preferences: ^2.2.3
   file_picker: ^8.0.0
   intl: ^0.20.2
-  crypto: ^3.0.3
+  crypto: ^3.0.8
   window_manager: ^0.5.2
-  pasteboard: ^0.5.0
+  pasteboard: ^0.6.2
   msgpack_dart: ^1.0.1
   sqlite3: ^3.9.4
   desktop_drop: ^0.8.3
@@ -56,11 +56,11 @@ dependencies:
   # V4/V4.5 提示词 T5 SentencePiece 分词 (token 计数对齐官网)
   dart_sentencepiece_tokenizer: ^1.3.0
   # Qwen 分词前要求 NFC 归一化，Dart 无内置实现
-  unorm_dart: ^0.3.2
+  unorm_dart: ^0.3.4
   # MD3 动态取色 (QuantizerCelebi/Score/DynamicScheme，与 Android 取壁纸色同源)
   material_color_utilities: ^0.13.0
 
-  markdown: ^7.3.0
+  markdown: ^7.4.0
   flutter_secure_storage: ^10.3.4
 dev_dependencies:
   flutter_test:
