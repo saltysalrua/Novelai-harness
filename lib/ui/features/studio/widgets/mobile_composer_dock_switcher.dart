@@ -402,7 +402,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
               },
               child: AppFloatingDock(
                 key: _popupKey,
-                surface: AppFloatingDockSurface.glassDock,
+                surface: AppFloatingDockSurface.tonalDock,
                 radius: AppRadius.pill,
                 padding: const EdgeInsets.all(AppSpacing.xs),
                 child: AppSlidingSelectionBar(
@@ -488,7 +488,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                             color: colors.primary,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: colors.cardBackground,
+                              color: context.isDarkMode
+                                  ? colors.elevatedBackground
+                                  : colors.cardBackground,
                               width: 1,
                             ),
                           ),
@@ -604,7 +606,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                           color: colors.primary,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: colors.cardBackground,
+                            color: context.isDarkMode
+                                ? colors.elevatedBackground
+                                : colors.cardBackground,
                             width: 1,
                           ),
                         ),

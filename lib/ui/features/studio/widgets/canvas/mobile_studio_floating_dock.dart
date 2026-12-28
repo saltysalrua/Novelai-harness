@@ -98,7 +98,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
 
         return AppFloatingDock(
           key: const Key('mobile_studio_floating_dock'),
-          surface: AppFloatingDockSurface.glassDock,
+          surface: AppFloatingDockSurface.tonalDock,
           radius: AppRadius.pill,
           padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
           child: SizedBox(
@@ -118,7 +118,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
                         child: Container(
                           width: 1,
                           height: 18,
-                          color: colors.borderDefault,
+                          color: colors.borderSubtle,
                         ),
                       ),
                     ),
@@ -446,7 +446,12 @@ class _MobileDockReferenceButton extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colors.primary,
                   shape: BoxShape.circle,
-                  border: Border.all(color: colors.cardBackground, width: 1),
+                  border: Border.all(
+                    color: context.isDarkMode
+                        ? colors.elevatedBackground
+                        : colors.cardBackground,
+                    width: 1,
+                  ),
                 ),
               ),
             ),

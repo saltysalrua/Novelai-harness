@@ -45,11 +45,11 @@ class _MobileStageATopBar extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
 
-          // 右侧：统一合并毛玻璃胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
-          // 30px 控件 + 上下 3px + 1px 边框 = 38px 与左胶囊等高；历史键置最右端且右内边距 3px，
-          // 使其中心距胶囊右上角精确 (19, 19)，与展开后历史浮岛关闭键 0px 同心重合)
+          // 右侧：统一合并无框色阶悬浮胶囊 (词库 | 通知 · 云同步 · 设置 · 历史，
+          // 30px 控件 + 上下 3px = 36px 与左胶囊等高；历史键置最右端且右内边距 3px，
+          // 使其中心距胶囊右上角精确 (18, 18)，与展开后历史浮岛关闭键 0px 同心重合)
           AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+            surface: AppFloatingDockSurface.tonalPill,
             radius: AppRadius.pill,
             padding: const EdgeInsets.fromLTRB(AppSpacing.xs, 3, 3, 3),
             child: Row(
@@ -117,7 +117,9 @@ class _MobileStageATopBar extends StatelessWidget {
                                 color: colors.error,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: colors.cardBackground,
+                                  color: context.isDarkMode
+                                      ? colors.elevatedBackground
+                                      : colors.cardBackground,
                                   width: 1,
                                 ),
                               ),
@@ -170,7 +172,9 @@ class _MobileStageATopBar extends StatelessWidget {
                                       : colors.primary,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: colors.cardBackground,
+                                    color: context.isDarkMode
+                                        ? colors.elevatedBackground
+                                        : colors.cardBackground,
                                     width: 1,
                                   ),
                                 ),
@@ -354,7 +358,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
 
         return AppFloatingDock(
           key: const Key('mobile_status_pill'),
-          surface: AppFloatingDockSurface.glassPill,
+          surface: AppFloatingDockSurface.tonalPill,
           radius: AppRadius.pill,
           padding: EdgeInsets.zero,
           child: SizedBox(
@@ -803,7 +807,7 @@ class _MobileComposerHeader extends StatelessWidget {
             size: 36,
             iconSize: 18,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.glass,
+            variant: AppIconButtonVariant.floating,
             tooltip: l10n.close,
             onPressed: onBack,
           ),
@@ -881,7 +885,7 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
             size: 36,
             iconSize: 18,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.glass,
+            variant: AppIconButtonVariant.floating,
             tooltip: l10n.close,
             onPressed: onBack,
           ),
@@ -908,7 +912,7 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
             size: 36,
             iconSize: 17,
             radius: AppRadius.pill,
-            variant: AppIconButtonVariant.glass,
+            variant: AppIconButtonVariant.floating,
             tooltip: l10n.settings,
             onPressed: onOpenSettings,
           ),

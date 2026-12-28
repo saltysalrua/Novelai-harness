@@ -104,12 +104,18 @@ class _GenerateDockState extends State<GenerateDock> {
           letterSpacing: -0.1,
         );
 
+        final bottomPadding = compact
+            ? (MediaQuery.viewInsetsOf(context).bottom > 0
+                  ? AppSpacing.sm
+                  : MediaQuery.paddingOf(context).bottom + AppSpacing.lg)
+            : AppSpacing.md;
+
         return Container(
           padding: EdgeInsets.fromLTRB(
             compact ? AppSpacing.md : AppSpacing.md,
             compact ? AppSpacing.sm : (showStatusStrip ? 6 : 8),
             compact ? AppSpacing.md : AppSpacing.md,
-            compact ? AppSpacing.sm : AppSpacing.md,
+            bottomPadding,
           ),
           color: compact ? colors.canvasBackground : colors.cardBackground,
           child: Column(

@@ -27,6 +27,9 @@ enum AppIconButtonVariant {
 
   /// 独立毛玻璃悬浮圆钮 (整颗毛玻璃底盘/边框/阴影纳入按压缩放与 3D 倾斜)
   glass,
+
+  /// 新款无框色阶悬浮圆钮 (实底色阶 + L2 自适应阴影，纯扁平模式自动回落 1px 细描边)
+  floating,
 }
 
 /// 统一紧凑型方形操作按钮 (AppIconButton)
@@ -225,7 +228,7 @@ class _AppIconButtonState extends State<AppIconButton> {
                 : colors.textSecondary),
         showActiveSurface ? context.shadowControl : null,
       ),
-      AppIconButtonVariant.glass => (
+      AppIconButtonVariant.glass || AppIconButtonVariant.floating => (
         widget.backgroundColor ?? Colors.transparent,
         widget.borderColor ?? Colors.transparent,
         widget.iconColor ??
@@ -238,9 +241,10 @@ class _AppIconButtonState extends State<AppIconButton> {
 
     final isGhost = widget.variant == AppIconButtonVariant.ghost;
     final isGlass = widget.variant == AppIconButtonVariant.glass;
+    final isFloating = widget.variant == AppIconButtonVariant.floating;
     final Color? rawBg = showActiveSurface
         ? (bg.a == 0 ? null : bg)
-        : (isGhost || isGlass
+        : (isGhost || isGlass || isFloating
               ? null
               : Color.alphaBlend(
                   colors.mutedBackground.withValues(alpha: 0.5),
@@ -255,7 +259,9 @@ class _AppIconButtonState extends State<AppIconButton> {
         : colors.textMuted.withValues(alpha: 0.45);
     final effectiveBorder = showActiveSurface
         ? border
-        : (isGhost || isGlass ? Colors.transparent : colors.borderSubtle);
+        : (isGhost || isGlass || isFloating
+              ? Colors.transparent
+              : colors.borderSubtle);
 
     final Widget iconChild = widget.contentBuilder != null
         ? widget.contentBuilder!(context, effectiveFg, effectiveIconSize)
@@ -277,22 +283,41 @@ class _AppIconButtonState extends State<AppIconButton> {
     );
 
     final Widget surface;
-    if (isGlass) {
-      // 毛玻璃独立按钮：将整颗毛玻璃外壳纳入 AppTactilePressable 内部，
-      // 按下时整颗圆形底盘、描边、阴影与图标一体缩放倾斜，避免仅内部 hover 圈缩小露白边。
-      final Color? glassHoverBg =
-          widget.backgroundColor ??
-          (_isHovered && isInteractive
-              ? Color.alphaBlend(
-                  colors.mutedBackground.withValues(alpha: 0.55),
-                  colors.cardBackground,
-                )
-              : null);
+    if (isGlass || isFloating) {
+      // 悬浮独立按钮：将整颗底盘/阴影纳入 AppTactilePressable 内部，
+      // 按下时整颗圆形底盘、阴影与图标一体缩放倾斜。
+      final Color? floatingBg;
+      if (isFloating) {
+        final baseBg =
+            widget.backgroundColor ??
+            (context.isDarkMode
+                ? colors.elevatedBackground
+                : colors.cardBackground);
+        floatingBg = _isHovered && isInteractive
+            ? Color.alphaBlend(
+                colors.textPrimary.withValues(
+                  alpha: context.isDarkMode ? 0.06 : 0.04,
+                ),
+                baseBg,
+              )
+            : baseBg;
+      } else {
+        floatingBg =
+            widget.backgroundColor ??
+            (_isHovered && isInteractive
+                ? Color.alphaBlend(
+                    colors.mutedBackground.withValues(alpha: 0.55),
+                    colors.cardBackground,
+                  )
+                : null);
+      }
       surface = AppFloatingDock(
-        surface: AppFloatingDockSurface.glassPill,
+        surface: isFloating
+            ? AppFloatingDockSurface.tonalPill
+            : AppFloatingDockSurface.glassPill,
         radius: widget.radius,
         padding: EdgeInsets.zero,
-        backgroundColor: glassHoverBg,
+        backgroundColor: floatingBg,
         borderColor: widget.borderColor,
         child: SizedBox(
           width: widget.size,

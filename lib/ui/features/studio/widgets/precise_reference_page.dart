@@ -327,8 +327,6 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 fontSize: 12,
                 onValueChanged: vm.workbench.setReferenceSubTab,
               );
-              // 窄屏让分段栏随内容滚入悬浮头部，宽屏仍固定在面板顶部。
-              final scrollTabs = widget.topContentInset > 0;
               final pages = AppPageStack(
                 index: subTab,
                 itemCount: 3,
@@ -339,33 +337,23 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                     _ => _buildImg2ImgBody(context, vm),
                   };
                   return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
+                    padding: const EdgeInsets.fromLTRB(
                       AppSpacing.lg,
-                      scrollTabs ? AppSpacing.lg + widget.topContentInset : 0,
+                      0,
                       AppSpacing.lg,
                       AppSpacing.lg,
                     ),
-                    child: scrollTabs
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              tabs,
-                              const SizedBox(height: AppSpacing.md),
-                              body,
-                            ],
-                          )
-                        : body,
+                    child: body,
                   );
                 },
               );
-              if (scrollTabs) return pages;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
+                    padding: EdgeInsets.fromLTRB(
                       AppSpacing.lg,
-                      AppSpacing.lg,
+                      AppSpacing.lg + widget.topContentInset,
                       AppSpacing.lg,
                       AppSpacing.md,
                     ),

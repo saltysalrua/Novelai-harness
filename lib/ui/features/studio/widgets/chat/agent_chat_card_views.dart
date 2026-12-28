@@ -32,17 +32,29 @@ extension _AgentChatCardViews on AgentChatCardState {
             ),
           ),
 
-          // 顶部柔和渐隐遮罩 + 无背景悬浮控制栏
+          // 顶部柔和渐隐遮罩 + 无框色阶悬浮控制栏
           Positioned.fill(
             child: AppFloatingHeaderScrim(
               scrimHeight: topReserve + 8,
-              stops: AppEdgeScrim.compactStops,
-              midStopAlpha: 0.90,
+              scrimColor: colors.cardBackground,
+              smooth: true,
               header: _buildCompactFloatingHeaderBar(),
             ),
           ),
 
-          // 底部毛玻璃悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)
+          // 底部柔和渐隐遮罩（滚动消息在悬浮输入胶囊与双圆点指示器后方平滑淡出）
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppEdgeScrim.smooth(
+              side: AppEdgeScrimSide.bottom,
+              height: mediaPadding.bottom + 76,
+              scrimColor: colors.cardBackground,
+            ),
+          ),
+
+          // 底部无框色阶悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)
           Positioned(
             left: 0,
             right: 0,
@@ -95,7 +107,7 @@ extension _AgentChatCardViews on AgentChatCardState {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // 正圆形会话抽屉按钮 (L2 Circle, 36px)
+          // 正圆形会话抽屉按钮 (新款无框色阶悬浮圆钮，36px)
           AppIconButton(
             key: const ValueKey('chat_sessions_button'),
             icon: Icons.menu_rounded,
@@ -103,7 +115,8 @@ extension _AgentChatCardViews on AgentChatCardState {
             iconSize: 18,
             radius: AppRadius.pill,
             tooltip: l10n.sessionTitle,
-            variant: AppIconButtonVariant.glass,
+            variant: AppIconButtonVariant.floating,
+            backgroundColor: colors.elevatedBackground,
             onPressed: () => _switchView(_AgentCardView.sessions),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -205,11 +218,15 @@ extension _AgentChatCardViews on AgentChatCardState {
           ),
           const SizedBox(width: AppSpacing.sm),
 
-          // 右侧：回溯 + 新建会话毛玻璃胶囊 (L1 Pill, 36px)
+          // 右侧：回溯 + 新建会话无框色阶悬浮胶囊 (36px，与左圆钮及底栏静息色阶同源)
           AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
+            surface: AppFloatingDockSurface.tonalPill,
+            backgroundColor: colors.elevatedBackground,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xs,
+              vertical: 2,
+            ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

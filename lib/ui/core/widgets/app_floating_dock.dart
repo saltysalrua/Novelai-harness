@@ -129,9 +129,11 @@ class AppFloatingDockBlurScope extends InheritedWidget {
 /// 消除业务层重复拼接 `BoxDecoration` 与硬编码阴影。
 /// 悬浮容器材质预设：
 /// - [card]：沿用主题卡片底色、默认描边与立体阴影（向后兼容既有调用）
-/// - [glassPill]：L1 轻质毛玻璃胶囊（顶部状态/快捷条，sigma=18）
-/// - [glassDock]：L1 主悬浮毛玻璃坞（底部主操作坞/输入坞，sigma=22）
-enum AppFloatingDockSurface { card, glassPill, glassDock }
+/// - [glassPill]：L1 轻质毛玻璃胶囊（桌面实时模糊；移动端自动走无框色阶阴影）
+/// - [glassDock]：L1 主悬浮毛玻璃坞（桌面实时模糊；移动端自动走无框色阶阴影）
+/// - [tonalPill]：新款无框色阶悬浮药丸（亮色白底 / 暗色抬升底 + L2 自适应阴影，纯扁平回落 1px 描边）
+/// - [tonalDock]：新款无框色阶悬浮主坞（亮色白底 / 暗色抬升底 + 强化三层浮空阴影，纯扁平回落 1px 描边）
+enum AppFloatingDockSurface { card, glassPill, glassDock, tonalPill, tonalDock }
 
 class AppFloatingDock extends StatelessWidget {
   /// 坞内子组件 (通常为 Row 或 Column 组合的工具项)
@@ -192,8 +194,13 @@ class AppFloatingDock extends StatelessWidget {
       TargetPlatform.linux => true,
       _ => false,
     };
-    final isGlassSurface = surface != AppFloatingDockSurface.card;
-    final shouldBlur = enableBlur ?? isGlassSurface;
+    final isTonalSurface =
+        surface == AppFloatingDockSurface.tonalPill ||
+        surface == AppFloatingDockSurface.tonalDock;
+    final isGlassSurface =
+        surface == AppFloatingDockSurface.glassPill ||
+        surface == AppFloatingDockSurface.glassDock;
+    final shouldBlur = isTonalSurface ? false : (enableBlur ?? isGlassSurface);
     final useDesktopGlass = isDesktop && shouldBlur;
     final scope = useDesktopGlass
         ? AppFloatingDockBlurScope.maybeOf(context)
@@ -245,23 +252,33 @@ class AppFloatingDock extends StatelessWidget {
         switch (surface) {
           AppFloatingDockSurface.glassPill => AppGlass.pillBlurSigma,
           AppFloatingDockSurface.glassDock => AppGlass.dockBlurSigma,
+          AppFloatingDockSurface.tonalPill ||
+          AppFloatingDockSurface.tonalDock ||
           AppFloatingDockSurface.card => 12.0,
         };
     final isDark = brightness == Brightness.dark;
-    // 桌面玻璃的底色与阴影独立于背景采样，保持静止与运动时的材质一致。
+    final useTonalChrome =
+        surface == AppFloatingDockSurface.tonalPill ||
+        surface == AppFloatingDockSurface.tonalDock ||
+        (!useDesktopGlass &&
+            (surface == AppFloatingDockSurface.glassPill ||
+                surface == AppFloatingDockSurface.glassDock));
+    // 桌面玻璃保持半透明背景采样；新款无框色阶与移动端悬浮件使用实底色阶 + 自适应多层阴影，
+    // 纯扁平模式下经 foregroundDecoration 回落 1px 极细边界且零尺寸抖动。
     final rawBg =
         backgroundColor ??
         switch (surface) {
-          AppFloatingDockSurface.glassPill => colors.cardBackground.withValues(
-            alpha: useDesktopGlass
-                ? (isDark ? 0.80 : 0.86)
-                : (isDark ? 0.90 : 0.94),
-          ),
-          AppFloatingDockSurface.glassDock => colors.cardBackground.withValues(
-            alpha: useDesktopGlass
-                ? (isDark ? 0.90 : 0.93)
-                : (isDark ? 0.90 : 0.94),
-          ),
+          AppFloatingDockSurface.tonalPill ||
+          AppFloatingDockSurface.tonalDock =>
+            isDark ? colors.elevatedBackground : colors.cardBackground,
+          AppFloatingDockSurface.glassPill =>
+            useDesktopGlass
+                ? colors.cardBackground.withValues(alpha: isDark ? 0.80 : 0.86)
+                : (isDark ? colors.elevatedBackground : colors.cardBackground),
+          AppFloatingDockSurface.glassDock =>
+            useDesktopGlass
+                ? colors.cardBackground.withValues(alpha: isDark ? 0.90 : 0.93)
+                : (isDark ? colors.elevatedBackground : colors.cardBackground),
           AppFloatingDockSurface.card =>
             shouldBlur
                 ? colors.cardBackground.withValues(
@@ -272,33 +289,34 @@ class AppFloatingDock extends StatelessWidget {
     final effectiveShadows =
         shadows ??
         switch (surface) {
+          AppFloatingDockSurface.tonalPill => context.shadowSurface,
+          AppFloatingDockSurface.tonalDock => context.shadowComposer,
           AppFloatingDockSurface.glassPill =>
             useDesktopGlass
                 ? AppGlass.pillShadows(brightness)
-                : AppGlass.mobilePillShadows(brightness),
+                : context.shadowSurface,
           AppFloatingDockSurface.glassDock =>
             useDesktopGlass
                 ? AppGlass.dockShadows(brightness)
-                : AppGlass.mobileDockShadows(brightness),
+                : context.shadowPanel,
           AppFloatingDockSurface.card => context.shadowElevated,
         };
-    // 移动端没有实时背景采样。半透明填充与阴影叠加时，Skia / Impeller
-    // 会把阴影透过填充混合到圆角边缘，形成黑边。先把表面和画布预混合为
-    // 不透明颜色，再绘制阴影，确保阴影只落在表面外侧。
+    // 无实时背景采样时若外部传入半透明底色与阴影叠加，预混合到画布底避免圆角边缘出现暗边。
     final effectiveBg =
         !useDesktopGlass && effectiveShadows.isNotEmpty && rawBg.a < 1.0
         ? Color.alphaBlend(rawBg, colors.canvasBackground)
         : rawBg;
-    final effectiveBorder =
-        borderColor ??
-        switch (surface) {
-          AppFloatingDockSurface.glassPill ||
-          AppFloatingDockSurface.glassDock =>
-            !useDesktopGlass && !isDark
-                ? colors.borderSubtle
-                : AppGlass.border(brightness),
-          AppFloatingDockSurface.card => colors.borderDefault,
-        };
+    final Color? effectiveBorder = useTonalChrome
+        ? (borderColor ?? context.flatFallbackBorderColor)
+        : (borderColor ??
+              switch (surface) {
+                AppFloatingDockSurface.glassPill ||
+                AppFloatingDockSurface.glassDock => AppGlass.border(brightness),
+                AppFloatingDockSurface.card => colors.borderDefault,
+                AppFloatingDockSurface.tonalPill ||
+                AppFloatingDockSurface.tonalDock =>
+                  context.flatFallbackBorderColor,
+              });
     final borderRadius = BorderRadius.circular(radius);
 
     Widget content = Container(
@@ -306,9 +324,17 @@ class AppFloatingDock extends StatelessWidget {
       decoration: BoxDecoration(
         color: effectiveBg,
         borderRadius: borderRadius,
-        border: Border.all(color: effectiveBorder),
+        border: !useTonalChrome && effectiveBorder != null
+            ? Border.all(color: effectiveBorder)
+            : null,
         boxShadow: useDesktopGlass ? null : effectiveShadows,
       ),
+      foregroundDecoration: useTonalChrome && effectiveBorder != null
+          ? BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(color: effectiveBorder),
+            )
+          : null,
       child: dockChild,
     );
 

@@ -5,10 +5,10 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 class CharacterWheelCycleListener extends StatefulWidget {
@@ -147,11 +147,8 @@ class CanvasPositionFloatingControls extends StatelessWidget {
   }) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: AppShadows.subtle(
-          AppChromeColors.black,
-          brightness: context.themeBrightness,
-        ),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        boxShadow: context.shadowSurface,
       ),
       child: AppActionButton(
         variant: AppActionButtonVariant.primary,
@@ -159,7 +156,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
         label: context.l10n.posControlsDoneEditing,
         iconSize: 16,
         height: 38,
-        radius: AppRadius.md,
+        radius: AppRadius.pill,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         onPressed: onPressed,
       ),
@@ -167,12 +164,13 @@ class CanvasPositionFloatingControls extends StatelessWidget {
   }
 
   Widget _buildWatermarkFloatingControls(BuildContext context) {
+    final safePadding = MediaQuery.paddingOf(context);
     return Stack(
       children: [
-        // 右下角：完成编辑微胶囊
+        // 右下角：完成编辑微胶囊（避让移动端底部全面屏指示条）
         Positioned(
-          bottom: 18,
-          right: 18,
+          bottom: safePadding.bottom + 18,
+          right: safePadding.right + 18,
           child: _buildDoneEditingPill(
             context,
             onPressed: () =>
@@ -194,49 +192,57 @@ class CanvasPositionFloatingControls extends StatelessWidget {
     final selectedId =
         viewModel.workbench.selectedCharacterId ??
         (characters.isNotEmpty ? characters.first.id : null);
+    final safePadding = MediaQuery.paddingOf(context);
+    final topOffset = safePadding.top > 0
+        ? safePadding.top + AppSpacing.sm
+        : 14.0;
 
     return Stack(
       children: [
-        // 1. 顶部中央：多角色切换芯片条 (仅在有角色时展示，悬停滚轮可循环切换)
+        // 1. 顶部中央：多角色切换芯片条 (避让移动端状态栏，超宽时横向滚动不越界)
         if (characters.isNotEmpty)
           Positioned(
-            top: 14,
-            left: 0,
-            right: 0,
+            top: topOffset,
+            left: safePadding.left + AppSpacing.md,
+            right: safePadding.right + AppSpacing.md,
             child: Center(
               child: CharacterWheelCycleListener(
                 viewModel: viewModel,
-                child: Container(
+                child: AppFloatingDock(
+                  surface: AppFloatingDockSurface.tonalPill,
+                  radius: AppRadius.pill,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 6,
                     vertical: 5,
                   ),
-                  decoration: canvasBadgeDecoration(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < characters.length; i++) ...[
-                        if (i > 0) const SizedBox(width: AppSpacing.xs),
-                        _FloatingCharacterChip(
-                          character: characters[i],
-                          index: i,
-                          isSelected: characters[i].id == selectedId,
-                          onTap: () => viewModel.workbench.selectCharacterId(
-                            characters[i].id,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < characters.length; i++) ...[
+                          if (i > 0) const SizedBox(width: AppSpacing.xs),
+                          _FloatingCharacterChip(
+                            character: characters[i],
+                            index: i,
+                            isSelected: characters[i].id == selectedId,
+                            onTap: () => viewModel.workbench.selectCharacterId(
+                              characters[i].id,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
 
-        // 2. 右下角：Notion 风格完成编辑胶囊
+        // 2. 右下角：Notion 风格完成编辑胶囊（避让移动端底部全面屏指示条）
         Positioned(
-          bottom: 18,
-          right: 18,
+          bottom: safePadding.bottom + 18,
+          right: safePadding.right + 18,
           child: _buildDoneEditingPill(
             context,
             onPressed: () =>
@@ -269,7 +275,7 @@ class _FloatingCharacterChip extends StatelessWidget {
     return AppTactileSurface(
       tier: AppTactileTier.button,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.smMd),
+      borderRadius: BorderRadius.circular(AppRadius.pill),
       backgroundColor: isSelected ? colors.primary : colors.mutedBackground,
       hoverColor: isSelected
           ? colors.primary

@@ -64,7 +64,8 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
           final Widget surface = compact
               ? AppFloatingDock(
                   key: const ValueKey('chat_queued_messages_strip'),
-                  surface: AppFloatingDockSurface.glassDock,
+                  surface: AppFloatingDockSurface.tonalDock,
+                  backgroundColor: colors.elevatedBackground,
                   radius: AppRadius.xl,
                   padding: EdgeInsets.zero,
                   child: listBody,

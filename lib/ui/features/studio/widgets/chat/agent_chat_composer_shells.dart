@@ -5,7 +5,6 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -238,19 +237,66 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
           ],
         );
 
+        final isDark = context.isDarkMode;
+        final focusedBg = isDark
+            ? Color.alphaBlend(
+                AppChromeColors.white.withValues(alpha: 0.045),
+                colors.elevatedBackground,
+              )
+            : colors.cardBackground;
+        final borderRadius = BorderRadius.circular(radius);
+        final duration = AppMotion.resolveDuration(
+          context,
+          AppMotionDurations.quick,
+        );
+
         return ValueListenableBuilder<bool>(
           valueListenable: hasFocusListenable,
           child: dockContent,
-          builder: (context, hasFocus, child) => AppFloatingDock(
-            key: const ValueKey('mobile_chat_floating_composer'),
-            surface: AppFloatingDockSurface.glassDock,
-            radius: radius,
-            borderColor: hasFocus
-                ? colors.primary.withValues(alpha: 0.55)
-                : null,
-            padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
-            child: child!,
-          ),
+          builder: (context, hasFocus, child) {
+            final flatBorderColor = context.flatFallbackBorderColor;
+            final resolvedFlatBorder = flatBorderColor != null
+                ? Border.all(
+                    color: hasFocus ? colors.borderHover : flatBorderColor,
+                  )
+                : null;
+            final surfaceTone = (hasFocus && !isDark)
+                ? AppSurfaceTone.card
+                : AppSurfaceTone.elevated;
+
+            return AnimatedContainer(
+              key: const ValueKey('mobile_chat_floating_composer'),
+              duration: duration,
+              curve: AppMotionCurves.smoothOut,
+              decoration: BoxDecoration(
+                color: hasFocus ? focusedBg : colors.elevatedBackground,
+                borderRadius: borderRadius,
+                boxShadow: hasFocus
+                    ? context.shadowComposerFocused
+                    : context.shadowComposer,
+              ),
+              foregroundDecoration: resolvedFlatBorder != null
+                  ? BoxDecoration(
+                      borderRadius: borderRadius,
+                      border: resolvedFlatBorder,
+                    )
+                  : null,
+              child: ClipRRect(
+                borderRadius: borderRadius,
+                clipBehavior: Clip.antiAlias,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(7, isExpanded ? 10 : 7, 7, 7),
+                    child: AppSurfaceToneScope(
+                      tone: surfaceTone,
+                      child: child!,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
