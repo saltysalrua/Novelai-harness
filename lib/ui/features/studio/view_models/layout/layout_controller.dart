@@ -35,6 +35,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   int _deckActiveTab = 0;
   bool _canvasHistoryOpen = false;
   bool _leftSidebarCollapsed = false;
+  bool _resolutionRatioMpMode = false;
+  bool? _resolutionOpusFreeLocked;
 
   double _promptHeightStacked = 116.0;
   double _negativePromptHeightStacked = 92.0;
@@ -59,6 +61,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   int get deckActiveTab => _deckActiveTab;
   bool get canvasHistoryOpen => _canvasHistoryOpen;
   bool get isLeftSidebarCollapsed => _leftSidebarCollapsed;
+  bool get resolutionRatioMpMode => _resolutionRatioMpMode;
+  bool? get resolutionOpusFreeLocked => _resolutionOpusFreeLocked;
 
   double get promptHeightStacked => _promptHeightStacked;
   double get negativePromptHeightStacked => _negativePromptHeightStacked;
@@ -89,6 +93,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     required int deckActiveTab,
     required bool canvasHistoryOpen,
     required bool leftSidebarCollapsed,
+    bool resolutionRatioMpMode = false,
+    bool? resolutionOpusFreeLocked,
     required double promptStacked,
     required double negativeStacked,
     required double promptTabbed,
@@ -118,6 +124,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _deckActiveTab = deckActiveTab;
     _canvasHistoryOpen = canvasHistoryOpen;
     _leftSidebarCollapsed = leftSidebarCollapsed;
+    _resolutionRatioMpMode = resolutionRatioMpMode;
+    _resolutionOpusFreeLocked = resolutionOpusFreeLocked;
 
     _promptHeightStacked = promptStacked;
     _negativePromptHeightStacked = negativeStacked;
@@ -377,6 +385,20 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void toggleLeftSidebarCollapsed() =>
       setLeftSidebarCollapsed(!_leftSidebarCollapsed);
+
+  void setResolutionRatioMpMode(bool isRatioMp) {
+    if (_resolutionRatioMpMode == isRatioMp) return;
+    _resolutionRatioMpMode = isRatioMp;
+    unawaited(_configService.saveResolutionRatioMpMode(isRatioMp));
+    _broadcastLocal();
+  }
+
+  void setResolutionOpusFreeLocked(bool isLocked) {
+    if (_resolutionOpusFreeLocked == isLocked) return;
+    _resolutionOpusFreeLocked = isLocked;
+    unawaited(_configService.saveResolutionOpusFreeLocked(isLocked));
+    _broadcastLocal();
+  }
 
   @override
   void dispose() {

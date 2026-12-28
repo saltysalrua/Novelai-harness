@@ -40,6 +40,10 @@ class ResolutionPadPicker extends StatefulWidget {
   final bool isOpusFree;
   final bool showCostBadge;
   final bool defaultOpusFreeLock;
+  final bool? isRatioMpMode;
+  final ValueChanged<bool>? onRatioMpModeChanged;
+  final bool? opusFreeLocked;
+  final ValueChanged<bool>? onOpusFreeLockedChanged;
   final List<ResolutionEntry> favoriteResolutions;
   final List<ResolutionEntry> recentResolutions;
   final ValueChanged<({int width, int height})> onChanged;
@@ -56,6 +60,10 @@ class ResolutionPadPicker extends StatefulWidget {
     this.isOpusFree = false,
     this.showCostBadge = true,
     this.defaultOpusFreeLock = false,
+    this.isRatioMpMode,
+    this.onRatioMpModeChanged,
+    this.opusFreeLocked,
+    this.onOpusFreeLockedChanged,
     this.favoriteResolutions = const [],
     this.recentResolutions = const [],
     required this.onChanged,
@@ -75,9 +83,20 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 
   String? _dragMode; // 'corner', 'top', 'right', 'both'
   bool _hasDragPreview = false;
-  _ResolutionInputMode _inputMode = _ResolutionInputMode.pad;
+  _ResolutionInputMode _localInputMode = _ResolutionInputMode.pad;
   _SavedResolutionFilter _savedFilter = _SavedResolutionFilter.all;
-  bool _lockOpusFree = false;
+  bool _localLockOpusFree = false;
+
+  _ResolutionInputMode get _inputMode {
+    final controlled = widget.isRatioMpMode;
+    if (controlled == null) return _localInputMode;
+    return controlled ? _ResolutionInputMode.ratioMp : _ResolutionInputMode.pad;
+  }
+
+  bool get _lockOpusFree {
+    final locked = widget.opusFreeLocked ?? _localLockOpusFree;
+    return locked && widget.isOpusFree;
+  }
 
   late final ValueNotifier<({int width, int height, bool isDragging})>
   _previewNotifier;
@@ -87,15 +106,25 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
 
   late TextEditingController _widthController;
   late TextEditingController _heightController;
-  late TextEditingController _customRatioController;
+  late TextEditingController _ratioWController;
+  late TextEditingController _ratioHController;
   final FocusNode _widthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
-  final FocusNode _customRatioFocusNode = FocusNode();
+  final FocusNode _ratioWFocusNode = FocusNode();
+  final FocusNode _ratioHFocusNode = FocusNode();
+
+  bool get _hasRatioFocus =>
+      _ratioWFocusNode.hasFocus || _ratioHFocusNode.hasFocus;
 
   @override
   void initState() {
     super.initState();
-    _lockOpusFree = widget.defaultOpusFreeLock && widget.isOpusFree;
+    _localInputMode = (widget.isRatioMpMode ?? false)
+        ? _ResolutionInputMode.ratioMp
+        : _ResolutionInputMode.pad;
+    _localLockOpusFree =
+        widget.opusFreeLocked ??
+        (widget.defaultOpusFreeLock && widget.isOpusFree);
     _previewNotifier = ValueNotifier((
       width: widget.width,
       height: widget.height,
@@ -103,9 +132,22 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     ));
     _widthController = TextEditingController(text: '${widget.width}');
     _heightController = TextEditingController(text: '${widget.height}');
-    _customRatioController = TextEditingController(
-      text: ResolutionMath.formatAspectRatio(widget.width, widget.height),
+    final ratioParts = ResolutionMath.splitAspectRatio(
+      widget.width,
+      widget.height,
     );
+    _ratioWController = TextEditingController(text: ratioParts.w);
+    _ratioHController = TextEditingController(text: ratioParts.h);
+  }
+
+  void _syncRatioControllers(int width, int height) {
+    final parts = ResolutionMath.splitAspectRatio(width, height);
+    if (_ratioWController.text != parts.w) {
+      _ratioWController.text = parts.w;
+    }
+    if (_ratioHController.text != parts.h) {
+      _ratioHController.text = parts.h;
+    }
   }
 
   @override
@@ -124,11 +166,8 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
       }
       if ((oldWidget.width != widget.width ||
               oldWidget.height != widget.height) &&
-          !_customRatioFocusNode.hasFocus) {
-        _customRatioController.text = ResolutionMath.formatAspectRatio(
-          widget.width,
-          widget.height,
-        );
+          !_hasRatioFocus) {
+        _syncRatioControllers(widget.width, widget.height);
       }
       final current = _previewNotifier.value;
       if (current.width != widget.width ||
@@ -148,38 +187,62 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
     _previewNotifier.dispose();
     _widthController.dispose();
     _heightController.dispose();
-    _customRatioController.dispose();
+    _ratioWController.dispose();
+    _ratioHController.dispose();
     _widthFocusNode.dispose();
     _heightFocusNode.dispose();
-    _customRatioFocusNode.dispose();
+    _ratioWFocusNode.dispose();
+    _ratioHFocusNode.dispose();
     super.dispose();
   }
 
+  void _setInputMode(_ResolutionInputMode mode) {
+    if (_inputMode == mode) return;
+    final isRatioMp = mode == _ResolutionInputMode.ratioMp;
+    if (widget.isRatioMpMode == null) {
+      setState(() => _localInputMode = mode);
+    } else {
+      _localInputMode = mode;
+    }
+    widget.onRatioMpModeChanged?.call(isRatioMp);
+  }
+
   void _applyAspectRatio(double ratio) {
-    final currentMp = _lockOpusFree
+    final lockFree = _lockOpusFree;
+    final currentMp = lockFree
         ? (ResolutionMath.opusFreeMaxPixels / 1000000.0)
         : (widget.width * widget.height) / 1000000.0;
     final solved = ResolutionMath.solve(
       aspectRatio: ratio,
       targetMegapixels: currentMp,
-      clampToOpusFree: _lockOpusFree,
+      clampToOpusFree: lockFree,
     );
     _applyDimensions(solved.width, solved.height);
-    if (!_customRatioFocusNode.hasFocus) {
-      _customRatioController.text = ResolutionMath.formatAspectRatio(
-        solved.width,
-        solved.height,
-      );
-    }
+    _syncRatioControllers(solved.width, solved.height);
   }
 
-  void _submitCustomRatio(String raw) {
-    final parsed = ResolutionMath.parseAspectRatio(raw);
+  void _submitSplitAspectRatio(String rawW, String rawH) {
+    final trimmedW = rawW.trim();
+    final trimmedH = rawH.trim();
+    double? parsed;
+    if (RegExp(r'[:：/xX×]').hasMatch(trimmedW)) {
+      parsed = ResolutionMath.parseAspectRatio(trimmedW);
+    } else if (RegExp(r'[:：/xX×]').hasMatch(trimmedH)) {
+      parsed = ResolutionMath.parseAspectRatio(trimmedH);
+    } else {
+      final w = double.tryParse(trimmedW);
+      final h = double.tryParse(trimmedH);
+      if (w != null &&
+          h != null &&
+          w.isFinite &&
+          h.isFinite &&
+          w > 0 &&
+          h > 0) {
+        parsed = w / h;
+      }
+    }
     if (parsed == null) {
-      _customRatioController.text = ResolutionMath.formatAspectRatio(
-        widget.width,
-        widget.height,
-      );
+      _syncRatioControllers(widget.width, widget.height);
       return;
     }
     _applyAspectRatio(parsed);
@@ -188,7 +251,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   void _applyMegapixels(double targetMp) {
     if (_lockOpusFree &&
         targetMp * 1000000.0 > ResolutionMath.opusFreeMaxPixels) {
-      setState(() => _lockOpusFree = false);
+      return;
     }
     final ratio = widget.width / widget.height;
     final solved = ResolutionMath.solve(
@@ -226,7 +289,12 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
   }
 
   void _toggleOpusFreeLock(bool locked) {
-    setState(() => _lockOpusFree = locked);
+    if (widget.opusFreeLocked == null) {
+      setState(() => _localLockOpusFree = locked);
+    } else {
+      _localLockOpusFree = locked;
+    }
+    widget.onOpusFreeLockedChanged?.call(locked);
     if (locked &&
         widget.width * widget.height > ResolutionMath.opusFreeMaxPixels) {
       final solved = ResolutionMath.solve(
@@ -423,7 +491,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 vertical: AppSpacing.xs,
               ),
               fontSize: 12,
-              onValueChanged: (mode) => setState(() => _inputMode = mode),
+              onValueChanged: _setInputMode,
             ),
           ],
         ),
@@ -571,7 +639,9 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                      ),
                       child: AppIconButton(
                         icon: Icons.swap_horiz_rounded,
                         tooltip: l10n.resolutionSwapTooltip,
@@ -948,6 +1018,16 @@ class _DimensionInputField extends StatefulWidget {
 
 class _DimensionInputFieldState extends State<_DimensionInputField> {
   bool _isFocused = false;
+  String _initialText = '';
+  bool _submittedOnAction = false;
+
+  void _selectAllText() {
+    final text = widget.controller.text;
+    widget.controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: text.length,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -965,6 +1045,7 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
             : null,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             widget.prefix,
@@ -981,7 +1062,16 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                 if (_isFocused != hasFocus) {
                   setState(() => _isFocused = hasFocus);
                 }
-                if (!hasFocus) {
+                if (hasFocus) {
+                  _initialText = widget.controller.text;
+                  _submittedOnAction = false;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && widget.focusNode.hasFocus) {
+                      _selectAllText();
+                    }
+                  });
+                } else if (!_submittedOnAction &&
+                    widget.controller.text != _initialText) {
                   widget.onSubmitted(widget.controller.text);
                 }
               },
@@ -989,12 +1079,11 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                 controller: widget.controller,
                 focusNode: widget.focusNode,
                 keyboardType: TextInputType.number,
-                textAlign: TextAlign.right,
-                style: TextStyle(
+                textInputAction: TextInputAction.done,
+                textAlign: TextAlign.center,
+                style: AppTheme.monoStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   fontFeatures: const [FontFeature.tabularFigures()],
                   color: colors.textPrimary,
                 ),
@@ -1007,7 +1096,11 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                   focusedBorder: InputBorder.none,
                   enabledBorder: InputBorder.none,
                 ),
-                onSubmitted: widget.onSubmitted,
+                onSubmitted: (val) {
+                  _submittedOnAction = true;
+                  widget.onSubmitted(val);
+                  widget.focusNode.unfocus();
+                },
               ),
             ),
           ),

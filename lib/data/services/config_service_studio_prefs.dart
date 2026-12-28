@@ -13,6 +13,8 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       int deckActiveTab,
       bool canvasHistoryOpen,
       bool leftSidebarCollapsed,
+      bool resolutionRatioMpMode,
+      bool? resolutionOpusFreeLocked,
       double promptStacked,
       double negativeStacked,
       double promptTabbed,
@@ -102,6 +104,11 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           prefs.getBool(ConfigStorageKeys.canvasHistoryOpen) ?? false,
       leftSidebarCollapsed:
           prefs.getBool(ConfigStorageKeys.leftSidebarCollapsed) ?? false,
+      resolutionRatioMpMode:
+          prefs.getBool(ConfigStorageKeys.resolutionRatioMpMode) ?? false,
+      resolutionOpusFreeLocked: prefs.getBool(
+        ConfigStorageKeys.resolutionOpusFreeLocked,
+      ),
       promptStacked:
           prefs.getDouble(ConfigStorageKeys.promptHeightStacked) ?? 116.0,
       negativeStacked:
@@ -273,6 +280,28 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           prefs,
           ConfigStorageKeys.leftSidebarCollapsed,
           isCollapsed,
+        );
+      });
+
+  /// 保存分辨率选择器模式（false = 手写板，true = 比例像素）
+  Future<void> saveResolutionRatioMpMode(bool isRatioMp) =>
+      _enqueueWrite(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await _saveChangedPreference(
+          prefs,
+          ConfigStorageKeys.resolutionRatioMpMode,
+          isRatioMp,
+        );
+      });
+
+  /// 保存比例像素面板的 Opus 免费锁定状态
+  Future<void> saveResolutionOpusFreeLocked(bool isLocked) =>
+      _enqueueWrite(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await _saveChangedPreference(
+          prefs,
+          ConfigStorageKeys.resolutionOpusFreeLocked,
+          isLocked,
         );
       });
 

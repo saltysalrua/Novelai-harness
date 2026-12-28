@@ -263,7 +263,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/prompt_series_widgets.dart': 13,
   'lib/ui/features/studio/widgets/prompts_page.dart': 4,
   'lib/ui/features/studio/widgets/reference/precise_reference_cards.dart': 3,
-  'lib/ui/features/studio/widgets/resolution_pad_picker.dart': 4,
+  'lib/ui/features/studio/widgets/resolution_pad_picker.dart': 3,
   'lib/ui/features/studio/widgets/resolution_pad_ratio_section.dart': 9,
   'lib/ui/features/studio/widgets/slash_suggestion_panel.dart': 1,
   'lib/ui/features/studio/widgets/studio_shared.dart': 2,

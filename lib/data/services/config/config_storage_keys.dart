@@ -123,6 +123,10 @@ abstract final class ConfigStorageKeys {
   static const String canvasHistoryOpen = 'novelai_layout_canvas_history_open';
   static const String leftSidebarCollapsed =
       'novelai_layout_left_sidebar_collapsed';
+  static const String resolutionRatioMpMode =
+      'novelai_layout_resolution_ratio_mp_mode';
+  static const String resolutionOpusFreeLocked =
+      'novelai_layout_resolution_opus_free_locked';
   static const String promptLibrarySortMode =
       'novelai_prompt_library_sort_mode';
   static const String androidStoragePermissionPrompted =

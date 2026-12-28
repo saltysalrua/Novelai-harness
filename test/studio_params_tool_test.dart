@@ -314,9 +314,12 @@ void main() {
 
     test('parseAspectRatio and formatAspectAndMp round-trip cleanly', () {
       expect(ResolutionMath.parseAspectRatio('16:9'), closeTo(16 / 9, 1e-6));
+      expect(ResolutionMath.parseAspectRatio('16：9'), closeTo(16 / 9, 1e-6));
       expect(ResolutionMath.parseAspectRatio('3/4'), closeTo(0.75, 1e-6));
       expect(ResolutionMath.parseAspectRatio('1.5'), closeTo(1.5, 1e-6));
       expect(ResolutionMath.parseAspectRatio('bad'), isNull);
+      expect(ResolutionMath.splitAspectRatio(960, 1088), (w: '15', h: '17'));
+      expect(ResolutionMath.splitAspectRatio(1024, 1024), (w: '1', h: '1'));
       expect(ResolutionMath.formatAspectAndMp(832, 1216), '13:19 · 1.01 MP');
       expect(ResolutionMath.formatAspectAndMp(1024, 1024), '1:1 · 1.05 MP');
     });

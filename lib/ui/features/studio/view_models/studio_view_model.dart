@@ -376,6 +376,8 @@ class StudioViewModel extends ChangeNotifier
       deckActiveTab: bootPrefs.deckActiveTab,
       canvasHistoryOpen: bootPrefs.canvasHistoryOpen,
       leftSidebarCollapsed: bootPrefs.leftSidebarCollapsed,
+      resolutionRatioMpMode: bootPrefs.resolutionRatioMpMode,
+      resolutionOpusFreeLocked: bootPrefs.resolutionOpusFreeLocked,
       promptStacked: bootPrefs.promptStacked,
       negativeStacked: bootPrefs.negativeStacked,
       promptTabbed: bootPrefs.promptTabbed,
