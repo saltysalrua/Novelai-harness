@@ -5556,5 +5556,267 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         expect(explicitFlags.isRemoteDeleted, isTrue);
       },
     );
+
+    test(
+      'CloudSyncPullRequest.toPayload and CloudSyncService.previewSync paginate truncated scopes, deduplicate merged items, and guard stalled cursors',
+      () async {
+        // 1. Verify CloudSyncPullRequest.toPayload includes pageLimit and filters follow-up scopes
+        const pullReq = CloudSyncPullRequest(
+          enabledScopes: [
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          ],
+          cursors: {'prompt_library': 5, 'prompt_inbox': 2},
+          fullScopes: ['prompt_inbox'],
+        );
+        final page1Payload = pullReq.toPayload('ns1');
+        expect(
+          page1Payload['pageLimit'],
+          CloudSyncPullRequest.defaultPageLimit,
+        );
+        expect(page1Payload.containsKey('pageCursors'), isFalse);
+
+        final page2Payload = pullReq.toPayload(
+          'ns1',
+          pageCursors: const {
+            'prompt_library': {'revision': 6, 'key': 'e_2'},
+          },
+          scopesOverride: const [CloudSyncScope.promptLibrary],
+        );
+        expect(page2Payload['scopes'], ['prompt_library']);
+        expect(page2Payload['cursors'], {'prompt_library': 5});
+        expect(page2Payload['fullScopes'], isEmpty);
+        expect(page2Payload['pageCursors'], {
+          'prompt_library': {'revision': 6, 'key': 'e_2'},
+        });
+
+        // 2. Multi-page pull across prompt_library (2 pages) & prompt_inbox (1 page) with overlap deduplication
+        final root = await Directory.systemTemp.createTemp('sync_page_test_');
+        addTearDown(() async {
+          if (root.existsSync()) {
+            await root.delete(recursive: true);
+          }
+        });
+        final lib = PromptLibraryService();
+        lib.setCustomStorageDirectory(root.path);
+
+        final capturedPullBodies = <Map<String, dynamic>>[];
+        final paginatedClient = MockClient((req) async {
+          expect(req.url.path, '/api/v2/sync/pull');
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          capturedPullBodies.add(body);
+          final pageCursors = body['pageCursors'] as Map<String, dynamic>?;
+          if (pageCursors == null) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'protocolVersion': 2,
+                  'namespace': 'ns1',
+                  'serverTime': '2026-12-20T00:00:00.000Z',
+                  'scopes': {
+                    'prompt_library': {
+                      'revision': 2,
+                      'unchanged': false,
+                      'hasMore': true,
+                      'nextPageCursor': {'revision': 1, 'key': 'e_1'},
+                      'entries': [
+                        {
+                          'id': 'e_1',
+                          'title': 'Entry 1',
+                          'category': '角色',
+                          'prompt': '1girl',
+                          'createdAt': '2026-12-20T00:00:00.000Z',
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                    'prompt_inbox': {
+                      'revision': 1,
+                      'unchanged': false,
+                      'hasMore': false,
+                      'documents': [
+                        {
+                          'docKey': 'inbox_1',
+                          'payload': {
+                            'id': 'inbox_1',
+                            'prompt': 'sketch',
+                            'createdAt': '2026-12-20T00:00:00.000Z',
+                            'updatedAt': '2026-12-20T00:00:00.000Z',
+                          },
+                          'blobHashes': const <String>[],
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                  },
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          // Page 2 returns only prompt_library (including an overlapping e_1 to verify deduplication)
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 2,
+                    'unchanged': false,
+                    'hasMore': false,
+                    'entries': [
+                      {
+                        'id': 'e_1',
+                        'title': 'Entry 1',
+                        'category': '角色',
+                        'prompt': '1girl',
+                        'createdAt': '2026-12-20T00:00:00.000Z',
+                        'updatedAt': '2026-12-20T00:00:00.000Z',
+                        'revision': 1,
+                      },
+                      {
+                        'id': 'e_2',
+                        'title': 'Entry 2',
+                        'category': '角色',
+                        'prompt': '1boy',
+                        'createdAt': '2026-12-20T00:01:00.000Z',
+                        'updatedAt': '2026-12-20T00:01:00.000Z',
+                        'revision': 2,
+                      },
+                    ],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok',
+          namespace: 'ns1',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          },
+        );
+        final svc = CloudSyncService(
+          libraryService: lib,
+          httpClient: paginatedClient,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        final adapter = _TestCloudSyncAdapter(config: const AppConfig());
+
+        final plan = await svc.previewSync(cfg, adapter: adapter);
+        expect(capturedPullBodies.length, 2);
+        expect(capturedPullBodies[0]['scopes'], [
+          'prompt_library',
+          'prompt_inbox',
+        ]);
+        expect(capturedPullBodies[1]['scopes'], ['prompt_library']);
+        expect(plan.httpRequests, 2);
+        expect(plan.dailyRequestsUsed, 2);
+        final promptItems = plan.items
+            .where((item) => item.scope == CloudSyncScope.promptLibrary)
+            .toList();
+        final inboxItems = plan.items
+            .where((item) => item.scope == CloudSyncScope.promptInbox)
+            .toList();
+        expect(promptItems.map((e) => e.itemKey).toSet(), {'e_1', 'e_2'});
+        expect(promptItems.length, 2);
+        expect(inboxItems.length, 1);
+
+        // 3. Older v2 Worker omitting hasMore completes in 1 request
+        var legacyV2Calls = 0;
+        final legacyV2Client = MockClient((req) async {
+          legacyV2Calls++;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 1,
+                    'unchanged': false,
+                    'entries': const <Object>[],
+                  },
+                  'prompt_inbox': {
+                    'revision': 0,
+                    'unchanged': true,
+                    'documents': const <Object>[],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final legacySvc = CloudSyncService(
+          libraryService: lib,
+          httpClient: legacyV2Client,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        final legacyPlan = await legacySvc.previewSync(cfg, adapter: adapter);
+        expect(legacyV2Calls, 1);
+        expect(legacyPlan.httpRequests, 1);
+
+        // 4. Stalled pagination cursor throws PromptLibrarySyncException cleanly
+        final stalledClient = MockClient((req) async {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 2,
+                    'unchanged': false,
+                    'hasMore': true,
+                    'nextPageCursor': {'revision': 1, 'key': 'stuck_id'},
+                    'entries': const <Object>[],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final stalledSvc = CloudSyncService(
+          libraryService: lib,
+          httpClient: stalledClient,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        await expectLater(
+          () => stalledSvc.previewSync(
+            const CloudSyncConfig(
+              endpoint: 'https://sync.example.com',
+              token: 'tok',
+              namespace: 'ns1',
+              enabledScopes: {CloudSyncScope.promptLibrary},
+            ),
+            adapter: adapter,
+          ),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+      },
+    );
   });
 }

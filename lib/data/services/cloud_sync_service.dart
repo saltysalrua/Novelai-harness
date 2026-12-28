@@ -403,12 +403,94 @@ class CloudSyncService {
         serverTimeUtc: serverTimeUtc,
         clientNowUtc: DateTime.now().toUtc(),
       );
-      final remoteScopesRaw = switch (pullJson['scopes']) {
-        final Map<Object?, Object?> rawScopes => Map<String, dynamic>.from(
-          rawScopes,
-        ),
-        _ => <String, dynamic>{},
-      };
+      final remoteScopesRaw = _normalizeRawScopesMap(pullJson['scopes']);
+      final previousPageCursors = <String, ({int revision, String key})>{};
+      var nextPageCursors = _extractNextPageCursors(
+        remoteScopesRaw,
+        previousPageCursors,
+      );
+      var pageCount = 1;
+
+      while (nextPageCursors.isNotEmpty) {
+        if (pageCount >= CloudSyncPullRequest.maxPullPages) {
+          await _recordDailyRequests(
+            state,
+            client.requestCount,
+            protocolVersion: workerProto,
+          );
+          throw const PromptLibrarySyncException(
+            '云端拉取分页超过安全上限 (${CloudSyncPullRequest.maxPullPages} 页)，已中止以防止无限循环',
+          );
+        }
+        if (isAuto && usedToday + client.requestCount >= budget) {
+          await _recordDailyRequests(
+            state,
+            client.requestCount,
+            protocolVersion: workerProto,
+          );
+          final usedAfter = (await _library.loadCloudSyncState())
+              .requestsUsedToday(nowUtc);
+          return _previewPlanner.buildBudgetSkippedPlan(
+            mode: mode,
+            state: state,
+            usedToday: usedAfter,
+            budget: budget,
+            nowUtc: nowUtc,
+          );
+        }
+
+        pageCount++;
+        status('正在分页拉取云端数据 (第 $pageCount 页)...');
+        previousPageCursors.addAll(nextPageCursors);
+        final pendingScopes = [
+          for (final scope in pullRequest.enabledScopes)
+            if (nextPageCursors.containsKey(scope.id)) scope,
+        ];
+        if (pendingScopes.isEmpty) break;
+
+        final pageCursorPayload = <String, Map<String, Object>>{
+          for (final entry in nextPageCursors.entries)
+            entry.key: {
+              'revision': entry.value.revision,
+              'key': entry.value.key,
+            },
+        };
+        final nextPullResp = await client.post(
+          pullUri,
+          headers: _authHeaders(
+            config,
+            extra: const {'Content-Type': 'application/json'},
+          ),
+          body: jsonEncode(
+            pullRequest.toPayload(
+              config.normalizedNamespace,
+              pageCursors: pageCursorPayload,
+              scopesOverride: pendingScopes,
+            ),
+          ),
+        );
+        final nextPullJson = await _decodeJsonResponseAsync(nextPullResp);
+        final nextScopesRaw = _normalizeRawScopesMap(nextPullJson['scopes']);
+        for (final scope in pendingScopes) {
+          final rawIncoming = nextScopesRaw[scope.id];
+          if (rawIncoming is! Map<Object?, Object?>) continue;
+          final incoming = Map<String, dynamic>.from(rawIncoming);
+          final rawExisting = remoteScopesRaw[scope.id];
+          if (rawExisting is! Map<Object?, Object?>) {
+            remoteScopesRaw[scope.id] = incoming;
+          } else {
+            remoteScopesRaw[scope.id] = _mergePaginatedScope(
+              Map<String, dynamic>.from(rawExisting),
+              incoming,
+              isPromptLibrary: scope == CloudSyncScope.promptLibrary,
+            );
+          }
+        }
+        nextPageCursors = _extractNextPageCursors(
+          nextScopesRaw,
+          previousPageCursors,
+        );
+      }
 
       await _recordDailyRequests(
         state,
@@ -934,6 +1016,89 @@ class CloudSyncService {
 
   static Map<String, dynamic> _mapOf(Object? raw) =>
       raw is Map ? Map<String, dynamic>.from(raw) : const <String, dynamic>{};
+
+  static Map<String, dynamic> _normalizeRawScopesMap(Object? raw) =>
+      switch (raw) {
+        final Map<Object?, Object?> rawScopes => Map<String, dynamic>.from(
+          rawScopes,
+        ),
+        _ => <String, dynamic>{},
+      };
+
+  static Map<String, ({int revision, String key})> _extractNextPageCursors(
+    Map<String, dynamic> pageScopesRaw,
+    Map<String, ({int revision, String key})> previousCursors,
+  ) {
+    final next = <String, ({int revision, String key})>{};
+    for (final entry in pageScopesRaw.entries) {
+      final scopeData = _mapOf(entry.value);
+      if (scopeData['hasMore'] != true) continue;
+      final cursorRaw = _mapOf(scopeData['nextPageCursor']);
+      final revRaw = cursorRaw['revision'];
+      final keyRaw = cursorRaw['key'];
+      if (revRaw is! num ||
+          revRaw.toInt() != revRaw ||
+          revRaw < 0 ||
+          keyRaw is! String ||
+          keyRaw.isEmpty) {
+        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${entry.key})');
+      }
+      final cursor = (revision: revRaw.toInt(), key: keyRaw);
+      final prev = previousCursors[entry.key];
+      if (prev != null &&
+          prev.revision == cursor.revision &&
+          prev.key == cursor.key) {
+        throw PromptLibrarySyncException(
+          '云端同步分页游标未推进 (${entry.key})，已中止以防止无限循环',
+        );
+      }
+      next[entry.key] = cursor;
+    }
+    return next;
+  }
+
+  static Map<String, dynamic> _mergePaginatedScope(
+    Map<String, dynamic> existing,
+    Map<String, dynamic> incoming, {
+    required bool isPromptLibrary,
+  }) {
+    final itemsField = isPromptLibrary ? 'entries' : 'documents';
+    final keyField = isPromptLibrary ? 'id' : 'docKey';
+    final mergedByKey = <String, Map<String, dynamic>>{};
+    final passthrough = <Object?>[];
+
+    void appendItems(Object? rawList) {
+      if (rawList is! List) return;
+      for (final item in rawList) {
+        if (item is Map) {
+          final map = Map<String, dynamic>.from(item);
+          final key = map[keyField];
+          if (key is String && key.isNotEmpty) {
+            mergedByKey[key] = map;
+          } else {
+            passthrough.add(map);
+          }
+        }
+      }
+    }
+
+    appendItems(existing[itemsField]);
+    appendItems(incoming[itemsField]);
+
+    final existingRev = (existing['revision'] as num?)?.toInt() ?? 0;
+    final incomingRev = (incoming['revision'] as num?)?.toInt() ?? 0;
+    final merged = Map<String, dynamic>.from(existing)
+      ..['revision'] = incomingRev > existingRev ? incomingRev : existingRev
+      ..['unchanged'] = false
+      ..['hasMore'] = incoming['hasMore'] == true
+      ..[itemsField] = <Object?>[...mergedByKey.values, ...passthrough];
+    if (incoming.containsKey('nextPageCursor')) {
+      merged['nextPageCursor'] = incoming['nextPageCursor'];
+    } else {
+      merged.remove('nextPageCursor');
+    }
+    return merged;
+  }
 
   static List<CloudSyncDocumentRecord> _parseDocs(Object? raw) {
     if (raw is! List) return const [];

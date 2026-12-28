@@ -3,7 +3,28 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "preset": "recommended",
+      "correctness": {
+        "noConstAssign": "error",
+        "noSwitchDeclarations": "error",
+        "noUndeclaredVariables": "error",
+        "noUnreachable": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "suspicious": {
+        "noDoubleEquals": "error",
+        "noEmptyBlockStatements": "error",
+        "noFallthroughSwitchClause": "error",
+        "noShadowRestrictedNames": "error",
+        "noVar": "error",
+        "useIsArray": "error"
+      },
+      "style": {
+        "noParameterAssign": "error",
+        "useConst": "error"
+      }
     }
   },
   "formatter": {

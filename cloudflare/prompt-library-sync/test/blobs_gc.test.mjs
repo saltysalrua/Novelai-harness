@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ORPHAN_CHUNK_GRACE_MS } from '../src/constants.js';
+import { MAX_BLOB_BYTES, ORPHAN_CHUNK_GRACE_MS } from '../src/constants.js';
+import {
+  base64ToBytes,
+  base64ToBytesFallback,
+  bytesToBase64,
+  bytesToBase64Fallback,
+} from '../src/http.js';
 import worker, { handleRequest } from '../src/worker.js';
 import {
   authedRequest,
@@ -599,4 +605,79 @@ test('enforces blob MIME allowlist and hardened download headers on write, read,
     jsonGetRes.headers.get('Cache-Control'),
     'private, max-age=31536000, immutable',
   );
+});
+
+test('streams multi-window blob GET (>4 chunks), validates Content-Length, rejects corrupt blobs with 500, and rejects oversized Content-Length early with 413', async () => {
+  const db = createD1Mock();
+  const env = makeEnv(db);
+
+  // 1. Early 413 rejection via numeric Content-Length header
+  const fakeHash = 'f'.repeat(64);
+  const earlyReject = await handleRequest(
+    authedRequest(`/api/blobs/${fakeHash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': String(MAX_BLOB_BYTES + 1),
+      },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+    env,
+  );
+  assert.equal(earlyReject.status, 413);
+  assert.equal((await earlyReject.json()).code, 'BLOB_TOO_LARGE');
+
+  // 2. Upload 1.5 MiB (6 chunks -> spans 2 chunk windows of 4 + 2 on GET)
+  const payload = new Uint8Array(1536 * 1024 + 17);
+  for (let i = 0; i < payload.length; i++) {
+    payload[i] = (i * 41 + 13) & 0xff;
+  }
+  const hash = await sha256Hex(payload);
+
+  const putRes = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'X-Blob-Ext': 'bin',
+      },
+      body: payload,
+    }),
+    env,
+  );
+  assert.equal(putRes.status, 200);
+  const putJson = await putRes.json();
+  assert.equal(putJson.chunkCount, 7);
+
+  // Streamed GET preserves exact bytes and Content-Length
+  const getRes = await handleRequest(authedRequest(`/api/blobs/${hash}`), env);
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.headers.get('Content-Length'), String(payload.length));
+  const downloaded = new Uint8Array(await getRes.arrayBuffer());
+  assert.deepEqual(downloaded, payload);
+
+  // 3. Delete one chunk -> GET must return 500 CORRUPT_BLOB before streaming
+  db._sqlite
+    .prepare('DELETE FROM sync_image_chunks WHERE hash = ? AND chunk_index = ?')
+    .run(hash, 5);
+  const corruptRes = await handleRequest(
+    authedRequest(`/api/blobs/${hash}`),
+    env,
+  );
+  assert.equal(corruptRes.status, 500);
+  assert.equal((await corruptRes.json()).code, 'CORRUPT_BLOB');
+});
+
+test('Base64 codecs and table-driven fallbacks round-trip 0, 1, 2, 3-byte remainders and 256 KiB buffers', () => {
+  for (const len of [0, 1, 2, 3, 4, 5, 6, 17, 1024, 256 * 1024]) {
+    const input = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+      input[i] = (i * 73 + 19) & 0xff;
+    }
+    const expectedB64 = Buffer.from(input).toString('base64');
+    assert.equal(bytesToBase64(input), expectedB64);
+    assert.equal(bytesToBase64Fallback(input), expectedB64);
+    assert.deepEqual(base64ToBytes(expectedB64), input);
+    assert.deepEqual(base64ToBytesFallback(expectedB64), input);
+  }
 });
