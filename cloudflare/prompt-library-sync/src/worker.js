@@ -27,6 +27,16 @@ import {
 import { handleV2Pull } from './sync_v2_pull.js';
 import { handleV2Push } from './sync_v2_push.js';
 
+/**
+ * @typedef {import('./http.js').WorkerEnv} WorkerEnv
+ */
+
+/**
+ * Routes an authenticated HTTP request to the matching v1, v2, or blob handler.
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @returns {Promise<Response>}
+ */
 export async function handleRequest(request, env) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
@@ -83,6 +93,7 @@ export async function handleRequest(request, env) {
   return errorResponse('未找到对应接口', 404, 'NOT_FOUND');
 }
 
+/** @type {{ fetch: (request: Request, env: WorkerEnv) => Promise<Response> }} */
 export default {
   async fetch(request, env) {
     try {

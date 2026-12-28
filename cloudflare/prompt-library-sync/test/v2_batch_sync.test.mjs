@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {
+  mapRowToDocument,
+  mapRowToEntry,
+  serializeDocumentRowToJson,
+  serializeEntryRowToJson,
+} from '../src/db.js';
 import { handleRequest } from '../src/worker.js';
 import {
   authedRequest,
@@ -310,4 +316,511 @@ test('sessions scope rejects path traversal in docKey and payload.sessionId', as
     env,
   );
   assert.equal(validRes.status, 200);
+});
+
+test('v2 pull supports keyset pagination, byte-budget truncation, covering indexes, and legacy unpaginated compatibility', async () => {
+  const db = createD1Mock(schemaSql);
+  const env = makeEnv(db);
+
+  // Verify covering keyset indexes are used by SQLite query planner
+  const entryPlan = db._sqlite
+    .prepare(
+      `EXPLAIN QUERY PLAN
+       SELECT * FROM sync_entries
+        WHERE namespace = ? AND revision >= ? AND (revision > ? OR (revision = ? AND id > ?))
+        ORDER BY revision ASC, id ASC LIMIT ?`,
+    )
+    .all('page-ns', 1, 1, 1, 'e_00', 10)
+    .map((r) => String(r.detail || ''))
+    .join('\n');
+  assert.ok(
+    entryPlan.includes('idx_sync_entries_ns_rev_id'),
+    `expected idx_sync_entries_ns_rev_id in query plan, got:\n${entryPlan}`,
+  );
+
+  const docPlan = db._sqlite
+    .prepare(
+      `EXPLAIN QUERY PLAN
+       SELECT * FROM sync_documents
+        WHERE namespace = ? AND scope = ? AND revision >= ? AND (revision > ? OR (revision = ? AND doc_key > ?))
+        ORDER BY revision ASC, doc_key ASC LIMIT ?`,
+    )
+    .all('page-ns', 'prompt_inbox', 1, 1, 1, 'd_00', 10)
+    .map((r) => String(r.detail || ''))
+    .join('\n');
+  assert.ok(
+    docPlan.includes('idx_sync_documents_ns_scope_rev_key'),
+    `expected idx_sync_documents_ns_scope_rev_key in query plan, got:\n${docPlan}`,
+  );
+
+  // Push 7 entries across 2 revisions and 5 inbox docs
+  const push1 = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'page-ns',
+        mode: 'merge',
+        prompt_library: {
+          entries: Array.from({ length: 4 }, (_, i) => ({
+            id: `e_${String(i).padStart(2, '0')}`,
+            title: `Entry ${i}`,
+            category: '角色',
+            prompt: `1girl, tag_${i}`,
+            tags: ['t1', `tag_${i}`],
+            createdAt: '2026-12-20T00:00:00.000Z',
+            updatedAt: '2026-12-20T00:00:00.000Z',
+          })),
+        },
+        documents: {
+          prompt_inbox: Array.from({ length: 5 }, (_, i) => ({
+            docKey: `inbox_${String(i).padStart(2, '0')}`,
+            payload: { idx: i, text: `hello_${i}` },
+            blobHashes: [],
+            updatedAt: '2026-12-20T00:00:00.000Z',
+          })),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(push1.status, 200);
+
+  const push2 = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'page-ns',
+        mode: 'merge',
+        prompt_library: {
+          entries: Array.from({ length: 3 }, (_, i) => ({
+            id: `e_${String(i + 4).padStart(2, '0')}`,
+            title: `Entry ${i + 4}`,
+            category: '角色',
+            prompt: `1boy, tag_${i + 4}`,
+            createdAt: '2026-12-20T01:00:00.000Z',
+            updatedAt: '2026-12-20T01:00:00.000Z',
+          })),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(push2.status, 200);
+
+  // Health advertises pull_pagination_v2
+  const health = await (
+    await handleRequest(authedRequest('/api/health?namespace=page-ns'), env)
+  ).json();
+  assert.ok(health.capabilities.includes('pull_pagination_v2'));
+
+  // Legacy unpaginated pull omits hasMore / nextPageCursor and returns all rows
+  const legacyPull = await (
+    await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'page-ns',
+          scopes: ['prompt_library', 'prompt_inbox'],
+          fullScopes: ['prompt_library', 'prompt_inbox'],
+        }),
+      }),
+      env,
+    )
+  ).json();
+  assert.equal(legacyPull.scopes.prompt_library.entries.length, 7);
+  assert.equal(legacyPull.scopes.prompt_inbox.documents.length, 5);
+  assert.equal('hasMore' in legacyPull.scopes.prompt_library, false);
+  assert.equal('nextPageCursor' in legacyPull.scopes.prompt_library, false);
+
+  // Paginated pull with pageLimit=3 walks both scopes cleanly and matches legacy pull
+  const collectedEntries = [];
+  const collectedDocs = [];
+  let scopesToFetch = ['prompt_library', 'prompt_inbox'];
+  let pageCursors;
+  let pages = 0;
+  while (scopesToFetch.length > 0) {
+    pages++;
+    const pageJson = await (
+      await handleRequest(
+        authedRequest('/api/v2/sync/pull', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            namespace: 'page-ns',
+            scopes: scopesToFetch,
+            fullScopes: scopesToFetch,
+            pageLimit: 3,
+            ...(pageCursors ? { pageCursors } : {}),
+          }),
+        }),
+        env,
+      )
+    ).json();
+
+    const nextScopes = [];
+    const nextCursors = {};
+    for (const scope of scopesToFetch) {
+      const scopeData = pageJson.scopes[scope];
+      if (scope === 'prompt_library') {
+        assert.equal(scopeData.revision, 2);
+        collectedEntries.push(...scopeData.entries);
+      } else {
+        assert.equal(scopeData.revision, 1);
+        collectedDocs.push(...scopeData.documents);
+      }
+      if (scopeData.hasMore) {
+        assert.ok(scopeData.nextPageCursor);
+        nextScopes.push(scope);
+        nextCursors[scope] = scopeData.nextPageCursor;
+      }
+    }
+    scopesToFetch = nextScopes;
+    pageCursors = nextScopes.length > 0 ? nextCursors : undefined;
+  }
+
+  assert.equal(pages, 3);
+  assert.deepEqual(collectedEntries, legacyPull.scopes.prompt_library.entries);
+  assert.deepEqual(collectedDocs, legacyPull.scopes.prompt_inbox.documents);
+
+  // Large sessions payloads trigger response byte-budget pagination even with large pageLimit
+  const bigText = 'x'.repeat(450 * 1024);
+  const bigPush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'big-ns',
+        mode: 'merge',
+        documents: {
+          sessions: Array.from({ length: 6 }, (_, i) => ({
+            docKey: `session:big_${i}`,
+            payload: { sessionId: `big_${i}`, jsonl: bigText },
+            updatedAt: '2026-12-20T02:00:00.000Z',
+          })),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(bigPush.status, 200);
+
+  const bigPage1 = await (
+    await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'big-ns',
+          scopes: ['sessions'],
+          fullScopes: ['sessions'],
+          pageLimit: 50,
+        }),
+      }),
+      env,
+    )
+  ).json();
+  assert.equal(bigPage1.scopes.sessions.hasMore, true);
+  assert.ok(bigPage1.scopes.sessions.documents.length < 6);
+  assert.ok(bigPage1.scopes.sessions.nextPageCursor);
+
+  // Multi-byte UTF-8 CJK payloads (6 * 150,000 Chinese chars = ~2.7 MB UTF-8, < 1M UTF-16 code units)
+  // must enforce the 2 MiB UTF-8 byte cap including envelope/cursor overhead
+  const cjkText = '汉'.repeat(150_000);
+  const cjkPush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'cjk-ns',
+        mode: 'merge',
+        documents: {
+          sessions: Array.from({ length: 6 }, (_, i) => ({
+            docKey: `session:cjk_${i}`,
+            payload: { sessionId: `cjk_${i}`, jsonl: cjkText },
+            updatedAt: '2026-12-20T03:00:00.000Z',
+          })),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(cjkPush.status, 200);
+
+  const cjkCollected = [];
+  let cjkPageCursors;
+  let cjkPages = 0;
+  while (true) {
+    cjkPages++;
+    const cjkResp = await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'cjk-ns',
+          scopes: ['sessions'],
+          fullScopes: ['sessions'],
+          pageLimit: 200,
+          ...(cjkPageCursors ? { pageCursors: cjkPageCursors } : {}),
+        }),
+      }),
+      env,
+    );
+    assert.equal(cjkResp.status, 200);
+    const rawBody = await cjkResp.text();
+    const utf8Bytes = Buffer.byteLength(rawBody, 'utf8');
+    assert.ok(
+      utf8Bytes <= 2 * 1024 * 1024,
+      `expected UTF-8 response <= 2 MiB, got ${utf8Bytes} bytes on page ${cjkPages}`,
+    );
+    const cjkJson = JSON.parse(rawBody);
+    cjkCollected.push(...cjkJson.scopes.sessions.documents);
+    if (!cjkJson.scopes.sessions.hasMore) break;
+    assert.ok(cjkJson.scopes.sessions.nextPageCursor);
+    cjkPageCursors = { sessions: cjkJson.scopes.sessions.nextPageCursor };
+  }
+  assert.ok(cjkPages >= 2);
+  assert.equal(cjkCollected.length, 6);
+  assert.deepEqual(
+    cjkCollected.map((d) => d.docKey),
+    Array.from({ length: 6 }, (_, i) => `session:cjk_${i}`),
+  );
+
+  // Multi-scope large payloads must not skip byte-budget check on each scope's first item
+  // and must defer overflow scopes cleanly so follow-up pages retrieve all scopes
+  const multiScopeCjk = '字'.repeat(400_000); // 1.2 MB UTF-8 per doc
+  const multiScopePush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'multi-cjk-ns',
+        mode: 'merge',
+        documents: {
+          sessions: [
+            {
+              docKey: 'session:ms_0',
+              payload: { sessionId: 'ms_0', jsonl: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+            {
+              docKey: 'session:ms_1',
+              payload: { sessionId: 'ms_1', jsonl: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+          ],
+          prompt_inbox: [
+            {
+              docKey: 'inbox:ms_0',
+              payload: { id: 'ms_0', prompt: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+            {
+              docKey: 'inbox:ms_1',
+              payload: { id: 'ms_1', prompt: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(multiScopePush.status, 200);
+
+  const multiCollected = { sessions: [], prompt_inbox: [] };
+  let multiScopes = ['sessions', 'prompt_inbox'];
+  let multiCursors;
+  let multiPages = 0;
+  let sawDeferredScope = false;
+  while (multiScopes.length > 0) {
+    multiPages++;
+    assert.ok(multiPages <= 10, 'multi-scope pagination exceeded 10 pages');
+    const resp = await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'multi-cjk-ns',
+          scopes: multiScopes,
+          fullScopes: multiScopes,
+          pageLimit: 200,
+          ...(multiCursors && Object.keys(multiCursors).length > 0
+            ? { pageCursors: multiCursors }
+            : {}),
+        }),
+      }),
+      env,
+    );
+    assert.equal(resp.status, 200);
+    const rawBody = await resp.text();
+    const utf8Bytes = Buffer.byteLength(rawBody, 'utf8');
+    assert.ok(
+      utf8Bytes <= 2 * 1024 * 1024,
+      `expected multi-scope UTF-8 response <= 2 MiB, got ${utf8Bytes} bytes on page ${multiPages}`,
+    );
+    const json = JSON.parse(rawBody);
+    const nextScopes = [];
+    const nextCursors = {};
+    for (const scope of multiScopes) {
+      const scopeData = json.scopes[scope];
+      multiCollected[scope].push(...scopeData.documents);
+      if (scopeData.hasMore) {
+        if (scopeData.documents.length === 0) {
+          sawDeferredScope = true;
+        }
+        nextScopes.push(scope);
+        if (scopeData.nextPageCursor) {
+          nextCursors[scope] = scopeData.nextPageCursor;
+        }
+      }
+    }
+    multiScopes = nextScopes;
+    multiCursors = nextCursors;
+  }
+  assert.equal(sawDeferredScope, true);
+  assert.deepEqual(
+    multiCollected.sessions.map((d) => d.docKey),
+    ['session:ms_0', 'session:ms_1'],
+  );
+  assert.deepEqual(
+    multiCollected.prompt_inbox.map((d) => d.docKey),
+    ['inbox:ms_0', 'inbox:ms_1'],
+  );
+
+  // Malformed pageLimit and pageCursors return 400
+  for (const badBody of [
+    { namespace: 'page-ns', scopes: ['prompt_library'], pageLimit: 0 },
+    { namespace: 'page-ns', scopes: ['prompt_library'], pageLimit: -5 },
+    { namespace: 'page-ns', scopes: ['prompt_library'], pageLimit: '10' },
+    { namespace: 'page-ns', scopes: ['prompt_library'], pageCursors: [] },
+    {
+      namespace: 'page-ns',
+      scopes: ['prompt_library'],
+      pageCursors: { prompt_library: { revision: -1, key: 'a' } },
+    },
+    {
+      namespace: 'page-ns',
+      scopes: ['prompt_library'],
+      pageCursors: { prompt_library: { revision: 1, key: '' } },
+    },
+  ]) {
+    const res = await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(badBody),
+      }),
+      env,
+    );
+    assert.equal(res.status, 400);
+  }
+});
+
+test('raw JSON row serialization matches mapRowToEntry and mapRowToDocument for clean and legacy malformed rows', async () => {
+  const db = createD1Mock(schemaSql);
+  const env = makeEnv(db);
+
+  // Insert a legacy malformed entry row and document row directly into SQLite
+  db._sqlite
+    .prepare(
+      `INSERT INTO sync_meta (namespace, revision, updated_at) VALUES ('raw-ns', 1, '2026-12-20T00:00:00.000Z')`,
+    )
+    .run();
+  db._sqlite
+    .prepare(
+      `INSERT INTO sync_scope_meta (namespace, scope, revision, updated_at) VALUES ('raw-ns', 'preferences', 1, '2026-12-20T00:00:00.000Z')`,
+    )
+    .run();
+  db._sqlite
+    .prepare(
+      `INSERT INTO sync_entries (
+         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt,
+         tags_json, is_favorite, is_builtin, preview_hash, preview_ext,
+         characters_json, linked_ids_json, references_json, vibes_json,
+         created_at, updated_at, deleted_at, revision
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      'raw-ns',
+      'bad_entry',
+      'Quote " & \\ Backslash',
+      '角色',
+      'Series',
+      'line1\nline2',
+      '',
+      '',
+      '',
+      '{not-an-array}',
+      1,
+      0,
+      null,
+      null,
+      'not-json',
+      '',
+      '{"wrong":"type"}',
+      '[broken',
+      '2026-12-20T00:00:00.000Z',
+      '2026-12-20T00:00:00.000Z',
+      null,
+      1,
+    );
+  db._sqlite
+    .prepare(
+      `INSERT INTO sync_documents (
+         namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      'raw-ns',
+      'preferences',
+      'bad_doc',
+      '[1, 2, 3]',
+      '{broken}',
+      '2026-12-20T00:00:00.000Z',
+      null,
+      1,
+    );
+
+  const entryRow = db._sqlite
+    .prepare("SELECT * FROM sync_entries WHERE id = 'bad_entry'")
+    .get();
+  const docRow = db._sqlite
+    .prepare("SELECT * FROM sync_documents WHERE doc_key = 'bad_doc'")
+    .get();
+
+  assert.deepEqual(
+    JSON.parse(serializeEntryRowToJson(entryRow)),
+    mapRowToEntry(entryRow),
+  );
+  assert.deepEqual(
+    JSON.parse(serializeDocumentRowToJson(docRow)),
+    mapRowToDocument(docRow),
+  );
+
+  // Pull through handleV2Pull must return valid JSON matching mapRowToEntry/mapRowToDocument
+  const pullRes = await handleRequest(
+    authedRequest('/api/v2/sync/pull', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'raw-ns',
+        scopes: ['prompt_library', 'preferences'],
+        fullScopes: ['prompt_library', 'preferences'],
+      }),
+    }),
+    env,
+  );
+  assert.equal(pullRes.status, 200);
+  const pullJson = await pullRes.json();
+  assert.deepEqual(
+    pullJson.scopes.prompt_library.entries[0],
+    mapRowToEntry(entryRow),
+  );
+  assert.deepEqual(
+    pullJson.scopes.preferences.documents[0],
+    mapRowToDocument(docRow),
+  );
 });

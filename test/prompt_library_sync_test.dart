@@ -5556,5 +5556,529 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         expect(explicitFlags.isRemoteDeleted, isTrue);
       },
     );
+
+    test(
+      'CloudSyncPullRequest.toPayload and CloudSyncService.previewSync paginate truncated scopes, deduplicate merged items, and guard stalled cursors',
+      () async {
+        // 1. Verify CloudSyncPullRequest.toPayload includes pageLimit and filters follow-up scopes
+        const pullReq = CloudSyncPullRequest(
+          enabledScopes: [
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          ],
+          cursors: {'prompt_library': 5, 'prompt_inbox': 2},
+          fullScopes: ['prompt_inbox'],
+        );
+        final page1Payload = pullReq.toPayload('ns1');
+        expect(
+          page1Payload['pageLimit'],
+          CloudSyncPullRequest.defaultPageLimit,
+        );
+        expect(page1Payload.containsKey('pageCursors'), isFalse);
+
+        final page2Payload = pullReq.toPayload(
+          'ns1',
+          pageCursors: const {
+            'prompt_library': {'revision': 6, 'key': 'e_2'},
+          },
+          scopesOverride: const [CloudSyncScope.promptLibrary],
+        );
+        expect(page2Payload['scopes'], ['prompt_library']);
+        expect(page2Payload['cursors'], {'prompt_library': 5});
+        expect(page2Payload['fullScopes'], isEmpty);
+        expect(page2Payload['pageCursors'], {
+          'prompt_library': {'revision': 6, 'key': 'e_2'},
+        });
+
+        // 2. Multi-page pull across prompt_library (2 pages) & prompt_inbox (1 page) with overlap deduplication
+        final root = await Directory.systemTemp.createTemp('sync_page_test_');
+        addTearDown(() async {
+          if (root.existsSync()) {
+            await root.delete(recursive: true);
+          }
+        });
+        final lib = PromptLibraryService();
+        lib.setCustomStorageDirectory(root.path);
+
+        final capturedPullBodies = <Map<String, dynamic>>[];
+        final paginatedClient = MockClient((req) async {
+          expect(req.url.path, '/api/v2/sync/pull');
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          capturedPullBodies.add(body);
+          final pageCursors = body['pageCursors'] as Map<String, dynamic>?;
+          if (pageCursors == null) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'protocolVersion': 2,
+                  'namespace': 'ns1',
+                  'serverTime': '2026-12-20T00:00:00.000Z',
+                  'scopes': {
+                    'prompt_library': {
+                      'revision': 2,
+                      'unchanged': false,
+                      'hasMore': true,
+                      'nextPageCursor': {'revision': 1, 'key': 'e_1'},
+                      'entries': [
+                        {
+                          'id': 'e_1',
+                          'title': 'Entry 1',
+                          'category': '角色',
+                          'prompt': '1girl',
+                          'createdAt': '2026-12-20T00:00:00.000Z',
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                    'prompt_inbox': {
+                      'revision': 1,
+                      'unchanged': false,
+                      'hasMore': false,
+                      'documents': [
+                        {
+                          'docKey': 'inbox_1',
+                          'payload': {
+                            'id': 'inbox_1',
+                            'prompt': 'sketch',
+                            'createdAt': '2026-12-20T00:00:00.000Z',
+                            'updatedAt': '2026-12-20T00:00:00.000Z',
+                          },
+                          'blobHashes': const <String>[],
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                  },
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          // Page 2 returns only prompt_library (including an overlapping e_1 to verify deduplication)
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 2,
+                    'unchanged': false,
+                    'hasMore': false,
+                    'entries': [
+                      {
+                        'id': 'e_1',
+                        'title': 'Entry 1',
+                        'category': '角色',
+                        'prompt': '1girl',
+                        'createdAt': '2026-12-20T00:00:00.000Z',
+                        'updatedAt': '2026-12-20T00:00:00.000Z',
+                        'revision': 1,
+                      },
+                      {
+                        'id': 'e_2',
+                        'title': 'Entry 2',
+                        'category': '角色',
+                        'prompt': '1boy',
+                        'createdAt': '2026-12-20T00:01:00.000Z',
+                        'updatedAt': '2026-12-20T00:01:00.000Z',
+                        'revision': 2,
+                      },
+                    ],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok',
+          namespace: 'ns1',
+          enabledScopes: {
+            CloudSyncScope.promptLibrary,
+            CloudSyncScope.promptInbox,
+          },
+        );
+        final svc = CloudSyncService(
+          libraryService: lib,
+          httpClient: paginatedClient,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        final adapter = _TestCloudSyncAdapter(config: const AppConfig());
+
+        final plan = await svc.previewSync(cfg, adapter: adapter);
+        expect(capturedPullBodies.length, 2);
+        expect(capturedPullBodies[0]['scopes'], [
+          'prompt_library',
+          'prompt_inbox',
+        ]);
+        expect(capturedPullBodies[1]['scopes'], ['prompt_library']);
+        expect(plan.httpRequests, 2);
+        expect(plan.dailyRequestsUsed, 2);
+        final promptItems = plan.items
+            .where((item) => item.scope == CloudSyncScope.promptLibrary)
+            .toList();
+        final inboxItems = plan.items
+            .where((item) => item.scope == CloudSyncScope.promptInbox)
+            .toList();
+        expect(promptItems.map((e) => e.itemKey).toSet(), {'e_1', 'e_2'});
+        expect(promptItems.length, 2);
+        expect(inboxItems.length, 1);
+
+        // 3. Older v2 Worker omitting hasMore completes in 1 request
+        var legacyV2Calls = 0;
+        final legacyV2Client = MockClient((req) async {
+          legacyV2Calls++;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 1,
+                    'unchanged': false,
+                    'entries': const <Object>[],
+                  },
+                  'prompt_inbox': {
+                    'revision': 0,
+                    'unchanged': true,
+                    'documents': const <Object>[],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final legacySvc = CloudSyncService(
+          libraryService: lib,
+          httpClient: legacyV2Client,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        final legacyPlan = await legacySvc.previewSync(cfg, adapter: adapter);
+        expect(legacyV2Calls, 1);
+        expect(legacyPlan.httpRequests, 1);
+
+        // 4. Stalled pagination cursor throws PromptLibrarySyncException cleanly
+        final stalledClient = MockClient((req) async {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_library': {
+                    'revision': 2,
+                    'unchanged': false,
+                    'hasMore': true,
+                    'nextPageCursor': {'revision': 1, 'key': 'stuck_id'},
+                    'entries': const <Object>[],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final stalledSvc = CloudSyncService(
+          libraryService: lib,
+          httpClient: stalledClient,
+          blobCacheRootProvider: () async => '${root.path}/cache',
+        );
+        await expectLater(
+          () => stalledSvc.previewSync(
+            const CloudSyncConfig(
+              endpoint: 'https://sync.example.com',
+              token: 'tok',
+              namespace: 'ns1',
+              enabledScopes: {CloudSyncScope.promptLibrary},
+            ),
+            adapter: adapter,
+          ),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+
+        // 5. Missing scope on follow-up page aborts previewSync without committing partial state or advancing scopeRevisions
+        final missingPageRoot = await Directory.systemTemp.createTemp(
+          'sync_missing_page_',
+        );
+        addTearDown(() async {
+          if (missingPageRoot.existsSync()) {
+            await missingPageRoot.delete(recursive: true);
+          }
+        });
+        final missingLib = PromptLibraryService();
+        missingLib.setCustomStorageDirectory(missingPageRoot.path);
+        var missingPageCalls = 0;
+        final missingScopeClient = MockClient((req) async {
+          missingPageCalls++;
+          if (missingPageCalls == 1) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'protocolVersion': 2,
+                  'namespace': 'ns1',
+                  'serverTime': '2026-12-20T00:00:00.000Z',
+                  'scopes': {
+                    'prompt_library': {
+                      'revision': 2,
+                      'unchanged': false,
+                      'hasMore': true,
+                      'nextPageCursor': {'revision': 1, 'key': 'e_1'},
+                      'entries': [
+                        {
+                          'id': 'e_1',
+                          'title': 'Entry 1',
+                          'category': '角色',
+                          'prompt': '1girl',
+                          'createdAt': '2026-12-20T00:00:00.000Z',
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                  },
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          // Page 2 returns HTTP 200 ok=true with empty scopes={}
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': const <String, Object>{},
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final missingSvc = CloudSyncService(
+          libraryService: missingLib,
+          httpClient: missingScopeClient,
+          blobCacheRootProvider: () async => '${missingPageRoot.path}/cache',
+        );
+        await expectLater(
+          () => missingSvc.sync(
+            const CloudSyncConfig(
+              endpoint: 'https://sync.example.com',
+              token: 'tok',
+              namespace: 'ns1',
+              enabledScopes: {CloudSyncScope.promptLibrary},
+            ),
+            adapter: adapter,
+          ),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+        final stateAfterMissing = await missingLib.loadCloudSyncState();
+        expect(stateAfterMissing.scopeRevisions['prompt_library'], isNull);
+        expect(await missingLib.loadEntries(), isEmpty);
+
+        // 6. Malformed entries/documents list on follow-up page aborts previewSync
+        var malformedCalls = 0;
+        final malformedListClient = MockClient((req) async {
+          malformedCalls++;
+          if (malformedCalls == 1) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'protocolVersion': 2,
+                  'namespace': 'ns1',
+                  'serverTime': '2026-12-20T00:00:00.000Z',
+                  'scopes': {
+                    'prompt_inbox': {
+                      'revision': 2,
+                      'unchanged': false,
+                      'hasMore': true,
+                      'nextPageCursor': {'revision': 1, 'key': 'inbox_1'},
+                      'documents': [
+                        {
+                          'docKey': 'inbox_1',
+                          'payload': {
+                            'id': 'inbox_1',
+                            'prompt': 'sketch',
+                            'createdAt': '2026-12-20T00:00:00.000Z',
+                            'updatedAt': '2026-12-20T00:00:00.000Z',
+                          },
+                          'blobHashes': const <String>[],
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                  },
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_inbox': {
+                    'revision': 2,
+                    'unchanged': false,
+                    'hasMore': false,
+                    'documents': 'not-a-list',
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final malformedSvc = CloudSyncService(
+          libraryService: missingLib,
+          httpClient: malformedListClient,
+          blobCacheRootProvider: () async => '${missingPageRoot.path}/cache',
+        );
+        await expectLater(
+          () => malformedSvc.previewSync(
+            const CloudSyncConfig(
+              endpoint: 'https://sync.example.com',
+              token: 'tok',
+              namespace: 'ns1',
+              enabledScopes: {CloudSyncScope.promptInbox},
+            ),
+            adapter: adapter,
+          ),
+          throwsA(isA<PromptLibrarySyncException>()),
+        );
+
+        // 7. Deferred scope (empty items + hasMore=true without nextPageCursor) continues cleanly on next page
+        final deferredBodies = <Map<String, dynamic>>[];
+        final deferredClient = MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          deferredBodies.add(body);
+          if (deferredBodies.length == 1) {
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'protocolVersion': 2,
+                  'namespace': 'ns1',
+                  'serverTime': '2026-12-20T00:00:00.000Z',
+                  'scopes': {
+                    'prompt_library': {
+                      'revision': 1,
+                      'unchanged': false,
+                      'hasMore': false,
+                      'entries': [
+                        {
+                          'id': 'e_def_1',
+                          'title': 'Deferred 1',
+                          'category': '角色',
+                          'prompt': '1girl',
+                          'createdAt': '2026-12-20T00:00:00.000Z',
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                          'revision': 1,
+                        },
+                      ],
+                    },
+                    'prompt_inbox': {
+                      'revision': 1,
+                      'unchanged': false,
+                      'hasMore': true,
+                      'documents': const <Object>[],
+                    },
+                  },
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'ok': true,
+                'protocolVersion': 2,
+                'namespace': 'ns1',
+                'serverTime': '2026-12-20T00:00:00.000Z',
+                'scopes': {
+                  'prompt_inbox': {
+                    'revision': 1,
+                    'unchanged': false,
+                    'hasMore': false,
+                    'documents': [
+                      {
+                        'docKey': 'inbox_def_1',
+                        'payload': {
+                          'id': 'inbox_def_1',
+                          'prompt': 'deferred inbox',
+                          'createdAt': '2026-12-20T00:00:00.000Z',
+                          'updatedAt': '2026-12-20T00:00:00.000Z',
+                        },
+                        'blobHashes': const <String>[],
+                        'updatedAt': '2026-12-20T00:00:00.000Z',
+                        'revision': 1,
+                      },
+                    ],
+                  },
+                },
+              }),
+            ),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        });
+        final deferredSvc = CloudSyncService(
+          libraryService: missingLib,
+          httpClient: deferredClient,
+          blobCacheRootProvider: () async => '${missingPageRoot.path}/cache',
+        );
+        final deferredPlan = await deferredSvc.previewSync(
+          cfg,
+          adapter: adapter,
+        );
+        expect(deferredBodies.length, 2);
+        expect(deferredBodies[1]['scopes'], ['prompt_inbox']);
+        expect(deferredBodies[1].containsKey('pageCursors'), isFalse);
+        expect(deferredPlan.items.map((item) => item.itemKey).toSet(), {
+          'e_def_1',
+          'inbox_def_1',
+        });
+      },
+    );
   });
 }

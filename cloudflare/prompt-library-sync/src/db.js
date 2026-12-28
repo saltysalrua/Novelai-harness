@@ -9,74 +9,262 @@ import {
 import { parseTimestampMs } from './http.js';
 import { parseJsonArrayField, parseJsonObjectField } from './sanitizers.js';
 
+/**
+ * @typedef {import('./http.js').D1Database} D1Database
+ * @typedef {import('./http.js').D1PreparedStatement} D1PreparedStatement
+ * @typedef {import('./http.js').D1Result} D1Result
+ * @typedef {import('./sanitizers.js').NormalizedPromptEntry} NormalizedPromptEntry
+ * @typedef {import('./sanitizers.js').NormalizedSyncDocument} NormalizedSyncDocument
+ */
+
+/**
+ * @typedef {Object} SyncEntryWirePayload
+ * @property {string} id
+ * @property {string} title
+ * @property {string} category
+ * @property {string} series
+ * @property {string} prompt
+ * @property {string} negativePrompt
+ * @property {string} prefixPrompt
+ * @property {string} suffixPrompt
+ * @property {string[]} tags
+ * @property {boolean} isFavorite
+ * @property {boolean} isBuiltin
+ * @property {string | null} previewHash
+ * @property {string | null} previewExt
+ * @property {unknown[]} characterPrompts
+ * @property {unknown[]} linkedEntryIds
+ * @property {unknown[]} preciseReferences
+ * @property {unknown[]} vibeReferences
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ * @property {string | null} deletedAt
+ * @property {number} revision
+ */
+
+/**
+ * @typedef {Object} SyncDocumentWirePayload
+ * @property {string} docKey
+ * @property {Record<string, unknown>} payload
+ * @property {string[]} blobHashes
+ * @property {string} updatedAt
+ * @property {string | null} deletedAt
+ * @property {number} revision
+ */
+
+/**
+ * @typedef {Object} StatementBatchPlan
+ * @property {D1PreparedStatement[]} statements
+ * @property {number[]} byteSizes
+ */
+
+/**
+ * Maps a `sync_entries` D1 row to its wire JSON object representation.
+ * @param {Record<string, unknown>} row
+ * @returns {SyncEntryWirePayload}
+ */
 export function mapRowToEntry(row) {
-  let tags = [];
-  if (typeof row.tags_json === 'string' && row.tags_json.trim()) {
-    try {
-      const parsed = JSON.parse(row.tags_json);
-      if (Array.isArray(parsed)) {
-        tags = parsed.map((t) => String(t));
-      }
-    } catch {
-      tags = [];
-    }
-  }
+  const tags = parseJsonArrayField(row.tags_json).map((t) => String(t));
 
   return {
-    id: row.id,
-    title: row.title,
-    category: row.category,
+    id: String(row.id ?? ''),
+    title: String(row.title ?? ''),
+    category: String(row.category ?? ''),
     series: typeof row.series === 'string' ? row.series : '',
-    prompt: row.prompt,
-    negativePrompt: row.negative_prompt ?? '',
-    prefixPrompt: row.prefix_prompt ?? '',
-    suffixPrompt: row.suffix_prompt ?? '',
+    prompt: String(row.prompt ?? ''),
+    negativePrompt: String(row.negative_prompt ?? ''),
+    prefixPrompt: String(row.prefix_prompt ?? ''),
+    suffixPrompt: String(row.suffix_prompt ?? ''),
     tags,
     isFavorite: Boolean(row.is_favorite),
     isBuiltin: Boolean(row.is_builtin),
-    previewHash: row.preview_hash || null,
-    previewExt: row.preview_ext || null,
+    previewHash: row.preview_hash ? String(row.preview_hash) : null,
+    previewExt: row.preview_ext ? String(row.preview_ext) : null,
     characterPrompts: parseJsonArrayField(row.characters_json),
     linkedEntryIds: parseJsonArrayField(row.linked_ids_json),
     preciseReferences: parseJsonArrayField(row.references_json),
     vibeReferences: parseJsonArrayField(row.vibes_json),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    deletedAt: row.deleted_at || null,
+    createdAt: String(row.created_at ?? ''),
+    updatedAt: String(row.updated_at ?? ''),
+    deletedAt: row.deleted_at ? String(row.deleted_at) : null,
     revision: Number(row.revision ?? 0),
   };
 }
 
+/**
+ * Maps a `sync_documents` D1 row to its wire JSON object representation.
+ * @param {Record<string, unknown>} row
+ * @returns {SyncDocumentWirePayload}
+ */
 export function mapRowToDocument(row) {
   return {
-    docKey: row.doc_key,
+    docKey: String(row.doc_key ?? ''),
     payload: parseJsonObjectField(row.payload_json),
     blobHashes: parseJsonArrayField(row.blob_hashes_json).map((x) => String(x)),
-    updatedAt: row.updated_at,
-    deletedAt: row.deleted_at || null,
+    updatedAt: String(row.updated_at ?? ''),
+    deletedAt: row.deleted_at ? String(row.deleted_at) : null,
     revision: Number(row.revision ?? 0),
   };
 }
 
+/**
+ * Resolves a stored JSON array column into a safe raw JSON array string without reparsing valid rows
+ * when SQLite `json_valid(...)` confirms validity.
+ * @param {unknown} raw
+ * @param {unknown} validHint
+ * @param {boolean} [stringifyElements=false]
+ * @returns {string}
+ */
+function resolveRawJsonArray(raw, validHint, stringifyElements = false) {
+  if (raw === '[]') return '[]';
+  if (typeof raw !== 'string') return '[]';
+  const trimmed = raw.trim();
+  if (
+    trimmed.length < 2 ||
+    trimmed[0] !== '[' ||
+    trimmed[trimmed.length - 1] !== ']'
+  ) {
+    return '[]';
+  }
+  if (validHint === 1) {
+    return trimmed;
+  }
+  if (validHint === 0) {
+    return '[]';
+  }
+  const parsed = parseJsonArrayField(trimmed);
+  if (stringifyElements) {
+    return JSON.stringify(parsed.map((item) => String(item)));
+  }
+  return JSON.stringify(parsed);
+}
+
+/**
+ * Resolves a stored JSON object column into a safe raw JSON object string without reparsing valid rows
+ * when SQLite `json_valid(...)` confirms validity.
+ * @param {unknown} raw
+ * @param {unknown} validHint
+ * @returns {string}
+ */
+function resolveRawJsonObject(raw, validHint) {
+  if (raw === '{}') return '{}';
+  if (typeof raw !== 'string') return '{}';
+  const trimmed = raw.trim();
+  if (
+    trimmed.length < 2 ||
+    trimmed[0] !== '{' ||
+    trimmed[trimmed.length - 1] !== '}'
+  ) {
+    return '{}';
+  }
+  if (validHint === 1) {
+    return trimmed;
+  }
+  if (validHint === 0) {
+    return '{}';
+  }
+  return JSON.stringify(parseJsonObjectField(trimmed));
+}
+
+/**
+ * Serializes a `sync_entries` D1 row directly into a JSON string without double-serializing stored JSON columns.
+ * @param {Record<string, unknown>} row
+ * @returns {string}
+ */
+export function serializeEntryRowToJson(row) {
+  const revisionNum = Number(row.revision ?? 0);
+  const revisionStr = Number.isFinite(revisionNum) ? String(revisionNum) : '0';
+  const series = typeof row.series === 'string' ? row.series : '';
+  const previewHash = row.preview_hash
+    ? JSON.stringify(String(row.preview_hash))
+    : 'null';
+  const previewExt = row.preview_ext
+    ? JSON.stringify(String(row.preview_ext))
+    : 'null';
+  const deletedAt = row.deleted_at
+    ? JSON.stringify(String(row.deleted_at))
+    : 'null';
+
+  return (
+    `{"id":${JSON.stringify(String(row.id ?? ''))}` +
+    `,"title":${JSON.stringify(String(row.title ?? ''))}` +
+    `,"category":${JSON.stringify(String(row.category ?? ''))}` +
+    `,"series":${JSON.stringify(series)}` +
+    `,"prompt":${JSON.stringify(String(row.prompt ?? ''))}` +
+    `,"negativePrompt":${JSON.stringify(String(row.negative_prompt ?? ''))}` +
+    `,"prefixPrompt":${JSON.stringify(String(row.prefix_prompt ?? ''))}` +
+    `,"suffixPrompt":${JSON.stringify(String(row.suffix_prompt ?? ''))}` +
+    `,"tags":${resolveRawJsonArray(row.tags_json, row._tags_valid, true)}` +
+    `,"isFavorite":${row.is_favorite ? 'true' : 'false'}` +
+    `,"isBuiltin":${row.is_builtin ? 'true' : 'false'}` +
+    `,"previewHash":${previewHash}` +
+    `,"previewExt":${previewExt}` +
+    `,"characterPrompts":${resolveRawJsonArray(row.characters_json, row._characters_valid)}` +
+    `,"linkedEntryIds":${resolveRawJsonArray(row.linked_ids_json, row._linked_ids_valid)}` +
+    `,"preciseReferences":${resolveRawJsonArray(row.references_json, row._references_valid)}` +
+    `,"vibeReferences":${resolveRawJsonArray(row.vibes_json, row._vibes_valid)}` +
+    `,"createdAt":${JSON.stringify(String(row.created_at ?? ''))}` +
+    `,"updatedAt":${JSON.stringify(String(row.updated_at ?? ''))}` +
+    `,"deletedAt":${deletedAt}` +
+    `,"revision":${revisionStr}}`
+  );
+}
+
+/**
+ * Serializes a `sync_documents` D1 row directly into a JSON string without double-serializing stored JSON columns.
+ * @param {Record<string, unknown>} row
+ * @returns {string}
+ */
+export function serializeDocumentRowToJson(row) {
+  const revisionNum = Number(row.revision ?? 0);
+  const revisionStr = Number.isFinite(revisionNum) ? String(revisionNum) : '0';
+  const deletedAt = row.deleted_at
+    ? JSON.stringify(String(row.deleted_at))
+    : 'null';
+
+  return (
+    `{"docKey":${JSON.stringify(String(row.doc_key ?? ''))}` +
+    `,"payload":${resolveRawJsonObject(row.payload_json, row._payload_valid)}` +
+    `,"blobHashes":${resolveRawJsonArray(row.blob_hashes_json, row._blob_hashes_valid, true)}` +
+    `,"updatedAt":${JSON.stringify(String(row.updated_at ?? ''))}` +
+    `,"deletedAt":${deletedAt}` +
+    `,"revision":${revisionStr}}`
+  );
+}
+
+/** @type {WeakSet<D1Database>} */
 const migratedSchemaDbs = new WeakSet();
 
+/**
+ * Executes an `ALTER TABLE ... ADD COLUMN` statement, ignoring duplicate-column errors.
+ * @param {D1Database} db
+ * @param {string} sql
+ * @returns {Promise<void>}
+ */
 async function addColumnIfMissing(db, sql) {
   try {
     await db.prepare(sql).run();
   } catch (err) {
-    const msg = String(err?.message || err || '').toLowerCase();
+    const msg = String(
+      err instanceof Error ? err.message : err || '',
+    ).toLowerCase();
     if (!msg.includes('duplicate column')) {
       throw err;
     }
   }
 }
 
+/**
+ * Performs idempotent zero-downtime DDL upgrades for legacy D1 schemas and caches per DB instance.
+ * @param {D1Database} db
+ * @returns {Promise<void>}
+ */
 export async function ensureSchema(db) {
   if (migratedSchemaDbs.has(db)) return;
 
   // 1. 兼容旧版 sync_entries 逐列自动补齐
   const { results } = await db.prepare('PRAGMA table_info(sync_entries)').all();
-  const cols = new Set((results || []).map((r) => r.name));
+  const cols = new Set((results || []).map((r) => String(r.name)));
   if (!cols.has('prefix_prompt')) {
     await addColumnIfMissing(
       db,
@@ -120,6 +308,13 @@ export async function ensureSchema(db) {
     );
   }
 
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_sync_entries_ns_rev_id
+         ON sync_entries (namespace, revision, id)`,
+    )
+    .run();
+
   // 2. 自动创建 v2 全域同步元数据表与通用文档表（零停机免手动跑 SQL）
   await db
     .prepare(
@@ -156,11 +351,18 @@ export async function ensureSchema(db) {
     )
     .run();
 
+  await db
+    .prepare(
+      `CREATE INDEX IF NOT EXISTS idx_sync_documents_ns_scope_rev_key
+         ON sync_documents (namespace, scope, revision, doc_key)`,
+    )
+    .run();
+
   // 3. 兼容旧版 sync_image_chunks 补齐 created_at 列与覆盖索引（用于孤儿分块回收宽限期与避免全表扫描）
   const { results: chunkColsRes } = await db
     .prepare('PRAGMA table_info(sync_image_chunks)')
     .all();
-  const chunkCols = new Set((chunkColsRes || []).map((r) => r.name));
+  const chunkCols = new Set((chunkColsRes || []).map((r) => String(r.name)));
   if (chunkCols.size > 0) {
     if (!chunkCols.has('created_at')) {
       await addColumnIfMissing(
@@ -179,10 +381,19 @@ export async function ensureSchema(db) {
   migratedSchemaDbs.add(db);
 }
 
+/**
+ * Executes prepared statements in sequential `db.batch` slices bounded by statement count and byte size.
+ * @param {D1Database} db
+ * @param {D1PreparedStatement[]} statements
+ * @param {number[] | null} [statementBytes=null]
+ * @returns {Promise<D1Result[]>}
+ */
 export async function executeBatches(db, statements, statementBytes = null) {
+  /** @type {D1Result[]} */
   const allResults = [];
   if (!statements || statements.length === 0) return allResults;
 
+  /** @type {D1PreparedStatement[]} */
   let slice = [];
   let sliceBytes = 0;
 
@@ -213,6 +424,13 @@ export async function executeBatches(db, statements, statementBytes = null) {
   return allResults;
 }
 
+/**
+ * Prepares an atomic revision increment statement for `sync_meta` (`prompt_library`).
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} serverNow
+ * @returns {D1PreparedStatement}
+ */
 export function prepareAllocateNamespaceRevision(db, namespace, serverNow) {
   return db
     .prepare(
@@ -226,6 +444,14 @@ export function prepareAllocateNamespaceRevision(db, namespace, serverNow) {
     .bind(namespace, serverNow);
 }
 
+/**
+ * Prepares an atomic revision increment statement for `sync_scope_meta`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} scope
+ * @param {string} serverNow
+ * @returns {D1PreparedStatement}
+ */
 export function prepareAllocateScopeRevision(db, namespace, scope, serverNow) {
   return db
     .prepare(
@@ -239,6 +465,13 @@ export function prepareAllocateScopeRevision(db, namespace, scope, serverNow) {
     .bind(namespace, scope, serverNow);
 }
 
+/**
+ * Atomically allocates and returns the next revision number for a namespace.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} serverNow
+ * @returns {Promise<number>}
+ */
 export async function allocateNamespaceRevision(db, namespace, serverNow) {
   const updated = await prepareAllocateNamespaceRevision(
     db,
@@ -248,6 +481,14 @@ export async function allocateNamespaceRevision(db, namespace, serverNow) {
   return Number(updated?.revision ?? 1);
 }
 
+/**
+ * Invokes `onChunk` over slices of `items` sized safely for SQLite `IN (...)` parameter limits.
+ * @template T
+ * @param {readonly T[]} items
+ * @param {(chunk: T[], placeholders: string) => void} onChunk
+ * @param {number} [batchSize=SQL_IN_BATCH_SIZE]
+ * @returns {void}
+ */
 export function forEachSqlInChunk(
   items,
   onChunk,
@@ -261,6 +502,21 @@ export function forEachSqlInChunk(
   }
 }
 
+/**
+ * Packs multi-row SQL `INSERT ... ON CONFLICT` statements bounded by row count and UTF-8 byte size.
+ * @template T
+ * @param {D1Database} db
+ * @param {readonly T[]} items
+ * @param {{
+ *   maxBatchSize: number,
+ *   maxPayloadBytes: number,
+ *   estimateBytes: (item: T) => number,
+ *   rowPlaceholders: string,
+ *   appendBindParams: (params: unknown[], item: T) => void,
+ *   buildSql: (placeholders: string) => string,
+ * }} config
+ * @returns {StatementBatchPlan}
+ */
 function prepareMultiRowUpsert(
   db,
   items,
@@ -273,18 +529,22 @@ function prepareMultiRowUpsert(
     buildSql,
   },
 ) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
+  /** @type {number[]} */
   const byteSizes = [];
   if (!items || items.length === 0) {
     return { statements, byteSizes };
   }
 
+  /** @type {T[]} */
   let chunk = [];
   let chunkBytes = 0;
 
   function flushChunk() {
     if (chunk.length === 0) return;
     const placeholders = chunk.map(() => rowPlaceholders).join(', ');
+    /** @type {unknown[]} */
     const params = [];
     for (const item of chunk) {
       appendBindParams(params, item);
@@ -338,12 +598,22 @@ const ENTRY_UPSERT_CONFLICT = `ON CONFLICT(namespace, id) DO UPDATE SET
 
 const utf8Encoder = new TextEncoder();
 
+/**
+ * Computes the UTF-8 byte length of a string.
+ * @param {string | null | undefined} str
+ * @returns {number}
+ */
 function utf8ByteLength(str) {
   return typeof str === 'string' && str.length > 0
     ? utf8Encoder.encode(str).byteLength
     : 0;
 }
 
+/**
+ * Estimates the UTF-8 bind payload size of a normalized prompt entry.
+ * @param {NormalizedPromptEntry} e
+ * @returns {number}
+ */
 function estimateEntryBytes(e) {
   return (
     utf8ByteLength(e.id) +
@@ -365,6 +635,14 @@ function estimateEntryBytes(e) {
   );
 }
 
+/**
+ * Appends bind parameters for one `sync_entries` row.
+ * @param {unknown[]} params
+ * @param {string} namespace
+ * @param {NormalizedPromptEntry} e
+ * @param {number} nextRevision
+ * @returns {void}
+ */
 function appendEntryBindParams(params, namespace, e, nextRevision) {
   params.push(
     namespace,
@@ -392,6 +670,14 @@ function appendEntryBindParams(params, namespace, e, nextRevision) {
   );
 }
 
+/**
+ * Prepares multi-row upsert statements for `sync_entries`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {readonly NormalizedPromptEntry[]} entries
+ * @param {number} nextRevision
+ * @returns {StatementBatchPlan}
+ */
 export function prepareUpsertEntriesMultiRow(
   db,
   namespace,
@@ -424,6 +710,11 @@ const DOC_UPSERT_CONFLICT = `ON CONFLICT(namespace, scope, doc_key) DO UPDATE SE
          deleted_at = excluded.deleted_at,
          revision = excluded.revision`;
 
+/**
+ * Estimates the UTF-8 bind payload size of a normalized sync document.
+ * @param {NormalizedSyncDocument} doc
+ * @returns {number}
+ */
 function estimateDocBytes(doc) {
   return (
     utf8ByteLength(doc.docKey) +
@@ -433,6 +724,15 @@ function estimateDocBytes(doc) {
   );
 }
 
+/**
+ * Prepares multi-row upsert statements for `sync_documents`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} scope
+ * @param {readonly NormalizedSyncDocument[]} docs
+ * @param {number} nextRevision
+ * @returns {StatementBatchPlan}
+ */
 export function prepareUpsertDocumentsMultiRow(
   db,
   namespace,
@@ -445,7 +745,7 @@ export function prepareUpsertDocumentsMultiRow(
     maxPayloadBytes: MAX_DOC_PAYLOAD_BYTES,
     estimateBytes: estimateDocBytes,
     rowPlaceholders: DOC_ROW_PLACEHOLDERS,
-    appendBindParams: (params, doc) =>
+    appendBindParams: (params, doc) => {
       params.push(
         namespace,
         scope,
@@ -455,7 +755,8 @@ export function prepareUpsertDocumentsMultiRow(
         doc.updatedAt,
         doc.deletedAt,
         nextRevision,
-      ),
+      );
+    },
     buildSql: (placeholders) =>
       `INSERT INTO sync_documents (
          namespace, scope, doc_key, payload_json, blob_hashes_json, updated_at, deleted_at, revision
@@ -464,7 +765,15 @@ export function prepareUpsertDocumentsMultiRow(
   });
 }
 
+/**
+ * Prepares chunked timestamp lookup statements for `sync_entries`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {readonly string[]} ids
+ * @returns {D1PreparedStatement[]}
+ */
 export function prepareFetchExistingTimestampsStatements(db, namespace, ids) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   forEachSqlInChunk(ids, (chunk, placeholders) => {
     statements.push(
@@ -478,12 +787,21 @@ export function prepareFetchExistingTimestampsStatements(db, namespace, ids) {
   return statements;
 }
 
+/**
+ * Prepares chunked timestamp lookup statements for `sync_documents`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} scope
+ * @param {readonly string[]} docKeys
+ * @returns {D1PreparedStatement[]}
+ */
 export function prepareFetchExistingDocumentTimestampsStatements(
   db,
   namespace,
   scope,
   docKeys,
 ) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
   forEachSqlInChunk(docKeys, (chunk, placeholders) => {
     statements.push(
@@ -498,18 +816,32 @@ export function prepareFetchExistingDocumentTimestampsStatements(
   return statements;
 }
 
+/**
+ * Builds a map of item key -> effective timestamp (epoch ms) from D1 batch results.
+ * @param {readonly D1Result[]} batchResults
+ * @param {string} keyColumn
+ * @returns {Map<string, number>}
+ */
 export function parseTimestampMapFromBatchResults(batchResults, keyColumn) {
+  /** @type {Map<string, number>} */
   const map = new Map();
   for (const res of batchResults) {
     for (const row of res?.results || []) {
       const effectiveIso = row.deleted_at || row.updated_at;
       const ms = parseTimestampMs(effectiveIso) ?? 0;
-      map.set(row[keyColumn], ms);
+      map.set(String(row[keyColumn]), ms);
     }
   }
   return map;
 }
 
+/**
+ * Fetches existing `sync_entries` timestamps for a list of IDs.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {readonly string[]} ids
+ * @returns {Promise<Map<string, number>>}
+ */
 export async function fetchExistingTimestamps(db, namespace, ids) {
   const statements = prepareFetchExistingTimestampsStatements(
     db,

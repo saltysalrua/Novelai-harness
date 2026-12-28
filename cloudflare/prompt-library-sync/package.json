@@ -9,13 +9,15 @@
     "bundle:check": "wrangler deploy --dry-run",
     "db:init:local": "wrangler d1 execute prompt_library_sync --local --file=./schema.sql",
     "db:init:remote": "wrangler d1 execute prompt_library_sync --remote --file=./schema.sql",
-    "format": "biome format --write src test biome.json package.json",
-    "format:check": "biome format src test biome.json package.json",
-    "check": "biome check src test biome.json package.json",
-    "test": "node --test"
+    "format": "biome format --write src test biome.json package.json jsconfig.json",
+    "format:check": "biome format src test biome.json package.json jsconfig.json",
+    "typecheck": "tsc -p jsconfig.json",
+    "check": "biome check src test biome.json package.json jsconfig.json && npm run typecheck",
+    "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "typescript": "^7.1.2",
     "wrangler": "^4.0.0"
   }
 }
