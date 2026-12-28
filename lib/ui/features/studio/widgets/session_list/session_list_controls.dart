@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/data/models/session_models.dart';
@@ -6,103 +8,251 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_list_models.dart';
 
-/// 会话列表横向条件筛选胶囊条（纯参数驱动）
-class SessionFilterChipsBar extends StatelessWidget {
+/// 单行工具栏中的紧凑筛选触发按钮：
+/// - 默认未筛选时仅呈现轻盈图标钮，不占搜索框空间；
+/// - 选中具体筛选条件时自动显露当前标签并着色提示；
+/// - 点按弹出锚定浮层菜单，一列直选空会话 / 时间段 / 模型。
+class SessionFilterButton extends StatelessWidget {
   final List<SessionFilterOption> options;
   final SessionFilter activeFilter;
-  final double horizontalPadding;
+  final double height;
   final bool disabled;
   final ValueChanged<SessionFilter> onSelectFilter;
 
-  const SessionFilterChipsBar({
+  const SessionFilterButton({
     super.key,
     required this.options,
     required this.activeFilter,
-    required this.horizontalPadding,
+    required this.height,
     required this.disabled,
     required this.onSelectFilter,
+  });
+
+  SessionFilterOption? _resolveActiveOption() {
+    for (final opt in options) {
+      if (opt.filter == activeFilter) return opt;
+    }
+    return null;
+  }
+
+  Future<void> _openMenu(BuildContext context) async {
+    final selected = await showAnchoredPopover<SessionFilter>(
+      context: context,
+      preferAbove: false,
+      alignRight: true,
+      minWidth: 196,
+      maxWidth: 264,
+      maxHeight: 340,
+      builder: (popoverContext) => _SessionFilterPopover(
+        options: options,
+        activeFilter: activeFilter,
+        onSelect: (filter) => Navigator.of(popoverContext).pop(filter),
+      ),
+    );
+    if (selected != null && selected != activeFilter) {
+      onSelectFilter(selected);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final isFiltered = activeFilter.kind != SessionFilterKind.all;
+    final activeOption = isFiltered ? _resolveActiveOption() : null;
+    final radius = BorderRadius.circular(AppRadius.pill);
+
+    return AppTooltip(
+      message: l10n.sessionFilterTooltip,
+      child: Builder(
+        builder: (btnContext) => AppTactileSurface(
+          key: const ValueKey('session_filter_button'),
+          tier: AppTactileTier.button,
+          enabled: !disabled,
+          onTap: disabled ? null : () => unawaited(_openMenu(btnContext)),
+          height: height,
+          padding: EdgeInsets.symmetric(
+            horizontal: isFiltered ? AppSpacing.sm : 0,
+          ),
+          borderRadius: radius,
+          focusBorderRadius: radius,
+          backgroundColor: isFiltered
+              ? colors.primaryTint.withValues(alpha: 0.55)
+              : colors.mutedBackground,
+          hoverColor: isFiltered
+              ? colors.primaryTint.withValues(alpha: 0.72)
+              : colors.borderDefault,
+          borderColor: isFiltered
+              ? colors.primary.withValues(alpha: 0.42)
+              : null,
+          alignment: Alignment.center,
+          semanticLabel: l10n.sessionFilterTooltip,
+          semanticButton: true,
+          semanticSelected: isFiltered,
+          child: isFiltered && activeOption != null
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.tune_rounded, size: 15, color: colors.primary),
+                    const SizedBox(width: AppSpacing.xs),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 84),
+                      child: Text(
+                        activeOption.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : SizedBox(
+                  width: height,
+                  height: height,
+                  child: Center(
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 17,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SessionFilterPopover extends StatelessWidget {
+  final List<SessionFilterOption> options;
+  final SessionFilter activeFilter;
+  final ValueChanged<SessionFilter> onSelect;
+
+  const _SessionFilterPopover({
+    required this.options,
+    required this.activeFilter,
+    required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return SizedBox(
-      height: 30,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-        itemCount: options.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final opt = options[index];
-          final active = activeFilter == opt.filter;
-          final isModel = opt.filter.kind == SessionFilterKind.model;
+    final generalOptions = <SessionFilterOption>[];
+    final modelOptions = <SessionFilterOption>[];
+    for (final opt in options) {
+      if (opt.filter.kind == SessionFilterKind.model) {
+        modelOptions.add(opt);
+      } else {
+        generalOptions.add(opt);
+      }
+    }
 
-          final pillRadius = BorderRadius.circular(AppRadius.pill);
-          return AppTactileSurface(
-            tier: AppTactileTier.button,
-            enabled: !disabled,
-            onTap: disabled ? null : () => onSelectFilter(opt.filter),
-            borderRadius: pillRadius,
-            focusBorderRadius: pillRadius,
-            backgroundColor: active
-                ? colors.primaryTint.withValues(alpha: 0.72)
-                : colors.elevatedBackground,
-            hoverColor: active
-                ? colors.primaryTint.withValues(alpha: 0.85)
-                : colors.mutedBackground.withValues(alpha: 0.8),
-            borderColor: active
-                ? colors.primary.withValues(alpha: 0.55)
-                : colors.borderSubtle,
-            hoverBorderColor: active
-                ? colors.primary.withValues(alpha: 0.7)
-                : colors.borderDefault,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            alignment: Alignment.center,
-            semanticButton: true,
-            semanticSelected: active,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isModel ? 132 : 96),
-                  child: Text(
-                    opt.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: isModel ? 11 : 11.5,
-                      fontFamily: isModel ? AppTheme.monoFontFamily : null,
-                      fontFamilyFallback: isModel
-                          ? AppTheme.monoFontFamilyFallback
-                          : null,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                      color: active ? colors.primary : colors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  '${opt.count}',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: active
-                        ? colors.primary.withValues(alpha: 0.85)
-                        : colors.textMuted,
-                  ),
-                ),
-              ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.xs),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final opt in generalOptions)
+            _SessionFilterOptionTile(
+              option: opt,
+              selected: opt.filter == activeFilter,
+              isModel: false,
+              onTap: () => onSelect(opt.filter),
             ),
-          );
-        },
+          if (generalOptions.isNotEmpty && modelOptions.isNotEmpty)
+            Divider(height: AppSpacing.sm, color: colors.borderSubtle),
+          for (final opt in modelOptions)
+            _SessionFilterOptionTile(
+              option: opt,
+              selected: opt.filter == activeFilter,
+              isModel: true,
+              onTap: () => onSelect(opt.filter),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SessionFilterOptionTile extends StatelessWidget {
+  final SessionFilterOption option;
+  final bool selected;
+  final bool isModel;
+  final VoidCallback onTap;
+
+  const _SessionFilterOptionTile({
+    required this.option,
+    required this.selected,
+    required this.isModel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(AppRadius.md);
+
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      onTap: onTap,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.sm,
+      ),
+      backgroundColor: selected
+          ? colors.primaryTint.withValues(alpha: 0.45)
+          : null,
+      hoverColor: selected
+          ? colors.primaryTint.withValues(alpha: 0.55)
+          : colors.mutedBackground.withValues(alpha: 0.72),
+      semanticButton: true,
+      semanticSelected: selected,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              option.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: isModel ? 11.5 : 12.5,
+                fontFamily: isModel ? AppTheme.monoFontFamily : null,
+                fontFamilyFallback: isModel
+                    ? AppTheme.monoFontFamilyFallback
+                    : null,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected ? colors.primary : colors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            '${option.count}',
+            style: TextStyle(
+              fontSize: 11,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: selected ? colors.primary : colors.textMuted,
+            ),
+          ),
+          if (selected) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Icon(Icons.check_rounded, size: 14, color: colors.primary),
+          ],
+        ],
       ),
     );
   }
@@ -181,7 +331,7 @@ class SessionBatchControlsRow extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(width: 2),
+          const SizedBox(width: AppSpacing.xs),
           AppIconButton(
             icon: Icons.delete_outline_rounded,
             size: 28,
@@ -198,64 +348,54 @@ class SessionBatchControlsRow extends StatelessWidget {
   }
 }
 
-/// 桌面端搜索行右侧紧凑批量管理开关胶囊
-class SessionManageTogglePill extends StatelessWidget {
+/// 单行工具栏右侧的紧凑批量管理图标按钮（与筛选按钮视觉完全对称）
+class SessionManageToggleButton extends StatelessWidget {
   final bool selecting;
-  final String label;
+  final double size;
+  final String tooltip;
   final VoidCallback? onTap;
 
-  const SessionManageTogglePill({
+  const SessionManageToggleButton({
     super.key,
     required this.selecting,
-    required this.label,
+    required this.size,
+    required this.tooltip,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final radius = BorderRadius.circular(AppRadius.lg);
+    final radius = BorderRadius.circular(AppRadius.pill);
 
-    return AppTactileSurface(
-      tier: AppTactileTier.button,
-      enabled: onTap != null,
-      onTap: onTap,
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      alignment: Alignment.center,
-      borderRadius: radius,
-      focusBorderRadius: radius,
-      backgroundColor: selecting
-          ? colors.primaryTint.withValues(alpha: 0.55)
-          : colors.mutedBackground.withValues(alpha: 0.0),
-      hoverColor: selecting
-          ? colors.primaryTint.withValues(alpha: 0.55)
-          : colors.mutedBackground.withValues(alpha: 0.75),
-      borderColor: selecting
-          ? colors.primary.withValues(alpha: 0.45)
-          : colors.borderSubtle,
-      hoverBorderColor: selecting
-          ? colors.primary.withValues(alpha: 0.45)
-          : colors.borderDefault,
-      semanticButton: true,
-      semanticSelected: selecting,
-      builder: (context, hovered) {
-        final fgColor = selecting
-            ? colors.primary
-            : (hovered ? colors.textPrimary : colors.textSecondary);
-        return AppIconLabel(
-          leading: selecting
-              ? null
-              : Icon(Icons.checklist_rounded, size: 14, color: fgColor),
-          label: label,
-          gap: 4,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: fgColor,
-          ),
-        );
-      },
+    return AppTooltip(
+      message: tooltip,
+      child: AppTactileSurface(
+        key: const ValueKey('session_manage_toggle'),
+        tier: AppTactileTier.button,
+        enabled: onTap != null,
+        onTap: onTap,
+        width: size,
+        height: size,
+        borderRadius: radius,
+        focusBorderRadius: radius,
+        backgroundColor: selecting
+            ? colors.primaryTint.withValues(alpha: 0.55)
+            : colors.mutedBackground,
+        hoverColor: selecting
+            ? colors.primaryTint.withValues(alpha: 0.72)
+            : colors.borderDefault,
+        borderColor: selecting ? colors.primary.withValues(alpha: 0.42) : null,
+        alignment: Alignment.center,
+        semanticLabel: tooltip,
+        semanticButton: true,
+        semanticSelected: selecting,
+        child: Icon(
+          selecting ? Icons.close_rounded : Icons.checklist_rounded,
+          size: 17,
+          color: selecting ? colors.primary : colors.textSecondary,
+        ),
+      ),
     );
   }
 }

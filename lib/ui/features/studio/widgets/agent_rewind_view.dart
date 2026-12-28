@@ -346,7 +346,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                             size: 36,
                             iconSize: 18,
                             radius: AppRadius.pill,
-                            variant: AppIconButtonVariant.glass,
+                            variant: AppIconButtonVariant.floating,
+                            backgroundColor: colors.elevatedBackground,
                             onPressed: _busy ? null : widget.onBack,
                           ),
                           const SizedBox(width: AppSpacing.sm),
@@ -425,7 +426,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }) {
     final colors = context.colors;
     final l10n = context.l10n;
-    const double topReserve = 46.0;
+    const double topReserve = 54.0;
     const double emptyBottomReserve = 60.0;
     final bool hasHint = plan == null || plan.paramsSnapshotTimeLabel != null;
     final double bottomReserve = graph.isEmpty
@@ -459,42 +460,44 @@ class _AgentRewindViewState extends State<AgentRewindView> {
           ),
           Positioned.fill(
             child: AppFloatingHeaderScrim(
-              scrimHeight: topReserve + AppSpacing.md,
+              scrimHeight: topReserve + AppSpacing.sm,
               stops: AppEdgeScrim.compactStops,
               midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
               useSafeArea: false,
-              header: SizedBox(
-                height: 44,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      AppIconButton(
-                        icon: Icons.arrow_back_rounded,
-                        tooltip: l10n.rewindBackTooltip,
-                        size: 28,
-                        iconSize: 16,
-                        radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.ghost,
-                        onPressed: _busy ? null : widget.onBack,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          l10n.rewindTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
-                          ),
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                  AppSpacing.md,
+                  0,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    AppIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: l10n.rewindBackTooltip,
+                      size: 36,
+                      iconSize: 18,
+                      radius: AppRadius.pill,
+                      variant: AppIconButtonVariant.floating,
+                      backgroundColor: colors.elevatedBackground,
+                      onPressed: _busy ? null : widget.onBack,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        l10n.rewindTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

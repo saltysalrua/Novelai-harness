@@ -2405,9 +2405,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionRenameAction => '重命名';
 
   @override
-  String sessionMessageCount(int count) {
-    return '$count 条';
-  }
+  String get sessionFilterTooltip => '筛选';
 
   @override
   String get sessionGroupYesterday => '昨天';

@@ -2569,15 +2569,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRenameAction => 'Rename';
 
   @override
-  String sessionMessageCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count messages',
-      one: '1 message',
-    );
-    return '$_temp0';
-  }
+  String get sessionFilterTooltip => 'Filter';
 
   @override
   String get sessionGroupYesterday => 'Yesterday';

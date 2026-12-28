@@ -4544,11 +4544,11 @@ abstract class AppLocalizations {
   /// **'重命名'**
   String get sessionRenameAction;
 
-  /// No description provided for @sessionMessageCount.
+  /// No description provided for @sessionFilterTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 条'**
-  String sessionMessageCount(int count);
+  /// **'筛选'**
+  String get sessionFilterTooltip;
 
   /// No description provided for @sessionGroupYesterday.
   ///

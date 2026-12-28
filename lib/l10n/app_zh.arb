@@ -1329,14 +1329,7 @@
   "sessionEmptyTitle": "暂无历史会话记录",
   "sessionCurrentBadge": "当前",
   "sessionRenameAction": "重命名",
-  "sessionMessageCount": "{count} 条",
-  "@sessionMessageCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "sessionFilterTooltip": "筛选",
   "sessionGroupYesterday": "昨天",
   "sessionGroupEarlier": "更早",
   "sessionFilterEmpty": "空会话",

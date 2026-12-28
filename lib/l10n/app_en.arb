@@ -1329,14 +1329,7 @@
   "sessionEmptyTitle": "No session history recorded",
   "sessionCurrentBadge": "Current",
   "sessionRenameAction": "Rename",
-  "sessionMessageCount": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@sessionMessageCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "sessionFilterTooltip": "Filter",
   "sessionGroupYesterday": "Yesterday",
   "sessionGroupEarlier": "Earlier",
   "sessionFilterEmpty": "Empty",
