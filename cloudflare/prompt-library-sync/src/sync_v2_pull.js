@@ -448,13 +448,76 @@ function planV2PullDataQueries(
   return { responseScopesJson, dataStmts, dataMeta };
 }
 
+const BASE_HAS_MORE_FALSE_FIELD = ',"hasMore":false';
+const BASE_HAS_MORE_FALSE_BYTES = BASE_HAS_MORE_FALSE_FIELD.length;
+
 /**
- * Assembles raw JSON fragments for each queried scope while enforcing row limits and byte budgets.
+ * Computes the exact UTF-8 encoded byte length of a JS string without allocating a buffer.
+ * @param {string} value
+ * @returns {number}
+ */
+function utf8ByteLength(value) {
+  let bytes = 0;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x7f) {
+      bytes += 1;
+    } else if (code <= 0x7ff) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < value.length) {
+        const next = value.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          i++;
+          continue;
+        }
+      }
+      bytes += 3;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+/**
+ * Formats the pagination suffix (`hasMore` and optional `nextPageCursor`) for one scope.
+ * @param {PullScopeQueryMeta} meta
+ * @param {boolean} hasMore
+ * @param {Record<string, unknown> | null} lastIncludedRow
+ * @param {PullPageCursor | null} incomingPageCursor
+ * @returns {string}
+ */
+function buildPaginationFields(
+  meta,
+  hasMore,
+  lastIncludedRow,
+  incomingPageCursor,
+) {
+  if (!hasMore) return BASE_HAS_MORE_FALSE_FIELD;
+  if (lastIncludedRow !== null) {
+    const cursorKey = meta.isPromptLibrary
+      ? String(lastIncludedRow.id ?? '')
+      : String(lastIncludedRow.doc_key ?? '');
+    const cursorRev = Number(lastIncludedRow.revision ?? 0);
+    return `,"hasMore":true,"nextPageCursor":{"revision":${Number.isFinite(cursorRev) ? cursorRev : 0},"key":${JSON.stringify(cursorKey)}}`;
+  }
+  if (incomingPageCursor !== null) {
+    return `,"hasMore":true,"nextPageCursor":{"revision":${incomingPageCursor.revision},"key":${JSON.stringify(incomingPageCursor.key)}}`;
+  }
+  return ',"hasMore":true';
+}
+
+/**
+ * Assembles raw JSON fragments for each queried scope while enforcing row limits and exact UTF-8 byte budgets.
  * @param {Record<string, string>} responseScopesJson
  * @param {readonly PullScopeQueryMeta[]} dataMeta
  * @param {readonly D1Result[]} dataResults
  * @param {boolean} isPaginated
  * @param {number | null} pageLimit
+ * @param {Record<string, PullPageCursor>} pageCursors
+ * @param {number} initialResponseBytes
  * @returns {void}
  */
 function populateV2PullScopeJson(
@@ -463,12 +526,35 @@ function populateV2PullScopeJson(
   dataResults,
   isPaginated,
   pageLimit,
+  pageCursors,
+  initialResponseBytes,
 ) {
-  let responseBytes = 0;
+  /** @type {number[]} */
+  const reservedPaginationBytes = [];
+  let responseBytes = initialResponseBytes;
+
+  for (let i = 0; i < dataMeta.length; i++) {
+    const meta = dataMeta[i];
+    const itemsField = meta.isPromptLibrary ? 'entries' : 'documents';
+    const scopePrefix = `${JSON.stringify(meta.scope)}:{"revision":${meta.currentRev},"unchanged":false,"${itemsField}":[`;
+    const pageCursor = pageCursors[meta.scope] ?? null;
+    const deferredPaginationBytes = isPaginated
+      ? utf8ByteLength(buildPaginationFields(meta, true, null, pageCursor))
+      : 0;
+    const reservedPagination = isPaginated
+      ? Math.max(BASE_HAS_MORE_FALSE_BYTES, deferredPaginationBytes)
+      : 0;
+    reservedPaginationBytes.push(reservedPagination);
+    // Reserve wrapper bytes for every queried scope up front (prefix + ']' + pagination + '}')
+    responseBytes += utf8ByteLength(scopePrefix) + 2 + reservedPagination;
+  }
+
+  let totalIncludedItems = 0;
 
   for (let i = 0; i < dataMeta.length; i++) {
     const meta = dataMeta[i];
     const rows = dataResults[i]?.results || [];
+    const pageCursor = pageCursors[meta.scope] ?? null;
     const maxRows =
       isPaginated && pageLimit !== null
         ? Math.min(rows.length, pageLimit)
@@ -479,38 +565,51 @@ function populateV2PullScopeJson(
     const serializedItems = [];
     /** @type {Record<string, unknown> | null} */
     let lastIncludedRow = null;
+    let scopeItemsBytes = 0;
 
     for (let j = 0; j < maxRows; j++) {
       const row = rows[j];
       const itemJson = meta.isPromptLibrary
         ? serializeEntryRowToJson(row)
         : serializeDocumentRowToJson(row);
+      const itemBytes = utf8ByteLength(itemJson);
+      const commaBytes = serializedItems.length > 0 ? 1 : 0;
 
-      if (
-        isPaginated &&
-        serializedItems.length > 0 &&
-        responseBytes + itemJson.length > MAX_PULL_RESPONSE_BYTES
-      ) {
-        hasMore = true;
-        break;
+      if (isPaginated) {
+        const hasRemainingRows = j + 1 < rows.length;
+        const projectedPaginationBytes = utf8ByteLength(
+          buildPaginationFields(meta, hasRemainingRows, row, pageCursor),
+        );
+        const extraPaginationBytes = Math.max(
+          0,
+          projectedPaginationBytes - reservedPaginationBytes[i],
+        );
+        if (
+          totalIncludedItems > 0 &&
+          responseBytes +
+            scopeItemsBytes +
+            commaBytes +
+            itemBytes +
+            extraPaginationBytes >
+            MAX_PULL_RESPONSE_BYTES
+        ) {
+          hasMore = true;
+          break;
+        }
       }
 
       serializedItems.push(itemJson);
-      responseBytes += itemJson.length;
+      scopeItemsBytes += commaBytes + itemBytes;
       lastIncludedRow = row;
+      totalIncludedItems++;
     }
 
-    let paginationFields = '';
-    if (isPaginated) {
-      paginationFields = hasMore ? ',"hasMore":true' : ',"hasMore":false';
-      if (hasMore && lastIncludedRow !== null) {
-        const cursorKey = meta.isPromptLibrary
-          ? String(lastIncludedRow.id ?? '')
-          : String(lastIncludedRow.doc_key ?? '');
-        const cursorRev = Number(lastIncludedRow.revision ?? 0);
-        paginationFields += `,"nextPageCursor":{"revision":${Number.isFinite(cursorRev) ? cursorRev : 0},"key":${JSON.stringify(cursorKey)}}`;
-      }
-    }
+    const paginationFields = isPaginated
+      ? buildPaginationFields(meta, hasMore, lastIncludedRow, pageCursor)
+      : '';
+    const actualPaginationBytes = utf8ByteLength(paginationFields);
+    responseBytes +=
+      scopeItemsBytes + (actualPaginationBytes - reservedPaginationBytes[i]);
 
     const itemsField = meta.isPromptLibrary ? 'entries' : 'documents';
     responseScopesJson[meta.scope] =
@@ -565,6 +664,25 @@ export async function handleV2Pull(request, env) {
     pageCursors,
   );
 
+  const serverTime = new Date().toISOString();
+  const envelopePrefix =
+    `{"ok":true,"protocolVersion":${PROTOCOL_VERSION},"namespace":${JSON.stringify(namespace)}` +
+    `,"scopes":{`;
+  const envelopeSuffix = `},"serverTime":${JSON.stringify(serverTime)}}`;
+
+  let baseResponseBytes =
+    utf8ByteLength(envelopePrefix) +
+    utf8ByteLength(envelopeSuffix) +
+    Math.max(0, requestedScopes.length - 1);
+  for (const scope of requestedScopes) {
+    const existingScopeJson = responseScopesJson[scope];
+    if (existingScopeJson !== undefined) {
+      baseResponseBytes += utf8ByteLength(
+        `${JSON.stringify(scope)}:${existingScopeJson}`,
+      );
+    }
+  }
+
   if (dataStmts.length > 0) {
     const dataResults = await executeBatches(env.DB, dataStmts);
     populateV2PullScopeJson(
@@ -573,6 +691,8 @@ export async function handleV2Pull(request, env) {
       dataResults,
       isPaginated,
       pageLimit,
+      pageCursors,
+      baseResponseBytes,
     );
   }
 
@@ -585,10 +705,7 @@ export async function handleV2Pull(request, env) {
     }
   }
 
-  const responseJson =
-    `{"ok":true,"protocolVersion":${PROTOCOL_VERSION},"namespace":${JSON.stringify(namespace)}` +
-    `,"scopes":{${scopeEntries.join(',')}}` +
-    `,"serverTime":${JSON.stringify(new Date().toISOString())}}`;
+  const responseJson = `${envelopePrefix}${scopeEntries.join(',')}${envelopeSuffix}`;
 
   return rawJsonResponse(responseJson, 200);
 }

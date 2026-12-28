@@ -405,13 +405,14 @@ class CloudSyncService {
       );
       final remoteScopesRaw = _normalizeRawScopesMap(pullJson['scopes']);
       final previousPageCursors = <String, ({int revision, String key})>{};
-      var nextPageCursors = _extractNextPageCursors(
+      var nextPageState = _extractNextPageState(
         remoteScopesRaw,
+        pullRequest.enabledScopes,
         previousPageCursors,
       );
       var pageCount = 1;
 
-      while (nextPageCursors.isNotEmpty) {
+      while (nextPageState.pendingScopes.isNotEmpty) {
         if (pageCount >= CloudSyncPullRequest.maxPullPages) {
           await _recordDailyRequests(
             state,
@@ -441,20 +442,18 @@ class CloudSyncService {
 
         pageCount++;
         status('正在分页拉取云端数据 (第 $pageCount 页)...');
-        previousPageCursors.addAll(nextPageCursors);
-        final pendingScopes = [
-          for (final scope in pullRequest.enabledScopes)
-            if (nextPageCursors.containsKey(scope.id)) scope,
-        ];
-        if (pendingScopes.isEmpty) break;
+        final pendingScopes = nextPageState.pendingScopes;
+        previousPageCursors.addAll(nextPageState.pageCursors);
 
-        final pageCursorPayload = <String, Map<String, Object>>{
-          for (final entry in nextPageCursors.entries)
-            entry.key: {
-              'revision': entry.value.revision,
-              'key': entry.value.key,
-            },
-        };
+        final pageCursorPayload = nextPageState.pageCursors.isEmpty
+            ? null
+            : <String, Map<String, Object>>{
+                for (final entry in nextPageState.pageCursors.entries)
+                  entry.key: {
+                    'revision': entry.value.revision,
+                    'key': entry.value.key,
+                  },
+              };
         final nextPullResp = await client.post(
           pullUri,
           headers: _authHeaders(
@@ -470,11 +469,57 @@ class CloudSyncService {
           ),
         );
         final nextPullJson = await _decodeJsonResponseAsync(nextPullResp);
-        final nextScopesRaw = _normalizeRawScopesMap(nextPullJson['scopes']);
+        final rawNextScopes = nextPullJson['scopes'];
+        if (rawNextScopes is! Map<Object?, Object?>) {
+          await _recordDailyRequests(
+            state,
+            client.requestCount,
+            protocolVersion: workerProto,
+          );
+          throw const PromptLibrarySyncException(
+            '云端分页拉取响应缺少有效的 scopes 对象，已中止同步预览以避免提交不完整数据',
+          );
+        }
+        final nextScopesRaw = Map<String, dynamic>.from(rawNextScopes);
+        final validatedNextScopes = <String, dynamic>{};
         for (final scope in pendingScopes) {
           final rawIncoming = nextScopesRaw[scope.id];
-          if (rawIncoming is! Map<Object?, Object?>) continue;
+          if (rawIncoming is! Map<Object?, Object?>) {
+            await _recordDailyRequests(
+              state,
+              client.requestCount,
+              protocolVersion: workerProto,
+            );
+            throw PromptLibrarySyncException(
+              '云端分页拉取缺少作用域 ${scope.id} 的续页数据，已中止同步预览以避免提交不完整数据',
+            );
+          }
           final incoming = Map<String, dynamic>.from(rawIncoming);
+          final isPromptLibrary = scope == CloudSyncScope.promptLibrary;
+          final itemsField = isPromptLibrary ? 'entries' : 'documents';
+          final rawItems = incoming[itemsField];
+          if (rawItems is! List ||
+              rawItems.any((item) => item is! Map<Object?, Object?>)) {
+            await _recordDailyRequests(
+              state,
+              client.requestCount,
+              protocolVersion: workerProto,
+            );
+            throw PromptLibrarySyncException(
+              '云端分页拉取作用域 ${scope.id} 缺少有效的 $itemsField 列表，已中止同步预览以避免提交不完整数据',
+            );
+          }
+          if (incoming.containsKey('hasMore') && incoming['hasMore'] is! bool) {
+            await _recordDailyRequests(
+              state,
+              client.requestCount,
+              protocolVersion: workerProto,
+            );
+            throw PromptLibrarySyncException(
+              '云端分页拉取作用域 ${scope.id} 的 hasMore 字段格式无效，已中止同步预览',
+            );
+          }
+          validatedNextScopes[scope.id] = incoming;
           final rawExisting = remoteScopesRaw[scope.id];
           if (rawExisting is! Map<Object?, Object?>) {
             remoteScopesRaw[scope.id] = incoming;
@@ -482,14 +527,24 @@ class CloudSyncService {
             remoteScopesRaw[scope.id] = _mergePaginatedScope(
               Map<String, dynamic>.from(rawExisting),
               incoming,
-              isPromptLibrary: scope == CloudSyncScope.promptLibrary,
+              isPromptLibrary: isPromptLibrary,
             );
           }
         }
-        nextPageCursors = _extractNextPageCursors(
-          nextScopesRaw,
-          previousPageCursors,
-        );
+        try {
+          nextPageState = _extractNextPageState(
+            validatedNextScopes,
+            pendingScopes,
+            previousPageCursors,
+          );
+        } on PromptLibrarySyncException {
+          await _recordDailyRequests(
+            state,
+            client.requestCount,
+            protocolVersion: workerProto,
+          );
+          rethrow;
+        }
       }
 
       await _recordDailyRequests(
@@ -1025,14 +1080,51 @@ class CloudSyncService {
         _ => <String, dynamic>{},
       };
 
-  static Map<String, ({int revision, String key})> _extractNextPageCursors(
+  static ({
+    List<CloudSyncScope> pendingScopes,
+    Map<String, ({int revision, String key})> pageCursors,
+  })
+  _extractNextPageState(
     Map<String, dynamic> pageScopesRaw,
+    List<CloudSyncScope> requestedScopes,
     Map<String, ({int revision, String key})> previousCursors,
   ) {
-    final next = <String, ({int revision, String key})>{};
-    for (final entry in pageScopesRaw.entries) {
-      final scopeData = _mapOf(entry.value);
-      if (scopeData['hasMore'] != true) continue;
+    final pendingScopes = <CloudSyncScope>[];
+    final nextCursors = <String, ({int revision, String key})>{};
+    var pageMadeProgress = false;
+    var hasDeferredScope = false;
+
+    for (final scope in requestedScopes) {
+      final scopeData = _mapOf(pageScopesRaw[scope.id]);
+      final itemsField = scope == CloudSyncScope.promptLibrary
+          ? 'entries'
+          : 'documents';
+      final rawItems = scopeData[itemsField];
+      final itemCount = rawItems is List ? rawItems.length : 0;
+
+      if (scopeData['hasMore'] != true) {
+        if (scopeData.isNotEmpty) {
+          pageMadeProgress = true;
+        }
+        continue;
+      }
+
+      final prev = previousCursors[scope.id];
+      final hasRawCursor =
+          scopeData.containsKey('nextPageCursor') &&
+          scopeData['nextPageCursor'] != null;
+
+      if (!hasRawCursor) {
+        // A scope deferred on its first page by the Worker byte budget emits
+        // `hasMore: true`, empty items, and omits `nextPageCursor`.
+        if (itemCount == 0 && prev == null) {
+          hasDeferredScope = true;
+          pendingScopes.add(scope);
+          continue;
+        }
+        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${scope.id})');
+      }
+
       final cursorRaw = _mapOf(scopeData['nextPageCursor']);
       final revRaw = cursorRaw['revision'];
       final keyRaw = cursorRaw['key'];
@@ -1041,20 +1133,34 @@ class CloudSyncService {
           revRaw < 0 ||
           keyRaw is! String ||
           keyRaw.isEmpty) {
-        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${entry.key})');
+        throw PromptLibrarySyncException('云端同步分页游标格式无效 (${scope.id})');
       }
       final cursor = (revision: revRaw.toInt(), key: keyRaw);
-      final prev = previousCursors[entry.key];
-      if (prev != null &&
+      final cursorUnchanged =
+          prev != null &&
           prev.revision == cursor.revision &&
-          prev.key == cursor.key) {
-        throw PromptLibrarySyncException(
-          '云端同步分页游标未推进 (${entry.key})，已中止以防止无限循环',
-        );
+          prev.key == cursor.key;
+      if (cursorUnchanged) {
+        // Deferred scope on a subsequent page keeps its previous cursor with 0 items;
+        // allowed only if another scope made forward progress on this page.
+        if (itemCount > 0) {
+          throw PromptLibrarySyncException(
+            '云端同步分页游标未推进 (${scope.id})，已中止以防止无限循环',
+          );
+        }
+        hasDeferredScope = true;
+      } else {
+        pageMadeProgress = true;
       }
-      next[entry.key] = cursor;
+      pendingScopes.add(scope);
+      nextCursors[scope.id] = cursor;
     }
-    return next;
+
+    if (pendingScopes.isNotEmpty && hasDeferredScope && !pageMadeProgress) {
+      throw const PromptLibrarySyncException('云端同步分页游标未推进，已中止以防止无限循环');
+    }
+
+    return (pendingScopes: pendingScopes, pageCursors: nextCursors);
   }
 
   static Map<String, dynamic> _mergePaginatedScope(

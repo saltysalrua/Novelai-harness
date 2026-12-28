@@ -526,6 +526,170 @@ test('v2 pull supports keyset pagination, byte-budget truncation, covering index
   assert.ok(bigPage1.scopes.sessions.documents.length < 6);
   assert.ok(bigPage1.scopes.sessions.nextPageCursor);
 
+  // Multi-byte UTF-8 CJK payloads (6 * 150,000 Chinese chars = ~2.7 MB UTF-8, < 1M UTF-16 code units)
+  // must enforce the 2 MiB UTF-8 byte cap including envelope/cursor overhead
+  const cjkText = '汉'.repeat(150_000);
+  const cjkPush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'cjk-ns',
+        mode: 'merge',
+        documents: {
+          sessions: Array.from({ length: 6 }, (_, i) => ({
+            docKey: `session:cjk_${i}`,
+            payload: { sessionId: `cjk_${i}`, jsonl: cjkText },
+            updatedAt: '2026-12-20T03:00:00.000Z',
+          })),
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(cjkPush.status, 200);
+
+  const cjkCollected = [];
+  let cjkPageCursors;
+  let cjkPages = 0;
+  while (true) {
+    cjkPages++;
+    const cjkResp = await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'cjk-ns',
+          scopes: ['sessions'],
+          fullScopes: ['sessions'],
+          pageLimit: 200,
+          ...(cjkPageCursors ? { pageCursors: cjkPageCursors } : {}),
+        }),
+      }),
+      env,
+    );
+    assert.equal(cjkResp.status, 200);
+    const rawBody = await cjkResp.text();
+    const utf8Bytes = Buffer.byteLength(rawBody, 'utf8');
+    assert.ok(
+      utf8Bytes <= 2 * 1024 * 1024,
+      `expected UTF-8 response <= 2 MiB, got ${utf8Bytes} bytes on page ${cjkPages}`,
+    );
+    const cjkJson = JSON.parse(rawBody);
+    cjkCollected.push(...cjkJson.scopes.sessions.documents);
+    if (!cjkJson.scopes.sessions.hasMore) break;
+    assert.ok(cjkJson.scopes.sessions.nextPageCursor);
+    cjkPageCursors = { sessions: cjkJson.scopes.sessions.nextPageCursor };
+  }
+  assert.ok(cjkPages >= 2);
+  assert.equal(cjkCollected.length, 6);
+  assert.deepEqual(
+    cjkCollected.map((d) => d.docKey),
+    Array.from({ length: 6 }, (_, i) => `session:cjk_${i}`),
+  );
+
+  // Multi-scope large payloads must not skip byte-budget check on each scope's first item
+  // and must defer overflow scopes cleanly so follow-up pages retrieve all scopes
+  const multiScopeCjk = '字'.repeat(400_000); // 1.2 MB UTF-8 per doc
+  const multiScopePush = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'multi-cjk-ns',
+        mode: 'merge',
+        documents: {
+          sessions: [
+            {
+              docKey: 'session:ms_0',
+              payload: { sessionId: 'ms_0', jsonl: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+            {
+              docKey: 'session:ms_1',
+              payload: { sessionId: 'ms_1', jsonl: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+          ],
+          prompt_inbox: [
+            {
+              docKey: 'inbox:ms_0',
+              payload: { id: 'ms_0', prompt: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+            {
+              docKey: 'inbox:ms_1',
+              payload: { id: 'ms_1', prompt: multiScopeCjk },
+              updatedAt: '2026-12-20T04:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(multiScopePush.status, 200);
+
+  const multiCollected = { sessions: [], prompt_inbox: [] };
+  let multiScopes = ['sessions', 'prompt_inbox'];
+  let multiCursors;
+  let multiPages = 0;
+  let sawDeferredScope = false;
+  while (multiScopes.length > 0) {
+    multiPages++;
+    assert.ok(multiPages <= 10, 'multi-scope pagination exceeded 10 pages');
+    const resp = await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'multi-cjk-ns',
+          scopes: multiScopes,
+          fullScopes: multiScopes,
+          pageLimit: 200,
+          ...(multiCursors && Object.keys(multiCursors).length > 0
+            ? { pageCursors: multiCursors }
+            : {}),
+        }),
+      }),
+      env,
+    );
+    assert.equal(resp.status, 200);
+    const rawBody = await resp.text();
+    const utf8Bytes = Buffer.byteLength(rawBody, 'utf8');
+    assert.ok(
+      utf8Bytes <= 2 * 1024 * 1024,
+      `expected multi-scope UTF-8 response <= 2 MiB, got ${utf8Bytes} bytes on page ${multiPages}`,
+    );
+    const json = JSON.parse(rawBody);
+    const nextScopes = [];
+    const nextCursors = {};
+    for (const scope of multiScopes) {
+      const scopeData = json.scopes[scope];
+      multiCollected[scope].push(...scopeData.documents);
+      if (scopeData.hasMore) {
+        if (scopeData.documents.length === 0) {
+          sawDeferredScope = true;
+        }
+        nextScopes.push(scope);
+        if (scopeData.nextPageCursor) {
+          nextCursors[scope] = scopeData.nextPageCursor;
+        }
+      }
+    }
+    multiScopes = nextScopes;
+    multiCursors = nextCursors;
+  }
+  assert.equal(sawDeferredScope, true);
+  assert.deepEqual(
+    multiCollected.sessions.map((d) => d.docKey),
+    ['session:ms_0', 'session:ms_1'],
+  );
+  assert.deepEqual(
+    multiCollected.prompt_inbox.map((d) => d.docKey),
+    ['inbox:ms_0', 'inbox:ms_1'],
+  );
+
   // Malformed pageLimit and pageCursors return 400
   for (const badBody of [
     { namespace: 'page-ns', scopes: ['prompt_library'], pageLimit: 0 },
