@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/layout/layout_controller.dart';
 
@@ -530,7 +531,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     return OverlayPortal(
       controller: _overlayController,
       overlayChildBuilder: _buildOverlay,
-      child: Tooltip(
+      child: AppTooltip(
         message: active.label,
         child: GestureDetector(
           key: const Key('mobile_open_composer_button'),

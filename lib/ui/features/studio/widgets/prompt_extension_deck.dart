@@ -20,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -665,7 +666,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final gender in NaiCharacterGender.values)
-                  Tooltip(
+                  AppTooltip(
                     message: _genderTooltip(l10n, gender),
                     waitDuration: AppMotionDurations.verySlow,
                     child: AppTactileSurface(

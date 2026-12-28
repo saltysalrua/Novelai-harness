@@ -61,6 +61,66 @@ abstract final class AppRadius {
   static const double pill = 9999.0;
 }
 
+/// 统一透明度语义令牌
+///
+/// 收口核心控件与状态反馈中高频复用的悬停、禁用、描边与语义淡彩不透明度，
+/// 配合 `ThemeContextX` 混色工具消除散落魔法小数。
+abstract final class AppOpacity {
+  /// 0.03 - 亮色无框卡片微弱悬停叠色
+  static const double hoverSubtleLight = 0.03;
+
+  /// 0.04 - 亮色浮层按钮悬停叠色
+  static const double hoverLight = 0.04;
+
+  /// 0.05 - 暗色无框卡片微弱悬停叠色
+  static const double hoverSubtleDark = 0.05;
+
+  /// 0.06 - 暗色浮层按钮悬停叠色
+  static const double hoverDark = 0.06;
+
+  /// 0.07 - 暗色分组行悬停叠色
+  static const double groupedRowHoverDark = 0.07;
+
+  /// 0.08 - 轻度语义淡彩 (亮色状态底/深底按压微暗)
+  static const double tintSubtle = 0.08;
+
+  /// 0.09 - 列表选中行静息淡彩
+  static const double selectedTint = 0.09;
+
+  /// 0.12 - 中度语义淡彩 (徽章底/暗色状态底/滑块波纹)
+  static const double tintMedium = 0.12;
+
+  /// 0.14 - 列表选中行悬停淡彩 / 强调底色
+  static const double selectedHoverTint = 0.14;
+
+  /// 0.18 - 强化语义淡彩 (tonal 按钮悬停)
+  static const double tintStrong = 0.18;
+
+  /// 0.25 - 语义徽章轻描边
+  static const double borderSubtle = 0.25;
+
+  /// 0.35 - 选中态/激活态语义描边
+  static const double borderActive = 0.35;
+
+  /// 0.45 - 禁用态文字与图标不透明度
+  static const double disabled = 0.45;
+
+  /// 0.50 - 半透明占位图标与禁用弱底
+  static const double half = 0.5;
+
+  /// 0.55 - 柔和弱底 / 静音态强调色
+  static const double mutedSoft = 0.55;
+
+  /// 0.60 - 标准静音悬停底 / 副文案弱化
+  static const double mutedHover = 0.6;
+
+  /// 0.65 - 禁用/只读填充底色
+  static const double mutedFill = 0.65;
+
+  /// 0.72 - 强静音悬停底 (独立设置项/会话行)
+  static const double mutedHoverStrong = 0.72;
+}
+
 /// 悬浮毛玻璃胶囊规范 (桌面画布悬浮控制条 + 移动端顶/底悬浮栏共用)
 ///
 /// 严格遵循暗色模式零彩色外发光原则 (spreadRadius = 0)。

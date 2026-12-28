@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
 
 /// 词库待整理区瀑布流卡片：
@@ -166,7 +167,7 @@ class PromptInboxCard extends StatelessWidget {
                 ),
                 if (summary.isNotEmpty) ...[
                   SizedBox(height: compact ? 4 : 6),
-                  Tooltip(
+                  AppTooltip(
                     message: fullText.isNotEmpty ? fullText : summary,
                     child: Text(
                       summary,

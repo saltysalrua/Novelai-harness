@@ -261,9 +261,10 @@ class SessionTileSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final highlighted = isCurrent || isBatchSelected;
-    final highlightedBg = Color.alphaBlend(
-      colors.primaryTint.withValues(alpha: 0.42),
-      colors.elevatedBackground,
+    final highlightedBg = context.tintSurface(
+      colors.primaryTint,
+      alpha: 0.42,
+      surface: colors.elevatedBackground,
     );
     final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
 
@@ -287,9 +288,10 @@ class SessionTileSurface extends StatelessWidget {
             : colors.elevatedBackground,
         hoverColor: highlighted
             ? highlightedBg
-            : Color.alphaBlend(
-                colors.mutedBackground.withValues(alpha: 0.72),
-                colors.elevatedBackground,
+            : context.tintSurface(
+                colors.mutedBackground,
+                alpha: AppOpacity.mutedHoverStrong,
+                surface: colors.elevatedBackground,
               ),
         borderColor: highlighted
             ? colors.primary.withValues(alpha: 0.48)

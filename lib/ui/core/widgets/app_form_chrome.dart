@@ -200,25 +200,33 @@ class AppSelectableItemCard extends StatelessWidget {
     final highlighted = showCheckbox && isSelected;
     final isMuted = showCheckbox && onTap == null;
     final baseBg = isMuted
-        ? Color.alphaBlend(
-            colors.mutedBackground.withValues(alpha: isDark ? 0.45 : 0.6),
-            surfaceBase,
+        ? context.adaptiveTintSurface(
+            colors.mutedBackground,
+            lightAlpha: AppOpacity.mutedHover,
+            darkAlpha: AppOpacity.disabled,
+            surface: surfaceBase,
           )
         : surfaceBase;
-    final selectedBg = Color.alphaBlend(
-      colors.primary.withValues(
-        alpha: isMuted ? (isDark ? 0.08 : 0.05) : (isDark ? 0.14 : 0.08),
-      ),
-      surfaceBase,
+    final selectedBg = context.adaptiveTintSurface(
+      colors.primary,
+      lightAlpha: isMuted ? AppOpacity.hoverSubtleDark : AppOpacity.tintSubtle,
+      darkAlpha: isMuted ? AppOpacity.tintSubtle : AppOpacity.selectedHoverTint,
+      surface: surfaceBase,
     );
     final selectedBorder = colors.primary.withValues(
-      alpha: isMuted ? (isDark ? 0.34 : 0.28) : (isDark ? 0.65 : 0.55),
+      alpha: isMuted
+          ? (isDark ? 0.34 : 0.28)
+          : (isDark ? AppOpacity.mutedFill : AppOpacity.mutedSoft),
     );
     final checkboxBorderColor = isSelected
-        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        ? (isMuted
+              ? colors.primary.withValues(alpha: AppOpacity.mutedSoft)
+              : colors.primary)
         : (isMuted ? colors.borderSubtle : colors.borderDefault);
     final checkboxFillColor = isSelected
-        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        ? (isMuted
+              ? colors.primary.withValues(alpha: AppOpacity.mutedSoft)
+              : colors.primary)
         : null;
     final titleColor = isMuted
         ? (highlighted ? colors.textSecondary : colors.textMuted)

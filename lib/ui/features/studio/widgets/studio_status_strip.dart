@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/novelai_key_switcher.dart';
@@ -444,7 +445,7 @@ Widget _wrapTooltipIfOverlayPresent(
   if (Overlay.maybeOf(context) == null) {
     return child;
   }
-  return Tooltip(
+  return AppTooltip(
     message: message,
     waitDuration: AppMotionDurations.verySlow,
     excludeFromSemantics: true,

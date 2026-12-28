@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/window_controls_state.dart';
 
 /// 自定义 Notion 风格工作台标题栏 (支持窗口拖动、双击缩放与三键控制)
@@ -181,7 +182,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
         backgroundColor = AppChromeColors.windowsClosePressed;
         iconColor = AppChromeColors.white;
       } else {
-        backgroundColor = Color.alphaBlend(
+        backgroundColor = context.flattenOn(
           colors.borderHover,
           colors.mutedBackground,
         );
@@ -235,7 +236,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
       ),
     );
 
-    return Tooltip(
+    return AppTooltip(
       message: widget.tooltip,
       waitDuration: AppMotionDurations.tooltipChromeDelay,
       excludeFromSemantics: true,

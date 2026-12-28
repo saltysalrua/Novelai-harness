@@ -640,7 +640,7 @@ class _AccentSeedSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Tooltip(
+    return AppTooltip(
       message: tooltip ?? context.l10n.settingsAccentSeed,
       child: AppHoverLift(
         lift: -1.5,
@@ -714,8 +714,8 @@ class _BackgroundColorRow extends StatelessWidget {
     final colors = context.colors;
     final hex = seedColorText(preset.toARGB32());
     final isSelected = currentColor.toARGB32() == preset.toARGB32();
-    return Tooltip(
-      message: hex,
+    return AppTooltip(
+      message: hex ?? '',
       child: AppHoverLift(
         lift: -1.5,
         cursor: SystemMouseCursors.click,

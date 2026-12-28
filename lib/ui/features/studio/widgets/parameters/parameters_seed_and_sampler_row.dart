@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_settings_overlay.dart';
@@ -211,7 +212,7 @@ class _SeedInputFieldBox extends StatelessWidget {
               },
             ),
           ),
-          Tooltip(
+          AppTooltip(
             message: l10n.paramsSeedTooltip(
               _seedModeShortLabel(l10n, params.seedMode),
               _seedTimingLabel(l10n, params.seedTiming),
@@ -229,10 +230,7 @@ class _SeedInputFieldBox extends StatelessWidget {
                   ? colors.mutedBackground
                   : colors.primaryTint,
               hoverColor: params.seedMode == NaiSeedMode.fixed
-                  ? Color.alphaBlend(
-                      colors.borderSubtle,
-                      colors.mutedBackground,
-                    )
+                  ? context.mutedHoverColor
                   : colors.primaryTint.withValues(alpha: 0.85),
               semanticButton: true,
               child: AppIconSwap(

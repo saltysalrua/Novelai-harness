@@ -343,11 +343,12 @@ class _SeriesActionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = context.isDarkMode;
-    final baseBg = Color.alphaBlend(colors.primaryTint, colors.cardBackground);
-    final hoverBg = Color.alphaBlend(
-      colors.primary.withValues(alpha: isDark ? 0.12 : 0.08),
-      baseBg,
+    final baseBg = context.flattenOnCard(colors.primaryTint);
+    final hoverBg = context.adaptiveTintSurface(
+      colors.primary,
+      lightAlpha: AppOpacity.tintSubtle,
+      darkAlpha: AppOpacity.tintMedium,
+      surface: baseBg,
     );
 
     return AppTactileSurface(

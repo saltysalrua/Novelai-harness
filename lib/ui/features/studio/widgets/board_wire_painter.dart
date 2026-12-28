@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 图片卡片顶栏高度 (与 BoardImageCard 顶栏保持一致)
 const double kBoardCardHeaderHeight = 28.0;
@@ -158,7 +159,7 @@ class BoardCardResizeHandle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return AppTooltip(
       message: tooltip,
       child: GestureDetector(
         onPanStart: (_) => onPanStart(),

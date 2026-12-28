@@ -288,17 +288,14 @@ class _KeySwitcherOptionRow extends StatelessWidget {
     final l10n = context.l10n;
     final info = accountInfo;
 
-    // 统一以 cardBackground 为底做实色 alphaBlend，防止半透明插值发灰
+    // 统一以 cardBackground 为底做实色混色，防止半透明插值发灰
     final baseBgColor = isSelected
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.09),
-            colors.cardBackground,
-          )
+        ? context.tintSurface(colors.primary, alpha: AppOpacity.selectedTint)
         : colors.cardBackground;
     final hoverBgColor = isSelected
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.14),
-            colors.cardBackground,
+        ? context.tintSurface(
+            colors.primary,
+            alpha: AppOpacity.selectedHoverTint,
           )
         : colors.mutedBackground;
 

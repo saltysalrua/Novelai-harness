@@ -113,6 +113,7 @@ class AppTooltip extends StatefulWidget {
   final double verticalOffset;
   final bool excludeFromSemantics;
   final Duration? waitDuration;
+  final Duration? showDuration;
   final TooltipTriggerMode? triggerMode;
 
   const AppTooltip({
@@ -123,6 +124,7 @@ class AppTooltip extends StatefulWidget {
     this.verticalOffset = 8.0,
     this.excludeFromSemantics = false,
     this.waitDuration,
+    this.showDuration,
     this.triggerMode,
   });
 
@@ -216,7 +218,18 @@ class _AppTooltipState extends State<AppTooltip>
     _waitTimer?.cancel();
     _autoHideTimer?.cancel();
     _show(instant: false);
-    _autoHideTimer = Timer(_longPressShowDuration, () {
+    _autoHideTimer = Timer(widget.showDuration ?? _longPressShowDuration, () {
+      if (!mounted) return;
+      _hideImmediately(releaseCoordinator: false);
+    });
+  }
+
+  void _handleTap() {
+    if (widget.message.trim().isEmpty) return;
+    _waitTimer?.cancel();
+    _autoHideTimer?.cancel();
+    _show(instant: false);
+    _autoHideTimer = Timer(widget.showDuration ?? _longPressShowDuration, () {
       if (!mounted) return;
       _hideImmediately(releaseCoordinator: false);
     });
@@ -359,6 +372,12 @@ class _AppTooltipState extends State<AppTooltip>
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onLongPress: _handleLongPress,
+        child: result,
+      );
+    } else if (widget.triggerMode == TooltipTriggerMode.tap) {
+      result = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: _handleTap,
         child: result,
       );
     }

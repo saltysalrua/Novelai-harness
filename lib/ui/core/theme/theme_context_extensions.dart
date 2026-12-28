@@ -58,10 +58,54 @@ extension ThemeContextX on BuildContext {
   /// 亮暗双端均保持清晰可辨的色阶对比，避免回落 `cardBackground` 导致亮色隐形或暗色下陷。
   Color get groupedRowHoverColor => isDarkMode
       ? Color.alphaBlend(
-          colors.textPrimary.withValues(alpha: 0.07),
+          colors.textPrimary.withValues(alpha: AppOpacity.groupedRowHoverDark),
           colors.elevatedBackground,
         )
       : colors.mutedBackground;
+
+  /// 将半透明前景 [color] 预混合到指定不透明底色 [background] 上，
+  /// 用于带阴影或动画插值的表面，防止底部阴影透出半透明背景产生灰黑残影。
+  Color flattenOn(Color color, Color background) =>
+      color.a < 1.0 ? Color.alphaBlend(color, background) : color;
+
+  /// 将半透明前景 [color] 预混合到当前主题的 `cardBackground` 上。
+  Color flattenOnCard(Color color) => flattenOn(color, colors.cardBackground);
+
+  /// 将主题浅描边 (`borderSubtle`) 叠加到任意控件底色 [base] 上，生成标准柔和悬停实色。
+  Color hoverOver(Color base) => Color.alphaBlend(colors.borderSubtle, base);
+
+  /// 标准 `mutedBackground` 控件的柔和悬停实色 (`borderSubtle` over `mutedBackground`)。
+  Color get mutedHoverColor => hoverOver(colors.mutedBackground);
+
+  /// 在任意表面底色 [base] 上叠加亮暗自适应的 `textPrimary` 中性微悬停实色。
+  Color neutralHoverOver(
+    Color base, {
+    double lightAlpha = AppOpacity.hoverSubtleLight,
+    double darkAlpha = AppOpacity.hoverSubtleDark,
+  }) => Color.alphaBlend(
+    colors.textPrimary.withValues(alpha: isDarkMode ? darkAlpha : lightAlpha),
+    base,
+  );
+
+  /// 将语义色 [tint] 按指定不透明度 [alpha] 混合到 [surface]（默认 `cardBackground`），
+  /// 返回 100% 不透明实色，避免 `AnimatedContainer` 与投影叠加出现脏灰中间帧。
+  Color tintSurface(Color tint, {required double alpha, Color? surface}) =>
+      Color.alphaBlend(
+        tint.withValues(alpha: alpha),
+        surface ?? colors.cardBackground,
+      );
+
+  /// 将语义色 [tint] 按亮暗主题自适应不透明度混合到 [surface]（默认 `cardBackground`）。
+  Color adaptiveTintSurface(
+    Color tint, {
+    required double lightAlpha,
+    required double darkAlpha,
+    Color? surface,
+  }) => tintSurface(
+    tint,
+    alpha: isDarkMode ? darkAlpha : lightAlpha,
+    surface: surface,
+  );
 
   Color get _shadowTint => isDarkMode ? Colors.black : colors.textPrimary;
 

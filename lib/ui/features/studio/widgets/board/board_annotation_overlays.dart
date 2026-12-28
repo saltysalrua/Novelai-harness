@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_wire_painter.dart';
@@ -253,7 +254,7 @@ class _BoardRectAnnotationOverlayState
             _updateRectResize(ann, details.globalPosition),
         onPanEnd: (_) => _finishDrag(),
         onPanCancel: _finishDrag,
-        child: Tooltip(
+        child: AppTooltip(
           message: context.l10n.boardAnnotationResizeRect,
           child: MouseRegion(
             cursor:
@@ -511,7 +512,7 @@ class _PinPortBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return AppTooltip(
       message: context.l10n.boardAnnotationSelectTooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
@@ -558,7 +559,7 @@ class _AnnotationDeleteChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return AppTooltip(
       message: tooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
@@ -606,7 +607,7 @@ class BoardWireSourcePort extends StatelessWidget {
     return AppMinHitTarget(
       minWidth: 24.0,
       minHeight: 24.0,
-      child: Tooltip(
+      child: AppTooltip(
         message: context.l10n.boardWireDragSourceTooltip,
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,

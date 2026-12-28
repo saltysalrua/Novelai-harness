@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -240,7 +241,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                         ? () => onZoomBy(1 / 1.25)
                         : null,
                   ),
-                  Tooltip(
+                  AppTooltip(
                     message: l10n.inpaintZoomReset,
                     child: AppTactileSurface(
                       key: const Key('inpaint_zoom_reset_text'),

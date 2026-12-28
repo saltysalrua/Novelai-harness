@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -295,7 +296,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                   ),
                   child: SizedBox(
                     width: double.infinity,
-                    child: Tooltip(
+                    child: AppTooltip(
                       message: l10n.annotHistoryImportTooltip,
                       child: AppTactileSurface(
                         tier: AppTactileTier.button,
