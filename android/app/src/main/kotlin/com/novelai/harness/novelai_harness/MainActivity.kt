@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.TypedValue
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -35,6 +36,7 @@ import java.io.FileOutputStream
 // / 再放入剪贴板 (ClipData.newUri)，聊天/编辑类应用可直接粘贴。
 class MainActivity : FlutterActivity() {
     private val channelName = "novelai_harness/media_store"
+    private val systemAccentChannelName = "novelai_harness/system_accent"
     private val clipboardDirName = "clipboard"
 
     // / SAF 目录选择结果回调 (pickDirectory 挂起等待本次选择)
@@ -66,6 +68,32 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, systemAccentChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getAccentColor" -> result.success(readSystemAccentColorArgb())
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun readSystemAccentColorArgb(): Int? {
+        return try {
+            val rawColor =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    getColor(android.R.color.system_accent1_500)
+                } else {
+                    val tv = TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.colorAccent, tv, true)) {
+                        tv.data
+                    } else {
+                        return null
+                    }
+                }
+            (0xFF000000L or (rawColor.toLong() and 0x00FFFFFFL)).toInt()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun requiredStoragePermissions(): Array<String> =

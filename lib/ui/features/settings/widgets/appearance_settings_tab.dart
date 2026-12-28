@@ -35,7 +35,9 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
       mobileDockConfig = config.mobileDockConfig,
-      maxFrameRate = config.maxFrameRate;
+      maxFrameRate = config.maxFrameRate,
+      reduceMotion = config.reduceMotion,
+      disableHaptics = config.disableHaptics;
 
   final VoidCallback? onChanged;
 
@@ -54,6 +56,8 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
   double uiZoom;
   MobileDockConfig mobileDockConfig;
   int maxFrameRate;
+  bool reduceMotion;
+  bool disableHaptics;
 }
 
 /// 外观与界面设置页：
@@ -270,6 +274,17 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
                 mutateDraft(() => _draft.shadowIntensity = intensity),
           ),
         ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsReduceMotion,
+          value: _draft.reduceMotion,
+          onChanged: (value) => mutateDraft(() => _draft.reduceMotion = value),
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsDisableHaptics,
+          value: _draft.disableHaptics,
+          onChanged: (value) =>
+              mutateDraft(() => _draft.disableHaptics = value),
+        ),
       ],
     );
   }
@@ -304,6 +319,10 @@ class _ColorAndBackgroundSectionState extends State<_ColorAndBackgroundSection>
           control: AppFormSegmentedControl<AppAccentMode>(
             selectedValue: _draft.accentMode,
             items: [
+              AppSegmentedItem(
+                value: AppAccentMode.system,
+                label: l10n.accentModeSystem,
+              ),
               AppSegmentedItem(
                 value: AppAccentMode.defaultBlue,
                 label: l10n.accentModeDefault,
@@ -384,12 +403,12 @@ class _ColorAndBackgroundSectionState extends State<_ColorAndBackgroundSection>
             selectedValue: _draft.backgroundMode,
             items: [
               AppSegmentedItem(
-                value: AppBackgroundMode.defaultNotion,
-                label: l10n.commonDefault,
-              ),
-              AppSegmentedItem(
                 value: AppBackgroundMode.followAccent,
                 label: l10n.backgroundModeFollowAccent,
+              ),
+              AppSegmentedItem(
+                value: AppBackgroundMode.defaultNotion,
+                label: l10n.backgroundModeClassic,
               ),
               AppSegmentedItem(
                 value: AppBackgroundMode.custom,

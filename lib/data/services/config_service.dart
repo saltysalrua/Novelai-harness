@@ -185,6 +185,8 @@ abstract class _ConfigServiceCore {
       maxFrameRate: ConfigService.clampMaxFrameRate(
         prefs.getInt(ConfigStorageKeys.maxFrameRate) ?? 0,
       ),
+      reduceMotion: prefs.getBool(ConfigStorageKeys.reduceMotion) ?? false,
+      disableHaptics: prefs.getBool(ConfigStorageKeys.disableHaptics) ?? false,
       enableStreamPreview:
           prefs.getBool(ConfigStorageKeys.enableStreamPreview) ?? true,
       enableTagAutocomplete:

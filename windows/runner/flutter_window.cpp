@@ -1,8 +1,42 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
+#include <cstdint>
+#include <cwchar>
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+
+#ifndef WM_DWMCOLORIZATIONCOLORCHANGED
+#define WM_DWMCOLORIZATIONCOLORCHANGED 0x0320
+#endif
+
+namespace {
+
+std::optional<int64_t> ReadWindowsAccentColorArgb() {
+  DWORD value = 0;
+  DWORD size = sizeof(DWORD);
+  // Windows 10/11 stores AccentColor in ABGR (0xAABBGGRR).
+  if (RegGetValueW(HKEY_CURRENT_USER,
+                   L"Software\\Microsoft\\Windows\\DWM", L"AccentColor",
+                   RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS) {
+    const uint32_t r = value & 0xFFu;
+    const uint32_t g = (value >> 8) & 0xFFu;
+    const uint32_t b = (value >> 16) & 0xFFu;
+    return static_cast<int64_t>(0xFF000000u | (r << 16) | (g << 8) | b);
+  }
+  size = sizeof(DWORD);
+  // Fallback: ColorizationColor is stored in ARGB (0xAARRGGBB).
+  if (RegGetValueW(HKEY_CURRENT_USER,
+                   L"Software\\Microsoft\\Windows\\DWM", L"ColorizationColor",
+                   RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS) {
+    return static_cast<int64_t>(0xFF000000u | (value & 0x00FFFFFFu));
+  }
+  return std::nullopt;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -25,6 +59,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  SetupSystemAccentChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -39,7 +74,44 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+void FlutterWindow::SetupSystemAccentChannel() {
+  system_accent_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "novelai_harness/system_accent",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_accent_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() == "getAccentColor") {
+          const auto argb = ReadWindowsAccentColorArgb();
+          if (argb.has_value()) {
+            result->Success(flutter::EncodableValue(*argb));
+          } else {
+            result->Success();
+          }
+          return;
+        }
+        result->NotImplemented();
+      });
+}
+
+void FlutterWindow::NotifySystemAccentColorChanged() {
+  if (!system_accent_channel_) return;
+  try {
+    const auto argb = ReadWindowsAccentColorArgb();
+    if (argb.has_value()) {
+      system_accent_channel_->InvokeMethod(
+          "onAccentColorChanged",
+          std::make_unique<flutter::EncodableValue>(*argb));
+    }
+  } catch (...) {
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  system_accent_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -64,6 +136,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   switch (message) {
     case WM_FONTCHANGE:
       flutter_controller_->engine()->ReloadSystemFonts();
+      break;
+    case WM_DWMCOLORIZATIONCOLORCHANGED:
+      NotifySystemAccentColorChanged();
+      break;
+    case WM_SETTINGCHANGE:
+      if (lparam != 0 &&
+          wcscmp(reinterpret_cast<LPCWSTR>(lparam), L"ImmersiveColorSet") ==
+              0) {
+        NotifySystemAccentColorChanged();
+      }
       break;
   }
 

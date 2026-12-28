@@ -149,7 +149,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAccentSource => '强调色';
 
   @override
-  String get accentModeDefault => '默认蓝色';
+  String get accentModeSystem => '跟随系统';
+
+  @override
+  String get accentModeDefault => '经典蓝';
 
   @override
   String get accentModeAdaptive => '跟随图片';
@@ -194,6 +197,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backgroundModeFollowAccent => '跟随强调色';
 
   @override
+  String get backgroundModeClassic => '经典灰白';
+
+  @override
   String get settingsBackgroundLightColor => '亮色背景';
 
   @override
@@ -210,6 +216,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shadowIntensityElevated => '立体';
+
+  @override
+  String get settingsReduceMotion => '减少动画';
+
+  @override
+  String get settingsDisableHaptics => '关闭振动';
 
   @override
   String get colorPickerTitle => '选择颜色';

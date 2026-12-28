@@ -1003,6 +1003,110 @@ void main() {
       expect(streamCall.id, 'fc_stream');
       expect(streamCall.arguments, {'q': 'stream'});
     });
+
+    test('无 index 的 content.start/content.delta 多工具流不会串台或吞掉后续工具', () async {
+      final client = MockClient.streaming((request, bodyStream) async {
+        return _sse([
+          {
+            'event_type': 'content.start',
+            'content': {'type': 'thought'},
+          },
+          {
+            'event_type': 'content.delta',
+            'delta': {'type': 'thought', 'text': '先查再画', 'signature': 'sig_m'},
+          },
+          {'event_type': 'content.stop'},
+          {
+            'event_type': 'content.start',
+            'content': {
+              'type': 'function_call',
+              'id': 'fc_a',
+              'name': 'lookup',
+              'arguments': <String, dynamic>{},
+            },
+          },
+          {
+            'event_type': 'content.delta',
+            'delta': {
+              'type': 'arguments_delta',
+              'partial_arguments': '{"q":"cat"}',
+            },
+          },
+          {'event_type': 'content.stop'},
+          {
+            'event_type': 'content.delta',
+            'delta': {
+              'type': 'function_call',
+              'id': 'fc_b',
+              'name': 'describe_tools',
+              'arguments': {
+                'names': ['prompt_library'],
+              },
+            },
+          },
+          {
+            'event_type': 'interaction.completed',
+            'interaction': {
+              'status': 'requires_action',
+              'outputs': [
+                {
+                  'type': 'function_call',
+                  'id': 'fc_a',
+                  'name': 'lookup',
+                  'arguments': {'q': 'cat'},
+                },
+                {
+                  'type': 'function_call',
+                  'id': 'fc_b',
+                  'name': 'describe_tools',
+                  'arguments': {
+                    'names': ['prompt_library'],
+                  },
+                },
+                {
+                  'type': 'function_call',
+                  'id': 'fc_c',
+                  'name': 'lookup',
+                  'arguments': {'q': 'dog'},
+                },
+              ],
+            },
+          },
+        ]);
+      });
+
+      final provider = GoogleInteractionsProvider(
+        apiKey: 'goog-key',
+        modelId: 'gemini-4-argon',
+        streaming: true,
+        client: client,
+      );
+      final events = await provider
+          .streamChat(
+            messages: [
+              AgentMessage(id: 'u', role: AgentRole.user, content: 'go'),
+            ],
+            tools: const [_LookupTool()],
+          )
+          .toList();
+
+      final calls = events
+          .whereType<ToolCallEvent>()
+          .map((e) => e.toolCall)
+          .toList();
+      expect(calls, hasLength(3));
+      expect(calls[0].id, 'fc_a');
+      expect(calls[0].name, 'lookup');
+      expect(calls[0].arguments, {'q': 'cat'});
+      expect(calls[1].id, 'fc_b');
+      expect(calls[1].name, 'describe_tools');
+      expect(calls[1].arguments, {
+        'names': ['prompt_library'],
+      });
+      expect(calls[2].id, 'fc_c');
+      expect(calls[2].name, 'lookup');
+      expect(calls[2].arguments, {'q': 'dog'});
+    });
   });
 
   group('Anthropic 连续用户消息合并', () {

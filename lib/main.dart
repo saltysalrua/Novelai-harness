@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/locale/web_document_lang.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme_mode_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -139,6 +140,7 @@ Future<({AppConfig? config, Object? error})> _loadAndSyncBootConfig({
         ? await ConfigService.instance.loadConfigTolerant()
         : await ConfigService.instance.loadConfig();
     syncAppControllersFromConfig(bootConfig);
+    await AppAccentController.instance.initializeSystemAccent();
     return (config: bootConfig, error: null);
   } catch (error, stackTrace) {
     DiagnosticLogger.logError(
@@ -352,71 +354,88 @@ class NovelAiHarnessApp extends StatelessWidget {
             return ValueListenableBuilder<Locale?>(
               valueListenable: AppLocaleController.instance.locale,
               builder: (context, locale, _) {
-                return MaterialApp(
-                  title: 'NovelAI Harness',
-                  locale: locale,
-                  scrollBehavior: const _AppScrollBehavior(),
-                  theme: AppTheme.lightThemeFor(accent),
-                  darkTheme: AppTheme.darkThemeFor(accent),
-                  // 阶段 3 主题模式实装：跟随设置页「主题模式」选择器与持久化配置；
-                  // MaterialApp 内建 200ms 主题动画平滑过渡，切换只重建主题层不触发全局重绘。
-                  themeMode: themeMode,
-                  localizationsDelegates: const [
-                    AppLocalizations.delegate,
-                    GlobalMaterialLocalizations.delegate,
-                    GlobalWidgetsLocalizations.delegate,
-                    GlobalCupertinoLocalizations.delegate,
-                  ],
-                  supportedLocales: AppLocalizations.supportedLocales,
-                  debugShowCheckedModeBanner: false,
-                  // Keep the existing Windows accessibility workaround
-                  // (#175041, #182444). macOS exposes the application tree;
-                  // native bridge limitations and validation are in MACOS.md.
-                  // UI 缩放：浏览器式整体缩放 (Ctrl+=/-/0)，布局坐标系缩小后 Transform 放大，
-                  // 只重建包裹层，不触发业务树重建。
-                  builder: (context, child) {
-                    syncWebDocumentLang(
-                      Localizations.maybeLocaleOf(context),
-                      fallbackLocale:
-                          locale ??
-                          WidgetsBinding.instance.platformDispatcher.locale,
+                return ValueListenableBuilder<bool>(
+                  valueListenable: AppMotionController.instance.reduceMotion,
+                  builder: (context, reduceMotion, _) {
+                    return MaterialApp(
+                      title: 'NovelAI Harness',
+                      locale: locale,
+                      scrollBehavior: const _AppScrollBehavior(),
+                      theme: AppTheme.lightThemeFor(accent),
+                      darkTheme: AppTheme.darkThemeFor(accent),
+                      themeAnimationDuration: reduceMotion
+                          ? Duration.zero
+                          : kThemeAnimationDuration,
+                      // 阶段 3 主题模式实装：跟随设置页「主题模式」选择器与持久化配置；
+                      // MaterialApp 内建 200ms 主题动画平滑过渡，切换只重建主题层不触发全局重绘。
+                      themeMode: themeMode,
+                      localizationsDelegates: const [
+                        AppLocalizations.delegate,
+                        GlobalMaterialLocalizations.delegate,
+                        GlobalWidgetsLocalizations.delegate,
+                        GlobalCupertinoLocalizations.delegate,
+                      ],
+                      supportedLocales: AppLocalizations.supportedLocales,
+                      debugShowCheckedModeBanner: false,
+                      // Keep the existing Windows accessibility workaround
+                      // (#175041, #182444). macOS exposes the application tree;
+                      // native bridge limitations and validation are in MACOS.md.
+                      // UI 缩放：浏览器式整体缩放 (Ctrl+=/-/0)，布局坐标系缩小后 Transform 放大，
+                      // 只重建包裹层，不触发业务树重建。
+                      builder: (context, child) {
+                        syncWebDocumentLang(
+                          Localizations.maybeLocaleOf(context),
+                          fallbackLocale:
+                              locale ??
+                              WidgetsBinding.instance.platformDispatcher.locale,
+                        );
+                        // 不可变局部：闭包必须捕获原始 Navigator 子树，
+                        // 若捕获可变变量会在赋值后指向自身造成无限嵌套 (栈溢出)
+                        final Widget navigatorChild =
+                            child ?? const SizedBox.shrink();
+                        Widget content = ValueListenableBuilder<double>(
+                          valueListenable: AppUiZoomController.instance.zoom,
+                          builder: (context, zoom, _) =>
+                              AppUiZoomScope(zoom: zoom, child: navigatorChild),
+                        );
+                        if (reduceMotion) {
+                          final mq = MediaQuery.of(context);
+                          content = MediaQuery(
+                            data: mq.copyWith(disableAnimations: true),
+                            child: content,
+                          );
+                        }
+                        if (!kIsWeb &&
+                            defaultTargetPlatform == TargetPlatform.macOS) {
+                          // Native traffic lights use macOS logical points, so
+                          // keep window chrome outside application UI scaling.
+                          content = Column(
+                            children: [
+                              ValueListenableBuilder<WidgetBuilder?>(
+                                valueListenable: AppTitleBarTrailingController
+                                    .instance
+                                    .trailing,
+                                builder: (context, trailingBuilder, _) =>
+                                    CustomTitleBar(
+                                      trailing: trailingBuilder?.call(context),
+                                      onCloseWindow: WindowStateService
+                                          .instance
+                                          .closeWindow,
+                                    ),
+                              ),
+                              Expanded(child: content),
+                            ],
+                          );
+                        }
+                        if (!kIsWeb &&
+                            defaultTargetPlatform == TargetPlatform.windows) {
+                          return ExcludeSemantics(child: content);
+                        }
+                        return content;
+                      },
+                      home: StudioView(initialConfig: initialConfig),
                     );
-                    // 不可变局部：闭包必须捕获原始 Navigator 子树，
-                    // 若捕获可变变量会在赋值后指向自身造成无限嵌套 (栈溢出)
-                    final Widget navigatorChild =
-                        child ?? const SizedBox.shrink();
-                    Widget content = ValueListenableBuilder<double>(
-                      valueListenable: AppUiZoomController.instance.zoom,
-                      builder: (context, zoom, _) =>
-                          AppUiZoomScope(zoom: zoom, child: navigatorChild),
-                    );
-                    if (!kIsWeb &&
-                        defaultTargetPlatform == TargetPlatform.macOS) {
-                      // Native traffic lights use macOS logical points, so
-                      // keep window chrome outside application UI scaling.
-                      content = Column(
-                        children: [
-                          ValueListenableBuilder<WidgetBuilder?>(
-                            valueListenable:
-                                AppTitleBarTrailingController.instance.trailing,
-                            builder: (context, trailingBuilder, _) =>
-                                CustomTitleBar(
-                                  trailing: trailingBuilder?.call(context),
-                                  onCloseWindow:
-                                      WindowStateService.instance.closeWindow,
-                                ),
-                          ),
-                          Expanded(child: content),
-                        ],
-                      );
-                    }
-                    if (!kIsWeb &&
-                        defaultTargetPlatform == TargetPlatform.windows) {
-                      return ExcludeSemantics(child: content);
-                    }
-                    return content;
                   },
-                  home: StudioView(initialConfig: initialConfig),
                 );
               },
             );

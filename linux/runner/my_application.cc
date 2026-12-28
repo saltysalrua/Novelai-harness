@@ -10,7 +10,40 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  FlMethodChannel* system_accent_channel;
 };
+
+static FlMethodResponse* handle_system_accent_call(GtkWidget* widget,
+                                                   FlMethodCall* method_call) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (g_strcmp0(method, "getAccentColor") != 0) {
+    return FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  GtkStyleContext* ctx = gtk_widget_get_style_context(widget);
+  GdkRGBA rgba;
+  gboolean found =
+      gtk_style_context_lookup_color(ctx, "theme_selected_bg_color", &rgba) ||
+      gtk_style_context_lookup_color(ctx, "accent_bg_color", &rgba);
+  if (!found) {
+    g_autoptr(FlValue) null_val = fl_value_new_null();
+    return FL_METHOD_RESPONSE(fl_method_success_response_new(null_val));
+  }
+  int64_t r = static_cast<int64_t>(rgba.red * 255.0 + 0.5) & 0xFF;
+  int64_t g = static_cast<int64_t>(rgba.green * 255.0 + 0.5) & 0xFF;
+  int64_t b = static_cast<int64_t>(rgba.blue * 255.0 + 0.5) & 0xFF;
+  int64_t argb = (INT64_C(0xFF) << 24) | (r << 16) | (g << 8) | b;
+  g_autoptr(FlValue) result = fl_value_new_int(argb);
+  return FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+}
+
+static void system_accent_method_call_cb(FlMethodChannel* channel,
+                                         FlMethodCall* method_call,
+                                         gpointer user_data) {
+  GtkWidget* widget = GTK_WIDGET(user_data);
+  g_autoptr(FlMethodResponse) response =
+      handle_system_accent_call(widget, method_call);
+  fl_method_call_respond(method_call, response, nullptr);
+}
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
@@ -75,6 +108,14 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->system_accent_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "novelai_harness/system_accent", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->system_accent_channel, system_accent_method_call_cb, window,
+      nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -120,6 +161,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->system_accent_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

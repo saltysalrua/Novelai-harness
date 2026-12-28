@@ -1428,6 +1428,62 @@ void main() {
       final genConfig = body['generation_config'] as Map<String, dynamic>;
       expect(genConfig['tool_choice'], 'none');
     });
+
+    test('降级移除工具时同步清理历史 inline system_input.added_tools 避免旧工具复活', () {
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-4-hydrogen',
+        reasoning: true,
+        thinkingEffort: 'low',
+        promptToolUse: false,
+        tools: const [baseTool],
+        messages: [
+          AgentMessage(
+            id: 'system_prompt',
+            role: AgentRole.system,
+            content: 'Base',
+          ),
+          AgentMessage(id: 'u1', role: AgentRole.user, content: 'Hi'),
+          AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'Hello'),
+          AgentMessage(
+            id: 'sys_add',
+            role: AgentRole.system,
+            content: '',
+            addedTools: const [addedSpec],
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: 'Ring'),
+          AgentMessage(
+            id: 'a2',
+            role: AgentRole.assistant,
+            toolCalls: const [
+              ToolCall(
+                id: 'call_1',
+                name: 'ring_bell',
+                arguments: {'count': 1},
+              ),
+            ],
+          ),
+          AgentMessage(
+            id: 't2',
+            role: AgentRole.tool,
+            toolCallId: 'call_1',
+            toolName: 'ring_bell',
+            content: 'done',
+          ),
+          AgentMessage(
+            id: 'sys_remove_after_tool',
+            role: AgentRole.system,
+            content: '',
+            removedToolNames: const ['ring_bell'],
+          ),
+          AgentMessage(id: 'u3', role: AgentRole.user, content: 'Next'),
+        ],
+      );
+
+      final input = (body['input'] as List).cast<Map<String, dynamic>>();
+      expect(input.where((step) => step['type'] == 'system_input'), isEmpty);
+      final topTools = (body['tools'] as List).cast<Map<String, dynamic>>();
+      expect(topTools.map((t) => t['name']), ['get_time']);
+    });
   });
 
   group('ResponseTruncatedEvent 协议解析', () {

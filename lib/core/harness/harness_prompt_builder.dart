@@ -150,7 +150,7 @@ abstract final class HarnessPromptBuilder {
       if (secondary.isNotEmpty) {
         buffer.writeln('\n<secondary_tools>');
         buffer.writeln(
-          '以下二级工具（含已接入的 MCP 外部工具）已启用但未展开完整 Schema。请优先用 `run_pipeline` 直接编排执行（支持 @step.tags、vars.join 拼装与 filter 过滤），或先调用 `describe_tools` 查看精确参数：',
+          '以下二级工具（含已接入的 MCP 外部工具）已启用但未展开顶层 Schema，严禁直接作为顶层函数名发起调用；请通过 `run_pipeline` 编排执行（支持 @step.tags、vars.join 拼装与 filter 过滤），或先调用 `describe_tools` 查看精确参数：',
         );
         for (final tool in secondary) {
           buffer.writeln('- ${formatCompactToolSignature(tool)}');
@@ -158,11 +158,14 @@ abstract final class HarnessPromptBuilder {
         buffer.write('</secondary_tools>');
       }
     }
+    final secondaryHint = useCompactToolSurface
+        ? '（未展开顶层 Schema 时请经由 run_pipeline 调用，切勿直接发起未声明的顶层工具调用）'
+        : '';
     buffer.writeln(
       '\n每条助手回复由系统注入稳定的 [回复 #编号] 引用标记，正文中禁止输出、'
       '回显或以任何形式重复该标记。'
       '可用 context_memory 保存关键事实为会话笔记、删除过期笔记、'
-      '按编号读取或释放旧回复；清理请用 ids 数组一次批量处理，不要逐条多次调用。'
+      '按编号读取或释放旧回复$secondaryHint；清理请用 ids 数组一次批量处理，不要逐条多次调用。'
       '释放不删除用户原文；请先记录必要结论。',
     );
     if (enabledTools.any((t) => t.name == 'prompt_library')) {
@@ -170,7 +173,7 @@ abstract final class HarnessPromptBuilder {
         '若用户消息末尾附带 <library_characters>，表示系统已自动关联本地词库角色，'
         '请直接采用其提示词设定，无需让用户提醒去查词库；若提及未自动关联的角色或整理归档词库，'
         '可调用 prompt_library(action: "search", category: "角色", include_prompt_preview: true) '
-        '盘点现有条目或用核心特征词检索，不要因单一猜测词未命中就重复新建，新增条目时建议补充中英文检索 tags。',
+        '盘点现有条目或用核心特征词检索$secondaryHint，不要因单一猜测词未命中就重复新建，新增条目时建议补充中英文检索 tags。',
       );
     }
     if (enabledTools.any((t) => t.name == 'danbooru_tags')) {

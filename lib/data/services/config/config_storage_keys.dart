@@ -28,6 +28,8 @@ abstract final class ConfigStorageKeys {
   static const String uiZoom = 'novelai_ui_zoom';
   static const String mobileDockConfig = 'novelai_mobile_dock_config_json';
   static const String maxFrameRate = 'novelai_max_frame_rate';
+  static const String reduceMotion = 'novelai_reduce_motion';
+  static const String disableHaptics = 'novelai_disable_haptics';
   static const String enableStreamPreview = 'novelai_enable_stream_preview';
   static const String enableTagAutocomplete = 'novelai_enable_tag_autocomplete';
   static const String showTagTranslations = 'novelai_show_tag_translations';

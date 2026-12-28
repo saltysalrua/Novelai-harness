@@ -80,6 +80,12 @@ class AppConfig {
   /// 最大渲染帧率上限（`0` = 不限制，跟随显示器原生刷新率）；
   /// 由 AppFrameRateController 与 AppWidgetsFlutterBinding 协同生效
   final int maxFrameRate;
+
+  /// 减少动画：开启后强制禁用应用内过渡、弹跳与微动效（与系统减弱动态效果取并集）
+  final bool reduceMotion;
+
+  /// 关闭振动：开启后全局禁用移动端触感反馈
+  final bool disableHaptics;
   final bool enableStreamPreview;
   final bool enableTagAutocomplete;
   final bool showTagTranslations;
@@ -305,10 +311,10 @@ class AppConfig {
     this.defaultCfgRescale = 0.0,
     this.opusFreeMode = true,
     this.themeMode = AppThemeModePreference.light,
-    this.accentMode = AppAccentMode.defaultBlue,
+    this.accentMode = AppAccentMode.system,
     this.accentVariant = AppAccentVariant.tonalSpot,
     this.accentSeedColor,
-    this.backgroundMode = AppBackgroundMode.defaultNotion,
+    this.backgroundMode = AppBackgroundMode.followAccent,
     this.customLightBackgroundColor,
     this.customDarkBackgroundColor,
     this.shadowIntensity = AppShadowIntensity.subtle,
@@ -316,6 +322,8 @@ class AppConfig {
     this.uiZoom = 1.0,
     this.mobileDockConfig = const MobileDockConfig(),
     this.maxFrameRate = 0,
+    this.reduceMotion = false,
+    this.disableHaptics = false,
     this.enableStreamPreview = true,
     this.enableTagAutocomplete = true,
     this.showTagTranslations = true,
@@ -420,6 +428,8 @@ class AppConfig {
     double? uiZoom,
     MobileDockConfig? mobileDockConfig,
     int? maxFrameRate,
+    bool? reduceMotion,
+    bool? disableHaptics,
     bool? enableStreamPreview,
     bool? enableTagAutocomplete,
     bool? showTagTranslations,
@@ -552,6 +562,8 @@ class AppConfig {
       uiZoom: uiZoom ?? this.uiZoom,
       mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,
       maxFrameRate: maxFrameRate ?? this.maxFrameRate,
+      reduceMotion: reduceMotion ?? this.reduceMotion,
+      disableHaptics: disableHaptics ?? this.disableHaptics,
       enableStreamPreview: enableStreamPreview ?? this.enableStreamPreview,
       enableTagAutocomplete:
           enableTagAutocomplete ?? this.enableTagAutocomplete,

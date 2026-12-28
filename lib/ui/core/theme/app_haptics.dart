@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 
 /// 移动端分级触感反馈强度枚举
 enum AppHapticTier {
@@ -25,6 +26,11 @@ enum AppHapticTier {
 abstract final class AppHaptics {
   /// 全局开关，默认开启；可在测试或设置中统一关闭
   static bool enabled = true;
+
+  /// 根据全局配置同步触感反馈开关（关闭振动 = 禁用触感）
+  static void syncFromConfig(AppConfig config) {
+    enabled = !config.disableHaptics;
+  }
 
   static bool get _isMobilePlatform =>
       !kIsWeb &&

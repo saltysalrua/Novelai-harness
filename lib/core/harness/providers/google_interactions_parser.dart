@@ -161,6 +161,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     _InteractionsParseContext ctx,
   ) async* {
     final index = ctx.resolveStepIndex(json, allocate: true);
+    ctx.lastActiveStepIndex = index;
     final stepMap =
         GoogleInteractionsProvider._asMap(json['step']) ??
         GoogleInteractionsProvider._asMap(json['content']);
@@ -204,10 +205,23 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     Map<String, dynamic> json,
     _InteractionsParseContext ctx,
   ) async* {
-    final index = ctx.resolveStepIndex(json);
     final delta = GoogleInteractionsProvider._asMap(json['delta']);
     if (delta == null) return;
     final deltaType = delta['type'] as String? ?? '';
+    final isFunctionDelta =
+        deltaType == 'function_call' ||
+        deltaType == 'arguments_delta' ||
+        deltaType == 'arguments' ||
+        delta.containsKey('name') ||
+        delta.containsKey('arguments') ||
+        delta.containsKey('arguments_delta') ||
+        delta.containsKey('partial_arguments');
+    final index = ctx.resolveStepIndex(
+      json,
+      isFunctionDelta: isFunctionDelta,
+      delta: delta,
+    );
+    ctx.lastActiveStepIndex = index;
     final state = ctx.stepStates.putIfAbsent(
       index,
       () => _InteractionStepState(index: index, type: deltaType),
@@ -303,9 +317,11 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         state.name.isNotEmpty) {
       state.emittedToolCall = true;
       if (!promptToolUse) {
-        ctx.rawToolCalls.add(
-          state.toToolCall(thoughtSignature: ctx.latestThoughtSignature),
+        final call = state.toToolCall(
+          thoughtSignature: ctx.latestThoughtSignature,
         );
+        ctx.emittedToolCallIds.add(call.id);
+        ctx.rawToolCalls.add(call);
       }
     }
   }
@@ -354,9 +370,11 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       ctx.emitUsageOnAbort = true;
       return;
     }
+    _flushBufferedFunctionCalls(ctx);
     yield* _emitRemainingFromInteractionMap(
       interactionMap,
       stepStates: ctx.stepStates,
+      emittedToolCallIds: ctx.emittedToolCallIds,
       emittedContent: () => ctx.emittedContent,
       emittedThoughts: () => ctx.emittedThoughts,
       rawToolCalls: ctx.rawToolCalls,
@@ -414,6 +432,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       yield* _emitRemainingFromInteractionMap(
         interactionMap,
         stepStates: ctx.stepStates,
+        emittedToolCallIds: ctx.emittedToolCallIds,
         emittedContent: () => ctx.emittedContent,
         emittedThoughts: () => ctx.emittedThoughts,
         rawToolCalls: ctx.rawToolCalls,
@@ -431,25 +450,31 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     }
   }
 
+  void _flushBufferedFunctionCalls(_InteractionsParseContext ctx) {
+    if (promptToolUse) return;
+    final sortedIndices = ctx.stepStates.keys.toList()..sort();
+    for (final idx in sortedIndices) {
+      final state = ctx.stepStates[idx]!;
+      if (state.type == 'function_call' &&
+          !state.emittedToolCall &&
+          state.name.isNotEmpty) {
+        state.emittedToolCall = true;
+        final call = state.toToolCall(
+          thoughtSignature: ctx.latestThoughtSignature,
+        );
+        if (ctx.emittedToolCallIds.add(call.id)) {
+          ctx.rawToolCalls.add(call);
+        }
+      }
+    }
+  }
+
   Stream<HarnessEvent> _finalizeParsedStream(
     _InteractionsParseContext ctx, {
     required List<AgentMessage> normalizedMessages,
   }) async* {
     // 冲刷未收到 step.stop 但已缓冲完成的 function_call 步骤
-    if (!promptToolUse) {
-      final sortedIndices = ctx.stepStates.keys.toList()..sort();
-      for (final idx in sortedIndices) {
-        final state = ctx.stepStates[idx]!;
-        if (state.type == 'function_call' &&
-            !state.emittedToolCall &&
-            state.name.isNotEmpty) {
-          state.emittedToolCall = true;
-          ctx.rawToolCalls.add(
-            state.toToolCall(thoughtSignature: ctx.latestThoughtSignature),
-          );
-        }
-      }
-    }
+    _flushBufferedFunctionCalls(ctx);
 
     final promptParser = ctx.promptParser;
     if (promptParser != null) {
@@ -477,6 +502,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
   Stream<HarnessEvent> _emitRemainingFromInteractionMap(
     Map<String, dynamic> interactionMap, {
     required Map<int, _InteractionStepState> stepStates,
+    required Set<String> emittedToolCallIds,
     required bool Function() emittedContent,
     required bool Function() emittedThoughts,
     required List<ToolCall> rawToolCalls,
@@ -492,7 +518,6 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
 
     final allowThoughtEmit = !emittedThoughts();
     final allowContentEmit = !emittedContent();
-    final allowToolEmit = rawToolCalls.isEmpty;
     var currentSignature = latestThoughtSignature;
 
     for (var i = 0; i < outputs.length; i++) {
@@ -536,18 +561,36 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
           }
 
         case 'function_call':
+          if (promptToolUse) break;
+          final rawId =
+              (item['id'] as String?) ?? (item['call_id'] as String?) ?? '';
           final existing = stepStates[i];
-          if ((existing == null || !existing.emittedToolCall) &&
-              allowToolEmit &&
-              !promptToolUse) {
-            final state = _InteractionStepState(index: i, type: 'function_call')
-              ..absorbFunctionCallMap(item)
-              ..emittedToolCall = true;
-            stepStates[i] = state;
-            if (state.name.isNotEmpty) {
-              rawToolCalls.add(
-                state.toToolCall(thoughtSignature: currentSignature),
+          final alreadyBufferedWithSameId =
+              rawId.isNotEmpty &&
+              stepStates.values.any(
+                (s) => s.type == 'function_call' && s.id == rawId,
               );
+          final alreadyEmittedById =
+              rawId.isNotEmpty && emittedToolCallIds.contains(rawId);
+          final alreadyEmittedAtSlot =
+              existing != null &&
+              existing.type == 'function_call' &&
+              (existing.emittedToolCall || existing.name.isNotEmpty) &&
+              (rawId.isEmpty || existing.id == rawId);
+          if (!alreadyEmittedById &&
+              !alreadyBufferedWithSameId &&
+              !alreadyEmittedAtSlot) {
+            final slot = stepStates.containsKey(i) ? stepStates.length : i;
+            final state =
+                _InteractionStepState(index: slot, type: 'function_call')
+                  ..absorbFunctionCallMap(item)
+                  ..emittedToolCall = true;
+            stepStates[slot] = state;
+            if (state.name.isNotEmpty) {
+              final call = state.toToolCall(thoughtSignature: currentSignature);
+              if (emittedToolCallIds.add(call.id)) {
+                rawToolCalls.add(call);
+              }
             }
           }
       }
@@ -590,7 +633,9 @@ class _InteractionsParseContext {
   final PromptToolStreamParser? promptParser;
   final Map<int, _InteractionStepState> stepStates = {};
   final Map<String, int> stepIndexById = {};
+  final Set<String> emittedToolCallIds = {};
   final List<ToolCall> rawToolCalls = [];
+  int? lastActiveStepIndex;
   String? latestThoughtSignature;
   TokenUsage? latestUsage;
   bool emittedContent = false;
@@ -601,11 +646,31 @@ class _InteractionsParseContext {
 
   _InteractionsParseContext({required this.promptParser});
 
-  int resolveStepIndex(Map<String, dynamic> json, {bool allocate = false}) {
+  int _allocateNextIndex() {
+    var next = stepStates.length;
+    while (stepStates.containsKey(next)) {
+      next++;
+    }
+    return next;
+  }
+
+  int resolveStepIndex(
+    Map<String, dynamic> json, {
+    bool allocate = false,
+    bool isFunctionDelta = false,
+    Map<String, dynamic>? delta,
+  }) {
     final explicitIndex = (json['index'] as num?)?.toInt();
+    final stepMap = GoogleInteractionsProvider._asMap(json['step']);
+    final contentMap = GoogleInteractionsProvider._asMap(json['content']);
     final stepId =
         (json['step_id'] as String?) ??
-        (GoogleInteractionsProvider._asMap(json['step'])?['id'] as String?);
+        (stepMap?['id'] as String?) ??
+        (stepMap?['call_id'] as String?) ??
+        (contentMap?['id'] as String?) ??
+        (contentMap?['call_id'] as String?) ??
+        (delta?['id'] as String?) ??
+        (delta?['call_id'] as String?);
     if (explicitIndex != null) {
       if (stepId != null && stepId.isNotEmpty) {
         stepIndexById[stepId] = explicitIndex;
@@ -613,9 +678,32 @@ class _InteractionsParseContext {
       return explicitIndex;
     }
     if (stepId != null && stepId.isNotEmpty) {
-      return stepIndexById.putIfAbsent(stepId, () => stepStates.length);
+      return stepIndexById.putIfAbsent(stepId, _allocateNextIndex);
     }
-    return allocate ? stepStates.length : 0;
+    if (allocate) {
+      return _allocateNextIndex();
+    }
+    final activeIndex = lastActiveStepIndex;
+    if (activeIndex != null) {
+      final active = stepStates[activeIndex];
+      if (isFunctionDelta && active != null) {
+        final deltaName = delta?['name'] as String? ?? '';
+        final startsNewCall =
+            active.emittedToolCall ||
+            (active.type != 'function_call' &&
+                deltaName.isNotEmpty &&
+                active.type.isNotEmpty) ||
+            (active.type == 'function_call' &&
+                deltaName.isNotEmpty &&
+                active.name.isNotEmpty &&
+                active.name != deltaName);
+        if (startsNewCall) {
+          return _allocateNextIndex();
+        }
+      }
+      return activeIndex;
+    }
+    return 0;
   }
 
   Iterable<ContentDeltaEvent> emitContentText(String text) {
@@ -658,7 +746,9 @@ class _InteractionStepState {
     }
     final args = map['arguments'];
     if (args is Map<String, dynamic>) {
-      parsedArguments = Map<String, dynamic>.from(args);
+      if (args.isNotEmpty || parsedArguments == null) {
+        parsedArguments = Map<String, dynamic>.from(args);
+      }
     } else if (args is String && args.isNotEmpty) {
       argumentsBuffer.write(args);
     }

@@ -155,7 +155,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAccentSource => 'Accent Color';
 
   @override
-  String get accentModeDefault => 'Default Blue';
+  String get accentModeSystem => 'System';
+
+  @override
+  String get accentModeDefault => 'Classic Blue';
 
   @override
   String get accentModeAdaptive => 'Follow Image';
@@ -200,6 +203,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundModeFollowAccent => 'Follow Accent';
 
   @override
+  String get backgroundModeClassic => 'Classic';
+
+  @override
   String get settingsBackgroundLightColor => 'Light Background';
 
   @override
@@ -216,6 +222,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shadowIntensityElevated => 'Elevated';
+
+  @override
+  String get settingsReduceMotion => 'Reduce Motion';
+
+  @override
+  String get settingsDisableHaptics => 'Disable Haptics';
 
   @override
   String get colorPickerTitle => 'Pick a Color';

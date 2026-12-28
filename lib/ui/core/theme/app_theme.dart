@@ -102,15 +102,17 @@ class AppTheme {
     AccentThemeState? accent,
   ) {
     final isDark = brightness == Brightness.dark;
+    final Color? resolvedSeed = switch (accent?.mode) {
+      AppAccentMode.defaultBlue => null,
+      // 系统强调色在原生平台不可用或尚未返回前，先以默认种子色走 MD3 推导管线
+      AppAccentMode.system || null => accent?.seed ?? notionBlue,
+      AppAccentMode.adaptive || AppAccentMode.manual => accent?.seed,
+    };
     return buildTheme(
       brightness,
-      // 防御兜底：默认蓝模式一律忽略种子 (即使种子意外残留也不注入)，
-      // 保证切回默认后必然恢复原生 Notion 蓝
-      seed: accent != null && accent.mode == AppAccentMode.defaultBlue
-          ? null
-          : accent?.seed,
+      seed: resolvedSeed,
       variant: accent?.variant ?? AppAccentVariant.tonalSpot,
-      backgroundMode: accent?.backgroundMode ?? AppBackgroundMode.defaultNotion,
+      backgroundMode: accent?.backgroundMode ?? AppBackgroundMode.followAccent,
       customBackground: isDark
           ? accent?.customDarkBackground
           : accent?.customLightBackground,
@@ -118,13 +120,13 @@ class AppTheme {
     );
   }
 
-  /// 通用主题构建：支持背景层级定制 (默认 Notion / 跟随强调色微染 / 自定义背景)
+  /// 通用主题构建：支持背景层级定制 (经典中性 / 跟随强调色微染 / 自定义背景)
   /// 与 HCT 护眼 MD3 强调色令牌推导注入。
   static ThemeData buildTheme(
     Brightness brightness, {
     Color? seed,
     AppAccentVariant variant = AppAccentVariant.tonalSpot,
-    AppBackgroundMode backgroundMode = AppBackgroundMode.defaultNotion,
+    AppBackgroundMode backgroundMode = AppBackgroundMode.followAccent,
     Color? customBackground,
     AppShadowIntensity shadowIntensity = AppShadowIntensity.subtle,
   }) {

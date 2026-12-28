@@ -136,6 +136,15 @@ class _FakeAccentController implements AppAccentController {
   }
 
   @override
+  Future<void> initializeSystemAccent() async {}
+
+  @override
+  Future<void> refreshSystemAccent() async {}
+
+  @override
+  void applySystemSeed(Color seed) {}
+
+  @override
   void syncFromConfig(AppConfig config) {}
 
   @override

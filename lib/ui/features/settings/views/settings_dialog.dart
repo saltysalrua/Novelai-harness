@@ -638,6 +638,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       uiZoom: _appearanceDraft.uiZoom,
       mobileDockConfig: _appearanceDraft.mobileDockConfig,
       maxFrameRate: _appearanceDraft.maxFrameRate,
+      reduceMotion: _appearanceDraft.reduceMotion,
+      disableHaptics: _appearanceDraft.disableHaptics,
       enableStreamPreview: _drawingDraft.enableStreamPreview,
       enableTagAutocomplete: _librarySearchDraft.enableTagAutocomplete,
       showTagTranslations: _librarySearchDraft.showTagTranslations,

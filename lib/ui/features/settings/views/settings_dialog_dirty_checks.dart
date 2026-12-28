@@ -111,7 +111,9 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
         _appearanceDraft.localePreference != base.localePreference ||
         _appearanceDraft.uiZoom != base.uiZoom ||
         _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||
-        _appearanceDraft.maxFrameRate != base.maxFrameRate;
+        _appearanceDraft.maxFrameRate != base.maxFrameRate ||
+        _appearanceDraft.reduceMotion != base.reduceMotion ||
+        _appearanceDraft.disableHaptics != base.disableHaptics;
   }
 
   bool _isModelsDirty(AppConfig base) {

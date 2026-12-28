@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:novelai_harness/data/models/app_config.dart';
 
 /// 全局动效时长令牌 (Motion Duration Tokens)
 ///
@@ -351,11 +352,45 @@ abstract final class AppMotionBlurs {
   static const double large = 8.0;
 }
 
+/// 全局减少动画偏好控制器（与应用设置「减少动画」开关双向对齐）。
+///
+/// - 驱动 `main.dart` 在 `MaterialApp` 根节点注入 `MediaQuery.disableAnimations`，
+///   使全应用所有 [AppMotion.shouldReduceMotion]、路由过渡与 Material 内置动效同步停用；
+/// - 同时镜像到 [AppMotion.reduceMotionOverride]，保证在 `MediaQuery` 未覆写的边界场景也即时生效。
+class AppMotionController {
+  AppMotionController._();
+
+  /// 全局唯一实例 (应用生命周期级别，永不 dispose)
+  static final AppMotionController instance = AppMotionController._();
+
+  /// 应用内「减少动画」开关当前状态
+  final ValueNotifier<bool> reduceMotion = ValueNotifier<bool>(false);
+
+  /// 配置保存/加载后同步；仅值变化时通知。
+  void syncFromConfig(AppConfig config) {
+    final target = config.reduceMotion;
+    AppMotion.reduceMotionOverride = target;
+    if (reduceMotion.value != target) {
+      reduceMotion.value = target;
+    }
+  }
+
+  /// 测试辅助：复位为关闭状态。
+  @visibleForTesting
+  void resetForTest() {
+    AppMotion.reduceMotionOverride = false;
+    reduceMotion.value = false;
+  }
+}
+
 /// 动效辅助工具与无障碍减弱动画判定
 abstract final class AppMotion {
-  /// 检测系统/用户是否开启了「减弱动态效果」(prefers-reduced-motion)
+  /// 应用内「减少动画」覆盖开关（由 [AppMotionController.syncFromConfig] 同步）
+  static bool reduceMotionOverride = false;
+
+  /// 检测系统或应用内设置是否开启了「减弱动态效果」(prefers-reduced-motion)
   static bool shouldReduceMotion(BuildContext context) {
-    return MediaQuery.disableAnimationsOf(context);
+    return reduceMotionOverride || MediaQuery.disableAnimationsOf(context);
   }
 
   /// 在减弱动态效果开启时将时长归零，否则返回原始 [duration]

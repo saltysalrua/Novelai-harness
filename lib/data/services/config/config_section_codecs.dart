@@ -311,6 +311,8 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.maxFrameRate: clampMaxFrameRateValue(
         config.maxFrameRate,
       ),
+      ConfigStorageKeys.reduceMotion: config.reduceMotion,
+      ConfigStorageKeys.disableHaptics: config.disableHaptics,
       ConfigStorageKeys.enableStreamPreview: config.enableStreamPreview,
       ConfigStorageKeys.enableTagAutocomplete: config.enableTagAutocomplete,
       ConfigStorageKeys.showTagTranslations: config.showTagTranslations,

@@ -43,20 +43,23 @@ String localePreferenceStorage(AppLocalePreference locale) => switch (locale) {
   AppLocalePreference.en => 'en',
 };
 
-/// 主题强调色来源 (默认 Notion 蓝 / 跟随当前图片自适应 / 手动指定种子色)
+/// 主题强调色来源 (跟随系统强调色 / 默认 Notion 蓝 / 跟随当前图片自适应 / 手动指定种子色)
 ///
-/// 纯 Dart 枚举；种子色推导与主题注入见 ui/core/theme/md3_accent.dart。
-enum AppAccentMode { defaultBlue, adaptive, manual }
+/// 纯 Dart 枚举；种子色推导与主题注入见 ui/core/theme/m3_accent_tokens.dart。
+enum AppAccentMode { system, defaultBlue, adaptive, manual }
 
-/// 存储字符串 → 枚举 (未知/缺失值回退默认蓝，保持旧行为)
+/// 存储字符串 → 枚举 (未知/缺失值默认使用系统强调色作为种子色)
 AppAccentMode parseAccentMode(String? raw) => switch (raw) {
+  'system' => AppAccentMode.system,
+  'default' => AppAccentMode.defaultBlue,
   'adaptive' => AppAccentMode.adaptive,
   'manual' => AppAccentMode.manual,
-  _ => AppAccentMode.defaultBlue,
+  _ => AppAccentMode.system,
 };
 
 /// 枚举 → 存储字符串
 String accentModeStorage(AppAccentMode mode) => switch (mode) {
+  AppAccentMode.system => 'system',
   AppAccentMode.defaultBlue => 'default',
   AppAccentMode.adaptive => 'adaptive',
   AppAccentMode.manual => 'manual',
@@ -137,16 +140,17 @@ int clampMaxFrameRateValue(int value) {
   return value.clamp(kMinFrameRate, kMaxFrameRateLimit);
 }
 
-/// 界面背景色来源 (默认 Notion 纸本/暗灰 / 跟随强调色柔和微染 / 自定义背景色)
+/// 界面背景色来源 (经典中性纸本/暗灰 / 跟随强调色柔和微染 / 自定义背景色)
 ///
-/// 纯 Dart 枚举；四层背景与对比度推导见 ui/core/theme/md3_accent.dart。
+/// 纯 Dart 枚举；四层背景与对比度推导见 ui/core/theme/m3_accent_tokens.dart。
 enum AppBackgroundMode { defaultNotion, followAccent, custom }
 
-/// 存储字符串 → 枚举 (未知/缺失值回退默认 Notion 背景)
+/// 存储字符串 → 枚举 (未知/缺失值默认跟随强调色柔和微染)
 AppBackgroundMode parseBackgroundMode(String? raw) => switch (raw) {
+  'default' => AppBackgroundMode.defaultNotion,
   'follow_accent' => AppBackgroundMode.followAccent,
   'custom' => AppBackgroundMode.custom,
-  _ => AppBackgroundMode.defaultNotion,
+  _ => AppBackgroundMode.followAccent,
 };
 
 /// 枚举 → 存储字符串

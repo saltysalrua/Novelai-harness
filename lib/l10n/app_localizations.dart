@@ -362,10 +362,16 @@ abstract class AppLocalizations {
   /// **'强调色'**
   String get settingsAccentSource;
 
+  /// No description provided for @accentModeSystem.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get accentModeSystem;
+
   /// No description provided for @accentModeDefault.
   ///
   /// In zh, this message translates to:
-  /// **'默认蓝色'**
+  /// **'经典蓝'**
   String get accentModeDefault;
 
   /// No description provided for @accentModeAdaptive.
@@ -452,6 +458,12 @@ abstract class AppLocalizations {
   /// **'跟随强调色'**
   String get backgroundModeFollowAccent;
 
+  /// No description provided for @backgroundModeClassic.
+  ///
+  /// In zh, this message translates to:
+  /// **'经典灰白'**
+  String get backgroundModeClassic;
+
   /// No description provided for @settingsBackgroundLightColor.
   ///
   /// In zh, this message translates to:
@@ -487,6 +499,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'立体'**
   String get shadowIntensityElevated;
+
+  /// No description provided for @settingsReduceMotion.
+  ///
+  /// In zh, this message translates to:
+  /// **'减少动画'**
+  String get settingsReduceMotion;
+
+  /// No description provided for @settingsDisableHaptics.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭振动'**
+  String get settingsDisableHaptics;
 
   /// No description provided for @colorPickerTitle.
   ///

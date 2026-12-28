@@ -606,6 +606,7 @@ class GoogleInteractionsProvider
       }
       for (final name in pendingRemovedTools) {
         effectiveTopTools.remove(name);
+        _pruneToolFromPriorSystemInputs(inputSteps, name);
       }
       for (final entry in pendingAddedTools.entries) {
         effectiveTopTools[entry.key] = entry.value;
@@ -614,6 +615,39 @@ class GoogleInteractionsProvider
     pendingSystemTexts.clear();
     pendingRemovedTools.clear();
     pendingAddedTools.clear();
+  }
+
+  /// 降级折叠到顶层时，同步从先前已发出的 inline `system_input.added_tools` 中剔除已移除工具，
+  /// 防止后续轮次的历史 `system_input` 让已禁用/已卸载的工具重新复活。
+  static void _pruneToolFromPriorSystemInputs(
+    List<Map<String, dynamic>> inputSteps,
+    String toolName,
+  ) {
+    for (var i = inputSteps.length - 1; i >= 0; i--) {
+      final step = inputSteps[i];
+      if (step['type'] != 'system_input') continue;
+      final added = step['added_tools'];
+      if (added is! List) continue;
+      added.removeWhere((item) => item is Map && item['name'] == toolName);
+      if (added.isEmpty) {
+        step.remove('added_tools');
+      }
+      final hasContent = switch (step['content']) {
+        final List<Object?> list => list.isNotEmpty,
+        _ => false,
+      };
+      final hasAdded = switch (step['added_tools']) {
+        final List<Object?> list => list.isNotEmpty,
+        _ => false,
+      };
+      final hasRemoved = switch (step['removed_tools']) {
+        final List<Object?> list => list.isNotEmpty,
+        _ => false,
+      };
+      if (!hasContent && !hasAdded && !hasRemoved) {
+        inputSteps.removeAt(i);
+      }
+    }
   }
 
   static Map<String, dynamic> _buildUserInputStep(

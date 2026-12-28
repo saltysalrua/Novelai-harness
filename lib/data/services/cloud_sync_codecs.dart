@@ -257,6 +257,8 @@ class CloudSyncCodecs {
       'customLightBackgroundColor': config.customLightBackgroundColor,
       'customDarkBackgroundColor': config.customDarkBackgroundColor,
       'shadowIntensity': shadowIntensityStorage(config.shadowIntensity),
+      'reduceMotion': config.reduceMotion,
+      'disableHaptics': config.disableHaptics,
       'localePreference': localePreferenceStorage(config.localePreference),
       'mobileDockConfig': config.mobileDockConfig.toJson(),
       'enableStreamPreview': config.enableStreamPreview,
@@ -413,6 +415,12 @@ class CloudSyncCodecs {
       shadowIntensity: payload['shadowIntensity'] is String
           ? parseShadowIntensity(payload['shadowIntensity'] as String)
           : base.shadowIntensity,
+      reduceMotion: payload['reduceMotion'] is bool
+          ? payload['reduceMotion'] as bool
+          : base.reduceMotion,
+      disableHaptics: payload['disableHaptics'] is bool
+          ? payload['disableHaptics'] as bool
+          : base.disableHaptics,
       localePreference: payload['localePreference'] is String
           ? parseLocalePreference(payload['localePreference'] as String)
           : base.localePreference,
