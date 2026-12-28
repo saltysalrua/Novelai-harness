@@ -184,27 +184,53 @@ class PromptLibrarySyncService {
       status: status,
     );
 
-    final finalEntries = _mergeApplier.applyMergePlan(
-      localEntries: localEntries,
-      plan: plan,
-      hashToLocalPath: hashToLocalPath,
-    );
     final syncedAt = DateTime.now().toUtc();
-
-    final nextState = PromptLibrarySyncState(
-      lastSyncAt: syncedAt,
-      lastRevision: nextRevision,
-      tombstones: plan.nextTombstones,
-      previewHashCache: _imageSyncer.pruneStaleHashCache(
-        hashCache,
-        finalEntries,
-      ),
-    );
+    final snapshotEntriesById = <String, PromptComboEntry>{
+      for (final e in localEntries) e.id: e,
+    };
 
     status('正在保存本地词库...');
-    await _library.applySyncOutcome(
-      entries: finalEntries,
-      syncState: nextState,
+    await _library.commitMergeSyncOutcome(
+      resolveOutcome: (currentEntries, currentSyncState) {
+        final effectivePlan = _rebasePlanForConcurrentLocalChanges(
+          plan: plan,
+          snapshotEntriesById: snapshotEntriesById,
+          snapshotTombstones: syncState.tombstones,
+          currentEntries: currentEntries,
+          currentTombstones: currentSyncState.tombstones,
+        );
+        final finalEntries = _mergeApplier.applyMergePlan(
+          localEntries: currentEntries,
+          plan: effectivePlan,
+          hashToLocalPath: hashToLocalPath,
+        );
+        final activeIds = <String>{for (final e in finalEntries) e.id};
+        final mergedTombstones = Map<String, DateTime>.from(
+          effectivePlan.nextTombstones,
+        );
+        for (final entry in currentSyncState.tombstones.entries) {
+          final prev = syncState.tombstones[entry.key];
+          if ((prev == null || entry.value.isAfter(prev)) &&
+              !activeIds.contains(entry.key)) {
+            final existing = mergedTombstones[entry.key];
+            if (existing == null || entry.value.isAfter(existing)) {
+              mergedTombstones[entry.key] = entry.value;
+            }
+          }
+        }
+        mergedTombstones.removeWhere((id, _) => activeIds.contains(id));
+
+        final nextState = PromptLibrarySyncState(
+          lastSyncAt: syncedAt,
+          lastRevision: nextRevision,
+          tombstones: mergedTombstones,
+          previewHashCache: _imageSyncer.pruneStaleHashCache(
+            hashCache,
+            finalEntries,
+          ),
+        );
+        return (entries: finalEntries, syncState: nextState);
+      },
     );
 
     final pushedActive = plan.toPush.where((e) => !e.isDeleted).length;
@@ -218,6 +244,69 @@ class PromptLibrarySyncService {
       downloadedImages: downloadedImages,
       revision: nextRevision,
       syncedAt: syncedAt,
+    );
+  }
+
+  PromptLibraryMergePlan _rebasePlanForConcurrentLocalChanges({
+    required PromptLibraryMergePlan plan,
+    required Map<String, PromptComboEntry> snapshotEntriesById,
+    required Map<String, DateTime> snapshotTombstones,
+    required List<PromptComboEntry> currentEntries,
+    required Map<String, DateTime> currentTombstones,
+  }) {
+    final currentById = <String, PromptComboEntry>{
+      for (final e in currentEntries) e.id: e,
+    };
+
+    final filteredPulled = <RemotePromptEntryRecord>[];
+    for (final remote in plan.pulledActive) {
+      final current = currentById[remote.id];
+      final snapshot = snapshotEntriesById[remote.id];
+      final locallyModifiedDuringSync =
+          current != null &&
+          (snapshot == null ||
+              current.updatedAt.toUtc().isAfter(snapshot.updatedAt.toUtc()));
+      if (locallyModifiedDuringSync &&
+          current.updatedAt.toUtc().isAfter(remote.effectiveTimestamp)) {
+        continue;
+      }
+      final currentTomb = currentTombstones[remote.id];
+      final snapshotTomb = snapshotTombstones[remote.id];
+      final locallyDeletedDuringSync =
+          current == null &&
+          currentTomb != null &&
+          (snapshotTomb == null || currentTomb.isAfter(snapshotTomb));
+      if (locallyDeletedDuringSync &&
+          currentTomb.isAfter(remote.effectiveTimestamp)) {
+        continue;
+      }
+      filteredPulled.add(remote);
+    }
+
+    final filteredDeletedLocalIds = <String>{};
+    for (final id in plan.deletedLocalIds) {
+      final current = currentById[id];
+      final snapshot = snapshotEntriesById[id];
+      final remoteDeletedAt = plan.nextTombstones[id];
+      final locallyModifiedDuringSync =
+          current != null &&
+          (snapshot == null ||
+              current.updatedAt.toUtc().isAfter(snapshot.updatedAt.toUtc()));
+      if (locallyModifiedDuringSync &&
+          (remoteDeletedAt == null ||
+              current.updatedAt.toUtc().isAfter(remoteDeletedAt))) {
+        continue;
+      }
+      filteredDeletedLocalIds.add(id);
+    }
+
+    return PromptLibraryMergePlan(
+      toPush: plan.toPush,
+      pulledActive: filteredPulled,
+      repairPreview: plan.repairPreview,
+      deletedLocalIds: filteredDeletedLocalIds,
+      deletedRemoteCount: plan.deletedRemoteCount,
+      nextTombstones: plan.nextTombstones,
     );
   }
 

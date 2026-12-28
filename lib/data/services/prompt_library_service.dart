@@ -133,7 +133,10 @@ class PromptLibraryService {
 
   /// 加载所有词组合条目 (不播种任何默认数据：文件不存在或为空即空词库，
   /// 用户删除的条目不会以任何形式复活)
-  Future<List<PromptComboEntry>> loadEntries() async {
+  Future<List<PromptComboEntry>> loadEntries() =>
+      _mutationLock.runExclusive(_loadEntriesUnlocked);
+
+  Future<List<PromptComboEntry>> _loadEntriesUnlocked() async {
     final file = await _getStorageFile('prompt_library.json');
     if (!file.existsSync()) {
       _cachedEntries = [];
@@ -180,7 +183,10 @@ class PromptLibraryService {
   }
 
   /// 持久化保存词组合列表
-  Future<void> saveEntries(List<PromptComboEntry> entries) async {
+  Future<void> saveEntries(List<PromptComboEntry> entries) =>
+      _mutationLock.runExclusive(() => _saveEntriesUnlocked(entries));
+
+  Future<void> _saveEntriesUnlocked(List<PromptComboEntry> entries) async {
     final snapshot = List<PromptComboEntry>.of(entries);
     _cachedEntries = snapshot;
     final file = await _getStorageFile('prompt_library.json');
@@ -193,7 +199,7 @@ class PromptLibraryService {
   Future<List<PromptComboEntry>> _ensureEntriesLoaded() async {
     final cached = _cachedEntries;
     if (cached != null) return List<PromptComboEntry>.of(cached);
-    return List<PromptComboEntry>.of(await loadEntries());
+    return List<PromptComboEntry>.of(await _loadEntriesUnlocked());
   }
 
   /// 搜索词库中的所有词组合条目 (含角色与非角色) 并转换为自动补全建议 (TagSuggestion)
@@ -308,7 +314,7 @@ class PromptLibraryService {
       for (final entry in entries) {
         list.insert(0, entry);
       }
-      await saveEntries(list);
+      await _saveEntriesUnlocked(list);
       await _syncMetadata.clearTombstonesForIds(entries.map((e) => e.id));
       return List<PromptComboEntry>.unmodifiable(entries);
     });
@@ -333,7 +339,7 @@ class PromptLibraryService {
         }
       }
       if (updatedIds.isNotEmpty) {
-        await saveEntries(list);
+        await _saveEntriesUnlocked(list);
         await _syncMetadata.clearTombstonesForIds(updatedIds);
         await _cleanupRemovedEntryPaths(oldPaths, list);
       }
@@ -363,7 +369,7 @@ class PromptLibraryService {
         changed++;
       }
       if (changed > 0) {
-        await saveEntries(list);
+        await _saveEntriesUnlocked(list);
         await _syncMetadata.clearTombstonesForIds(targetIds);
       }
       return changed;
@@ -387,7 +393,7 @@ class PromptLibraryService {
         updatedIds.add(entry.id);
       }
       if (updatedIds.isNotEmpty) {
-        await saveEntries(list);
+        await _saveEntriesUnlocked(list);
         await _syncMetadata.clearTombstonesForIds(updatedIds);
       }
       return updatedIds.length;
@@ -419,7 +425,7 @@ class PromptLibraryService {
         return false;
       });
       if (removedIds.isEmpty) return 0;
-      await saveEntries(list);
+      await _saveEntriesUnlocked(list);
       await _syncMetadata.recordTombstones(removedIds);
       await _cleanupRemovedEntryPaths(oldPaths, list);
       return removedIds.length;
@@ -489,11 +495,43 @@ class PromptLibraryService {
     required List<PromptComboEntry> entries,
     required PromptLibrarySyncState syncState,
   }) async {
-    await saveEntries(entries);
-    await saveSyncState(syncState);
+    await _mutationLock.runExclusive(() async {
+      await _saveEntriesUnlocked(entries);
+      await saveSyncState(syncState);
+    });
     final inboxItems = await loadInboxItems();
     final activePaths = <String>{
       ...entries.expand((e) => e.managedImagePaths),
+      ...inboxItems.expand((i) => i.managedImagePaths),
+    };
+    await pruneOrphanedManagedPreviews(activePaths);
+  }
+
+  /// 在互斥锁内基于最新本地词库与同步状态提交双向合并结果，
+  /// 防止云同步网络往返期间并发发生的本地新增/编辑/删除被旧快照覆盖。
+  Future<void> commitMergeSyncOutcome({
+    required ({
+      List<PromptComboEntry> entries,
+      PromptLibrarySyncState syncState,
+    })
+    Function(
+      List<PromptComboEntry> currentEntries,
+      PromptLibrarySyncState currentSyncState,
+    )
+    resolveOutcome,
+  }) async {
+    late final List<PromptComboEntry> finalEntries;
+    await _mutationLock.runExclusive(() async {
+      final currentEntries = await _ensureEntriesLoaded();
+      final currentSyncState = await loadSyncState();
+      final resolved = resolveOutcome(currentEntries, currentSyncState);
+      finalEntries = resolved.entries;
+      await _saveEntriesUnlocked(finalEntries);
+      await saveSyncState(resolved.syncState);
+    });
+    final inboxItems = await loadInboxItems();
+    final activePaths = <String>{
+      ...finalEntries.expand((e) => e.managedImagePaths),
       ...inboxItems.expand((i) => i.managedImagePaths),
     };
     await pruneOrphanedManagedPreviews(activePaths);
@@ -597,15 +635,17 @@ class PromptLibraryService {
     if (imported.isEmpty) return 0;
 
     if (replaceAll) {
-      final prevList = await loadEntries();
-      final importedIds = imported.map((e) => e.id).toSet();
-      final removedIds = prevList
-          .map((e) => e.id)
-          .where((id) => !importedIds.contains(id))
-          .toList();
-      await saveEntries(imported);
-      await _syncMetadata.recordTombstones(removedIds);
-      await _syncMetadata.clearTombstonesForIds(importedIds);
+      await _mutationLock.runExclusive(() async {
+        final prevList = await _loadEntriesUnlocked();
+        final importedIds = imported.map((e) => e.id).toSet();
+        final removedIds = prevList
+            .map((e) => e.id)
+            .where((id) => !importedIds.contains(id))
+            .toList();
+        await _saveEntriesUnlocked(imported);
+        await _syncMetadata.recordTombstones(removedIds);
+        await _syncMetadata.clearTombstonesForIds(importedIds);
+      });
       final inboxItems = await loadInboxItems();
       final activePaths = <String>{
         ...imported.expand((e) => e.managedImagePaths),
@@ -615,20 +655,22 @@ class PromptLibraryService {
       return imported.length;
     }
 
-    final currentList = await loadEntries();
-    final currentIds = currentList.map((e) => e.id).toSet();
-    final addedIds = <String>[];
-    var added = 0;
-    for (final item in imported) {
-      if (!currentIds.contains(item.id)) {
-        currentList.add(item);
-        addedIds.add(item.id);
-        added++;
+    return _mutationLock.runExclusive(() async {
+      final currentList = await _loadEntriesUnlocked();
+      final currentIds = currentList.map((e) => e.id).toSet();
+      final addedIds = <String>[];
+      var added = 0;
+      for (final item in imported) {
+        if (!currentIds.contains(item.id)) {
+          currentList.add(item);
+          addedIds.add(item.id);
+          added++;
+        }
       }
-    }
-    await saveEntries(currentList);
-    await _syncMetadata.clearTombstonesForIds(addedIds);
-    return added;
+      await _saveEntriesUnlocked(currentList);
+      await _syncMetadata.clearTombstonesForIds(addedIds);
+      return added;
+    });
   }
 }
 

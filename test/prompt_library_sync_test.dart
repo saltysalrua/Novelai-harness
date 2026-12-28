@@ -46,9 +46,10 @@ import 'helpers/symlink_test_helper.dart';
 
 /// 模拟 Cloudflare Worker + D1 内存服务端，用于多端同步端到端测试
 class _FakeCloudflareSyncServer {
-  _FakeCloudflareSyncServer({required this.expectedToken});
+  _FakeCloudflareSyncServer({required this.expectedToken, this.beforeHandle});
 
   final String expectedToken;
+  final Future<void> Function(http.Request req)? beforeHandle;
   int revision = 0;
   final Map<String, Map<String, Map<String, dynamic>>> entriesByNs = {};
   final Map<String, ({Uint8List bytes, String mime, String ext})> images = {};
@@ -68,6 +69,9 @@ class _FakeCloudflareSyncServer {
   }
 
   Future<http.Response> _handle(http.Request req) async {
+    if (beforeHandle != null) {
+      await beforeHandle!(req);
+    }
     final auth = req.headers['Authorization'] ?? '';
     if (auth != 'Bearer $expectedToken') {
       return _jsonResponse({'ok': false, 'error': '同步密钥验证失败'}, status: 401);
@@ -1165,6 +1169,94 @@ void main() {
         expect(
           server.entriesByNs['auto-ns']?.containsKey('local_manual_only'),
           isFalse,
+        );
+      },
+    );
+
+    test(
+      'concurrent local addEntry during in-flight merge sync is preserved and pushed on follow-up sync',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('sync_concurrent_add_');
+        final library = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dir.path);
+        addTearDown(() {
+          try {
+            dir.deleteSync(recursive: true);
+          } catch (_) {}
+        });
+
+        final fetchStarted = Completer<void>();
+        final allowFetchComplete = Completer<void>();
+        var pausedFirstFetch = false;
+
+        final server = _FakeCloudflareSyncServer(
+          expectedToken: 'tok-concurrent',
+          beforeHandle: (req) async {
+            if (!pausedFirstFetch &&
+                req.method == 'GET' &&
+                req.url.path == '/api/sync') {
+              pausedFirstFetch = true;
+              fetchStarted.complete();
+              await allowFetchComplete.future;
+            }
+          },
+        );
+
+        const cfg = PromptLibrarySyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-concurrent',
+          namespace: 'concurrent-ns',
+        );
+
+        final now = DateTime.now().toUtc();
+        await library.addEntry(
+          PromptComboEntry(
+            id: 'local_1',
+            title: '并发同步前条目',
+            category: PromptComboCategories.attire,
+            prompt: 'white ribbon',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+        final syncSvc = PromptLibrarySyncService(
+          libraryService: library,
+          httpClient: server.client,
+        );
+
+        final firstSyncFuture = syncSvc.sync(cfg);
+        await fetchStarted.future;
+
+        // Add a second local entry while the first merge sync is in flight
+        await library.addEntry(
+          PromptComboEntry(
+            id: 'local_2',
+            title: '同步期间并发新增条目',
+            category: PromptComboCategories.environment,
+            prompt: 'sunlit garden',
+            createdAt: now.add(const Duration(seconds: 1)),
+            updatedAt: now.add(const Duration(seconds: 1)),
+          ),
+        );
+
+        allowFetchComplete.complete();
+        await firstSyncFuture;
+
+        // local_2 must NOT be overwritten by the stale snapshot from firstSync
+        final afterFirstSync = await library.loadEntries();
+        expect(afterFirstSync.any((e) => e.id == 'local_1'), isTrue);
+        expect(afterFirstSync.any((e) => e.id == 'local_2'), isTrue);
+        expect(
+          server.entriesByNs['concurrent-ns']?.containsKey('local_1'),
+          isTrue,
+        );
+
+        // Follow-up sync pushes local_2 cleanly
+        await syncSvc.sync(cfg);
+        expect(
+          server.entriesByNs['concurrent-ns']?.containsKey('local_2'),
+          isTrue,
         );
       },
     );
