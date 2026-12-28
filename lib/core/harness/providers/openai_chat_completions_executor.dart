@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:novelai_harness/core/harness/providers/endpoint_capability_cache.dart';
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
-import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/providers/protocol_stream_executors.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
 import 'package:novelai_harness/core/harness/providers/think_tag_stream_splitter.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_delta_accumulator.dart';
@@ -16,17 +15,9 @@ import 'package:novelai_harness/core/harness/types.dart';
 
 /// `POST /v1/chat/completions`：OpenAI 兼容 Chat Completions 协议流式与非流式执行器。
 class OpenAiChatCompletionsExecutor {
-  final String apiKey;
-  final String model;
+  final ProtocolExecutorConfig config;
   final String resolvedThinkingFormat;
-  final LlmCacheConfig cacheConfig;
-  final bool promptToolUse;
-  final bool streaming;
-  final http.Client client;
-  final EndpointCapabilityCache capabilityCache;
   final bool isGoogleHost;
-  final String targetProvider;
-  final bool supportsVision;
   final bool Function(String endpoint) shouldOmitTemperature;
   final void Function(Map<String, dynamic> body) applyThinkingParams;
   final List<Map<String, dynamic>> Function(
@@ -41,28 +32,16 @@ class OpenAiChatCompletionsExecutor {
     required List<AgentMessage> messages,
   })
   emitNonStreamingChat;
-  final Duration requestStartupTimeout;
-  final Duration streamIdleTimeout;
 
-  OpenAiChatCompletionsExecutor({
-    required this.apiKey,
-    required this.model,
+  const OpenAiChatCompletionsExecutor({
+    required this.config,
     required this.resolvedThinkingFormat,
-    required this.cacheConfig,
-    required this.promptToolUse,
-    required this.streaming,
-    required this.client,
-    EndpointCapabilityCache? capabilityCache,
     required this.isGoogleHost,
-    required this.targetProvider,
-    required this.supportsVision,
     required this.shouldOmitTemperature,
     required this.applyThinkingParams,
     required this.serializeMessages,
     required this.emitNonStreamingChat,
-    this.requestStartupTimeout = ProviderHttpTransport.requestStartupTimeout,
-    this.streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-  }) : capabilityCache = capabilityCache ?? EndpointCapabilityCache.instance;
+  });
 
   static bool isSafetyFinishReason(String? reason) {
     final lower = reason?.trim().toLowerCase();
@@ -79,30 +58,30 @@ class OpenAiChatCompletionsExecutor {
 
   Stream<HarnessEvent> execute({
     required String endpoint,
-    required List<AgentMessage> normalizedMessages,
-    required List<AgentTool> effectiveTools,
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
     required double temperature,
     required PromptToolStreamParser? promptParser,
     String? promptCacheKey,
   }) async* {
     final prepared = await _buildRequestPayload(
       endpoint: endpoint,
-      normalizedMessages: normalizedMessages,
-      effectiveTools: effectiveTools,
+      messages: messages,
+      tools: tools,
       temperature: temperature,
       promptCacheKey: promptCacheKey,
     );
 
     final abortTrigger = Completer<void>();
     final result = await ProviderHttpTransport.sendJsonPostWithCacheDrain(
-      client: client,
+      client: config.client,
       endpoint: endpoint,
-      apiKey: apiKey,
-      model: model,
+      apiKey: config.apiKey,
+      model: config.model,
       requestBody: prepared.body,
       cacheHeaders: prepared.cacheHeaders,
-      capabilityCache: capabilityCache,
-      timeout: requestStartupTimeout,
+      capabilityCache: config.capabilityCache,
+      timeout: config.requestStartupTimeout,
       abortTrigger: abortTrigger,
     );
     if (result.error != null) {
@@ -111,12 +90,12 @@ class OpenAiChatCompletionsExecutor {
     }
     final streamedResponse = result.response!;
 
-    if (!streaming) {
+    if (!config.streaming) {
       yield* _handleNonStreamingResponse(
         streamedResponse: streamedResponse,
         abortTrigger: abortTrigger,
         promptParser: promptParser,
-        normalizedMessages: normalizedMessages,
+        messages: messages,
       );
       return;
     }
@@ -125,38 +104,38 @@ class OpenAiChatCompletionsExecutor {
       streamedResponse: streamedResponse,
       abortTrigger: abortTrigger,
       promptParser: promptParser,
-      normalizedMessages: normalizedMessages,
+      messages: messages,
     );
   }
 
   Future<({Map<String, dynamic> body, Map<String, String> cacheHeaders})>
   _buildRequestPayload({
     required String endpoint,
-    required List<AgentMessage> normalizedMessages,
-    required List<AgentTool> effectiveTools,
+    required List<AgentMessage> messages,
+    required List<AgentTool> tools,
     required double temperature,
     required String? promptCacheKey,
   }) async {
     final transformedMessages = transformMessagesForTarget(
-      normalizedMessages,
-      targetProvider: targetProvider,
-      targetModel: model,
-      supportsVision: supportsVision,
+      messages,
+      targetProvider: config.targetProvider,
+      targetModel: config.model,
+      supportsVision: config.supportsVision,
       allowImagesInErrorToolResult: true,
     );
     final preloadedBase64 = await preloadMessageImagesBase64(
       transformedMessages,
     );
     final replayDeepSeekReasoning =
-        effectiveTools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
+        tools.isNotEmpty && resolvedThinkingFormat == 'deepseek';
     final requestBody = <String, dynamic>{
       'model': isGoogleHost
-          ? GoogleInteractionsProvider.normalizeModelId(model)
-          : model.trim(),
-      'messages': promptToolUse
+          ? GoogleInteractionsProvider.normalizeModelId(config.model)
+          : config.model.trim(),
+      'messages': config.promptToolUse
           ? PromptToolCodec.serialize(
               transformedMessages,
-              effectiveTools,
+              tools,
               preloadedBase64: preloadedBase64,
             )
           : serializeMessages(
@@ -164,7 +143,7 @@ class OpenAiChatCompletionsExecutor {
               replayDeepSeekReasoning: replayDeepSeekReasoning,
               preloadedBase64: preloadedBase64,
             ),
-      'stream': streaming,
+      'stream': config.streaming,
       'temperature': temperature,
     };
     if (shouldOmitTemperature(endpoint)) {
@@ -172,23 +151,21 @@ class OpenAiChatCompletionsExecutor {
     }
     applyThinkingParams(requestBody);
 
-    if (effectiveTools.isNotEmpty && !promptToolUse) {
-      requestBody['tools'] = effectiveTools
-          .map((t) => t.toOpenAiFunction())
-          .toList();
+    if (tools.isNotEmpty && !config.promptToolUse) {
+      requestBody['tools'] = tools.map((t) => t.toOpenAiFunction()).toList();
       if (resolvedThinkingFormat != 'deepseek') {
         requestBody['tool_choice'] = 'auto';
       }
     }
 
     final cachePolicy = PromptCachePolicy(
-      config: cacheConfig,
+      config: config.cacheConfig,
       endpoint: Uri.parse(endpoint),
-      model: model,
+      model: config.model,
     );
     final cacheHeaders = <String, String>{};
     if (endpoint.endsWith('/chat/completions')) {
-      if (streaming) {
+      if (config.streaming) {
         requestBody['stream_options'] = {'include_usage': true};
       }
       cachePolicy.apply(requestBody, promptCacheKey);
@@ -197,7 +174,11 @@ class OpenAiChatCompletionsExecutor {
         'prompt_cache_key',
         'prompt_cache_retention',
       ]) {
-        if (capabilityCache.isCacheFieldUnsupported(endpoint, model, field)) {
+        if (config.capabilityCache.isCacheFieldUnsupported(
+          endpoint,
+          config.model,
+          field,
+        )) {
           requestBody.remove(field);
         }
       }
@@ -209,13 +190,13 @@ class OpenAiChatCompletionsExecutor {
     required http.StreamedResponse streamedResponse,
     required Completer<void> abortTrigger,
     required PromptToolStreamParser? promptParser,
-    required List<AgentMessage> normalizedMessages,
+    required List<AgentMessage> messages,
   }) async* {
     final String raw;
     try {
       raw = await ProviderHttpTransport.readResponseText(
         streamedResponse,
-        timeout: requestStartupTimeout,
+        timeout: config.requestStartupTimeout,
         abortTrigger: abortTrigger,
       );
     } catch (e) {
@@ -225,7 +206,7 @@ class OpenAiChatCompletionsExecutor {
     yield* emitNonStreamingChat(
       raw,
       promptParser: promptParser,
-      messages: normalizedMessages,
+      messages: messages,
     );
   }
 
@@ -233,14 +214,14 @@ class OpenAiChatCompletionsExecutor {
     required http.StreamedResponse streamedResponse,
     required Completer<void> abortTrigger,
     required PromptToolStreamParser? promptParser,
-    required List<AgentMessage> normalizedMessages,
+    required List<AgentMessage> messages,
   }) async* {
     final state = _ChatStreamState(promptParser: promptParser);
 
     try {
       await for (final data in ProviderHttpTransport.readSseDataPayloads(
         streamedResponse,
-        streamIdleTimeout: streamIdleTimeout,
+        streamIdleTimeout: config.streamIdleTimeout,
         onDone: () => state.streamCompleted = true,
       )) {
         await for (final evt in _processSseDataPayload(data, state)) {
@@ -251,7 +232,7 @@ class OpenAiChatCompletionsExecutor {
       await for (final evt in _finalizeSseStream(
         state: state,
         promptParser: promptParser,
-        normalizedMessages: normalizedMessages,
+        messages: messages,
       )) {
         yield evt;
       }
@@ -339,7 +320,7 @@ class OpenAiChatCompletionsExecutor {
       }
     }
 
-    if (!promptToolUse && delta['tool_calls'] is List) {
+    if (!config.promptToolUse && delta['tool_calls'] is List) {
       final sigs = state.toolCalls.addDeltas(
         delta['tool_calls'] as List<dynamic>,
       );
@@ -366,7 +347,7 @@ class OpenAiChatCompletionsExecutor {
   Stream<HarnessEvent> _finalizeSseStream({
     required _ChatStreamState state,
     required PromptToolStreamParser? promptParser,
-    required List<AgentMessage> normalizedMessages,
+    required List<AgentMessage> messages,
   }) async* {
     final flushed = state.thinkSplitter.flush();
     if (flushed != null) {
@@ -416,7 +397,7 @@ class OpenAiChatCompletionsExecutor {
     }
     if (completedCalls.isNotEmpty) {
       for (final call in ProviderHttpTransport.normalizePendingToolCalls(
-        normalizedMessages,
+        messages,
         completedCalls,
       )) {
         yield ToolCallEvent(call);

@@ -57,8 +57,8 @@ class DanbooruRecommendArtistsTool extends AgentTool {
     if (prepared.error != null) return prepared.error!;
     final tags = prepared.tags;
 
-    final limit = _parseIntArg(args['limit'], 12).clamp(1, 100);
-    final minCooc = _parseIntArg(args['min_cooc'], 3).clamp(1, 100);
+    final limit = parseIntArg(args['limit'], 12).clamp(1, 100);
+    final minCooc = parseIntArg(args['min_cooc'], 3).clamp(1, 100);
 
     try {
       final corrections = <String, String>{};

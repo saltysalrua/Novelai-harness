@@ -445,6 +445,83 @@ class ProviderHttpTransport {
     }
   }
 
+  /// 读取 `event:` / `data:` SSE JSON 帧流，并在整条响应均非 SSE 时缓冲输出原始非流式正文。
+  static Stream<SseOrPreludeFrame> readSseOrPreludeFrames(
+    http.StreamedResponse response, {
+    Duration streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
+    bool resetEventAfterData = true,
+    bool stopOnDone = true,
+    bool treatEventLineAsSse = true,
+    void Function()? onSseDetected,
+  }) async* {
+    final prelude = StringBuffer();
+    var sawSse = false;
+    String? pendingEvent;
+
+    await for (final line in decodeLineStream(
+      response,
+      streamIdleTimeout: streamIdleTimeout,
+    )) {
+      final trimmed = line.trim();
+      if (!sawSse) {
+        final isSseLine =
+            trimmed.startsWith('data:') ||
+            (treatEventLineAsSse && trimmed.startsWith('event:'));
+        if (isSseLine) {
+          sawSse = true;
+          prelude.clear();
+          onSseDetected?.call();
+        } else {
+          prelude.writeln(line);
+          if (treatEventLineAsSse) {
+            continue;
+          }
+        }
+      }
+      if (trimmed.isEmpty) {
+        pendingEvent = null;
+        continue;
+      }
+      if (trimmed.startsWith(':')) continue;
+      if (trimmed.startsWith('event:')) {
+        pendingEvent = trimmed.substring(6).trim();
+        continue;
+      }
+      if (!trimmed.startsWith('data:')) continue;
+
+      final data = trimmed.substring(5).trim();
+      if (data.isEmpty) continue;
+      if (data == '[DONE]') {
+        if (resetEventAfterData) pendingEvent = null;
+        yield const SseDoneFrame();
+        if (stopOnDone) break;
+        continue;
+      }
+
+      Map<String, dynamic> json;
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is! Map) {
+          if (resetEventAfterData) pendingEvent = null;
+          continue;
+        }
+        json = Map<String, dynamic>.from(decoded);
+      } catch (_) {
+        if (resetEventAfterData) pendingEvent = null;
+        continue;
+      }
+
+      yield SseJsonFrame(json: json, eventType: pendingEvent);
+      if (resetEventAfterData) {
+        pendingEvent = null;
+      }
+    }
+
+    if (!sawSse) {
+      yield NonSsePreludeFrame(rawText: prelude.toString().trim());
+    }
+  }
+
   /// 执行标准 event/data SSE 或非流式 JSON 回退协议流（Anthropic Messages 与
   /// OpenAI Responses 共用帧状态机与提示词工具解析收尾）。
   static Stream<HarnessEvent> executeSseOrJsonProtocolStream({
@@ -508,66 +585,33 @@ class ProviderHttpTransport {
       }
     }
 
-    final prelude = StringBuffer();
     var sawSse = false;
-    String? pendingEvent;
+    String? nonSseRaw;
 
     try {
-      final lineStream = decodeLineStream(
+      await for (final frame in readSseOrPreludeFrames(
         streamedResponse,
         streamIdleTimeout: streamIdleTimeout,
-      );
-
-      await for (final line in lineStream) {
-        final trimmed = line.trim();
-        if (!sawSse) {
-          if (trimmed.startsWith('data:') || trimmed.startsWith('event:')) {
+        onSseDetected: () => sawSse = true,
+      )) {
+        switch (frame) {
+          case final SseJsonFrame sseFrame:
             sawSse = true;
-          } else {
-            prelude.writeln(line);
-            continue;
-          }
+            if (sseFrame.json['type'] == completionMarker ||
+                sseFrame.eventType == completionMarker) {
+              streamCompleted = true;
+            }
+            for (final evt in absorb(
+              onSseJson(sseFrame.json, sseFrame.eventType),
+            )) {
+              yield evt;
+            }
+          case SseDoneFrame():
+            sawSse = true;
+            streamCompleted = true;
+          case final NonSsePreludeFrame prelude:
+            nonSseRaw = prelude.rawText;
         }
-        if (trimmed.isEmpty) {
-          pendingEvent = null;
-          continue;
-        }
-        if (trimmed.startsWith(':')) continue;
-        if (trimmed.startsWith('event:')) {
-          pendingEvent = trimmed.substring(6).trim();
-          continue;
-        }
-        if (!trimmed.startsWith('data:')) continue;
-
-        final data = trimmed.substring(5).trim();
-        if (data.isEmpty) continue;
-        if (data == '[DONE]') {
-          streamCompleted = true;
-          pendingEvent = null;
-          break;
-        }
-
-        Map<String, dynamic> json;
-        try {
-          final decoded = jsonDecode(data);
-          if (decoded is! Map) {
-            pendingEvent = null;
-            continue;
-          }
-          json = Map<String, dynamic>.from(decoded);
-        } catch (_) {
-          pendingEvent = null;
-          continue;
-        }
-
-        if (json['type'] == completionMarker ||
-            pendingEvent == completionMarker) {
-          streamCompleted = true;
-        }
-        for (final evt in absorb(onSseJson(json, pendingEvent))) {
-          yield evt;
-        }
-        pendingEvent = null;
       }
     } catch (e) {
       if (e is TimeoutException &&
@@ -580,8 +624,8 @@ class ProviderHttpTransport {
     }
 
     if (!sawSse) {
-      final raw = prelude.toString().trim();
-      if (raw.isEmpty) return;
+      final raw = nonSseRaw;
+      if (raw == null || raw.isEmpty) return;
       try {
         final decoded = jsonDecode(raw);
         if (decoded is! Map) {
@@ -666,4 +710,29 @@ class ProviderHttpTransport {
       yield UsageEvent(usage);
     }
   }
+}
+
+/// SSE 帧或非 SSE 原始正文回退项（由 [ProviderHttpTransport.readSseOrPreludeFrames] 产出）。
+sealed class SseOrPreludeFrame {
+  const SseOrPreludeFrame();
+}
+
+/// 已解码为 JSON 对象的单条 SSE `data:` 帧。
+final class SseJsonFrame extends SseOrPreludeFrame {
+  final Map<String, dynamic> json;
+  final String? eventType;
+
+  const SseJsonFrame({required this.json, required this.eventType});
+}
+
+/// 标准 SSE `data: [DONE]` 结束标记帧。
+final class SseDoneFrame extends SseOrPreludeFrame {
+  const SseDoneFrame();
+}
+
+/// 整条响应未出现 SSE 帧时捕获的非流式原始正文。
+final class NonSsePreludeFrame extends SseOrPreludeFrame {
+  final String rawText;
+
+  const NonSsePreludeFrame({required this.rawText});
 }

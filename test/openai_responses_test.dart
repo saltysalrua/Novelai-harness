@@ -1101,6 +1101,38 @@ void main() {
       expect(events.whereType<ToolCallEvent>(), isEmpty);
     });
 
+    test('首个 SSE 事件仅有 event 行或 data JSON 被截断时仍报提前结束错误', () async {
+      for (final payload in const [
+        'event: response.created\n',
+        'event: response.created\ndata: {"type":"response.created"',
+      ]) {
+        final provider = OpenAiCompatibleProvider(
+          baseUrl: 'https://api.test/v1/responses',
+          apiKey: 'test-key',
+          model: 'gpt-5',
+          client: MockClient.streaming(
+            (request, body) async => http.StreamedResponse(
+              http.ByteStream.fromBytes(utf8.encode(payload)),
+              200,
+            ),
+          ),
+        );
+
+        final events = await provider
+            .streamChat(
+              messages: [
+                AgentMessage(id: 'u', role: AgentRole.user, content: 'go'),
+              ],
+              tools: const [_LookupTool()],
+            )
+            .toList();
+        final error = events.whereType<ErrorEvent>().single;
+        expect(error.error, 'Responses 响应流提前结束，未执行工具调用。');
+        expect(error.transient, isTrue);
+        expect(events.whereType<ToolCallEvent>(), isEmpty);
+      }
+    });
+
     test('未开启思考的非推理模型仍发送 temperature', () async {
       final bodies = <Map<String, dynamic>>[];
       final client = MockClient.streaming((request, body) async {

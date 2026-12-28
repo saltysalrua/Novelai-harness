@@ -367,11 +367,7 @@ class VibeTransferService {
 
   static Uint8List? _decodeOptionalBase64Image(Object? raw) {
     if (raw is! String || raw.trim().isEmpty) return null;
-    var s = raw.trim();
-    final commaIdx = s.indexOf(',');
-    if (s.startsWith('data:') && commaIdx != -1) {
-      s = s.substring(commaIdx + 1);
-    }
+    final s = stripDataUrlPrefix(raw);
     try {
       final decoded = base64Decode(s);
       return decoded.isEmpty ? null : decoded;

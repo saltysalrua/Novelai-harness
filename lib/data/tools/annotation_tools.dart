@@ -320,23 +320,6 @@ class ViewImageAnnotationsTool extends AgentTool {
 typedef ImageAnnotationWriter =
     Future<bool> Function(String imageId, List<ImageAnnotation> annotations);
 
-/// 解析工具参数中的图片索引 (从新到旧，0 表示最新)
-int _resolveImageIndexArg(Map<String, dynamic> args, int historyLength) {
-  final raw = args['index'];
-  int index = 0;
-  if (raw is int) {
-    index = raw;
-  } else if (raw is num) {
-    index = raw.toInt();
-  } else if (raw is String) {
-    index = int.tryParse(raw) ?? 0;
-  }
-  if (index < 0 || index >= historyLength) {
-    return -1;
-  }
-  return index;
-}
-
 /// 解析百分比数值参数 (0~100，容错 0~1 归一化输入)
 double? _resolvePercent(Map<String, dynamic> args, String key) {
   final raw = args[key];
@@ -421,12 +404,9 @@ List<ImageAnnotation> _findAnnotations(
   Map<String, dynamic> spec,
   int fallbackColorIndex,
 ) {
-  final type = AnnotationType.fromId(spec['type'] as String?);
-  final note = (spec['note'] as String?)?.trim() ?? '';
-  final rawColor = spec['color_index'];
-  final colorIndex = rawColor is int
-      ? rawColor
-      : (rawColor is num ? rawColor.toInt() : fallbackColorIndex);
+  final type = AnnotationType.fromId(parseOptionalStringArg(spec['type']));
+  final note = parseTextArg(spec['note']);
+  final colorIndex = parseIntArg(spec['color_index'], fallbackColorIndex);
   final x = _resolvePercent(spec, 'x');
   final y = _resolvePercent(spec, 'y');
   final w = _resolvePercent(spec, 'w');
