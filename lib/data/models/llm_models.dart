@@ -3,6 +3,7 @@ library;
 
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/llm_model_pricing.dart';
 export 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 export 'package:novelai_harness/data/models/llm_model_pricing.dart';
@@ -238,9 +239,9 @@ class LlmModelConfig {
           ? ThinkingEffort.fromId(json['preferredThinkingEffort'] as String?)
           : null,
       supportsThinkingOff: json['supportsThinkingOff'] as bool? ?? true,
-      contextWindow: (json['contextWindow'] as num?)?.toInt() ?? 128000,
-      maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 8192,
-      temperature: (json['temperature'] as num?)?.toDouble() ?? 1.0,
+      contextWindow: readJsonInt(json, 'contextWindow', 128000),
+      maxTokens: readJsonInt(json, 'maxTokens', 8192),
+      temperature: readJsonDouble(json, 'temperature', 1.0),
       imageOutput: json['imageOutput'] as bool? ?? false,
       cacheConfig: LlmCacheConfig.fromJson(json['cacheConfig']),
       pricing: LlmModelPricing.fromJson(json['pricing']),
@@ -355,7 +356,7 @@ class LlmProviderConfig {
     final legacyModel = legacyModelValue == null || legacyModelValue.isEmpty
         ? null
         : legacyModelValue;
-    final legacyTemperature = (json['temperature'] as num?)?.toDouble() ?? 1.0;
+    final legacyTemperature = readJsonDouble(json, 'temperature', 1.0);
 
     List<LlmModelConfig> parsedModels = [];
     if (json['models'] is List) {

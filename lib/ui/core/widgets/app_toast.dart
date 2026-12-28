@@ -312,7 +312,6 @@ class AppToastManager extends ChangeNotifier {
   Object? _preferredCenterOwner;
 
   int get activeCount => _entries.length;
-  bool get isPaused => _paused;
   double? get preferredCenterX => _preferredCenterX;
 
   /// 由宽屏主工作区画布锚点注册水平视觉中心（Overlay 坐标系 X），

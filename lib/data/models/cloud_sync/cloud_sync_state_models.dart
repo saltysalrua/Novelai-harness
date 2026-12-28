@@ -1,3 +1,5 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// 会话本地文件指纹缓存（避免未变更会话重复读取 JSONL / 附件与 GZIP 压缩）
 class SessionSyncFingerprint {
   final int jsonlSize;
@@ -45,8 +47,8 @@ class SessionSyncFingerprint {
   };
 
   static SessionSyncFingerprint? fromJson(Map<String, dynamic> json) {
-    final jsonlSize = (json['jsonlSize'] as num?)?.toInt();
-    final jsonlModifiedMs = (json['jsonlModifiedMs'] as num?)?.toInt();
+    final jsonlSize = readJsonNullableInt(json, 'jsonlSize');
+    final jsonlModifiedMs = readJsonNullableInt(json, 'jsonlModifiedMs');
     final includeSessionImages = json['includeSessionImages'];
     final digest = json['digest'] as String?;
     final fileName = json['fileName'] as String?;
@@ -62,8 +64,8 @@ class SessionSyncFingerprint {
     return SessionSyncFingerprint(
       jsonlSize: jsonlSize,
       jsonlModifiedMs: jsonlModifiedMs,
-      contextSize: (json['contextSize'] as num?)?.toInt(),
-      contextModifiedMs: (json['contextModifiedMs'] as num?)?.toInt(),
+      contextSize: readJsonNullableInt(json, 'contextSize'),
+      contextModifiedMs: readJsonNullableInt(json, 'contextModifiedMs'),
       includeSessionImages: includeSessionImages,
       digest: digest,
       fileName: fileName,
@@ -107,8 +109,8 @@ class VectorSyncFingerprint {
 
   static VectorSyncFingerprint? fromJson(Map<String, dynamic> json) {
     final modelKey = json['modelKey'] as String?;
-    final count = (json['count'] as num?)?.toInt();
-    final latestUpdatedAtMs = (json['latestUpdatedAtMs'] as num?)?.toInt();
+    final count = readJsonNullableInt(json, 'count');
+    final latestUpdatedAtMs = readJsonNullableInt(json, 'latestUpdatedAtMs');
     final summaryDigest = json['summaryDigest'] as String?;
     final contentDigest = json['contentDigest'] as String?;
     if (modelKey == null ||
@@ -153,8 +155,8 @@ class SkillResourceFingerprint {
   };
 
   static SkillResourceFingerprint? fromJson(Map<String, dynamic> json) {
-    final sizeBytes = (json['sizeBytes'] as num?)?.toInt();
-    final modifiedMs = (json['modifiedMs'] as num?)?.toInt();
+    final sizeBytes = readJsonNullableInt(json, 'sizeBytes');
+    final modifiedMs = readJsonNullableInt(json, 'modifiedMs');
     final sha256 = json['sha256'] as String?;
     if (sizeBytes == null ||
         modifiedMs == null ||
@@ -414,8 +416,7 @@ class CloudSyncState {
     }
     return CloudSyncState(
       lastSyncAt: lastSyncAt,
-      lastWorkerProtocolVersion:
-          (json['lastWorkerProtocolVersion'] as num?)?.toInt() ?? 0,
+      lastWorkerProtocolVersion: readJsonInt(json, 'lastWorkerProtocolVersion'),
       scopeRevisions: scopeRevisions,
       scopeTombstones: scopeTombstones,
       pushedDocDigests: pushedDocDigests,
@@ -427,7 +428,7 @@ class CloudSyncState {
       vectorFingerprints: vectorFingerprints,
       skillResourceFingerprints: skillResourceFingerprints,
       dailyRequestDate: (json['dailyRequestDate'] as String?) ?? '',
-      dailyRequestCount: (json['dailyRequestCount'] as num?)?.toInt() ?? 0,
+      dailyRequestCount: readJsonInt(json, 'dailyRequestCount'),
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 元数据回填选项；分辨率、质量预设和角色内容按关联字段整体应用。
 enum MetadataImportField {
@@ -121,13 +122,13 @@ class ImageMetadataResult {
     return ImageMetadataResult(
       prompt: json['prompt'] as String? ?? '',
       negativePrompt: json['negativePrompt'] as String? ?? '',
-      seed: (json['seed'] as num?)?.toInt(),
+      seed: readJsonNullableInt(json, 'seed'),
       sampler: json['sampler'] as String?,
-      steps: (json['steps'] as num?)?.toInt(),
-      scale: (json['scale'] as num?)?.toDouble(),
-      cfgRescale: (json['cfgRescale'] as num?)?.toDouble(),
-      width: (json['width'] as num?)?.toInt(),
-      height: (json['height'] as num?)?.toInt(),
+      steps: readJsonNullableInt(json, 'steps'),
+      scale: readJsonNullableDouble(json, 'scale'),
+      cfgRescale: readJsonNullableDouble(json, 'cfgRescale'),
+      width: readJsonNullableInt(json, 'width'),
+      height: readJsonNullableInt(json, 'height'),
       model: json['model'] as String?,
       noiseSchedule: json['noiseSchedule'] as String?,
       qualityToggle: json['qualityToggle'] as bool?,
@@ -255,16 +256,16 @@ class WatermarkConfig {
     return WatermarkConfig(
       enabled: json['enabled'] as bool? ?? false,
       imagePath: json['imagePath'] as String?,
-      posX: (json['posX'] as num?)?.toDouble() ?? 1.0,
-      posY: (json['posY'] as num?)?.toDouble() ?? 1.0,
-      scalePercent: (json['scalePercent'] as num?)?.toDouble() ?? 15.0,
-      opacity: (json['opacity'] as num?)?.toDouble() ?? 0.8,
-      marginPercent: (json['marginPercent'] as num?)?.toDouble() ?? 2.0,
+      posX: readJsonDouble(json, 'posX', 1.0),
+      posY: readJsonDouble(json, 'posY', 1.0),
+      scalePercent: readJsonDouble(json, 'scalePercent', 15.0),
+      opacity: readJsonDouble(json, 'opacity', 0.8),
+      marginPercent: readJsonDouble(json, 'marginPercent', 2.0),
       autoContrast: json['autoContrast'] as bool? ?? false,
       autoPosition: json['autoPosition'] as bool? ?? false,
       blindEnabled: json['blindEnabled'] as bool? ?? false,
       blindText: json['blindText'] as String? ?? '',
-      blindStrength: (json['blindStrength'] as num?)?.toInt() ?? 3,
+      blindStrength: readJsonInt(json, 'blindStrength', 3),
     );
   }
 }

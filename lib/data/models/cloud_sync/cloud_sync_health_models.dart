@@ -1,4 +1,5 @@
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 单个作用域的健康统计
 class CloudSyncScopeHealth {
@@ -14,9 +15,9 @@ class CloudSyncScopeHealth {
 
   factory CloudSyncScopeHealth.fromJson(Map<String, dynamic> json) {
     return CloudSyncScopeHealth(
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
-      activeCount: (json['activeCount'] as num?)?.toInt() ?? 0,
-      tombstoneCount: (json['tombstoneCount'] as num?)?.toInt() ?? 0,
+      revision: readJsonInt(json, 'revision'),
+      activeCount: readJsonInt(json, 'activeCount'),
+      tombstoneCount: readJsonInt(json, 'tombstoneCount'),
     );
   }
 }
@@ -53,7 +54,7 @@ class CloudSyncHealth {
       protocolVersion >= 2 && capabilities.contains('batch_v2');
 
   factory CloudSyncHealth.fromJson(Map<String, dynamic> json) {
-    final protocolVersion = (json['protocolVersion'] as num?)?.toInt() ?? 1;
+    final protocolVersion = readJsonInt(json, 'protocolVersion', 1);
     final workerVersion = (json['workerVersion'] as String?)?.trim() ?? '1.x';
     final rawCaps = json['capabilities'];
     final capabilities = rawCaps is List
@@ -77,17 +78,15 @@ class CloudSyncHealth {
       workerVersion: workerVersion,
       capabilities: capabilities,
       namespace: json['namespace'] as String? ?? 'default',
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
-      activeEntries: (json['activeEntries'] as num?)?.toInt() ?? 0,
-      tombstoneEntries: (json['tombstoneEntries'] as num?)?.toInt() ?? 0,
+      revision: readJsonInt(json, 'revision'),
+      activeEntries: readJsonInt(json, 'activeEntries'),
+      tombstoneEntries: readJsonInt(json, 'tombstoneEntries'),
       blobCount:
-          (json['blobCount'] as num?)?.toInt() ??
-          (json['imageCount'] as num?)?.toInt() ??
-          0,
+          readJsonNullableInt(json, 'blobCount') ??
+          readJsonInt(json, 'imageCount'),
       blobBytes:
-          (json['blobBytes'] as num?)?.toInt() ??
-          (json['imageBytes'] as num?)?.toInt() ??
-          0,
+          readJsonNullableInt(json, 'blobBytes') ??
+          readJsonInt(json, 'imageBytes'),
       scopes: scopes,
       serverTime: json['serverTime'] is String
           ? (DateTime.tryParse(json['serverTime'] as String)?.toUtc() ??

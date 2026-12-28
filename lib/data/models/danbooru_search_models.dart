@@ -1,3 +1,4 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 
 /// 中文名首段截取 (与 Plana-App cnHead 同款逻辑)：
@@ -44,9 +45,9 @@ class DanbooruSearchResult {
       tag: (json['tag'] as String? ?? '').trim(),
       cnName: (json['cn_name'] as String? ?? '').trim(),
       category: _categoryFromName(json['category'] as String?),
-      count: (json['count'] as num?)?.toInt() ?? 0,
+      count: readJsonInt(json, 'count'),
       wiki: (json['wiki'] as String? ?? '').trim(),
-      score: (json['final_score'] as num?)?.toDouble() ?? 0.0,
+      score: readJsonDouble(json, 'final_score'),
     );
   }
 
@@ -125,8 +126,8 @@ class DanbooruArtistRecommendation {
   factory DanbooruArtistRecommendation.fromJson(Map<String, dynamic> json) {
     return DanbooruArtistRecommendation(
       artist: (json['artist'] as String? ?? '').trim(),
-      coocCount: (json['cooc_count'] as num?)?.toInt() ?? 0,
-      postCount: (json['post_count'] as num?)?.toInt() ?? 0,
+      coocCount: readJsonInt(json, 'cooc_count'),
+      postCount: readJsonInt(json, 'post_count'),
       sources: (json['sources'] as List<dynamic>? ?? [])
           .map((e) => e.toString())
           .toList(),

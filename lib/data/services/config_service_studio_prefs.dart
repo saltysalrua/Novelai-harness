@@ -123,17 +123,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     );
   }
 
-  /// 恢复完整工作台参数。旧版本散项由调用方组成 fallback；缺失字段也沿用它。
-  /// 修复只恢复可复用设置，不恢复绑定旧图片的选区、笔迹和蒙版包围盒。
-  Future<({NaiGenerationParams generation, InpaintParams inpaint})>
-  loadStudioParameters(NaiGenerationParams fallback) async {
-    final prefs = await SharedPreferences.getInstance();
-    return _decodeStudioParameters(
-      prefs.get(ConfigStorageKeys.studioParameters),
-      fallback,
-    );
-  }
-
   ({NaiGenerationParams generation, InpaintParams inpaint})
   _decodeStudioParameters(Object? raw, NaiGenerationParams fallback) {
     var generation = fallback;
@@ -206,77 +195,7 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     );
   });
 
-  /// 保存当前草稿提示词
-  Future<void> saveLastPrompt(String prompt) => _enqueueWrite(() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(ConfigStorageKeys.lastPrompt, prompt);
-  });
-
-  /// 保存固定词缀开关状态
-  Future<void> saveApplyFixedPrompts(bool apply) => _enqueueWrite(() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(ConfigStorageKeys.applyFixedPrompts, apply);
-  });
-
-  /// 保存多角色提示词列表
-  Future<void> saveCharacterPrompts(List<NaiCharacterPrompt> characters) =>
-      _enqueueWrite(() async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(
-          ConfigStorageKeys.characterPrompts,
-          jsonEncode(characters.map((c) => c.toJson()).toList()),
-        );
-      });
-
-  /// 保存全局角色位置模式
-  Future<void> saveCharacterAiPosition(bool aiPosition) =>
-      _enqueueWrite(() async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(ConfigStorageKeys.characterAiPosition, aiPosition);
-      });
-
-  /// 加载种子模式 (random, increase, fixed)
-  Future<NaiSeedMode> loadSeedMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    final str = prefs.getString(ConfigStorageKeys.seedMode);
-    return NaiSeedMode.fromId(str);
-  }
-
-  /// 保存种子模式
-  Future<void> saveSeedMode(NaiSeedMode mode) => _enqueueWrite(() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(ConfigStorageKeys.seedMode, mode.id);
-  });
-
-  /// 加载种子生成控制时机 (before, after)
-  Future<NaiSeedTiming> loadSeedTiming() async {
-    final prefs = await SharedPreferences.getInstance();
-    final str = prefs.getString(ConfigStorageKeys.seedTiming);
-    return NaiSeedTiming.fromId(str);
-  }
-
-  /// 保存种子生成控制时机
-  Future<void> saveSeedTiming(NaiSeedTiming timing) => _enqueueWrite(() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(ConfigStorageKeys.seedTiming, timing.id);
-  });
-
   // --- 页面布局状态持久化 ---
-
-  /// 加载分栏左右宽度
-  Future<(double left, double right)> loadSplitWidths({
-    double defaultLeft = 320.0,
-    double defaultRight = 400.0,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final left =
-        prefs.getDouble(ConfigStorageKeys.splitLeftWidth) ?? defaultLeft;
-    final right =
-        prefs.getDouble(ConfigStorageKeys.splitRightWidth) ?? defaultRight;
-    return (left, right);
-  }
-
-  /// 保存分栏左右宽度
 
   /// 快捷键即时调整 UI 缩放时的单字段落盘 (不整包重写 config)
   Future<void> saveUiZoom(double zoom) => _enqueueWrite(() async {
@@ -304,14 +223,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
         );
       });
 
-  /// 加载侧边栏激活标签
-  Future<String> loadSidebarActiveTab({
-    String defaultTab = 'parameters',
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(ConfigStorageKeys.sidebarActiveTab) ?? defaultTab;
-  }
-
   /// 保存侧边栏激活标签
   Future<void> saveSidebarActiveTab(String tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
@@ -321,12 +232,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       tab,
     );
   });
-
-  /// 加载提示词管理模式 (true: 标签页, false: 垂直堆叠)
-  Future<bool> loadPromptTabbedMode({bool defaultMode = false}) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(ConfigStorageKeys.promptTabbedMode) ?? defaultMode;
-  }
 
   /// 保存提示词管理模式
   Future<void> savePromptTabbedMode(bool isTabbed) => _enqueueWrite(() async {
@@ -338,35 +243,17 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
     );
   });
 
-  /// 加载提示词标签页激活项 (0: Prompt, 1: Undesired Content)
-  Future<int> loadPromptActiveTab({int defaultTab = 0}) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(ConfigStorageKeys.promptActiveTab) ?? defaultTab;
-  }
-
   /// 保存提示词标签页激活项
   Future<void> savePromptActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(prefs, ConfigStorageKeys.promptActiveTab, tab);
   });
 
-  /// 加载提示词扩展甲板激活项 (0: Character Prompts, 1: Fixed Affixes)
-  Future<int> loadDeckActiveTab({int defaultTab = 0}) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(ConfigStorageKeys.deckActiveTab) ?? defaultTab;
-  }
-
   /// 保存提示词扩展甲板激活项
   Future<void> saveDeckActiveTab(int tab) => _enqueueWrite(() async {
     final prefs = await SharedPreferences.getInstance();
     await _saveChangedPreference(prefs, ConfigStorageKeys.deckActiveTab, tab);
   });
-
-  /// 加载画板历史侧栏展开状态
-  Future<bool> loadCanvasHistoryOpen({bool defaultOpen = false}) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(ConfigStorageKeys.canvasHistoryOpen) ?? defaultOpen;
-  }
 
   /// 保存画板历史侧栏展开状态
   Future<void> saveCanvasHistoryOpen(bool isOpen) => _enqueueWrite(() async {
@@ -377,13 +264,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       isOpen,
     );
   });
-
-  /// 加载左侧边栏收起状态
-  Future<bool> loadLeftSidebarCollapsed({bool defaultCollapsed = false}) async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(ConfigStorageKeys.leftSidebarCollapsed) ??
-        defaultCollapsed;
-  }
 
   /// 保存左侧边栏收起状态
   Future<void> saveLeftSidebarCollapsed(bool isCollapsed) =>
@@ -415,54 +295,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
           modeId,
         );
       });
-
-  /// 加载提示词输入框高度
-  Future<
-    ({
-      double promptStacked,
-      double negativeStacked,
-      double promptTabbed,
-      double negativeTabbed,
-      double prefix,
-      double suffix,
-      double characterPrompt,
-      double characterNegative,
-    })
-  >
-  loadPromptFieldHeights({
-    double defaultPromptStacked = 116.0,
-    double defaultNegativeStacked = 92.0,
-    double defaultPromptTabbed = 212.0,
-    double defaultNegativeTabbed = 212.0,
-    double defaultPrefix = 88.0,
-    double defaultSuffix = 64.0,
-    double defaultCharacterPrompt = 72.0,
-    double defaultCharacterNegative = 56.0,
-  }) async {
-    final prefs = await SharedPreferences.getInstance();
-    return (
-      promptStacked:
-          prefs.getDouble(ConfigStorageKeys.promptHeightStacked) ??
-          defaultPromptStacked,
-      negativeStacked:
-          prefs.getDouble(ConfigStorageKeys.negativeHeightStacked) ??
-          defaultNegativeStacked,
-      promptTabbed:
-          prefs.getDouble(ConfigStorageKeys.promptHeightTabbed) ??
-          defaultPromptTabbed,
-      negativeTabbed:
-          prefs.getDouble(ConfigStorageKeys.negativeHeightTabbed) ??
-          defaultNegativeTabbed,
-      prefix: prefs.getDouble(ConfigStorageKeys.prefixHeight) ?? defaultPrefix,
-      suffix: prefs.getDouble(ConfigStorageKeys.suffixHeight) ?? defaultSuffix,
-      characterPrompt:
-          prefs.getDouble(ConfigStorageKeys.characterPromptHeight) ??
-          defaultCharacterPrompt,
-      characterNegative:
-          prefs.getDouble(ConfigStorageKeys.characterNegativeHeight) ??
-          defaultCharacterNegative,
-    );
-  }
 
   /// 保存提示词输入框高度
   Future<void> savePromptFieldHeights({
@@ -533,12 +365,6 @@ mixin _ConfigServiceStudioPrefsMixin on _ConfigServiceCore {
       );
     }
   });
-
-  /// 加载 Agent 对话草稿输入文本
-  Future<String> loadChatDraft() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(ConfigStorageKeys.chatDraft) ?? '';
-  }
 
   /// 保存 Agent 对话草稿输入文本
   Future<void> saveChatDraft(String draft) => _enqueueWrite(() async {

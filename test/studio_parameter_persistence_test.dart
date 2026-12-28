@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -126,8 +127,8 @@ void main() {
         ],
       ),
     );
-    final restored = await ConfigService().loadStudioParameters(
-      const NaiGenerationParams(prompt: ''),
+    final restored = await ConfigService().loadStudioBootPrefs(
+      const AppConfig(),
     );
     expect(restored.generation.toJson(), _generation.toJson());
     expect(restored.inpaint.toJson(), _inpaint.toJson());
@@ -139,12 +140,16 @@ void main() {
   });
 
   test('旧版散项与设置默认值兼容迁移，优先恢复已有完整快照', () async {
-    await service.saveLastPrompt('旧草稿');
-    await service.saveApplyFixedPrompts(true);
-    await service.saveCharacterPrompts(_generation.characterPrompts);
-    await service.saveCharacterAiPosition(false);
-    await service.saveSeedMode(NaiSeedMode.increase);
-    await service.saveSeedTiming(NaiSeedTiming.after);
+    SharedPreferences.setMockInitialValues({
+      ConfigStorageKeys.lastPrompt: '旧草稿',
+      ConfigStorageKeys.applyFixedPrompts: true,
+      ConfigStorageKeys.characterPrompts: jsonEncode(
+        _generation.characterPrompts.map((c) => c.toJson()).toList(),
+      ),
+      ConfigStorageKeys.characterAiPosition: false,
+      ConfigStorageKeys.seedMode: NaiSeedMode.increase.id,
+      ConfigStorageKeys.seedTiming: NaiSeedTiming.after.id,
+    });
     final oldVm = createViewModel();
     await oldVm.init();
     expect(oldVm.params.prompt, '旧草稿');
@@ -166,33 +171,79 @@ void main() {
     expect(restarted.config.defaultScale, 7, reason: '工作台值不能污染设置页默认值');
   });
 
+  final fallbackConfig = AppConfig(
+    negativePrompt: _generation.negativePrompt,
+    defaultModel: _generation.model,
+    customWidth: _generation.width,
+    customHeight: _generation.height,
+    defaultSteps: _generation.steps,
+    defaultScale: _generation.scale,
+    defaultCfgRescale: _generation.cfgRescale,
+    defaultSampler: _generation.sampler,
+    defaultNoiseSchedule: _generation.noiseSchedule,
+    prefixPrompt: _generation.prefixPrompt ?? '',
+    suffixPrompt: _generation.suffixPrompt ?? '',
+  );
+
+  final expectedBootFallback = NaiGenerationParams(
+    prompt: _generation.prompt,
+    negativePrompt: fallbackConfig.negativePrompt,
+    model: fallbackConfig.defaultModel,
+    width: fallbackConfig.customWidth,
+    height: fallbackConfig.customHeight,
+    steps: fallbackConfig.defaultSteps,
+    scale: fallbackConfig.defaultScale,
+    cfgRescale: fallbackConfig.defaultCfgRescale,
+    sampler: fallbackConfig.defaultSampler,
+    noiseSchedule: fallbackConfig.defaultNoiseSchedule,
+    prefixPrompt: fallbackConfig.prefixPrompt,
+    suffixPrompt: fallbackConfig.suffixPrompt,
+    applyFixedPrompts: _generation.applyFixedPrompts,
+    characterPrompts: _generation.characterPrompts,
+    characterAiPosition: _generation.characterAiPosition,
+    seedMode: _generation.seedMode,
+    seedTiming: _generation.seedTiming,
+  );
+
+  Map<String, Object> legacyFallbackPrefs(String rawSnapshot) => {
+    ConfigStorageKeys.studioParameters: rawSnapshot,
+    ConfigStorageKeys.lastPrompt: _generation.prompt,
+    ConfigStorageKeys.applyFixedPrompts: _generation.applyFixedPrompts,
+    ConfigStorageKeys.characterPrompts: jsonEncode(
+      _generation.characterPrompts.map((c) => c.toJson()).toList(),
+    ),
+    ConfigStorageKeys.characterAiPosition: _generation.characterAiPosition,
+    ConfigStorageKeys.seedMode: _generation.seedMode.id,
+    ConfigStorageKeys.seedTiming: _generation.seedTiming.id,
+  };
+
   for (final raw in ['{broken', '[]', '{"generation":{"qualityToggle":42}}']) {
     test('损坏快照安全回退：$raw', () async {
-      SharedPreferences.setMockInitialValues({
-        'novelai_studio_parameters': raw,
-      });
-      final restored = await service.loadStudioParameters(_generation);
-      expect(restored.generation.toJson(), _generation.toJson());
+      SharedPreferences.setMockInitialValues(legacyFallbackPrefs(raw));
+      final restored = await service.loadStudioBootPrefs(fallbackConfig);
+      expect(restored.generation.toJson(), expectedBootFallback.toJson());
       expect(restored.inpaint.toJson(), const InpaintParams().toJson());
     });
   }
 
   test('部分快照继承迁移默认值，读取时也丢弃任何旧蒙版', () async {
-    SharedPreferences.setMockInitialValues({
-      'novelai_studio_parameters': jsonEncode({
-        'generation': {'scale': 8.2},
-        'inpaint': {
-          'noise': 0.2,
-          'selectionRect': {'invalid': true},
-          'maskBounds': {'invalid': true},
-          'brushStrokes': 'invalid',
-        },
-      }),
-    });
-    final restored = await service.loadStudioParameters(_generation);
+    SharedPreferences.setMockInitialValues(
+      legacyFallbackPrefs(
+        jsonEncode({
+          'generation': {'scale': 8.2},
+          'inpaint': {
+            'noise': 0.2,
+            'selectionRect': {'invalid': true},
+            'maskBounds': {'invalid': true},
+            'brushStrokes': 'invalid',
+          },
+        }),
+      ),
+    );
+    final restored = await service.loadStudioBootPrefs(fallbackConfig);
     expect(
       restored.generation.toJson(),
-      _generation.copyWith(scale: 8.2).toJson(),
+      expectedBootFallback.copyWith(scale: 8.2).toJson(),
     );
     expect(restored.inpaint.noise, 0.2);
     expect(restored.inpaint.selectionRect, isNull);
@@ -209,7 +260,7 @@ void main() {
     await vm.flushPendingParameterSave();
     expect(service.savedStudioGenerations, hasLength(1));
     expect(service.savedStudioGenerations.single.scale, 8);
-    final restored = await service.loadStudioParameters(_generation);
+    final restored = await service.loadStudioBootPrefs(const AppConfig());
     expect(restored.generation.scale, 8);
   });
 
@@ -227,7 +278,7 @@ void main() {
     await Future.wait([first, second]);
     expect(service.savedStudioGenerations.map((p) => p.scale), [5, 9]);
     expect(
-      (await service.loadStudioParameters(_generation)).generation.scale,
+      (await service.loadStudioBootPrefs(const AppConfig())).generation.scale,
       9,
     );
   });
@@ -271,7 +322,7 @@ void main() {
     await service.saveStudioParameters(_generation, _inpaint);
     final vm = createViewModel();
     await vm.flushPendingSaves();
-    final saved = await service.loadStudioParameters(vm.params);
+    final saved = await service.loadStudioBootPrefs(const AppConfig());
     expect(saved.generation.toJson(), _generation.toJson());
     expect(saved.inpaint.toJson(), _inpaint.toJson());
     expect(service.savedStudioGenerations, hasLength(1));
@@ -294,13 +345,15 @@ void main() {
     vm.inpaint.setAiEditAspectRatio(_inpaint.aiEditAspectRatio);
     vm.inpaint.setAiEditResolution(_inpaint.aiEditResolution);
     await vm.flushPendingParameterSave();
-    final restored = await service.loadStudioParameters(_generation);
+    final restored = await service.loadStudioBootPrefs(const AppConfig());
     expect(restored.generation.characterAiPosition, isFalse);
     expect(restored.inpaint.toJson(), vm.inpaint.params.toJson());
     vm.inpaint.setCustomModel(null);
     await vm.flushPendingParameterSave();
     expect(
-      (await service.loadStudioParameters(_generation)).inpaint.customModel,
+      (await service.loadStudioBootPrefs(
+        const AppConfig(),
+      )).inpaint.customModel,
       isNull,
     );
   });
@@ -373,7 +426,7 @@ void main() {
         .singleWhere((slider) => slider.title == l10n.paramsPromptGuidance);
     changedGuidance.onChanged(7.8);
     await tester.runAsync(restarted.flushPendingParameterSave);
-    final saved = await service.loadStudioParameters(_generation);
+    final saved = await service.loadStudioBootPrefs(const AppConfig());
     expect(saved.generation.width, 1024);
     expect(saved.generation.height, 1024);
     expect(saved.generation.scale, 7.8);

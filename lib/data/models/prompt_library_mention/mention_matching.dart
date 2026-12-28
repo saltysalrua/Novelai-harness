@@ -808,18 +808,3 @@ bool _hasRightBoundary(String text, int end) {
   }
   return _cjkWordChar.matchAsPrefix(text, end) == null;
 }
-
-/// 单独匹配一个已小写化的别名，与系列和角色索引共用门槛。
-bool implicitAliasMatchesText(
-  String lowerText,
-  String lowerAlias, {
-  required bool ascii,
-  required ImplicitAliasMatchTier tier,
-}) {
-  final matcher = _CompiledImplicitAlias.tryCompile(
-    lowerAlias,
-    tier: tier,
-    ascii: ascii,
-  );
-  return matcher != null && matcher.matches(lowerText);
-}

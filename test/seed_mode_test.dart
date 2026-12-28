@@ -67,14 +67,22 @@ void main() {
 
     test('save and load seed mode and timing', () async {
       final service = ConfigService();
-      expect(await service.loadSeedMode(), equals(NaiSeedMode.random));
-      expect(await service.loadSeedTiming(), equals(NaiSeedTiming.before));
+      final defaults = await service.loadStudioBootPrefs(const AppConfig());
+      expect(defaults.generation.seedMode, equals(NaiSeedMode.random));
+      expect(defaults.generation.seedTiming, equals(NaiSeedTiming.before));
 
-      await service.saveSeedMode(NaiSeedMode.increase);
-      await service.saveSeedTiming(NaiSeedTiming.after);
+      await service.saveStudioParameters(
+        const NaiGenerationParams(
+          prompt: '',
+          seedMode: NaiSeedMode.increase,
+          seedTiming: NaiSeedTiming.after,
+        ),
+        const InpaintParams(),
+      );
 
-      expect(await service.loadSeedMode(), equals(NaiSeedMode.increase));
-      expect(await service.loadSeedTiming(), equals(NaiSeedTiming.after));
+      final loaded = await service.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.generation.seedMode, equals(NaiSeedMode.increase));
+      expect(loaded.generation.seedTiming, equals(NaiSeedTiming.after));
     });
   });
 

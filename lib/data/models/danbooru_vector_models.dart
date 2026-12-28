@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// 向量压缩量化格式
 enum VectorQuantizationType {
   /// 8-bit 有符号对称标量量化 (体积 ÷ 4，精度损失 < 0.5%)
@@ -91,12 +93,12 @@ class DanbooruVectorPackOption {
     return DanbooruVectorPackOption(
       file: file,
       tier: (json['tier'] as String? ?? 'default').trim(),
-      count: (json['count'] as num?)?.toInt() ?? 0,
-      dimensions: (json['dimensions'] as num?)?.toInt() ?? 1024,
+      count: readJsonInt(json, 'count'),
+      dimensions: readJsonInt(json, 'dimensions', 1024),
       quantization: quant,
       model: (json['model'] as String? ?? 'BAAI/bge-m3').trim(),
       provider: (json['provider'] as String? ?? 'openai_compatible').trim(),
-      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      sizeBytes: readJsonInt(json, 'sizeBytes'),
       sha256: (json['sha256'] as String? ?? '').trim().toLowerCase(),
       downloadUrl: explicitUrl.isNotEmpty ? explicitUrl : '$cleanBase/$file',
     );

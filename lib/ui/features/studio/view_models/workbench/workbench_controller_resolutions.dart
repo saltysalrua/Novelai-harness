@@ -13,35 +13,6 @@ mixin _WorkbenchResolutionsMixin on _WorkbenchControllerCore {
     return favoriteResolutions.any((e) => e.width == w && e.height == h);
   }
 
-  ResolutionEntry? findFavoriteResolution({
-    String? label,
-    int? width,
-    int? height,
-  }) {
-    final trimmedLabel = label?.trim().toLowerCase() ?? '';
-    if (trimmedLabel.isNotEmpty) {
-      for (final item in favoriteResolutions) {
-        if (item.label.trim().toLowerCase() == trimmedLabel) {
-          return item;
-        }
-      }
-      for (final item in favoriteResolutions) {
-        if (item.label.trim().toLowerCase().contains(trimmedLabel) ||
-            item.key.toLowerCase() == trimmedLabel) {
-          return item;
-        }
-      }
-    }
-    if (width != null && height != null && width > 0 && height > 0) {
-      final w = ResolutionMath.snapTo64(width);
-      final h = ResolutionMath.snapTo64(height);
-      for (final item in favoriteResolutions) {
-        if (item.width == w && item.height == h) return item;
-      }
-    }
-    return null;
-  }
-
   /// 应用指定分辨率（64 对齐），并可选记录到近期使用列表。
   void applyResolution(int width, int height, {bool recordRecent = true}) {
     final w = ResolutionMath.snapTo64(width);

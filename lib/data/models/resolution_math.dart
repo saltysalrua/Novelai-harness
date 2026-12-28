@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:novelai_harness/data/models/anlas_pricing.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 收藏或近期使用的分辨率记录条目 (64 像素对齐，范围 64..2048)。
 class ResolutionEntry {
@@ -61,18 +62,15 @@ class ResolutionEntry {
   };
 
   static ResolutionEntry? fromJson(Map<String, dynamic> json) {
-    final rawW = (json['width'] as num?)?.toInt();
-    final rawH = (json['height'] as num?)?.toInt();
+    final rawW = readJsonNullableInt(json, 'width');
+    final rawH = readJsonNullableInt(json, 'height');
     if (rawW == null || rawH == null || rawW <= 0 || rawH <= 0) return null;
     final w = ResolutionMath.snapTo64(rawW);
     final h = ResolutionMath.snapTo64(rawH);
     final rawLabel = (json['label'] as String?)?.trim() ?? '';
     final isFav = json['isFavorite'] == true;
-    final count = ((json['useCount'] as num?)?.toInt() ?? 1).clamp(1, 1000000);
-    final ts = ((json['lastUsedAtMs'] as num?)?.toInt() ?? 0).clamp(
-      0,
-      9999999999999,
-    );
+    final count = readJsonInt(json, 'useCount', 1).clamp(1, 1000000);
+    final ts = readJsonInt(json, 'lastUsedAtMs').clamp(0, 9999999999999);
     return ResolutionEntry(
       width: w,
       height: h,

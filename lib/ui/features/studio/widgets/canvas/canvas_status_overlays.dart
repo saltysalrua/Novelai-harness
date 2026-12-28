@@ -19,18 +19,6 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 
-/// 紧凑短模型名 (用于移动端顶部状态胶囊与底栏摘要)
-String shortNaiModelLabel(NaiModel model) => switch (model) {
-  NaiModel.v5Full => 'V5',
-  NaiModel.v5Curated => 'V5·C',
-  NaiModel.v45Full => 'V4.5',
-  NaiModel.v45Curated => 'V4.5·C',
-  NaiModel.v4Full => 'V4',
-  NaiModel.v4Curated => 'V4·C',
-  NaiModel.v3 => 'V3',
-  NaiModel.v3Furry => 'V3·F',
-};
-
 /// 画板浮层通用白底徽章装饰 (兼容外部调用；桌面悬浮件优先使用毛玻璃药丸)
 BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
   final bg = context != null

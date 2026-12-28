@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_annotation.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 
 /// 历史图片来源结构化标记 (纯枚举，展示文案由 UI 层本地化映射)。
@@ -196,7 +197,7 @@ class NaiGeneratedImage {
       params: NaiGenerationParams.fromJson(paramsJson),
       outputModel: json['outputModel'] as String?,
       createdAt: createdAt,
-      seed: (json['seed'] as num?)?.toInt() ?? -1,
+      seed: readJsonInt(json, 'seed', -1),
       isOpusFree: json['isOpusFree'] as bool? ?? false,
       annotations: annotations,
       isImportedReference: json['isImportedReference'] as bool? ?? false,

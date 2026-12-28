@@ -8,6 +8,8 @@
 /// - AIImageOutput 节点发布生成图片 (`/pt/ai/image/latest` / `raw`)。
 library;
 
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// ComfyUI Bridge 连接状态 (供生成坞 / 参数页状态卡展示)
 enum ComfyUiConnectionStatus { disconnected, connecting, connected }
 
@@ -159,7 +161,7 @@ class ComfyUiBridgeImage {
       filename: json['filename'] as String? ?? '',
       absPath: json['abs_path'] as String?,
       previewPath: json['preview_path'] as String?,
-      time: (json['time'] as num?)?.toDouble() ?? 0,
+      time: readJsonDouble(json, 'time'),
     );
   }
 }
