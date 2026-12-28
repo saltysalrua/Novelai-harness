@@ -390,15 +390,20 @@ class _AppTooltipState extends State<AppTooltip>
     );
 
     if (widget.message.trim().isNotEmpty) {
-      // 保留 Tooltip 节点供测试 find.byTooltip 与平台语义识别，
-      // 通过 TooltipVisibility(visible: false) 彻底屏蔽原生弹出层，避免双重渲染或定时器冲突。
+      // TooltipVisibility(visible: false) 会跳过 Tooltip 内部的 RawTooltip 及其 Semantics：
+      // 1) 在 !excludeFromSemantics 时显式挂载 Semantics(tooltip: ...)，保留平台语义识别；
+      // 2) 向隐藏的 Tooltip 传入 excludeFromSemantics: true，使 Flutter 3.x 的
+      //    find.byTooltip 直接匹配 Tooltip.message，同时彻底屏蔽原生弹出层与定时器冲突。
+      if (!widget.excludeFromSemantics) {
+        result = Semantics(tooltip: widget.message, child: result);
+      }
       result = TooltipVisibility(
         visible: false,
         child: Tooltip(
           message: widget.message,
           preferBelow: widget.preferBelow,
           verticalOffset: widget.verticalOffset,
-          excludeFromSemantics: widget.excludeFromSemantics,
+          excludeFromSemantics: true,
           child: result,
         ),
       );
