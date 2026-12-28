@@ -188,9 +188,7 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
         ? (widget.selectedBackgroundColor ?? colors.cardBackground)
         : (widget.backgroundColor ?? colors.cardBackground);
     // 半透明背景色先与 cardBackground 合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
-    final baseBgColor = rawBgColor.a < 1.0
-        ? Color.alphaBlend(rawBgColor, colors.cardBackground)
-        : rawBgColor;
+    final baseBgColor = context.flattenOnCard(rawBgColor);
 
     final isBorderlessBase = widget.borderWidth <= 0;
     final resolvedBorderWidth = widget.isSelected
@@ -199,10 +197,7 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
 
     final isBorderlessHovered = isBorderlessBase && _isHovered && isInteractive;
     final bgColor = isBorderlessHovered
-        ? Color.alphaBlend(
-            colors.textPrimary.withValues(alpha: isDark ? 0.05 : 0.03),
-            baseBgColor,
-          )
+        ? context.neutralHoverOver(baseBgColor)
         : baseBgColor;
 
     final fallbackBorder = context.flatFallbackBorderColor;

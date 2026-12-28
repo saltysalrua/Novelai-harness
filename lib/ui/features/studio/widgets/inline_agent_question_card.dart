@@ -647,17 +647,14 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final isDark = context.isDarkMode;
     final accent = widget.accentColor;
     final bgColor = widget.isPrimary
-        ? Color.alphaBlend(
-            accent.withValues(alpha: _hovered ? 0.16 : 0.10),
-            colors.cardBackground,
-          )
+        ? context.tintSurface(accent, alpha: _hovered ? 0.16 : 0.10)
         : (_hovered
-              ? Color.alphaBlend(
-                  colors.textPrimary.withValues(alpha: isDark ? 0.06 : 0.035),
+              ? context.neutralHoverOver(
                   colors.cardBackground,
+                  lightAlpha: 0.035,
+                  darkAlpha: AppOpacity.hoverDark,
                 )
               : colors.cardBackground);
     final fallbackBorder = context.flatFallbackBorderColor;
@@ -771,27 +768,24 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
       AppMotionDurations.quick,
     );
 
-    // 全部使用 Color.alphaBlend 合成不透明实色，避免 AnimatedContainer 在
+    // 全部使用 ThemeContextX 实色混色，避免 AnimatedContainer 在
     // 实色 cardBackground 与低透明度主色之间做 Color.lerp 时中间帧闪出脏灰。
     final bgColor = isSelected
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: _hovered ? 0.12 : 0.08),
-            colors.cardBackground,
+        ? context.tintSurface(
+            colors.primary,
+            alpha: _hovered ? AppOpacity.tintMedium : AppOpacity.tintSubtle,
           )
         : (_hovered
-              ? Color.alphaBlend(
-                  colors.primary.withValues(alpha: 0.045),
-                  colors.cardBackground,
-                )
+              ? context.tintSurface(colors.primary, alpha: 0.045)
               : colors.cardBackground);
 
     final fallbackBorder = context.flatFallbackBorderColor;
     final borderRadius = BorderRadius.circular(AppRadius.md);
     final BoxBorder? foregroundBorder = isSelected
         ? Border.all(
-            color: Color.alphaBlend(
-              colors.primary.withValues(alpha: 0.65),
-              colors.cardBackground,
+            color: context.tintSurface(
+              colors.primary,
+              alpha: AppOpacity.mutedFill,
             ),
             width: 1.2,
           )

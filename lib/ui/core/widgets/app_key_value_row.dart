@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一两端对齐键值参数行 (AppKeyValueRow)
@@ -205,7 +206,11 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
             : null);
 
     if (effectiveTooltip != null) {
-      row = Tooltip(message: effectiveTooltip, child: row);
+      row = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: effectiveTooltip,
+        child: row,
+      );
     }
 
     return row;

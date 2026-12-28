@@ -53,15 +53,15 @@ class _ModelPickerPresetList extends StatelessWidget {
                 vertical: 10,
               ),
               backgroundColor: isSelected
-                  ? Color.alphaBlend(
-                      colors.primary.withValues(alpha: 0.09),
-                      colors.cardBackground,
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.selectedTint,
                     )
                   : Colors.transparent,
               hoverColor: isSelected
-                  ? Color.alphaBlend(
-                      colors.primary.withValues(alpha: 0.14),
-                      colors.cardBackground,
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.selectedHoverTint,
                     )
                   : colors.mutedBackground,
               semanticButton: true,
@@ -285,6 +285,7 @@ class _ModelPickerModelList extends StatelessWidget {
                   bottom: index < entries.length - 1 ? 3.0 : 0.0,
                 ),
                 child: _buildModelRow(
+                  context,
                   colors: colors,
                   provider: provider,
                   model: model,
@@ -297,7 +298,8 @@ class _ModelPickerModelList extends StatelessWidget {
     );
   }
 
-  Widget _buildModelRow({
+  Widget _buildModelRow(
+    BuildContext context, {
     required AppColorsExtension colors,
     required LlmProviderConfig provider,
     required LlmModelConfig model,
@@ -320,15 +322,12 @@ class _ModelPickerModelList extends StatelessWidget {
         vertical: 10,
       ),
       backgroundColor: isSelected
-          ? Color.alphaBlend(
-              colors.primary.withValues(alpha: 0.09),
-              colors.cardBackground,
-            )
+          ? context.tintSurface(colors.primary, alpha: AppOpacity.selectedTint)
           : Colors.transparent,
       hoverColor: isSelected
-          ? Color.alphaBlend(
-              colors.primary.withValues(alpha: 0.14),
-              colors.cardBackground,
+          ? context.tintSurface(
+              colors.primary,
+              alpha: AppOpacity.selectedHoverTint,
             )
           : colors.mutedBackground,
       semanticButton: true,

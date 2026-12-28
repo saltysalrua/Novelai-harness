@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
@@ -143,12 +144,12 @@ class PromptSoftActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final isDark = context.isDarkMode;
-    final baseBg = Color.alphaBlend(backgroundColor, colors.cardBackground);
-    final hoverBg = Color.alphaBlend(
-      foregroundColor.withValues(alpha: isDark ? 0.12 : 0.08),
-      baseBg,
+    final baseBg = context.flattenOnCard(backgroundColor);
+    final hoverBg = context.adaptiveTintSurface(
+      foregroundColor,
+      lightAlpha: AppOpacity.tintSubtle,
+      darkAlpha: AppOpacity.tintMedium,
+      surface: baseBg,
     );
     final isIconOnly = label == null || label!.isEmpty;
 
@@ -189,7 +190,8 @@ class PromptSoftActionPill extends StatelessWidget {
     );
 
     if (tooltip != null) {
-      pill = Tooltip(
+      pill = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: tooltip!,
         waitDuration: AppMotionDurations.verySlow,
         child: pill,
@@ -218,7 +220,8 @@ class PromptQuietBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: label,
       waitDuration: AppMotionDurations.verySlow,
       child: Container(
@@ -283,11 +286,12 @@ class _PromptCopyIconButtonState extends State<PromptCopyIconButton>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final copiedBg = Color.alphaBlend(
-      colors.success.withValues(alpha: 0.14),
-      colors.cardBackground,
+    final copiedBg = context.tintSurface(
+      colors.success,
+      alpha: AppOpacity.selectedHoverTint,
     );
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: widget.tooltip,
       waitDuration: AppMotionDurations.verySlow,
       child: AppTactileSurface(

@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -107,7 +108,8 @@ class ChatContextStatus extends StatelessWidget {
     final progressColor = _progressColor(context);
     final percentText = '${(usage.fraction * 100).round()}%';
 
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: _tooltipSummary(l10n),
       child: AppTactileSurface(
         key: const ValueKey('chat_context_details'),

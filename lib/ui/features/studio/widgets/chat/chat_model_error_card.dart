@@ -74,9 +74,10 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
       child: AppSoftContainer(
         radius: AppRadius.lg,
         padding: const EdgeInsets.all(AppSpacing.md),
-        backgroundColor: Color.alphaBlend(
-          colors.error.withValues(alpha: context.isDarkMode ? 0.11 : 0.065),
-          colors.cardBackground,
+        backgroundColor: context.adaptiveTintSurface(
+          colors.error,
+          lightAlpha: 0.065,
+          darkAlpha: 0.11,
         ),
         border: Border.all(
           color: colors.error.withValues(

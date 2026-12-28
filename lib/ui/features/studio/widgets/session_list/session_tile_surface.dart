@@ -203,16 +203,16 @@ class SessionTileSurface extends StatelessWidget {
           vertical: AppSpacing.sm,
         ),
         backgroundColor: highlighted
-            ? colors.primaryTint.withValues(alpha: 0.50)
+            ? colors.primaryTint.withValues(alpha: AppOpacity.half)
             : null,
         hoverColor: highlighted
             ? colors.primaryTint.withValues(alpha: 0.58)
-            : colors.mutedBackground.withValues(alpha: 0.65),
+            : colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill),
         borderColor: highlighted
-            ? colors.primary.withValues(alpha: 0.35)
+            ? colors.primary.withValues(alpha: AppOpacity.borderActive)
             : null,
         hoverBorderColor: highlighted
-            ? colors.primary.withValues(alpha: 0.50)
+            ? colors.primary.withValues(alpha: AppOpacity.half)
             : null,
         semanticButton: onTap != null ? true : null,
         semanticSelected: highlighted,

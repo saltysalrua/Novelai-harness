@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 
 /// 实测单行文本在当前上下文中的视觉宽度（严格释放 [TextPainter]）。
@@ -392,16 +393,9 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             AppDropdownVariant.tonal ||
             AppDropdownVariant.standard ||
             AppDropdownVariant.compact =>
-              isRaised
-                  ? Color.alphaBlend(
-                      colors.borderSubtle,
-                      colors.mutedBackground,
-                    )
-                  : colors.mutedBackground,
+              isRaised ? context.mutedHoverColor : colors.mutedBackground,
             AppDropdownVariant.chip =>
-              isRaised
-                  ? Color.alphaBlend(colors.borderSubtle, chipBaseBg)
-                  : chipBaseBg,
+              isRaised ? context.hoverOver(chipBaseBg) : chipBaseBg,
             AppDropdownVariant.pill =>
               isRaised ? colors.mutedBackground : colors.elevatedBackground,
           };
@@ -1248,11 +1242,11 @@ class _AppDropdownPopoverSheetState<T>
                             GlobalKey.new,
                           );
                           final rowBg = isSelected
-                              ? Color.alphaBlend(
-                                  colors.primary.withValues(
-                                    alpha: isHighlighted ? 0.14 : 0.09,
-                                  ),
-                                  colors.cardBackground,
+                              ? context.tintSurface(
+                                  colors.primary,
+                                  alpha: isHighlighted
+                                      ? AppOpacity.selectedHoverTint
+                                      : AppOpacity.selectedTint,
                                 )
                               : (isHighlighted
                                     ? colors.mutedBackground
@@ -1273,7 +1267,8 @@ class _AppDropdownPopoverSheetState<T>
                                       );
                                     }
                                   }),
-                              child: Tooltip(
+                              child: AppTooltip(
+                                triggerMode: TooltipTriggerMode.longPress,
                                 message: item.tooltip ?? item.label,
                                 waitDuration: AppMotionDurations.verySlow,
                                 excludeFromSemantics: true,

@@ -255,6 +255,14 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
                 color: s.color.withValues(alpha: s.color.a * cardOpacity),
               ),
           ];
+    final flatBorderColor = context.flatFallbackBorderColor;
+    final flatBorder = cardOpacity <= 0.01 || flatBorderColor == null
+        ? null
+        : Border.all(
+            color: flatBorderColor.withValues(
+              alpha: flatBorderColor.a * cardOpacity,
+            ),
+          );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -278,7 +286,7 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
               AppSpacing.sm,
               AppSpacing.sm,
             ),
-            child: DecoratedBox(
+            child: Container(
               decoration: BoxDecoration(
                 color: colors.cardBackground.withValues(
                   alpha: colors.cardBackground.a * cardOpacity,
@@ -286,6 +294,12 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
                 borderRadius: cardBorderRadius,
                 boxShadow: panelShadows,
               ),
+              foregroundDecoration: flatBorder == null
+                  ? null
+                  : BoxDecoration(
+                      borderRadius: cardBorderRadius,
+                      border: flatBorder,
+                    ),
               child: ClipRRect(
                 borderRadius: cardBorderRadius,
                 clipBehavior: Clip.antiAlias,

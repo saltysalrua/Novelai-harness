@@ -97,7 +97,8 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
             ? context.colors.onPrimary
             : AppChromeColors.white;
 
-        return Tooltip(
+        return AppTooltip(
+          triggerMode: TooltipTriggerMode.longPress,
           message: fullTooltip,
           excludeFromSemantics: true,
           child: Semantics(

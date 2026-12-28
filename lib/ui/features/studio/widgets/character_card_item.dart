@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
@@ -184,9 +185,10 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: isSelectedInCanvas
-            ? Color.alphaBlend(
-                colors.primaryTint.withValues(alpha: 0.45),
-                colors.elevatedBackground,
+            ? context.tintSurface(
+                colors.primaryTint,
+                alpha: AppOpacity.disabled,
+                surface: colors.elevatedBackground,
               )
             : colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -460,7 +462,8 @@ class _PositionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: l10n.charPromptEnterCanvasEditTooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.button,

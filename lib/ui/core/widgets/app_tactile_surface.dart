@@ -187,7 +187,8 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
     final resolvedFocusRadius = widget.focusBorderRadius ?? resolvedRadius;
 
     final effectiveHoverColor =
-        widget.hoverColor ?? colors.mutedBackground.withValues(alpha: 0.6);
+        widget.hoverColor ??
+        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover);
     final effectiveBg = hovered ? effectiveHoverColor : widget.backgroundColor;
     final hasVisibleBg = effectiveBg != null && effectiveBg.a > 0;
 
@@ -203,8 +204,8 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
     final hasShadows =
         hasVisibleBg && effectiveShadows != null && effectiveShadows.isNotEmpty;
     // 带阴影表面必须先合成为 100% 不透明实色，防止底部阴影透过半透明背景显露成脏灰底
-    final resolvedBg = (hasShadows && effectiveBg.a < 1.0)
-        ? Color.alphaBlend(effectiveBg, colors.cardBackground)
+    final resolvedBg = hasShadows
+        ? context.flattenOnCard(effectiveBg)
         : effectiveBg;
 
     final hasDecoration =

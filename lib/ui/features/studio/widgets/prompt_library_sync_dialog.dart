@@ -806,9 +806,10 @@ class _OverwriteActionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       radius: AppRadius.md,
       backgroundColor: isSelected
-          ? Color.alphaBlend(
-              colors.error.withValues(alpha: context.isDarkMode ? 0.14 : 0.08),
-              colors.cardBackground,
+          ? context.adaptiveTintSurface(
+              colors.error,
+              lightAlpha: AppOpacity.tintSubtle,
+              darkAlpha: AppOpacity.selectedHoverTint,
             )
           : colors.cardBackground,
       elevation: AppSurfaceElevation.control,

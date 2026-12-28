@@ -20,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -665,7 +666,8 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final gender in NaiCharacterGender.values)
-                  Tooltip(
+                  AppTooltip(
+                    triggerMode: TooltipTriggerMode.longPress,
                     message: _genderTooltip(l10n, gender),
                     waitDuration: AppMotionDurations.verySlow,
                     child: AppTactileSurface(
@@ -736,6 +738,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
           focusBorderRadius: BorderRadius.circular(AppRadius.md),
           backgroundColor: colors.primaryTint,
           hoverColor: colors.primary.withValues(alpha: 0.18),
+          borderColor: context.flatFallbackBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,
           child: Row(
@@ -793,6 +796,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        border: context.flatFallbackBorder,
         boxShadow: context.shadowControl,
       ),
       child: Row(

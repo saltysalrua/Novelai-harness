@@ -31,6 +31,9 @@ final RegExp _rawTooltipWaitDurationPattern = RegExp(
   r'\bwaitDuration\s*:\s*(?:const\s+)?Duration\s*\(',
 );
 
+/// 匹配裸 Material `Tooltip(` 构造调用，忽略 `AppTooltip(`、`TooltipVisibility(` 与 `Tooltip.dismissAllToolTips()`。
+final RegExp rawTooltipWidgetPattern = RegExp(r'(?<![A-Za-z0-9_])Tooltip\s*\(');
+
 final RegExp _dartIdentifierPattern = RegExp(r'\b[A-Za-z_][A-Za-z0-9_]*\b');
 
 final RegExp _arbPlaceholderPattern = RegExp(
@@ -1210,13 +1213,15 @@ bool runRawColorLiteralGate(
 
 /// 静态触感与 Tooltip 延迟 Token 门禁：
 /// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接调用
-/// `HapticFeedback.*` 或向 `waitDuration:` 传入裸 `Duration(...)` 字面量，
-/// 统一使用 `AppHaptics` 与 `AppMotionDurations` 令牌。
+/// `HapticFeedback.*`、向 `waitDuration:` 传入裸 `Duration(...)` 字面量，
+/// 或在 `lib/ui/core/widgets/app_tooltip.dart` 之外直接构造裸 Material `Tooltip(`，
+/// 统一使用 `AppHaptics`、`AppMotionDurations` 与 `AppTooltip`。
 bool runUiHapticsAndTooltipTokenGate(
   String title,
   DateTime scriptStart, {
   String rootDir = '.',
   bool emitOutput = true,
+  List<String>? violationsOut,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
@@ -1243,6 +1248,8 @@ bool runUiHapticsAndTooltipTokenGate(
     }
     scannedFiles++;
 
+    final isAppTooltipFile =
+        normalizedPath == 'lib/ui/core/widgets/app_tooltip.dart';
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
     final strippedLines = const LineSplitter().convert(
@@ -1252,24 +1259,29 @@ bool runUiHapticsAndTooltipTokenGate(
       final line = strippedLines[i];
       final hasRawHaptic = _rawHapticFeedbackPattern.hasMatch(line);
       final hasRawWaitDuration = _rawTooltipWaitDurationPattern.hasMatch(line);
-      if (hasRawHaptic || hasRawWaitDuration) {
+      final hasRawTooltip =
+          !isAppTooltipFile && rawTooltipWidgetPattern.hasMatch(line);
+      if (hasRawHaptic || hasRawWaitDuration || hasRawTooltip) {
         final displayLine = i < rawLines.length
             ? rawLines[i].trim()
             : line.trim();
-        final reason = switch ((hasRawHaptic, hasRawWaitDuration)) {
-          (true, true) => 'HapticFeedback / waitDuration',
-          (true, false) => 'HapticFeedback (请改用 AppHaptics)',
-          (false, true) => 'waitDuration (请改用 AppMotionDurations)',
-          (false, false) => '',
-        };
-        violations.add('$normalizedPath:${i + 1}: [$reason] $displayLine');
+        final reasons = <String>[
+          if (hasRawHaptic) 'HapticFeedback (请改用 AppHaptics)',
+          if (hasRawWaitDuration) 'waitDuration (请改用 AppMotionDurations)',
+          if (hasRawTooltip) 'Tooltip (请改用 AppTooltip)',
+        ];
+        violations.add(
+          '$normalizedPath:${i + 1}: [${reasons.join(' / ')}] $displayLine',
+        );
       }
     }
   }
 
+  violationsOut?.addAll(violations);
+
   if (violations.isNotEmpty) {
     reporter.error(
-      '[gates] 检测到 ${violations.length} 处绕过 AppHaptics / AppMotionDurations 的违规调用：',
+      '[gates] 检测到 ${violations.length} 处绕过 AppHaptics / AppMotionDurations / AppTooltip 的违规调用：',
     );
     for (final v in violations) {
       reporter.error('  - $v');
@@ -1278,7 +1290,7 @@ bool runUiHapticsAndTooltipTokenGate(
   }
 
   reporter.info(
-    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸 HapticFeedback 或 Tooltip waitDuration 违规。',
+    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处裸 HapticFeedback、Tooltip 或 waitDuration 违规。',
   );
   return reporter.pass();
 }

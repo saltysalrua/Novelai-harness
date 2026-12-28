@@ -164,14 +164,11 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.outlined =>
         visuallyActive
             ? (_isHovered && enabled
-                  ? Color.alphaBlend(
-                      colors.borderSubtle,
-                      colors.mutedBackground,
-                    )
+                  ? context.mutedHoverColor
                   : colors.mutedBackground)
-            : Color.alphaBlend(
-                colors.mutedBackground.withValues(alpha: 0.65),
-                colors.cardBackground,
+            : context.tintSurface(
+                colors.mutedBackground,
+                alpha: AppOpacity.mutedFill,
               ),
       AppActionButtonVariant.primary =>
         visuallyActive
@@ -180,24 +177,25 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.danger =>
         visuallyActive
             ? (_isHovered && enabled
-                  ? Color.alphaBlend(
-                      AppChromeColors.black.withValues(alpha: 0.08),
-                      colors.error,
+                  ? context.tintSurface(
+                      AppChromeColors.black,
+                      alpha: AppOpacity.tintSubtle,
+                      surface: colors.error,
                     )
                   : colors.error)
             : colors.mutedBackground,
       AppActionButtonVariant.ghost =>
         (_isHovered && enabled)
-            ? colors.mutedBackground.withValues(alpha: 0.65)
+            ? colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill)
             : colors.mutedBackground.withValues(alpha: 0),
       AppActionButtonVariant.tonal =>
         visuallyActive
-            ? Color.alphaBlend(
-                _isHovered && enabled
-                    ? colors.primary.withValues(alpha: 0.18)
-                    : colors.primaryTint,
-                colors.cardBackground,
-              )
+            ? (_isHovered && enabled
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.tintStrong,
+                    )
+                  : context.flattenOnCard(colors.primaryTint))
             : colors.mutedBackground,
     };
     final fallbackBorder = context.flatFallbackBorderColor;

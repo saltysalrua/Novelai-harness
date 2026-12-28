@@ -162,9 +162,10 @@ class _IndeterminateShimmerTrackState extends State<_IndeterminateShimmerTrack>
     if (_reduceMotion) {
       return Container(
         height: widget.height,
-        color: Color.alphaBlend(
-          widget.color.withValues(alpha: 0.45),
-          widget.backgroundColor,
+        color: context.tintSurface(
+          widget.color,
+          alpha: AppOpacity.disabled,
+          surface: widget.backgroundColor,
         ),
       );
     }

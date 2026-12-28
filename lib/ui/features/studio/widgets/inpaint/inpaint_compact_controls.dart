@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_brush_slider.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
@@ -313,7 +314,8 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
             animateSize: false,
             enableBlur: false,
             child: Center(
-              child: Tooltip(
+              child: AppTooltip(
+                triggerMode: TooltipTriggerMode.longPress,
                 message: l10n.inpaintZoomReset,
                 child: AppTactilePressable(
                   key: const Key('inpaint_zoom_reset_text'),

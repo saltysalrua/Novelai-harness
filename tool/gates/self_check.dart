@@ -397,6 +397,88 @@ Map<String, int> map(Object value) =>
     }
   }
 
+  // 9. Raw Material Tooltip widget pattern and gate exemption checks.
+  {
+    const shouldMatch = [
+      'Tooltip(message: "hi", child: child)',
+      'const Tooltip(message: "hi", child: child)',
+      'return Tooltip (',
+      'material.Tooltip(message: "hi", child: child)',
+    ];
+    for (final sample in shouldMatch) {
+      expect(
+        rawTooltipWidgetPattern.hasMatch(sample),
+        'raw-tooltip-match-$sample',
+        'expected rawTooltipWidgetPattern to match "$sample"',
+      );
+    }
+
+    const shouldNotMatch = [
+      'AppTooltip(message: "hi", child: child)',
+      'TooltipVisibility(visible: false, child: child)',
+      'Tooltip.dismissAllToolTips()',
+      'MyTooltip(message: "hi", child: child)',
+    ];
+    for (final sample in shouldNotMatch) {
+      expect(
+        !rawTooltipWidgetPattern.hasMatch(sample),
+        'raw-tooltip-ignore-$sample',
+        'expected rawTooltipWidgetPattern NOT to match "$sample"',
+      );
+    }
+
+    final tempDir = Directory.systemTemp.createTempSync('gates_tooltip_check_');
+    try {
+      final uiWidgetsDir = Directory('${tempDir.path}/lib/ui/core/widgets')
+        ..createSync(recursive: true);
+      final uiFeatureDir = Directory('${tempDir.path}/lib/ui/features')
+        ..createSync(recursive: true);
+
+      // Exempt internal semantics wrapper inside app_tooltip.dart.
+      File('${uiWidgetsDir.path}/app_tooltip.dart').writeAsStringSync('''
+Widget build() => TooltipVisibility(
+  visible: false,
+  child: Tooltip(message: 'ok', child: const SizedBox()),
+);
+''');
+
+      // Feature file with comments, strings, AppTooltip, TooltipVisibility, and 1 raw Tooltip.
+      File('${uiFeatureDir.path}/sample.dart').writeAsStringSync('''
+// Tooltip(message: 'commented out')
+const label = "Tooltip(message: 'in string')";
+final good1 = AppTooltip(message: 'ok', child: const SizedBox());
+final good2 = TooltipVisibility(visible: false, child: const SizedBox());
+final bad = Tooltip(message: 'raw', child: const SizedBox());
+''');
+
+      final tooltipViolations = <String>[];
+      final tooltipGatePassed = runUiHapticsAndTooltipTokenGate(
+        'self-check-raw-tooltip',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: tooltipViolations,
+      );
+      expect(
+        !tooltipGatePassed && tooltipViolations.length == 1,
+        'gate-raw-tooltip-violation-count',
+        'expected 1 raw Tooltip violation, got passed=$tooltipGatePassed violations=$tooltipViolations',
+      );
+      expect(
+        tooltipViolations.length == 1 &&
+            tooltipViolations.single.startsWith(
+              'lib/ui/features/sample.dart:5:',
+            ),
+        'gate-raw-tooltip-violation-line',
+        'expected violation at lib/ui/features/sample.dart:5, got $tooltipViolations',
+      );
+    } finally {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

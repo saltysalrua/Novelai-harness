@@ -63,155 +63,66 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           ),
         ],
       ),
-      builder: (sheetContext) => _PresetSwitchBottomSheet(
-        presets: presets,
-        selectedPresetId: _draft.selectedPresetId,
-        activePresetId: _draft.activePresetId,
-        onSelect: (presetId) {
+      builder: (sheetContext) => SettingsSwitchBottomSheet<AgentPreset>(
+        items: presets,
+        isSelected: (preset) => preset.id == _draft.selectedPresetId,
+        searchHintText: l10n.settingsSearchPresetHint,
+        matchesQuery: (preset, query) =>
+            preset.name.toLowerCase().contains(query) ||
+            preset.description.toLowerCase().contains(query),
+        titleOf: (preset) => preset.name,
+        leadingBuilder: (context, preset, isSelected) {
+          if (!preset.isBuiltin) return null;
+          final sheetColors = context.colors;
+          return Icon(
+            Icons.lock_outline_rounded,
+            size: 13.5,
+            color: isSelected ? sheetColors.primary : sheetColors.textMuted,
+          );
+        },
+        subtitleBuilder: (context, preset, isSelected) {
+          final isActiveDefault = preset.id == _draft.activePresetId;
+          final desc = preset.description.trim();
+          if (!isActiveDefault && desc.isEmpty) return null;
+          final sheetColors = context.colors;
+          return Row(
+            children: [
+              if (isActiveDefault) ...[
+                AppBadge(
+                  label: l10n.presetBadgeActiveDefault,
+                  shape: AppBadgeShape.rounded,
+                  variant: isSelected
+                      ? AppBadgeVariant.primary
+                      : AppBadgeVariant.neutral,
+                  fontSize: 10,
+                ),
+                if (desc.isNotEmpty) const SizedBox(width: AppSpacing.sm),
+              ],
+              if (desc.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    desc,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: sheetColors.textMuted,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+        onSelect: (preset) {
           Navigator.of(sheetContext).pop();
           _mutateState(
-            () => _draft.switchPreset(presetId, l10n.presetDefaultCustomName),
+            () => _draft.switchPreset(preset.id, l10n.presetDefaultCustomName),
           );
         },
         onAddNew: () {
           Navigator.of(sheetContext).pop();
           _addNewPreset();
         },
-      ),
-    );
-  }
-
-  /// 宽屏左侧无框预设主轨 (Master Rail，带上下边缘渐隐与底部快捷动作)
-  Widget _buildDesktopPresetRail(
-    BuildContext context,
-    AgentPreset currentPreset,
-  ) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-
-    return AppSoftContainer(
-      width: 212,
-      margin: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        widget.topPadding,
-        0,
-        AppSpacing.xxl * 3,
-      ),
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xs,
-              AppSpacing.xs,
-              AppSpacing.xs,
-              AppSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.assistantSegmentPresets,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                AppActionButton(
-                  icon: Icons.add_rounded,
-                  label: l10n.commonNew,
-                  iconSize: 13,
-                  height: 28,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                  ),
-                  variant: AppActionButtonVariant.tonal,
-                  onPressed: _addNewPreset,
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: AppScrollFadeEdge(
-              scrimColor: colors.elevatedBackground,
-              child: ListView.separated(
-                padding: EdgeInsets.zero,
-                itemCount: _draft.presets.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.xs),
-                itemBuilder: (context, index) {
-                  final preset = _draft.presets[index];
-                  final isSelected = preset.id == _draft.selectedPresetId;
-                  final isActiveDefault = preset.id == _draft.activePresetId;
-                  if (!isSelected || preset.isBuiltin) {
-                    return _PresetRailRow(
-                      name: preset.name,
-                      isBuiltin: preset.isBuiltin,
-                      isSelected: isSelected,
-                      isActiveDefault: isActiveDefault,
-                      defaultBadgeLabel: l10n.presetBadgeActiveDefault,
-                      onTap: () => _mutateState(
-                        () => _draft.switchPreset(
-                          preset.id,
-                          l10n.presetDefaultCustomName,
-                        ),
-                      ),
-                    );
-                  }
-                  return ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _draft.nameController,
-                    builder: (context, value, _) {
-                      final liveName = value.text.trim().isEmpty
-                          ? l10n.presetDefaultCustomName
-                          : value.text.trim();
-                      return _PresetRailRow(
-                        name: liveName,
-                        isBuiltin: false,
-                        isSelected: true,
-                        isActiveDefault: isActiveDefault,
-                        defaultBadgeLabel: l10n.presetBadgeActiveDefault,
-                        onTap: () {},
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _PresetRailActionButton(
-                    icon: Icons.copy_rounded,
-                    tooltip: l10n.copy,
-                    onTap: () => _duplicateCurrentPreset(currentPreset),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: _PresetRailActionButton(
-                    icon: Icons.file_open_outlined,
-                    tooltip: l10n.presetImportButton,
-                    onTap: _importPresets,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: _PresetRailActionButton(
-                    icon: Icons.download_outlined,
-                    tooltip: l10n.presetExportButton,
-                    onTap: _exportPreset,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -238,6 +149,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
         ),
         backgroundColor: colors.elevatedBackground,
         hoverColor: colors.mutedBackground,
+        borderColor: context.flatFallbackBorderColor,
         boxShadow: context.shadowControl,
         semanticButton: true,
         child: Row(

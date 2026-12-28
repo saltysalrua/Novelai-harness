@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
 /// 根据词库分类返回对应语义图标（与画廊、编辑器保持一致）
@@ -157,7 +158,8 @@ class CharacterMentionChip extends StatelessWidget {
             onTap: onRemove,
             semanticLabel: removeTooltip,
             semanticButton: true,
-            child: Tooltip(
+            child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: removeTooltip ?? '',
               child: Padding(
                 padding: const EdgeInsets.all(0.5),
@@ -200,7 +202,11 @@ class CharacterMentionChip extends StatelessWidget {
 
     final tip = tooltip?.trim();
     if (tip != null && tip.isNotEmpty) {
-      chip = Tooltip(message: tip, child: chip);
+      chip = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: tip,
+        child: chip,
+      );
     }
     return chip;
   }

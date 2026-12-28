@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:path/path.dart' as p;
@@ -491,7 +492,8 @@ class _WatermarkPositionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final foreground = isSelected ? colors.onPrimary : colors.primary;
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: context.l10n.watermarkPositionPillTooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.button,
@@ -502,9 +504,10 @@ class _WatermarkPositionPill extends StatelessWidget {
         ),
         backgroundColor: isSelected ? colors.primary : colors.cardBackground,
         hoverColor: isSelected
-            ? Color.alphaBlend(
-                colors.onPrimary.withValues(alpha: 0.12),
-                colors.primary,
+            ? context.tintSurface(
+                colors.onPrimary,
+                alpha: AppOpacity.tintMedium,
+                surface: colors.primary,
               )
             : context.groupedRowHoverColor,
         borderColor: isSelected ? null : context.flatFallbackBorderColor,

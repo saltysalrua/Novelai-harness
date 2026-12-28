@@ -69,13 +69,13 @@ InputDecoration appSoftInputDecoration(
       fillColor ??
       (readOnly
           ? (isOnElevated && isDark
-                ? Color.alphaBlend(
-                    colors.canvasBackground.withValues(alpha: 0.45),
-                    colors.cardBackground,
+                ? context.tintSurface(
+                    colors.canvasBackground,
+                    alpha: AppOpacity.disabled,
                   )
-                : Color.alphaBlend(
-                    colors.mutedBackground.withValues(alpha: 0.65),
-                    colors.cardBackground,
+                : context.tintSurface(
+                    colors.mutedBackground,
+                    alpha: AppOpacity.mutedFill,
                   ))
           : (isOnElevated ? colors.cardBackground : colors.elevatedBackground));
   final idleSide = outlined
@@ -97,9 +97,11 @@ InputDecoration appSoftInputDecoration(
         ? resolvedFill
         : (isOnElevated
               ? (isDark
-                    ? colors.canvasBackground.withValues(alpha: 0.55)
+                    ? colors.canvasBackground.withValues(
+                        alpha: AppOpacity.mutedSoft,
+                      )
                     : colors.mutedBackground.withValues(alpha: 0.85))
-              : colors.mutedBackground.withValues(alpha: 0.55)),
+              : colors.mutedBackground.withValues(alpha: AppOpacity.mutedSoft)),
     contentPadding:
         contentPadding ??
         (singleLine

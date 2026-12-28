@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
@@ -72,7 +73,8 @@ class ChatImageThumbnail extends StatelessWidget {
           Positioned(
             top: -6,
             right: -6,
-            child: Tooltip(
+            child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: context.l10n.chatRemoveAttachmentTooltip,
               child: AppHoverLift(
                 lift: -1.5,
