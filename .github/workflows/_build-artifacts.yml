@@ -51,6 +51,7 @@ jobs:
       - name: Build Windows release
         shell: bash
         run: |
+          set -euo pipefail
           flutter config --no-analytics
           flutter pub get
           flutter build windows --release
@@ -107,7 +108,7 @@ jobs:
           test -x "$bundle/novelai_harness"
           pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
           archive="${pkg_dir}.tar.gz"
-          rm -rf "$RUNNER_TEMP/$pkg_dir"
+          rm -rf "${RUNNER_TEMP:?}/$pkg_dir"
           cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
           tar -czf "$archive" -C "$RUNNER_TEMP" "$pkg_dir"
           ls -lh "$archive"

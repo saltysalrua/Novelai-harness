@@ -24,10 +24,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: prerelease
-  cancel-in-progress: true
-
 env:
   PRERELEASE_TAG: "prerelease"
 
@@ -36,6 +32,9 @@ jobs:
     name: Check version
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency:
+      group: prerelease-build
+      cancel-in-progress: true
     outputs:
       version: ${{ steps.ver.outputs.version }}
     steps:
@@ -71,7 +70,12 @@ jobs:
     name: Verify
     needs: check
     if: "!(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)"
+    concurrency:
+      group: prerelease-build
+      cancel-in-progress: true
     uses: ./.github/workflows/_verify.yml
+    with:
+      include_build_smoke: false
 
   build:
     name: Build Artifacts
@@ -79,6 +83,9 @@ jobs:
     if: >-
       !failure() && !cancelled() &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
+    concurrency:
+      group: prerelease-build
+      cancel-in-progress: true
     uses: ./.github/workflows/_build-artifacts.yml
     with:
       version: ${{ needs.check.outputs.version }}
@@ -94,6 +101,9 @@ jobs:
       !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
       needs.build.result == 'success'
+    concurrency:
+      group: prerelease-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -217,34 +227,77 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          git tag -f "$TAG" "$GITHUB_SHA"
-          git push -f origin "refs/tags/$TAG"
+          BINARIES=(dist/*.zip dist/*.tar.gz dist/*.apk)
+          if [ "${#BINARIES[@]}" -eq 0 ]; then
+            echo "::error::No release binary artifacts found in dist/."
+            exit 1
+          fi
+          if [ ! -f dist/SHA256SUMS.txt ]; then
+            echo "::error::dist/SHA256SUMS.txt not found."
+            exit 1
+          fi
 
-          FILES=(dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt)
+          ALL_FILES=("${BINARIES[@]}" dist/SHA256SUMS.txt)
           TITLE="NovelAI Harness Pre-release (v${VERSION})"
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            OLD_ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-            for asset in $OLD_ASSETS; do
-              gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes || true
-            done
+            gh release upload "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber \
+              "${BINARIES[@]}"
+            gh release upload "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber \
+              dist/SHA256SUMS.txt
+
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+
             gh release edit "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --prerelease \
+              --title "$TITLE" \
+              --notes-file release_notes.md
+
+            declare -A NEW_ASSET_NAMES=()
+            for f in "${ALL_FILES[@]}"; do
+              NEW_ASSET_NAMES["$(basename "$f")"]=1
+            done
+
+            EXISTING_ASSETS=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            while IFS= read -r asset; do
+              [ -n "$asset" ] || continue
+              if [ -z "${NEW_ASSET_NAMES[$asset]+x}" ]; then
+                gh release delete-asset "$TAG" "$asset" --repo "$GITHUB_REPOSITORY" --yes
+              fi
+            done <<< "$EXISTING_ASSETS"
+          else
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --draft \
               --prerelease \
               --title "$TITLE" \
               --notes-file release_notes.md
             gh release upload "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber \
-              "${FILES[@]}"
-          else
-            gh release create "$TAG" \
+              "${BINARIES[@]}"
+            gh release upload "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --clobber \
+              dist/SHA256SUMS.txt
+            gh release edit "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft=false \
               --prerelease \
+              --target "$GITHUB_SHA" \
               --title "$TITLE" \
-              --notes-file release_notes.md \
-              "${FILES[@]}"
+              --notes-file release_notes.md
           fi
 
       - name: Cleanup workflow run artifacts

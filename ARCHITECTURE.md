@@ -6,7 +6,7 @@
 
 ## 1. 系统分层架构 (Layered Architecture)
 
-项目采用 **Core Harness**、**Data Layer** 与 **UI Presentation Layer** 三层架构，依赖严格单向（`UI → Core`、`UI → Data`、`Core → Data`），`lib/core/` 零 `package:flutter/` 依赖：
+项目采用 **Core Harness**、**Data Layer** 与 **UI Presentation Layer** 三层架构，依赖严格单向（`UI → Core`、`UI → Data`），`lib/core/` 零 `lib/data/`、`package:flutter/` 与 `dart:ui` 依赖：
 
 ```mermaid
 graph TD
@@ -40,7 +40,6 @@ graph TD
 
     UI --> Core
     UI --> Data
-    Core --> Data
 ```
 
 ---
@@ -53,7 +52,7 @@ graph TD
 | :--- | :--- | :--- | :--- |
 | **应用入口与原生桥** | `lib/main.dart`<br>`windows/runner/`<br>`android/` | `main.dart`<br>`rtx_upscale.cpp`<br>`MainActivity` | 跨平台初始化、桌面窗口托管与根主题装配；Windows 原生 RTX VSR 独立进程；Android MediaStore / SAF / 剪贴板平台通道 |
 | **静态资产与本地化** | `assets/`<br>`lib/l10n/` | `danbooru.tsv.gz`<br>`assets/tokenizers/`<br>`AppLocalizations` | Gzip 压缩离线 Danbooru 词表、T5 SentencePiece 与 Qwen3.5 BPE 词表、多语言 ARB 资源 |
-| **云同步后端** | `cloudflare/prompt-library-sync/` | `src/worker.js`<br>`src/sync_handlers.js`<br>`src/blobs.js` | Cloudflare Workers + D1 SQLite 后端；提供 v2 批量拉推、revision 短路与 SHA-256 分块 Blob 去重存储（兼容 v1） |
+| **云同步后端** | `cloudflare/prompt-library-sync/` | `src/worker.js`<br>`src/sync_push_plan.js`<br>`src/sync_v1_handlers.js`<br>`src/sync_v2_pull.js`<br>`src/sync_v2_push.js`<br>`src/blobs.js` | Cloudflare Workers + D1 SQLite 后端；提供 v2 批量拉推、revision 短路与 SHA-256 分块 Blob 去重存储（兼容 v1） |
 | **Core: Agent 运行时** | `lib/core/harness/` | `AgentHarness`<br>`HarnessToolExecutor`<br>`HarnessInputQueue`<br>`HarnessRetryPolicy` | 纯 Dart 事件流驱动调度器；包含单飞后台压缩（`agent_compaction.dart`）、上下文记忆（`ContextMemory`）、中段缓存锚点（`HarnessMidConversationAnchor`）与会话落盘抽象 |
 | **Core: 多协议 LLM** | `lib/core/harness/providers/` | `LlmProviderFactory`<br>`OpenAiCompatibleProvider`<br>`GoogleInteractionsProvider` | 统一装配 OpenAI Chat、OpenAI Responses、Anthropic Messages 与 Google Gemini Interactions 四协议；含 `ProviderHttpTransport`、跨模型清洗 `message_transformer.dart`、溢出检测 `context_overflow.dart`、`PromptToolCodec` 与 `EndpointCapabilityCache` |
 | **Core: 工具 / 技能 / 预设** | `lib/core/harness/tools/`<br>`.../skills/`, `.../presets/` | `ToolRegistry`<br>`SkillRegistry`<br>`AgentPreset` | 20+ 内置绘图/修复/批注/词库/搜索/CodeMode 编排工具、`VisionImageCodec`、标准技能包注册与预设权限白名单 |
@@ -175,7 +174,7 @@ graph LR
 
 ### 3.4 局部修复、焦点特写与自由大画布
 
-#### 局部修复管线 (`InpaintService` + `inpaint_compositor.dart`)
+#### 局部修复管线 (`InpaintService` + `inpaint/inpaint_result_compositor.dart`)
 
 ```mermaid
 graph TD
@@ -290,7 +289,7 @@ classDiagram
 
 ### 3.7 离线词库检索与本地语义向量 / Rerank
 
-#### 离线标签词库管线 (`TagDictionaryService` + `tag_dictionary_worker.dart`)
+#### 离线标签词库管线 (`TagDictionaryService` + `tag_dictionary/tag_dictionary_search_worker.dart`)
 
 ```mermaid
 graph TD

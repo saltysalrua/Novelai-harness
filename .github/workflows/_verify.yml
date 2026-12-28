@@ -2,6 +2,17 @@ name: Reusable Verify
 
 on:
   workflow_call:
+    inputs:
+      skip_heavy_on_docs_only:
+        description: "Skip heavy build and test jobs when only Markdown or LICENSE files changed"
+        type: boolean
+        required: false
+        default: false
+      include_build_smoke:
+        description: "Run Linux desktop release build smoke check"
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: read
@@ -11,10 +22,155 @@ env:
   FLUTTER_CHANNEL: "stable"
   GITLEAKS_VERSION: "8.24.3"
   GITLEAKS_SHA256: "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c"
+  ACTIONLINT_VERSION: "1.7.12"
+  ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 
 jobs:
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.filter.outputs.docs_only }}
+    steps:
+      - if: inputs.skip_heavy_on_docs_only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check if only documentation files changed
+        id: filter
+        env:
+          SKIP_HEAVY: ${{ inputs.skip_heavy_on_docs_only }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "${SKIP_HEAVY}" != "true" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          CHANGED_FILES=""
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            if [ -z "${PR_BASE_SHA}" ] || [ -z "${PR_HEAD_SHA}" ]; then
+              echo "Missing pull_request base/head SHA; failing open."
+              echo "docs_only=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}" 2>/dev/null); then
+              echo "git diff failed for pull_request range; failing open."
+              echo "docs_only=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            if [ -z "${PUSH_BEFORE}" ] || [ "${PUSH_BEFORE}" = "${ZERO_SHA}" ]; then
+              echo "Initial or synthetic push before SHA; failing open."
+              echo "docs_only=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PUSH_BEFORE}" "${GITHUB_SHA}" 2>/dev/null); then
+              echo "git diff failed for push range; failing open."
+              echo "docs_only=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            echo "Event ${EVENT_NAME} does not support docs-only skipping; failing open."
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "${CHANGED_FILES}" ]; then
+            echo "No changed files detected; failing open."
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          DOCS_ONLY="true"
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              *.md|LICENSE) ;;
+              *)
+                DOCS_ONLY="false"
+                break
+                ;;
+            esac
+          done <<< "${CHANGED_FILES}"
+
+          echo "docs_only=${DOCS_ONLY}"
+          echo "docs_only=${DOCS_ONLY}" >> "$GITHUB_OUTPUT"
+
+  workflow-lint:
+    name: Workflow & Shell Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install and run actionlint & shellcheck
+        run: |
+          set -euo pipefail
+          ARCHIVE="/tmp/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            -o "$ARCHIVE"
+          echo "${ACTIONLINT_SHA256}  ${ARCHIVE}" | sha256sum -c -
+          tar -xzf "$ARCHIVE" -C /tmp actionlint
+          rm -f "$ARCHIVE"
+          /tmp/actionlint
+          shellcheck .githooks/pre-commit .githooks/pre-push
+          python3 - <<'PY'
+          import pathlib
+          import subprocess
+          import sys
+
+          failed = False
+          for action_file in sorted(pathlib.Path('.github/actions').glob('*/action.yml')):
+              lines = action_file.read_text(encoding='utf-8').splitlines()
+              i = 0
+              block_idx = 0
+              while i < len(lines):
+                  line = lines[i]
+                  stripped = line.lstrip(' ')
+                  if stripped.startswith('run: |'):
+                      block_idx += 1
+                      run_indent = len(line) - len(stripped)
+                      i += 1
+                      block_lines = []
+                      while i < len(lines):
+                          cur = lines[i]
+                          if cur.strip() == '':
+                              block_lines.append('')
+                              i += 1
+                              continue
+                          cur_indent = len(cur) - len(cur.lstrip(' '))
+                          if cur_indent <= run_indent:
+                              break
+                          block_lines.append(cur)
+                          i += 1
+                      non_empty = [l for l in block_lines if l.strip()]
+                      if non_empty:
+                          min_indent = min(len(l) - len(l.lstrip(' ')) for l in non_empty)
+                          script = '\n'.join(l[min_indent:] if len(l) >= min_indent else '' for l in block_lines) + '\n'
+                          res = subprocess.run(['shellcheck', '-s', 'bash', '-'], input=script, text=True)
+                          if res.returncode != 0:
+                              print(f'::error file={action_file}::shellcheck failed for composite action run block #{block_idx}', file=sys.stderr)
+                              failed = True
+                      continue
+                  i += 1
+          if failed:
+              raise SystemExit(1)
+          PY
+
   static-checks:
     name: Format & Analyze
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -34,11 +190,13 @@ jobs:
       - name: Format check
         run: dart format --output=none --set-exit-if-changed lib test tool
 
-      - name: Static analysis
+      - name: Static analysis & gate self-check
         run: dart run tool/gates.dart analyze
 
   flutter-test:
     name: Flutter Tests (${{ matrix.shard }}/4)
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -68,28 +226,93 @@ jobs:
           --total-shards=4
           --shard-index=${{ matrix.shard }}
 
+  build-linux-smoke:
+    name: Linux Build Smoke
+    needs: [changes]
+    if: inputs.include_build_smoke && needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Linux desktop build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+
+      - uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e # v2.21.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Linux release (smoke)
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release
+
   analyze-and-test:
     name: Analyze & Test
-    needs: [static-checks, flutter-test]
+    needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify upstream status
         env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          INCLUDE_BUILD_SMOKE: ${{ inputs.include_build_smoke }}
+          WORKFLOW_LINT_RESULT: ${{ needs.workflow-lint.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           FLUTTER_TEST_RESULT: ${{ needs.flutter-test.result }}
+          BUILD_LINUX_SMOKE_RESULT: ${{ needs.build-linux-smoke.result }}
         run: |
           set -euo pipefail
+          echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY})"
+          echo "workflow-lint: ${WORKFLOW_LINT_RESULT}"
           echo "static-checks: ${STATIC_CHECKS_RESULT}"
           echo "flutter-test: ${FLUTTER_TEST_RESULT}"
+          echo "build-linux-smoke: ${BUILD_LINUX_SMOKE_RESULT} (enabled=${INCLUDE_BUILD_SMOKE})"
+
+          if [ "${CHANGES_RESULT}" != "success" ] || [ "${WORKFLOW_LINT_RESULT}" != "success" ]; then
+            echo "::error::Analyze & Test failed because path detection or workflow-lint did not succeed."
+            exit 1
+          fi
+
+          if [ "${DOCS_ONLY}" = "true" ]; then
+            for status in "${STATIC_CHECKS_RESULT}" "${FLUTTER_TEST_RESULT}" "${BUILD_LINUX_SMOKE_RESULT}"; do
+              if [ "${status}" != "skipped" ] && [ "${status}" != "success" ]; then
+                echo "::error::Analyze & Test failed because a skipped-eligible job reported ${status}."
+                exit 1
+              fi
+            done
+            exit 0
+          fi
+
           if [ "${STATIC_CHECKS_RESULT}" != "success" ] || [ "${FLUTTER_TEST_RESULT}" != "success" ]; then
             echo "::error::Analyze & Test failed because one or more required verification jobs did not succeed."
             exit 1
           fi
 
+          if [ "${INCLUDE_BUILD_SMOKE}" = "true" ]; then
+            if [ "${BUILD_LINUX_SMOKE_RESULT}" != "success" ]; then
+              echo "::error::Analyze & Test failed because build-linux-smoke did not succeed."
+              exit 1
+            fi
+          elif [ "${BUILD_LINUX_SMOKE_RESULT}" != "skipped" ] && [ "${BUILD_LINUX_SMOKE_RESULT}" != "success" ]; then
+            echo "::error::Analyze & Test failed because build-linux-smoke reported ${BUILD_LINUX_SMOKE_RESULT}."
+            exit 1
+          fi
+
   cloudflare-worker:
     name: Cloudflare Worker Tests
+    needs: [changes]
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -108,6 +331,10 @@ jobs:
       - name: Lint & format check
         working-directory: cloudflare/prompt-library-sync
         run: npm run check
+
+      - name: Bundle dry-run check
+        working-directory: cloudflare/prompt-library-sync
+        run: npm run bundle:check
 
       - name: Run Worker tests
         working-directory: cloudflare/prompt-library-sync

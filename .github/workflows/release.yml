@@ -94,6 +94,8 @@ jobs:
     needs: check
     if: inputs.skip_tests != true
     uses: ./.github/workflows/_verify.yml
+    with:
+      include_build_smoke: false
 
   build:
     name: Build Artifacts
