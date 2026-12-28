@@ -140,7 +140,7 @@ class InpaintCompactTopBar extends StatelessWidget {
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpacing.xsSm),
                             Flexible(
                               child: Text.rich(
                                 TextSpan(
@@ -206,7 +206,7 @@ class InpaintCompactTopBar extends StatelessWidget {
                     variant: AppIconButtonVariant.ghost,
                     onPressed: canUndoMask ? onUndoMask : null,
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   AppIconButton(
                     key: const Key('inpaint_redo_button'),
                     icon: Icons.redo_rounded,
@@ -217,7 +217,7 @@ class InpaintCompactTopBar extends StatelessWidget {
                     variant: AppIconButtonVariant.ghost,
                     onPressed: canRedoMask ? onRedoMask : null,
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   ValueListenableBuilder<bool>(
                     valueListenable: maskVisibleListenable,
                     builder: (context, visible, _) => AppIconButton(
@@ -237,7 +237,7 @@ class InpaintCompactTopBar extends StatelessWidget {
                       onPressed: onToggleMaskVisibility,
                     ),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   AppIconButton(
                     key: const Key('inpaint_clear_mask_button'),
                     icon: Icons.delete_sweep_outlined,
@@ -327,7 +327,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
                     surface: AppFloatingDockSurface.glassPill,
                     radius: AppRadius.pill,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: AppSpacing.smMd,
                       vertical: 5,
                     ),
                     child: Row(
@@ -504,7 +504,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                   key: const Key('mobile_inpaint_floating_dock'),
                   surface: AppFloatingDockSurface.glassDock,
                   radius: AppRadius.pill,
-                  padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
                   child: SizedBox(
                     height: 40,
                     child: Row(
@@ -604,7 +604,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                               curve: AppMotionCurves.smoothOut,
                               height: 40,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
+                                horizontal: AppSpacing.mdLg,
                               ),
                               alignment: Alignment.center,
                               decoration: BoxDecoration(

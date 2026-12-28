@@ -6,14 +6,26 @@ import 'package:flutter/material.dart';
 
 /// 统一间距标尺
 abstract final class AppSpacing {
+  /// 2.0 - 极微间距 (徽章紧贴、极紧凑元素微调)
+  static const double xxs = 2.0;
+
   /// 4.0 - 微型间距 (图标与文字间隙、内边距微调)
   static const double xs = 4.0;
+
+  /// 6.0 - 紧凑间距 (图标按钮内边距、紧凑标签间隙)
+  static const double xsSm = 6.0;
 
   /// 8.0 - 小型间距 (紧凑排列、列表间隔、卡片内边距)
   static const double sm = 8.0;
 
+  /// 10.0 - 适中紧凑间距 (表单行内边距、紧凑卡片边距)
+  static const double smMd = 10.0;
+
   /// 12.0 - 中型间距 (标准卡片内边距、控件间距)
   static const double md = 12.0;
+
+  /// 14.0 - 舒展间距 (弹窗头部内边距、次级区块边距)
+  static const double mdLg = 14.0;
 
   /// 16.0 - 宽松间距 (页面边距、区域分隔)
   static const double lg = 16.0;

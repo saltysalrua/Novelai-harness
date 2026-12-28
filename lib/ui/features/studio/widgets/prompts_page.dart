@@ -273,7 +273,7 @@ class _PromptsPageState extends State<PromptsPage> {
             ),
 
             // 排除违禁词：作用于全部提示词的助手读取脱敏，独立置于页尾
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.mdLg),
             BannedWordsCard(viewModel: viewModel),
           ],
         );
@@ -371,7 +371,7 @@ class _PromptsPageState extends State<PromptsPage> {
                     );
                   },
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppIconButton(
                   icon: Icons.splitscreen_rounded,
                   tooltip: l10n.promptsSwitchToTabbedMode,
@@ -498,7 +498,7 @@ class _PromptsPageState extends State<PromptsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.smMd),
 
         AppPageSideBySide(
           index: activeTab,

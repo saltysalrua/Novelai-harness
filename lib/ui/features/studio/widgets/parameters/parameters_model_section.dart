@@ -72,7 +72,7 @@ class ParametersModelSection extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: AppSpacing.smMd,
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
@@ -90,7 +90,7 @@ class ParametersModelSection extends StatelessWidget {
                       size: 14,
                       color: context.colors.warning,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
                       child: Text(
                         l10n.paramsEffortForcedByReferenceHint,

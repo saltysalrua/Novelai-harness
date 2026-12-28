@@ -173,7 +173,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 10,
+        vertical: AppSpacing.smMd,
       ),
       decoration: BoxDecoration(
         color: installed ? colors.primaryTint : colors.cardBackground,
@@ -229,7 +229,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               if (isDownloadingThis)
                 ValueListenableBuilder<({double? ratio, String text})>(
                   valueListenable: _progressNotifier,
@@ -310,7 +310,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final pack in _packs) _buildPackRow(context, pack),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
               if (isCustomDownloading)
                 ValueListenableBuilder<({double? ratio, String text})>(
                   valueListenable: _progressNotifier,
@@ -365,7 +365,7 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 closeDuration: AppMotionDurations.quick,
                 enableBlur: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.only(top: AppSpacing.smMd),
                   child: AppStatusBanner(isSuccess: false, message: _errorText),
                 ),
               ),

@@ -138,7 +138,7 @@ class SlashSuggestionPanel extends StatelessWidget {
       itemBuilder: (context, suggestion, index, isSelected) {
         return Container(
           height: rowHeight,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
           decoration: BoxDecoration(
             color: isSelected ? colors.primaryTint : null,
             borderRadius: BorderRadius.circular(AppRadius.md),

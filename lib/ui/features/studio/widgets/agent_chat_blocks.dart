@@ -86,10 +86,15 @@ class CollapsibleTile extends StatefulWidget {
     this.borderColor,
     this.borderRadius = AppRadius.md,
     this.headerPadding = const EdgeInsets.symmetric(
-      horizontal: 10,
+      horizontal: AppSpacing.smMd,
       vertical: 7,
     ),
-    this.bodyPadding = const EdgeInsets.fromLTRB(10, 0, 10, 10),
+    this.bodyPadding = const EdgeInsets.fromLTRB(
+      AppSpacing.smMd,
+      0,
+      AppSpacing.smMd,
+      AppSpacing.smMd,
+    ),
     this.inlineChevron = false,
     this.showChevron = true,
     this.rotateChevronRightToDown = false,
@@ -473,12 +478,12 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
       inlineChevron: true,
       rotateChevronRightToDown: true,
       headerPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
+        horizontal: AppSpacing.xxs,
         vertical: AppSpacing.xs,
       ),
       bodyPadding: const EdgeInsets.fromLTRB(
         0,
-        6,
+        AppSpacing.xsSm,
         AppSpacing.xs,
         AppSpacing.sm,
       ),

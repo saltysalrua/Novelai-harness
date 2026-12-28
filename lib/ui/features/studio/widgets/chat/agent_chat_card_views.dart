@@ -163,7 +163,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: AppSpacing.xxs),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 16,
@@ -225,7 +225,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             radius: AppRadius.pill,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
-              vertical: 2,
+              vertical: AppSpacing.xxs,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

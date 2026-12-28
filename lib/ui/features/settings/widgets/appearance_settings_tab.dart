@@ -667,7 +667,7 @@ class _AccentSeedSwatch extends StatelessWidget {
             child: Align(
               alignment: Alignment.bottomRight,
               child: Container(
-                padding: const EdgeInsets.all(2),
+                padding: const EdgeInsets.all(AppSpacing.xxs),
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
                   borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -760,7 +760,7 @@ class _BackgroundColorRow extends StatelessWidget {
       alignment: stacked ? WrapAlignment.start : WrapAlignment.end,
       children: [
         for (final preset in presets) _buildPresetSwatch(context, preset),
-        const SizedBox(width: 2),
+        const SizedBox(width: AppSpacing.xxs),
         _AccentSeedSwatch(
           color: currentColor,
           tooltip: tooltip,

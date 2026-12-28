@@ -76,7 +76,10 @@ class BillImageTable extends StatelessWidget {
               style: billTableCellStyle(colors, weight: FontWeight.w600),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smMd,
+                vertical: 7,
+              ),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: AppBadge(
@@ -95,7 +98,7 @@ class BillImageTable extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: 10,
+                horizontal: AppSpacing.smMd,
                 vertical: AppSpacing.sm,
               ),
               child: _ShareBarCell(

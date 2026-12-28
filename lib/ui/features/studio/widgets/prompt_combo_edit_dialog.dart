@@ -625,7 +625,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.md,
-              10,
+              AppSpacing.smMd,
               0,
             ),
             child: _buildDialogTopRow(context),
@@ -653,7 +653,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   _buildPreviewActions(context),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpacing.mdLg),
                   ..._buildFormFields(context),
                 ],
               ),
@@ -662,28 +662,28 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
-              6,
+              AppSpacing.xsSm,
               AppSpacing.lg,
-              14,
+              AppSpacing.mdLg,
             ),
             child: _buildFooterButtons(context),
           ),
         ],
       ),
       previewPane: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+        padding: const EdgeInsets.fromLTRB(22, 22, AppSpacing.smMd, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: _buildPreviewStage(context)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             _buildPreviewActions(context),
           ],
         ),
       ),
       detailPane: Padding(
         padding: const EdgeInsets.fromLTRB(
-          14,
+          AppSpacing.mdLg,
           AppSpacing.lg,
           AppSpacing.xl,
           18,
@@ -705,7 +705,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             _buildFooterButtons(context),
           ],
         ),

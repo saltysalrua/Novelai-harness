@@ -49,7 +49,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
               .toList(growable: false);
 
     return Padding(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,7 +91,7 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                             ? colors.primaryTint
                             : colors.mutedBackground.withValues(alpha: 0.6),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.sm,
                         ),
                         semanticSelected: isSelected,
@@ -213,7 +213,7 @@ class _LinkedEntriesMultiPickerSheetState
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 32,
@@ -225,7 +225,7 @@ class _LinkedEntriesMultiPickerSheetState
             ],
           ),
           if (categories.length > 1) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             AppSegmentedPillBar<String>(
               scrollable: true,
               variant: AppPillVariant.soft,
@@ -249,7 +249,7 @@ class _LinkedEntriesMultiPickerSheetState
               ],
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           Flexible(
             child: filtered.isEmpty
                 ? Padding(
@@ -284,7 +284,7 @@ class _LinkedEntriesMultiPickerSheetState
                             ? colors.primaryTint
                             : colors.mutedBackground.withValues(alpha: 0.6),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.sm,
                         ),
                         semanticSelected: selected,

@@ -212,7 +212,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                         isAffixesEnabled: isAffixesEnabled,
                         params: params,
                       ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.smMd),
                 _activeTabIndex == 0
                     ? _buildCharacterPromptsContent(viewModel, l10n)
                     : _buildFixedAffixesContent(viewModel),
@@ -477,7 +477,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
     if (characters.isEmpty) {
       return AppCard(
         padding: const EdgeInsets.symmetric(
-          horizontal: 14,
+          horizontal: AppSpacing.mdLg,
           vertical: AppSpacing.lg,
         ),
         backgroundColor: colors.elevatedBackground,
@@ -496,7 +496,7 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < characters.length; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
+          if (i > 0) const SizedBox(height: AppSpacing.smMd),
           CharacterCardItem(
             key: ValueKey(characters[i].id),
             character: characters[i],
@@ -660,7 +660,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
         builder: (popoverContext) {
           final colors = popoverContext.colors;
           return Padding(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.all(AppSpacing.xsSm),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -675,7 +675,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
                       borderRadius: BorderRadius.circular(AppRadius.md),
                       focusBorderRadius: BorderRadius.circular(AppRadius.md),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: AppSpacing.smMd,
                         vertical: AppSpacing.sm,
                       ),
                       semanticButton: true,
@@ -755,7 +755,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
                   color: colors.primary,
                 ),
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpacing.xxs),
               TweenAnimationBuilder<double>(
                 tween: Tween<double>(end: _isOpen ? -1.0 : 1.0),
                 duration: chevronDuration,
@@ -847,7 +847,7 @@ class _StyleLibraryPickerButton extends StatelessWidget {
           );
         }
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.all(AppSpacing.xsSm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

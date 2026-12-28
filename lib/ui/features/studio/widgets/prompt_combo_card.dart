@@ -448,7 +448,7 @@ class PromptComboCard extends StatelessWidget {
         iconSize: iconSize,
         onCopy: () => _copyToClipboard(context),
       ),
-      const SizedBox(width: 2),
+      const SizedBox(width: AppSpacing.xxs),
       AppIconButton(
         icon: Icons.edit_outlined,
         tooltip: l10n.libraryMenuEdit,
@@ -510,7 +510,12 @@ class PromptComboCard extends StatelessWidget {
           Padding(
             padding: compact
                 ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
-                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
+                : const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -551,7 +556,7 @@ class PromptComboCard extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _buildApplyPills(context, isChar: isChar),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.xsSm),
                           Row(
                             children: [
                               Expanded(

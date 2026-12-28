@@ -413,7 +413,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                   )
                 else ...[
                   nameField,
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.smMd),
                   descField,
                 ],
                 const SizedBox(height: AppSpacing.md),
@@ -425,7 +425,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
-                      vertical: 2,
+                      vertical: AppSpacing.xxs,
                     ),
                     semanticButton: true,
                     child: Row(
@@ -460,7 +460,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppTextField(
                   controller: _draft.promptController,
                   minLines: 7,

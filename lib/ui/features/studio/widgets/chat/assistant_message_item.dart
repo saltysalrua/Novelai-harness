@@ -4,6 +4,7 @@ import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart'
     show AgentMarkdownBody;
@@ -137,7 +138,7 @@ class AssistantMessageItem extends StatelessWidget {
                     onRewind != null ||
                     (branch != null && onSwitchBranch != null) ||
                     onFork != null)) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

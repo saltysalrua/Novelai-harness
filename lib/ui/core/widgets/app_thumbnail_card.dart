@@ -144,7 +144,7 @@ class _AppThumbnailCardState extends State<AppThumbnailCard> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 5,
-                            vertical: 2,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: (widget.badgeColor ?? colors.primary)

@@ -433,7 +433,12 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.md,
+                  hPad,
+                  AppSpacing.mdLg,
+                ),
                 child: AppSegmentedCardBar<DrawingSettingsSegment>(
                   highlightSelectedIcon: true,
                   scrollable: true,

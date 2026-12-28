@@ -86,7 +86,7 @@ class AppCollapsibleSection extends StatefulWidget {
       AppSpacing.md,
       0,
       AppSpacing.md,
-      10,
+      AppSpacing.smMd,
     ),
     this.margin,
     this.radius = AppRadius.md,
@@ -203,7 +203,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
                 ),
               ),
             if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 widget.subtitle!,
                 style: TextStyle(fontSize: 12, color: colors.textSecondary),

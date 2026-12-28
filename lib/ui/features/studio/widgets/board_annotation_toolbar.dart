@@ -74,9 +74,9 @@ class BoardAnnotationToolbar extends StatelessWidget {
               isSelected: !isPanMode && toolMode == AnnotationToolMode.point,
               onTap: () => onToolModeChanged(AnnotationToolMode.point),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             Container(width: 1, height: 16, color: colors.borderDefault),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             BoardToolbarItem(
               icon: Icons.note_add_outlined,
               label: l10n.boardToolAddNote,
@@ -109,9 +109,9 @@ class BoardAnnotationToolbar extends StatelessWidget {
               isSelected: false,
               onTap: onPasteImage,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             Container(width: 1, height: 16, color: colors.borderDefault),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             BoardToolbarItem(
               icon: Icons.center_focus_strong_outlined,
               label: l10n.boardToolResetView,

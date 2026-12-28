@@ -42,7 +42,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                         color: colors.textMuted,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                   ],
                 ),
               ),

@@ -151,7 +151,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
               hintStyle: TextStyle(fontSize: 13, color: colors.textMuted),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: 10,
+                vertical: AppSpacing.smMd,
               ),
               filled: true,
               fillColor: colors.elevatedBackground,
@@ -198,7 +198,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
           label: widget.confirmLabel ?? context.maybeL10n?.confirm ?? '确定',
           variant: AppActionButtonVariant.primary,
           padding: const EdgeInsets.symmetric(
-            horizontal: 14,
+            horizontal: AppSpacing.mdLg,
             vertical: AppSpacing.sm,
           ),
           onPressed: _handleSubmit,

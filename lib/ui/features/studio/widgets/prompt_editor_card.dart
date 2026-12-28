@@ -142,7 +142,10 @@ class PromptEditorCard extends StatelessWidget {
       enableAutocomplete: enableAutocomplete && !readOnly,
       showTranslation: showTranslation,
       readOnly: readOnly,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.mdLg,
+        vertical: AppSpacing.smMd,
+      ),
       style: TextStyle(fontSize: 14, height: 1.48, color: colors.textPrimary),
       hintStyle: TextStyle(fontSize: 13, height: 1.48, color: colors.textMuted),
     );
@@ -172,7 +175,12 @@ class PromptEditorCard extends StatelessWidget {
         if (footerTags.isNotEmpty) _TagPanel(tags: footerTags, atTop: false),
         if (toolbar != null || actions)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, AppSpacing.xs, 10, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smMd,
+              AppSpacing.xs,
+              AppSpacing.smMd,
+              AppSpacing.xsSm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -294,7 +302,7 @@ class _TokenFooter extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
-            14,
+            AppSpacing.mdLg,
             AppSpacing.xs,
             AppSpacing.md,
             3,
@@ -464,7 +472,7 @@ class _TagRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1.5, right: 6),
+          padding: const EdgeInsets.only(top: 1.5, right: AppSpacing.xsSm),
           child: AppBadge(
             label: tag.label,
             variant: AppBadgeVariant.neutral,

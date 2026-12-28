@@ -1015,7 +1015,12 @@ class _PromptLibraryImportDialogState
       barrierDismissible: !_importing,
       onClose: _importing ? null : () => Navigator.of(context).pop(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 14),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.mdLg,
+        ),
         child: AppErrorShake(
           controller: _shakeController,
           child: TextField(

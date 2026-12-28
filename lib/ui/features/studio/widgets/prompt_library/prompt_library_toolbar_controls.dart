@@ -15,12 +15,17 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
             final isNarrow = constraints.maxWidth < 600;
             return Padding(
               padding: isNarrow
-                  ? const EdgeInsets.fromLTRB(10, 0, 10, AppSpacing.sm)
+                  ? const EdgeInsets.fromLTRB(
+                      AppSpacing.smMd,
+                      0,
+                      AppSpacing.smMd,
+                      AppSpacing.sm,
+                    )
                   : const EdgeInsets.fromLTRB(
                       AppSpacing.xl,
                       0,
                       AppSpacing.xl,
-                      10,
+                      AppSpacing.smMd,
                     ),
               child: Wrap(
                 spacing: 8,
@@ -36,7 +41,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       variant: AppActionButtonVariant.danger,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
-                        vertical: 6,
+                        vertical: AppSpacing.xsSm,
                       ),
                       onPressed: vm.inboxOrganizer.abort,
                     )
@@ -49,7 +54,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       variant: AppActionButtonVariant.primary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
-                        vertical: 6,
+                        vertical: AppSpacing.xsSm,
                       ),
                       onPressed: inboxCount > 0
                           ? _askAgentToOrganizeInbox
@@ -62,8 +67,8 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                     label: l10n.libraryInboxOrganizerSettings,
                     variant: AppActionButtonVariant.outlined,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.xsSm,
                     ),
                     onPressed: () => PromptInboxOrganizerSettingsDialog.show(
                       context,
@@ -80,8 +85,8 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                           : l10n.libraryInboxViewLogs,
                       variant: AppActionButtonVariant.outlined,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                        horizontal: AppSpacing.smMd,
+                        vertical: AppSpacing.xsSm,
                       ),
                       onPressed: () => _mutateState(
                         () => _showOrganizerLogs = !_showOrganizerLogs,
@@ -95,8 +100,8 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       label: l10n.clear,
                       variant: AppActionButtonVariant.ghost,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+                        horizontal: AppSpacing.smMd,
+                        vertical: AppSpacing.xsSm,
                       ),
                       onPressed: running
                           ? null
@@ -132,7 +137,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
 
         if (compact) {
           return Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: AppSpacing.xsSm),
             child: AppIconButton(
               key: const Key('library_header_toggle_logs_button'),
               icon: _showOrganizerLogs
@@ -163,7 +168,10 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
               label: label,
               variant: AppActionButtonVariant.outlined,
               isLoading: running && !_showOrganizerLogs,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smMd,
+                vertical: 0,
+              ),
               onPressed: () =>
                   _mutateState(() => _showOrganizerLogs = !_showOrganizerLogs),
             ),
@@ -365,7 +373,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         variant: AppActionButtonVariant.ghost,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
-          vertical: 6,
+          vertical: AppSpacing.xsSm,
         ),
         onPressed: widget.onClose,
       ),

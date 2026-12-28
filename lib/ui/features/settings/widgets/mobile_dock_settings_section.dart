@@ -152,7 +152,7 @@ class MobileDockSettingsSection extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(
-                    bottom: 6,
+                    bottom: AppSpacing.xsSm,
                     left: AppSpacing.xs,
                   ),
                   child: Text(
@@ -167,7 +167,7 @@ class MobileDockSettingsSection extends StatelessWidget {
                 AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
                     vertical: AppSpacing.xs,
-                    horizontal: 6,
+                    horizontal: AppSpacing.xsSm,
                   ),
                   radius: AppRadius.md,
                   backgroundColor: colors.cardBackground,
@@ -178,8 +178,8 @@ class MobileDockSettingsSection extends StatelessWidget {
                           title: l10n.settingsMobileDockEmptyHint,
                           isCompact: true,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 14,
+                            horizontal: AppSpacing.smMd,
+                            vertical: AppSpacing.mdLg,
                           ),
                         )
                       : ReorderableListView.builder(
@@ -236,7 +236,7 @@ class MobileDockSettingsSection extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(
-                      bottom: 6,
+                      bottom: AppSpacing.xsSm,
                       left: AppSpacing.xs,
                     ),
                     child: Text(
@@ -287,7 +287,7 @@ class _DockLivePreview extends StatelessWidget {
     return AppSoftContainer(
       key: const Key('settings_mobile_dock_preview'),
       padding: const EdgeInsets.symmetric(
-        horizontal: 14,
+        horizontal: AppSpacing.mdLg,
         vertical: AppSpacing.xl,
       ),
       radius: AppRadius.md,
@@ -299,7 +299,7 @@ class _DockLivePreview extends StatelessWidget {
           child: AppFloatingDock(
             surface: AppFloatingDockSurface.glassDock,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.fromLTRB(6, 5, 5, 5),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
             child: SizedBox(
               height: 40,
               child: AppCardResize(
@@ -415,7 +415,10 @@ class _ActiveDockItemRow extends StatelessWidget {
     final condition = MobileDockSettingsSection.conditionBadgeOf(l10n, item);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: 5,
+      ),
       decoration: BoxDecoration(
         border: index < total - 1
             ? Border(
@@ -457,7 +460,7 @@ class _ActiveDockItemRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: Row(
               children: [
@@ -474,7 +477,7 @@ class _ActiveDockItemRow extends StatelessWidget {
                   ),
                 ),
                 if (condition != null) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   AppBadge.pill(
                     label: condition,
                     variant: AppBadgeVariant.neutral,
@@ -545,7 +548,7 @@ class _HiddenDockItemChip extends StatelessWidget {
       boxShadow: context.shadowControl,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 6,
+        vertical: AppSpacing.xsSm,
       ),
       semanticButton: true,
       child: AppIconLabel(

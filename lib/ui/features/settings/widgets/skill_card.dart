@@ -133,7 +133,10 @@ class SkillCard extends StatelessWidget {
       subtitleTrailing: skill.resourcePaths.isEmpty
           ? null
           : Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xsSm,
+                vertical: 1.5,
+              ),
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.sm),

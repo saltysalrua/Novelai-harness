@@ -271,7 +271,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
               ),
             ),
             if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: AppSpacing.xxs),
               Text(
                 widget.subtitle!,
                 style: TextStyle(

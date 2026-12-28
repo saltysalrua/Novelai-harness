@@ -154,14 +154,14 @@ class InpaintToolDock extends StatelessWidget {
                       l10n.inpaintToolRect,
                       tooltip: isDesktop ? l10n.inpaintToolRectTooltip : null,
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     toolChip(
                       InpaintTool.brush,
                       Icons.brush_rounded,
                       l10n.inpaintToolBrush,
                       tooltip: isDesktop ? l10n.inpaintToolBrushTooltip : null,
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     toolChip(
                       InpaintTool.eraser,
                       Icons.layers_clear_rounded,
@@ -196,7 +196,7 @@ class InpaintToolDock extends StatelessWidget {
               slideOffset: AppMotionDistances.micro,
               enableBlur: false,
               child: Padding(
-                padding: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.only(top: AppSpacing.xsSm),
                 child: InpaintBrushSizePill(
                   isEraser: activeTool == InpaintTool.eraser,
                   brushRadius: brushRadius,

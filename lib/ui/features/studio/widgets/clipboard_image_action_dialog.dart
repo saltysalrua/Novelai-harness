@@ -188,7 +188,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
             children: [
               // 图片预览摘要条
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(AppSpacing.smMd),
                 decoration: BoxDecoration(
                   color: colors.mutedBackground.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -225,7 +225,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
                               color: colors.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.xsSm),
                           AppBadge.pill(
                             label: hasMetadata
                                 ? l10n.pasteMetadataDetected
@@ -241,7 +241,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.mdLg),
 
               // 可选动作列表
               for (var i = 0; i < options.length; i++) ...[
@@ -256,7 +256,7 @@ class ClipboardImageActionDialog extends StatelessWidget {
                     subtitle: options[i].subtitle,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
-                      vertical: 10,
+                      vertical: AppSpacing.smMd,
                     ),
                     onSelected: (action) => Navigator.of(context).pop(action),
                   ),

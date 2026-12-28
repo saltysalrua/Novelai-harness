@@ -426,7 +426,7 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
                 l10n.v5Stamina,
                 style: TextStyle(fontSize: 11, color: colors.textSecondary),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               SizedBox(
                 width: 42,
                 child: AppProgressBar(

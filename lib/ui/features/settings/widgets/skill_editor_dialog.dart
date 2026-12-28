@@ -295,7 +295,12 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
       barrierDismissible: !_saving,
       onClose: _saving ? null : () => Navigator.of(context).pop(),
       body: Padding(
-        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 10),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.smMd,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -344,7 +349,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.mdLg),
             if (widget.skill?.resourcePaths.isNotEmpty == true) ...[
               AppCollapsibleSection(
                 isCard: true,
@@ -359,7 +364,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                   AppSpacing.md,
                   0,
                   AppSpacing.md,
-                  10,
+                  AppSpacing.smMd,
                 ),
                 title: l10n.skillPackageFiles(
                   widget.skill!.resourcePaths.length,
@@ -390,7 +395,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                                 ? colors.primaryTint
                                 : context.groupedRowHoverColor,
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
+                              horizontal: AppSpacing.xsSm,
                               vertical: 3,
                             ),
                             semanticSelected: isSelected,
@@ -405,7 +410,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                                       ? colors.primary
                                       : colors.textMuted,
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: AppSpacing.xsSm),
                                 Expanded(
                                   child: Text(
                                     path,
@@ -435,7 +440,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                       const SizedBox(height: AppSpacing.sm),
                       AppSoftContainer(
                         constraints: const BoxConstraints(maxHeight: 140),
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(AppSpacing.smMd),
                         radius: AppRadius.sm,
                         backgroundColor: colors.cardBackground,
                         elevation: AppSurfaceElevation.control,
@@ -593,7 +598,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
-                    vertical: 2,
+                    vertical: AppSpacing.xxs,
                   ),
                   semanticLabel: l10n.skillFieldDisableInvocation,
                   semanticToggled: _disableInvocation,
@@ -610,7 +615,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                           ),
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       Text(
                         l10n.skillFieldDisableInvocation,
                         style: TextStyle(
@@ -624,7 +629,7 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
               ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           AppTextField(
             controller: _promptController,
             minLines: 12,

@@ -134,7 +134,12 @@ class PromptOrganizerLogItem extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, 10, 9),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.smMd,
+          AppSpacing.sm,
+          AppSpacing.smMd,
+          9,
+        ),
         decoration: BoxDecoration(
           color: colors.error.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -194,7 +199,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
     final l10n = context.l10n;
     final preview = isLive ? '' : _resolvedSingleLinePreview();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
       child: CollapsibleTile(
         margin: EdgeInsets.zero,
         borderRadius: AppRadius.sm,
@@ -206,7 +211,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
           _contentIndent,
           AppSpacing.xs,
           AppSpacing.xs,
-          2,
+          AppSpacing.xxs,
         ),
         header: Row(
           children: [
@@ -255,7 +260,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
           ],
         ),
         bodyBuilder: (context) => Container(
-          padding: const EdgeInsets.only(left: 10),
+          padding: const EdgeInsets.only(left: AppSpacing.smMd),
           decoration: BoxDecoration(
             border: Border(
               left: BorderSide(color: colors.borderDefault, width: 2),
@@ -377,12 +382,15 @@ class PromptOrganizerLogItem extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.xxs,
+        bottom: AppSpacing.sm,
+      ),
       child: Container(
         padding: const EdgeInsets.fromLTRB(
-          10,
+          AppSpacing.smMd,
           AppSpacing.sm,
-          10,
+          AppSpacing.smMd,
           AppSpacing.sm,
         ),
         decoration: BoxDecoration(
@@ -444,7 +452,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
     final colors = context.colors;
     final hasTitle = entry.title != null && entry.title!.isNotEmpty;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

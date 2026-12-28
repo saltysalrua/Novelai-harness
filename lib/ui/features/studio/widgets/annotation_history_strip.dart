@@ -288,7 +288,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
 
                 // 3. 底部导入本地参考图入口
                 Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(AppSpacing.xsSm),
                   decoration: BoxDecoration(
                     border: Border(
                       top: BorderSide(color: colors.borderDefault),
@@ -305,7 +305,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                             pickAndImportReferenceImage(context, viewModel),
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xsSm,
+                        ),
                         backgroundColor: colors.mutedBackground,
                         hoverColor: colors.elevatedBackground,
                         borderColor: colors.borderDefault,
@@ -319,7 +321,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                               size: 16,
                               color: colors.textSecondary,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: AppSpacing.xxs),
                             Text(
                               l10n.importImageDialogTitle,
                               style: TextStyle(

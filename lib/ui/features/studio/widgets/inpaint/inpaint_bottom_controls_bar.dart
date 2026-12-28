@@ -82,7 +82,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
             radius: dockRadius,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: 6,
+              vertical: AppSpacing.xsSm,
             ),
             enableBlur: false,
             child: AppIconLabel(
@@ -145,7 +145,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
             child: statusPill == null
                 ? null
                 : Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: statusPill,
@@ -174,7 +174,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                 child: leftControls,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Align(alignment: Alignment.centerRight, child: rightDock),
           ] else
             Row(
@@ -424,7 +424,7 @@ class InpaintBottomActionCard extends StatelessWidget {
               iconSize: 14,
               height: btnSize,
               radius: btnRadius,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
               onPressed: isExecuting ? null : onExit,
             ),
             if (showStartAction) ...[

@@ -562,7 +562,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                           _applyDimensions(w, h);
                         },
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       _buildOrientationButton(
                         icon: Icons.crop_portrait_rounded,
                         tooltip: l10n.resolutionOrientationPortrait,
@@ -579,7 +579,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                           _applyDimensions(w, h);
                         },
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       _buildOrientationButton(
                         icon: Icons.crop_square_rounded,
                         tooltip: ResolutionPresetHelper.supportsSquare(category)

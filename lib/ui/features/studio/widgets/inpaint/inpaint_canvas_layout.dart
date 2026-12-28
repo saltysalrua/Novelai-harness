@@ -485,7 +485,9 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                         padding:
                                                             const EdgeInsets.symmetric(
                                                               horizontal: 5,
-                                                              vertical: 2,
+                                                              vertical:
+                                                                  AppSpacing
+                                                                      .xxs,
                                                             ),
                                                         decoration: BoxDecoration(
                                                           color: context

@@ -23,7 +23,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 tooltip: l10n.sidebarExpandTooltip,
                 onPressed: widget.onExpandSidebar,
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: AppSpacing.xxs),
             ],
             if (widget.onClose != null) ...[
               _buildCloseButton(context, compact: isNarrow),
@@ -71,7 +71,12 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         // 移动端紧凑壳层：顶部栏已展示「词库」标题，此处合并为单行搜索+操作条释放纵向空间
         if (widget.compact) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, 10, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smMd,
+              AppSpacing.sm,
+              AppSpacing.smMd,
+              AppSpacing.xsSm,
+            ),
             child: Row(
               children: [
                 if (widget.onExpandSidebar != null) ...[
@@ -87,14 +92,14 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   const SizedBox(width: AppSpacing.xs),
                 ],
                 Expanded(child: SizedBox(height: 34, child: searchField)),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 _buildSortControl(context, compact: true),
                 _buildGroupSeriesToggleButton(context, compact: true),
                 _buildOrganizerLogToggleButton(context, compact: true),
                 _buildSyncButton(context, compact: true),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 _buildManageMenu(context, compact: true),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 _buildNewComboButton(context, compact: true),
               ],
             ),
@@ -103,7 +108,12 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
 
         if (isNarrow) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smMd,
+              AppSpacing.smMd,
+              AppSpacing.smMd,
+              AppSpacing.xsSm,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -114,9 +124,9 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     _buildGroupSeriesToggleButton(context, compact: true),
                     _buildOrganizerLogToggleButton(context, compact: true),
                     _buildSyncButton(context, compact: true),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     _buildManageMenu(context, compact: true),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     _buildNewComboButton(context, compact: true),
                   ],
                 ),
@@ -130,7 +140,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         return Padding(
           padding: EdgeInsets.fromLTRB(
             widget.onExpandSidebar != null ? 12 : AppSpacing.xl,
-            14,
+            AppSpacing.mdLg,
             AppSpacing.xl,
             AppSpacing.sm,
           ),
@@ -144,7 +154,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   child: SizedBox(height: 34, child: searchField),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               _buildSortControl(context, compact: false),
               _buildGroupSeriesToggleButton(context, compact: false),
               _buildOrganizerLogToggleButton(context, compact: false),
@@ -174,7 +184,12 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         final isNarrow = constraints.maxWidth < 600;
         return Padding(
           padding: isNarrow
-              ? const EdgeInsets.fromLTRB(10, 0, 10, 6)
+              ? const EdgeInsets.fromLTRB(
+                  AppSpacing.smMd,
+                  0,
+                  AppSpacing.smMd,
+                  AppSpacing.xsSm,
+                )
               : const EdgeInsets.fromLTRB(
                   AppSpacing.xl,
                   0,
@@ -190,7 +205,10 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                     horizontal: AppSpacing.sm,
                     vertical: AppSpacing.xs,
                   )
-                : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                : const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smMd,
+                    vertical: 5,
+                  ),
             selectedValue: _selectedCategory,
             onValueChanged: (cat) {
               _mutateState(() {
@@ -251,9 +269,22 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         final isNarrow = constraints.maxWidth < 600;
         return AppSoftContainer(
           margin: isNarrow
-              ? const EdgeInsets.fromLTRB(10, 0, 10, AppSpacing.sm)
-              : const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, 10),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              ? const EdgeInsets.fromLTRB(
+                  AppSpacing.smMd,
+                  0,
+                  AppSpacing.smMd,
+                  AppSpacing.sm,
+                )
+              : const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  0,
+                  AppSpacing.xl,
+                  AppSpacing.smMd,
+                ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.smMd,
+            vertical: AppSpacing.xsSm,
+          ),
           radius: AppRadius.md,
           child: Wrap(
             spacing: 8,
@@ -296,7 +327,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   Text(
                     l10n.librarySeriesCountBadge(memberCount),
                     style: TextStyle(fontSize: 11.5, color: colors.textMuted),
@@ -396,7 +427,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
 
     if (compact) {
       return Padding(
-        padding: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.only(right: AppSpacing.xsSm),
         child: Builder(
           builder: (btnContext) {
             return AppIconButton(
@@ -522,7 +553,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                   AppSpacing.xl,
                   0,
                   AppSpacing.xl,
-                  10,
+                  AppSpacing.smMd,
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,

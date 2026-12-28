@@ -113,7 +113,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                 ),
                 curve: AppMotionCurves.smoothOut,
                 padding: EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: AppSpacing.smMd,
                   vertical: widget.useTapOnSelect ? 9 : 6,
                 ),
                 color: isSelected && !widget.useTapOnSelect
@@ -161,7 +161,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                       ),
                     ),
 
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
 
                     // 词库特殊标识 / 别名 / 热度统计
                     Column(
@@ -351,7 +351,7 @@ class MobileTagAutocompleteBar extends StatelessWidget {
               AppSpacing.sm,
               0,
               AppSpacing.sm,
-              6,
+              AppSpacing.xsSm,
             ),
             child: TagAutocompleteCard(
               suggestions: suggestions,
@@ -380,11 +380,12 @@ class MobileTagAutocompleteBar extends StatelessWidget {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
+                      horizontal: AppSpacing.smMd,
                       vertical: 5,
                     ),
                     itemCount: suggestions.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: AppSpacing.xsSm),
                     itemBuilder: (context, index) => _MobileTagChip(
                       item: suggestions[index],
                       query: query,
@@ -471,7 +472,7 @@ class _MobileTagChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.xs,
       ),
       backgroundColor: colors.elevatedBackground,
@@ -496,7 +497,7 @@ class _MobileTagChip extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              margin: const EdgeInsets.only(right: 6),
+              margin: const EdgeInsets.only(right: AppSpacing.xsSm),
               decoration: BoxDecoration(
                 color: categoryColor,
                 shape: BoxShape.circle,

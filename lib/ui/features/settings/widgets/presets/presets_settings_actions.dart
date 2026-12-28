@@ -348,7 +348,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
           mainAxisSize: MainAxisSize.min,
           children: [
             AppInlineLink(label: l10n.presetEnableAll, onTap: onEnableAll),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             AppInlineLink(label: l10n.presetDisableAll, onTap: onDisableAll),
           ],
         );
@@ -360,7 +360,8 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (showSearch) searchField,
-            if (showSearch && showBulkActions) const SizedBox(height: 6),
+            if (showSearch && showBulkActions)
+              const SizedBox(height: AppSpacing.xsSm),
             if (showBulkActions)
               Align(alignment: Alignment.centerRight, child: bulkActions),
           ],
@@ -385,7 +386,7 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppFieldLabel(label: label),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         AppTextField(
           controller: controller,
           hintText: hintText,
@@ -447,7 +448,7 @@ class _ImportOptionCard extends StatelessWidget {
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.symmetric(
-        horizontal: 14,
+        horizontal: AppSpacing.mdLg,
         vertical: AppSpacing.md,
       ),
       radius: AppRadius.md,

@@ -65,7 +65,12 @@ class AppConfirmDialog extends StatelessWidget {
       autofocus: false,
       onClose: barrierDismissible ? cancelAction : null,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, AppSpacing.md),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.xsSm,
+          22,
+          AppSpacing.md,
+        ),
         child:
             contentWidget ??
             Text(
@@ -90,7 +95,7 @@ class AppConfirmDialog extends StatelessWidget {
               ? AppActionButtonVariant.danger
               : AppActionButtonVariant.primary,
           padding: const EdgeInsets.symmetric(
-            horizontal: 14,
+            horizontal: AppSpacing.mdLg,
             vertical: AppSpacing.sm,
           ),
           autofocus: !isDestructive,

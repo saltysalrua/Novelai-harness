@@ -314,7 +314,10 @@ class _AppTooltipState extends State<AppTooltip>
         );
     final padding =
         tooltipTheme.padding ??
-        const EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+        const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: AppSpacing.xsSm,
+        );
     final textStyle =
         tooltipTheme.textStyle ??
         TextStyle(fontSize: 12, color: colors.cardBackground);

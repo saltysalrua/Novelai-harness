@@ -104,7 +104,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
 
               // 2. 规整 2 × 4 等宽比例网格（严格对齐，零硬边）
               _buildAspectGridRow(_ratioRow1, matchedPreset?.label),
@@ -172,7 +172,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
 
               // 4. 5 等分满宽快捷像素档位
               Row(
@@ -337,7 +337,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                       child: Column(
                         children: [
                           for (var i = 0; i < displayItems.length; i += 2) ...[
-                            if (i > 0) const SizedBox(height: 6),
+                            if (i > 0) const SizedBox(height: AppSpacing.xsSm),
                             Row(
                               children: [
                                 Expanded(
@@ -347,7 +347,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                                     isFavorite: displayItems[i].isFavorite,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: AppSpacing.xsSm),
                                 Expanded(
                                   child: i + 1 < displayItems.length
                                       ? _buildSavedGridCard(

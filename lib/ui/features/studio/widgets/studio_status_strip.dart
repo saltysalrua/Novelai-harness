@@ -112,7 +112,7 @@ class _StudioStatusStripState extends State<StudioStatusStrip> {
                         viewModel: viewModel,
                         onOpenApiKeySettings: widget.onOpenApiKeySettings,
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       info == null
                           ? _TitleBarEmptyAccountChip(viewModel: viewModel)
                           : _TitleBarAccountChip(
@@ -219,7 +219,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
           ),
           curve: AppMotionCurves.smoothOut,
           height: isMacOs ? 26 : 30,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
@@ -407,7 +407,7 @@ class _TitleBarKeySwitchChipState extends State<_TitleBarKeySwitchChip> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: AppSpacing.xxs),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 14,
@@ -510,7 +510,7 @@ class _TitleBarAccountChip extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 7),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
+                        horizontal: AppSpacing.xsSm,
                         vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
@@ -631,7 +631,7 @@ class _TitleBarEmptyAccountChip extends StatelessWidget {
             WidgetSpan(
               alignment: PlaceholderAlignment.middle,
               child: Padding(
-                padding: const EdgeInsets.only(right: 6),
+                padding: const EdgeInsets.only(right: AppSpacing.xsSm),
                 child: Container(
                   width: 6,
                   height: 6,
@@ -755,7 +755,10 @@ class _DockStatusContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xsSm,
+      ),
       decoration: BoxDecoration(
         color: colors.mutedBackground.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -796,7 +799,7 @@ class _DockEmptyAccountRow extends StatelessWidget {
           compact: compact,
           onOpenApiKeySettings: onOpenApiKeySettings,
         ),
-        const SizedBox(width: 2),
+        const SizedBox(width: AppSpacing.xxs),
         _RefreshButton(viewModel: viewModel, compact: compact),
       ],
     );
@@ -867,7 +870,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                   ],
                   AppBadge(
                     label: info.tierName,
@@ -875,7 +878,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                     variant: AppBadgeVariant.primary,
                     fontSize: 10.5,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -913,7 +916,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                         color: colors.textSecondary,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     SizedBox(
                       width: 38,
                       child: AppProgressBar(
@@ -946,7 +949,7 @@ class _DockAccountStatusRow extends StatelessWidget {
           compact: compact,
           onOpenApiKeySettings: onOpenApiKeySettings,
         ),
-        const SizedBox(width: 2),
+        const SizedBox(width: AppSpacing.xxs),
         _RefreshButton(viewModel: viewModel, compact: compact),
       ],
     );
@@ -1070,7 +1073,7 @@ class _DockComfyStatusRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpacing.xsSm),
         AppAsyncIconButton(
           isLoading: status == ComfyUiConnectionStatus.connecting,
           icon: Icons.refresh_rounded,

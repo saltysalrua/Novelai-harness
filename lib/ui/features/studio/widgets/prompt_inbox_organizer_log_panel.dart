@@ -113,7 +113,7 @@ class _PromptInboxOrganizerLogPanelState
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,
-              10,
+              AppSpacing.smMd,
               AppSpacing.md,
               0,
             ),
@@ -140,7 +140,7 @@ class _PromptInboxOrganizerLogPanelState
               AppSpacing.md,
               0,
               AppSpacing.md,
-              10,
+              AppSpacing.smMd,
             ),
             sliver: SliverToBoxAdapter(
               child: ListenableBuilder(
@@ -220,7 +220,7 @@ class _PromptInboxOrganizerLogPanelState
             AppSpacing.xl,
             0,
             AppSpacing.xl,
-            10,
+            AppSpacing.smMd,
           ),
           padding: EdgeInsets.zero,
           borderRadius: panelRadius,
@@ -329,7 +329,7 @@ class _PromptInboxOrganizerLogPanelState
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 7,
-                                    vertical: 2,
+                                    vertical: AppSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
                                     color: colors.mutedBackground,
@@ -378,7 +378,7 @@ class _PromptInboxOrganizerLogPanelState
                         onPressed: vm.inboxOrganizer.clearLogs,
                       ),
                     ],
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     AppIconButton(
                       key: const Key('inbox_organizer_panel_collapse_button'),
                       icon: Icons.keyboard_arrow_up_rounded,

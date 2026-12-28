@@ -88,14 +88,17 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
     ),
     tableBorder: TableBorder.all(color: colors.borderDefault, width: 1),
     tableCellsPadding: const EdgeInsets.symmetric(
-      horizontal: 6,
+      horizontal: AppSpacing.xsSm,
       vertical: AppSpacing.xs,
     ),
     listIndent: 16,
     pPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
     h1Padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
     h2Padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
-    h3Padding: const EdgeInsets.only(top: 6, bottom: 2),
+    h3Padding: const EdgeInsets.only(
+      top: AppSpacing.xsSm,
+      bottom: AppSpacing.xxs,
+    ),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(color: colors.borderDefault, width: 1)),
     ),

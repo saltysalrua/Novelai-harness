@@ -217,7 +217,12 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
 
     const double topHeaderReserve = 46.0;
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.sm, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smMd,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        AppSpacing.xsSm,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -364,10 +369,10 @@ class _CompactPromptPopoverState extends State<CompactPromptPopover> {
                   if (!hasCharacters) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      10,
+                      AppSpacing.smMd,
                       AppSpacing.xs,
-                      10,
-                      10,
+                      AppSpacing.smMd,
+                      AppSpacing.smMd,
                     ),
                     child: _CompactCharacterSection(
                       viewModel: viewModel,
@@ -463,10 +468,15 @@ class _CompactCharacterSectionState extends State<_CompactCharacterSection> {
             }
           },
           headerPadding: const EdgeInsets.symmetric(
-            horizontal: 10,
+            horizontal: AppSpacing.smMd,
             vertical: 7,
           ),
-          contentPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+          contentPadding: const EdgeInsets.fromLTRB(
+            AppSpacing.smMd,
+            0,
+            AppSpacing.smMd,
+            AppSpacing.smMd,
+          ),
           child: _hasEverExpanded
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -568,7 +578,12 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.sm, 5, 6, 5),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.sm,
+                    5,
+                    AppSpacing.xsSm,
+                    5,
+                  ),
                   child: Row(
                     children: [
                       AppBadge(
@@ -576,7 +591,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
                         fontSize: 10,
                         variant: AppBadgeVariant.neutral,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       Expanded(
                         child: Text(
                           title,
@@ -600,7 +615,9 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
                         fontSize: 11,
                         iconSize: 12,
                         height: 24,
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xsSm,
+                        ),
                         onTap: () => viewModel.workbench.updateCharacterPrompt(
                           character.copyWith(enabled: !character.enabled),
                         ),
@@ -620,8 +637,8 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
                   enableAutocomplete: widget.editorConfig.enableTagAutocomplete,
                   showTranslation: widget.editorConfig.showTagTranslations,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                    horizontal: AppSpacing.smMd,
+                    vertical: AppSpacing.xsSm,
                   ),
                   style: TextStyle(
                     fontSize: 13,

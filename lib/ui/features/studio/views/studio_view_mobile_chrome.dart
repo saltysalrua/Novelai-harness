@@ -129,7 +129,7 @@ class _MobileStageATopBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpacing.xxs),
 
                 // 云同步快捷入口
                 ListenableBuilder(
@@ -185,7 +185,7 @@ class _MobileStageATopBar extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpacing.xxs),
 
                 // 全局设置入口
                 AppIconButton(
@@ -402,7 +402,7 @@ class _MobileStatusPillState extends State<_MobileStatusPill> {
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: AppSpacing.xsSm),
                             Flexible(
                               child: LayoutBuilder(
                                 builder: (context, constraints) {
@@ -797,7 +797,7 @@ class _MobileComposerHeader extends StatelessWidget {
         AppSpacing.md,
         AppSpacing.sm,
         AppSpacing.md,
-        6,
+        AppSpacing.xsSm,
       ),
       child: Row(
         children: [
@@ -811,7 +811,7 @@ class _MobileComposerHeader extends StatelessWidget {
             tooltip: l10n.close,
             onPressed: onBack,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: AppSegmentedCardBar<StudioSidebarTab>(
               items: [
@@ -842,7 +842,7 @@ class _MobileComposerHeader extends StatelessWidget {
               trackPadding: const EdgeInsets.all(3),
               itemPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
-                vertical: 6,
+                vertical: AppSpacing.xsSm,
               ),
               fontSize: 12.5,
               onValueChanged: onTabChanged,
@@ -889,7 +889,7 @@ class _MobileLibraryOverlayHeader extends StatelessWidget {
             tooltip: l10n.close,
             onPressed: onBack,
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: AppIconLabel(
               leading: Icon(

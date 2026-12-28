@@ -40,7 +40,7 @@ class InpaintGeometryCard extends StatelessWidget {
             size: 14,
             color: colors.textSecondary,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: Text(
               l10n.inpaintLatentFocusGeometry,

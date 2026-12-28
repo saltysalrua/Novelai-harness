@@ -122,7 +122,12 @@ class PromptSeriesCard extends StatelessWidget {
           Padding(
             padding: compact
                 ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
-                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
+                : const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -147,7 +152,7 @@ class PromptSeriesCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     AppBadge.pill(
                       label: l10n.librarySeriesCountBadge(group.count),
                       variant: AppBadgeVariant.primary,
@@ -203,7 +208,7 @@ class PromptSeriesCard extends StatelessWidget {
                       variant: AppIconButtonVariant.ghost,
                       onPressed: onSendToAgent,
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     AppIconButton(
                       icon: Icons.playlist_add_rounded,
                       tooltip: l10n.librarySeriesAddMembers,
@@ -522,7 +527,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
           color: colors.textMuted,
         ),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpacing.xsSm),
       TextField(
         controller: _nameController,
         autofocus: currentName.isEmpty,
@@ -588,7 +593,12 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
       autofocus: currentName.isNotEmpty,
       body: widget.singleEntryMode
           ? SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
+              padding: const EdgeInsets.fromLTRB(
+                22,
+                AppSpacing.xsSm,
+                22,
+                AppSpacing.mdLg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -596,13 +606,18 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
               ),
             )
           : Padding(
-              padding: const EdgeInsets.fromLTRB(22, 6, 22, 14),
+              padding: const EdgeInsets.fromLTRB(
+                22,
+                AppSpacing.xsSm,
+                22,
+                AppSpacing.mdLg,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ...formHeader,
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpacing.mdLg),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final isNarrow = constraints.maxWidth < 360;
@@ -627,7 +642,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             countLabel,
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpacing.xsSm),
                             searchBox,
                           ],
                         );
@@ -705,7 +720,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                       : context.groupedRowHoverColor,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: AppSpacing.sm,
-                                    vertical: 6,
+                                    vertical: AppSpacing.xsSm,
                                   ),
                                   semanticLabel: entry.title,
                                   semanticToggled: selected,
@@ -786,7 +801,7 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: AppSpacing.xsSm),
                                       if (entry.hasSeries) ...[
                                         ConstrainedBox(
                                           constraints: const BoxConstraints(

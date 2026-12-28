@@ -178,12 +178,17 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
       height: 580,
       body: SingleChildScrollView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(22, AppSpacing.sm, 22, 14),
+        padding: const EdgeInsets.fromLTRB(
+          22,
+          AppSpacing.sm,
+          22,
+          AppSpacing.mdLg,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AppFieldLabel(label: l10n.mcpFieldTransport),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             AppSegmentedCardBar<McpTransportType>(
               items: [
                 AppSegmentedItem(
@@ -210,7 +215,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
                 child: AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: AppSpacing.smMd,
                     vertical: 7,
                   ),
                   child: Text(
@@ -220,7 +225,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.mdLg),
             LayoutBuilder(
               builder: (context, constraints) {
                 final nameField = AppErrorShake(
@@ -229,7 +234,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AppFieldLabel(label: l10n.mcpFieldName),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.xsSm),
                       AppTextField(
                         controller: _nameController,
                         hintText: l10n.mcpFieldNameHint,
@@ -247,7 +252,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppFieldLabel(label: l10n.mcpFieldId),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppTextField(
                       controller: _idController,
                       hintText: l10n.mcpFieldIdHint,
@@ -258,7 +263,11 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 if (constraints.maxWidth < 400) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [nameField, const SizedBox(height: 10), idField],
+                    children: [
+                      nameField,
+                      const SizedBox(height: AppSpacing.smMd),
+                      idField,
+                    ],
                   );
                 }
                 return Row(
@@ -285,7 +294,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppFieldLabel(label: l10n.mcpFieldUrl),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xsSm),
                         AppTextField(
                           controller: _urlController,
                           hintText: l10n.mcpFieldUrlHint,
@@ -302,7 +311,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldHeaders),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _headersController,
                     minLines: 3,
@@ -326,7 +335,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AppFieldLabel(label: l10n.mcpFieldCommand),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xsSm),
                         AppTextField(
                           controller: _commandController,
                           hintText: l10n.mcpFieldCommandHint,
@@ -343,7 +352,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldArgs),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _argsController,
                     minLines: 3,
@@ -353,7 +362,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   AppFieldLabel(label: l10n.mcpFieldEnv),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _envController,
                     minLines: 2,
@@ -371,7 +380,7 @@ class _McpServerEditorDialogState extends State<McpServerEditorDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AppFieldLabel(label: l10n.mcpFieldTimeout),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _timeoutController,
                     hintText: '30',

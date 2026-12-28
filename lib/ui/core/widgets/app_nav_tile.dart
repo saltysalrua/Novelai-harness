@@ -96,10 +96,10 @@ class AppNavTile extends StatefulWidget {
     this.trailing,
     this.radius = AppRadius.md,
     this.padding = const EdgeInsets.symmetric(
-      horizontal: 10,
+      horizontal: AppSpacing.smMd,
       vertical: AppSpacing.sm,
     ),
-    this.margin = const EdgeInsets.only(bottom: 2),
+    this.margin = const EdgeInsets.only(bottom: AppSpacing.xxs),
     this.enableSplash = true,
     this.axis = Axis.horizontal,
   });
@@ -211,7 +211,7 @@ class _AppNavTileState extends State<AppNavTile> {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: AppSpacing.xxs),
                       ],
                       Text(
                         widget.title,
@@ -253,7 +253,7 @@ class _AppNavTileState extends State<AppNavTile> {
                         if (widget.icon != null) ...[
                           Icon(widget.icon, size: 16, color: iconFg),
                           // 图标间距对齐旧设置侧栏的 10px 节奏
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpacing.smMd),
                         ],
                         Expanded(
                           child: Column(
@@ -272,7 +272,7 @@ class _AppNavTileState extends State<AppNavTile> {
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: AppSpacing.xxs),
                               Text(
                                 widget.subtitle!,
                                 style: TextStyle(
@@ -286,10 +286,10 @@ class _AppNavTileState extends State<AppNavTile> {
                         ),
                       ],
                       if (displayBadge != null) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: AppSpacing.xsSm,
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
@@ -312,7 +312,7 @@ class _AppNavTileState extends State<AppNavTile> {
                         ),
                       ],
                       if (widget.trailing != null) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         widget.trailing!,
                       ],
                     ],

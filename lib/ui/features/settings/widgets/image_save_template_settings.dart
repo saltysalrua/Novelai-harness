@@ -120,7 +120,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           AppErrorShake(
             trigger: _errorShakeTrigger,
             child: AppTextField(

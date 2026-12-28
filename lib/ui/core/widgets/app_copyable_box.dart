@@ -90,7 +90,7 @@ class AppCopyableBox extends StatefulWidget {
     this.borderColor,
     this.boxShadow,
     this.radius = AppRadius.md,
-    this.padding = const EdgeInsets.all(10.0),
+    this.padding = const EdgeInsets.all(AppSpacing.smMd),
   });
 
   @override
@@ -192,7 +192,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
               children: [
                 if (widget.icon != null) ...[
                   Icon(widget.icon, size: 14, color: colors.textSecondary),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                 ],
                 if (widget.title != null)
                   Text(
@@ -271,7 +271,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         contentBox,
       ],
     );

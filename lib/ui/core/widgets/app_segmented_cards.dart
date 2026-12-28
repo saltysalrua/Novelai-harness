@@ -62,7 +62,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
     this.trackPadding = const EdgeInsets.all(3),
     this.itemPadding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.md,
-      vertical: 6,
+      vertical: AppSpacing.xsSm,
     ),
     this.expand = false,
     this.radius = AppRadius.md,
@@ -395,7 +395,7 @@ class AppOptionCard<T> extends StatefulWidget {
     this.onSelected,
     this.radius = AppRadius.md,
     this.padding = const EdgeInsets.symmetric(
-      horizontal: 10,
+      horizontal: AppSpacing.smMd,
       vertical: AppSpacing.sm,
     ),
   });
@@ -497,7 +497,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
                         ),
                         if (widget.subtitle != null &&
                             widget.subtitle!.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
                             widget.subtitle!,
                             overflow: TextOverflow.ellipsis,

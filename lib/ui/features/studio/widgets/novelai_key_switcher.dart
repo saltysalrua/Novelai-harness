@@ -164,9 +164,9 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
                   AppSpacing.md,
                   AppSpacing.xs,
                   AppSpacing.md,
-                  14,
+                  AppSpacing.mdLg,
                 )
-              : const EdgeInsets.all(6),
+              : const EdgeInsets.all(AppSpacing.xsSm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,8 +175,8 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.sm,
-                    2,
-                    2,
+                    AppSpacing.xxs,
+                    AppSpacing.xxs,
                     AppSpacing.xs,
                   ),
                   child: Row(
@@ -209,8 +209,8 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
               if (keys.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 14,
+                    horizontal: AppSpacing.smMd,
+                    vertical: AppSpacing.mdLg,
                   ),
                   child: Text(
                     l10n.dockApiKeyEmptyHint,
@@ -244,7 +244,7 @@ class _NovelAiKeySwitcherContent extends StatelessWidget {
                   ),
                 ),
               if (onManageApiKeys != null) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 _KeySwitcherActionRow(
                   icon: Icons.tune_rounded,
                   label: l10n.dockManageApiKeys,
@@ -310,7 +310,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
       );
     } else if (isRefreshing) {
       secondaryInfo = Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: AppSpacing.xxs),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -329,7 +329,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
               ),
             ),
             if (maskedKey.isNotEmpty) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Flexible(
                 child: Text(
                   maskedKey,
@@ -347,7 +347,7 @@ class _KeySwitcherOptionRow extends StatelessWidget {
       );
     } else if (errorText != null && errorText!.isNotEmpty) {
       secondaryInfo = Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: AppSpacing.xxs),
         child: Text(
           l10n.settingsApiKeyFetchFailed,
           maxLines: 1,

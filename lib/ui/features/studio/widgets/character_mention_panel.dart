@@ -185,7 +185,7 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
                   }),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 32,
@@ -196,7 +196,7 @@ class _LibraryMentionPickerSheetState extends State<LibraryMentionPickerSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           Flexible(
             child: _LibraryMentionListBody(
               items: items,
@@ -332,7 +332,7 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
             _buildExpandedSeriesHeader(context, widget.expandedSeries!)
           else
             _buildFilterBar(context),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
         ],
         Flexible(
           child: widget.items.isEmpty
@@ -531,7 +531,7 @@ class _LibraryMentionRow extends StatelessWidget {
         tier: AppTactileTier.row,
         onTap: onTap,
         height: CharacterMentionPanel.rowHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
         borderRadius: BorderRadius.circular(AppRadius.md),
         backgroundColor: isHighlighted
             ? colors.primaryTint
@@ -773,7 +773,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
             ),
           ],
           if (parentSeries case final series?) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             Text(
               l10n.chatLibraryMentionSwitchForm,
               style: TextStyle(
@@ -782,7 +782,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
                 color: colors.textMuted,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 200),
               child: AppPopoverListView(
@@ -824,7 +824,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
             ),
           ],
           if (linked.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             Text(
               l10n.chatLibraryMentionLinkedEntries,
               style: TextStyle(
@@ -833,7 +833,7 @@ class MentionChipPopoverSheet extends StatelessWidget {
                 color: colors.textMuted,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Wrap(
               spacing: 6,
               runSpacing: 6,

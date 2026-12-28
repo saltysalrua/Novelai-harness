@@ -246,10 +246,10 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.mdLg),
             ],
             AppFieldLabel(label: l10n.libraryInboxMainPromptLabel),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             TextField(
               controller: _promptController,
               minLines: 3,
@@ -262,12 +262,12 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
               decoration: appSoftInputDecoration(
                 context,
                 hintText: l10n.libraryEditFieldPromptHint,
-                contentPadding: const EdgeInsets.all(10),
+                contentPadding: const EdgeInsets.all(AppSpacing.smMd),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             AppFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             TextField(
               controller: _negativeController,
               minLines: 2,
@@ -280,10 +280,10 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
               decoration: appSoftInputDecoration(
                 context,
                 hintText: l10n.libraryEditFieldNegativeHint,
-                contentPadding: const EdgeInsets.all(10),
+                contentPadding: const EdgeInsets.all(AppSpacing.smMd),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.mdLg),
             Row(
               children: [
                 Expanded(
@@ -297,7 +297,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                   label: l10n.charPromptAddCharacter,
                   variant: AppActionButtonVariant.outlined,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: AppSpacing.smMd,
                     vertical: AppSpacing.xs,
                   ),
                   onPressed: () {
@@ -309,8 +309,8 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
             const SizedBox(height: AppSpacing.sm),
             for (var i = 0; i < _characters.length; i++) ...[
               Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.only(bottom: AppSpacing.smMd),
+                padding: const EdgeInsets.all(AppSpacing.smMd),
                 decoration: BoxDecoration(
                   color: colors.elevatedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -323,8 +323,8 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: AppSpacing.xsSm,
+                            vertical: AppSpacing.xxs,
                           ),
                           decoration: BoxDecoration(
                             color: colors.errorSurface,
@@ -353,13 +353,13 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                               hintText: l10n.libraryInboxCharacterNameHint,
                               fillColor: colors.cardBackground,
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
+                                horizontal: AppSpacing.smMd,
+                                vertical: AppSpacing.xsSm,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         AppIconButton(
                           icon: Icons.delete_outline,
                           size: 28,
@@ -393,7 +393,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         contentPadding: const EdgeInsets.all(AppSpacing.sm),
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     TextField(
                       controller: _characters[i].negativeController,
                       minLines: 1,

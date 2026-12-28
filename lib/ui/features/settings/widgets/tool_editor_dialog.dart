@@ -225,10 +225,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpacing.mdLg),
         ],
         AppFieldLabel(label: l10n.toolFieldDescription),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         AppSoftContainer(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
@@ -240,12 +240,12 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.mdLg),
         AppFieldLabel(
           label: l10n.toolFieldSchema,
           trailing: _buildCopySchemaAction(context),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         AppSoftContainer(
           padding: const EdgeInsets.all(AppSpacing.md),
           child: SelectableText(
@@ -313,7 +313,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         TextField(
           controller: _schemaController,
           maxLines: 8,
@@ -330,7 +330,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         ),
         const SizedBox(height: AppSpacing.md),
         AppFieldLabel(label: l10n.toolFieldOutputTemplate),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         TextField(
           controller: _templateController,
           maxLines: 3,
@@ -356,7 +356,10 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
       tier: AppTactileTier.button,
       onTap: _copySchema,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: AppSpacing.xxs,
+      ),
       semanticButton: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

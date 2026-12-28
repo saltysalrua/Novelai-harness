@@ -171,7 +171,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
           children: [
             _FieldLabel(text: l10n.libraryEditFieldReferenceGuides),
             if (_preciseRefs.isNotEmpty || _vibeRefs.isNotEmpty) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppBadge.pill(
                 label: '${_preciseRefs.length + _vibeRefs.length}',
                 variant: AppBadgeVariant.neutral,
@@ -180,7 +180,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
             ],
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -229,14 +229,14 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
           const SizedBox(height: AppSpacing.sm),
           for (var i = 0; i < _preciseRefs.length; i++) ...[
             _buildPreciseDraftRow(context, i, _preciseRefs[i]),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
           ],
         ],
         if (_vibeRefs.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.xs),
           for (var i = 0; i < _vibeRefs.length; i++) ...[
             _buildVibeDraftRow(context, i, _vibeRefs[i]),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
           ],
         ],
       ],
@@ -261,7 +261,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         (savedPath != null && savedPath.isNotEmpty);
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -307,7 +307,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 variant: AppBadgeVariant.primary,
                 fontSize: 9.5,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Expanded(
                 child: AppDropdown<NaiPreciseRefType>(
                   value: draft.type,
@@ -328,7 +328,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 ),
               ),
               if (draft.type.supportsPreferSameOutfit) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppTooltip(
                   triggerMode: TooltipTriggerMode.longPress,
                   message: l10n.referencePreferSameOutfit,
@@ -420,7 +420,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         (draft.savedRawPath != null && draft.savedRawPath!.trim().isNotEmpty);
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -466,7 +466,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 variant: AppBadgeVariant.neutral,
                 fontSize: 9.5,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Expanded(
                 child: Text(
                   draft.displayName,
@@ -593,7 +593,10 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                 : _selectedCategory == category,
             variant: AppToolChipVariant.tinted,
             unselectedBackgroundColor: colors.elevatedBackground,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smMd,
+              vertical: AppSpacing.xsSm,
+            ),
             radius: AppRadius.md,
             onTap: () {
               _mutateState(() {

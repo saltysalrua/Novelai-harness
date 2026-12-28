@@ -492,7 +492,7 @@ class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
         onTap: widget.onTap,
         child: Container(
           height: widget.height,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(AppRadius.md - 2),
@@ -500,7 +500,7 @@ class _ContextMenuItemRowState extends State<_ContextMenuItemRow> {
           child: Row(
             children: [
               Icon(widget.icon, size: 16, color: widget.iconColor),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               Expanded(
                 child: Text(
                   widget.label,

@@ -383,7 +383,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
                     onPressed: () => _applyStep(-widget.stepSize),
                   ),
                   if (hasReset) ...[
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     AppIconButton(
                       key: const Key('resize_step_reset'),
                       icon: Icons.restart_alt_rounded,
@@ -394,7 +394,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
                       onPressed: _applyReset,
                     ),
                   ],
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   AppIconButton(
                     key: const Key('resize_step_increase'),
                     icon: isVertical

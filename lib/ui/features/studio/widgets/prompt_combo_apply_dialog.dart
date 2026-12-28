@@ -181,9 +181,9 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
           controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.xl,
-            6,
+            AppSpacing.xsSm,
             AppSpacing.xl,
-            14,
+            AppSpacing.mdLg,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -205,7 +205,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     child: _buildPromptModeSelector(context),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.smMd),
               ],
 
               // 2. 精准参考勾选区块
@@ -232,7 +232,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     });
                   },
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 for (final ref in _combo.preciseReferences) ...[
                   _SelectableAssetTile(
                     checked: _selectedPreciseIds.contains(ref.id),
@@ -254,7 +254,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                       });
                     },
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                 ],
                 const SizedBox(height: AppSpacing.xs),
               ],
@@ -282,7 +282,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     });
                   },
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 for (final vibe in _combo.vibeReferences) ...[
                   _SelectableAssetTile(
                     checked: _selectedVibeIds.contains(vibe.id),
@@ -301,16 +301,16 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                       });
                     },
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                 ],
               ],
 
               // 4. 参考图追加 / 替换方式
               if (hasAnyRefSelected) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: AppSpacing.smMd,
                     vertical: AppSpacing.sm,
                   ),
                   decoration: BoxDecoration(
@@ -339,7 +339,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                           onValueChanged: (v) =>
                               setState(() => _replaceReferences = v),
                           itemPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: AppSpacing.smMd,
                             vertical: AppSpacing.xs,
                           ),
                           items: [
@@ -439,7 +439,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
     return Row(
       children: [
         Icon(icon, size: 14, color: colors.textSecondary),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpacing.xsSm),
         Expanded(
           child: Text(
             title,
@@ -487,7 +487,7 @@ class _SectionCard extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       decoration: BoxDecoration(
         color: colors.elevatedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -530,7 +530,7 @@ class _SectionCard extends StatelessWidget {
                           color: colors.textPrimary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         subtitle,
                         maxLines: 2,
@@ -586,7 +586,10 @@ class _SelectableAssetTile extends StatelessWidget {
       hoverBorderColor: checked
           ? colors.primary.withValues(alpha: 0.55)
           : colors.borderHover,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: 7,
+      ),
       semanticLabel: title,
       semanticToggled: checked,
       child: Row(
@@ -626,7 +629,7 @@ class _SelectableAssetTile extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

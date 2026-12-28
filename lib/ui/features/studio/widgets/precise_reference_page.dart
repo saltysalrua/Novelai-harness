@@ -321,7 +321,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 selectedValue: subTab,
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
-                  horizontal: 6,
+                  horizontal: AppSpacing.xsSm,
                   vertical: 5,
                 ),
                 fontSize: 12,
@@ -493,7 +493,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               ),
             ],
             if (refs.isNotEmpty) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.bookmark_add_outlined,
                 size: 28,
@@ -503,7 +503,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 onPressed: () =>
                     _saveCurrentRefsToLibrary(context, vm, isVibe: false),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.delete_sweep_outlined,
                 size: 28,
@@ -638,7 +638,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
               ),
             ],
             if (vibes.isNotEmpty) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.bookmark_add_outlined,
                 size: 28,
@@ -648,7 +648,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
                 onPressed: () =>
                     _saveCurrentRefsToLibrary(context, vm, isVibe: true),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.delete_sweep_outlined,
                 size: 28,
@@ -802,7 +802,7 @@ class _PreciseReferencePageState extends State<PreciseReferencePage> {
           children: [
             Expanded(child: PageHeader(title: l10n.img2imgTabTitle)),
             if (img2img != null) ...[
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.delete_sweep_outlined,
                 size: 28,

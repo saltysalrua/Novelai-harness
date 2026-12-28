@@ -1024,9 +1024,13 @@ final RegExp _rawSizedBoxCallPattern = RegExp(
 final RegExp _numericLiteralArgPattern = RegExp(r'^\d+(?:\.\d+)?$');
 
 final Map<double, String> _exactSpacingScaleTokens = {
+  2.0: 'AppSpacing.xxs',
   4.0: 'AppSpacing.xs',
+  6.0: 'AppSpacing.xsSm',
   8.0: 'AppSpacing.sm',
+  10.0: 'AppSpacing.smMd',
   12.0: 'AppSpacing.md',
+  14.0: 'AppSpacing.mdLg',
   16.0: 'AppSpacing.lg',
   20.0: 'AppSpacing.xl',
   24.0: 'AppSpacing.xxl',
@@ -1471,8 +1475,8 @@ List<String> _splitTopLevelArgs(String inner) {
 
 /// 静态间距 Token 门禁：
 /// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）命中 `AppSpacing` 标尺
-///    (`4` / `8` / `12` / `16` / `20` / `24`) 的裸数字 `EdgeInsets.*` 与无子组件单轴
-///    间隔 `SizedBox(width: ...)` / `SizedBox(height: ...)`；
+///    (`2` / `4` / `6` / `8` / `10` / `12` / `14` / `16` / `20` / `24`) 的裸数字
+///    `EdgeInsets.*` 与无子组件单轴间隔 `SizedBox(width: ...)` / `SizedBox(height: ...)`；
 /// 2. 对非标尺存量裸数字间距调用执行对称精确棘轮 (`kRawSpacingBaseline`)，禁止新增并在
 ///    清理存量时要求同步收紧基线；允许 `EdgeInsets.zero`、`SizedBox.shrink()` 与
 ///    带 `child` 或双轴尺寸的 `SizedBox`。
@@ -1481,6 +1485,8 @@ bool runAppSpacingTokenGate(
   DateTime scriptStart, {
   String rootDir = '.',
   bool emitOutput = true,
+  Map<String, int> baseline = kRawSpacingBaseline,
+  List<String>? exactViolationsOut,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
@@ -1596,9 +1602,11 @@ bool runAppSpacingTokenGate(
     }
   }
 
+  exactViolationsOut?.addAll(exactMatchViolations);
+
   final ratchet = evaluateSymmetricRatchet(
     actualCounts: actualOffScaleCounts,
-    baseline: kRawSpacingBaseline,
+    baseline: baseline,
     formatRegression: (path, actual, allowed) =>
         '$path: 裸间距调用超出基线 (actual=$actual, baseline=$allowed)',
     formatStale: (path, actual, allowed) =>
@@ -1608,7 +1616,7 @@ bool runAppSpacingTokenGate(
   if (exactMatchViolations.isNotEmpty || ratchet.hasFailures) {
     if (exactMatchViolations.isNotEmpty) {
       reporter.error(
-        '[gates] 检测到 ${exactMatchViolations.length} 处命中 AppSpacing 标尺的裸数字间距调用（请统一使用 AppSpacing.xs/sm/md/lg/xl/xxl）：',
+        '[gates] 检测到 ${exactMatchViolations.length} 处命中 AppSpacing 标尺的裸数字间距调用（请统一使用 AppSpacing.xxs/xs/xsSm/sm/smMd/md/mdLg/lg/xl/xxl）：',
       );
       for (final v in exactMatchViolations) {
         reporter.error('  - $v');

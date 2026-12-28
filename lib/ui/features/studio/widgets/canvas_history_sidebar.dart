@@ -554,7 +554,7 @@ class HistorySidebarHeader extends StatelessWidget {
                   ),
                 ),
                 if (galleryCount > 0) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   AppBadge(
                     label: '$galleryCount',
                     variant: AppBadgeVariant.neutral,

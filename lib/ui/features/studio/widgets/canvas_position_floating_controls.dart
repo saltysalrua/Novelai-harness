@@ -157,7 +157,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
         iconSize: 16,
         height: 38,
         radius: AppRadius.pill,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.mdLg),
         onPressed: onPressed,
       ),
     );
@@ -212,7 +212,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
                   surface: AppFloatingDockSurface.tonalPill,
                   radius: AppRadius.pill,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
+                    horizontal: AppSpacing.xsSm,
                     vertical: 5,
                   ),
                   child: SingleChildScrollView(
