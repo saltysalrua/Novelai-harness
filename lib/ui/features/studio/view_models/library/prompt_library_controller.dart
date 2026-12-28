@@ -121,6 +121,16 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     }
   }
 
+  /// 在本地持久化变更期间暂缓自动云同步，避免前一次变更的防抖定时器在落盘中途触发竞争。
+  Future<T> _runWithAutoSyncSuppressed<T>(Future<T> Function() action) async {
+    beginAutoSyncSuppression();
+    try {
+      return await action();
+    } finally {
+      endAutoSyncSuppression();
+    }
+  }
+
   /// 供外部子控制器（如后台整理器）通知词库视图同步刷新状态。
   void notifyExternalChange() => notifyListeners();
 
@@ -316,61 +326,66 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   }
 
   /// 添加新词组合条目
-  Future<PromptComboEntry> addEntry(PromptComboEntry entry) async {
-    final created = await _libraryService.addEntry(entry);
-    _adoptEntriesSnapshot(_libraryService.cachedEntries);
-    scheduleAutoSync();
-    return created;
-  }
+  Future<PromptComboEntry> addEntry(PromptComboEntry entry) =>
+      _runWithAutoSyncSuppressed(() async {
+        final created = await _libraryService.addEntry(entry);
+        _adoptEntriesSnapshot(_libraryService.cachedEntries);
+        scheduleAutoSync();
+        return created;
+      });
 
   /// 批量添加新词组合条目（单次落盘与索引重建）
-  Future<List<PromptComboEntry>> addEntries(
-    List<PromptComboEntry> entries,
-  ) async {
-    if (entries.isEmpty) return const [];
-    final created = await _libraryService.addEntries(entries);
-    _adoptEntriesSnapshot(_libraryService.cachedEntries);
-    scheduleAutoSync();
-    return created;
+  Future<List<PromptComboEntry>> addEntries(List<PromptComboEntry> entries) {
+    if (entries.isEmpty) return Future.value(const []);
+    return _runWithAutoSyncSuppressed(() async {
+      final created = await _libraryService.addEntries(entries);
+      _adoptEntriesSnapshot(_libraryService.cachedEntries);
+      scheduleAutoSync();
+      return created;
+    });
   }
 
   /// 更新词组合条目
-  Future<void> updateEntry(PromptComboEntry entry) async {
-    await _libraryService.updateEntry(entry);
-    _adoptEntriesSnapshot(_libraryService.cachedEntries);
-    scheduleAutoSync();
-  }
+  Future<void> updateEntry(PromptComboEntry entry) =>
+      _runWithAutoSyncSuppressed(() async {
+        await _libraryService.updateEntry(entry);
+        _adoptEntriesSnapshot(_libraryService.cachedEntries);
+        scheduleAutoSync();
+      });
 
   /// 批量更新词组合条目（单次落盘与索引重建）
-  Future<void> updateEntries(List<PromptComboEntry> entries) async {
-    if (entries.isEmpty) return;
-    await _libraryService.updateEntries(entries);
-    _adoptEntriesSnapshot(_libraryService.cachedEntries);
-    scheduleAutoSync();
+  Future<void> updateEntries(List<PromptComboEntry> entries) {
+    if (entries.isEmpty) return Future.value();
+    return _runWithAutoSyncSuppressed(() async {
+      await _libraryService.updateEntries(entries);
+      _adoptEntriesSnapshot(_libraryService.cachedEntries);
+      scheduleAutoSync();
+    });
   }
 
   /// 删除词组合条目
-  Future<void> deleteEntry(String id) async {
+  Future<void> deleteEntry(String id) => _runWithAutoSyncSuppressed(() async {
     await _libraryService.deleteEntry(id);
     _adoptEntriesSnapshot(_libraryService.cachedEntries);
     scheduleAutoSync();
-  }
+  });
 
   /// 批量删除词组合条目（单次落盘与索引重建）
-  Future<int> deleteEntries(Iterable<String> ids) async {
-    final removed = await _libraryService.deleteEntries(ids);
-    if (removed > 0) {
-      _adoptEntriesSnapshot(_libraryService.cachedEntries);
-      scheduleAutoSync();
-    }
-    return removed;
-  }
+  Future<int> deleteEntries(Iterable<String> ids) =>
+      _runWithAutoSyncSuppressed(() async {
+        final removed = await _libraryService.deleteEntries(ids);
+        if (removed > 0) {
+          _adoptEntriesSnapshot(_libraryService.cachedEntries);
+          scheduleAutoSync();
+        }
+        return removed;
+      });
 
   /// 批量将多个词条收录到指定系列（传空字符串可移出系列）
   Future<int> assignEntriesToSeries(
     Iterable<String> entryIds,
     String seriesName,
-  ) async {
+  ) => _runWithAutoSyncSuppressed(() async {
     final changed = await _libraryService.assignEntriesToSeries(
       entryIds,
       seriesName,
@@ -380,20 +395,21 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
       scheduleAutoSync();
     }
     return changed;
-  }
+  });
 
   /// 重命名或解散指定系列（[newSeriesName] 为空时仅移出系列，不删除词条）
-  Future<int> renameSeries(String oldSeriesName, String newSeriesName) async {
-    final changed = await _libraryService.renameSeries(
-      oldSeriesName,
-      newSeriesName,
-    );
-    if (changed > 0) {
-      _adoptEntriesSnapshot(_libraryService.cachedEntries);
-      scheduleAutoSync();
-    }
-    return changed;
-  }
+  Future<int> renameSeries(String oldSeriesName, String newSeriesName) =>
+      _runWithAutoSyncSuppressed(() async {
+        final changed = await _libraryService.renameSeries(
+          oldSeriesName,
+          newSeriesName,
+        );
+        if (changed > 0) {
+          _adoptEntriesSnapshot(_libraryService.cachedEntries);
+          scheduleAutoSync();
+        }
+        return changed;
+      });
 
   // ------------------------- 待整理区 (Inbox) -------------------------
 
@@ -470,11 +486,12 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   }
 
   /// 更新待整理区条目（用于详情弹窗内手动编辑主/角色提示词）
-  Future<void> updateInboxItem(PromptInboxItem item) async {
-    await _libraryService.updateInboxItem(item);
-    _adoptInboxSnapshot(_libraryService.cachedInboxItems);
-    scheduleAutoSync();
-  }
+  Future<void> updateInboxItem(PromptInboxItem item) =>
+      _runWithAutoSyncSuppressed(() async {
+        await _libraryService.updateInboxItem(item);
+        _adoptInboxSnapshot(_libraryService.cachedInboxItems);
+        scheduleAutoSync();
+      });
 
   /// 删除单条待整理区条目
   Future<void> deleteInboxItem(String id) async {
@@ -482,21 +499,22 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   }
 
   /// 批量删除待整理区条目
-  Future<int> deleteInboxItems(Iterable<String> ids) async {
-    final removed = await _libraryService.deleteInboxItems(ids);
-    if (removed > 0) {
-      _adoptInboxSnapshot(_libraryService.cachedInboxItems);
-      scheduleAutoSync();
-    }
-    return removed;
-  }
+  Future<int> deleteInboxItems(Iterable<String> ids) =>
+      _runWithAutoSyncSuppressed(() async {
+        final removed = await _libraryService.deleteInboxItems(ids);
+        if (removed > 0) {
+          _adoptInboxSnapshot(_libraryService.cachedInboxItems);
+          scheduleAutoSync();
+        }
+        return removed;
+      });
 
   /// 清空待整理区
-  Future<void> clearInbox() async {
+  Future<void> clearInbox() => _runWithAutoSyncSuppressed(() async {
     await _libraryService.clearInboxItems();
     _adoptInboxSnapshot(_libraryService.cachedInboxItems);
     scheduleAutoSync();
-  }
+  });
 
   // ------------------------- 预览图与参考快照 -------------------------
 

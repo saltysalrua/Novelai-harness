@@ -1108,7 +1108,9 @@ void main() {
         await vm.init();
         // Wait for startup background auto-sync to complete
         await _waitUntil(
-          () => vm.library.entries.any((e) => e.id == 'remote_seed'),
+          () =>
+              vm.library.entries.any((e) => e.id == 'remote_seed') &&
+              !vm.library.isSyncing,
         );
         expect(vm.library.entries.any((e) => e.id == 'remote_seed'), isTrue);
 
