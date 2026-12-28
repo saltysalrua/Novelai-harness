@@ -1,5 +1,72 @@
 part of 'cloud_sync_diff_dialog.dart';
 
+class _DiffRowListView extends StatelessWidget {
+  final ScrollController controller;
+  final EdgeInsetsGeometry padding;
+  final List<_DiffListRow> rows;
+  final bool interactive;
+  final CloudSyncResolution Function(CloudSyncDiffItem item) resolutionFor;
+  final bool Function(_DiffItemRow row) isExpanded;
+  final void Function(_DiffItemRow row) onToggleExpand;
+  final void Function(CloudSyncDiffItem item, CloudSyncResolution next)?
+  onResolutionChanged;
+
+  const _DiffRowListView({
+    required this.controller,
+    required this.padding,
+    required this.rows,
+    required this.interactive,
+    required this.resolutionFor,
+    required this.isExpanded,
+    required this.onToggleExpand,
+    this.onResolutionChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    return ListView.builder(
+      controller: controller,
+      padding: padding,
+      itemCount: rows.length,
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        return switch (row) {
+          _DiffConflictHeaderRow(:final count) => _ScopeGroupHeader(
+            key: ValueKey<String>(row.rowKey),
+            title: l10n.cloudSyncDiffActionConflict,
+            icon: Icons.warning_amber_rounded,
+            accentColor: colors.warning,
+            count: count,
+          ),
+          _DiffScopeHeaderRow(:final scope, :final count) => _ScopeGroupHeader(
+            key: ValueKey<String>(row.rowKey),
+            title: cloudSyncScopeLabel(l10n, scope),
+            icon: cloudSyncScopeIcon(scope),
+            count: count,
+          ),
+          _DiffItemRow(:final item) => _DiffItemCard(
+            key: ValueKey<String>(row.rowKey),
+            item: item,
+            resolution: resolutionFor(item),
+            expanded: isExpanded(row),
+            interactive: interactive,
+            onToggleExpand: () => onToggleExpand(row),
+            onResolutionChanged: (next) =>
+                onResolutionChanged?.call(item, next),
+          ),
+          _DiffSpacerRow() => SizedBox(
+            key: ValueKey<String>(row.rowKey),
+            height: 10,
+          ),
+        };
+      },
+    );
+  }
+}
+
 class _ScopeGroupHeader extends StatelessWidget {
   final String title;
   final IconData? icon;
