@@ -36,12 +36,6 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     final hasImage =
         _previewBytes != null || (rawPath != null && rawPath.isNotEmpty);
 
-    final ImageProvider<Object>? image = _previewBytes != null
-        ? MemoryImage(_previewBytes!)
-        : (rawPath != null && rawPath.isNotEmpty)
-        ? localFileImageProvider(rawPath)
-        : null;
-
     final Widget emptyStage = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 260, maxHeight: 200),
@@ -83,7 +77,6 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
     );
 
     Widget buildFittedImage() {
-      final baseImage = image!;
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final screenSize = MediaQuery.sizeOf(context);
       return LayoutBuilder(
@@ -103,15 +96,12 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
 
           final maxDecodeWidth = quantizeDecodePx(logicalWidth);
           final maxDecodeHeight = quantizeDecodePx(logicalHeight);
-          final imgWidget = Image(
-            image: ResizeImage(
-              baseImage,
-              width: maxDecodeWidth,
-              height: maxDecodeHeight,
-              policy: ResizeImagePolicy.fit,
-            ),
+          final imgWidget = AppBoundedImage(
+            bytes: _previewBytes,
+            filePath: _previewBytes == null ? rawPath : null,
+            cacheWidth: maxDecodeWidth,
+            cacheHeight: maxDecodeHeight,
             fit: BoxFit.contain,
-            gaplessPlayback: true,
             errorBuilder: (_, _, _) => emptyStage,
           );
           final ratio = _previewAspectRatio;
@@ -155,7 +145,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
               ? Border.all(color: colors.primary, width: 1.5)
               : null,
         ),
-        child: !hasImage || image == null ? emptyStage : buildFittedImage(),
+        child: !hasImage ? emptyStage : buildFittedImage(),
       ),
     );
   }

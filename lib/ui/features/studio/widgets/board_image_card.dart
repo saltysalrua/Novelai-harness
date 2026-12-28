@@ -1,14 +1,15 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
@@ -67,11 +68,11 @@ class _BoardImageCardState extends State<BoardImageCard> {
   final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
   final ValueNotifier<bool> _isCardDragging = ValueNotifier<bool>(false);
 
-  // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，拖拽期间冻结 cacheWidth)
+  // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，拖拽期间冻结解码边界)
   final ValueNotifier<Size?> _liveCardSize = ValueNotifier<Size?>(null);
   Size? _resizeStartSize;
   Offset? _resizeAccumDelta;
-  int? _frozenCacheWidth;
+  ({int width, int height})? _frozenCacheSize;
 
   // 图片主体 Stack 的全局键 (把指针全局坐标换算为归一化画布坐标)
   final GlobalKey _canvasStackKey = GlobalKey();
@@ -85,20 +86,37 @@ class _BoardImageCardState extends State<BoardImageCard> {
     super.dispose();
   }
 
-  int _computeCacheWidth(BuildContext context, double displayWidth) {
+  ({int width, int height}) _computeCacheSize(
+    BuildContext context,
+    Size displaySize,
+  ) {
     final image = widget.imageNode.image;
-    final target =
-        (displayWidth *
-                widget.decodeScale *
-                MediaQuery.devicePixelRatioOf(context))
-            .ceil();
-    return (((target + 127) ~/ 128) * 128).clamp(1, image.params.width);
+    final platform = context.platform;
+    final isDesktop =
+        !kIsWeb &&
+        (platform == TargetPlatform.windows ||
+            platform == TargetPlatform.linux ||
+            platform == TargetPlatform.macOS);
+    final rawDpr = MediaQuery.devicePixelRatioOf(context);
+    final effectiveDpr = isDesktop ? rawDpr : math.min(rawDpr, 2.0);
+    final maxDecodeSide = isDesktop ? 4096 : 2048;
+
+    int quantize(double logicalExtent, int nativeMax) {
+      final upper = math.min(nativeMax, maxDecodeSide).clamp(1, maxDecodeSide);
+      final rawPx = logicalExtent * widget.decodeScale * effectiveDpr;
+      if (!rawPx.isFinite || rawPx <= 0) return math.min(128, upper);
+      return (((rawPx.ceil() + 127) ~/ 128) * 128).clamp(1, upper);
+    }
+
+    return (
+      width: quantize(displaySize.width, image.params.width),
+      height: quantize(displaySize.height, image.params.height),
+    );
   }
 
   Widget _buildImage(BuildContext context, Size size) {
     final image = widget.imageNode.image;
-    final cacheWidth =
-        _frozenCacheWidth ?? _computeCacheWidth(context, size.width);
+    final cacheSize = _frozenCacheSize ?? _computeCacheSize(context, size);
     Widget fallback() {
       final thumb = widget.viewModel.canvas.getThumbnailBytes(image);
       return thumb != null && thumb.isNotEmpty
@@ -107,25 +125,19 @@ class _BoardImageCardState extends State<BoardImageCard> {
     }
 
     final path = image.displayFilePath;
-    if (path != null && path.isNotEmpty) {
-      // FileImage 的 key 不持有整张 PNG；引擎按显示档位解码，原图仍供审查/修复懒加载。
-      return LocalFileImage(
-        path: path,
+    final hasFile = path != null && path.isNotEmpty;
+    if (hasFile || image.bytes.isNotEmpty) {
+      return AppBoundedImage(
+        filePath: hasFile ? path : null,
+        bytes: hasFile ? null : image.bytes,
+        cacheWidth: cacheSize.width,
+        cacheHeight: cacheSize.height,
         fit: BoxFit.contain,
-        gaplessPlayback: true,
-        cacheWidth: cacheWidth,
+        filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => fallback(),
       );
     }
-    return image.bytes.isNotEmpty
-        ? Image.memory(
-            image.bytes,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            cacheWidth: cacheWidth,
-            errorBuilder: (_, _, _) => fallback(),
-          )
-        : fallback();
+    return fallback();
   }
 
   @override
@@ -312,7 +324,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
         Size(widget.imageNode.width, widget.imageNode.height);
     _resizeStartSize = startSize;
     _resizeAccumDelta = Offset.zero;
-    _frozenCacheWidth = _computeCacheWidth(context, startSize.width);
+    _frozenCacheSize = _computeCacheSize(context, startSize);
   }
 
   /// 卡片本地缩放：累积指针增量计算新尺寸 (Shift 锁定宽高比)
@@ -342,17 +354,17 @@ class _BoardImageCardState extends State<BoardImageCard> {
     widget.live.setNodeSize(widget.imageNode.id, next);
   }
 
-  /// 卡片缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸，解冻 cacheWidth
+  /// 卡片缩放结束：一次性提交到 ViewModel 并清空本地实时尺寸，解冻解码边界
   void _commitCardResize() {
     if (_resizeStartSize == null &&
         _liveCardSize.value == null &&
-        _frozenCacheWidth == null) {
+        _frozenCacheSize == null) {
       return;
     }
     final finalSize = _liveCardSize.value;
     _resizeStartSize = null;
     _resizeAccumDelta = null;
-    _frozenCacheWidth = null;
+    _frozenCacheSize = null;
     if (finalSize != null) {
       widget.viewModel.board.resizeImageNode(
         widget.imageNode.id,
@@ -564,53 +576,59 @@ class _BoardAnnotationDrawLayer extends StatelessWidget {
       valueListenable: isWireDragging,
       builder: (context, dragging, child) =>
           dragging ? const SizedBox.shrink() : child!,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onPanStart: (details) {
-          if (toolMode != AnnotationToolMode.rect) return;
-          final norm = normalizeBoardPoint(details.localPosition, canvasSize);
-          creatingSelection.value = (start: norm, current: norm);
-        },
-        onPanUpdate: (details) {
-          final creating = creatingSelection.value;
-          if (creating == null) return;
-          creatingSelection.value = (
-            start: creating.start,
-            current: normalizeBoardPoint(details.localPosition, canvasSize),
-          );
-        },
-        onPanEnd: (_) {
-          final creating = creatingSelection.value;
-          if (creating != null) {
-            final rect = Rect.fromPoints(creating.start, creating.current);
-            final pxW = rect.width * canvasSize.width;
-            final pxH = rect.height * canvasSize.height;
-            if (pxW >= 10.0 && pxH >= 10.0) {
-              final nextIdx = imageNode.annotations.length;
-              final newAnn = ImageAnnotation.rect(
-                normalizedRect: rect,
-                colorIndex: nextIdx % kAnnotationPalette.length,
-              );
-              unawaited(
-                viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn),
-              );
+      child: MouseRegion(
+        cursor: SystemMouseCursors.precise,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (details) {
+            if (toolMode != AnnotationToolMode.rect) return;
+            final norm = normalizeBoardPoint(details.localPosition, canvasSize);
+            creatingSelection.value = (start: norm, current: norm);
+          },
+          onPanUpdate: (details) {
+            final creating = creatingSelection.value;
+            if (creating == null) return;
+            creatingSelection.value = (
+              start: creating.start,
+              current: normalizeBoardPoint(details.localPosition, canvasSize),
+            );
+          },
+          onPanEnd: (_) {
+            final creating = creatingSelection.value;
+            if (creating != null) {
+              final rect = Rect.fromPoints(creating.start, creating.current);
+              final pxW = rect.width * canvasSize.width;
+              final pxH = rect.height * canvasSize.height;
+              if (pxW >= 10.0 && pxH >= 10.0) {
+                final nextIdx = imageNode.annotations.length;
+                final newAnn = ImageAnnotation.rect(
+                  normalizedRect: rect,
+                  colorIndex: nextIdx % kAnnotationPalette.length,
+                );
+                unawaited(
+                  viewModel.board.addAnnotationToImageNode(
+                    imageNode.id,
+                    newAnn,
+                  ),
+                );
+              }
             }
-          }
-          creatingSelection.value = null;
-        },
-        onPanCancel: () => creatingSelection.value = null,
-        onTapUp: (details) {
-          if (toolMode != AnnotationToolMode.point) return;
-          final norm = normalizeBoardPoint(details.localPosition, canvasSize);
-          final nextIdx = imageNode.annotations.length;
-          final newAnn = ImageAnnotation.point(
-            normalizedPoint: norm,
-            colorIndex: nextIdx % kAnnotationPalette.length,
-          );
-          unawaited(
-            viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn),
-          );
-        },
+            creatingSelection.value = null;
+          },
+          onPanCancel: () => creatingSelection.value = null,
+          onTapUp: (details) {
+            if (toolMode != AnnotationToolMode.point) return;
+            final norm = normalizeBoardPoint(details.localPosition, canvasSize);
+            final nextIdx = imageNode.annotations.length;
+            final newAnn = ImageAnnotation.point(
+              normalizedPoint: norm,
+              colorIndex: nextIdx % kAnnotationPalette.length,
+            );
+            unawaited(
+              viewModel.board.addAnnotationToImageNode(imageNode.id, newAnn),
+            );
+          },
+        ),
       ),
     );
   }

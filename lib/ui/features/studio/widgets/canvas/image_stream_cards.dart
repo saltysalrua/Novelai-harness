@@ -141,8 +141,9 @@ class CanvasImageCard extends StatefulWidget {
 }
 
 class _CanvasImageCardState extends State<CanvasImageCard> {
-  // 保持当前卡片已解码的高水位宽度，拖拽分割线缩窄画板时不降档重解码
+  // 保持当前卡片已解码的宽高水位，微调分割线时不抖动重解码，大幅缩窄时允许降档释放内存
   int _retainedCacheWidth = 0;
+  int _retainedCacheHeight = 0;
 
   @override
   void didUpdateWidget(covariant CanvasImageCard oldWidget) {
@@ -150,6 +151,7 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
     if (oldWidget.item.id != widget.item.id ||
         oldWidget.compact != widget.compact) {
       _retainedCacheWidth = 0;
+      _retainedCacheHeight = 0;
     }
   }
 
@@ -172,23 +174,41 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
     final isPositionOverlayActive =
         isEditingPositions && isSelected && isAspectMatching;
 
-    // 按实际显示尺寸解码：移动端限制有效 DPR <= 2.0 且 cacheWidth <= 900，
-    // 采用 256px 步进 + 挂载期高水位保留，避免拖拽分页线反复跨档重解码
+    // 按实际显示尺寸计算宽高解码边界：移动端限制有效 DPR <= 2.0 且上限 900px，
+    // 采用 256px 步进与滞回降档（缩小 >= 512px 时降档），避免竖图过解与分割线抖动重解码
     final displayWidth = maxCardWidth < maxCardHeight * itemAspect
         ? maxCardWidth
         : maxCardHeight * itemAspect;
+    final displayHeight = itemAspect > 0
+        ? displayWidth / itemAspect
+        : maxCardHeight;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final effectiveDpr = compact ? (dpr > 2.0 ? 2.0 : dpr) : dpr;
-    final maxCacheWidth = compact ? 900 : 4096;
-    final neededCacheWidth =
-        (((displayWidth * effectiveDpr) / 256.0).ceil() * 256).clamp(
-          256,
-          maxCacheWidth,
-        );
-    final cacheWidth = math
-        .max(_retainedCacheWidth, neededCacheWidth)
-        .clamp(256, maxCacheWidth);
+    final maxCacheSide = compact ? 900 : 4096;
+    int quantizeCacheSide(double logicalPx) {
+      if (!logicalPx.isFinite || logicalPx <= 0) return 256;
+      return (((logicalPx * effectiveDpr) / 256.0).ceil() * 256).clamp(
+        256,
+        maxCacheSide,
+      );
+    }
+
+    final neededCacheWidth = quantizeCacheSide(displayWidth);
+    final neededCacheHeight = quantizeCacheSide(displayHeight);
+    final cacheWidth =
+        (_retainedCacheWidth == 0 ||
+            neededCacheWidth >= _retainedCacheWidth ||
+            _retainedCacheWidth - neededCacheWidth >= 512)
+        ? neededCacheWidth
+        : _retainedCacheWidth;
+    final cacheHeight =
+        (_retainedCacheHeight == 0 ||
+            neededCacheHeight >= _retainedCacheHeight ||
+            _retainedCacheHeight - neededCacheHeight >= 512)
+        ? neededCacheHeight
+        : _retainedCacheHeight;
     _retainedCacheWidth = cacheWidth;
+    _retainedCacheHeight = cacheHeight;
     final diskPath = item.displayFilePath;
     final useDiskFirst =
         item.bytes.isEmpty && diskPath != null && diskPath.isNotEmpty;
@@ -259,6 +279,7 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
                               fit: BoxFit.contain,
                               gaplessPlayback: true,
                               cacheWidth: cacheWidth,
+                              cacheHeight: cacheHeight,
                               frameBuilder: (context, child, frame, wasSync) {
                                 if (wasSync || frame != null) return child;
                                 final thumb = viewModel.canvas
@@ -285,6 +306,7 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
                             isSelected: isSelected,
                             diskPath: diskPath,
                             cacheWidth: cacheWidth,
+                            cacheHeight: cacheHeight,
                           ),
                         if (isPositionOverlayActive)
                           if (viewModel.canvas.isEditingWatermarkPosition)
@@ -314,6 +336,7 @@ class _CanvasImageBytesSlot extends StatefulWidget {
   final bool isSelected;
   final String? diskPath;
   final int cacheWidth;
+  final int cacheHeight;
 
   const _CanvasImageBytesSlot({
     required this.viewModel,
@@ -321,6 +344,7 @@ class _CanvasImageBytesSlot extends StatefulWidget {
     required this.isSelected,
     required this.diskPath,
     required this.cacheWidth,
+    required this.cacheHeight,
   });
 
   @override
@@ -428,11 +452,11 @@ class _CanvasImageBytesSlotState extends State<_CanvasImageBytesSlot> {
       ),
       child: hasImage
           ? SizedBox.expand(
-              child: Image.memory(
-                displayBytes,
+              child: AppBoundedImage(
+                bytes: displayBytes,
                 fit: BoxFit.contain,
-                gaplessPlayback: true,
                 cacheWidth: widget.cacheWidth,
+                cacheHeight: widget.cacheHeight,
               ),
             )
           : const SizedBox.expand(),

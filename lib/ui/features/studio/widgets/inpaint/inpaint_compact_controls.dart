@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_brush_slider.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 移动端 (compact == true) 3-Shape 悬浮毛玻璃顶栏（纯参数驱动）
 class InpaintCompactTopBar extends StatelessWidget {
@@ -299,7 +300,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
       child: ValueListenableBuilder<Matrix4>(
         valueListenable: transformListenable,
         builder: (context, matrix, _) {
-          final scale = matrix.getMaxScaleOnAxis();
+          final scale = readPlanarMatrixScale(matrix);
           final isDefaultView =
               (scale - 1.0).abs() < 0.02 &&
               matrix.storage[12].abs() < 8.0 &&

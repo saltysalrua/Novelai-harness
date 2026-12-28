@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
@@ -10,6 +9,7 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_canvas_surface.dart';
@@ -58,6 +58,7 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
       ValueNotifier<BoardLiveOverrides>(BoardLiveOverrides.empty);
   final Set<String> _focusedNoteIds = {};
   late final Listenable _wireRepaintListenable = Listenable.merge([
+    _transformController,
     _liveOverlays,
     _wireDrag,
   ]);
@@ -90,14 +91,19 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   void _updateImageViewport() {
     if (_viewportSize.isEmpty) return;
     final matrix = _transformController.value;
-    final scale = matrix.getMaxScaleOnAxis();
+    final scale = matrix.storage[0];
     if (!scale.isFinite || scale <= 0) return;
     final bounds = MatrixUtils.transformRect(
       Matrix4.inverted(matrix),
       Offset.zero & _viewportSize,
     );
-    final lod = math.pow(2, (math.log(scale) / math.ln2).ceil()).toDouble();
     final previous = _imageViewport.value;
+    final lod = computeHysteresisImageLod(
+      scale,
+      currentLod: previous.scale,
+      minLod: 0.25,
+      maxLod: 4.0,
+    );
     final safe = previous.bounds.deflate(120 / scale);
     if (previous.scale == lod &&
         safe.contains(bounds.topLeft) &&

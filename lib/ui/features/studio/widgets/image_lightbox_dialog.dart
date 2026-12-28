@@ -90,6 +90,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   late final TransformationController _transformationController;
   final ValueNotifier<double> _imageLodNotifier = ValueNotifier<double>(1.0);
+  final ValueNotifier<bool> _isPanningNotifier = ValueNotifier<bool>(false);
   late final AnimationController _zoomController;
   Matrix4Tween? _zoomTween;
   double? _wheelTargetScale;
@@ -98,6 +99,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   double _lastGestureScale = 1;
   int _gesturePointerCount = 0;
   bool _isScalingGesture = false;
+  Size _viewportSize = Size.zero;
   Uint8List? _activeBytes;
   bool _isLoading = false;
 
@@ -136,6 +138,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     _zoomController.dispose();
     _transformationController.dispose();
     _imageLodNotifier.dispose();
+    _isPanningNotifier.dispose();
     super.dispose();
   }
 
@@ -248,6 +251,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   void _handleScaleStart(ScaleStartDetails details) {
     _isScalingGesture = true;
+    _isPanningNotifier.value = true;
     _stopZoom();
     _lastFocalPoint = details.localFocalPoint;
     _lastGestureScale = 1;
@@ -272,7 +276,43 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   void _handleScaleEnd(ScaleEndDetails details) {
     _isScalingGesture = false;
+    _isPanningNotifier.value = false;
     _syncImageLod();
+  }
+
+  void _zoomByKeyboard(double factor) {
+    if (_viewportSize.isEmpty) return;
+    _stopZoom();
+    final targetScale = (_currentScale * factor).clamp(_minScale, _maxScale);
+    _animateTo(_scaleAround(targetScale, _viewportSize.center(Offset.zero)));
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      Navigator.of(context).pop();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      _zoomByKeyboard(1.25);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      _zoomByKeyboard(1 / 1.25);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
+      _stopZoom();
+      _animateTo(Matrix4.identity());
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _handleDoubleTap(Size viewportSize) {
@@ -289,16 +329,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   Widget build(BuildContext context) {
     return Focus(
       autofocus: true,
-      onKeyEvent: (node, event) {
-        if (event.logicalKey != LogicalKeyboardKey.escape) {
-          return KeyEventResult.ignored;
-        }
-        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        Navigator.of(context).pop();
-        return KeyEventResult.handled;
-      },
+      onKeyEvent: _handleKeyEvent,
       child: Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: EdgeInsets.zero,
@@ -308,6 +339,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
               constraints.maxWidth,
               constraints.maxHeight,
             );
+            _viewportSize = viewportSize;
 
             final isDesktop =
                 !kIsWeb &&
@@ -323,68 +355,97 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
               children: [
                 // 1. 全屏自由平移与滚轮纯缩放画板
                 Positioned.fill(
-                  child: Listener(
-                    onPointerDown: (_) => _stopZoom(),
-                    onPointerPanZoomStart: (_) => _stopZoom(),
-                    onPointerSignal: (event) =>
-                        _handlePointerSignal(event, viewportSize),
-                    child: AppScaleGestureRegion(
-                      onDoubleTap: () => _handleDoubleTap(viewportSize),
-                      onScaleStart: _handleScaleStart,
-                      onScaleUpdate: _handleScaleUpdate,
-                      onScaleEnd: _handleScaleEnd,
-                      // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
-                      // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
-                      child: ClipRect(
-                        child: ValueListenableBuilder<Matrix4>(
-                          valueListenable: _transformationController,
-                          builder: (context, matrix, child) =>
-                              Transform(transform: matrix, child: child),
-                          child: RepaintBoundary(
-                            child: Center(
-                              child: ValueListenableBuilder<double>(
-                                valueListenable: _imageLodNotifier,
-                                builder: (context, lod, _) {
-                                  final displayBytes =
-                                      (_activeBytes != null &&
-                                          _activeBytes!.isNotEmpty)
-                                      ? _activeBytes
-                                      : (widget.placeholderBytes != null &&
-                                            widget.placeholderBytes!.isNotEmpty)
-                                      ? widget.placeholderBytes
-                                      : null;
-                                  if (displayBytes == null) {
-                                    return const SizedBox(
-                                      width: 100,
-                                      height: 100,
-                                    );
-                                  }
-
-                                  int quantizeSide(double logicalExtent) {
-                                    final rawPx =
-                                        logicalExtent * effectiveDpr * lod;
-                                    if (!rawPx.isFinite || rawPx <= 0) {
-                                      return 128;
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _isPanningNotifier,
+                    builder: (context, isPanning, child) => MouseRegion(
+                      cursor: isPanning
+                          ? SystemMouseCursors.grabbing
+                          : SystemMouseCursors.grab,
+                      child: child,
+                    ),
+                    child: Listener(
+                      onPointerDown: (_) => _stopZoom(),
+                      onPointerUp: (_) {
+                        if (!_isScalingGesture && _isPanningNotifier.value) {
+                          _isPanningNotifier.value = false;
+                        }
+                      },
+                      onPointerCancel: (_) {
+                        if (!_isScalingGesture && _isPanningNotifier.value) {
+                          _isPanningNotifier.value = false;
+                        }
+                      },
+                      onPointerPanZoomStart: (_) => _stopZoom(),
+                      onPointerSignal: (event) =>
+                          _handlePointerSignal(event, viewportSize),
+                      child: AppScaleGestureRegion(
+                        onDoubleTap: () => _handleDoubleTap(viewportSize),
+                        onScaleStart: _handleScaleStart,
+                        onScaleUpdate: _handleScaleUpdate,
+                        onScaleEnd: _handleScaleEnd,
+                        // 手势与矩阵只有一个写入方；不叠加 InteractiveViewer 的
+                        // 触控板平移和拖拽惯性。松手即停，图片解码层不逐帧重建。
+                        child: ClipRect(
+                          child: ValueListenableBuilder<Matrix4>(
+                            valueListenable: _transformationController,
+                            builder: (context, matrix, child) =>
+                                Transform(transform: matrix, child: child),
+                            child: RepaintBoundary(
+                              child: Center(
+                                child: ValueListenableBuilder<double>(
+                                  valueListenable: _imageLodNotifier,
+                                  builder: (context, lod, _) {
+                                    final displayBytes =
+                                        (_activeBytes != null &&
+                                            _activeBytes!.isNotEmpty)
+                                        ? _activeBytes
+                                        : (widget.placeholderBytes != null &&
+                                              widget
+                                                  .placeholderBytes!
+                                                  .isNotEmpty)
+                                        ? widget.placeholderBytes
+                                        : null;
+                                    if (displayBytes == null) {
+                                      if (_isLoading) {
+                                        return const SizedBox(
+                                          width: 100,
+                                          height: 100,
+                                        );
+                                      }
+                                      return const Center(
+                                        child: Icon(
+                                          Icons.broken_image_outlined,
+                                          size: 48,
+                                          color: AppChromeColors
+                                              .onDarkOverlayMuted,
+                                        ),
+                                      );
                                     }
-                                    return ((rawPx / 128.0).ceil() * 128).clamp(
-                                      128,
-                                      maxDecodeSide,
-                                    );
-                                  }
 
-                                  return AppBoundedImage(
-                                    bytes: displayBytes,
-                                    cacheWidth: quantizeSide(
-                                      viewportSize.width,
-                                    ),
-                                    cacheHeight: quantizeSide(
-                                      viewportSize.height,
-                                    ),
-                                    filterQuality: lod > 1.0
-                                        ? FilterQuality.medium
-                                        : FilterQuality.low,
-                                  );
-                                },
+                                    int quantizeSide(double logicalExtent) {
+                                      final rawPx =
+                                          logicalExtent * effectiveDpr * lod;
+                                      if (!rawPx.isFinite || rawPx <= 0) {
+                                        return 128;
+                                      }
+                                      return ((rawPx / 128.0).ceil() * 128)
+                                          .clamp(128, maxDecodeSide);
+                                    }
+
+                                    return AppBoundedImage(
+                                      bytes: displayBytes,
+                                      cacheWidth: quantizeSide(
+                                        viewportSize.width,
+                                      ),
+                                      cacheHeight: quantizeSide(
+                                        viewportSize.height,
+                                      ),
+                                      filterQuality: lod > 1.0
+                                          ? FilterQuality.medium
+                                          : FilterQuality.low,
+                                    );
+                                  },
+                                ),
                               ),
                             ),
                           ),

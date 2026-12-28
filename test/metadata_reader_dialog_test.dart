@@ -423,5 +423,65 @@ void main() {
         expect(find.text('作为参考图导入'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'Closing MetadataReaderDialog evicts tall portrait preview from ImageCache',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final imageCache = PaintingBinding.instance.imageCache;
+        imageCache.clear();
+        imageCache.clearLiveImages();
+
+        final tall = img.Image(width: 120, height: 360);
+        final tallBytes = Uint8List.fromList(img.encodePng(tall));
+
+        await tester.pumpWidget(
+          buildLocalizedTestApp(
+            locale: const Locale('zh'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => MetadataReaderDialog.show(
+                    context,
+                    metadata: const ImageMetadataResult(
+                      software: 'NovelAI',
+                      width: 120,
+                      height: 360,
+                    ),
+                    imageBytes: tallBytes,
+                    fileName: 'portrait.png',
+                    viewModel: viewModel,
+                  ),
+                  child: const Text('Open Portrait'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Portrait'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        });
+        await tester.pump();
+
+        final cachedWhileOpen = imageCache.currentSizeBytes;
+        expect(cachedWhileOpen, greaterThan(0));
+
+        await tester.tap(find.byTooltip('关闭'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+        await tester.pump();
+
+        expect(imageCache.currentSizeBytes, lessThan(cachedWhileOpen));
+      },
+    );
   });
 }

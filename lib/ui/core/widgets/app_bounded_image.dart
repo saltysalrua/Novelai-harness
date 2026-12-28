@@ -37,6 +37,7 @@ class AppBoundedImage extends StatefulWidget {
   final BoxFit fit;
   final FilterQuality filterQuality;
   final ImageFrameBuilder? frameBuilder;
+  final ImageErrorWidgetBuilder? errorBuilder;
 
   const AppBoundedImage({
     super.key,
@@ -47,6 +48,7 @@ class AppBoundedImage extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.filterQuality = FilterQuality.low,
     this.frameBuilder,
+    this.errorBuilder,
   }) : assert(filePath != null || bytes != null),
        assert(cacheWidth != null || cacheHeight != null);
 
@@ -156,6 +158,7 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
         }
         return child;
       },
+      errorBuilder: widget.errorBuilder,
     );
   }
 }
