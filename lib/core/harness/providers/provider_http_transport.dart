@@ -452,6 +452,7 @@ class ProviderHttpTransport {
     bool resetEventAfterData = true,
     bool stopOnDone = true,
     bool treatEventLineAsSse = true,
+    void Function()? onSseDetected,
   }) async* {
     final prelude = StringBuffer();
     var sawSse = false;
@@ -469,6 +470,7 @@ class ProviderHttpTransport {
         if (isSseLine) {
           sawSse = true;
           prelude.clear();
+          onSseDetected?.call();
         } else {
           prelude.writeln(line);
           if (treatEventLineAsSse) {
@@ -590,6 +592,7 @@ class ProviderHttpTransport {
       await for (final frame in readSseOrPreludeFrames(
         streamedResponse,
         streamIdleTimeout: streamIdleTimeout,
+        onSseDetected: () => sawSse = true,
       )) {
         switch (frame) {
           case final SseJsonFrame sseFrame:
