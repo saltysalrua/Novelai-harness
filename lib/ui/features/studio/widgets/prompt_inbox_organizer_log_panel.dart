@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -214,21 +215,17 @@ class _PromptInboxOrganizerLogPanelState
                 ),
               )
             : context.flatFallbackBorder;
-        return Container(
+        return AppSoftContainer(
           margin: const EdgeInsets.fromLTRB(
             AppSpacing.xl,
             0,
             AppSpacing.xl,
             10,
           ),
-          decoration: BoxDecoration(
-            color: colors.cardBackground,
-            borderRadius: panelRadius,
-            boxShadow: context.shadowSurface,
-          ),
-          foregroundDecoration: panelBorder != null
-              ? BoxDecoration(borderRadius: panelRadius, border: panelBorder)
-              : null,
+          padding: EdgeInsets.zero,
+          borderRadius: panelRadius,
+          backgroundColor: colors.cardBackground,
+          border: panelBorder,
           clipBehavior: Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -12,11 +12,10 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copyable_box.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
 import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -559,45 +558,34 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           final neg = idx < meta.characterNegativePrompts.length
               ? meta.characterNegativePrompts[idx]
               : '';
-          return Container(
+          return AppSoftContainer(
             margin: const EdgeInsets.only(bottom: 6),
             padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: context.flatFallbackBorder,
-              boxShadow: context.shadowSurface,
-            ),
-            child: AppSurfaceToneScope(
-              tone: AppSurfaceTone.elevated,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.charPromptDefaultName(idx + 1),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.primary,
-                    ),
+            radius: AppRadius.md,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.charPromptDefaultName(idx + 1),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
                   ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                SelectableText(
+                  prompt,
+                  style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                ),
+                if (neg.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.xs),
                   SelectableText(
-                    prompt,
-                    style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                    l10n.metadataNegativePrefix(neg),
+                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
                   ),
-                  if (neg.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    SelectableText(
-                      l10n.metadataNegativePrefix(neg),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           );
         }),
@@ -681,28 +669,18 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
         tooltip: l10n.metadataCopyRawTooltip,
         onPressed: () => _copyText(rawJson, l10n.metadataCopiedRaw),
       ),
-      child: ConstrainedBox(
+      child: AppSoftContainer(
         constraints: const BoxConstraints(maxHeight: 160),
-        child: Container(
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: context.flatFallbackBorder,
-            boxShadow: context.shadowSurface,
-          ),
-          padding: const EdgeInsets.all(10),
-          child: AppSurfaceToneScope(
-            tone: AppSurfaceTone.elevated,
-            child: SingleChildScrollView(
-              child: SelectableText(
-                rawJson,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                  color: colors.textPrimary,
-                ),
-              ),
+        padding: const EdgeInsets.all(10),
+        radius: AppRadius.md,
+        child: SingleChildScrollView(
+          child: SelectableText(
+            rawJson,
+            style: TextStyle(
+              fontSize: 11,
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              color: colors.textPrimary,
             ),
           ),
         ),
@@ -716,24 +694,21 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     }
     final colors = context.colors;
     final hasWatermark = _blindResult!.isNotEmpty;
-    return Container(
+    return AppSoftContainer(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: 9,
       ),
-      decoration: BoxDecoration(
-        color: hasWatermark
-            ? Color.alphaBlend(colors.primaryTint, colors.cardBackground)
-            : colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: hasWatermark
-            ? (context.isFlatShadowMode
-                  ? Border.all(color: colors.primary.withValues(alpha: 0.35))
-                  : null)
-            : context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
+      radius: AppRadius.md,
+      backgroundColor: hasWatermark
+          ? Color.alphaBlend(colors.primaryTint, colors.cardBackground)
+          : colors.elevatedBackground,
+      border: hasWatermark
+          ? (context.isFlatShadowMode
+                ? Border.all(color: colors.primary.withValues(alpha: 0.35))
+                : null)
+          : context.flatFallbackBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

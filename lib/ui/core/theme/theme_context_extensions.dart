@@ -22,6 +22,9 @@ extension ThemeContextX on BuildContext {
   /// 当前主题亮度 (供 [AppShadows] 亮暗自适应阴影使用)
   Brightness get themeBrightness => Theme.of(this).brightness;
 
+  /// 当前运行目标平台 (供快捷键与桌面/移动交互分支使用)
+  TargetPlatform get platform => Theme.of(this).platform;
+
   /// 当前是否处于「关闭阴影 (纯扁平)」模式 (`shadowScale <= 0.01`)
   bool get isFlatShadowMode => colors.shadowScale <= 0.01;
 

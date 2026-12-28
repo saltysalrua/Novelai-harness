@@ -7,15 +7,17 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_cache_settings.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 模型设置弹窗的返回结果
 class ModelProfileResult {

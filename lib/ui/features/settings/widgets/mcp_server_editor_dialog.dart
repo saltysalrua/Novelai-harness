@@ -8,10 +8,12 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// MCP 服务新建 / 编辑弹窗
 class McpServerEditorDialog extends StatefulWidget {

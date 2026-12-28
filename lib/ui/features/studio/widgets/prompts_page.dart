@@ -7,6 +7,7 @@ import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -300,7 +301,12 @@ class _PromptsPageState extends State<PromptsPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(child: SectionHeader(l10n.promptsPositiveTitle)),
+            Expanded(
+              child: AppSectionHeader(
+                title: l10n.promptsPositiveTitle,
+                padding: EdgeInsets.zero,
+              ),
+            ),
             ListenableBuilder(
               listenable: promptTextListenable,
               builder: (context, _) {
@@ -340,7 +346,12 @@ class _PromptsPageState extends State<PromptsPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(child: SectionHeader(l10n.promptsNegativeTitle)),
+            Expanded(
+              child: AppSectionHeader(
+                title: l10n.promptsNegativeTitle,
+                padding: EdgeInsets.zero,
+              ),
+            ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [

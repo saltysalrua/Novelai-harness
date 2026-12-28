@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 
 /// 账单页单个汇总指标数据
 class BillKpiItem {
@@ -80,16 +81,10 @@ class _BillKpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
+    return AppSoftContainer(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: 10,
-      ),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

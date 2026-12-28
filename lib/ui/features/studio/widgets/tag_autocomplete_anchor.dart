@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
@@ -409,7 +410,7 @@ class _TagAutocompleteAnchorState extends State<TagAutocompleteAnchor> {
         final screenSize = MediaQuery.sizeOf(overlayContext);
         final mediaPadding = MediaQuery.paddingOf(overlayContext);
         final viewInsets = MediaQuery.viewInsetsOf(overlayContext);
-        final platform = Theme.of(overlayContext).platform;
+        final platform = overlayContext.platform;
         final isTouchPlatform =
             platform == TargetPlatform.android ||
             platform == TargetPlatform.iOS;

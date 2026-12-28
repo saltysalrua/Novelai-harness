@@ -6,12 +6,12 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -110,126 +110,111 @@ class WatermarkPadPicker extends StatelessWidget {
     final isEditingOnCanvas =
         viewModel?.canvas.isEditingWatermarkPosition ?? false;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
-      child: AppSurfaceToneScope(
-        tone: AppSurfaceTone.elevated,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 1. 水印图片选择区 (侧边栏只显示水印图像卡片)
-            _buildImagePickerRow(context),
-            const SizedBox(height: AppSpacing.md),
+    return AppSoftContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1. 水印图片选择区 (侧边栏只显示水印图像卡片)
+          _buildImagePickerRow(context),
+          const SizedBox(height: AppSpacing.md),
 
-            // 2. 位置设置 (手动 2D 画板定位 + 一键智能选位)
-            Row(
+          // 2. 位置设置 (手动 2D 画板定位 + 一键智能选位)
+          Row(
+            children: [
+              Text(
+                l10n.watermarkPositionTitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 6),
+              AppIconButton(
+                icon: Icons.auto_awesome,
+                tooltip: l10n.watermarkSmartPositionTooltip,
+                variant: AppIconButtonVariant.ghost,
+                size: 24,
+                iconSize: 13,
+                iconColor: colors.primary,
+                radius: 4,
+                onPressed: () => _applySmartPosition(context),
+              ),
+              const Spacer(),
+              // 位置胶囊：点击开启/关闭画板 2D 交互定位
+              _WatermarkPositionPill(
+                label: _positionLabel(l10n, config.posX, config.posY),
+                isSelected: isEditingOnCanvas,
+                onTap: () {
+                  if (viewModel != null) {
+                    viewModel!.canvas.setEditingWatermarkPosition(
+                      !isEditingOnCanvas,
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+
+          // 3-4. 智能选位模式 & 自动对比度 (二级内嵌卡片，与外层 elevatedBackground 形成清晰层次)
+          AppSoftContainer(
+            padding: const EdgeInsets.all(AppSpacing.xs),
+            radius: AppRadius.md,
+            backgroundColor: colors.cardBackground,
+            elevation: AppSurfaceElevation.control,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  l10n.watermarkPositionTitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
+                _WatermarkSwitchRow(
+                  title: l10n.watermarkAutoPosition,
+                  value: config.autoPosition,
+                  onChanged: (v) => onChanged(config.copyWith(autoPosition: v)),
                 ),
-                const SizedBox(width: 6),
-                AppIconButton(
-                  icon: Icons.auto_awesome,
-                  tooltip: l10n.watermarkSmartPositionTooltip,
-                  variant: AppIconButtonVariant.ghost,
-                  size: 24,
-                  iconSize: 13,
-                  iconColor: colors.primary,
-                  radius: 4,
-                  onPressed: () => _applySmartPosition(context),
-                ),
-                const Spacer(),
-                // 位置胶囊：点击开启/关闭画板 2D 交互定位
-                _WatermarkPositionPill(
-                  label: _positionLabel(l10n, config.posX, config.posY),
-                  isSelected: isEditingOnCanvas,
-                  onTap: () {
-                    if (viewModel != null) {
-                      viewModel!.canvas.setEditingWatermarkPosition(
-                        !isEditingOnCanvas,
-                      );
-                    }
-                  },
+                const SizedBox(height: AppSpacing.xs),
+                _WatermarkSwitchRow(
+                  title: l10n.watermarkAutoContrast,
+                  value: config.autoContrast,
+                  onChanged: (v) => onChanged(config.copyWith(autoContrast: v)),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.sm),
+          ),
+          const SizedBox(height: AppSpacing.md),
 
-            // 3-4. 智能选位模式 & 自动对比度 (二级内嵌卡片，与外层 elevatedBackground 形成清晰层次)
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: context.flatFallbackBorder,
-                boxShadow: context.shadowControl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _WatermarkSwitchRow(
-                    title: l10n.watermarkAutoPosition,
-                    value: config.autoPosition,
-                    onChanged: (v) =>
-                        onChanged(config.copyWith(autoPosition: v)),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  _WatermarkSwitchRow(
-                    title: l10n.watermarkAutoContrast,
-                    value: config.autoContrast,
-                    onChanged: (v) =>
-                        onChanged(config.copyWith(autoContrast: v)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
+          // 5. 属性微调滑块 (缩放 / 不透明度 / 边距)
+          AppNumberSlider(
+            title: l10n.watermarkScalePercent,
+            value: config.scalePercent,
+            min: 1.0,
+            max: 50.0,
+            fractionDigits: 1,
+            onChanged: (v) => onChanged(config.copyWith(scalePercent: v)),
+          ),
+          const SizedBox(height: 6),
+          AppNumberSlider(
+            title: l10n.watermarkOpacityPercent,
+            value: config.opacity * 100.0,
+            min: 10.0,
+            max: 100.0,
+            fractionDigits: 0,
+            onChanged: (v) => onChanged(config.copyWith(opacity: v / 100.0)),
+          ),
+          const SizedBox(height: 6),
+          AppNumberSlider(
+            title: l10n.watermarkMarginPercent,
+            value: config.marginPercent,
+            min: 0.0,
+            max: 20.0,
+            fractionDigits: 1,
+            onChanged: (v) => onChanged(config.copyWith(marginPercent: v)),
+          ),
+          const SizedBox(height: AppSpacing.md),
 
-            // 5. 属性微调滑块 (缩放 / 不透明度 / 边距)
-            AppNumberSlider(
-              title: l10n.watermarkScalePercent,
-              value: config.scalePercent,
-              min: 1.0,
-              max: 50.0,
-              fractionDigits: 1,
-              onChanged: (v) => onChanged(config.copyWith(scalePercent: v)),
-            ),
-            const SizedBox(height: 6),
-            AppNumberSlider(
-              title: l10n.watermarkOpacityPercent,
-              value: config.opacity * 100.0,
-              min: 10.0,
-              max: 100.0,
-              fractionDigits: 0,
-              onChanged: (v) => onChanged(config.copyWith(opacity: v / 100.0)),
-            ),
-            const SizedBox(height: 6),
-            AppNumberSlider(
-              title: l10n.watermarkMarginPercent,
-              value: config.marginPercent,
-              min: 0.0,
-              max: 20.0,
-              fractionDigits: 1,
-              onChanged: (v) => onChanged(config.copyWith(marginPercent: v)),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // 6. 盲水印 (DCT 频域隐形水印)
-            _buildBlindWatermarkSection(context),
-          ],
-        ),
+          // 6. 盲水印 (DCT 频域隐形水印)
+          _buildBlindWatermarkSection(context),
+        ],
       ),
     );
   }
@@ -237,98 +222,89 @@ class WatermarkPadPicker extends StatelessWidget {
   Widget _buildBlindWatermarkSection(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Container(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowControl,
-      ),
-      child: AppSurfaceToneScope(
-        tone: AppSurfaceTone.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.visibility_off_outlined,
-                  size: 13,
-                  color: colors.textSecondary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  l10n.watermarkBlindTitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              l10n.watermarkBlindSubtitle,
-              style: TextStyle(fontSize: 10, color: colors.textSecondary),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Text(
-                  l10n.charPromptEnable,
-                  style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                ),
-                const Spacer(),
-                AppSwitch(
-                  value: config.blindEnabled,
-                  onChanged: (v) => onChanged(config.copyWith(blindEnabled: v)),
-                ),
-              ],
-            ),
-            AppPanelReveal(
-              visible: config.blindEnabled,
-              openDuration: AppMotionDurations.fast,
-              closeDuration: AppMotionDurations.quick,
-              slideOffset: AppMotionDistances.base,
-              enableBlur: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Builder(
-                      builder: (fieldContext) => TextFormField(
-                        initialValue: config.blindText,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.textPrimary,
-                        ),
-                        decoration: appSoftInputDecoration(
-                          fieldContext,
-                          hintText: l10n.watermarkBlindTextHint,
-                          singleLine: true,
-                        ),
-                        onChanged: (v) =>
-                            onChanged(config.copyWith(blindText: v)),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    AppNumberSlider.integer(
-                      title: l10n.watermarkBlindStrength,
-                      value: config.blindStrength,
-                      min: 1,
-                      max: 5,
-                      onChanged: (v) =>
-                          onChanged(config.copyWith(blindStrength: v)),
-                    ),
-                  ],
+      radius: AppRadius.md,
+      backgroundColor: colors.cardBackground,
+      elevation: AppSurfaceElevation.control,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.visibility_off_outlined,
+                size: 13,
+                color: colors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                l10n.watermarkBlindTitle,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
                 ),
               ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.watermarkBlindSubtitle,
+            style: TextStyle(fontSize: 10, color: colors.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Text(
+                l10n.charPromptEnable,
+                style: TextStyle(fontSize: 12, color: colors.textPrimary),
+              ),
+              const Spacer(),
+              AppSwitch(
+                value: config.blindEnabled,
+                onChanged: (v) => onChanged(config.copyWith(blindEnabled: v)),
+              ),
+            ],
+          ),
+          AppPanelReveal(
+            visible: config.blindEnabled,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.base,
+            enableBlur: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Builder(
+                    builder: (fieldContext) => TextFormField(
+                      initialValue: config.blindText,
+                      style: TextStyle(fontSize: 12, color: colors.textPrimary),
+                      decoration: appSoftInputDecoration(
+                        fieldContext,
+                        hintText: l10n.watermarkBlindTextHint,
+                        singleLine: true,
+                      ),
+                      onChanged: (v) =>
+                          onChanged(config.copyWith(blindText: v)),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppNumberSlider.integer(
+                    title: l10n.watermarkBlindStrength,
+                    value: config.blindStrength,
+                    min: 1,
+                    max: 5,
+                    onChanged: (v) =>
+                        onChanged(config.copyWith(blindStrength: v)),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -338,14 +314,11 @@ class WatermarkPadPicker extends StatelessWidget {
     final l10n = context.l10n;
     final canPickImage = onPickWatermarkImage != null || viewModel != null;
     if (config.imageBytes != null && config.imageBytes!.isNotEmpty) {
-      return Container(
+      return AppSoftContainer(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: context.flatFallbackBorder,
-          boxShadow: context.shadowControl,
-        ),
+        radius: AppRadius.md,
+        backgroundColor: colors.cardBackground,
+        elevation: AppSurfaceElevation.control,
         child: Row(
           children: [
             ClipRRect(

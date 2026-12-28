@@ -48,25 +48,6 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// 参数小节标题 (模型 / Seed / Sampler 等)
-class SectionHeader extends StatelessWidget {
-  final String title;
-
-  const SectionHeader(this.title, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        color: context.colors.textPrimary,
-      ),
-    );
-  }
-}
-
 /// 轻量"清空"文字按钮 (提示词输入框右上角复用)
 class ClearTextLink extends StatelessWidget {
   final VoidCallback onTap;

@@ -211,7 +211,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
   }
 
   static const double _menuWidth = 200.0;
-  double get _itemHeight => switch (Theme.of(context).platform) {
+  double get _itemHeight => switch (context.platform) {
     TargetPlatform.android || TargetPlatform.iOS => 48.0,
     _ => 34.0,
   };

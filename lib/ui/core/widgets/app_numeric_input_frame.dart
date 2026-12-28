@@ -42,6 +42,8 @@ class AppNumericInputFrame extends StatelessWidget {
         : (showFocus ? colors.borderFocus : colors.borderDefault);
     final borderWidth = showFocus ? 1.5 : 1.0;
 
+    final borderRadius = BorderRadius.circular(radius);
+
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
@@ -51,7 +53,11 @@ class AppNumericInputFrame extends StatelessWidget {
       alignment: alignment,
       decoration: BoxDecoration(
         color: fillColor,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: borderRadius,
+        border: Border.all(color: Colors.transparent, width: 1.0),
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: borderRadius,
         border: Border.all(color: borderColor, width: borderWidth),
       ),
       child: child,

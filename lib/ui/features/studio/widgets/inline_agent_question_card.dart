@@ -9,11 +9,11 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -258,178 +258,172 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
         isMultiPage && !isLastPage && !_isAllAnswered;
 
     return SelectionContainer.disabled(
-      child: Container(
+      child: AppSoftContainer(
         margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: colors.elevatedBackground,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          border: isPayment
-              ? Border.all(
-                  color: colors.warning.withValues(
-                    alpha: context.isFlatShadowMode ? 0.5 : 0.35,
-                  ),
-                )
-              : context.flatFallbackBorder,
-          boxShadow: context.shadowSurface,
-        ),
-        child: AppSurfaceToneScope(
-          tone: AppSurfaceTone.elevated,
-          child: AppCardResize(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                14,
-                AppSpacing.md,
-                14,
-                AppSpacing.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 顶部标题栏：圆角柔色图标托盘 + 当前标题 + 状态胶囊/分页器
-                  Row(
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(AppRadius.sm + 2),
-                        ),
-                        child: Icon(
-                          isPayment
-                              ? Icons.monetization_on_outlined
-                              : Icons.help_outline_rounded,
-                          size: 14.5,
-                          color: accentColor,
-                        ),
+        padding: EdgeInsets.zero,
+        radius: AppRadius.xl,
+        border: isPayment
+            ? Border.all(
+                color: colors.warning.withValues(
+                  alpha: context.isFlatShadowMode ? 0.5 : 0.35,
+                ),
+              )
+            : null,
+        child: AppCardResize(
+          alignment: Alignment.topCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              14,
+              AppSpacing.md,
+              14,
+              AppSpacing.md,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // 顶部标题栏：圆角柔色图标托盘 + 当前标题 + 状态胶囊/分页器
+                Row(
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppRadius.sm + 2),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: isMultiPage
-                            ? AppTextSwap(
-                                text: headerText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                enableBlur: false,
-                                duration: AppMotionDurations.quick,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textPrimary,
-                                ),
-                              )
-                            : Text(
-                                headerText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textPrimary,
-                                ),
+                      child: Icon(
+                        isPayment
+                            ? Icons.monetization_on_outlined
+                            : Icons.help_outline_rounded,
+                        size: 14.5,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: isMultiPage
+                          ? AppTextSwap(
+                              text: headerText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              enableBlur: false,
+                              duration: AppMotionDurations.quick,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
                               ),
+                            )
+                          : Text(
+                              headerText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    if (isMultiPage)
+                      _buildPageControls(
+                        activeIndex: activeIndex,
+                        total: questions.length,
+                      )
+                    else
+                      AppBadge(
+                        label: l10n.askCardPendingConfirm,
+                        variant: isPayment
+                            ? AppBadgeVariant.warning
+                            : AppBadgeVariant.neutral,
+                        fontSize: 11,
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      if (isMultiPage)
-                        _buildPageControls(
-                          activeIndex: activeIndex,
-                          total: questions.length,
+                  ],
+                ),
+
+                // 多题可点击步骤进度条
+                if (isMultiPage) ...[
+                  const SizedBox(height: 9),
+                  _buildStepProgressBar(
+                    activeIndex: activeIndex,
+                    total: questions.length,
+                  ),
+                ],
+
+                const SizedBox(height: 10),
+
+                // 当前问题内容区（多题时单向方向滑入，零交叉叠影）
+                ClipRect(
+                  child: FadeTransition(
+                    opacity: _pageOpacity,
+                    child: AnimatedBuilder(
+                      animation: _pageCurved,
+                      builder: (context, child) {
+                        final dx =
+                            _pageDirection *
+                            AppMotionDistances.base *
+                            (1.0 - _pageCurved.value);
+                        return Transform.translate(
+                          offset: Offset(dx, 0),
+                          child: child,
+                        );
+                      },
+                      child: Builder(
+                        builder: (scopedContext) => _buildQuestionItem(
+                          scopedContext,
+                          activeIndex,
+                          activeQuestion,
+                          isSingleBinaryConfirm: isSingleBinaryConfirm,
+                          isPayment: isPayment,
+                          isLastPage: isLastPage,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 底部操作栏（二元直选卡片直接点击即提交，无需重复按钮栏）
+                if (!isSingleBinaryConfirm) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    mainAxisAlignment: isMultiPage
+                        ? MainAxisAlignment.spaceBetween
+                        : MainAxisAlignment.end,
+                    children: [
+                      AppActionButton(
+                        label: l10n.cancel,
+                        variant: AppActionButtonVariant.ghost,
+                        height: 32,
+                        radius: AppRadius.pill,
+                        onPressed: _cancel,
+                      ),
+                      if (!isMultiPage) const SizedBox(width: AppSpacing.sm),
+                      if (showNextInsteadOfSubmit)
+                        AppActionButton(
+                          label: l10n.askCardNextQuestion,
+                          icon: Icons.arrow_forward_rounded,
+                          variant: currentAnswered
+                              ? AppActionButtonVariant.primary
+                              : AppActionButtonVariant.outlined,
+                          height: 32,
+                          radius: AppRadius.pill,
+                          onPressed: () => _goToPage(activeIndex + 1),
                         )
                       else
-                        AppBadge(
-                          label: l10n.askCardPendingConfirm,
-                          variant: isPayment
-                              ? AppBadgeVariant.warning
-                              : AppBadgeVariant.neutral,
-                          fontSize: 11,
+                        AppActionButton(
+                          label: l10n.askCardSubmit,
+                          icon: Icons.check_rounded,
+                          variant: AppActionButtonVariant.primary,
+                          height: 32,
+                          radius: AppRadius.pill,
+                          onPressed: _isAllAnswered ? _submit : null,
                         ),
                     ],
                   ),
-
-                  // 多题可点击步骤进度条
-                  if (isMultiPage) ...[
-                    const SizedBox(height: 9),
-                    _buildStepProgressBar(
-                      activeIndex: activeIndex,
-                      total: questions.length,
-                    ),
-                  ],
-
-                  const SizedBox(height: 10),
-
-                  // 当前问题内容区（多题时单向方向滑入，零交叉叠影）
-                  ClipRect(
-                    child: FadeTransition(
-                      opacity: _pageOpacity,
-                      child: AnimatedBuilder(
-                        animation: _pageCurved,
-                        builder: (context, child) {
-                          final dx =
-                              _pageDirection *
-                              AppMotionDistances.base *
-                              (1.0 - _pageCurved.value);
-                          return Transform.translate(
-                            offset: Offset(dx, 0),
-                            child: child,
-                          );
-                        },
-                        child: Builder(
-                          builder: (scopedContext) => _buildQuestionItem(
-                            scopedContext,
-                            activeIndex,
-                            activeQuestion,
-                            isSingleBinaryConfirm: isSingleBinaryConfirm,
-                            isPayment: isPayment,
-                            isLastPage: isLastPage,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // 底部操作栏（二元直选卡片直接点击即提交，无需重复按钮栏）
-                  if (!isSingleBinaryConfirm) ...[
-                    const SizedBox(height: AppSpacing.md),
-                    Row(
-                      mainAxisAlignment: isMultiPage
-                          ? MainAxisAlignment.spaceBetween
-                          : MainAxisAlignment.end,
-                      children: [
-                        AppActionButton(
-                          label: l10n.cancel,
-                          variant: AppActionButtonVariant.ghost,
-                          height: 32,
-                          radius: AppRadius.pill,
-                          onPressed: _cancel,
-                        ),
-                        if (!isMultiPage) const SizedBox(width: AppSpacing.sm),
-                        if (showNextInsteadOfSubmit)
-                          AppActionButton(
-                            label: l10n.askCardNextQuestion,
-                            icon: Icons.arrow_forward_rounded,
-                            variant: currentAnswered
-                                ? AppActionButtonVariant.primary
-                                : AppActionButtonVariant.outlined,
-                            height: 32,
-                            radius: AppRadius.pill,
-                            onPressed: () => _goToPage(activeIndex + 1),
-                          )
-                        else
-                          AppActionButton(
-                            label: l10n.askCardSubmit,
-                            icon: Icons.check_rounded,
-                            variant: AppActionButtonVariant.primary,
-                            height: 32,
-                            radius: AppRadius.pill,
-                            onPressed: _isAllAnswered ? _submit : null,
-                          ),
-                      ],
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),

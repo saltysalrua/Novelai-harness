@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/models/app_toast_tone.dart';
@@ -49,6 +50,9 @@ class AppToastCard extends StatelessWidget {
   /// 可选底部 2px 线性倒计时进度 (`0.0..1.0`，非空时显示)
   final double? countdownProgress;
 
+  /// 可选底部 2px 线性倒计时动画驱动器（独立重绘，避免每帧重建整张卡片）
+  final Animation<double>? countdownListenable;
+
   const AppToastCard({
     super.key,
     required this.message,
@@ -61,6 +65,7 @@ class AppToastCard extends StatelessWidget {
     this.onDismiss,
     this.maxWidth = 420,
     this.countdownProgress,
+    this.countdownListenable,
   });
 
   @override
@@ -77,12 +82,14 @@ class AppToastCard extends StatelessWidget {
     };
     final accentColor = accentColorOverride ?? defaultAccent;
 
+    final hasCountdown =
+        countdownListenable != null || countdownProgress != null;
     final rowContent = Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.sm + 2,
         AppSpacing.md,
-        countdownProgress != null ? AppSpacing.sm + 3 : AppSpacing.sm + 2,
+        hasCountdown ? AppSpacing.sm + 3 : AppSpacing.sm + 2,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -192,7 +199,7 @@ class AppToastCard extends StatelessWidget {
               border: Border.all(color: colors.borderDefault),
               boxShadow: context.shadowElevated,
             ),
-            child: countdownProgress == null
+            child: !hasCountdown
                 ? rowContent
                 : Stack(
                     children: [
@@ -203,14 +210,44 @@ class AppToastCard extends StatelessWidget {
                         bottom: 0,
                         height: 2,
                         child: IgnorePointer(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: FractionallySizedBox(
-                              widthFactor: countdownProgress!.clamp(0.0, 1.0),
-                              child: ColoredBox(
-                                color: accentColor.withValues(alpha: 0.75),
-                              ),
-                            ),
+                          child: RepaintBoundary(
+                            child: countdownListenable != null
+                                ? AnimatedBuilder(
+                                    animation: countdownListenable!,
+                                    builder: (context, child) {
+                                      final progress = countdownListenable!
+                                          .value
+                                          .clamp(0.0, 1.0);
+                                      return Transform(
+                                        alignment: Alignment.centerLeft,
+                                        transform: Matrix4.diagonal3Values(
+                                          progress,
+                                          1.0,
+                                          1.0,
+                                        ),
+                                        child: child,
+                                      );
+                                    },
+                                    child: ColoredBox(
+                                      color: accentColor.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                    ),
+                                  )
+                                : Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FractionallySizedBox(
+                                      widthFactor: countdownProgress!.clamp(
+                                        0.0,
+                                        1.0,
+                                      ),
+                                      child: ColoredBox(
+                                        color: accentColor.withValues(
+                                          alpha: 0.75,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -687,6 +724,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
   bool _reduceMotion = false;
   List<_ToastEntryData> _lastVisible = const [];
   final Map<String, _ExitingToast> _exiting = <String, _ExitingToast>{};
+  final Map<String, double> _measuredHeights = <String, double>{};
 
   @override
   void initState() {
@@ -701,6 +739,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion && _exiting.isNotEmpty) {
       _exiting.clear();
+      _pruneMeasuredHeights();
       _checkIdleUnmount();
     }
   }
@@ -730,6 +769,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
       }
     }
     _lastVisible = List<_ToastEntryData>.of(nextVisible);
+    _pruneMeasuredHeights();
     if (_lastVisible.isEmpty) {
       _setSpread(false);
     }
@@ -746,9 +786,61 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
   void _removeExiting(String id) {
     if (!mounted) return;
     if (_exiting.remove(id) != null) {
+      _pruneMeasuredHeights();
       setState(() {});
       _checkIdleUnmount();
     }
+  }
+
+  void _pruneMeasuredHeights() {
+    if (_measuredHeights.isEmpty) return;
+    final activeIds = <String>{
+      for (final e in _lastVisible) e.id,
+      ..._exiting.keys,
+    };
+    _measuredHeights.removeWhere((id, _) => !activeIds.contains(id));
+  }
+
+  void _onItemHeightMeasured(String id, double height) {
+    if (!mounted || height <= 0) return;
+    final previous = _measuredHeights[id];
+    if (previous != null && (previous - height).abs() <= 0.5) return;
+    setState(() {
+      _measuredHeights[id] = height;
+    });
+  }
+
+  double _heightForId(String id) =>
+      _measuredHeights[id] ?? _estimatedItemHeight;
+
+  double _spreadOffsetForDepth(
+    int depth,
+    List<_ToastEntryData> visible,
+    List<_ExitingToast> exitingList,
+  ) {
+    var offset = 0.0;
+    for (var i = 0; i < depth; i++) {
+      final layerHeight = _heightForDepth(i, visible, exitingList);
+      offset += layerHeight + _spreadGap;
+    }
+    return offset;
+  }
+
+  double _heightForDepth(
+    int depth,
+    List<_ToastEntryData> visible,
+    List<_ExitingToast> exitingList,
+  ) {
+    if (depth < visible.length) {
+      return _heightForId(visible[depth].id);
+    }
+    var height = _estimatedItemHeight;
+    for (final ex in exitingList) {
+      if (ex.depth == depth) {
+        height = math.max(height, _heightForId(ex.entry.id));
+      }
+    }
+    return height;
   }
 
   void _checkIdleUnmount() {
@@ -769,8 +861,9 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
       return const SizedBox.shrink();
     }
 
-    final media = MediaQuery.of(context);
-    final isNarrow = media.size.width < 900;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final isNarrow = screenWidth < 900;
     final topEntry = visible.isNotEmpty
         ? visible.first
         : _exiting.values.first.entry;
@@ -780,7 +873,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
             AppSpacing.md,
             AppSpacing.md,
             AppSpacing.md,
-            media.viewPadding.bottom + 72.0,
+            bottomViewPadding + 72.0,
           )
         : topEntry.margin;
 
@@ -788,17 +881,32 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
         ? Duration.zero
         : AppMotionDurations.toastOpen;
 
+    final exitingList = _exiting.values.toList()
+      ..sort((a, b) => b.depth.compareTo(a.depth));
     final maxExitingCount = _exiting.isEmpty
         ? 0
         : _exiting.values.map((e) => e.depth).reduce(math.max) + 1;
     final count = math.max(visible.length, maxExitingCount);
-    final stackHeight = _isSpread
-        ? count * _estimatedItemHeight + math.max(0, count - 1) * _spreadGap
-        : _estimatedItemHeight + math.max(0, count - 1) * _peekOffset;
-    final maxWidth = math.min(420.0, math.max(240.0, media.size.width - 32.0));
-
-    final exitingList = _exiting.values.toList()
-      ..sort((a, b) => b.depth.compareTo(a.depth));
+    final double stackHeight;
+    if (_isSpread) {
+      var total = 0.0;
+      for (var depth = 0; depth < count; depth++) {
+        if (depth > 0) total += _spreadGap;
+        total += _heightForDepth(depth, visible, exitingList);
+      }
+      stackHeight = total;
+    } else {
+      var maxCollapsedHeight = 0.0;
+      for (var depth = 0; depth < count; depth++) {
+        final layerTop =
+            depth * _peekOffset + _heightForDepth(depth, visible, exitingList);
+        if (layerTop > maxCollapsedHeight) {
+          maxCollapsedHeight = layerTop;
+        }
+      }
+      stackHeight = maxCollapsedHeight;
+    }
+    final maxWidth = math.min(420.0, math.max(240.0, screenWidth - 32.0));
 
     final Widget stackBody = MouseRegion(
       opaque: false,
@@ -824,6 +932,8 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
                 _buildToastLayer(
                   entry: ex.entry,
                   depth: ex.depth,
+                  visible: visible,
+                  exitingList: exitingList,
                   maxWidth: maxWidth,
                   animDuration: animDuration,
                   reduceMotion: reduceMotion,
@@ -833,6 +943,8 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
                 _buildToastLayer(
                   entry: visible[depth],
                   depth: depth,
+                  visible: visible,
+                  exitingList: exitingList,
                   maxWidth: maxWidth,
                   animDuration: animDuration,
                   reduceMotion: reduceMotion,
@@ -853,7 +965,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
         Directionality.of(context),
       );
       final left = (preferredCenterX - maxWidth / 2)
-          .clamp(16.0, math.max(16.0, media.size.width - maxWidth - 16.0))
+          .clamp(16.0, math.max(16.0, screenWidth - maxWidth - 16.0))
           .toDouble();
       return IgnorePointer(
         ignoring: visible.isEmpty,
@@ -861,7 +973,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
           children: [
             Positioned(
               left: left,
-              bottom: resolvedMargin.bottom + media.viewPadding.bottom,
+              bottom: resolvedMargin.bottom + bottomViewPadding,
               child: stackBody,
             ),
           ],
@@ -885,13 +997,15 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
   Widget _buildToastLayer({
     required _ToastEntryData entry,
     required int depth,
+    required List<_ToastEntryData> visible,
+    required List<_ExitingToast> exitingList,
     required double maxWidth,
     required Duration animDuration,
     required bool reduceMotion,
     required bool isExiting,
   }) {
     final targetBottom = _isSpread
-        ? depth * (_estimatedItemHeight + _spreadGap)
+        ? _spreadOffsetForDepth(depth, visible, exitingList)
         : depth * _peekOffset;
     final targetScale = _isSpread
         ? 1.0
@@ -902,22 +1016,26 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     final interactive = !isExiting && (_isSpread || depth == 0);
 
     // 始终保留相同层级的 Dismissible，避免 isExiting 翻转时破坏子树 State 导致退场回调丢失。
-    final Widget content = Dismissible(
-      key: ValueKey('toast_dismissible_${entry.id}'),
-      direction: interactive
-          ? DismissDirection.horizontal
-          : DismissDirection.none,
-      onDismissed: (_) => widget.manager.dismiss(entry.id, invokeExpire: true),
-      child: _ToastAnimatedItem(
-        key: ValueKey('toast_item_${entry.id}'),
-        entry: entry,
-        maxWidth: maxWidth,
-        paused: _isSpread,
-        reduceMotion: reduceMotion,
-        exiting: isExiting,
-        onAction: () => widget.manager.triggerAction(entry.id),
-        onDismiss: () => widget.manager.dismiss(entry.id, invokeExpire: true),
-        onExitCompleted: () => _removeExiting(entry.id),
+    final Widget content = _ToastHeightReporter(
+      onHeightChanged: (height) => _onItemHeightMeasured(entry.id, height),
+      child: Dismissible(
+        key: ValueKey('toast_dismissible_${entry.id}'),
+        direction: interactive
+            ? DismissDirection.horizontal
+            : DismissDirection.none,
+        onDismissed: (_) =>
+            widget.manager.dismiss(entry.id, invokeExpire: true),
+        child: _ToastAnimatedItem(
+          key: ValueKey('toast_item_${entry.id}'),
+          entry: entry,
+          maxWidth: maxWidth,
+          paused: _isSpread,
+          reduceMotion: reduceMotion,
+          exiting: isExiting,
+          onAction: () => widget.manager.triggerAction(entry.id),
+          onDismiss: () => widget.manager.dismiss(entry.id, invokeExpire: true),
+          onExitCompleted: () => _removeExiting(entry.id),
+        ),
       ),
     );
 
@@ -1032,7 +1150,7 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
             microseconds: (widget.entry.duration.inMicroseconds * current)
                 .round(),
           ),
-          curve: Curves.linear,
+          curve: AppMotionCurves.linear,
         );
       }
     }
@@ -1081,7 +1199,7 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
     super.dispose();
   }
 
-  Widget _buildCard(BuildContext context, double? countdown) {
+  Widget _buildCard(BuildContext context, Animation<double>? countdown) {
     final entry = widget.entry;
     return Align(
       alignment: Alignment.bottomCenter,
@@ -1097,21 +1215,14 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
         onAction: entry.onAction == null ? null : widget.onAction,
         onDismiss: widget.onDismiss,
         maxWidth: widget.maxWidth,
-        countdownProgress: countdown,
+        countdownListenable: countdown,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final countdownController = _countdownController;
-    final Widget card = countdownController != null
-        ? AnimatedBuilder(
-            animation: countdownController,
-            builder: (context, _) =>
-                _buildCard(context, countdownController.value),
-          )
-        : _buildCard(context, null);
+    final Widget card = _buildCard(context, _countdownController);
 
     if (widget.reduceMotion) return card;
 
@@ -1232,5 +1343,48 @@ class _AppToastCenterAnchorState extends State<AppToastCenterAnchor> {
       },
       child: SizeChangedLayoutNotifier(child: widget.child),
     );
+  }
+}
+
+class _ToastHeightReporter extends SingleChildRenderObjectWidget {
+  final ValueChanged<double> onHeightChanged;
+
+  const _ToastHeightReporter({required this.onHeightChanged, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    return _RenderToastHeightReporter(onHeightChanged);
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderToastHeightReporter renderObject,
+  ) {
+    renderObject.onHeightChanged = onHeightChanged;
+  }
+}
+
+class _RenderToastHeightReporter extends RenderProxyBox {
+  ValueChanged<double> onHeightChanged;
+  double? _lastReportedHeight;
+
+  _RenderToastHeightReporter(this.onHeightChanged);
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (height <= 0) return;
+    if (_lastReportedHeight != null &&
+        (height - _lastReportedHeight!).abs() <= 0.5) {
+      return;
+    }
+    _lastReportedHeight = height;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (attached) {
+        onHeightChanged(height);
+      }
+    });
   }
 }

@@ -21,14 +21,17 @@ import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -598,13 +601,11 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
+                  AppSoftContainer(
                     padding: const EdgeInsets.all(AppSpacing.xs),
-                    decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      boxShadow: context.shadowControl,
-                    ),
+                    radius: AppRadius.md,
+                    backgroundColor: colors.cardBackground,
+                    elevation: AppSurfaceElevation.control,
                     child: AppDropdownRowTile<ThinkingParamFormat>.simple(
                       title: l10n.settingsThinkingParamFormat,
                       value: _draft.thinkingParamFormat,
@@ -620,16 +621,14 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   const SizedBox(height: AppSpacing.sm),
                   AppFieldLabel(label: l10n.settingsSectionProviderBehavior),
                   const SizedBox(height: 6),
-                  Container(
+                  AppSoftContainer(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                       vertical: AppSpacing.sm,
                     ),
-                    decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      boxShadow: context.shadowControl,
-                    ),
+                    radius: AppRadius.md,
+                    backgroundColor: colors.cardBackground,
+                    elevation: AppSurfaceElevation.control,
                     child: twoCol
                         ? Row(
                             children: [

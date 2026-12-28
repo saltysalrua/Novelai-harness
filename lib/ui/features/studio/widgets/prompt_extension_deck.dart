@@ -15,6 +15,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -275,16 +276,12 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
           ),
           const SizedBox(height: AppSpacing.sm),
           // 舒展定位概览条：迷你 2D 预览点阵 + 简洁两行摘要 + 右侧等宽等高「画板编辑」键
-          Container(
+          AppSoftContainer(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: context.shadowSurface,
-            ),
+            radius: AppRadius.md,
             child: Row(
               children: [
                 _MiniPositionPreviewBox(

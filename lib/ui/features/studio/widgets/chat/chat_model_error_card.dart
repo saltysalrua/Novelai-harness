@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
@@ -57,25 +58,21 @@ class ChatModelErrorCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Container(
+      child: AppSoftContainer(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.md,
           AppSpacing.sm,
           AppSpacing.sm,
           10,
         ),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            colors.error.withValues(alpha: context.isDarkMode ? 0.12 : 0.08),
-            colors.cardBackground,
+        backgroundColor: Color.alphaBlend(
+          colors.error.withValues(alpha: context.isDarkMode ? 0.12 : 0.08),
+          colors.cardBackground,
+        ),
+        border: Border.all(
+          color: colors.error.withValues(
+            alpha: context.isFlatShadowMode ? 0.42 : 0.22,
           ),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(
-            color: colors.error.withValues(
-              alpha: context.isFlatShadowMode ? 0.42 : 0.22,
-            ),
-          ),
-          boxShadow: context.shadowSurface,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,15 +190,11 @@ class ChatModelErrorCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                bodyBuilder: (context) => Container(
-                  width: double.infinity,
+                bodyBuilder: (context) => AppSoftContainer(
                   padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: colors.cardBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: context.flatFallbackBorder,
-                    boxShadow: context.shadowControl,
-                  ),
+                  radius: AppRadius.sm,
+                  backgroundColor: colors.cardBackground,
+                  elevation: AppSurfaceElevation.control,
                   child: BoundedSelectableText(
                     text: attemptReasons.join('\n'),
                     maxHeight: 160,

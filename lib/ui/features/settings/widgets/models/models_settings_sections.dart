@@ -346,7 +346,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return Container(
+    return AppSoftContainer(
       width: 212,
       margin: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -355,11 +355,6 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
         AppSpacing.xxl * 3,
       ),
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: context.shadowSurface,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

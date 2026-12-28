@@ -418,20 +418,22 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         !hasStaticBorder &&
         widget.variant != AppDropdownVariant.inline;
     final fallbackBorder = context.flatFallbackBorderColor;
-    final triggerBorder = _isOpen && widget.variant != AppDropdownVariant.inline
+    final BoxBorder? staticDecorationBorder = hasStaticBorder
+        ? Border.all(color: triggerBorderColor)
+        : null;
+    final BoxBorder? foregroundBorder =
+        _isOpen && widget.variant != AppDropdownVariant.inline
         ? Border.all(color: colors.primary, width: 1.5)
-        : (hasStaticBorder
-              ? Border.all(color: triggerBorderColor)
-              : (widget.variant != AppDropdownVariant.inline &&
-                        fallbackBorder != null
-                    ? Border.all(
-                        color: !widget.enabled
-                            ? colors.borderSubtle
-                            : (_isHovered
-                                  ? colors.borderHover
-                                  : fallbackBorder),
-                      )
-                    : null));
+        : (!hasStaticBorder &&
+                  widget.variant != AppDropdownVariant.inline &&
+                  fallbackBorder != null
+              ? Border.all(
+                  color: !widget.enabled
+                      ? colors.borderSubtle
+                      : (_isHovered ? colors.borderHover : fallbackBorder),
+                )
+              : null);
+    final triggerBorderRadius = BorderRadius.circular(radius);
 
     final triggerContent = Builder(
       builder: (triggerContext) => MouseRegion(
@@ -473,10 +475,16 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             alignment: widget.isExpanded ? Alignment.centerLeft : null,
             decoration: BoxDecoration(
               color: triggerFillColor,
-              borderRadius: BorderRadius.circular(radius),
-              border: triggerBorder,
+              borderRadius: triggerBorderRadius,
+              border: staticDecorationBorder,
               boxShadow: hasControlShadow ? context.shadowControl : null,
             ),
+            foregroundDecoration: foregroundBorder != null
+                ? BoxDecoration(
+                    borderRadius: triggerBorderRadius,
+                    border: foregroundBorder,
+                  )
+                : null,
             child: Row(
               mainAxisSize: widget.isExpanded
                   ? MainAxisSize.max
@@ -1153,7 +1161,7 @@ class _AppDropdownPopoverSheetState<T>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final filtered = _filteredItems;
-    final platform = Theme.of(context).platform;
+    final platform = context.platform;
     final isDesktop =
         platform == TargetPlatform.macOS ||
         platform == TargetPlatform.windows ||

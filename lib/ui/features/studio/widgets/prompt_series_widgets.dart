@@ -12,13 +12,13 @@ import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 
@@ -665,165 +665,157 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Flexible(
-                    child: Container(
+                    child: AppSoftContainer(
+                      padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(maxHeight: 280),
-                      decoration: BoxDecoration(
-                        color: colors.elevatedBackground,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: context.flatFallbackBorder,
-                        boxShadow: context.shadowSurface,
-                      ),
-                      child: AppSurfaceToneScope(
-                        tone: AppSurfaceTone.elevated,
-                        child: filtered.isEmpty
-                            ? AppEmptyState(
-                                isCompact: true,
-                                icon: Icons.search_off_rounded,
-                                title: l10n.chatLibraryPickerEmpty,
-                              )
-                            : ListView.builder(
-                                padding: const EdgeInsets.all(AppSpacing.xs),
-                                itemCount: filtered.length,
-                                itemBuilder: (context, index) {
-                                  final entry = filtered[index];
-                                  final selected = _selectedIds.contains(
-                                    entry.id,
-                                  );
-                                  final previewPath = entry.previewImagePath
-                                      ?.trim();
-                                  final hasPreview =
-                                      previewPath != null &&
-                                      previewPath.isNotEmpty &&
-                                      !PromptImageProbe.isKnownMissing(
-                                        previewPath,
-                                      );
-                                  return AppTactileSurface(
-                                    tier: AppTactileTier.row,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.sm,
-                                    ),
-                                    backgroundColor: selected
-                                        ? colors.primaryTint
-                                        : null,
-                                    hoverColor: selected
-                                        ? colors.primaryTint
-                                        : context.groupedRowHoverColor,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.sm,
-                                      vertical: 6,
-                                    ),
-                                    semanticLabel: entry.title,
-                                    semanticToggled: selected,
-                                    onTap: () {
-                                      setState(() {
-                                        if (selected) {
-                                          _selectedIds.remove(entry.id);
-                                        } else {
-                                          _selectedIds.add(entry.id);
-                                        }
-                                      });
-                                    },
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          selected
-                                              ? Icons.check_box_rounded
-                                              : Icons
-                                                    .check_box_outline_blank_rounded,
-                                          size: 17,
-                                          color: selected
-                                              ? colors.primary
-                                              : colors.textMuted,
-                                        ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        if (hasPreview)
-                                          ClipRRect(
+                      radius: AppRadius.md,
+                      child: filtered.isEmpty
+                          ? AppEmptyState(
+                              isCompact: true,
+                              icon: Icons.search_off_rounded,
+                              title: l10n.chatLibraryPickerEmpty,
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(AppSpacing.xs),
+                              itemCount: filtered.length,
+                              itemBuilder: (context, index) {
+                                final entry = filtered[index];
+                                final selected = _selectedIds.contains(
+                                  entry.id,
+                                );
+                                final previewPath = entry.previewImagePath
+                                    ?.trim();
+                                final hasPreview =
+                                    previewPath != null &&
+                                    previewPath.isNotEmpty &&
+                                    !PromptImageProbe.isKnownMissing(
+                                      previewPath,
+                                    );
+                                return AppTactileSurface(
+                                  tier: AppTactileTier.row,
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                  backgroundColor: selected
+                                      ? colors.primaryTint
+                                      : null,
+                                  hoverColor: selected
+                                      ? colors.primaryTint
+                                      : context.groupedRowHoverColor,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                    vertical: 6,
+                                  ),
+                                  semanticLabel: entry.title,
+                                  semanticToggled: selected,
+                                  onTap: () {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedIds.remove(entry.id);
+                                      } else {
+                                        _selectedIds.add(entry.id);
+                                      }
+                                    });
+                                  },
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        selected
+                                            ? Icons.check_box_rounded
+                                            : Icons
+                                                  .check_box_outline_blank_rounded,
+                                        size: 17,
+                                        color: selected
+                                            ? colors.primary
+                                            : colors.textMuted,
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      if (hasPreview)
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.sm,
+                                          ),
+                                          child: SizedBox(
+                                            width: 26,
+                                            height: 26,
+                                            child: Image(
+                                              image: ResizeImage(
+                                                localFileImageProvider(
+                                                  previewPath,
+                                                ),
+                                                width: 64,
+                                                height: 64,
+                                                policy: ResizeImagePolicy.fit,
+                                              ),
+                                              fit: BoxFit.cover,
+                                              gaplessPlayback: true,
+                                            ),
+                                          ),
+                                        )
+                                      else
+                                        Container(
+                                          width: 26,
+                                          height: 26,
+                                          decoration: BoxDecoration(
+                                            color: colors.mutedBackground,
                                             borderRadius: BorderRadius.circular(
                                               AppRadius.sm,
                                             ),
-                                            child: SizedBox(
-                                              width: 26,
-                                              height: 26,
-                                              child: Image(
-                                                image: ResizeImage(
-                                                  localFileImageProvider(
-                                                    previewPath,
-                                                  ),
-                                                  width: 64,
-                                                  height: 64,
-                                                  policy: ResizeImagePolicy.fit,
-                                                ),
-                                                fit: BoxFit.cover,
-                                                gaplessPlayback: true,
-                                              ),
-                                            ),
-                                          )
-                                        else
-                                          Container(
-                                            width: 26,
-                                            height: 26,
-                                            decoration: BoxDecoration(
-                                              color: colors.mutedBackground,
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    AppRadius.sm,
-                                                  ),
-                                            ),
-                                            child: Icon(
-                                              entry.isCharacter
-                                                  ? Icons.person_outline_rounded
-                                                  : Icons.bookmark_outline,
-                                              size: 14,
-                                              color: colors.textMuted,
-                                            ),
                                           ),
-                                        const SizedBox(width: AppSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            entry.title,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: selected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w500,
-                                              color: colors.textPrimary,
-                                            ),
+                                          child: Icon(
+                                            entry.isCharacter
+                                                ? Icons.person_outline_rounded
+                                                : Icons.bookmark_outline,
+                                            size: 14,
+                                            color: colors.textMuted,
                                           ),
                                         ),
-                                        const SizedBox(width: 6),
-                                        if (entry.hasSeries) ...[
-                                          ConstrainedBox(
-                                            constraints: const BoxConstraints(
-                                              maxWidth: 104,
-                                            ),
-                                            child: AppBadge.pill(
-                                              label: entry.series.trim(),
-                                              variant: AppBadgeVariant.neutral,
-                                              fontSize: 9.5,
-                                            ),
-                                          ),
-                                          const SizedBox(width: AppSpacing.xs),
-                                        ],
-                                        Text(
-                                          comboCategoryLabelOf(
-                                            l10n,
-                                            entry.category,
-                                          ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                      Expanded(
+                                        child: Text(
+                                          entry.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: entry.isCharacter
-                                                ? colors.error
-                                                : colors.textMuted,
+                                            fontSize: 12.5,
+                                            fontWeight: selected
+                                                ? FontWeight.w600
+                                                : FontWeight.w500,
+                                            color: colors.textPrimary,
                                           ),
                                         ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      if (entry.hasSeries) ...[
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 104,
+                                          ),
+                                          child: AppBadge.pill(
+                                            label: entry.series.trim(),
+                                            variant: AppBadgeVariant.neutral,
+                                            fontSize: 9.5,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
                                       ],
-                                    ),
-                                  );
-                                },
-                              ),
-                      ),
+                                      Text(
+                                        comboCategoryLabelOf(
+                                          l10n,
+                                          entry.category,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          color: entry.isCharacter
+                                              ? colors.error
+                                              : colors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                     ),
                   ),
                 ],

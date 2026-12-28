@@ -37,9 +37,6 @@ class AppSkeletonBox extends StatefulWidget {
   /// 是否启用脉冲呼吸动画，默认 true
   final bool animate;
 
-  /// 盒体形状，默认 [BoxShape.rectangle]
-  final BoxShape shape;
-
   const AppSkeletonBox({
     super.key,
     this.width,
@@ -50,35 +47,7 @@ class AppSkeletonBox extends StatefulWidget {
     this.minOpacity = 0.5,
     this.pulseDuration = AppMotionDurations.skeletonPulse,
     this.animate = true,
-    this.shape = BoxShape.rectangle,
   });
-
-  /// 便捷构造：圆形占位 (头像、图标位)
-  const AppSkeletonBox.circle({
-    super.key,
-    required double size,
-    this.color,
-    this.minOpacity = 0.5,
-    this.pulseDuration = AppMotionDurations.skeletonPulse,
-    this.animate = true,
-  }) : width = size,
-       height = size,
-       borderRadius = null,
-       radius = 0,
-       shape = BoxShape.circle;
-
-  /// 便捷构造：全宽文本行占位
-  const AppSkeletonBox.line({
-    super.key,
-    this.width = double.infinity,
-    this.height = 12.0,
-    this.borderRadius,
-    this.radius = AppRadius.sm,
-    this.color,
-    this.minOpacity = 0.5,
-    this.pulseDuration = AppMotionDurations.skeletonPulse,
-    this.animate = true,
-  }) : shape = BoxShape.rectangle;
 
   @override
   State<AppSkeletonBox> createState() => _AppSkeletonBoxState();
@@ -145,9 +114,8 @@ class _AppSkeletonBoxState extends State<AppSkeletonBox>
         Color.lerp(colors.mutedBackground, colors.borderDefault, 0.45) ??
         colors.mutedBackground;
 
-    final resolvedBorderRadius = widget.shape == BoxShape.circle
-        ? null
-        : (widget.borderRadius ?? BorderRadius.circular(widget.radius));
+    final resolvedBorderRadius =
+        widget.borderRadius ?? BorderRadius.circular(widget.radius);
 
     Widget buildBox(double opacity) => SizedBox(
       width: widget.width,
@@ -158,7 +126,6 @@ class _AppSkeletonBoxState extends State<AppSkeletonBox>
           color: resolvedColor.withValues(
             alpha: (resolvedColor.a * opacity).clamp(0.0, 1.0),
           ),
-          shape: widget.shape,
           borderRadius: resolvedBorderRadius,
         ),
       ),

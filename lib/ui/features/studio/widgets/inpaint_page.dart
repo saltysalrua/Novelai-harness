@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -138,7 +139,10 @@ class _InpaintPageState extends State<InpaintPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.showHeader) _buildHeader(context, vm),
-              SectionHeader(l10n.inpaintSectionMode),
+              AppSectionHeader(
+                title: l10n.inpaintSectionMode,
+                padding: EdgeInsets.zero,
+              ),
               const SizedBox(height: AppSpacing.sm),
               AppSegmentedCardBar<InpaintMode>(
                 items: [

@@ -6,10 +6,10 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/watermark_pad_picker.dart';
 
 /// Advanced Settings 折叠面板 (CFG Rescale + Noise Schedule + 元数据/水印)
@@ -47,7 +47,10 @@ class ParametersAdvancedSection extends StatelessWidget {
                 viewModel.updateParams(params.copyWith(cfgRescale: v)),
           ),
           const SizedBox(height: AppSpacing.md),
-          SectionHeader(l10n.paramsSectionNoiseSchedule),
+          AppSectionHeader(
+            title: l10n.paramsSectionNoiseSchedule,
+            padding: EdgeInsets.zero,
+          ),
           const SizedBox(height: AppSpacing.sm),
           AppDropdown<NoiseSchedule>.simple(
             value: params.noiseSchedule,

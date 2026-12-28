@@ -89,7 +89,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return Container(
+    return AppSoftContainer(
       width: 212,
       margin: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -98,11 +98,6 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
         AppSpacing.xxl * 3,
       ),
       padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        boxShadow: context.shadowSurface,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -396,16 +391,14 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
         AppPanelReveal(
           visible: currentPreset.isBuiltin,
           enableBlur: false,
-          child: Container(
+          child: AppSoftContainer(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: AppSpacing.sm,
             ),
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: context.shadowControl,
-            ),
+            radius: AppRadius.md,
+            backgroundColor: colors.cardBackground,
+            elevation: AppSurfaceElevation.control,
             child: LayoutBuilder(
               builder: (context, boxConstraints) {
                 final actionLink = AppInlineLink(
