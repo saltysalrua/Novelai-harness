@@ -7665,6 +7665,30 @@ abstract class AppLocalizations {
   /// **'抓手漫游 (H / 按住空格 / 中键或右键拖拽)'**
   String get inpaintToolPan;
 
+  /// No description provided for @inpaintToolPanLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'抓手漫游'**
+  String get inpaintToolPanLabel;
+
+  /// No description provided for @inpaintToolRectTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'框选 (R)'**
+  String get inpaintToolRectTooltip;
+
+  /// No description provided for @inpaintToolBrushTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'画笔 (B)'**
+  String get inpaintToolBrushTooltip;
+
+  /// No description provided for @inpaintToolEraserTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'橡皮 (E)'**
+  String get inpaintToolEraserTooltip;
+
   /// No description provided for @inpaintUndoMask.
   ///
   /// In zh, this message translates to:
@@ -7706,6 +7730,28 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'适应画布 (0)'**
   String get inpaintZoomReset;
+
+  /// No description provided for @settingsUiZoomShortcutTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面缩放 ({zoomIn} / {zoomOut} / {reset})'**
+  String settingsUiZoomShortcutTooltip(
+    String zoomIn,
+    String zoomOut,
+    String reset,
+  );
+
+  /// No description provided for @rewindTitleWithShortcut.
+  ///
+  /// In zh, this message translates to:
+  /// **'回溯对话 (Esc ×2)'**
+  String get rewindTitleWithShortcut;
+
+  /// No description provided for @chatThinkingToggleTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开/折叠思考过程 ({shortcut})'**
+  String chatThinkingToggleTooltip(String shortcut);
 
   /// No description provided for @sidebarTabReference.
   ///

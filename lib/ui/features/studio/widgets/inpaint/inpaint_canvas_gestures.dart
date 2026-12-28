@@ -242,8 +242,8 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
   void _cancelActiveDrawing() {
     _drawPointerId = null;
     _syncCanvasMotionHold();
-    if (_liveStrokePoints.isNotEmpty) {
-      _liveStrokePoints.clear();
+    if (_liveStroke.isNotEmpty) {
+      _liveStroke.clear();
       _livePaintRevision.value++;
     }
     if (_rectDragMode != _RectDragMode.none ||
@@ -274,8 +274,7 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
         }
       case InpaintTool.brush:
       case InpaintTool.eraser:
-        _liveStrokePoints.clear();
-        _liveStrokePoints.add(norm);
+        _liveStroke.start(norm, imageRect.size);
         _livePaintRevision.value++;
     }
   }
@@ -303,12 +302,12 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
         }
       case InpaintTool.brush:
       case InpaintTool.eraser:
-        if (_liveStrokePoints.isNotEmpty) {
+        if (_liveStroke.isNotEmpty) {
           // 轻微抽稀：放大慢画时不产生冗余重复点，同时保留足够密度
           final minDelta = 1.0 / math.max(_srcW, _srcH);
-          if ((norm - _liveStrokePoints.last).distance < minDelta) return;
+          if ((norm - _liveStroke.last).distance < minDelta) return;
         }
-        _liveStrokePoints.add(norm);
+        _liveStroke.append(norm, imageRect.size);
         _livePaintRevision.value++;
     }
   }
@@ -324,13 +323,13 @@ extension _InpaintCanvasGestures on _InpaintRepairCanvasState {
         _resetRectDrag();
       case InpaintTool.brush:
       case InpaintTool.eraser:
-        if (_liveStrokePoints.isNotEmpty) {
+        if (_liveStroke.isNotEmpty) {
           vm.inpaint.commitStroke(
-            List<Offset>.of(_liveStrokePoints),
+            List<Offset>.of(_liveStroke.points),
             erase: vm.inpaint.tool == InpaintTool.eraser,
           );
         }
-        _liveStrokePoints.clear();
+        _liveStroke.clear();
         _livePaintRevision.value++;
     }
   }

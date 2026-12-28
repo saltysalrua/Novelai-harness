@@ -37,9 +37,15 @@ class AppUiZoomController {
     }
   }
 
-  /// 步进缩放 (正数放大 / 负数缩小)，返回钳制后的新值。
+  /// 计算步进并四舍五入至两位小数后的目标缩放值，避免反复 5% 步进累积浮点漂移。
+  static double resolveAdjusted(double current, double delta) {
+    final clamped = clamp(current + delta);
+    return clamp((clamped * 100).round() / 100.0);
+  }
+
+  /// 步进缩放 (正数放大 / 负数缩小)，返回钳制并归整后的新值。
   double adjust(double delta) {
-    final target = clamp(zoom.value + delta);
+    final target = resolveAdjusted(zoom.value, delta);
     zoom.value = target;
     return target;
   }

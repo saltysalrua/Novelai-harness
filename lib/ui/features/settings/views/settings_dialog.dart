@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
@@ -288,6 +289,21 @@ class _SettingsDialogState extends State<SettingsDialog> {
       // 极简测试替身未实现 cloudSync 时安全跳过监听
     }
     _initDrafts();
+    AppUiZoomController.instance.zoom.addListener(_onExternalUiZoomChanged);
+  }
+
+  /// 快捷键 (Ctrl+= / Ctrl+- / Ctrl+0) 在设置页打开期间修改全局缩放时，
+  /// 同步刷新外观草稿中的 uiZoom，避免下拉框显示旧值或保存其他设置时覆盖缩放。
+  void _onExternalUiZoomChanged() {
+    if (!mounted) return;
+    final nextZoom = AppUiZoomController.instance.zoom.value;
+    if ((_appearanceDraft.uiZoom - nextZoom).abs() < 0.0001) return;
+    _appearanceDraft.uiZoom = nextZoom;
+    _appearanceDirty = _isAppearanceDirty(
+      widget.viewModel.config.copyWith(uiZoom: nextZoom),
+    );
+    _syncUnsavedNotifier();
+    setState(() {});
   }
 
   /// 云同步拉取远端配置落盘后，立即刷新其余设置页草稿，
@@ -577,6 +593,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
 
   @override
   void dispose() {
+    AppUiZoomController.instance.zoom.removeListener(_onExternalUiZoomChanged);
     _routeCurve?.dispose();
     _attachedCloudSyncNotifier?.removeListener(_onCloudSyncStateChanged);
     _hasUnsavedChangesNotifier.dispose();

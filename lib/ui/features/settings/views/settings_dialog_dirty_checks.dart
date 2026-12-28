@@ -109,7 +109,7 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
             base.customDarkBackgroundColor ||
         _appearanceDraft.shadowIntensity != base.shadowIntensity ||
         _appearanceDraft.localePreference != base.localePreference ||
-        _appearanceDraft.uiZoom != base.uiZoom ||
+        (_appearanceDraft.uiZoom - base.uiZoom).abs() >= 0.001 ||
         _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||
         _appearanceDraft.maxFrameRate != base.maxFrameRate ||
         _appearanceDraft.reduceMotion != base.reduceMotion ||

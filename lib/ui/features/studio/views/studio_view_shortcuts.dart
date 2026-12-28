@@ -3,9 +3,49 @@ part of 'studio_view.dart';
 /// 工作台全局快捷键分发、双击 ESC 回溯与全局 Ctrl+V 剪贴板粘贴路由
 extension _StudioViewShortcuts on _StudioViewState {
   bool _handleGlobalKeyEvents(KeyEvent event) {
+    if (!mounted) return false;
+
     // 仅处理按下与长按重复；ESC 重复必须一并吞掉，否则会穿透到根级
     // 双击 ESC 判定，长按 ESC 误触发回溯视图
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+
+    final isControl = HardwareKeyboard.instance.isControlPressed;
+    final isMeta = HardwareKeyboard.instance.isMetaPressed;
+    final isControlOrCmd = isControl || isMeta;
+
+    // 浏览器式整体 UI 缩放：Ctrl+= 放大 / Ctrl+- 缩小 / Ctrl+0 重置。
+    // 全局生效（含设置弹窗等顶层路由），输入框聚焦时交还给文本编辑链路；
+    // 长按 KeyRepeatEvent 连续步进 (与方向键循环同理)。
+    if (isControlOrCmd) {
+      final key = event.logicalKey;
+      final bool isZoomKey;
+      if (key == LogicalKeyboardKey.equal ||
+          key == LogicalKeyboardKey.numpadAdd ||
+          key == LogicalKeyboardKey.minus ||
+          key == LogicalKeyboardKey.numpadSubtract) {
+        isZoomKey = true;
+      } else if (key == LogicalKeyboardKey.digit0 ||
+          key == LogicalKeyboardKey.numpad0) {
+        isZoomKey = true;
+      } else {
+        isZoomKey = false;
+      }
+      if (isZoomKey && !isEditingTextFocus()) {
+        if (key == LogicalKeyboardKey.equal ||
+            key == LogicalKeyboardKey.numpadAdd) {
+          _viewModel.layout.zoomInUi();
+        } else if (key == LogicalKeyboardKey.minus ||
+            key == LogicalKeyboardKey.numpadSubtract) {
+          _viewModel.layout.zoomOutUi();
+        } else {
+          _viewModel.layout.resetUiZoom();
+        }
+        return true;
+      }
+    }
+
+    // 以下工作台专属快捷键仅在主路由位于顶层时生效，避免穿透设置页或其他弹窗
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return false;
 
     // 输出期间 Esc 不依赖输入框/补全菜单的焦点冒泡，优先停止 Agent。
     if (event.logicalKey == LogicalKeyboardKey.escape) {
@@ -63,13 +103,8 @@ extension _StudioViewShortcuts on _StudioViewState {
     }
 
     // 全局快捷键 Ctrl+V / Cmd+V 粘贴图片（仅顶层主路由生效，避免在弹窗上穿透叠弹）
-    final isControlOrCmd =
-        HardwareKeyboard.instance.isControlPressed ||
-        HardwareKeyboard.instance.isMetaPressed;
     if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyV) {
-      final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
-      if (isTopRoute &&
-          !isEditingTextFocus() &&
+      if (!isEditingTextFocus() &&
           !_viewModel.workbench.isEditingCharacterPositions &&
           !_viewModel.canvas.isEditingWatermarkPosition &&
           !_viewModel.board.isAnnotatingImage) {
@@ -82,44 +117,17 @@ extension _StudioViewShortcuts on _StudioViewState {
 
     // 全局 Ctrl+O / Cmd+O：全局展开/折叠对话思考块 (与 Pi TUI 习惯一致)。
     // 走 HardwareKeyboard 优先分发而非焦点链 CallbackShortcuts，
-    // 下拉菜单/覆盖层聚焦、焦点悬空等场景同样百分百生效
-    if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyO) {
+    // 输入框聚焦时 Windows/Linux Ctrl+O 与 macOS ⌘O 均保持可用，
+    // 仅 macOS 文本编辑态下的 Control+O 让位给 Cocoa open-line。
+    final isThinkingToggleCombo = context.isMacPlatform
+        ? (isMeta || (isControl && !isEditingTextFocus()))
+        : isControlOrCmd;
+    if (isThinkingToggleCombo && event.logicalKey == LogicalKeyboardKey.keyO) {
       // 长按重复事件只消费不动作
       if (event is KeyDownEvent) {
         _viewModel.chat.toggleThinkingExpanded();
       }
       return true;
-    }
-
-    // 浏览器式整体 UI 缩放：Ctrl+= 放大 / Ctrl+- 缩小 / Ctrl+0 重置。
-    // 输入框聚焦时交还给文本编辑链路 (打字场景不该抢键)；
-    // 长按 KeyRepeatEvent 连续步进 (与方向键循环同理)。
-    if (isControlOrCmd) {
-      final key = event.logicalKey;
-      final bool isZoomKey;
-      if (key == LogicalKeyboardKey.equal ||
-          key == LogicalKeyboardKey.numpadAdd ||
-          key == LogicalKeyboardKey.minus ||
-          key == LogicalKeyboardKey.numpadSubtract) {
-        isZoomKey = true;
-      } else if (key == LogicalKeyboardKey.digit0 ||
-          key == LogicalKeyboardKey.numpad0) {
-        isZoomKey = true;
-      } else {
-        isZoomKey = false;
-      }
-      if (isZoomKey && !isEditingTextFocus()) {
-        if (key == LogicalKeyboardKey.equal ||
-            key == LogicalKeyboardKey.numpadAdd) {
-          _viewModel.layout.zoomInUi();
-        } else if (key == LogicalKeyboardKey.minus ||
-            key == LogicalKeyboardKey.numpadSubtract) {
-          _viewModel.layout.zoomOutUi();
-        } else {
-          _viewModel.layout.resetUiZoom();
-        }
-        return true;
-      }
     }
 
     return false;

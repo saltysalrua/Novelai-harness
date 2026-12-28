@@ -2603,6 +2603,10 @@
   },
   "mcpValidationError": "Please enter a valid server name and endpoint URL (or command).",
   "inpaintToolPan": "Pan view (H / Hold Space / Middle or Right drag)",
+  "inpaintToolPanLabel": "Pan view",
+  "inpaintToolRectTooltip": "Marquee (R)",
+  "inpaintToolBrushTooltip": "Brush (B)",
+  "inpaintToolEraserTooltip": "Eraser (E)",
   "inpaintUndoMask": "Undo mask (Ctrl+Z)",
   "inpaintRedoMask": "Redo mask (Ctrl+Shift+Z)",
   "inpaintToggleMaskVisibility": "Hide mask to compare (V)",
@@ -2610,6 +2614,29 @@
   "inpaintZoomOut": "Zoom out",
   "inpaintZoomIn": "Zoom in",
   "inpaintZoomReset": "Fit to canvas (0)",
+  "settingsUiZoomShortcutTooltip": "UI Zoom ({zoomIn} / {zoomOut} / {reset})",
+  "@settingsUiZoomShortcutTooltip": {
+    "placeholders": {
+      "zoomIn": {
+        "type": "String"
+      },
+      "zoomOut": {
+        "type": "String"
+      },
+      "reset": {
+        "type": "String"
+      }
+    }
+  },
+  "rewindTitleWithShortcut": "Rewind Chat (Esc x2)",
+  "chatThinkingToggleTooltip": "Toggle thinking blocks ({shortcut})",
+  "@chatThinkingToggleTooltip": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
   "sidebarTabReference": "Ref",
   "tabReference": "Precise Reference",
   "referencePickImage": "Pick Image",

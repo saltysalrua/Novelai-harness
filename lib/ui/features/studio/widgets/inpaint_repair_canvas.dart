@@ -11,8 +11,8 @@ import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -32,12 +32,13 @@ import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 /// - 漫游：滚轮/双指以焦点缩放；中键/右键/空格+左键/抓手模式/双指拖拽平移
 /// - 框选：空白处拖出新选区 / 选区内拖动移动 / 四角手柄缩放
 /// - 画笔：自由绘制蒙版描边 (提交为归一化轨迹，单击盖章一个圆点，支持实时笔刷圆环预览)
-/// - 橡皮：反向画笔，在蒙版上打黑抵消先前笔迹；覆盖层渲染上用
-///   saveLayer 隔离 + BlendMode.clear 让橡皮真正"打穿"粉笔迹
+/// - 橡皮：反向画笔，在蒙版上打黑抵消先前笔迹；已提交描边在单次临时
+///   PictureRecorder 中以 BlendMode.clear 光栅化为有界 ui.Image，常规画笔
+///   逐帧零 saveLayer，仅实时橡皮拖拽时按橡皮包围盒局部 saveLayer 隔离。
 ///
-/// 性能要点：已提交描边一次性录制为 ui.Picture 缓存 (列表身份变化才
-/// 重录)，缩放/平移由 TransformationController + RepaintBoundary 驱动，
-/// 每帧零 notifyListeners、零整树重建。
+/// 性能要点：已提交描边一次性光栅化为有界 ui.Image 缓存 (列表身份、源图尺寸或
+/// 主题色变化才重建)，实时笔迹增量维护 ui.Path 与归一化包围盒，缩放/平移由
+/// TransformationController + RepaintBoundary 驱动，每帧零 notifyListeners、零整树重建。
 
 part 'inpaint/inpaint_canvas_controls.dart';
 part 'inpaint/inpaint_canvas_painters.dart';
@@ -70,6 +71,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   static const double _maxZoom = 12.0;
   static const double _minBrushRadius = 0.003;
   static const double _maxBrushRadius = 0.25;
+  static const int _maxCommittedMaskDim = 2048;
 
   // 顶部为浮动工具坞预留的高度 (工具坞 top:14 + 高度约 36 + 间隙)，
   // 保证初始 contain 居中的图片不会被工具坞遮挡
@@ -140,7 +142,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   Offset? _handleDragStartGlobal; // 手柄缩放起点的全局坐标 (State 级缓存)
 
   // 画笔交互状态 (使用局部 notifier 驱动重绘，拖拽期间零整树 setState)
-  final List<Offset> _liveStrokePoints = [];
+  final _LiveStrokeState _liveStroke = _LiveStrokeState();
   final ValueNotifier<int> _livePaintRevision = ValueNotifier<int>(0);
   // 蒙版本体层只监听笔迹/选区/显隐变化，与视口平移缩放彻底解耦：
   // 画布平移或缩放时直接复用 GPU 缓存图层，避免带橡皮擦笔迹时每帧触发 saveLayer。
@@ -185,12 +187,12 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   ]);
   late Listenable _overlayListenable;
 
-  // 已提交描层的 Picture 缓存 (画得越多越不能每帧重画)
-  ui.Picture? _committedPicture;
-  int _committedPictureRevision = 0;
-  bool _committedHasEraser = false;
+  // 已提交描边的有界光栅 ui.Image 缓存 (消除带橡皮历史后的逐帧 saveLayer 与重放)
+  ui.Image? _committedMaskImage;
+  int _committedMaskRevision = 0;
   List<InpaintBrushStroke>? _committedCacheKey;
-  Size _committedCacheSize = Size.zero;
+  int _committedCacheBufferW = 0;
+  int _committedCacheBufferH = 0;
   Color? _committedCacheColor;
 
   @override
@@ -205,6 +207,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _transformController.addListener(_onTransformChanged);
     widget.viewModel.addListener(_onViewModelChanged);
     widget.viewModel.inpaint.addListener(_onViewModelChanged);
+    widget.viewModel.canvas.addListener(_onViewModelChanged);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
   }
 
@@ -230,8 +233,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
       oldWidget.viewModel.inpaint.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.canvas.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
       widget.viewModel.inpaint.addListener(_onViewModelChanged);
+      widget.viewModel.canvas.addListener(_onViewModelChanged);
       _overlayListenable = Listenable.merge([
         widget.viewModel,
         widget.viewModel.inpaint,
@@ -253,6 +258,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     widget.viewModel.removeListener(_onViewModelChanged);
     widget.viewModel.inpaint.removeListener(_onViewModelChanged);
+    widget.viewModel.canvas.removeListener(_onViewModelChanged);
     _transformController.removeListener(_onTransformChanged);
     _transformController.dispose();
     _imageLodNotifier.dispose();
@@ -266,8 +272,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _activeHandleNotifier.dispose();
     _liveSelectionNotifier.dispose();
     _livePaintRevision.dispose();
-    _committedPicture?.dispose();
-    _committedPicture = null;
+    _disposeCommittedMaskImage();
     _baseDecodeSizeByImageId.clear();
     super.dispose();
   }
@@ -646,8 +651,44 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   );
 
   // ---------------------------------------------------------------------------
-  // 生效选区与已提交描边 Picture 缓存
+  // 生效选区与已提交描边 ui.Image 缓存
   // ---------------------------------------------------------------------------
+
+  void _disposeCommittedMaskImage({bool defer = false}) {
+    final oldImage = _committedMaskImage;
+    if (oldImage != null) {
+      _committedMaskImage = null;
+      _committedMaskRevision++;
+      if (defer) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          oldImage.dispose();
+        });
+      } else {
+        oldImage.dispose();
+      }
+    }
+    _committedCacheKey = null;
+    _committedCacheBufferW = 0;
+    _committedCacheBufferH = 0;
+    _committedCacheColor = null;
+  }
+
+  static ({int width, int height}) _resolveCommittedMaskBufferSize(
+    int srcW,
+    int srcH,
+  ) {
+    final safeW = math.max(1, srcW);
+    final safeH = math.max(1, srcH);
+    final longEdge = math.max(safeW, safeH);
+    if (longEdge <= _maxCommittedMaskDim) {
+      return (width: safeW, height: safeH);
+    }
+    final scale = _maxCommittedMaskDim / longEdge;
+    return (
+      width: math.max(1, (safeW * scale).round()),
+      height: math.max(1, (safeH * scale).round()),
+    );
+  }
 
   Rect? _currentDisplaySelNorm(InpaintParams inpaint, InpaintTool tool) {
     if (tool != InpaintTool.rect) return null;
@@ -665,33 +706,16 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
         ? inpaint.effectiveSelectionRect
         : (_liveSelectionNotifier.value ?? inpaint.selectionRect);
 
-    if (tool == InpaintTool.brush && _liveStrokePoints.isNotEmpty) {
-      final liveBbox = _strokeBboxNorm(_liveStrokePoints, inpaint.brushRadius);
-      if (existing != null && inpaint.hasEffectiveBrushMask) {
-        return existing.expandToInclude(liveBbox);
+    if (tool == InpaintTool.brush) {
+      final liveBbox = _liveStroke.expandedNormBounds(inpaint.brushRadius);
+      if (liveBbox != null) {
+        if (existing != null && inpaint.hasEffectiveBrushMask) {
+          return existing.expandToInclude(liveBbox);
+        }
+        return liveBbox;
       }
-      return liveBbox;
     }
     return existing;
-  }
-
-  Rect _strokeBboxNorm(List<Offset> points, double radius) {
-    var l = points.first.dx;
-    var t = points.first.dy;
-    var r = l;
-    var b = t;
-    for (final p in points.skip(1)) {
-      l = math.min(l, p.dx);
-      t = math.min(t, p.dy);
-      r = math.max(r, p.dx);
-      b = math.max(b, p.dy);
-    }
-    return Rect.fromLTRB(
-      (l - radius).clamp(0.0, 1.0),
-      (t - radius).clamp(0.0, 1.0),
-      (r + radius).clamp(0.0, 1.0),
-      (b + radius).clamp(0.0, 1.0),
-    );
   }
 
   /// 焦点模式外延裁剪框的归一化矩形 (拖拽中实时跟随，常规模式返回 null)
@@ -717,58 +741,68 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     );
   }
 
-  /// 把已提交描边录制为 Picture (仅在描边列表身份、画布尺寸或主题色变化时重录)
-  ui.Picture? _buildCommittedPicture(
-    List<InpaintBrushStroke> strokes,
-    Rect imageRect, {
+  /// 把已提交描边光栅化为有界 ui.Image (仅在描边列表身份、缓冲尺寸或主题色变化时重建)
+  ui.Image? _buildCommittedMaskImage(
+    List<InpaintBrushStroke> strokes, {
+    required int srcW,
+    required int srcH,
     required Color maskColor,
   }) {
+    final bufferSize = _resolveCommittedMaskBufferSize(srcW, srcH);
     if (strokes.isEmpty) {
-      if (_committedPicture != null) {
-        _committedPicture?.dispose();
-        _committedPicture = null;
-        _committedPictureRevision++;
-      }
-      _committedHasEraser = false;
+      _disposeCommittedMaskImage(defer: true);
       _committedCacheKey = strokes;
-      _committedCacheSize = imageRect.size;
+      _committedCacheBufferW = bufferSize.width;
+      _committedCacheBufferH = bufferSize.height;
       _committedCacheColor = maskColor;
       return null;
     }
     if (identical(strokes, _committedCacheKey) &&
-        _committedCacheSize == imageRect.size &&
+        _committedCacheBufferW == bufferSize.width &&
+        _committedCacheBufferH == bufferSize.height &&
         _committedCacheColor == maskColor &&
-        _committedPicture != null) {
-      return _committedPicture;
+        _committedMaskImage != null) {
+      return _committedMaskImage;
     }
 
-    _committedPicture?.dispose();
+    _disposeCommittedMaskImage(defer: true);
     final recorder = ui.PictureRecorder();
-    final localRect = Offset.zero & imageRect.size;
-    final canvas = ui.Canvas(recorder, localRect);
+    final bufferRect = Rect.fromLTWH(
+      0,
+      0,
+      bufferSize.width.toDouble(),
+      bufferSize.height.toDouble(),
+    );
+    final canvas = ui.Canvas(recorder, bufferRect);
 
-    final shortSide = math.min(imageRect.width, imageRect.height);
-    var hasEraser = false;
+    final shortSide = math.min(bufferRect.width, bufferRect.height);
     for (final stroke in strokes) {
       if (stroke.points.isEmpty) continue;
-      if (stroke.isEraser) hasEraser = true;
       _paintStrokeOn(
         canvas,
         stroke.points,
         stroke.radius * shortSide,
-        localRect,
+        bufferRect,
         isEraser: stroke.isEraser,
         maskColor: maskColor,
       );
     }
 
-    _committedPicture = recorder.endRecording();
-    _committedPictureRevision++;
-    _committedHasEraser = hasEraser;
+    final picture = recorder.endRecording();
+    try {
+      _committedMaskImage = picture.toImageSync(
+        bufferSize.width,
+        bufferSize.height,
+      );
+    } finally {
+      picture.dispose();
+    }
+    _committedMaskRevision++;
     _committedCacheKey = strokes;
-    _committedCacheSize = imageRect.size;
+    _committedCacheBufferW = bufferSize.width;
+    _committedCacheBufferH = bufferSize.height;
     _committedCacheColor = maskColor;
-    return _committedPicture;
+    return _committedMaskImage;
   }
 
   @override

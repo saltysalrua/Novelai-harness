@@ -4,6 +4,7 @@ import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
@@ -16,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
@@ -549,6 +551,42 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isDesktop = context.isDesktopPlatform;
+    final isMac = context.isMacPlatform;
+    const presetZooms = <double>[0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75];
+    final uiZoomRow = ValueListenableBuilder<double>(
+      valueListenable: AppUiZoomController.instance.zoom,
+      builder: (context, _, _) {
+        final currentZoom = _draft.uiZoom;
+        double? matchedPreset;
+        for (final preset in presetZooms) {
+          if ((preset - currentZoom).abs() < 0.001) {
+            matchedPreset = preset;
+            break;
+          }
+        }
+        final effectiveZoom = matchedPreset ?? currentZoom;
+        final zoomItems = matchedPreset != null
+            ? presetZooms
+            : (<double>[...presetZooms, effectiveZoom]..sort());
+        final tile = AppDropdownRowTile<double>.simple(
+          title: l10n.settingsUiZoom,
+          value: effectiveZoom,
+          items: zoomItems,
+          labelOf: (zoom) => '${(zoom * 100).round()}%',
+          onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
+        );
+        if (!isDesktop) return tile;
+        return AppTooltip(
+          message: l10n.settingsUiZoomShortcutTooltip(
+            isMac ? '⌘=' : 'Ctrl+=',
+            isMac ? '⌘-' : 'Ctrl+-',
+            isMac ? '⌘0' : 'Ctrl+0',
+          ),
+          child: tile,
+        );
+      },
+    );
     return AppSettingGroup(
       title: l10n.settingsSectionDisplay,
       children: [
@@ -565,13 +603,7 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
           onChanged: (locale) =>
               mutateDraft(() => _draft.localePreference = locale),
         ),
-        AppDropdownRowTile<double>.simple(
-          title: l10n.settingsUiZoom,
-          value: _draft.uiZoom,
-          items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
-          labelOf: (zoom) => '${(zoom * 100).round()}%',
-          onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
-        ),
+        uiZoomRow,
         AppDropdownRowTile<int>.simple(
           title: l10n.settingsFrameRateLimit,
           value: kSupportedMaxFrameRates.contains(_draft.maxFrameRate)

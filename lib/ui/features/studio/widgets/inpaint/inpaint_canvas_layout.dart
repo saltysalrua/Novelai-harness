@@ -29,36 +29,18 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             const dockHeight = btnSize + 8.0;
 
             if (image == null) {
+              _disposeCommittedMaskImage(defer: true);
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.xxl,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            l10n.inpaintOverlayEmptyHint,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: context.colors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          AppActionButton(
-                            label: l10n.importImageDialogTitle,
-                            icon: Icons.add_photo_alternate_outlined,
-                            variant: AppActionButtonVariant.outlined,
-                            onPressed: () =>
-                                pickAndImportImageForInpaint(context, vm),
-                          ),
-                        ],
-                      ),
-                    ),
+                  AppEmptyState(
+                    icon: Icons.add_photo_alternate_outlined,
+                    title: l10n.inpaintOverlayEmptyHint,
+                    actionLabel: l10n.importImageDialogTitle,
+                    actionIcon: Icons.add_photo_alternate_outlined,
+                    onActionPressed: () =>
+                        pickAndImportImageForInpaint(context, vm),
+                    isCompact: widget.compact,
                   ),
                   if (widget.compact) ...[
                     _buildCompactTopBar(
@@ -118,9 +100,11 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                 _imageRect = imageRect;
 
                 final maskColor = context.colors.coral;
-                final committedPicture = _buildCommittedPicture(
+                _liveStroke.ensurePathForSize(imageRect.size);
+                final committedMaskImage = _buildCommittedMaskImage(
                   inpaint.brushStrokes,
-                  imageRect,
+                  srcW: srcW,
+                  srcH: srcH,
                   maskColor: maskColor,
                 );
 
@@ -283,7 +267,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                           ),
                                         ),
 
-                                      // 2. 蒙版层：外延框外压暗 + 已提交描边 Picture + 实时描边 (与视口平移/缩放解耦)
+                                      // 2. 蒙版层：外延框外压暗 + 已提交光栅 ui.Image + 实时描边 (与视口平移/缩放解耦)
                                       if (!isAiEdit && !isReviewing)
                                         Positioned.fromRect(
                                           key: const ValueKey('inpaint-mask'),
@@ -293,13 +277,11 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                               child: CustomPaint(
                                                 painter: _InpaintMaskPainter(
                                                   repaint: _maskLayerListenable,
-                                                  committedPicture:
-                                                      committedPicture,
+                                                  committedMaskImage:
+                                                      committedMaskImage,
                                                   committedRevision:
-                                                      _committedPictureRevision,
-                                                  committedHasEraser:
-                                                      _committedHasEraser,
-                                                  liveStroke: _liveStrokePoints,
+                                                      _committedMaskRevision,
+                                                  liveStroke: _liveStroke,
                                                   liveStrokeIsEraser:
                                                       tool ==
                                                       InpaintTool.eraser,

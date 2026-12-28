@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -133,13 +134,37 @@ class InpaintBottomControlsBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (statusPill != null) ...[
-            Align(alignment: Alignment.centerLeft, child: statusPill),
-            const SizedBox(height: 6),
-          ] else if (resultReviewPill != null) ...[
-            Center(child: resultReviewPill),
-            const SizedBox(height: AppSpacing.sm),
-          ],
+          AppPanelReveal(
+            visible: statusPill != null,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            enableBlur: false,
+            alignment: Alignment.bottomLeft,
+            child: statusPill == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: statusPill,
+                    ),
+                  ),
+          ),
+          AppPanelReveal(
+            visible: statusPill == null && resultReviewPill != null,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            enableBlur: false,
+            alignment: Alignment.bottomCenter,
+            child: resultReviewPill == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Center(child: resultReviewPill),
+                  ),
+          ),
           if (isTightBottom) ...[
             Align(
               alignment: Alignment.centerLeft,
@@ -263,8 +288,15 @@ class InpaintBottomControlsBar extends StatelessWidget {
                         ? () => onZoomBy(1.25)
                         : null,
                   ),
-                  if (!isDefaultView)
-                    AppIconButton(
+                  AppPanelReveal(
+                    visible: !isDefaultView,
+                    axis: Axis.horizontal,
+                    alignment: Alignment.centerRight,
+                    openDuration: AppMotionDurations.fast,
+                    closeDuration: AppMotionDurations.quick,
+                    slideOffset: 0.0,
+                    enableBlur: false,
+                    child: AppIconButton(
                       key: const Key('inpaint_fit_view_button'),
                       icon: Icons.fit_screen_rounded,
                       tooltip: l10n.inpaintZoomReset,
@@ -274,6 +306,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                       variant: AppIconButtonVariant.ghost,
                       onPressed: onResetViewport,
                     ),
+                  ),
                 ],
               );
             },

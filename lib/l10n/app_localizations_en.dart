@@ -4484,6 +4484,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pan view (H / Hold Space / Middle or Right drag)';
 
   @override
+  String get inpaintToolPanLabel => 'Pan view';
+
+  @override
+  String get inpaintToolRectTooltip => 'Marquee (R)';
+
+  @override
+  String get inpaintToolBrushTooltip => 'Brush (B)';
+
+  @override
+  String get inpaintToolEraserTooltip => 'Eraser (E)';
+
+  @override
   String get inpaintUndoMask => 'Undo mask (Ctrl+Z)';
 
   @override
@@ -4503,6 +4515,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inpaintZoomReset => 'Fit to canvas (0)';
+
+  @override
+  String settingsUiZoomShortcutTooltip(
+    String zoomIn,
+    String zoomOut,
+    String reset,
+  ) {
+    return 'UI Zoom ($zoomIn / $zoomOut / $reset)';
+  }
+
+  @override
+  String get rewindTitleWithShortcut => 'Rewind Chat (Esc x2)';
+
+  @override
+  String chatThinkingToggleTooltip(String shortcut) {
+    return 'Toggle thinking blocks ($shortcut)';
+  }
 
   @override
   String get sidebarTabReference => 'Ref';
