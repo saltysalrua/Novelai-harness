@@ -62,6 +62,7 @@ double canvasStreamCenteringPadding(
 /// 持有滚动控制器与每张图的锚点 Key，供图像流、历史侧边栏与浮动横幅共同驱动滚动定位。
 class CanvasStreamController {
   final ScrollController scrollController = SmoothWheelScrollController();
+  final GlobalKey generatingCardKey = GlobalKey();
   final Map<String, GlobalKey> _itemKeys = {};
 
   StudioViewModel? _viewModel;
@@ -484,6 +485,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           if (isGenerating) {
             card = CanvasGeneratingCard(
               viewModel: viewModel,
+              cardKey: controller.generatingCardKey,
               maxCardWidth: maxCardWidth,
               maxCardHeight: maxCardHeight,
             );
@@ -594,6 +596,7 @@ class _ImageStreamViewState extends State<ImageStreamView> {
                 if (adjustedIndex == 0) {
                   return CanvasGeneratingCard(
                     viewModel: viewModel,
+                    cardKey: controller.generatingCardKey,
                     maxCardWidth: maxCardWidth,
                     maxCardHeight: maxCardHeight,
                   );
@@ -611,8 +614,10 @@ class _ImageStreamViewState extends State<ImageStreamView> {
                 adjustedIndex -= 1;
               }
               final item = gallery[adjustedIndex];
+              final isSelectingGenerating =
+                  isGenerating && viewModel.canvas.isViewingGeneratingPreview;
               final isSelected =
-                  !isGenerating &&
+                  !isSelectingGenerating &&
                   !showPositionPlaceholder &&
                   selectedImage?.id == item.id;
               return CanvasImageCard(
@@ -669,15 +674,35 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     final isGeneratingChanged = _lastIsGenerating != viewModel.isGenerating;
 
     if (isGeneratingChanged || isNewItemPrepend) {
-      if (viewModel.canvas.isViewingLatest) {
-        // 如果用户处于最新图状态：新图生成/开始生成占位符时平滑滚动到顶部看最新图/占位符
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) controller.scrollToTop();
-        });
-      } else if (selectedImage != null &&
-          isGeneratingChanged &&
-          viewModel.isGenerating) {
-        // 如果用户正在查看历史图且新图刚开始生成：静默无动画锚定保持历史图视野不动
+      if (isGeneratingChanged && viewModel.isGenerating) {
+        if (viewModel.canvas.isViewingGeneratingPreview) {
+          // 发起生成且处于最新预览态：平滑滚动到顶部看占位符/流式预览
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) controller.scrollToTop();
+          });
+        } else if (selectedImage != null) {
+          // 用户正在查看历史图且新图刚开始生成：静默无动画锚定保持历史图视野不动
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) controller.anchorToItemSilently(selectedImage.id);
+          });
+        }
+      } else if (isNewItemPrepend) {
+        if (viewModel.canvas.isViewingLatest &&
+            !viewModel.canvas.isViewingGeneratingPreview) {
+          // 新图插入首位且自动聚焦最新图：平滑滚动到顶部看新图
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) controller.scrollToTop();
+          });
+        } else if (selectedImage != null) {
+          // 新图插入首位但用户仍停留在历史图：静默锚定避免视野偏移
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) controller.anchorToItemSilently(selectedImage.id);
+          });
+        }
+      } else if (isGeneratingChanged &&
+          !viewModel.isGenerating &&
+          selectedImage != null) {
+        // 生成结束/中止移除顶部占位卡后，静默重锚到当前选中图，防止视口跳动
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) controller.anchorToItemSilently(selectedImage.id);
         });
@@ -700,7 +725,10 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     List<NaiGeneratedImage> gallery,
   ) {
     final controller = widget.controller;
-    if (controller.isAdjustingAnchor || gallery.isEmpty) return;
+    final isGenerating = viewModel.isGenerating;
+    if (controller.isAdjustingAnchor || (gallery.isEmpty && !isGenerating)) {
+      return;
+    }
 
     final renderBox = context.findRenderObject() as RenderBox?;
     if (renderBox == null || !renderBox.hasSize) return;
@@ -709,10 +737,33 @@ class _ImageStreamViewState extends State<ImageStreamView> {
     final viewportCenterY =
         renderBox.localToGlobal(Offset.zero).dy + viewportHeight / 2;
 
+    final currentViewingGenerating =
+        isGenerating && viewModel.canvas.isViewingGeneratingPreview;
     final currentSelected = viewModel.canvas.selectedImage;
     double currentDistance = double.infinity;
+    bool closestIsGenerating = false;
     NaiGeneratedImage? closestImage;
     double minDistance = double.infinity;
+
+    if (isGenerating) {
+      final genContext = controller.generatingCardKey.currentContext;
+      if (genContext != null) {
+        final genBox = genContext.findRenderObject() as RenderBox?;
+        if (genBox != null && genBox.hasSize) {
+          final genCenterY =
+              genBox.localToGlobal(Offset.zero).dy + genBox.size.height / 2;
+          final distance = (genCenterY - viewportCenterY).abs();
+          if (currentViewingGenerating) {
+            currentDistance = distance;
+          }
+          if (distance < minDistance) {
+            minDistance = distance;
+            closestIsGenerating = true;
+            closestImage = null;
+          }
+        }
+      }
+    }
 
     for (final item in gallery) {
       final itemContext = controller.keyFor(item.id).currentContext;
@@ -722,23 +773,31 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           final itemCenterY =
               itemBox.localToGlobal(Offset.zero).dy + itemBox.size.height / 2;
           final distance = (itemCenterY - viewportCenterY).abs();
-          if (item.id == currentSelected?.id) {
+          if (!currentViewingGenerating && item.id == currentSelected?.id) {
             currentDistance = distance;
           }
           if (distance < minDistance) {
             minDistance = distance;
+            closestIsGenerating = false;
             closestImage = item;
           }
         }
       }
     }
 
-    // 滞后死区 (Hysteresis): 新图必须比当前选中图更靠近中心至少 60px 才切换
-    if (closestImage != null && closestImage.id != currentSelected?.id) {
-      if (currentDistance - minDistance > 60.0 ||
-          currentDistance == double.infinity) {
-        viewModel.canvas.selectImage(closestImage);
+    // 滞后死区 (Hysteresis): 新目标必须比当前选中项更靠近中心至少 60px 才切换
+    final passesHysteresis =
+        currentDistance - minDistance > 60.0 ||
+        currentDistance == double.infinity;
+    if (!passesHysteresis) return;
+
+    if (closestIsGenerating) {
+      if (!currentViewingGenerating) {
+        viewModel.canvas.selectGeneratingPreview();
       }
+    } else if (closestImage != null &&
+        (currentViewingGenerating || closestImage.id != currentSelected?.id)) {
+      viewModel.canvas.selectImage(closestImage);
     }
   }
 }

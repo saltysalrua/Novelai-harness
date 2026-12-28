@@ -410,6 +410,9 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   bool get isViewingLatest => _vm.canvas.isViewingLatest;
 
   @override
+  bool get isViewingGeneratingPreview => _vm.canvas.isViewingGeneratingPreview;
+
+  @override
   bool get isGenerating => _vm._isGenerating;
 
   @override
@@ -450,7 +453,8 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   PromptLibraryController get library => _vm.library;
 
   @override
-  void setGenerating(bool value) => _vm._isGenerating = value;
+  void setGenerating(bool value, {bool? followPreview}) =>
+      _vm._setGeneratingState(value, followPreview: followPreview);
 
   @override
   void updateParams(NaiGenerationParams newParams) =>
@@ -707,11 +711,15 @@ class _StudioComfyUiHost implements ComfyUiHost {
   bool get isViewingLatest => _vm.canvas.isViewingLatest;
 
   @override
+  bool get isViewingGeneratingPreview => _vm.canvas.isViewingGeneratingPreview;
+
+  @override
   LiveProgressController get liveProgressController =>
       _vm._liveProgressController;
 
   @override
-  void setGenerating(bool value) => _vm._isGenerating = value;
+  void setGenerating(bool value, {bool? followPreview}) =>
+      _vm._setGeneratingState(value, followPreview: followPreview);
 
   @override
   void setStatusMessage(String? message) => _vm._statusMessage = message;

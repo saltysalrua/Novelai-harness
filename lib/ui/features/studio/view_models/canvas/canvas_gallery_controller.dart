@@ -87,6 +87,7 @@ class CanvasGalleryController extends ChangeNotifier
   final AsyncRequestGuard _accentExtractGuard = AsyncRequestGuard();
 
   NaiGeneratedImage? _selectedImage;
+  bool _isViewingGeneratingPreview = false;
   bool _hasUnseenLatest = false;
   final Set<String> _softDeletedImageIds = <String>{};
 
@@ -122,6 +123,7 @@ class CanvasGalleryController extends ChangeNotifier
   // ------------------------- Getters -------------------------
 
   NaiGeneratedImage? get selectedImage => _selectedImage;
+  bool get isViewingGeneratingPreview => _isViewingGeneratingPreview;
   bool get hasUnseenLatest => _hasUnseenLatest;
   bool get isViewingLatest =>
       gallery.isEmpty ||
@@ -198,8 +200,23 @@ class CanvasGalleryController extends ChangeNotifier
 
   // ------------------------- 选图与历史图库 -------------------------
 
+  /// 同步“当前是否聚焦于顶部流式生图预览卡片”的状态。
+  void setViewingGeneratingPreview(bool value, {bool notify = true}) {
+    if (_isViewingGeneratingPreview == value) return;
+    _isViewingGeneratingPreview = value;
+    if (notify) {
+      _broadcastLocal();
+    }
+  }
+
+  /// 生成过程中将画板与历史侧栏的选择焦点切回顶部的流式预览卡片。
+  void selectGeneratingPreview() {
+    setViewingGeneratingPreview(true);
+  }
+
   /// 内部静默切换选中图（供大画布、超分与工具装配等协同路径调用）
   void setSelectedImageQuietly(NaiGeneratedImage? image) {
+    _isViewingGeneratingPreview = false;
     _selectedImage = image;
     selectedImageIdNotifier.value = image?.id;
   }
@@ -230,10 +247,11 @@ class CanvasGalleryController extends ChangeNotifier
     String? generationSource,
     bool recordStat = true,
   }) {
+    _isViewingGeneratingPreview = false;
     if (recordStat && !image.isImportedReference) {
       _host.recordImageGeneration(image, source: generationSource);
     }
-    if (wasViewingLatest) {
+    if (wasViewingLatest || _selectedImage == null) {
       _selectedImage = image;
       selectedImageIdNotifier.value = image.id;
       scheduleAdaptiveAccent(image);
@@ -255,6 +273,7 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 选择画板当前查看的图片
   void selectImage(NaiGeneratedImage image) {
+    _isViewingGeneratingPreview = false;
     _selectedImage = image;
     selectedImageIdNotifier.value = image.id;
     // 已落盘图片由 FileImage 直接流式解码，不再急切读完整 PNG 字节进 Dart 堆
@@ -273,6 +292,7 @@ class CanvasGalleryController extends ChangeNotifier
   /// 快速查看最新生成的图片并消除提示气泡
   void selectLatestImage() {
     if (gallery.isNotEmpty) {
+      _isViewingGeneratingPreview = false;
       _selectedImage = gallery.first;
       selectedImageIdNotifier.value = _selectedImage?.id;
       if (_selectedImage!.displayFilePath == null &&
@@ -331,6 +351,7 @@ class CanvasGalleryController extends ChangeNotifier
     if (previousSelectedId == imageId || _selectedImage == null) {
       for (final img in _repository.history) {
         if (img.id == imageId) {
+          _isViewingGeneratingPreview = false;
           _selectedImage = img;
           selectedImageIdNotifier.value = img.id;
           unawaited(ensureImageLoaded(img));

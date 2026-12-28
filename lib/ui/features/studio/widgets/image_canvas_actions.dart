@@ -509,7 +509,8 @@ List<ContextMenuAction> buildImageContextMenuActions(
   required StudioViewModel viewModel,
   required NaiGeneratedImage image,
 }) {
-  if (viewModel.canvas.selectedImage?.id != image.id) {
+  if (viewModel.canvas.isViewingGeneratingPreview ||
+      viewModel.canvas.selectedImage?.id != image.id) {
     viewModel.canvas.selectImage(image);
   }
 

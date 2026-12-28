@@ -19,9 +19,10 @@ abstract interface class ComfyUiHost {
   NaiGenerationParams get params;
   AppLocalizations get l10n;
   bool get isViewingLatest;
+  bool get isViewingGeneratingPreview;
   LiveProgressController get liveProgressController;
 
-  void setGenerating(bool value);
+  void setGenerating(bool value, {bool? followPreview});
   void setStatusMessage(String? message);
   void clearErrorMessage();
   void applySeedMutationBefore();
@@ -193,7 +194,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
 
     final wasViewingLatest = _host.isViewingLatest;
     _abortRequested = false;
-    _host.setGenerating(true);
+    _host.setGenerating(true, followPreview: wasViewingLatest);
     _host.clearErrorMessage();
     _host.setStatusMessage(_host.l10n.vmComfyPushing);
     notifyListeners();
@@ -312,7 +313,7 @@ class ComfyUiController extends ChangeNotifier with SafeChangeNotifierMixin {
       if (!isAlive) return;
       _host.applyGeneratedImage(
         image,
-        wasViewingLatest: wasViewingLatest || _host.isViewingLatest,
+        wasViewingLatest: _host.isViewingGeneratingPreview,
       );
       if (_host.params.seedTiming == NaiSeedTiming.after) {
         _host.applySeedMutationAfter(seed);

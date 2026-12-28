@@ -236,6 +236,14 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   bool get isLoadingAccount => _isLoadingAccount;
   bool get isGenerating => _isGenerating;
 
+  void _setGeneratingState(bool value, {bool? followPreview}) {
+    _isGenerating = value;
+    canvas.setViewingGeneratingPreview(
+      value ? (followPreview ?? canvas.isViewingLatest) : false,
+      notify: false,
+    );
+  }
+
   /// 生图/修复实时进度控制器 (视图局部监听用)
   LiveProgressController get liveProgressController => _liveProgressController;
 
