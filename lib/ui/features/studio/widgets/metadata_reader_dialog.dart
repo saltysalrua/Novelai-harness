@@ -293,6 +293,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       cacheWidth: maxDecodeWidth,
       cacheHeight: maxDecodeHeight,
       fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
     );
     final ratio = _imageAspectRatio;
     final framed = ClipRRect(

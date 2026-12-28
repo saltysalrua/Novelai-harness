@@ -455,6 +455,8 @@ class _CanvasImageBytesSlotState extends State<_CanvasImageBytesSlot> {
               child: AppBoundedImage(
                 bytes: displayBytes,
                 fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                evictOnDispose: false,
                 cacheWidth: widget.cacheWidth,
                 cacheHeight: widget.cacheHeight,
               ),

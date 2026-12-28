@@ -56,7 +56,7 @@ class LocalFileImage extends StatefulWidget {
     this.cacheHeight,
     this.filterQuality = FilterQuality.medium,
     this.gaplessPlayback = false,
-    this.evictOnDispose = true,
+    this.evictOnDispose = false,
     this.frameBuilder,
     this.errorBuilder,
   });
@@ -107,6 +107,9 @@ class _LocalFileImageState extends State<LocalFileImage> {
   @override
   void didUpdateWidget(covariant LocalFileImage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.evictOnDispose) {
+      _pendingEvictions.clear();
+    }
     final pathChanged = oldWidget.path != widget.path;
     final sizeChanged =
         oldWidget.cacheWidth != widget.cacheWidth ||
@@ -117,18 +120,22 @@ class _LocalFileImageState extends State<LocalFileImage> {
       }
       final stale = _provider;
       _provider = _createProvider();
-      _pendingEvictions.remove(_provider);
-      if (_provider != stale) {
-        _pendingEvictions.add(stale);
+      if (widget.evictOnDispose) {
+        _pendingEvictions.remove(_provider);
+        if (_provider != stale) {
+          _pendingEvictions.add(stale);
+        }
       }
     }
   }
 
   @override
   void dispose() {
-    _evictPendingNow();
     if (widget.evictOnDispose) {
+      _evictPendingNow();
       unawaited(_provider.evict());
+    } else {
+      _pendingEvictions.clear();
     }
     super.dispose();
   }
@@ -148,7 +155,7 @@ class _LocalFileImageState extends State<LocalFileImage> {
         final hasNewFrame = wasSynchronouslyLoaded || frame != null;
         if (hasNewFrame) {
           _hasRenderedCurrentPath = true;
-          if (_pendingEvictions.isNotEmpty) {
+          if (widget.evictOnDispose && _pendingEvictions.isNotEmpty) {
             _scheduleEvictPending();
           }
         }

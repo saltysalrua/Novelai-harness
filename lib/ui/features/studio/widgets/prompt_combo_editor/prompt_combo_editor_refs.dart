@@ -286,6 +286,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                           cacheWidth: 96,
                           cacheHeight: 96,
                           fit: BoxFit.cover,
+                          filterQuality: FilterQuality.medium,
+                          evictOnDispose: false,
                           errorBuilder: (_, _, _) => Icon(
                             Icons.style_outlined,
                             size: 16,
@@ -442,6 +444,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                           cacheWidth: 96,
                           cacheHeight: 96,
                           fit: BoxFit.cover,
+                          filterQuality: FilterQuality.medium,
+                          evictOnDispose: false,
                           errorBuilder: (_, _, _) => Icon(
                             Icons.auto_awesome_motion_outlined,
                             size: 16,

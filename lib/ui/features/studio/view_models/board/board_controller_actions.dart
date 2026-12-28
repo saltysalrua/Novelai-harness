@@ -160,7 +160,6 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         saveDir: _host.boardSaveDirectory,
         enablePersistence: _host.boardImagePersistenceEnabled,
       );
-      if (!isAlive) return;
     }
   }
 

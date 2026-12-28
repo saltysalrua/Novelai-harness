@@ -102,6 +102,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
             cacheWidth: maxDecodeWidth,
             cacheHeight: maxDecodeHeight,
             fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
             errorBuilder: (_, _, _) => emptyStage,
           );
           final ratio = _previewAspectRatio;

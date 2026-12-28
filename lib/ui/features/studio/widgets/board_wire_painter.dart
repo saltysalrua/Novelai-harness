@@ -313,6 +313,7 @@ class BoardGridPainter extends CustomPainter {
     }
     if (writeIdx > 0) {
       canvas.save();
+      canvas.clipRect(Offset.zero & size);
       canvas.transform(matrix.storage);
       canvas.drawRawPoints(ui.PointMode.points, rawPoints, dotPaint);
       canvas.restore();
@@ -396,6 +397,7 @@ class BoardWirePainter extends CustomPainter {
     final drag = wireDrag.value;
 
     canvas.save();
+    canvas.clipRect(Offset.zero & size);
     canvas.transform(matrix.storage);
 
     // 1. 参考图连线 (虚线，一个选区/锚点可挂多条)

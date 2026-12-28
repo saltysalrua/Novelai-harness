@@ -134,6 +134,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
         cacheHeight: cacheSize.height,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
+        evictOnDispose: false,
         errorBuilder: (_, _, _) => fallback(),
       );
     }
@@ -271,7 +272,8 @@ class _BoardImageCardState extends State<BoardImageCard> {
                                         : (isDark
                                               ? colors.borderHover
                                               : _lightReferenceChromeColor),
-                                    onPanStart: () => _startCardResize(context),
+                                    onPanStart: () =>
+                                        _startCardResize(context, canvasSize),
                                     onPanUpdate: _updateCardResize,
                                     onPanEnd: _commitCardResize,
                                   ),
@@ -318,13 +320,13 @@ class _BoardImageCardState extends State<BoardImageCard> {
 
   // ------------------------- 卡片缩放 -------------------------
 
-  void _startCardResize(BuildContext context) {
+  void _startCardResize(BuildContext context, Size currentCanvasSize) {
     final startSize =
         _liveCardSize.value ??
         Size(widget.imageNode.width, widget.imageNode.height);
     _resizeStartSize = startSize;
     _resizeAccumDelta = Offset.zero;
-    _frozenCacheSize = _computeCacheSize(context, startSize);
+    _frozenCacheSize = _computeCacheSize(context, currentCanvasSize);
   }
 
   /// 卡片本地缩放：累积指针增量计算新尺寸 (Shift 锁定宽高比)

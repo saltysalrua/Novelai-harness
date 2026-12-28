@@ -5,7 +5,12 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
-    show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey, Uint8List;
+    show
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyRepeatEvent,
+        LogicalKeyboardKey,
+        Uint8List;
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -93,8 +98,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
   final ValueNotifier<bool> _isPanningNotifier = ValueNotifier<bool>(false);
   late final AnimationController _zoomController;
   Matrix4Tween? _zoomTween;
-  double? _wheelTargetScale;
-  double _wheelDirection = 0;
+  double? _zoomTargetScale;
+  double _zoomDirection = 0;
   Offset _lastFocalPoint = Offset.zero;
   double _lastGestureScale = 1;
   int _gesturePointerCount = 0;
@@ -210,8 +215,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     final wasAnimating = _zoomController.isAnimating;
     _zoomController.stop();
     _zoomTween = null;
-    _wheelTargetScale = null;
-    _wheelDirection = 0;
+    _zoomTargetScale = null;
+    _zoomDirection = 0;
     if (wasAnimating && !_isScalingGesture) {
       _syncImageLod();
     }
@@ -223,18 +228,19 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
       if (!dy.isFinite || dy == 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         final multiplier = math.exp(-dy / 300).clamp(0.5, 2.0);
+        final direction = dy < 0 ? 1.0 : -1.0;
         // 连续同向滚轮累加目标，不丢步；反向立即以当前画面为起点，
         // 避免用户已经缩小，画面却仍在追赶上一次放大的目标。
         final baseScale =
-            _zoomController.isAnimating && _wheelDirection == dy.sign
-            ? _wheelTargetScale ?? _currentScale
+            _zoomController.isAnimating && _zoomDirection == direction
+            ? _zoomTargetScale ?? _currentScale
             : _currentScale;
         final targetScale = (baseScale * multiplier).clamp(
           _minScale,
           _maxScale,
         );
-        _wheelTargetScale = targetScale;
-        _wheelDirection = dy.sign;
+        _zoomTargetScale = targetScale;
+        _zoomDirection = direction;
         _animateTo(_scaleAround(targetScale, viewportSize.center(Offset.zero)));
       });
     } else if (event is PointerScaleEvent) {
@@ -282,8 +288,13 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
   void _zoomByKeyboard(double factor) {
     if (_viewportSize.isEmpty) return;
-    _stopZoom();
-    final targetScale = (_currentScale * factor).clamp(_minScale, _maxScale);
+    final direction = factor >= 1.0 ? 1.0 : -1.0;
+    final baseScale = _zoomController.isAnimating && _zoomDirection == direction
+        ? _zoomTargetScale ?? _currentScale
+        : _currentScale;
+    final targetScale = (baseScale * factor).clamp(_minScale, _maxScale);
+    _zoomTargetScale = targetScale;
+    _zoomDirection = direction;
     _animateTo(_scaleAround(targetScale, _viewportSize.center(Offset.zero)));
   }
 
@@ -295,6 +306,12 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     if (key == LogicalKeyboardKey.escape) {
       Navigator.of(context).pop();
       return KeyEventResult.handled;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
     }
     if (key == LogicalKeyboardKey.equal ||
         key == LogicalKeyboardKey.add ||
@@ -365,16 +382,6 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     ),
                     child: Listener(
                       onPointerDown: (_) => _stopZoom(),
-                      onPointerUp: (_) {
-                        if (!_isScalingGesture && _isPanningNotifier.value) {
-                          _isPanningNotifier.value = false;
-                        }
-                      },
-                      onPointerCancel: (_) {
-                        if (!_isScalingGesture && _isPanningNotifier.value) {
-                          _isPanningNotifier.value = false;
-                        }
-                      },
                       onPointerPanZoomStart: (_) => _stopZoom(),
                       onPointerSignal: (event) =>
                           _handlePointerSignal(event, viewportSize),
@@ -405,6 +412,14 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                                   .isNotEmpty)
                                         ? widget.placeholderBytes
                                         : null;
+                                    const brokenFallback = Center(
+                                      child: Icon(
+                                        Icons.broken_image_outlined,
+                                        size: 48,
+                                        color:
+                                            AppChromeColors.onDarkOverlayMuted,
+                                      ),
+                                    );
                                     if (displayBytes == null) {
                                       if (_isLoading) {
                                         return const SizedBox(
@@ -412,14 +427,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                           height: 100,
                                         );
                                       }
-                                      return const Center(
-                                        child: Icon(
-                                          Icons.broken_image_outlined,
-                                          size: 48,
-                                          color: AppChromeColors
-                                              .onDarkOverlayMuted,
-                                        ),
-                                      );
+                                      return brokenFallback;
                                     }
 
                                     int quantizeSide(double logicalExtent) {
@@ -443,6 +451,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                                       filterQuality: lod > 1.0
                                           ? FilterQuality.medium
                                           : FilterQuality.low,
+                                      errorBuilder: (_, _, _) => brokenFallback,
                                     );
                                   },
                                 ),
