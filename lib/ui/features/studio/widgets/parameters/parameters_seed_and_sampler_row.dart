@@ -7,12 +7,12 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/parameters/parameters_seed_settings_overlay.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 String _seedModeShortLabel(AppLocalizations l10n, NaiSeedMode mode) =>
     switch (mode) {
@@ -85,7 +85,10 @@ class _ParametersSeedAndSamplerRowState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(l10n.paramsSectionSeed),
+              AppSectionHeader(
+                title: l10n.paramsSectionSeed,
+                padding: EdgeInsets.zero,
+              ),
               const SizedBox(height: AppSpacing.sm),
               _SeedInputFieldBox(
                 viewModel: widget.viewModel,
@@ -104,7 +107,10 @@ class _ParametersSeedAndSamplerRowState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeader(l10n.paramsSectionSampler),
+                AppSectionHeader(
+                  title: l10n.paramsSectionSampler,
+                  padding: EdgeInsets.zero,
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 AppDropdown<NaiSampler>.simple(
                   value: params.effectiveSampler,

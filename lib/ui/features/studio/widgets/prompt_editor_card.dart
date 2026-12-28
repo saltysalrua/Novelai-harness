@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -154,17 +155,13 @@ class PromptEditorCard extends StatelessWidget {
               AppSpacing.sm,
               AppSpacing.xs,
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: context.flatFallbackBorder,
-                boxShadow: context.shadowControl,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: editorField,
-              ),
+            child: AppSoftContainer(
+              padding: EdgeInsets.zero,
+              radius: AppRadius.md,
+              backgroundColor: colors.cardBackground,
+              elevation: AppSurfaceElevation.control,
+              clipBehavior: Clip.antiAlias,
+              child: editorField,
             ),
           );
     final content = Column(

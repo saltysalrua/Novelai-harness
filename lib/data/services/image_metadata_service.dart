@@ -706,9 +706,6 @@ class ImageMetadataService {
   static Future<Uint8List> stripPngMetadataAsync(Uint8List bytes) =>
       runIsolated(_stripMetadataIsolate, IsolateBytes(bytes));
 
-  static bool pngMayHaveAlpha(Uint8List bytes) =>
-      PngIsolateCodec.mayHaveAlpha(bytes);
-
   static void clearAlphaLsbInPlace(Uint8List rgba) {
     for (var i = 3; i < rgba.length; i += 4) {
       rgba[i] &= 0xFE;
@@ -726,9 +723,6 @@ class ImageMetadataService {
     }
     return true;
   }
-
-  static Uint8List stripPngTextChunks(Uint8List bytes) =>
-      PngIsolateCodec.stripTextChunks(bytes);
 
   static Uint8List stripPngMetadata(Uint8List bytes) =>
       _ImageMetadataPngCodec.stripPngMetadata(bytes);

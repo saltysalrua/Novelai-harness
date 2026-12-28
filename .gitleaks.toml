@@ -8,6 +8,6 @@ useDefault = true
 [allowlist]
 description = "Third-party reference clones and local data tools"
 paths = [
-  '''reference/''',
-  '''tools/''',
+  '''^reference/''',
+  '''^tools/''',
 ]

@@ -94,9 +94,7 @@ void main() {
               }
           }
           await vm.flushPendingSaves();
-          final saved = await config.loadStudioParameters(
-            const NaiGenerationParams(prompt: ''),
-          );
+          final saved = await config.loadStudioBootPrefs(const AppConfig());
           expect(saved.generation.seed, vm.params.seed);
           expect(saved.generation.seedMode, mode);
           expect(saved.generation.seedTiming, timing);

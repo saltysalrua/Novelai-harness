@@ -1,6 +1,8 @@
 /// NovelAI 账号、体力池与官方 Tag 联想响应数据模型。
 library;
 
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// NovelAI 账号与体力信息
 class NaiAccountInfo {
   final String tierName;
@@ -61,7 +63,7 @@ class NaiAccountInfo {
       expiresAt: expiresTimestamp != null
           ? DateTime.fromMillisecondsSinceEpoch(expiresTimestamp * 1000)
           : null,
-      staminaPercent: (usage['percent'] as num?)?.toDouble() ?? 100.0,
+      staminaPercent: readJsonDouble(usage, 'percent', 100.0),
       timeUntilNextPercent: usage['timeUntilNextPercent'] as int? ?? 0,
       totalAnlas: fixed + purchased,
       fixedAnlas: fixed,
@@ -97,7 +99,7 @@ class NaiTagSuggestion {
     return NaiTagSuggestion(
       tag: json['tag'] as String? ?? '',
       count: json['count'] as int? ?? 0,
-      confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
+      confidence: readJsonDouble(json, 'confidence'),
     );
   }
 }

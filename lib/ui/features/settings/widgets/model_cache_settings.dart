@@ -7,8 +7,8 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
-import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 enum _CacheTier { off, standard, long }
 

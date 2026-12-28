@@ -52,12 +52,6 @@ const Map<String, int> kEmptyCatchErrorBaseline = {
   'lib/ui/features/studio/widgets/watermark_position_overlay.dart': 1,
 };
 
-/// 已审计的 `lib/core/harness/tools/` 依赖 `data/` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDataBaseline = {};
-
-/// 已审计的 `lib/core/harness/tools/` 依赖 `dart:ui` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDartUiBaseline = {};
-
 /// 已审计的 `lib/data/` 依赖 Flutter UI / `dart:ui` 存量基线（精确棘轮）。
 const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/canvas_board_models.dart': 1,
@@ -126,7 +120,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/core/widgets/app_drop_target_overlay.dart': 2,
   'lib/ui/core/widgets/app_dropdown.dart': 11,
   'lib/ui/core/widgets/app_empty_state.dart': 1,
-  'lib/ui/core/widgets/app_form_controls.dart': 12,
+  'lib/ui/core/widgets/app_form_chrome.dart': 5,
   'lib/ui/core/widgets/app_nav_tile.dart': 8,
   'lib/ui/core/widgets/app_prompt_dialog.dart': 3,
   'lib/ui/core/widgets/app_resize_divider.dart': 3,
@@ -135,6 +129,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/core/widgets/app_segmented_cards.dart': 8,
   'lib/ui/core/widgets/app_segmented_controls.dart': 3,
   'lib/ui/core/widgets/app_setting_tile.dart': 1,
+  'lib/ui/core/widgets/app_text_fields.dart': 4,
   'lib/ui/core/widgets/app_thumbnail_card.dart': 2,
   'lib/ui/core/widgets/app_toast.dart': 1,
   'lib/ui/core/widgets/app_tool_chip.dart': 1,

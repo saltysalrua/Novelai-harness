@@ -31,16 +31,6 @@ Map<String, dynamic> _naiGenerationParamsToJson(NaiGenerationParams params) => {
 };
 
 NaiGenerationParams _naiGenerationParamsFromJson(Map<String, dynamic> json) {
-  double parseDouble(String key, double fallback) {
-    final raw = json[key];
-    return raw is num ? raw.toDouble() : fallback;
-  }
-
-  int parseInt(String key, int fallback) {
-    final raw = json[key];
-    return raw is num ? raw.toInt() : fallback;
-  }
-
   List<NaiCharacterPrompt> characters = const [];
   if (json['characterPrompts'] case final List<Object?> rawChars) {
     characters = rawChars
@@ -56,21 +46,21 @@ NaiGenerationParams _naiGenerationParamsFromJson(Map<String, dynamic> json) {
         ? NaiModel.fromId(json['model'] as String)
         : NaiModel.v5Full,
     effort: NaiEffort.fromId(json['effort'] as String?),
-    width: parseInt('width', 832),
-    height: parseInt('height', 1216),
-    steps: parseInt('steps', 28),
-    scale: parseDouble('scale', 5.0),
-    cfgRescale: parseDouble('cfgRescale', 0.0),
+    width: readJsonInt(json, 'width', 832),
+    height: readJsonInt(json, 'height', 1216),
+    steps: readJsonInt(json, 'steps', 28),
+    scale: readJsonDouble(json, 'scale', 5.0),
+    cfgRescale: readJsonDouble(json, 'cfgRescale', 0.0),
     sampler: json['sampler'] is String
         ? NaiSampler.fromId(json['sampler'] as String)
         : NaiSampler.kEuler,
     noiseSchedule: json['noiseSchedule'] is String
         ? NoiseSchedule.fromId(json['noiseSchedule'] as String)
         : NoiseSchedule.karras,
-    seed: parseInt('seed', -1),
+    seed: readJsonInt(json, 'seed', -1),
     seedMode: NaiSeedMode.fromId(json['seedMode'] as String?),
     seedTiming: NaiSeedTiming.fromId(json['seedTiming'] as String?),
-    nSamples: parseInt('nSamples', 1),
+    nSamples: readJsonInt(json, 'nSamples', 1),
     qualityToggle: json['qualityToggle'] as bool? ?? true,
     qualityPreset: json['qualityPreset'] as String? ?? 'Standard',
     ucPresetKey: json['ucPresetKey'] as String? ?? 'Heavy',

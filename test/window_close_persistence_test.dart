@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -100,8 +99,8 @@ void main() {
     service.beforeClose = vm.flushPendingParameterSave;
     vm.updateParams(vm.params.copyWith(width: 1536, height: 1024, scale: 8.4));
     await service.closeWindow();
-    final restored = await ConfigService().loadStudioParameters(
-      const NaiGenerationParams(prompt: ''),
+    final restored = await ConfigService().loadStudioBootPrefs(
+      const AppConfig(),
     );
     expect(restored.generation.width, 1536);
     expect(restored.generation.height, 1024);

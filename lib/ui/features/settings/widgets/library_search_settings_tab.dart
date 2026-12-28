@@ -18,6 +18,8 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
@@ -404,9 +406,7 @@ class _TagDictionarySectionState extends State<_TagDictionarySection>
     } catch (e) {
       if (mounted) {
         setState(() {
-          _dictStatus = AppLocalizations.of(
-            context,
-          ).dictUpdateFailed(e.toString());
+          _dictStatus = context.l10n.dictUpdateFailed(e.toString());
           _dictStatusIsError = true;
         });
       }

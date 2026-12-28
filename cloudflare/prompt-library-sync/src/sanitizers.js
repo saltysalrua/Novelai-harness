@@ -5,6 +5,50 @@ import {
 } from './constants.js';
 import { isValidSha256, normalizeIsoString } from './http.js';
 
+/**
+ * @typedef {Object} BlobFormatResult
+ * @property {string} mimeType
+ * @property {string} ext
+ */
+
+/**
+ * @typedef {Object} NormalizedPromptEntry
+ * @property {string} id
+ * @property {string} title
+ * @property {string} category
+ * @property {string} series
+ * @property {string} prompt
+ * @property {string} negativePrompt
+ * @property {string} prefixPrompt
+ * @property {string} suffixPrompt
+ * @property {string} tagsJson
+ * @property {number} isFavorite
+ * @property {number} isBuiltin
+ * @property {string | null} previewHash
+ * @property {string | null} previewExt
+ * @property {string} charactersJson
+ * @property {string} linkedIdsJson
+ * @property {string} referencesJson
+ * @property {string} vibesJson
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ * @property {string | null} deletedAt
+ */
+
+/**
+ * @typedef {Object} NormalizedSyncDocument
+ * @property {string} docKey
+ * @property {string} payloadJson
+ * @property {string} blobHashesJson
+ * @property {string} updatedAt
+ * @property {string | null} deletedAt
+ */
+
+/**
+ * Sanitizes a stored or supplied MIME type against the safe blob MIME allowlist.
+ * @param {unknown} rawMimeType
+ * @returns {string}
+ */
 export function sanitizeBlobMimeType(rawMimeType) {
   if (typeof rawMimeType !== 'string') return 'application/octet-stream';
   const trimmed = rawMimeType.trim().toLowerCase();
@@ -21,6 +65,14 @@ export function sanitizeBlobMimeType(rawMimeType) {
   return 'application/octet-stream';
 }
 
+/**
+ * Detects a safe MIME type and file extension from magic bytes, extension hint, and Content-Type header.
+ * @param {Uint8Array} bytes
+ * @param {string | null | undefined} extHint
+ * @param {string | null | undefined} contentTypeHint
+ * @param {{ isImageEndpoint?: boolean }} [options]
+ * @returns {BlobFormatResult}
+ */
 export function detectBlobFormat(
   bytes,
   extHint,
@@ -129,25 +181,49 @@ export function detectBlobFormat(
   };
 }
 
+/**
+ * Checks whether a value is a non-null, non-array plain object.
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isPlainObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
+/**
+ * Trims and clamps a string value, falling back to `fallback` when empty or non-string.
+ * @param {unknown} raw
+ * @param {{ maxLength?: number, fallback?: string }} [options]
+ * @returns {string}
+ */
 function sanitizeTrimmedString(
   raw,
-  { maxLength = Infinity, fallback = '' } = {},
+  { maxLength = Number.POSITIVE_INFINITY, fallback = '' } = {},
 ) {
   if (typeof raw !== 'string') return fallback;
   const trimmed = raw.trim();
   return trimmed ? trimmed.slice(0, maxLength) : fallback;
 }
 
-function sanitizeOptionalString(raw, maxLength = Infinity) {
+/**
+ * Trims and clamps an optional string value, returning `null` when empty or non-string.
+ * @param {unknown} raw
+ * @param {number} [maxLength=Infinity]
+ * @returns {string | null}
+ */
+function sanitizeOptionalString(raw, maxLength = Number.POSITIVE_INFINITY) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   return trimmed ? trimmed.slice(0, maxLength) : null;
 }
 
+/**
+ * Coerces a value to a finite number with optional clamping.
+ * @param {unknown} raw
+ * @param {number} fallback
+ * @param {{ min?: number, max?: number }} [bounds]
+ * @returns {number}
+ */
 function sanitizeFiniteNumber(raw, fallback, { min, max } = {}) {
   const num = Number(raw);
   if (!Number.isFinite(num)) return fallback;
@@ -157,6 +233,12 @@ function sanitizeFiniteNumber(raw, fallback, { min, max } = {}) {
   return clamped;
 }
 
+/**
+ * Normalizes an optional tombstone timestamp or returns `null`.
+ * @param {unknown} raw
+ * @param {string} fallbackIso
+ * @returns {string | null}
+ */
 function sanitizeOptionalDeletedAt(raw, fallbackIso) {
   if (raw === null || raw === undefined || String(raw).trim() === '') {
     return null;
@@ -164,8 +246,15 @@ function sanitizeOptionalDeletedAt(raw, fallbackIso) {
   return normalizeIsoString(raw, fallbackIso);
 }
 
+/**
+ * Normalizes and deduplicates an array of strings up to `maxItems`.
+ * @param {unknown} rawList
+ * @param {{ maxItems: number, normalize: (item: unknown) => string | null }} options
+ * @returns {string[]}
+ */
 function sanitizeDeduplicatedList(rawList, { maxItems, normalize }) {
   if (!Array.isArray(rawList)) return [];
+  /** @type {string[]} */
   const out = [];
   const seen = new Set();
   for (let i = 0; i < rawList.length && out.length < maxItems; i++) {
@@ -178,7 +267,15 @@ function sanitizeDeduplicatedList(rawList, { maxItems, normalize }) {
   return out;
 }
 
+/**
+ * Sanitizes a string-keyed record using `normalizeValue`, omitting null entries.
+ * @template T
+ * @param {unknown} rawObj
+ * @param {(value: unknown) => T | null} normalizeValue
+ * @returns {Record<string, T>}
+ */
 function sanitizeRecord(rawObj, normalizeValue) {
+  /** @type {Record<string, T>} */
   const out = {};
   if (!isPlainObject(rawObj)) return out;
   for (const [k, v] of Object.entries(rawObj)) {
@@ -192,18 +289,31 @@ function sanitizeRecord(rawObj, normalizeValue) {
   return out;
 }
 
+/**
+ * Validates and deduplicates incoming push items by key (last item wins).
+ * @template T
+ * @param {unknown[]} rawItems
+ * @param {{ validate: (item: unknown) => { error: string } | { error: null, value: T }, getKey: (item: T) => string }} options
+ * @returns {{ error: string } | { error: null, items: T[] }}
+ */
 function validateAndDeduplicateItems(rawItems, { validate, getKey }) {
+  /** @type {Map<string, T>} */
   const dedupByKey = new Map();
   for (const item of rawItems) {
     const checked = validate(item);
-    if (checked.error) {
+    if (checked.error !== null) {
       return { error: checked.error };
     }
     dedupByKey.set(getKey(checked.value), checked.value);
   }
-  return { items: Array.from(dedupByKey.values()) };
+  return { error: null, items: Array.from(dedupByKey.values()) };
 }
 
+/**
+ * Parses a stored JSON array string column, falling back to `[]` on null/empty/malformed input.
+ * @param {unknown} raw
+ * @returns {unknown[]}
+ */
 export function parseJsonArrayField(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return [];
   try {
@@ -214,6 +324,11 @@ export function parseJsonArrayField(raw) {
   }
 }
 
+/**
+ * Parses a stored JSON object string column, falling back to `{}` on null/empty/malformed input.
+ * @param {unknown} raw
+ * @returns {Record<string, unknown>}
+ */
 export function parseJsonObjectField(raw) {
   if (typeof raw !== 'string' || !raw.trim()) return {};
   try {
@@ -224,18 +339,57 @@ export function parseJsonObjectField(raw) {
   }
 }
 
+/**
+ * Normalizes an optional SHA-256 hex hash string, returning `null` if invalid.
+ * @param {unknown} raw
+ * @returns {string | null}
+ */
 function sanitizeOptionalHash(raw) {
   if (typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase();
   return isValidSha256(clean) ? clean : null;
 }
 
+/**
+ * Normalizes an optional file extension when a companion hash is present.
+ * @param {unknown} raw
+ * @param {boolean} hasHash
+ * @returns {string | null}
+ */
 function sanitizeOptionalExt(raw, hasHash) {
   if (!hasHash || typeof raw !== 'string') return null;
   const clean = raw.trim().toLowerCase().replace(/^\./, '');
   return clean ? clean.slice(0, 16) : null;
 }
 
+/**
+ * Strictly validates, trims, lowercases, and deduplicates a list of SHA-256 hashes.
+ * Returns the first invalid entry if any element fails validation.
+ * @param {unknown[]} rawHashes
+ * @returns {{ hashes: string[], invalidHash: null } | { hashes: null, invalidHash: unknown }}
+ */
+export function normalizeStrictSha256List(rawHashes) {
+  /** @type {string[]} */
+  const hashes = [];
+  const seen = new Set();
+  for (const raw of rawHashes) {
+    const clean = sanitizeOptionalHash(raw);
+    if (!clean) {
+      return { hashes: null, invalidHash: raw };
+    }
+    if (!seen.has(clean)) {
+      seen.add(clean);
+      hashes.push(clean);
+    }
+  }
+  return { hashes, invalidHash: null };
+}
+
+/**
+ * Sanitizes a document's referenced blob hash list.
+ * @param {unknown} rawList
+ * @returns {string[]}
+ */
 function sanitizeBlobHashes(rawList) {
   return sanitizeDeduplicatedList(rawList, {
     maxItems: 512,
@@ -243,6 +397,11 @@ function sanitizeBlobHashes(rawList) {
   });
 }
 
+/**
+ * Sanitizes an entry's precise reference list.
+ * @param {unknown} rawList
+ * @returns {Array<Record<string, unknown>>}
+ */
 function sanitizePreciseReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
   const allowedTypes = new Set([
@@ -252,10 +411,11 @@ function sanitizePreciseReferences(rawList) {
     'costume',
     'outfit',
   ]);
+  /** @type {Array<Record<string, unknown>>} */
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 32; i++) {
     const item = rawList[i];
-    if (!item || typeof item !== 'object') continue;
+    if (!isPlainObject(item)) continue;
     const imageHash = sanitizeOptionalHash(item.imageHash);
     if (!imageHash) continue;
     const imageExt = sanitizeOptionalExt(item.imageExt, true) || 'png';
@@ -295,6 +455,11 @@ function sanitizePreciseReferences(rawList) {
   return out;
 }
 
+/**
+ * Sanitizes an entry's vibe reference list.
+ * @param {unknown} rawList
+ * @returns {Array<Record<string, unknown>>}
+ */
 function sanitizeVibeReferences(rawList) {
   if (!Array.isArray(rawList)) return [];
   const allowedSources = new Set([
@@ -303,10 +468,11 @@ function sanitizeVibeReferences(rawList) {
     'naiv4vibebundle',
     'pngEmbedded',
   ]);
+  /** @type {Array<Record<string, unknown>>} */
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 32; i++) {
     const item = rawList[i];
-    if (!item || typeof item !== 'object') continue;
+    if (!isPlainObject(item)) continue;
     const rawImageHash = sanitizeOptionalHash(item.rawImageHash);
     const rawImageExt = sanitizeOptionalExt(
       item.rawImageExt,
@@ -364,12 +530,18 @@ function sanitizeVibeReferences(rawList) {
   return out;
 }
 
+/**
+ * Sanitizes an entry's character prompts array.
+ * @param {unknown} rawList
+ * @returns {Array<Record<string, string>>}
+ */
 function sanitizeCharacterPrompts(rawList) {
   if (!Array.isArray(rawList)) return [];
+  /** @type {Array<Record<string, string>>} */
   const out = [];
   for (let i = 0; i < rawList.length && out.length < 24; i++) {
     const item = rawList[i];
-    if (!item || typeof item !== 'object') continue;
+    if (!isPlainObject(item)) continue;
     const prompt = sanitizeTrimmedString(item.prompt);
     if (!prompt) continue;
     const name = sanitizeTrimmedString(item.name, { maxLength: 120 });
@@ -383,6 +555,11 @@ function sanitizeCharacterPrompts(rawList) {
   return out;
 }
 
+/**
+ * Sanitizes an entry's linked entry IDs.
+ * @param {unknown} rawList
+ * @returns {string[]}
+ */
 function sanitizeLinkedEntryIds(rawList) {
   return sanitizeDeduplicatedList(rawList, {
     maxItems: 64,
@@ -390,8 +567,14 @@ function sanitizeLinkedEntryIds(rawList) {
   });
 }
 
+/**
+ * Validates and normalizes a single prompt library push entry.
+ * @param {unknown} raw
+ * @param {string} fallbackIso
+ * @returns {{ error: string } | { error: null, entry: NormalizedPromptEntry }}
+ */
 function validatePushEntry(raw, fallbackIso) {
-  if (!raw || typeof raw !== 'object') {
+  if (!isPlainObject(raw)) {
     return { error: '条目必须是 JSON 对象' };
   }
   const id = sanitizeTrimmedString(raw.id);
@@ -451,19 +634,14 @@ function validatePushEntry(raw, fallbackIso) {
   }
 
   const tags = Array.isArray(raw.tags) ? raw.tags.map((t) => String(t)) : [];
-  const previewHash =
-    raw.previewHash && isValidSha256(String(raw.previewHash).toLowerCase())
-      ? String(raw.previewHash).toLowerCase()
-      : null;
-  const previewExt =
-    previewHash && typeof raw.previewExt === 'string' && raw.previewExt.trim()
-      ? raw.previewExt.trim().toLowerCase().replace(/^\./, '')
-      : null;
+  const previewHash = sanitizeOptionalHash(raw.previewHash);
+  const previewExt = sanitizeOptionalExt(raw.previewExt, Boolean(previewHash));
 
   const createdAt = normalizeIsoString(raw.createdAt, fallbackIso);
   const updatedAt = normalizeIsoString(raw.updatedAt, fallbackIso);
 
   return {
+    error: null,
     entry: {
       id,
       title,
@@ -489,6 +667,11 @@ function validatePushEntry(raw, fallbackIso) {
   };
 }
 
+/**
+ * Checks that a session identifier contains no path traversal or unsafe characters.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
 function isSafeSessionId(value) {
   if (typeof value !== 'string') return false;
   if (!value || value === '.' || value === '..') return false;
@@ -498,8 +681,15 @@ function isSafeSessionId(value) {
   return SAFE_SESSION_ID_PATTERN.test(value);
 }
 
+/**
+ * Validates and normalizes a single generic sync document.
+ * @param {unknown} raw
+ * @param {string} fallbackIso
+ * @param {string} [scope='']
+ * @returns {{ error: string } | { error: null, doc: NormalizedSyncDocument }}
+ */
 function validatePushDocument(raw, fallbackIso, scope = '') {
-  if (!raw || typeof raw !== 'object') {
+  if (!isPlainObject(raw)) {
     return { error: '文档条目必须是 JSON 对象' };
   }
   const docKey = sanitizeTrimmedString(raw.docKey);
@@ -534,6 +724,7 @@ function validatePushDocument(raw, fallbackIso, scope = '') {
   const blobHashes =
     deletedAt === null ? sanitizeBlobHashes(raw.blobHashes) : [];
   return {
+    error: null,
     doc: {
       docKey,
       payloadJson,
@@ -544,26 +735,53 @@ function validatePushDocument(raw, fallbackIso, scope = '') {
   };
 }
 
+/**
+ * Validates, normalizes, and deduplicates an array of prompt library entries.
+ * @param {unknown[]} rawEntries
+ * @param {string} serverNow
+ * @returns {{ error: string } | { error: null, entries: NormalizedPromptEntry[] }}
+ */
 export function validateAndNormalizePromptEntries(rawEntries, serverNow) {
+  /** @type {(item: unknown) => { error: string } | { error: null, value: NormalizedPromptEntry }} */
+  const validate = (item) => {
+    const checked = validatePushEntry(item, serverNow);
+    if (checked.error !== null) {
+      return { error: checked.error };
+    }
+    return { error: null, value: checked.entry };
+  };
   const result = validateAndDeduplicateItems(rawEntries, {
-    validate: (item) => {
-      const checked = validatePushEntry(item, serverNow);
-      return checked.error
-        ? { error: checked.error }
-        : { value: checked.entry };
-    },
+    validate,
     getKey: (entry) => entry.id,
   });
-  return result.error ? { error: result.error } : { entries: result.items };
+  if (result.error !== null) {
+    return { error: result.error };
+  }
+  return { error: null, entries: result.items };
 }
 
+/**
+ * Validates, normalizes, and deduplicates an array of generic sync documents.
+ * @param {unknown[]} rawDocs
+ * @param {string} serverNow
+ * @param {string} [scope='']
+ * @returns {{ error: string } | { error: null, docs: NormalizedSyncDocument[] }}
+ */
 export function validateAndNormalizeDocuments(rawDocs, serverNow, scope = '') {
+  /** @type {(item: unknown) => { error: string } | { error: null, value: NormalizedSyncDocument }} */
+  const validate = (item) => {
+    const checked = validatePushDocument(item, serverNow, scope);
+    if (checked.error !== null) {
+      return { error: checked.error };
+    }
+    return { error: null, value: checked.doc };
+  };
   const result = validateAndDeduplicateItems(rawDocs, {
-    validate: (item) => {
-      const checked = validatePushDocument(item, serverNow, scope);
-      return checked.error ? { error: checked.error } : { value: checked.doc };
-    },
+    validate,
     getKey: (doc) => doc.docKey,
   });
-  return result.error ? { error: result.error } : { docs: result.items };
+  if (result.error !== null) {
+    return { error: result.error };
+  }
+  return { error: null, docs: result.items };
 }

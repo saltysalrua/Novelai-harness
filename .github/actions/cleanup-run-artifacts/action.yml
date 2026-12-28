@@ -14,7 +14,9 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
       run: |
-        IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' || true)
-        for id in $IDS; do
-          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" || true
-        done
+        set -euo pipefail
+        IDS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id')
+        while IFS= read -r id; do
+          [ -n "$id" ] || continue
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}"
+        done <<< "$IDS"

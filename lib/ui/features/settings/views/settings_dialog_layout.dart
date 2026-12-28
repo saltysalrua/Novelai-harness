@@ -6,14 +6,12 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     final l10n = context.l10n;
     final colors = context.colors;
 
-    return Container(
+    return AppSoftContainer(
       margin: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowPanel,
-      ),
+      padding: EdgeInsets.zero,
+      radius: AppRadius.xl,
+      backgroundColor: colors.cardBackground,
+      elevation: AppSurfaceElevation.panel,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,9 +69,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                     groupIndex++
                   ) ...[
                     if (groupIndex > 0) const SizedBox(height: AppSpacing.lg),
-                    AppGroupedSection(
+                    AppSettingGroup(
                       title: _SettingsDialogState._desktopNavGroups[groupIndex]
                           .labelOf(l10n),
+                      padding: const EdgeInsets.all(AppSpacing.xs),
                       children: [
                         for (final i
                             in _SettingsDialogState
@@ -121,14 +120,12 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     final colors = context.colors;
     final title = _SettingsDialogState._settingsTabLabel(l10n, _activeTabIndex);
 
-    return Container(
+    return AppSoftContainer(
       margin: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowPanel,
-      ),
+      padding: EdgeInsets.zero,
+      radius: AppRadius.xl,
+      backgroundColor: colors.cardBackground,
+      elevation: AppSurfaceElevation.panel,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

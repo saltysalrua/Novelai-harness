@@ -309,20 +309,31 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       final surfaceTone = resolvedBg == colors.cardBackground
           ? AppSurfaceTone.card
           : AppSurfaceTone.elevated;
+      final cardBorder = widget.outlined
+          ? Border.all(color: colors.borderDefault)
+          : context.flatFallbackBorder;
+      Widget cardChild = ClipRRect(
+        borderRadius: cardRadius,
+        clipBehavior: Clip.antiAlias,
+        child: AppSurfaceToneScope(tone: surfaceTone, child: panel),
+      );
+      if (cardBorder != null) {
+        cardChild = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: cardRadius,
+            border: cardBorder,
+          ),
+          child: cardChild,
+        );
+      }
       panel = DecoratedBox(
         decoration: BoxDecoration(
           color: resolvedBg,
           borderRadius: cardRadius,
-          border: widget.outlined
-              ? Border.all(color: colors.borderDefault)
-              : context.flatFallbackBorder,
           boxShadow: widget.outlined ? null : context.shadowSurface,
         ),
-        child: ClipRRect(
-          borderRadius: cardRadius,
-          clipBehavior: Clip.antiAlias,
-          child: AppSurfaceToneScope(tone: surfaceTone, child: panel),
-        ),
+        child: cardChild,
       );
     }
 

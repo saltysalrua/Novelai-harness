@@ -1,3 +1,5 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// 语义向量化协议类型
 enum EmbeddingProviderType {
   openaiCompatible('openai_compatible'),
@@ -274,8 +276,8 @@ class SemanticSearchConfig {
         rerankApiKey: rerankApiKey,
       );
     }
-    final rawDim = (json['embeddingDimensions'] as num?)?.toInt() ?? 0;
-    final rawTopK = (json['rerankTopK'] as num?)?.toInt() ?? 25;
+    final rawDim = readJsonInt(json, 'embeddingDimensions');
+    final rawTopK = readJsonInt(json, 'rerankTopK', 25);
     return SemanticSearchConfig(
       embeddingEnabled: json['embeddingEnabled'] == true,
       embeddingProvider: EmbeddingProviderType.fromId(

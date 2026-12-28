@@ -6,10 +6,10 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// NovelAI 模式模型选择与算力档位区块。
 class ParametersModelSection extends StatelessWidget {
@@ -25,7 +25,10 @@ class ParametersModelSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(l10n.paramsSectionModel),
+        AppSectionHeader(
+          title: l10n.paramsSectionModel,
+          padding: EdgeInsets.zero,
+        ),
         const SizedBox(height: AppSpacing.sm),
         AppDropdown<NaiModel>.simple(
           value: params.model,
@@ -38,7 +41,7 @@ class ParametersModelSection extends StatelessWidget {
         ),
         if (params.supportsEffort) ...[
           const SizedBox(height: AppSpacing.md),
-          SectionHeader(l10n.paramsEffort),
+          AppSectionHeader(title: l10n.paramsEffort, padding: EdgeInsets.zero),
           const SizedBox(height: AppSpacing.sm),
           AppSegmentedCardBar<NaiEffort>(
             items: [

@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 
 /// 桌面端生图统计明细表格
 class BillImageTable extends StatefulWidget {
@@ -212,33 +213,24 @@ class _BillImageTableState extends State<BillImageTable> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final radius = BorderRadius.circular(AppRadius.lg);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: radius,
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: Table(
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          columnWidths: const {
-            0: FlexColumnWidth(2.4),
-            1: FlexColumnWidth(1.2),
-            2: FlexColumnWidth(0.9),
-            3: FlexColumnWidth(1.0),
-            4: FlexColumnWidth(1.3),
-          },
-          children: [
-            _buildHeaderRow(colors, l10n),
-            for (var i = 0; i < widget.rows.length; i++)
-              _buildDataRow(context, colors, l10n, widget.rows[i], i),
-            _buildTotalRow(colors, l10n),
-          ],
-        ),
+    return AppSoftContainer(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {
+          0: FlexColumnWidth(2.4),
+          1: FlexColumnWidth(1.2),
+          2: FlexColumnWidth(0.9),
+          3: FlexColumnWidth(1.0),
+          4: FlexColumnWidth(1.3),
+        },
+        children: [
+          _buildHeaderRow(colors, l10n),
+          for (var i = 0; i < widget.rows.length; i++)
+            _buildDataRow(context, colors, l10n, widget.rows[i], i),
+          _buildTotalRow(colors, l10n),
+        ],
       ),
     );
   }

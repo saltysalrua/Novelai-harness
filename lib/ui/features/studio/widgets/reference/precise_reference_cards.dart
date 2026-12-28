@@ -29,75 +29,63 @@ class _ReferenceCardShell extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
-      child: AppSurfaceToneScope(
-        tone: AppSurfaceTone.elevated,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                _ThumbnailButton(
-                  bytes: bytes,
-                  enabled: enabled,
-                  fallbackIcon: fallbackIcon,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: enabled
-                              ? colors.textPrimary
-                              : colors.textMuted,
-                        ),
+    return AppSoftContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _ThumbnailButton(
+                bytes: bytes,
+                enabled: enabled,
+                fallbackIcon: fallbackIcon,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: enabled ? colors.textPrimary : colors.textMuted,
                       ),
-                      if (badgeLabel != null) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        AppBadge.pill(
-                          label: badgeLabel!,
-                          variant: badgeVariant,
-                          fontSize: 10,
-                        ),
-                      ],
+                    ),
+                    if (badgeLabel != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      AppBadge.pill(
+                        label: badgeLabel!,
+                        variant: badgeVariant,
+                        fontSize: 10,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                AppSwitch(
-                  value: enabled,
-                  width: 34,
-                  height: 20,
-                  onChanged: onEnabledChanged,
-                ),
-                const SizedBox(width: 6),
-                AppIconButton(
-                  icon: Icons.close_rounded,
-                  size: 28,
-                  iconSize: 15,
-                  variant: AppIconButtonVariant.ghost,
-                  tooltip: l10n.delete,
-                  onPressed: onRemove,
-                ),
-              ],
-            ),
-            ...children,
-          ],
-        ),
+              ),
+              const SizedBox(width: 6),
+              AppSwitch(
+                value: enabled,
+                width: 34,
+                height: 20,
+                onChanged: onEnabledChanged,
+              ),
+              const SizedBox(width: 6),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                size: 28,
+                iconSize: 15,
+                variant: AppIconButtonVariant.ghost,
+                tooltip: l10n.delete,
+                onPressed: onRemove,
+              ),
+            ],
+          ),
+          ...children,
+        ],
       ),
     );
   }

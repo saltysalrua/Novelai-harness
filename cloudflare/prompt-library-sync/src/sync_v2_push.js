@@ -26,12 +26,57 @@ import {
   buildPushWritePlan,
 } from './sync_push_plan.js';
 
+/**
+ * @typedef {import('./http.js').D1Database} D1Database
+ * @typedef {import('./http.js').D1PreparedStatement} D1PreparedStatement
+ * @typedef {import('./http.js').D1Result} D1Result
+ * @typedef {import('./http.js').WorkerEnv} WorkerEnv
+ * @typedef {import('./sanitizers.js').NormalizedPromptEntry} NormalizedPromptEntry
+ * @typedef {import('./sanitizers.js').NormalizedSyncDocument} NormalizedSyncDocument
+ * @typedef {import('./sync_push_plan.js').PushWritePlan} PushWritePlan
+ */
+
+/**
+ * @typedef {Object} ValidatedDocScope
+ * @property {string} scope
+ * @property {NormalizedSyncDocument[]} docs
+ */
+
+/**
+ * @typedef {Object} PromptStage1Plan
+ * @property {NormalizedPromptEntry[]} entries
+ * @property {number} revIdx
+ * @property {number} readStart
+ * @property {number} readEnd
+ */
+
+/**
+ * @typedef {Object} DocStage1Plan
+ * @property {string} scope
+ * @property {NormalizedSyncDocument[]} docs
+ * @property {number} revIdx
+ * @property {number} readStart
+ * @property {number} readEnd
+ */
+
+/**
+ * Validates the optional `prompt_library` section of a v2 push payload.
+ * @param {Record<string, unknown>} body
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @returns {{ error: Response } | { error: null, validatedPromptEntries: NormalizedPromptEntry[] | null }}
+ */
 function validateV2PushPromptLibrary(body, mode, serverNow) {
-  if (body?.prompt_library === undefined || body?.prompt_library === null) {
+  if (body.prompt_library === undefined || body.prompt_library === null) {
     return { error: null, validatedPromptEntries: null };
   }
-  const rawEntries = Array.isArray(body.prompt_library?.entries)
-    ? body.prompt_library.entries
+  const promptLibObj =
+    typeof body.prompt_library === 'object' &&
+    !Array.isArray(body.prompt_library)
+      ? /** @type {Record<string, unknown>} */ (body.prompt_library)
+      : null;
+  const rawEntries = Array.isArray(promptLibObj?.entries)
+    ? promptLibObj.entries
     : null;
   if (!rawEntries) {
     return {
@@ -46,20 +91,28 @@ function validateV2PushPromptLibrary(body, mode, serverNow) {
     return { error: null, validatedPromptEntries: null };
   }
   const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
-  if (checked.error) {
+  if (checked.error !== null) {
     return { error: errorResponse(checked.error, 400, 'INVALID_ENTRY') };
   }
   return { error: null, validatedPromptEntries: checked.entries };
 }
 
+/**
+ * Validates the optional `documents` map of a v2 push payload.
+ * @param {Record<string, unknown>} body
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @returns {{ error: Response } | { error: null, validatedDocScopes: ValidatedDocScope[] }}
+ */
 function validateV2PushDocuments(body, mode, serverNow) {
   const rawDocumentsMap =
-    body?.documents &&
+    body.documents &&
     typeof body.documents === 'object' &&
     !Array.isArray(body.documents)
-      ? body.documents
+      ? /** @type {Record<string, unknown>} */ (body.documents)
       : {};
 
+  /** @type {ValidatedDocScope[]} */
   const validatedDocScopes = [];
   for (const [scope, rawDocs] of Object.entries(rawDocumentsMap)) {
     if (!DOCUMENT_SCOPES.has(scope)) {
@@ -84,7 +137,7 @@ function validateV2PushDocuments(body, mode, serverNow) {
       continue;
     }
     const checked = validateAndNormalizeDocuments(rawDocs, serverNow, scope);
-    if (checked.error) {
+    if (checked.error !== null) {
       return { error: errorResponse(checked.error, 400, 'INVALID_DOCUMENT') };
     }
     validatedDocScopes.push({ scope, docs: checked.docs });
@@ -93,15 +146,27 @@ function validateV2PushDocuments(body, mode, serverNow) {
   return { error: null, validatedDocScopes };
 }
 
+/**
+ * Parses and validates a `POST /api/v2/sync/push` request body.
+ * @param {Record<string, unknown>} body
+ * @param {string} serverNow
+ * @returns {{ error: Response } | {
+ *   error: null,
+ *   namespace: string,
+ *   mode: 'merge' | 'replace',
+ *   validatedPromptEntries: NormalizedPromptEntry[] | null,
+ *   validatedDocScopes: ValidatedDocScope[],
+ * }}
+ */
 function parseV2PushRequest(body, serverNow) {
-  const namespace = normalizeNamespace(body?.namespace);
+  const namespace = normalizeNamespace(body.namespace);
   if (!namespace) {
     return {
       error: errorResponse('namespace 格式无效', 400, 'INVALID_NAMESPACE'),
     };
   }
 
-  const mode = body?.mode === 'replace' ? 'replace' : 'merge';
+  const mode = body.mode === 'replace' ? 'replace' : 'merge';
   const promptCheck = validateV2PushPromptLibrary(body, mode, serverNow);
   if (promptCheck.error) return { error: promptCheck.error };
 
@@ -117,6 +182,16 @@ function parseV2PushRequest(body, serverNow) {
   };
 }
 
+/**
+ * Appends Stage-1 revision allocation and pre-read statements for `prompt_library`.
+ * @param {D1PreparedStatement[]} stage1Statements
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {NormalizedPromptEntry[]} entries
+ * @returns {PromptStage1Plan}
+ */
 function appendPromptStage1Statements(
   stage1Statements,
   db,
@@ -150,6 +225,17 @@ function appendPromptStage1Statements(
   return { entries, revIdx, readStart, readEnd: stage1Statements.length };
 }
 
+/**
+ * Appends Stage-1 revision allocation and pre-read statements for one document scope.
+ * @param {D1PreparedStatement[]} stage1Statements
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} scope
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {NormalizedSyncDocument[]} docs
+ * @returns {DocStage1Plan}
+ */
 function appendDocumentStage1Statements(
   stage1Statements,
   db,
@@ -185,6 +271,16 @@ function appendDocumentStage1Statements(
   return { scope, docs, revIdx, readStart, readEnd: stage1Statements.length };
 }
 
+/**
+ * Builds the combined Stage-1 D1 read and revision-allocation plan across all pushed scopes.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {NormalizedPromptEntry[] | null} validatedPromptEntries
+ * @param {readonly ValidatedDocScope[]} validatedDocScopes
+ * @returns {{ stage1Statements: D1PreparedStatement[], promptPlan: PromptStage1Plan | null, docPlans: DocStage1Plan[] }}
+ */
 function buildV2PushStage1Plan(
   db,
   namespace,
@@ -193,6 +289,7 @@ function buildV2PushStage1Plan(
   validatedPromptEntries,
   validatedDocScopes,
 ) {
+  /** @type {D1PreparedStatement[]} */
   const stage1Statements = [];
   const promptPlan =
     validatedPromptEntries !== null
@@ -221,6 +318,16 @@ function buildV2PushStage1Plan(
   return { stage1Statements, promptPlan, docPlans };
 }
 
+/**
+ * Resolves conflicts and builds write statements for `prompt_library`.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {PromptStage1Plan} promptPlan
+ * @param {readonly D1Result[]} stage1Results
+ * @returns {{ nextRevision: number, writePlan: PushWritePlan }}
+ */
 function buildPromptScopeWritePlan(
   db,
   namespace,
@@ -260,6 +367,16 @@ function buildPromptScopeWritePlan(
   return { nextRevision, writePlan };
 }
 
+/**
+ * Resolves conflicts and builds write statements for one document scope.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {DocStage1Plan} plan
+ * @param {readonly D1Result[]} stage1Results
+ * @returns {{ nextRevision: number, writePlan: PushWritePlan }}
+ */
 function buildDocumentScopeWritePlan(
   db,
   namespace,
@@ -303,6 +420,21 @@ function buildDocumentScopeWritePlan(
   return { nextRevision, writePlan };
 }
 
+/**
+ * Combines write statements across all pushed scopes into a unified D1 batch plan.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {string} serverNow
+ * @param {PromptStage1Plan | null} promptPlan
+ * @param {readonly DocStage1Plan[]} docPlans
+ * @param {readonly D1Result[]} stage1Results
+ * @returns {{
+ *   scopeResults: Record<string, { revision: number, appliedCount: number }>,
+ *   writeStatements: D1PreparedStatement[],
+ *   writeByteSizes: number[],
+ * }}
+ */
 function buildV2PushWriteBatch(
   db,
   namespace,
@@ -312,8 +444,11 @@ function buildV2PushWriteBatch(
   docPlans,
   stage1Results,
 ) {
+  /** @type {Record<string, { revision: number, appliedCount: number }>} */
   const scopeResults = {};
+  /** @type {D1PreparedStatement[]} */
   const writeStatements = [];
+  /** @type {number[]} */
   const writeByteSizes = [];
 
   if (promptPlan !== null) {
@@ -353,6 +488,12 @@ function buildV2PushWriteBatch(
   return { scopeResults, writeStatements, writeByteSizes };
 }
 
+/**
+ * Handles `POST /api/v2/sync/push` multi-scope batched writes with timestamp conflict resolution.
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @returns {Promise<Response>}
+ */
 export async function handleV2Push(request, env) {
   const { body, error } = await readJsonBody(request);
   if (error) return error;

@@ -160,22 +160,20 @@ List<String> extractUrlsFromText(String text, List<String> existing) {
     return looksLikeSvgBytes(bytes) ? (bytes: bytes, isSvg: true) : null;
   }
 
-  final src = candidate.source;
-  if (!src.startsWith('data:')) return null;
-  final commaIdx = src.indexOf(',');
-  if (commaIdx < 0) return null;
-  final header = src.substring(5, commaIdx).toLowerCase();
-  final payload = src.substring(commaIdx + 1);
+  final parsed = parseDataUrl(candidate.source);
+  if (parsed == null) return null;
   final Uint8List? bytes;
-  if (header.contains(';base64')) {
-    bytes = tryDecodeBase64(payload);
+  if (parsed.isBase64) {
+    bytes = tryDecodeBase64(parsed.payload);
   } else {
-    bytes = Uint8List.fromList(utf8.encode(Uri.decodeComponent(payload)));
+    bytes = Uint8List.fromList(
+      utf8.encode(Uri.decodeComponent(parsed.payload)),
+    );
   }
   if (bytes == null) return null;
   return classifyMediaBytes(
     bytes,
-    explicitSvg: candidate.isSvg || header.contains('svg'),
+    explicitSvg: candidate.isSvg || parsed.header.toLowerCase().contains('svg'),
   );
 }
 

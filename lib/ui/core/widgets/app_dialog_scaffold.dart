@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一模态对话框外壳 (Dialog Scaffold)
@@ -332,7 +333,10 @@ class AppDialogScaffold extends StatelessWidget {
                                             ),
                                           ),
                                         ),
-                                        child: sidebar,
+                                        child: AppSurfaceToneScope(
+                                          tone: AppSurfaceTone.elevated,
+                                          child: sidebar!,
+                                        ),
                                       ),
                                       Expanded(child: body),
                                     ],
@@ -351,7 +355,10 @@ class AppDialogScaffold extends StatelessWidget {
                                             ),
                                           ),
                                         ),
-                                        child: sidebar,
+                                        child: AppSurfaceToneScope(
+                                          tone: AppSurfaceTone.elevated,
+                                          child: sidebar!,
+                                        ),
                                       ),
                                       Expanded(child: body),
                                     ],
@@ -385,31 +392,64 @@ class AppDialogScaffold extends StatelessWidget {
                                         ),
                                       ),
                               ),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: Wrap(
-                                  alignment: footerLeading != null
-                                      ? WrapAlignment.spaceBetween
-                                      : WrapAlignment.end,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: AppSpacing.md,
-                                  runSpacing: AppSpacing.sm,
-                                  children: [
-                                    if (footerLeading != null)
-                                      footerLeading is Flexible
-                                          ? (footerLeading! as Flexible).child
-                                          : footerLeading!,
-                                    Wrap(
-                                      alignment: WrapAlignment.end,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: AppSpacing.sm,
-                                      runSpacing: AppSpacing.sm,
-                                      children: normalizedActions,
+                              child: minimalChrome
+                                  ? SizedBox(
+                                      width: double.infinity,
+                                      child: Wrap(
+                                        alignment: footerLeading != null
+                                            ? WrapAlignment.spaceBetween
+                                            : WrapAlignment.end,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: AppSpacing.md,
+                                        runSpacing: AppSpacing.sm,
+                                        children: [
+                                          if (footerLeading != null)
+                                            footerLeading is Flexible
+                                                ? (footerLeading! as Flexible)
+                                                      .child
+                                                : footerLeading!,
+                                          Wrap(
+                                            alignment: WrapAlignment.end,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
+                                            spacing: AppSpacing.sm,
+                                            runSpacing: AppSpacing.sm,
+                                            children: normalizedActions,
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : AppSurfaceToneScope(
+                                      tone: AppSurfaceTone.elevated,
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: Wrap(
+                                          alignment: footerLeading != null
+                                              ? WrapAlignment.spaceBetween
+                                              : WrapAlignment.end,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          spacing: AppSpacing.md,
+                                          runSpacing: AppSpacing.sm,
+                                          children: [
+                                            if (footerLeading != null)
+                                              footerLeading is Flexible
+                                                  ? (footerLeading! as Flexible)
+                                                        .child
+                                                  : footerLeading!,
+                                            Wrap(
+                                              alignment: WrapAlignment.end,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              spacing: AppSpacing.sm,
+                                              runSpacing: AppSpacing.sm,
+                                              children: normalizedActions,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ],
-                                ),
-                              ),
                             ),
                         ],
                       ),

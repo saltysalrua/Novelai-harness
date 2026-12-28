@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS sync_entries (
 CREATE INDEX IF NOT EXISTS idx_sync_entries_ns_rev
   ON sync_entries (namespace, revision);
 
+CREATE INDEX IF NOT EXISTS idx_sync_entries_ns_rev_id
+  ON sync_entries (namespace, revision, id);
+
 CREATE INDEX IF NOT EXISTS idx_sync_entries_preview_hash
   ON sync_entries (preview_hash);
 
@@ -67,6 +70,9 @@ CREATE TABLE IF NOT EXISTS sync_documents (
 
 CREATE INDEX IF NOT EXISTS idx_sync_documents_ns_scope_rev
   ON sync_documents (namespace, scope, revision);
+
+CREATE INDEX IF NOT EXISTS idx_sync_documents_ns_scope_rev_key
+  ON sync_documents (namespace, scope, revision, doc_key);
 
 -- 通用二进制/图片元信息表（按 SHA-256 内容寻址去重，兼容 v1 预览图与 v2 技能/会话/向量块）
 CREATE TABLE IF NOT EXISTS sync_images (

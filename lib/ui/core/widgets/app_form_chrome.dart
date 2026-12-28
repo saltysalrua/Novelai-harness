@@ -1,0 +1,323 @@
+import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+
+/// 表单行分段单选条：精确校准 36px 高度，用于 2~3 个短互斥枚举
+/// (如主题模式 / 强调色来源 / 背景色模式 / RTX 倍率 / 历史图片保留策略)，
+/// 让「少选项直接切换」的形式与功能精准匹配，免去多余的下拉弹层点击。
+class AppFormSegmentedControl<T> extends StatelessWidget {
+  final T selectedValue;
+  final List<AppSegmentedItem<T>> items;
+  final ValueChanged<T>? onValueChanged;
+  final EdgeInsetsGeometry? itemPadding;
+
+  const AppFormSegmentedControl({
+    super.key,
+    required this.selectedValue,
+    required this.items,
+    required this.onValueChanged,
+    this.itemPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final expandInStacked =
+        AppFormStackedScope.isStacked(context) && items.length <= 3;
+    return AppSegmentedCardBar<T>(
+      items: items,
+      selectedValue: selectedValue,
+      onValueChanged: onValueChanged,
+      expand: expandInStacked,
+      scrollable: !expandInStacked,
+      radius: AppRadius.md,
+      fontSize: 12,
+      iconSize: 13.5,
+      minHeight: 30,
+      trackPadding: const EdgeInsets.all(3),
+      itemPadding:
+          itemPadding ??
+          EdgeInsets.symmetric(
+            horizontal: expandInStacked ? AppSpacing.xs : AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+    );
+  }
+}
+
+/// 统一内联状态反馈条 (连接测试 / 索引同步 / 错误提示复用)
+class AppStatusBanner extends StatelessWidget {
+  final bool isSuccess;
+  final String message;
+
+  const AppStatusBanner({
+    super.key,
+    required this.isSuccess,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final color = isSuccess ? colors.success : colors.error;
+    return Row(
+      children: [
+        Icon(
+          isSuccess
+              ? Icons.check_circle_outline_rounded
+              : Icons.error_outline_rounded,
+          size: 14,
+          color: color,
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(message, style: TextStyle(fontSize: 12, color: color)),
+        ),
+      ],
+    );
+  }
+}
+
+/// 表单小节 / 字段标题行 (11.5px 半粗 muted 文字 + 可选右侧快捷操作)
+class AppFieldLabel extends StatelessWidget {
+  final String label;
+  final Widget? trailing;
+
+  const AppFieldLabel({super.key, required this.label, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+/// 轻量内联文字操作 (如全选、全不选、复制、格式化 JSON)
+class AppInlineLink extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final VoidCallback onTap;
+  final Color? color;
+
+  const AppInlineLink({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveColor = color ?? context.colors.primary;
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: effectiveColor),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: effectiveColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 统一可选卡片外框 (供 SkillCard / ToolCard 等列表项卡片共用)
+class AppSelectableItemCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final String description;
+  final double descriptionLineHeight;
+  final bool isSelected;
+  final bool showCheckbox;
+  final VoidCallback? onTap;
+  final List<Widget> headerTrailing;
+  final Widget? subtitleTrailing;
+  final double? width;
+  final bool outlined;
+
+  const AppSelectableItemCard({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.description,
+    this.descriptionLineHeight = 1.35,
+    required this.isSelected,
+    this.showCheckbox = true,
+    this.onTap,
+    this.headerTrailing = const [],
+    this.subtitleTrailing,
+    this.width = 270,
+    this.outlined = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isDark = context.isDarkMode;
+    final isOnElevated = AppSurfaceToneScope.isOnElevatedSurface(context);
+    final surfaceBase = isOnElevated
+        ? colors.cardBackground
+        : colors.elevatedBackground;
+    final highlighted = showCheckbox && isSelected;
+    final isMuted = showCheckbox && onTap == null;
+    final baseBg = isMuted
+        ? Color.alphaBlend(
+            colors.mutedBackground.withValues(alpha: isDark ? 0.45 : 0.6),
+            surfaceBase,
+          )
+        : surfaceBase;
+    final selectedBg = Color.alphaBlend(
+      colors.primary.withValues(
+        alpha: isMuted ? (isDark ? 0.08 : 0.05) : (isDark ? 0.14 : 0.08),
+      ),
+      surfaceBase,
+    );
+    final selectedBorder = colors.primary.withValues(
+      alpha: isMuted ? (isDark ? 0.34 : 0.28) : (isDark ? 0.65 : 0.55),
+    );
+    final checkboxBorderColor = isSelected
+        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        : (isMuted ? colors.borderSubtle : colors.borderDefault);
+    final checkboxFillColor = isSelected
+        ? (isMuted ? colors.primary.withValues(alpha: 0.55) : colors.primary)
+        : null;
+    final titleColor = isMuted
+        ? (highlighted ? colors.textSecondary : colors.textMuted)
+        : (highlighted ? colors.primary : colors.textPrimary);
+    final bodyColor = isMuted ? colors.textMuted : colors.textSecondary;
+
+    final card = AppCard(
+      isSelected: highlighted,
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
+      radius: AppRadius.lg,
+      backgroundColor: baseBg,
+      borderWidth: outlined ? 1.0 : 0.0,
+      selectedBorderWidth: isMuted ? 1.0 : 1.5,
+      selectedBackgroundColor: selectedBg,
+      selectedBorderColor: selectedBorder,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              if (showCheckbox) ...[
+                AnimatedContainer(
+                  duration: AppMotion.resolveDuration(
+                    context,
+                    AppMotionDurations.quick,
+                  ),
+                  curve: AppMotionCurves.smoothOut,
+                  width: 15,
+                  height: 15,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                    border: Border.all(color: checkboxBorderColor, width: 1.5),
+                    color: checkboxFillColor,
+                  ),
+                  child: AppIconSwap(
+                    swapKey: isSelected,
+                    enableBlur: false,
+                    child: isSelected
+                        ? Icon(
+                            Icons.check,
+                            key: const ValueKey<bool>(true),
+                            size: 11,
+                            color: colors.onPrimary,
+                          )
+                        : const SizedBox.shrink(key: ValueKey<bool>(false)),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs * 2),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: titleColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ...headerTrailing,
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    color: bodyColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              ?subtitleTrailing,
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            description,
+            style: TextStyle(
+              fontSize: 11,
+              color: bodyColor,
+              height: descriptionLineHeight,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+    return width != null ? SizedBox(width: width, child: card) : card;
+  }
+}

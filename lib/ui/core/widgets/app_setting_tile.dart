@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 
 /// 标记子树处于 [AppSettingGroup] 分组大容器内：
@@ -29,6 +28,8 @@ class AppSettingGroup extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry padding;
   final double spacing;
+  final double radius;
+  final Color? backgroundColor;
 
   const AppSettingGroup({
     super.key,
@@ -37,6 +38,8 @@ class AppSettingGroup extends StatelessWidget {
     required this.children,
     this.padding = const EdgeInsets.all(AppSpacing.sm),
     this.spacing = AppSpacing.xs,
+    this.radius = AppRadius.lg,
+    this.backgroundColor,
   });
 
   @override
@@ -95,13 +98,17 @@ class AppSettingGroup extends StatelessWidget {
         Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            color: backgroundColor ?? colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(radius),
             border: context.flatFallbackBorder,
             boxShadow: context.shadowSurface,
           ),
           child: AppSurfaceToneScope(
-            tone: AppSurfaceTone.elevated,
+            tone:
+                (backgroundColor ?? colors.elevatedBackground) ==
+                    colors.elevatedBackground
+                ? AppSurfaceTone.elevated
+                : AppSurfaceTone.card,
             child: _AppSettingGroupScope(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -195,32 +202,6 @@ class AppSettingTile extends StatefulWidget {
     );
   }
 
-  /// 按钮操作项便捷工厂
-  factory AppSettingTile.actionTile({
-    Key? key,
-    required String title,
-    String? subtitle,
-    Color? subtitleColor,
-    required String buttonLabel,
-    required VoidCallback onPressed,
-    IconData? buttonIcon,
-    Widget? bottomChild,
-  }) {
-    return AppSettingTile(
-      key: key,
-      title: title,
-      subtitle: subtitle,
-      subtitleColor: subtitleColor,
-      bottomChild: bottomChild,
-      control: AppActionButton(
-        icon: buttonIcon,
-        label: buttonLabel,
-        height: 36,
-        onPressed: onPressed,
-      ),
-    );
-  }
-
   @override
   State<AppSettingTile> createState() => _AppSettingTileState();
 }
@@ -272,6 +253,60 @@ class _AppSettingTileState extends State<AppSettingTile> {
                 )
               : colors.elevatedBackground);
 
+    final Widget body = LayoutBuilder(
+      builder: (context, constraints) {
+        final isNarrow = constraints.maxWidth < 420;
+
+        final titleColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+            if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                widget.subtitle!,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: widget.subtitleColor ?? colors.textSecondary,
+                ),
+              ),
+            ],
+          ],
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
+              titleColumn,
+              const SizedBox(height: AppSpacing.sm),
+              AppFormStackedScope(child: widget.control),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: titleColumn),
+                  const SizedBox(width: AppSpacing.md),
+                  widget.control,
+                ],
+              ),
+            if (widget.bottomChild != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              widget.bottomChild!,
+            ],
+          ],
+        );
+      },
+    );
+
     // 瞬时切换悬停背景（与 AppNavTile / AppTactileSurface 一致），
     // 避免鼠标扫过列表时出现透明底与阴影交叉插值的灰闪现象
     final Widget card = Container(
@@ -282,59 +317,9 @@ class _AppSettingTileState extends State<AppSettingTile> {
         border: inGroup ? null : context.flatFallbackBorder,
         boxShadow: inGroup ? null : context.shadowSurface,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 420;
-
-          final titleColumn = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.title,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
-              ),
-              if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  widget.subtitle!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: widget.subtitleColor ?? colors.textSecondary,
-                  ),
-                ),
-              ],
-            ],
-          );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (isNarrow && !isSwitchRow && !widget.keepInline) ...[
-                titleColumn,
-                const SizedBox(height: AppSpacing.sm),
-                AppFormStackedScope(child: widget.control),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(child: titleColumn),
-                    const SizedBox(width: AppSpacing.md),
-                    widget.control,
-                  ],
-                ),
-              if (widget.bottomChild != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                widget.bottomChild!,
-              ],
-            ],
-          );
-        },
-      ),
+      child: inGroup
+          ? body
+          : AppSurfaceToneScope(tone: AppSurfaceTone.elevated, child: body),
     );
 
     // 整行可点击 (如开关行整行切换)；控件自身命中时由内部手势与 AppTactilePressable 优先接管，

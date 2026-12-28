@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// 批注区域类型
 enum AnnotationType {
   /// 局部矩形选区 (Bounding Box)
@@ -289,18 +291,18 @@ class ImageAnnotation {
     Rect? rect;
     if (json['rect'] is Map) {
       final rm = json['rect'] as Map<String, dynamic>;
-      final l = (rm['left'] as num?)?.toDouble() ?? 0.0;
-      final t = (rm['top'] as num?)?.toDouble() ?? 0.0;
-      final w = (rm['width'] as num?)?.toDouble() ?? 0.0;
-      final h = (rm['height'] as num?)?.toDouble() ?? 0.0;
+      final l = readJsonDouble(rm, 'left');
+      final t = readJsonDouble(rm, 'top');
+      final w = readJsonDouble(rm, 'width');
+      final h = readJsonDouble(rm, 'height');
       rect = Rect.fromLTWH(l, t, w, h);
     }
 
     Offset? point;
     if (json['point'] is Map) {
       final pm = json['point'] as Map<String, dynamic>;
-      final dx = (pm['dx'] as num?)?.toDouble() ?? 0.0;
-      final dy = (pm['dy'] as num?)?.toDouble() ?? 0.0;
+      final dx = readJsonDouble(pm, 'dx');
+      final dy = readJsonDouble(pm, 'dy');
       point = Offset(dx, dy);
     }
 
@@ -318,7 +320,7 @@ class ImageAnnotation {
       point: point,
       note: json['note'] as String? ?? '',
       createdAt: createdAt,
-      colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
+      colorIndex: readJsonInt(json, 'colorIndex'),
     );
   }
 }

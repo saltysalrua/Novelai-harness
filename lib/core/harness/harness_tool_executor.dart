@@ -41,50 +41,113 @@ abstract final class HarnessToolExecutor {
       return;
     }
 
-    final shouldRunSequential =
-        toolCalls.length <= 1 ||
-        toolCalls.any(
-          (c) =>
-              (tools.get(c.name)?.executionMode ??
-                  ToolExecutionMode.sequential) ==
-              ToolExecutionMode.sequential,
-        );
+    final prepared = [
+      for (var i = 0; i < toolCalls.length; i++)
+        _prepareToolCall(i, toolCalls[i], tools),
+    ];
 
-    if (shouldRunSequential) {
-      for (var i = 0; i < toolCalls.length; i++) {
-        final call = toolCalls[i];
-        final result = await _executeSingle(
-          call,
-          tools: tools,
+    final segments = _partitionPreparedCalls(prepared);
+    for (final segment in segments) {
+      if (segment.length > 1) {
+        final results = await Future.wait([
+          for (final entry in segment)
+            _executePrepared(
+              entry,
+              allowedToolNames: allowedToolNames,
+              getCurrentPreset: getCurrentPreset,
+              isCancelled: isCancelled,
+              waitCancellable: waitCancellable,
+            ),
+        ]);
+        for (var i = 0; i < segment.length; i++) {
+          final entry = segment[i];
+          final result = results[i];
+          final toolMsg = _buildToolMessage(
+            entry.index,
+            entry.call,
+            result,
+            sendEpoch,
+          );
+          onToolMessage(toolMsg);
+          if (!isCancelled()) yield ToolResultEvent(result);
+        }
+      } else {
+        final entry = segment.first;
+        final result = await _executePrepared(
+          entry,
           allowedToolNames: allowedToolNames,
           getCurrentPreset: getCurrentPreset,
           isCancelled: isCancelled,
           waitCancellable: waitCancellable,
         );
-        final toolMsg = _buildToolMessage(i, call, result, sendEpoch);
-        onToolMessage(toolMsg);
-        if (!isCancelled()) yield ToolResultEvent(result);
-      }
-    } else {
-      final results = await Future.wait([
-        for (final call in toolCalls)
-          _executeSingle(
-            call,
-            tools: tools,
-            allowedToolNames: allowedToolNames,
-            getCurrentPreset: getCurrentPreset,
-            isCancelled: isCancelled,
-            waitCancellable: waitCancellable,
-          ),
-      ]);
-      for (var i = 0; i < toolCalls.length; i++) {
-        final call = toolCalls[i];
-        final result = results[i];
-        final toolMsg = _buildToolMessage(i, call, result, sendEpoch);
+        final toolMsg = _buildToolMessage(
+          entry.index,
+          entry.call,
+          result,
+          sendEpoch,
+        );
         onToolMessage(toolMsg);
         if (!isCancelled()) yield ToolResultEvent(result);
       }
     }
+  }
+
+  static _PreparedToolCall _prepareToolCall(
+    int index,
+    ToolCall call,
+    ToolRegistry tools,
+  ) {
+    var targetName = call.name;
+    var effectiveArgs = call.arguments;
+    var tool = tools.get(targetName);
+    if (tool == null) {
+      final danbooruAction = legacyDanbooruActionForToolName(targetName);
+      final characterAction = legacyCharacterPromptActionForToolName(
+        targetName,
+      );
+      if (danbooruAction != null && tools.get('danbooru_tags') != null) {
+        targetName = 'danbooru_tags';
+        tool = tools.get(targetName);
+        effectiveArgs = {...call.arguments, 'action': danbooruAction};
+      } else if (characterAction != null &&
+          tools.get('character_prompts') != null) {
+        targetName = 'character_prompts';
+        tool = tools.get(targetName);
+        effectiveArgs = {...call.arguments, 'action': characterAction};
+      }
+    }
+    return _PreparedToolCall(
+      index: index,
+      call: call,
+      targetName: targetName,
+      tool: tool,
+      effectiveArgs: effectiveArgs,
+      isParallel: tool?.executionMode == ToolExecutionMode.parallel,
+    );
+  }
+
+  /// 按原始调用顺序切分为连续分段：相邻并行工具归为一段，串行或未知工具各自形成单调用屏障。
+  static List<List<_PreparedToolCall>> _partitionPreparedCalls(
+    List<_PreparedToolCall> prepared,
+  ) {
+    final segments = <List<_PreparedToolCall>>[];
+    List<_PreparedToolCall>? currentParallel;
+    for (final entry in prepared) {
+      if (entry.isParallel) {
+        currentParallel ??= <_PreparedToolCall>[];
+        currentParallel.add(entry);
+      } else {
+        if (currentParallel != null) {
+          segments.add(currentParallel);
+          currentParallel = null;
+        }
+        segments.add([entry]);
+      }
+    }
+    if (currentParallel != null) {
+      segments.add(currentParallel);
+    }
+    return segments;
   }
 
   static AgentMessage _buildToolMessage(
@@ -106,33 +169,17 @@ abstract final class HarnessToolExecutor {
     );
   }
 
-  static Future<ToolResult> _executeSingle(
-    ToolCall call, {
-    required ToolRegistry tools,
+  static Future<ToolResult> _executePrepared(
+    _PreparedToolCall entry, {
     required Set<String> allowedToolNames,
     required AgentPreset Function() getCurrentPreset,
     required bool Function() isCancelled,
     required Future<ToolResult?> Function(Future<ToolResult>) waitCancellable,
   }) async {
-    var targetName = call.name;
-    var effectiveArgs = call.arguments;
-    var tool = tools.get(targetName);
-    if (tool == null) {
-      final danbooruAction = legacyDanbooruActionForToolName(targetName);
-      final characterAction = legacyCharacterPromptActionForToolName(
-        targetName,
-      );
-      if (danbooruAction != null && tools.get('danbooru_tags') != null) {
-        targetName = 'danbooru_tags';
-        tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': danbooruAction};
-      } else if (characterAction != null &&
-          tools.get('character_prompts') != null) {
-        targetName = 'character_prompts';
-        tool = tools.get(targetName);
-        effectiveArgs = {...call.arguments, 'action': characterAction};
-      }
-    }
+    final call = entry.call;
+    final targetName = entry.targetName;
+    final tool = entry.tool;
+    final effectiveArgs = entry.effectiveArgs;
     if (isCancelled()) {
       return ToolResult(
         toolCallId: call.id,
@@ -160,7 +207,7 @@ abstract final class HarnessToolExecutor {
     }
     Future<ToolResult> executeSafely() async {
       try {
-        return await tool!.execute(call.id, effectiveArgs);
+        return await tool.execute(call.id, effectiveArgs);
       } catch (e) {
         return ToolResult(
           toolCallId: call.id,
@@ -179,4 +226,22 @@ abstract final class HarnessToolExecutor {
           isError: true,
         );
   }
+}
+
+class _PreparedToolCall {
+  final int index;
+  final ToolCall call;
+  final String targetName;
+  final AgentTool? tool;
+  final Map<String, dynamic> effectiveArgs;
+  final bool isParallel;
+
+  const _PreparedToolCall({
+    required this.index,
+    required this.call,
+    required this.targetName,
+    required this.tool,
+    required this.effectiveArgs,
+    required this.isParallel,
+  });
 }

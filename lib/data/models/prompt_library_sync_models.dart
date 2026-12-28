@@ -1,3 +1,4 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 import 'package:novelai_harness/data/models/prompt_library_codec_helpers.dart';
@@ -718,7 +719,7 @@ class RemotePromptEntryRecord {
       createdAt: createdAt,
       updatedAt: updatedAt,
       deletedAt: deletedAt,
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
+      revision: readJsonInt(json, 'revision'),
     );
   }
 }
@@ -746,11 +747,11 @@ class PromptLibrarySyncHealth {
   factory PromptLibrarySyncHealth.fromJson(Map<String, dynamic> json) {
     return PromptLibrarySyncHealth(
       namespace: json['namespace'] as String? ?? 'default',
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
-      activeEntries: (json['activeEntries'] as num?)?.toInt() ?? 0,
-      tombstoneEntries: (json['tombstoneEntries'] as num?)?.toInt() ?? 0,
-      imageCount: (json['imageCount'] as num?)?.toInt() ?? 0,
-      imageBytes: (json['imageBytes'] as num?)?.toInt() ?? 0,
+      revision: readJsonInt(json, 'revision'),
+      activeEntries: readJsonInt(json, 'activeEntries'),
+      tombstoneEntries: readJsonInt(json, 'tombstoneEntries'),
+      imageCount: readJsonInt(json, 'imageCount'),
+      imageBytes: readJsonInt(json, 'imageBytes'),
       serverTime: json['serverTime'] is String
           ? (DateTime.tryParse(json['serverTime'] as String)?.toUtc() ??
                 DateTime.now().toUtc())

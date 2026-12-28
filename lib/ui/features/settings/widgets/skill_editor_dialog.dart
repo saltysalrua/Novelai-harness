@@ -18,8 +18,10 @@ import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -431,15 +433,12 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                     ),
                     if (_selectedResourcePath != null) ...[
                       const SizedBox(height: AppSpacing.sm),
-                      Container(
+                      AppSoftContainer(
                         constraints: const BoxConstraints(maxHeight: 140),
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: colors.cardBackground,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                          border: context.flatFallbackBorder,
-                          boxShadow: context.shadowControl,
-                        ),
+                        radius: AppRadius.sm,
+                        backgroundColor: colors.cardBackground,
+                        elevation: AppSurfaceElevation.control,
                         child: _loadingResource
                             ? const Center(
                                 child: AppMatrixDotLoader(

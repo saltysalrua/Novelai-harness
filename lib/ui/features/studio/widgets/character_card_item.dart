@@ -10,6 +10,8 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -190,173 +192,173 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: isSelectedInCanvas
             ? Border.all(color: colors.primary, width: 1.8)
-            : null,
+            : context.flatFallbackBorder,
         boxShadow: context.shadowSurface,
       ),
-      child: AnimatedOpacity(
-        duration: animDuration,
-        curve: AppMotionCurves.smoothOut,
-        opacity: character.enabled ? 1.0 : 0.55,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 第一行：序号圆徽标 + 可编辑角色名 + 折叠/保存到词库/删除
-            Row(
-              children: [
-                AppBadge(
-                  label: '${widget.index + 1}',
-                  shape: AppBadgeShape.pill,
-                  fontSize: 11,
-                  variant: isSelectedInCanvas
-                      ? AppBadgeVariant.primary
-                      : AppBadgeVariant.neutral,
-                  customBackgroundColor: isSelectedInCanvas
-                      ? colors.primary
-                      : colors.primaryTint,
-                  customForegroundColor: isSelectedInCanvas
-                      ? colors.onPrimary
-                      : colors.primary,
-                  customBorderColor: Colors.transparent,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: TextField(
-                    controller: _nameController,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      filled: false,
-                      hoverColor: Colors.transparent,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText: l10n.charPromptNameHint,
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.normal,
-                        color: colors.textMuted,
-                      ),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    onChanged: (value) =>
-                        _update(character.copyWith(name: value)),
-                    onSubmitted: (value) =>
-                        _update(character.copyWith(name: value.trim())),
-                  ),
-                ),
-                if (!_isExpanded) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  _PositionPill(
-                    label: _positionLabel,
-                    isCustom: customMode,
-                    isSelected: isSelectedInCanvas,
-                    onTap: () {
-                      if (viewModel.params.characterAiPosition) {
-                        viewModel.workbench.setCharacterAiPosition(false);
-                      }
-                      viewModel.workbench.selectCharacterId(character.id);
-                      viewModel.workbench.setEditingCharacterPositions(true);
-                    },
-                  ),
-                ],
-                const SizedBox(width: AppSpacing.xs),
-                AppIconButton(
-                  icon: Icons.bookmark_add_outlined,
-                  tooltip: l10n.charPromptSaveToLibraryTooltip,
-                  variant: AppIconButtonVariant.ghost,
-                  size: 26,
-                  iconSize: 15,
-                  radius: AppRadius.pill,
-                  onPressed: _saveToLibrary,
-                ),
-                AppIconButton(
-                  icon: Icons.close_rounded,
-                  tooltip: l10n.charPromptDeleteTooltip,
-                  variant: AppIconButtonVariant.ghost,
-                  size: 26,
-                  iconSize: 15,
-                  radius: AppRadius.pill,
-                  onPressed: () {
-                    final wb = viewModel.workbench;
-                    final snapshot = wb.removeCharacterPromptWithUndo(
-                      character.id,
-                    );
-                    if (snapshot == null) return;
-                    showUndoToast(
-                      context,
-                      message: l10n.undoDeletedCharacter(character.name),
-                      onUndo: () => wb.restoreCharacterPrompt(
-                        snapshot.character,
-                        snapshot.index,
-                        previousSelectedId: snapshot.previousSelectedId,
-                      ),
-                      onCommit: wb.flushPendingParameterSave,
-                    );
-                  },
-                ),
-                AppIconButton(
-                  icon: _isExpanded
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  tooltip: _isExpanded ? l10n.close : l10n.charPromptEnable,
-                  variant: AppIconButtonVariant.ghost,
-                  size: 26,
-                  iconSize: 16,
-                  radius: AppRadius.pill,
-                  onPressed: () => setState(() => _isExpanded = !_isExpanded),
-                ),
-              ],
-            ),
-            if (_isExpanded) ...[
-              const SizedBox(height: AppSpacing.sm),
-              // 第二行：启停胶囊 + 右侧坐标定位胶囊
+      child: AppSurfaceToneScope(
+        tone: AppSurfaceTone.elevated,
+        child: AnimatedOpacity(
+          duration: animDuration,
+          curve: AppMotionCurves.smoothOut,
+          opacity: character.enabled ? 1.0 : 0.55,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 第一行：序号圆徽标 + 可编辑角色名 + 折叠/保存到词库/删除
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  AppToolChip(
-                    isSelected: character.enabled,
-                    icon: character.enabled
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_rounded,
-                    label: character.enabled
-                        ? l10n.charPromptEnable
-                        : l10n.charPromptDisable,
-                    radius: AppRadius.pill,
-                    unselectedBackgroundColor: colors.cardBackground,
-                    borderColor: Colors.transparent,
-                    onTap: () => _update(
-                      character.copyWith(enabled: !character.enabled),
+                  AppBadge(
+                    label: '${widget.index + 1}',
+                    shape: AppBadgeShape.pill,
+                    fontSize: 11,
+                    variant: isSelectedInCanvas
+                        ? AppBadgeVariant.primary
+                        : AppBadgeVariant.neutral,
+                    customBackgroundColor: isSelectedInCanvas
+                        ? colors.primary
+                        : colors.primaryTint,
+                    customForegroundColor: isSelectedInCanvas
+                        ? colors.onPrimary
+                        : colors.primary,
+                    customBorderColor: Colors.transparent,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: _nameController,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        hoverColor: Colors.transparent,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: l10n.charPromptNameHint,
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.normal,
+                          color: colors.textMuted,
+                        ),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      onChanged: (value) =>
+                          _update(character.copyWith(name: value)),
+                      onSubmitted: (value) =>
+                          _update(character.copyWith(name: value.trim())),
                     ),
                   ),
-                  _PositionPill(
-                    label: _positionLabel,
-                    isCustom: customMode,
-                    isSelected: isSelectedInCanvas,
-                    onTap: () {
-                      if (viewModel.params.characterAiPosition) {
-                        viewModel.workbench.setCharacterAiPosition(false);
-                      }
-                      viewModel.workbench.selectCharacterId(character.id);
-                      viewModel.workbench.setEditingCharacterPositions(true);
+                  if (!_isExpanded) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    _PositionPill(
+                      label: _positionLabel,
+                      isCustom: customMode,
+                      isSelected: isSelectedInCanvas,
+                      onTap: () {
+                        if (viewModel.params.characterAiPosition) {
+                          viewModel.workbench.setCharacterAiPosition(false);
+                        }
+                        viewModel.workbench.selectCharacterId(character.id);
+                        viewModel.workbench.setEditingCharacterPositions(true);
+                      },
+                    ),
+                  ],
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.bookmark_add_outlined,
+                    tooltip: l10n.charPromptSaveToLibraryTooltip,
+                    variant: AppIconButtonVariant.ghost,
+                    size: 26,
+                    iconSize: 15,
+                    radius: AppRadius.pill,
+                    onPressed: _saveToLibrary,
+                  ),
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    tooltip: l10n.charPromptDeleteTooltip,
+                    variant: AppIconButtonVariant.ghost,
+                    size: 26,
+                    iconSize: 15,
+                    radius: AppRadius.pill,
+                    onPressed: () {
+                      final wb = viewModel.workbench;
+                      final snapshot = wb.removeCharacterPromptWithUndo(
+                        character.id,
+                      );
+                      if (snapshot == null) return;
+                      showUndoToast(
+                        context,
+                        message: l10n.undoDeletedCharacter(character.name),
+                        onUndo: () => wb.restoreCharacterPrompt(
+                          snapshot.character,
+                          snapshot.index,
+                          previousSelectedId: snapshot.previousSelectedId,
+                        ),
+                        onCommit: wb.flushPendingParameterSave,
+                      );
                     },
+                  ),
+                  AppIconButton(
+                    icon: _isExpanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    tooltip: _isExpanded ? l10n.close : l10n.charPromptEnable,
+                    variant: AppIconButtonVariant.ghost,
+                    size: 26,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    onPressed: () => setState(() => _isExpanded = !_isExpanded),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-
-              // 正向提示词输入区（多层轻投影卡片底块，零硬线框）
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: context.shadowControl,
+              if (_isExpanded) ...[
+                const SizedBox(height: AppSpacing.sm),
+                // 第二行：启停胶囊 + 右侧坐标定位胶囊
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    AppToolChip(
+                      isSelected: character.enabled,
+                      icon: character.enabled
+                          ? Icons.visibility_rounded
+                          : Icons.visibility_off_rounded,
+                      label: character.enabled
+                          ? l10n.charPromptEnable
+                          : l10n.charPromptDisable,
+                      radius: AppRadius.pill,
+                      unselectedBackgroundColor: colors.cardBackground,
+                      borderColor: Colors.transparent,
+                      onTap: () => _update(
+                        character.copyWith(enabled: !character.enabled),
+                      ),
+                    ),
+                    _PositionPill(
+                      label: _positionLabel,
+                      isCustom: customMode,
+                      isSelected: isSelectedInCanvas,
+                      onTap: () {
+                        if (viewModel.params.characterAiPosition) {
+                          viewModel.workbench.setCharacterAiPosition(false);
+                        }
+                        viewModel.workbench.selectCharacterId(character.id);
+                        viewModel.workbench.setEditingCharacterPositions(true);
+                      },
+                    ),
+                  ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                const SizedBox(height: AppSpacing.sm),
+
+                // 正向提示词输入区（多层轻投影卡片底块，零硬线框）
+                AppSoftContainer(
+                  padding: EdgeInsets.zero,
+                  radius: AppRadius.md,
+                  backgroundColor: colors.cardBackground,
+                  elevation: AppSurfaceElevation.control,
+                  clipBehavior: Clip.antiAlias,
                   child: ResizableTextField(
                     controller: _promptController,
                     onChanged: (value) =>
@@ -383,18 +385,15 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: AppSpacing.sm),
 
-              // 负面提示词输入区（多层轻投影卡片底块，零硬线框）
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.cardBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  boxShadow: context.shadowControl,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
+                // 负面提示词输入区（多层轻投影卡片底块，零硬线框）
+                AppSoftContainer(
+                  padding: EdgeInsets.zero,
+                  radius: AppRadius.md,
+                  backgroundColor: colors.cardBackground,
+                  elevation: AppSurfaceElevation.control,
+                  clipBehavior: Clip.antiAlias,
                   child: ResizableTextField(
                     controller: _negativeController,
                     onChanged: (value) =>
@@ -427,9 +426,9 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

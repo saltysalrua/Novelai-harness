@@ -38,32 +38,6 @@ mixin _StudioHarnessMixin on _StudioCore {
     notifyListeners();
   }
 
-  /// 动态切换当前生效的大模型 (在对话工作台中即时切换)
-  void switchActiveModel(String modelId) {
-    final activeProvider = _config.activeLlmProvider;
-    if (!activeProvider.models.any((m) => m.id == modelId)) return;
-
-    final updatedProviders = _config.llmProviders.map((p) {
-      if (p.id == activeProvider.id) {
-        return p.copyWith(activeModelId: modelId);
-      }
-      return p;
-    }).toList();
-
-    _config = _config.copyWith(llmProviders: updatedProviders);
-    final targetModel = activeProvider.models.firstWhere(
-      (m) => m.id == modelId,
-    );
-    _currentThinkingEffort = targetModel.defaultThinkingEffort;
-
-    unawaited(_configService.saveConfig(_config));
-    _syncChangeBus.markDirty(SyncChangeSource.config);
-    _sessionLog.recordModelChange(activeProvider.id, modelId);
-    _setupHarnessAndTools();
-    chat.notifyMessagesChanged();
-    notifyListeners();
-  }
-
   /// 动态切换当前生效的供应商
   void switchActiveProvider(String providerId) {
     if (!_config.llmProviders.any((p) => p.id == providerId)) return;

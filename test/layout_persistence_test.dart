@@ -16,62 +16,78 @@ void main() {
   group('ConfigService Layout Persistence Tests', () {
     test('split widths default and save/load', () async {
       final configService = ConfigService();
-      final defaults = await configService.loadSplitWidths();
-      expect(defaults.$1, 320.0);
-      expect(defaults.$2, 400.0);
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
+      expect(defaults.splitLeftWidth, 320.0);
+      expect(defaults.splitRightWidth, 400.0);
 
       await configService.saveSplitWidths(350.0, 450.0);
-      final loaded = await configService.loadSplitWidths();
-      expect(loaded.$1, 350.0);
-      expect(loaded.$2, 450.0);
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.splitLeftWidth, 350.0);
+      expect(loaded.splitRightWidth, 450.0);
     });
 
     test('sidebar active tab save/load', () async {
       final configService = ConfigService();
-      expect(await configService.loadSidebarActiveTab(), 'parameters');
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
+      expect(defaults.sidebarActiveTab, 'parameters');
 
       await configService.saveSidebarActiveTab('prompts');
-      expect(await configService.loadSidebarActiveTab(), 'prompts');
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.sidebarActiveTab, 'prompts');
     });
 
     test('prompt tabbed mode and active tab save/load', () async {
       final configService = ConfigService();
-      expect(await configService.loadPromptTabbedMode(), isFalse);
-      expect(await configService.loadPromptActiveTab(), 0);
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
+      expect(defaults.promptTabbedMode, isFalse);
+      expect(defaults.promptActiveTab, 0);
 
       await configService.savePromptTabbedMode(true);
       await configService.savePromptActiveTab(1);
 
-      expect(await configService.loadPromptTabbedMode(), isTrue);
-      expect(await configService.loadPromptActiveTab(), 1);
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.promptTabbedMode, isTrue);
+      expect(loaded.promptActiveTab, 1);
     });
 
     test('deck active tab and canvas history open save/load', () async {
       final configService = ConfigService();
-      expect(await configService.loadDeckActiveTab(), 0);
-      expect(await configService.loadCanvasHistoryOpen(), isFalse);
-      expect(await configService.loadLeftSidebarCollapsed(), isFalse);
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
+      expect(defaults.deckActiveTab, 0);
+      expect(defaults.canvasHistoryOpen, isFalse);
+      expect(defaults.leftSidebarCollapsed, isFalse);
 
       await configService.saveDeckActiveTab(1);
       await configService.saveCanvasHistoryOpen(true);
       await configService.saveLeftSidebarCollapsed(true);
 
-      expect(await configService.loadDeckActiveTab(), 1);
-      expect(await configService.loadCanvasHistoryOpen(), isTrue);
-      expect(await configService.loadLeftSidebarCollapsed(), isTrue);
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.deckActiveTab, 1);
+      expect(loaded.canvasHistoryOpen, isTrue);
+      expect(loaded.leftSidebarCollapsed, isTrue);
     });
 
     test('prompt field heights default and save/load', () async {
       final configService = ConfigService();
-      final defaults = await configService.loadPromptFieldHeights();
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
       expect(defaults.promptStacked, 116.0);
       expect(defaults.negativeStacked, 92.0);
       expect(defaults.promptTabbed, 212.0);
       expect(defaults.negativeTabbed, 212.0);
-      expect(defaults.prefix, 88.0);
-      expect(defaults.suffix, 64.0);
-      expect(defaults.characterPrompt, 72.0);
-      expect(defaults.characterNegative, 56.0);
+      expect(defaults.prefixHeight, 88.0);
+      expect(defaults.suffixHeight, 64.0);
+      expect(defaults.characterPromptHeight, 72.0);
+      expect(defaults.characterNegativeHeight, 56.0);
 
       await configService.savePromptFieldHeights(
         promptStacked: 150.0,
@@ -84,23 +100,27 @@ void main() {
         characterNegative: 80.0,
       );
 
-      final loaded = await configService.loadPromptFieldHeights();
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
       expect(loaded.promptStacked, 150.0);
       expect(loaded.negativeStacked, 120.0);
       expect(loaded.promptTabbed, 280.0);
       expect(loaded.negativeTabbed, 260.0);
-      expect(loaded.prefix, 110.0);
-      expect(loaded.suffix, 90.0);
-      expect(loaded.characterPrompt, 100.0);
-      expect(loaded.characterNegative, 80.0);
+      expect(loaded.prefixHeight, 110.0);
+      expect(loaded.suffixHeight, 90.0);
+      expect(loaded.characterPromptHeight, 100.0);
+      expect(loaded.characterNegativeHeight, 80.0);
     });
 
     test('chat draft default and save/load', () async {
       final configService = ConfigService();
-      expect(await configService.loadChatDraft(), '');
+      final defaults = await configService.loadStudioBootPrefs(
+        const AppConfig(),
+      );
+      expect(defaults.chatDraft, '');
 
       await configService.saveChatDraft('test chat draft构思');
-      expect(await configService.loadChatDraft(), 'test chat draft构思');
+      final loaded = await configService.loadStudioBootPrefs(const AppConfig());
+      expect(loaded.chatDraft, 'test chat draft构思');
     });
   });
 

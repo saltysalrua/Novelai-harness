@@ -15,6 +15,14 @@ runs:
       run: |
         set -euo pipefail
         shopt -s nullglob
-        (cd dist && sha256sum *.zip *.tar.gz *.apk > SHA256SUMS.txt)
+        (
+          cd dist
+          FILES=(*.zip *.tar.gz *.apk)
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "::error::No release artifacts (*.zip, *.tar.gz, *.apk) found in dist/."
+            exit 1
+          fi
+          sha256sum "${FILES[@]}" > SHA256SUMS.txt
+        )
         ls -lh dist
         cat dist/SHA256SUMS.txt

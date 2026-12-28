@@ -11,11 +11,12 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -163,16 +164,14 @@ class MobileDockSettingsSection extends StatelessWidget {
                     ),
                   ),
                 ),
-                Container(
+                AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
                     vertical: AppSpacing.xs,
                     horizontal: 6,
                   ),
-                  decoration: BoxDecoration(
-                    color: colors.cardBackground,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    boxShadow: context.shadowControl,
-                  ),
+                  radius: AppRadius.md,
+                  backgroundColor: colors.cardBackground,
+                  elevation: AppSurfaceElevation.control,
                   child: config.items.isEmpty
                       ? AppEmptyState(
                           icon: Icons.dock_rounded,
@@ -285,18 +284,15 @@ class _DockLivePreview extends StatelessWidget {
       config.items,
     );
 
-    return Container(
+    return AppSoftContainer(
       key: const Key('settings_mobile_dock_preview'),
-      width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: 14,
         vertical: AppSpacing.xl,
       ),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: context.shadowControl,
-      ),
+      radius: AppRadius.md,
+      backgroundColor: colors.cardBackground,
+      elevation: AppSurfaceElevation.control,
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,

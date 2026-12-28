@@ -7,7 +7,7 @@ enum AppSurfaceTone {
   /// 默认卡片/画布底色 (`cardBackground` / `canvasBackground`)
   card,
 
-  /// 浅底分组容器 (`elevatedBackground`，如 `AppSettingGroup` / `AppGroupedSection` / `AppSoftContainer`)
+  /// 浅底分组容器 (`elevatedBackground`，如 `AppSettingGroup` / `AppSoftContainer`)
   elevated,
 }
 

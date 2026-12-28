@@ -104,9 +104,7 @@ class BoardAnnotationToolbar extends StatelessWidget {
             BoardToolbarItem(
               icon: Icons.content_paste_rounded,
               label: l10n.boardToolPasteImage(
-                Theme.of(context).platform == TargetPlatform.macOS
-                    ? '⌘V'
-                    : 'Ctrl+V',
+                context.platform == TargetPlatform.macOS ? '⌘V' : 'Ctrl+V',
               ),
               isSelected: false,
               onTap: onPasteImage,

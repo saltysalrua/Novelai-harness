@@ -3,14 +3,8 @@ name: CI
 on:
   push:
     branches: [master]
-    paths-ignore:
-      - "**/*.md"
-      - "LICENSE"
   pull_request:
     branches: [master]
-    paths-ignore:
-      - "**/*.md"
-      - "LICENSE"
 
 permissions:
   contents: read
@@ -23,3 +17,5 @@ jobs:
   verify:
     name: Verify
     uses: ./.github/workflows/_verify.yml
+    with:
+      skip_heavy_on_docs_only: true

@@ -101,13 +101,13 @@ class DanbooruTagsTool extends AgentTool {
 
   /// 规范化 action 别名；若模型漏传 action，则按 query / tags 智能推断
   static String _resolveAction(Map<String, dynamic> args) {
-    final raw = _parseTextArg(args['action']).toLowerCase();
+    final raw = parseTextArg(args['action']).toLowerCase();
     if (raw.isEmpty) {
       final hasQuery =
-          _parseTextArg(args['query']).isNotEmpty ||
+          parseTextArg(args['query']).isNotEmpty ||
           args['queries'] != null ||
-          _parseTextArg(args['keyword']).isNotEmpty ||
-          _parseTextArg(args['q']).isNotEmpty;
+          parseTextArg(args['keyword']).isNotEmpty ||
+          parseTextArg(args['q']).isNotEmpty;
       final hasTags =
           args['tags'] != null ||
           args['tag'] != null ||
@@ -173,7 +173,7 @@ class DanbooruTagsTool extends AgentTool {
         toolCallId: toolCallId,
         content:
             '错误：danbooru_tags 的 action 必须是 local / search / related / artists / suggest'
-            '（收到 "${_parseTextArg(args['action'])}"）。'
+            '（收到 "${parseTextArg(args['action'])}"）。'
             '常用示例：{"action": "local", "query": "白丝"} 或 {"action": "related", "tags": ["maid"]}。',
       ),
     };
@@ -192,7 +192,7 @@ class DanbooruTagsTool extends AgentTool {
     if (!result.isError) return result;
 
     // 在线语义检索失败（超时/休眠/限流/网络故障等）时，自动降级到本地离线词典兜底
-    final limit = _parseIntArg(args['limit'], 8).clamp(1, 30);
+    final limit = parseIntArg(args['limit'], 8).clamp(1, 30);
     final categories = _parseTagCategories(args);
     final primaryCategory = categories?.length == 1 ? categories!.first : null;
     final fallbackHits = await _fallbackLocalSearch(
@@ -241,7 +241,7 @@ class DanbooruTagsTool extends AgentTool {
       fallbackReason = '当前运行时未启用 NovelAI 官方标签联想';
     }
 
-    final limit = _parseIntArg(args['limit'], 10).clamp(1, 30);
+    final limit = parseIntArg(args['limit'], 10).clamp(1, 30);
     final categories = _parseTagCategories(args);
     final primaryCategory = categories?.length == 1 ? categories!.first : null;
     final localHits = await _fallbackLocalSearch(

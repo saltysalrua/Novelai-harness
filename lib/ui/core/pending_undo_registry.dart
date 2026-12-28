@@ -16,9 +16,6 @@ class PendingUndoRegistry {
       <String, FutureOr<void> Function()>{};
   int _seq = 0;
 
-  /// 当前待提交任务数量
-  int get pendingCount => _pending.length;
-
   /// 注册一个待提交的删除回调，返回唯一任务 ID。
   String register(FutureOr<void> Function() onCommit) {
     final id = 'undo_${++_seq}';

@@ -11,16 +11,44 @@ class CloudSyncPullRequest {
     required this.fullScopes,
   });
 
+  static const int defaultPageLimit = 200;
+  static const int maxPullPages = 100;
+
   final List<CloudSyncScope> enabledScopes;
   final Map<String, int> cursors;
   final List<String> fullScopes;
 
-  Map<String, dynamic> toPayload(String normalizedNamespace) => {
-    'namespace': normalizedNamespace,
-    'scopes': [for (final scope in enabledScopes) scope.id],
-    'cursors': cursors,
-    'fullScopes': fullScopes,
-  };
+  Map<String, dynamic> toPayload(
+    String normalizedNamespace, {
+    int? pageLimit = defaultPageLimit,
+    Map<String, Map<String, Object>>? pageCursors,
+    List<CloudSyncScope>? scopesOverride,
+  }) {
+    final effectiveScopes = scopesOverride ?? enabledScopes;
+    final scopeIds = [for (final scope in effectiveScopes) scope.id];
+    final scopeIdSet = scopeIds.toSet();
+    final effectiveCursors = scopesOverride == null
+        ? cursors
+        : {
+            for (final entry in cursors.entries)
+              if (scopeIdSet.contains(entry.key)) entry.key: entry.value,
+          };
+    final effectiveFullScopes = scopesOverride == null
+        ? fullScopes
+        : [
+            for (final scopeId in fullScopes)
+              if (scopeIdSet.contains(scopeId)) scopeId,
+          ];
+    return {
+      'namespace': normalizedNamespace,
+      'scopes': scopeIds,
+      'cursors': effectiveCursors,
+      'fullScopes': effectiveFullScopes,
+      'pageLimit': ?pageLimit,
+      if (pageCursors != null && pageCursors.isNotEmpty)
+        'pageCursors': pageCursors,
+    };
+  }
 }
 
 /// 阶段一预览计划规划器：负责预算短路、游标/全量范围决策、v1 降级计划构建与差异聚合。

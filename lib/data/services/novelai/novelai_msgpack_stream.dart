@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:msgpack_dart/msgpack_dart.dart' as msgpack;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/novelai/byte_frame_buffer.dart';
 import 'package:novelai_harness/data/services/novelai/novelai_zip_extractor.dart';
@@ -326,13 +327,7 @@ class NovelAiMsgpackStreamExecutor {
     if (value is List<int>) return Uint8List.fromList(value);
     if (value is String && value.isNotEmpty) {
       try {
-        var str = value.trim();
-        if (str.startsWith('data:image')) {
-          final commaIdx = str.indexOf(',');
-          if (commaIdx >= 0) {
-            str = str.substring(commaIdx + 1);
-          }
-        }
+        final str = stripDataUrlPrefix(value, prefix: 'data:image');
         return Uint8List.fromList(base64Decode(str));
       } catch (error, stackTrace) {
         DiagnosticLogger.logError(

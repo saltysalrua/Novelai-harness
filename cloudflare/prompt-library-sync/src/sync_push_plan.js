@@ -1,6 +1,28 @@
 import { forEachSqlInChunk } from './db.js';
 import { parseTimestampMs } from './http.js';
 
+/**
+ * @typedef {import('./http.js').D1Database} D1Database
+ * @typedef {import('./http.js').D1PreparedStatement} D1PreparedStatement
+ * @typedef {import('./db.js').StatementBatchPlan} StatementBatchPlan
+ */
+
+/**
+ * @typedef {Object} PushWritePlan
+ * @property {D1PreparedStatement[]} statements
+ * @property {number[]} byteSizes
+ * @property {number} appliedCount
+ */
+
+/**
+ * Builds tombstone `UPDATE` statements for removed `sync_entries` rows.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {readonly string[]} tombstoneIds
+ * @param {string} serverNow
+ * @param {number} nextRevision
+ * @returns {StatementBatchPlan}
+ */
 export function buildPromptEntryTombstoneStatements(
   db,
   namespace,
@@ -8,7 +30,9 @@ export function buildPromptEntryTombstoneStatements(
   serverNow,
   nextRevision,
 ) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
+  /** @type {number[]} */
   const byteSizes = [];
   forEachSqlInChunk(tombstoneIds, (chunk, placeholders) => {
     statements.push(
@@ -26,6 +50,16 @@ export function buildPromptEntryTombstoneStatements(
   return { statements, byteSizes };
 }
 
+/**
+ * Builds tombstone `UPDATE` statements for removed `sync_documents` rows.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {string} scope
+ * @param {readonly string[]} tombstoneKeys
+ * @param {string} serverNow
+ * @param {number} nextRevision
+ * @returns {StatementBatchPlan}
+ */
 export function buildDocumentTombstoneStatements(
   db,
   namespace,
@@ -34,7 +68,9 @@ export function buildDocumentTombstoneStatements(
   serverNow,
   nextRevision,
 ) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
+  /** @type {number[]} */
   const byteSizes = [];
   forEachSqlInChunk(tombstoneKeys, (chunk, placeholders) => {
     statements.push(
@@ -51,6 +87,21 @@ export function buildDocumentTombstoneStatements(
   return { statements, byteSizes };
 }
 
+/**
+ * Computes the set of tombstone and upsert D1 statements for a push operation (`merge` or `replace`).
+ * @template {{ updatedAt: string, deletedAt: string | null }} T
+ * @param {{
+ *   mode: 'merge' | 'replace',
+ *   items: readonly T[],
+ *   getKey: (item: T) => string,
+ *   existingRows?: readonly Record<string, unknown>[],
+ *   existingRowKey?: string,
+ *   existingTimestamps?: ReadonlyMap<string, number> | null,
+ *   buildTombstoneStatements: (keys: string[]) => StatementBatchPlan,
+ *   buildUpsertStatements: (items: T[]) => StatementBatchPlan,
+ * }} options
+ * @returns {PushWritePlan}
+ */
 export function buildPushWritePlan({
   mode,
   items,
@@ -61,7 +112,9 @@ export function buildPushWritePlan({
   buildTombstoneStatements,
   buildUpsertStatements,
 }) {
+  /** @type {D1PreparedStatement[]} */
   const statements = [];
+  /** @type {number[]} */
   const byteSizes = [];
   let appliedCount = 0;
 
@@ -69,9 +122,10 @@ export function buildPushWritePlan({
     const incomingActiveKeys = new Set(
       items.filter((item) => item.deletedAt === null).map(getKey),
     );
+    /** @type {string[]} */
     const tombstoneKeys = [];
     for (const row of existingRows) {
-      const key = row[existingRowKey];
+      const key = String(row[existingRowKey]);
       if (!incomingActiveKeys.has(key)) {
         tombstoneKeys.push(key);
       }
@@ -81,11 +135,12 @@ export function buildPushWritePlan({
     byteSizes.push(...tombstones.byteSizes);
     appliedCount += tombstoneKeys.length;
 
-    const upserts = buildUpsertStatements(items);
+    const upserts = buildUpsertStatements(Array.from(items));
     statements.push(...upserts.statements);
     byteSizes.push(...upserts.byteSizes);
     appliedCount += items.length;
   } else {
+    /** @type {T[]} */
     const winningItems = [];
     for (const item of items) {
       const incomingMs =

@@ -1569,6 +1569,31 @@ void main() {
       );
     });
 
+    test('Anthropic /v1/messages 首个 SSE 事件被截断时仍报提前结束错误', () async {
+      for (final payload in const [
+        'event: message_start\n',
+        'event: message_start\ndata: {"type":"message_start"',
+      ]) {
+        final provider = OpenAiCompatibleProvider(
+          baseUrl: 'https://api.anthropic.com/v1/messages',
+          apiKey: 'test-key',
+          model: 'claude-sonnet-4-5',
+          client: MockClient.streaming(
+            (req, body) async =>
+                http.StreamedResponse(Stream.value(utf8.encode(payload)), 200),
+          ),
+        );
+
+        final events = await provider
+            .streamChat(messages: [], tools: const [_ProtocolEchoTool()])
+            .toList();
+        final error = events.whereType<ErrorEvent>().single;
+        expect(error.error, 'Anthropic 响应流提前结束，未执行工具调用。');
+        expect(error.transient, isTrue);
+        expect(events.whereType<ToolCallEvent>(), isEmpty);
+      }
+    });
+
     test('Cloudflare 524 HTML 错误页被净化为精炼提示且标记为瞬态可重试', () async {
       const cfHtml =
           '<!DOCTYPE html><html><head><title>api.example.com | 524: A timeout occurred</title></head><body><h1>A timeout occurred</h1></body></html>';

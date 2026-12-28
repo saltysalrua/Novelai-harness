@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 轻量纯 Dart CodeMode 编排工具：单轮内串联多步工具调用、变量拼装与中间结果过滤。
@@ -243,10 +244,9 @@ class RunPipelineTool extends AgentTool {
     }
 
     final step = Map<String, dynamic>.from(rawStep);
-    final stepId = (step['id'] as String?)?.trim().isNotEmpty == true
-        ? (step['id'] as String).trim()
-        : 'step_${index + 1}';
-    final toolName = (step['tool'] as String?)?.trim() ?? '';
+    final rawStepId = parseTextArg(step['id']);
+    final stepId = rawStepId.isNotEmpty ? rawStepId : 'step_${index + 1}';
+    final toolName = parseTextArg(step['tool']);
     if (toolName.isEmpty) {
       return (
         record: null,
@@ -558,8 +558,8 @@ class RunPipelineTool extends AgentTool {
       }
     }
 
-    final grep = (filter['grep'] as String?)?.trim();
-    if (grep != null && grep.isNotEmpty) {
+    final grep = parseTextArg(filter['grep']);
+    if (grep.isNotEmpty) {
       RegExp? pattern;
       try {
         pattern = RegExp(grep, caseSensitive: false);
@@ -571,7 +571,7 @@ class RunPipelineTool extends AgentTool {
       current = matched.join('\n');
     }
 
-    final maxLines = (filter['max_lines'] as num?)?.toInt();
+    final maxLines = parseNullableIntArg(filter['max_lines']);
     if (maxLines != null && maxLines > 0) {
       final lines = _nonEmptyLines(current);
       if (lines.length > maxLines) {
@@ -579,7 +579,7 @@ class RunPipelineTool extends AgentTool {
       }
     }
 
-    final maxChars = (filter['max_chars'] as num?)?.toInt();
+    final maxChars = parseNullableIntArg(filter['max_chars']);
     if (maxChars != null && maxChars > 0 && current.length > maxChars) {
       current = '${current.substring(0, maxChars)}…(已截断，原长 ${current.length})';
     }

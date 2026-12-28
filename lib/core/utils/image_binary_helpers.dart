@@ -4,7 +4,8 @@
 /// 1. PNG 魔数检测与受支持光栅图像 MIME 嗅探/格式校验；
 /// 2. NovelAI 隐写残留 alpha=254/1 归整；
 /// 3. PNG / GIF / JPEG / WebP 文件头零解码尺寸解析；
-/// 4. 黑底居中 Letterbox 缩放与 PNG 编码。
+/// 4. 黑底居中 Letterbox 缩放与 PNG 编码；
+/// 5. 内联 `data:` URL 解析与前缀剥离。
 library;
 
 import 'dart:typed_data';
@@ -320,4 +321,49 @@ Uint8List encodeLetterboxedBlackCanvasPng(
     dstY: offsetY ?? ((canvasHeight - targetDrawH) / 2).round(),
   );
   return Uint8List.fromList(img.encodePng(canvas));
+}
+
+/// 解析内联 `data:` URL，提取 MIME 类型、原始头信息、是否 `;base64` 以及负载字符串。
+///
+/// 非 `data:` URL 或缺少逗号分隔符时返回 `null`。
+/// - [defaultMimeType]：头中未声明 MIME 类型时的回退值（默认 `'image/png'`）；
+/// - [trimMimeType]：是否对解析出的 MIME 类型做首尾去空白；
+/// - [requireNonEmptyHeader]：为 `true` 时拒绝 `data:,...` 这类空头格式；
+/// - [allowEmptyPayload]：为 `false` 时拒绝逗号后负载为空的 URL。
+({String mimeType, String header, bool isBase64, String payload})? parseDataUrl(
+  String? rawUrl, {
+  String defaultMimeType = 'image/png',
+  bool trimMimeType = false,
+  bool requireNonEmptyHeader = false,
+  bool allowEmptyPayload = true,
+}) {
+  if (rawUrl == null || !rawUrl.startsWith('data:')) return null;
+  final commaIdx = rawUrl.indexOf(',');
+  if (commaIdx < 0) return null;
+  if (requireNonEmptyHeader && commaIdx <= 5) return null;
+  final header = rawUrl.substring(5, commaIdx);
+  final payload = rawUrl.substring(commaIdx + 1);
+  if (!allowEmptyPayload && payload.isEmpty) return null;
+  final semiIdx = header.indexOf(';');
+  var mime = semiIdx >= 0 ? header.substring(0, semiIdx) : header;
+  if (trimMimeType) {
+    mime = mime.trim();
+  }
+  return (
+    mimeType: mime.isEmpty ? defaultMimeType : mime,
+    header: header,
+    isBase64: header.toLowerCase().contains(';base64'),
+    payload: payload,
+  );
+}
+
+/// 剥离可选的 `data:`（或指定 [prefix]）URL 头，仅保留逗号后的原始负载。
+///
+/// 若首尾去空白后不以 [prefix] 开头或不包含逗号，则原样返回去空白后的字符串。
+String stripDataUrlPrefix(String raw, {String prefix = 'data:'}) {
+  final trimmed = raw.trim();
+  if (!trimmed.startsWith(prefix)) return trimmed;
+  final commaIdx = trimmed.indexOf(',');
+  if (commaIdx < 0) return trimmed;
+  return trimmed.substring(commaIdx + 1);
 }

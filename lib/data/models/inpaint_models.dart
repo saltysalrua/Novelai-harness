@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// 矩形几何类型别名，供工具层在不直接导入 `dart:ui` 的前提下复用 `Rect`。
@@ -86,18 +87,13 @@ class InpaintBrushStroke {
     if (rawPoints is List) {
       for (final p in rawPoints) {
         if (p is List && p.length >= 2) {
-          points.add(
-            Offset(
-              (p[0] as num?)?.toDouble() ?? 0.0,
-              (p[1] as num?)?.toDouble() ?? 0.0,
-            ),
-          );
+          points.add(Offset(coerceJsonDouble(p[0]), coerceJsonDouble(p[1])));
         }
       }
     }
     return InpaintBrushStroke(
       points: points,
-      radius: (json['radius'] as num?)?.toDouble() ?? 0.03,
+      radius: readJsonDouble(json, 'radius', 0.03),
       isEraser: json['isEraser'] as bool? ?? false,
     );
   }
@@ -530,10 +526,10 @@ class InpaintParams {
     if (json['selectionRect'] is Map) {
       final rm = json['selectionRect'] as Map<String, dynamic>;
       rect = Rect.fromLTWH(
-        (rm['left'] as num?)?.toDouble() ?? 0.0,
-        (rm['top'] as num?)?.toDouble() ?? 0.0,
-        (rm['width'] as num?)?.toDouble() ?? 0.0,
-        (rm['height'] as num?)?.toDouble() ?? 0.0,
+        readJsonDouble(rm, 'left'),
+        readJsonDouble(rm, 'top'),
+        readJsonDouble(rm, 'width'),
+        readJsonDouble(rm, 'height'),
       );
     }
 
@@ -541,10 +537,10 @@ class InpaintParams {
     if (json['maskBounds'] is Map) {
       final bm = json['maskBounds'] as Map<String, dynamic>;
       bounds = Rect.fromLTWH(
-        (bm['left'] as num?)?.toDouble() ?? 0.0,
-        (bm['top'] as num?)?.toDouble() ?? 0.0,
-        (bm['width'] as num?)?.toDouble() ?? 0.0,
-        (bm['height'] as num?)?.toDouble() ?? 0.0,
+        readJsonDouble(bm, 'left'),
+        readJsonDouble(bm, 'top'),
+        readJsonDouble(bm, 'width'),
+        readJsonDouble(bm, 'height'),
       );
     }
 
@@ -564,10 +560,10 @@ class InpaintParams {
               .toList(growable: false),
         _ => const [],
       },
-      brushRadius: (json['brushRadius'] as num?)?.toDouble() ?? 0.03,
-      contextPadding: (json['contextPadding'] as num?)?.toDouble() ?? 64.0,
-      strength: (json['strength'] as num?)?.toDouble() ?? 0.70,
-      noise: (json['noise'] as num?)?.toDouble() ?? 0.00,
+      brushRadius: readJsonDouble(json, 'brushRadius', 0.03),
+      contextPadding: readJsonDouble(json, 'contextPadding', 64.0),
+      strength: readJsonDouble(json, 'strength', 0.70),
+      noise: readJsonDouble(json, 'noise'),
       customPrompt: json['customPrompt'] as String? ?? '',
       customNegativePrompt: json['customNegativePrompt'] as String? ?? '',
       useMainPrompt: json['useMainPrompt'] as bool? ?? true,
@@ -582,8 +578,8 @@ class InpaintParams {
           json['aiEditTransparentBackground'] as bool? ?? false,
       aiEditThinkingLevel: json['aiEditThinkingLevel'] as String? ?? '',
       aiEditMultiTurn: json['aiEditMultiTurn'] as bool? ?? true,
-      customSteps: (json['customSteps'] as num?)?.toInt(),
-      customScale: (json['customScale'] as num?)?.toDouble(),
+      customSteps: readJsonNullableInt(json, 'customSteps'),
+      customScale: readJsonNullableDouble(json, 'customScale'),
     );
   }
 }

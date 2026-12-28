@@ -216,6 +216,11 @@ class _AppToolChipState extends State<AppToolChip> {
         ? Color.alphaBlend(bgColor, colors.cardBackground)
         : bgColor;
 
+    final borderRadius = BorderRadius.circular(widget.radius);
+    final BoxBorder? foregroundBorder = effectiveBorderColor != null
+        ? Border.all(color: effectiveBorderColor)
+        : (hasSurfaceShadow ? context.flatFallbackBorder : null);
+
     Widget content = AnimatedContainer(
       duration: animDuration,
       curve: AppMotionCurves.smoothOut,
@@ -223,14 +228,14 @@ class _AppToolChipState extends State<AppToolChip> {
       padding: widget.padding,
       decoration: BoxDecoration(
         color: resolvedBg.a == 0 ? null : resolvedBg,
-        borderRadius: BorderRadius.circular(widget.radius),
-        border: effectiveBorderColor != null
-            ? Border.all(color: effectiveBorderColor)
-            : null,
+        borderRadius: borderRadius,
         boxShadow: hasSurfaceShadow
             ? context.shadowControl
             : const <BoxShadow>[],
       ),
+      foregroundDecoration: foregroundBorder != null
+          ? BoxDecoration(borderRadius: borderRadius, border: foregroundBorder)
+          : null,
       child: widget.height != null
           ? Center(widthFactor: 1.0, child: labelChild)
           : labelChild,

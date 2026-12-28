@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'gate_utils.dart';
+import 'self_check.dart';
 import 'static_gates.dart';
 
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
@@ -56,114 +57,103 @@ Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
   ], workingDirectory: kCloudflareDir);
 }
 
-const List<String> kAllowlistedFlutterDeprecationSymbols = [
-  "'package:flutter/material.dart'",
-  "'GlobalMaterialLocalizations'",
-  "'GlobalCupertinoLocalizations'",
-];
-
-bool isAllowlistedFlutterDeprecation({
-  required String severity,
-  required String errorCode,
-  required String message,
-}) {
-  if (severity.toUpperCase() != 'INFO' ||
-      errorCode.toUpperCase() != 'DEPRECATED_MEMBER_USE') {
-    return false;
-  }
-  return kAllowlistedFlutterDeprecationSymbols.any(message.contains);
-}
-
 Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
+  final selfCheckTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) => '门禁 ${idx}a/$total · gates self-check',
+    _ => '门禁 1/13 · gates self-check',
+  };
+  final okSelfCheck = runGatesSelfCheck(selfCheckTitle, scriptStart);
+  if (!okSelfCheck) return false;
+
   final analyzeTitle = switch ((stepIndex, totalGates)) {
-    (final int idx, final int total) => '门禁 ${idx}a/$total · dart analyze',
-    _ => '门禁 1/12 · dart analyze',
+    (final int idx, final int total) => '门禁 ${idx}b/$total · dart analyze',
+    _ => '门禁 2/13 · dart analyze',
   };
   final okAnalyze = await runDartAnalyzeGate(analyzeTitle);
   if (!okAnalyze) return false;
 
   final emptyCatchTitle = switch ((stepIndex, totalGates)) {
-    (final int idx, final int total) => '门禁 ${idx}b/$total · empty catch gate',
-    _ => '门禁 2/12 · empty catch gate',
+    (final int idx, final int total) => '门禁 ${idx}c/$total · empty catch gate',
+    _ => '门禁 3/13 · empty catch gate',
   };
   final okEmptyCatch = runEmptyCatchGate(emptyCatchTitle, scriptStart);
   if (!okEmptyCatch) return false;
 
   final boundaryTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}c/$total · MVVM layer boundary',
-    _ => '门禁 3/12 · MVVM layer boundary',
+      '门禁 ${idx}d/$total · MVVM layer boundary',
+    _ => '门禁 4/13 · MVVM layer boundary',
   };
   final okBoundary = runLayerBoundaryGate(boundaryTitle, scriptStart);
   if (!okBoundary) return false;
 
   final radiusTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}d/$total · AppRadius token guard',
-    _ => '门禁 4/12 · AppRadius token guard',
+      '门禁 ${idx}e/$total · AppRadius token guard',
+    _ => '门禁 5/13 · AppRadius token guard',
   };
   final okRadius = runAppRadiusTokenGate(radiusTitle, scriptStart);
   if (!okRadius) return false;
 
   final spacingTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}e/$total · AppSpacing token guard',
-    _ => '门禁 5/12 · AppSpacing token guard',
+      '门禁 ${idx}f/$total · AppSpacing token guard',
+    _ => '门禁 6/13 · AppSpacing token guard',
   };
   final okSpacing = runAppSpacingTokenGate(spacingTitle, scriptStart);
   if (!okSpacing) return false;
 
   final monoTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}f/$total · monospace token guard',
-    _ => '门禁 6/12 · monospace token guard',
+      '门禁 ${idx}g/$total · monospace token guard',
+    _ => '门禁 7/13 · monospace token guard',
   };
   final okMono = runMonospaceTokenGate(monoTitle, scriptStart);
   if (!okMono) return false;
 
   final l10nTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}g/$total · l10n hygiene guard',
-    _ => '门禁 7/12 · l10n hygiene guard',
+      '门禁 ${idx}h/$total · l10n hygiene guard',
+    _ => '门禁 8/13 · l10n hygiene guard',
   };
   final okL10n = runL10nHygieneGate(l10nTitle, scriptStart);
   if (!okL10n) return false;
 
   final debugPrintTitle = switch ((stepIndex, totalGates)) {
-    (final int idx, final int total) => '门禁 ${idx}h/$total · debugPrint guard',
-    _ => '门禁 8/12 · debugPrint guard',
+    (final int idx, final int total) => '门禁 ${idx}i/$total · debugPrint guard',
+    _ => '门禁 9/13 · debugPrint guard',
   };
   final okDebugPrint = runDebugPrintGate(debugPrintTitle, scriptStart);
   if (!okDebugPrint) return false;
 
   final rawColorTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}i/$total · raw Color literal guard',
-    _ => '门禁 9/12 · raw Color literal guard',
+      '门禁 ${idx}j/$total · raw Color literal guard',
+    _ => '门禁 10/13 · raw Color literal guard',
   };
   final okRawColor = runRawColorLiteralGate(rawColorTitle, scriptStart);
   if (!okRawColor) return false;
 
   final uiChromeTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}j/$total · UI shadow & brightness guard',
-    _ => '门禁 10/12 · UI shadow & brightness guard',
+      '门禁 ${idx}k/$total · UI shadow & brightness guard',
+    _ => '门禁 11/13 · UI shadow & brightness guard',
   };
   final okUiChrome = runUiChromeTokenGate(uiChromeTitle, scriptStart);
   if (!okUiChrome) return false;
 
   final uiTokenTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}k/$total · UI haptics & tooltip token guard',
-    _ => '门禁 11/12 · UI haptics & tooltip token guard',
+      '门禁 ${idx}l/$total · UI haptics & tooltip token guard',
+    _ => '门禁 12/13 · UI haptics & tooltip token guard',
   };
   final okUiToken = runUiHapticsAndTooltipTokenGate(uiTokenTitle, scriptStart);
   if (!okUiToken) return false;
 
   final rawCastTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
-      '门禁 ${idx}l/$total · raw collection cast guard',
-    _ => '门禁 12/12 · raw collection cast guard',
+      '门禁 ${idx}m/$total · raw collection cast guard',
+    _ => '门禁 13/13 · raw collection cast guard',
   };
   return runRawCollectionCastGate(rawCastTitle, scriptStart);
 }

@@ -24,6 +24,18 @@ import {
   buildPushWritePlan,
 } from './sync_push_plan.js';
 
+/**
+ * @typedef {import('./http.js').D1Database} D1Database
+ * @typedef {import('./http.js').WorkerEnv} WorkerEnv
+ * @typedef {import('./sanitizers.js').NormalizedPromptEntry} NormalizedPromptEntry
+ */
+
+/**
+ * Handles `GET /api/health` and returns protocol capabilities, namespace stats, and per-scope revisions.
+ * @param {URL} url
+ * @param {WorkerEnv} env
+ * @returns {Promise<Response>}
+ */
 export async function handleHealth(url, env) {
   const namespace = normalizeNamespace(url.searchParams.get('namespace'));
   if (!namespace) {
@@ -74,18 +86,21 @@ export async function handleHealth(url, env) {
   const blobCount = Number(imageStats?.image_count ?? 0);
   const blobBytes = Number(imageStats?.image_bytes ?? 0);
 
+  /** @type {Map<string, number>} */
   const scopeRevMap = new Map();
   for (const r of scopeMetaRows?.results || []) {
-    scopeRevMap.set(r.scope, Number(r.revision ?? 0));
+    scopeRevMap.set(String(r.scope), Number(r.revision ?? 0));
   }
+  /** @type {Map<string, { activeCount: number, tombstoneCount: number }>} */
   const docStatMap = new Map();
   for (const r of docStatsRows?.results || []) {
-    docStatMap.set(r.scope, {
+    docStatMap.set(String(r.scope), {
       activeCount: Number(r.active_count ?? 0),
       tombstoneCount: Number(r.tombstone_count ?? 0),
     });
   }
 
+  /** @type {Record<string, { revision: number, activeCount: number, tombstoneCount: number }>} */
   const scopes = {
     prompt_library: {
       revision: promptRev,
@@ -120,6 +135,12 @@ export async function handleHealth(url, env) {
   });
 }
 
+/**
+ * Handles legacy v1 `GET /api/sync` prompt library pulls.
+ * @param {URL} url
+ * @param {WorkerEnv} env
+ * @returns {Promise<Response>}
+ */
 export async function handleGetSync(url, env) {
   const namespace = normalizeNamespace(url.searchParams.get('namespace'));
   if (!namespace) {
@@ -174,6 +195,15 @@ export async function handleGetSync(url, env) {
   });
 }
 
+/**
+ * Applies a validated v1 prompt library push against D1.
+ * @param {D1Database} db
+ * @param {string} namespace
+ * @param {'merge' | 'replace'} mode
+ * @param {readonly NormalizedPromptEntry[]} normalized
+ * @param {string} serverNow
+ * @returns {Promise<{ revision: number, appliedCount: number }>}
+ */
 async function applyNormalizedPromptEntriesPush(
   db,
   namespace,
@@ -186,7 +216,9 @@ async function applyNormalizedPromptEntriesPush(
     namespace,
     serverNow,
   );
+  /** @type {Array<Record<string, unknown>>} */
   let existingRows = [];
+  /** @type {Map<string, number> | null} */
   let existingTimestamps = null;
 
   if (mode === 'replace') {
@@ -228,26 +260,32 @@ async function applyNormalizedPromptEntriesPush(
   return { revision: nextRevision, appliedCount: plan.appliedCount };
 }
 
+/**
+ * Handles legacy v1 `POST /api/sync/push` prompt library pushes.
+ * @param {Request} request
+ * @param {WorkerEnv} env
+ * @returns {Promise<Response>}
+ */
 export async function handlePushSync(request, env) {
   const { body, error } = await readJsonBody(request);
   if (error) return error;
 
-  const namespace = normalizeNamespace(body?.namespace);
+  const namespace = normalizeNamespace(body.namespace);
   if (!namespace) {
     return errorResponse('namespace 格式无效', 400, 'INVALID_NAMESPACE');
   }
 
   await ensureSchema(env.DB);
 
-  const mode = body?.mode === 'replace' ? 'replace' : 'merge';
-  const rawEntries = Array.isArray(body?.entries) ? body.entries : null;
+  const mode = body.mode === 'replace' ? 'replace' : 'merge';
+  const rawEntries = Array.isArray(body.entries) ? body.entries : null;
   if (!rawEntries) {
     return errorResponse('entries 必须是数组', 400, 'INVALID_ENTRIES');
   }
 
   const serverNow = new Date().toISOString();
   const checked = validateAndNormalizePromptEntries(rawEntries, serverNow);
-  if (checked.error) {
+  if (checked.error !== null) {
     return errorResponse(checked.error, 400, 'INVALID_ENTRY');
   }
 

@@ -440,25 +440,28 @@ class OpenAiCompatibleProvider
     final promptParser = promptToolUse
         ? PromptToolStreamParser(effectiveTools)
         : null;
+    final executorConfig = ProtocolExecutorConfig(
+      apiKey: apiKey,
+      model: model,
+      cacheConfig: cacheConfig,
+      promptToolUse: promptToolUse,
+      streaming: streaming,
+      client: _client,
+      capabilityCache: _capabilityCache,
+      targetProvider: targetProvider,
+      supportsVision: supportsVision,
+      requestStartupTimeout: requestStartupTimeout,
+      streamIdleTimeout: streamIdleTimeout,
+    );
     if (endpoint.endsWith(kResponsesPath)) {
       yield* OpenAiResponsesExecutor(
-        apiKey: apiKey,
-        model: model,
+        config: executorConfig,
         reasoning: reasoning,
         thinkingEffort: thinkingEffort,
-        cacheConfig: cacheConfig,
-        promptToolUse: promptToolUse,
-        streaming: streaming,
-        client: _client,
-        capabilityCache: _capabilityCache,
         isGoogleHost: _isGoogleHost,
         isGoogleOrGemini: _isGoogleOrGemini,
-        targetProvider: targetProvider,
-        supportsVision: supportsVision,
         shouldOmitTemperature: _shouldOmitResponsesTemperature,
         clampGeminiReasoningEffort: _clampGeminiReasoningEffort,
-        requestStartupTimeout: requestStartupTimeout,
-        streamIdleTimeout: streamIdleTimeout,
       ).execute(
         endpoint: endpoint,
         messages: normalizedMessages,
@@ -471,19 +474,9 @@ class OpenAiCompatibleProvider
     }
     if (endpoint.endsWith(kMessagesPath)) {
       yield* AnthropicMessagesExecutor(
-        apiKey: apiKey,
-        model: model,
+        config: executorConfig,
         reasoning: reasoning,
         thinkingEffort: thinkingEffort,
-        cacheConfig: cacheConfig,
-        promptToolUse: promptToolUse,
-        streaming: streaming,
-        client: _client,
-        capabilityCache: _capabilityCache,
-        targetProvider: targetProvider,
-        supportsVision: supportsVision,
-        requestStartupTimeout: requestStartupTimeout,
-        streamIdleTimeout: streamIdleTimeout,
       ).execute(
         endpoint: endpoint,
         messages: normalizedMessages,
@@ -495,27 +488,17 @@ class OpenAiCompatibleProvider
       return;
     }
     yield* OpenAiChatCompletionsExecutor(
-      apiKey: apiKey,
-      model: model,
+      config: executorConfig,
       resolvedThinkingFormat: resolvedThinkingFormat,
-      cacheConfig: cacheConfig,
-      promptToolUse: promptToolUse,
-      streaming: streaming,
-      client: _client,
-      capabilityCache: _capabilityCache,
       isGoogleHost: _isGoogleHost,
-      targetProvider: targetProvider,
-      supportsVision: supportsVision,
       shouldOmitTemperature: _shouldOmitTemperature,
       applyThinkingParams: _applyThinkingParams,
       serializeMessages: _serializeMessages,
       emitNonStreamingChat: _emitNonStreamingChat,
-      requestStartupTimeout: requestStartupTimeout,
-      streamIdleTimeout: streamIdleTimeout,
     ).execute(
       endpoint: endpoint,
-      normalizedMessages: normalizedMessages,
-      effectiveTools: effectiveTools,
+      messages: normalizedMessages,
+      tools: effectiveTools,
       temperature: temperature,
       promptParser: promptParser,
       promptCacheKey: promptCacheKey,

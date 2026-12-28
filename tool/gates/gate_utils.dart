@@ -127,3 +127,21 @@ class GateReporter {
     return false;
   }
 }
+
+const List<String> kAllowlistedFlutterDeprecationSymbols = [
+  "'package:flutter/material.dart'",
+  "'GlobalMaterialLocalizations'",
+  "'GlobalCupertinoLocalizations'",
+];
+
+bool isAllowlistedFlutterDeprecation({
+  required String severity,
+  required String errorCode,
+  required String message,
+}) {
+  if (severity.toUpperCase() != 'INFO' ||
+      errorCode.toUpperCase() != 'DEPRECATED_MEMBER_USE') {
+    return false;
+  }
+  return kAllowlistedFlutterDeprecationSymbols.any(message.contains);
+}
