@@ -115,7 +115,7 @@ class SystemInstructionRow extends StatelessWidget {
                         ? () => onRewind!(message.id)
                         : null,
                     forkKey: ValueKey('sys_msg_fork_${message.id}'),
-                    forkTooltip: l10n?.chatForkSessionTooltip,
+                    forkTooltip: l10n?.chatForkSessionTooltip ?? '从此分叉新会话',
                     onFork: onFork,
                     restAlpha: 0.65,
                   ),
@@ -224,7 +224,10 @@ class UserMessageRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (message.content.isNotEmpty || onRewind != null) ...[
+            if (message.content.isNotEmpty ||
+                onRewind != null ||
+                (branch != null && onSwitchBranch != null) ||
+                onFork != null) ...[
               const SizedBox(height: AppSpacing.xs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
@@ -234,27 +237,30 @@ class UserMessageRow extends StatelessWidget {
                       branch: branch!,
                       onSwitchTo: onSwitchBranch!,
                     ),
-                  MessageActionBar(
-                    hoveredListenable: hoveredListenable,
-                    copyText: message.content.isNotEmpty
-                        ? message.content
-                        : null,
-                    copyKey: ValueKey('user_msg_copy_${message.id}'),
-                    copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                    copiedTooltip: l10n?.commonCopied ?? '已复制',
-                    rewindKey: ValueKey('user_msg_rewind_${message.id}'),
-                    rewindIcon: Icons.edit_outlined,
-                    rewindIconSize: 16,
-                    rewindTooltip:
-                        l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
-                    onRewind: onRewind != null
-                        ? () => onRewind!(message.id)
-                        : null,
-                    forkKey: ValueKey('user_msg_fork_${message.id}'),
-                    forkTooltip: l10n?.chatForkSessionTooltip,
-                    onFork: onFork,
-                    restAlpha: 0.68,
-                  ),
+                  if (message.content.isNotEmpty ||
+                      onRewind != null ||
+                      onFork != null)
+                    MessageActionBar(
+                      hoveredListenable: hoveredListenable,
+                      copyText: message.content.isNotEmpty
+                          ? message.content
+                          : null,
+                      copyKey: ValueKey('user_msg_copy_${message.id}'),
+                      copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                      copiedTooltip: l10n?.commonCopied ?? '已复制',
+                      rewindKey: ValueKey('user_msg_rewind_${message.id}'),
+                      rewindIcon: Icons.edit_outlined,
+                      rewindIconSize: 16,
+                      rewindTooltip:
+                          l10n?.chatEditAndRewindTooltip ?? '编辑并撤回后续对话',
+                      onRewind: onRewind != null
+                          ? () => onRewind!(message.id)
+                          : null,
+                      forkKey: ValueKey('user_msg_fork_${message.id}'),
+                      forkTooltip: l10n?.chatForkSessionTooltip ?? '从此分叉新会话',
+                      onFork: onFork,
+                      restAlpha: 0.68,
+                    ),
                 ],
               ),
             ],

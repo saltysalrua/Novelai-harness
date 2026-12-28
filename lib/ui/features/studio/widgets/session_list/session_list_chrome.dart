@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -207,6 +208,10 @@ class SessionListLayoutProps {
 
 /// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
 class SessionListCompactLayout extends StatelessWidget {
+  static final ValueNotifier<bool> _neverSuspendBlur = ValueNotifier<bool>(
+    false,
+  );
+
   final SessionListLayoutProps props;
 
   const SessionListCompactLayout({super.key, required this.props});
@@ -381,64 +386,71 @@ class SessionListCompactLayout extends StatelessWidget {
       ],
     );
 
-    return ColoredBox(
-      color: colors.cardBackground,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: targetTopReserve),
-        duration: AppMotion.resolveDuration(
-          context,
-          props.selecting ? AppMotionDurations.fast : AppMotionDurations.quick,
-        ),
-        curve: AppMotionCurves.smoothOut,
-        child: headerColumn,
-        builder: (context, animatedTopReserve, header) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: Builder(
-                  builder: (insetsContext) {
-                    final keyboardVisible =
-                        MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
-                    final bottomReserve =
-                        mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
-                    return SessionListBody(
-                      scrollController: props.scrollController,
-                      entries: props.entries,
-                      currentId: props.currentId,
-                      listPadding: EdgeInsets.fromLTRB(
-                        14,
-                        animatedTopReserve,
-                        14,
-                        bottomReserve,
-                      ),
-                      emptyTopInset: animatedTopReserve,
-                      hasActiveFilter: props.hasActiveFilter,
-                      compact: true,
-                      selecting: props.selecting,
-                      busy: props.busy,
-                      selectedIds: props.selectedIds,
-                      onTapSession: props.onTapSession,
-                      onEnterBatchWith: props.onEnterBatchWith,
-                      onToggleSelected: props.onToggleSelected,
-                      onShowSessionContextMenu: props.onShowSessionContextMenu,
-                    );
-                  },
+    return AppFloatingDockBlurScope(
+      suspendBlur: _neverSuspendBlur,
+      blurPills: false,
+      child: ColoredBox(
+        color: colors.cardBackground,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: targetTopReserve),
+          duration: AppMotion.resolveDuration(
+            context,
+            props.selecting
+                ? AppMotionDurations.fast
+                : AppMotionDurations.quick,
+          ),
+          curve: AppMotionCurves.smoothOut,
+          child: headerColumn,
+          builder: (context, animatedTopReserve, header) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: Builder(
+                    builder: (insetsContext) {
+                      final keyboardVisible =
+                          MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
+                      final bottomReserve =
+                          mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
+                      return SessionListBody(
+                        scrollController: props.scrollController,
+                        entries: props.entries,
+                        currentId: props.currentId,
+                        listPadding: EdgeInsets.fromLTRB(
+                          14,
+                          animatedTopReserve,
+                          14,
+                          bottomReserve,
+                        ),
+                        emptyTopInset: animatedTopReserve,
+                        hasActiveFilter: props.hasActiveFilter,
+                        compact: true,
+                        selecting: props.selecting,
+                        busy: props.busy,
+                        selectedIds: props.selectedIds,
+                        onTapSession: props.onTapSession,
+                        onEnterBatchWith: props.onEnterBatchWith,
+                        onToggleSelected: props.onToggleSelected,
+                        onShowSessionContextMenu:
+                            props.onShowSessionContextMenu,
+                      );
+                    },
+                  ),
                 ),
-              ),
 
-              // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
-              Positioned.fill(
-                child: AppFloatingHeaderScrim(
-                  scrimHeight: animatedTopReserve + 8,
-                  stops: const [0.0, 0.84, 1.0],
-                  midStopAlpha: 0.94,
-                  header: header!,
+                // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
+                Positioned.fill(
+                  child: AppFloatingHeaderScrim(
+                    scrimHeight: animatedTopReserve + 8,
+                    stops: const [0.0, 0.84, 1.0],
+                    midStopAlpha: 0.94,
+                    header: header!,
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
