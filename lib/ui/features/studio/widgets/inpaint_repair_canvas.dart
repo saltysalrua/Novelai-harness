@@ -23,6 +23,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_compa
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_cost_badge.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_result_review_pill.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_tool_dock.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 修复画板：以当前修复底图为中心的独立画布
 ///
@@ -275,10 +276,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 视口矩阵与缩放/平移控制
   // ---------------------------------------------------------------------------
 
-  double get _currentScale {
-    final s = _transformController.value.entry(0, 0);
-    return (s.isFinite && s > 0) ? s : 1.0;
-  }
+  double get _currentScale => readPlanarMatrixScale(_transformController.value);
 
   void _syncCanvasMotionHold() {
     final active =

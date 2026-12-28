@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -40,6 +41,7 @@ class LocalFileImage extends StatefulWidget {
   final int? cacheHeight;
   final FilterQuality filterQuality;
   final bool gaplessPlayback;
+  final bool evictOnDispose;
   final ImageFrameBuilder? frameBuilder;
   final ImageErrorWidgetBuilder? errorBuilder;
 
@@ -54,6 +56,7 @@ class LocalFileImage extends StatefulWidget {
     this.cacheHeight,
     this.filterQuality = FilterQuality.medium,
     this.gaplessPlayback = false,
+    this.evictOnDispose = false,
     this.frameBuilder,
     this.errorBuilder,
   });
@@ -64,13 +67,36 @@ class LocalFileImage extends StatefulWidget {
 
 class _LocalFileImageState extends State<LocalFileImage> {
   late ImageProvider _provider;
+  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
+  bool _evictionScheduled = false;
   bool _hasRenderedCurrentPath = false;
 
   ImageProvider _createProvider() => localFileImageProvider(
     widget.path,
     cacheWidth: widget.cacheWidth,
     cacheHeight: widget.cacheHeight,
+    policy: widget.cacheWidth != null && widget.cacheHeight != null
+        ? ResizeImagePolicy.fit
+        : ResizeImagePolicy.exact,
   );
+
+  void _evictPendingNow() {
+    if (_pendingEvictions.isEmpty) return;
+    final toEvict = _pendingEvictions.toList(growable: false);
+    _pendingEvictions.clear();
+    for (final stale in toEvict) {
+      unawaited(stale.evict());
+    }
+  }
+
+  void _scheduleEvictPending() {
+    if (_evictionScheduled || _pendingEvictions.isEmpty) return;
+    _evictionScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _evictionScheduled = false;
+      _evictPendingNow();
+    });
+  }
 
   @override
   void initState() {
@@ -81,13 +107,37 @@ class _LocalFileImageState extends State<LocalFileImage> {
   @override
   void didUpdateWidget(covariant LocalFileImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.path != widget.path) {
-      _hasRenderedCurrentPath = false;
-      _provider = _createProvider();
-    } else if (oldWidget.cacheWidth != widget.cacheWidth ||
-        oldWidget.cacheHeight != widget.cacheHeight) {
-      _provider = _createProvider();
+    if (!widget.evictOnDispose) {
+      _pendingEvictions.clear();
     }
+    final pathChanged = oldWidget.path != widget.path;
+    final sizeChanged =
+        oldWidget.cacheWidth != widget.cacheWidth ||
+        oldWidget.cacheHeight != widget.cacheHeight;
+    if (pathChanged || sizeChanged) {
+      if (pathChanged) {
+        _hasRenderedCurrentPath = false;
+      }
+      final stale = _provider;
+      _provider = _createProvider();
+      if (widget.evictOnDispose) {
+        _pendingEvictions.remove(_provider);
+        if (_provider != stale) {
+          _pendingEvictions.add(stale);
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.evictOnDispose) {
+      _evictPendingNow();
+      unawaited(_provider.evict());
+    } else {
+      _pendingEvictions.clear();
+    }
+    super.dispose();
   }
 
   @override
@@ -101,24 +151,26 @@ class _LocalFileImageState extends State<LocalFileImage> {
       height: widget.height,
       filterQuality: widget.filterQuality,
       gaplessPlayback: widget.gaplessPlayback,
-      frameBuilder: externalFrameBuilder == null
-          ? null
-          : (context, child, frame, wasSynchronouslyLoaded) {
-              final hasNewFrame = wasSynchronouslyLoaded || frame != null;
-              if (hasNewFrame) {
-                _hasRenderedCurrentPath = true;
-              }
-              final holdGaplessFrame =
-                  widget.gaplessPlayback &&
-                  !hasNewFrame &&
-                  _hasRenderedCurrentPath;
-              return externalFrameBuilder(
-                context,
-                child,
-                holdGaplessFrame ? 0 : frame,
-                wasSynchronouslyLoaded || holdGaplessFrame,
-              );
-            },
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        final hasNewFrame = wasSynchronouslyLoaded || frame != null;
+        if (hasNewFrame) {
+          _hasRenderedCurrentPath = true;
+          if (widget.evictOnDispose && _pendingEvictions.isNotEmpty) {
+            _scheduleEvictPending();
+          }
+        }
+        if (externalFrameBuilder != null) {
+          final holdGaplessFrame =
+              widget.gaplessPlayback && !hasNewFrame && _hasRenderedCurrentPath;
+          return externalFrameBuilder(
+            context,
+            child,
+            holdGaplessFrame ? 0 : frame,
+            wasSynchronouslyLoaded || holdGaplessFrame,
+          );
+        }
+        return child;
+      },
       errorBuilder: widget.errorBuilder,
     );
   }

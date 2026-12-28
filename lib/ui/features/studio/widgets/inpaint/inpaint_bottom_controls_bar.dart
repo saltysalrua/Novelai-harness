@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 局部修复桌面端底部控制栏（缩放坞 + 历史/蒙版显隐坞 + 右下操作坞，纯参数驱动）
 class InpaintBottomControlsBar extends StatelessWidget {
@@ -193,7 +194,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
           child: ValueListenableBuilder<Matrix4>(
             valueListenable: transformListenable,
             builder: (context, matrix, _) {
-              final scale = matrix.getMaxScaleOnAxis();
+              final scale = readPlanarMatrixScale(matrix);
               final percentText = '${(scale * 100).round()}%';
               final isDefaultView =
                   (scale - 1.0).abs() < 0.01 &&

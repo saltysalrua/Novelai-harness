@@ -119,6 +119,50 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     }
   }
 
+  void _applyAnnotationDetachment(
+    List<CanvasImageNode> updatedNodes,
+    String imageNodeId,
+    String annotationId,
+  ) {
+    final updatedNotes = _boardData!.noteNodes.map((n) {
+      if (n.targetImageId == imageNodeId &&
+          n.targetAnnotationId == annotationId) {
+        return n.copyWith(clearConnection: true);
+      }
+      return n;
+    }).toList();
+
+    final updatedLinks = _boardData!.imageLinks
+        .where(
+          (l) =>
+              !(l.targetImageId == imageNodeId &&
+                  l.targetAnnotationId == annotationId),
+        )
+        .toList();
+
+    _boardData = _boardData!.copyWith(
+      imageNodes: updatedNodes,
+      noteNodes: updatedNotes,
+      imageLinks: updatedLinks,
+    );
+    if (_activeAnnotationId == annotationId) {
+      _activeAnnotationId = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> _persistAnnotationRemoval(CanvasImageNode? targetNode) async {
+    _scheduleBoardSave();
+    if (targetNode != null && targetNode.isMain) {
+      await _repository.updateImageAnnotations(
+        imageId: targetNode.image.id,
+        annotations: targetNode.annotations,
+        saveDir: _host.boardSaveDirectory,
+        enablePersistence: _host.boardImagePersistenceEnabled,
+      );
+    }
+  }
+
   /// 软删除图片节点上的批注（返回恢复快照，到期由 [commitAnnotationRemoval] 落盘）
   ({
     ImageAnnotation annotation,
@@ -149,31 +193,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
 
     if (removed == null) return null;
 
-    final updatedNotes = _boardData!.noteNodes.map((n) {
-      if (n.targetImageId == imageNodeId &&
-          n.targetAnnotationId == annotationId) {
-        return n.copyWith(clearConnection: true);
-      }
-      return n;
-    }).toList();
-
-    final updatedLinks = _boardData!.imageLinks
-        .where(
-          (l) =>
-              !(l.targetImageId == imageNodeId &&
-                  l.targetAnnotationId == annotationId),
-        )
-        .toList();
-
-    _boardData = _boardData!.copyWith(
-      imageNodes: updatedNodes,
-      noteNodes: updatedNotes,
-      imageLinks: updatedLinks,
-    );
-    if (_activeAnnotationId == annotationId) {
-      _activeAnnotationId = null;
-    }
-    notifyListeners();
+    _applyAnnotationDetachment(updatedNodes, imageNodeId, annotationId);
     return (
       annotation: removed!,
       index: removedIndex,
@@ -251,9 +271,8 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
   }
 
   /// 提交批注删除（落盘大画布与主图持久化批注索引）
-  Future<void> commitAnnotationRemoval(String imageNodeId) async {
-    if (_boardData == null) return;
-    _scheduleBoardSave();
+  Future<void> commitAnnotationRemoval(String imageNodeId) {
+    if (_boardData == null) return Future<void>.value();
     CanvasImageNode? targetNode;
     for (final node in _boardData!.imageNodes) {
       if (node.id == imageNodeId) {
@@ -261,22 +280,15 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         break;
       }
     }
-    if (targetNode != null && targetNode.isMain) {
-      await _repository.updateImageAnnotations(
-        imageId: targetNode.image.id,
-        annotations: targetNode.annotations,
-        saveDir: _host.boardSaveDirectory,
-        enablePersistence: _host.boardImagePersistenceEnabled,
-      );
-    }
+    return _persistAnnotationRemoval(targetNode);
   }
 
   /// 删除图片节点上的批注
   Future<void> removeAnnotationFromImageNode(
     String imageNodeId,
     String annotationId,
-  ) async {
-    if (_boardData == null) return;
+  ) {
+    if (_boardData == null) return Future<void>.value();
     CanvasImageNode? targetNode;
 
     final updatedNodes = _boardData!.imageNodes.map((node) {
@@ -290,46 +302,9 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
       return node;
     }).toList();
 
-    // 同时解绑关联到该批注的便利贴与参考图连线
-    final updatedNotes = _boardData!.noteNodes.map((n) {
-      if (n.targetImageId == imageNodeId &&
-          n.targetAnnotationId == annotationId) {
-        return n.copyWith(clearConnection: true);
-      }
-      return n;
-    }).toList();
-
-    final updatedLinks = _boardData!.imageLinks
-        .where(
-          (l) =>
-              !(l.targetImageId == imageNodeId &&
-                  l.targetAnnotationId == annotationId),
-        )
-        .toList();
-
-    _boardData = _boardData!.copyWith(
-      imageNodes: updatedNodes,
-      noteNodes: updatedNotes,
-      imageLinks: updatedLinks,
-    );
-    if (_activeAnnotationId == annotationId) {
-      _activeAnnotationId = null;
-    }
-
-    // 先同步刷新 UI，再落盘
-    notifyListeners();
-    _scheduleBoardSave();
-
-    // 同步到持久化仓库 (若为主图)
-    if (targetNode != null && targetNode!.isMain) {
-      await _repository.updateImageAnnotations(
-        imageId: targetNode!.image.id,
-        annotations: targetNode!.annotations,
-        saveDir: _host.boardSaveDirectory,
-        enablePersistence: _host.boardImagePersistenceEnabled,
-      );
-      if (!isAlive) return;
-    }
+    // 同时解绑关联到该批注的便利贴与参考图连线，先同步刷新 UI 再落盘
+    _applyAnnotationDetachment(updatedNodes, imageNodeId, annotationId);
+    return _persistAnnotationRemoval(targetNode);
   }
 
   // ==================== 便利贴 (Sticky Notes) 操作 ====================

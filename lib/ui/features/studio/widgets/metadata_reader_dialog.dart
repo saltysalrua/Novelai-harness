@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copyable_box.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -277,15 +278,22 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
 
   Widget _buildPreviewImage(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final screenW = MediaQuery.sizeOf(context).width;
-    // 元数据预览弹窗限制解码上限（兼顾放大检视清晰度与 4K 图纹理内存）
-    final maxDecodeWidth = (screenW * dpr * 1.5).round().clamp(512, 2048);
-    final rawImage = MemoryImage(widget.imageBytes!);
-    final image = ResizeImage.resizeIfNeeded(maxDecodeWidth, null, rawImage);
-    final imgWidget = Image(
-      image: image,
+    final screenSize = MediaQuery.sizeOf(context);
+    // 元数据预览弹窗限制宽高解码上限（兼顾放大检视清晰度与 4K 竖图纹理内存）
+    final maxDecodeWidth = (screenSize.width * dpr * 1.5).round().clamp(
+      512,
+      2048,
+    );
+    final maxDecodeHeight = (screenSize.height * dpr * 1.5).round().clamp(
+      512,
+      2048,
+    );
+    final imgWidget = AppBoundedImage(
+      bytes: widget.imageBytes!,
+      cacheWidth: maxDecodeWidth,
+      cacheHeight: maxDecodeHeight,
       fit: BoxFit.contain,
-      gaplessPlayback: true,
+      filterQuality: FilterQuality.medium,
     );
     final ratio = _imageAspectRatio;
     final framed = ClipRRect(
@@ -296,7 +304,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     );
 
     return InteractiveViewer(
-      key: ValueKey(image),
+      key: ValueKey(widget.imageBytes),
       minScale: 1,
       maxScale: 5,
       child: Center(child: framed),

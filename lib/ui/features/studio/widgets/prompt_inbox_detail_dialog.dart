@@ -240,6 +240,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       width: double.infinity,
                       cacheHeight: previewCacheHeight,
                       gaplessPlayback: true,
+                      evictOnDispose: true,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   ),

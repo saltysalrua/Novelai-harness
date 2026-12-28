@@ -49,7 +49,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
 
   // 卡片本地拖拽增量 (经 Transform.translate 合批渲染，零逐帧 setState)
   final ValueNotifier<Offset> _dragDelta = ValueNotifier<Offset>(Offset.zero);
-  bool _isNoteDragging = false;
+  final ValueNotifier<bool> _isNoteDragging = ValueNotifier<bool>(false);
 
   // 卡片本地缩放尺寸 (作用域 ValueNotifier 驱动，连线层经 live 覆盖跟随)
   final ValueNotifier<Size?> _liveNoteSize = ValueNotifier<Size?>(null);
@@ -86,6 +86,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
     _focusNode.dispose();
     _textController.dispose();
     _dragDelta.dispose();
+    _isNoteDragging.dispose();
     _liveNoteSize.dispose();
     super.dispose();
   }
@@ -138,14 +139,20 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // 1. 便利贴顶栏：拖拽移动手柄 + 连线状态 + 删除
-                          MouseRegion(
-                            cursor: SystemMouseCursors.grab,
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _isNoteDragging,
+                            builder: (context, dragging, child) => MouseRegion(
+                              cursor: dragging
+                                  ? SystemMouseCursors.grabbing
+                                  : SystemMouseCursors.grab,
+                              child: child,
+                            ),
                             child: GestureDetector(
                               onPanStart: (_) {
-                                _isNoteDragging = true;
+                                _isNoteDragging.value = true;
                               },
                               onPanUpdate: (details) {
-                                if (!_isNoteDragging) return;
+                                if (!_isNoteDragging.value) return;
                                 final nextDelta =
                                     _dragDelta.value + details.delta;
                                 _dragDelta.value = nextDelta;
@@ -277,7 +284,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                   ),
                 ),
 
-                // 3. ComfyUI 风格左侧连线端口小圆点 (按住拖出连线到选区/图钉)
+                // 3. ComfyUI 风格左侧连线端口小圆点 (12x12 视觉圆点 + AppMinHitTarget 24x24 触控区均居中于 (0, 14) 锚点)
                 Positioned(
                   left: -6,
                   top: 8,
@@ -342,8 +349,8 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
 
   /// 便利贴拖拽结束：一次性提交到 ViewModel 并清空本地实时位置
   void _commitNoteDrag() {
-    if (!_isNoteDragging && _dragDelta.value == Offset.zero) return;
-    _isNoteDragging = false;
+    if (!_isNoteDragging.value && _dragDelta.value == Offset.zero) return;
+    _isNoteDragging.value = false;
     final delta = _dragDelta.value;
     if (delta != Offset.zero) {
       widget.controller.updateNoteNode(

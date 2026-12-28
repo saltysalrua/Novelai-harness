@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -256,21 +256,35 @@ Offset retractFromPinBadge(Offset target, Offset from) {
   return target - delta / dist * kPinBadgeRadius;
 }
 
-/// 背景网格点阵绘制器 (绘制在所有卡片之下)
+/// 背景网格点阵绘制器 (视口尺寸图层，按当前变换矩阵反算可见世界区域裁剪绘制)
 class BoardGridPainter extends CustomPainter {
   /// 网格点颜色 (由当前主题注入，主题切换时参与重绘判定)
   final Color dotColor;
+  final ValueListenable<Matrix4> transformListenable;
+  final double canvasSize;
 
-  const BoardGridPainter({required this.dotColor});
+  BoardGridPainter({
+    required this.dotColor,
+    required this.transformListenable,
+    required this.canvasSize,
+  }) : super(repaint: transformListenable);
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 只画当前视口范围内的网格点，并用 Float32List + drawRawPoints 避免海量 Offset 堆分配
-    final clip = canvas.getLocalClipBounds();
-    final left = clip.left.clamp(0.0, size.width);
-    final right = clip.right.clamp(0.0, size.width);
-    final top = clip.top.clamp(0.0, size.height);
-    final bottom = clip.bottom.clamp(0.0, size.height);
+    if (size.isEmpty || canvasSize <= 0) return;
+    final matrix = transformListenable.value;
+    final scale = matrix.storage[0];
+    if (!scale.isFinite || scale <= 0) return;
+
+    // 仅计算并绘制当前视口对应的世界矩形内网格点，避免 6000x6000 全量分配
+    final worldRect = MatrixUtils.transformRect(
+      Matrix4.inverted(matrix),
+      Offset.zero & size,
+    );
+    final left = worldRect.left.clamp(0.0, canvasSize);
+    final right = worldRect.right.clamp(0.0, canvasSize);
+    final top = worldRect.top.clamp(0.0, canvasSize);
+    final bottom = worldRect.bottom.clamp(0.0, canvasSize);
 
     if (right <= left || bottom <= top) return;
 
@@ -298,54 +312,101 @@ class BoardGridPainter extends CustomPainter {
       }
     }
     if (writeIdx > 0) {
+      canvas.save();
+      canvas.clipRect(Offset.zero & size);
+      canvas.transform(matrix.storage);
       canvas.drawRawPoints(ui.PointMode.points, rawPoints, dotPaint);
+      canvas.restore();
     }
   }
 
   @override
   bool shouldRepaint(covariant BoardGridPainter oldDelegate) =>
-      oldDelegate.dotColor != dotColor;
+      oldDelegate.dotColor != dotColor ||
+      oldDelegate.transformListenable != transformListenable ||
+      oldDelegate.canvasSize != canvasSize;
 }
 
-/// 前景连线绘制器 (绘制在所有卡片之上，连线不会被图片遮挡)
+/// 前景连线绘制器 (视口尺寸图层，绘制在所有卡片之上，连线不会被图片遮挡)
 ///
 /// 连线只允许两个来源：便利贴左侧端口、图片卡片顶栏端口；
 /// 落点目标为图片上的选区与图钉锚点。
 class BoardWirePainter extends CustomPainter {
   final CanvasBoardData boardData;
+  final ValueListenable<Matrix4> transformListenable;
   final ValueNotifier<BoardLiveOverrides> liveOverlays;
   final ValueNotifier<BoardWireDragState?> wireDrag;
 
   /// 拖拽中即时连线的主题强调色 (由当前主题注入)
   final Color dragColor;
 
+  final Map<String, CanvasImageNode> _imageById;
+  final Map<String, Map<String, ImageAnnotation>> _annotationsByImageId;
+
   BoardWirePainter({
     required this.boardData,
+    required this.transformListenable,
     required this.liveOverlays,
     required this.wireDrag,
     required this.dragColor,
     Listenable? repaint,
-  }) : super(repaint: repaint ?? Listenable.merge([liveOverlays, wireDrag]));
+  }) : _imageById = _buildImageIndex(boardData),
+       _annotationsByImageId = _buildAnnotationIndex(boardData),
+       super(
+         repaint:
+             repaint ??
+             Listenable.merge([transformListenable, liveOverlays, wireDrag]),
+       );
+
+  static Map<String, CanvasImageNode> _buildImageIndex(
+    CanvasBoardData boardData,
+  ) {
+    if (boardData.imageLinks.isEmpty &&
+        !boardData.noteNodes.any((n) => n.isConnected)) {
+      return const <String, CanvasImageNode>{};
+    }
+    return {for (final img in boardData.imageNodes) img.id: img};
+  }
+
+  static Map<String, Map<String, ImageAnnotation>> _buildAnnotationIndex(
+    CanvasBoardData boardData,
+  ) {
+    if (boardData.imageLinks.isEmpty &&
+        !boardData.noteNodes.any((n) => n.isConnected)) {
+      return const <String, Map<String, ImageAnnotation>>{};
+    }
+    return {
+      for (final img in boardData.imageNodes)
+        if (img.annotations.isNotEmpty)
+          img.id: {for (final ann in img.annotations) ann.id: ann},
+    };
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final matrix = transformListenable.value;
+    final scale = matrix.storage[0];
+    if (!scale.isFinite || scale <= 0) return;
+
+    final visibleWorld = MatrixUtils.transformRect(
+      Matrix4.inverted(matrix),
+      Offset.zero & size,
+    );
     final live = liveOverlays.value;
     final drag = wireDrag.value;
-    final hasConnectedNotes = boardData.noteNodes.any((n) => n.isConnected);
-    final Map<String, CanvasImageNode>? imageById =
-        (boardData.imageLinks.isNotEmpty || hasConnectedNotes)
-        ? {for (final img in boardData.imageNodes) img.id: img}
-        : null;
+
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.transform(matrix.storage);
 
     // 1. 参考图连线 (虚线，一个选区/锚点可挂多条)
     for (final link in boardData.imageLinks) {
-      final srcNode = imageById?[link.sourceImageId];
-      final tgtNode = imageById?[link.targetImageId];
+      final srcNode = _imageById[link.sourceImageId];
+      final tgtNode = _imageById[link.targetImageId];
       if (srcNode == null || tgtNode == null) continue;
 
-      final ann = tgtNode.annotations
-          .where((a) => a.id == link.targetAnnotationId)
-          .firstOrNull;
+      final ann = _annotationsByImageId[tgtNode.id]?[link.targetAnnotationId];
       if (ann == null) continue;
 
       final srcPos = live.nodeOffset(srcNode.id) ?? srcNode.offset;
@@ -354,6 +415,10 @@ class BoardWirePainter extends CustomPainter {
       final end = ann.type == AnnotationType.point
           ? retractFromPinBadge(anchor, start)
           : anchor;
+
+      if (!Rect.fromPoints(start, end).inflate(8.0).overlaps(visibleWorld)) {
+        continue;
+      }
 
       _drawDashedCable(canvas, start, end, kImageLinkColor);
     }
@@ -365,12 +430,10 @@ class BoardWirePainter extends CustomPainter {
       // 便签正在被拖出重连时隐藏旧连线，提供"已拔出"视觉反馈
       if (drag?.noteId == note.id) continue;
 
-      final imgNode = imageById?[note.targetImageId];
+      final imgNode = _imageById[note.targetImageId];
       if (imgNode == null) continue;
 
-      final ann = imgNode.annotations
-          .where((a) => a.id == note.targetAnnotationId)
-          .firstOrNull;
+      final ann = _annotationsByImageId[imgNode.id]?[note.targetAnnotationId];
       if (ann == null) continue;
 
       final targetAnchor = boardAnnotationAnchor(imgNode, ann, live: live);
@@ -386,6 +449,15 @@ class BoardWirePainter extends CustomPainter {
           ? retractFromPinBadge(targetAnchor, noteAnchor)
           : targetAnchor;
 
+      // 计入贝塞尔控制点外扩余量 (controlDist = dx * 0.5 + 40.0 + 端点半径)，避免弯弧过早裁剪
+      final bezierMargin = (noteAnchor.dx - targetOffset.dx).abs() * 0.5 + 48.0;
+      if (!Rect.fromPoints(
+        noteAnchor,
+        targetOffset,
+      ).inflate(bezierMargin).overlaps(visibleWorld)) {
+        continue;
+      }
+
       _drawBezierCable(canvas, noteAnchor, targetOffset, note.color);
     }
 
@@ -399,6 +471,8 @@ class BoardWirePainter extends CustomPainter {
         isDynamicDragging: true,
       );
     }
+
+    canvas.restore();
   }
 
   /// 虚线连线绘制 (直线向量插值合批到单 Path：8px 实线 + 6px 间隔，避免 PathMetrics 分配)
@@ -488,6 +562,7 @@ class BoardWirePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant BoardWirePainter oldDelegate) =>
       oldDelegate.boardData != boardData ||
+      oldDelegate.transformListenable != transformListenable ||
       oldDelegate.liveOverlays != liveOverlays ||
       oldDelegate.wireDrag != wireDrag ||
       oldDelegate.dragColor != dragColor;

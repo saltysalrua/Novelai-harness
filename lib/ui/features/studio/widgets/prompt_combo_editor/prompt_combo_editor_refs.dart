@@ -256,11 +256,9 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
         : 5.0;
     final supportsFidelity = model.supportsPreciseReferenceFidelity;
     final savedPath = draft.savedPath?.trim();
-    final ImageProvider? thumb = draft.pendingBytes != null
-        ? MemoryImage(draft.pendingBytes!)
-        : (savedPath != null && savedPath.isNotEmpty
-              ? localFileImageProvider(savedPath)
-              : null);
+    final hasThumb =
+        draft.pendingBytes != null ||
+        (savedPath != null && savedPath.isNotEmpty);
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -279,16 +277,17 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                   width: 40,
                   height: 40,
                   color: colors.mutedBackground,
-                  child: thumb != null
-                      ? Image(
-                          image: ResizeImage(
-                            thumb,
-                            width: 96,
-                            height: 96,
-                            policy: ResizeImagePolicy.fit,
-                          ),
+                  child: hasThumb
+                      ? AppBoundedImage(
+                          bytes: draft.pendingBytes,
+                          filePath: draft.pendingBytes == null
+                              ? savedPath
+                              : null,
+                          cacheWidth: 96,
+                          cacheHeight: 96,
                           fit: BoxFit.cover,
-                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
+                          evictOnDispose: false,
                           errorBuilder: (_, _, _) => Icon(
                             Icons.style_outlined,
                             size: 16,
@@ -412,11 +411,9 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
     final colors = context.colors;
     final l10n = context.l10n;
     final displayPath = draft.displayPath?.trim();
-    final ImageProvider? thumb = draft.displayBytes != null
-        ? MemoryImage(draft.displayBytes!)
-        : (displayPath != null && displayPath.isNotEmpty
-              ? localFileImageProvider(displayPath)
-              : null);
+    final hasThumb =
+        draft.displayBytes != null ||
+        (displayPath != null && displayPath.isNotEmpty);
     final hasRawSource =
         (draft.pendingRawBytes != null && draft.pendingRawBytes!.isNotEmpty) ||
         (draft.savedRawPath != null && draft.savedRawPath!.trim().isNotEmpty);
@@ -438,16 +435,17 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
                   width: 40,
                   height: 40,
                   color: colors.mutedBackground,
-                  child: thumb != null
-                      ? Image(
-                          image: ResizeImage(
-                            thumb,
-                            width: 96,
-                            height: 96,
-                            policy: ResizeImagePolicy.fit,
-                          ),
+                  child: hasThumb
+                      ? AppBoundedImage(
+                          bytes: draft.displayBytes,
+                          filePath: draft.displayBytes == null
+                              ? displayPath
+                              : null,
+                          cacheWidth: 96,
+                          cacheHeight: 96,
                           fit: BoxFit.cover,
-                          gaplessPlayback: true,
+                          filterQuality: FilterQuality.medium,
+                          evictOnDispose: false,
                           errorBuilder: (_, _, _) => Icon(
                             Icons.auto_awesome_motion_outlined,
                             size: 16,

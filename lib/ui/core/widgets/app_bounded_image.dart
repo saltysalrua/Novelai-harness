@@ -28,7 +28,9 @@ double computeHysteresisImageLod(
 /// - 使用 [ResizeImage] (`ResizeImagePolicy.fit`) 按目标像素盒等比解码；
 /// - 切换 LOD 或图片来源时保留旧纹理直至新帧落地（`frame != null`）后再经
 ///   [ImageProvider.evict] 解析真实 `_SizeAwareCacheKey` 驱逐旧缓存，避免过早驱逐与无效驱逐；
-/// - 组件销毁时立即驱逐全部待清理及当前纹理，防止大图退出后滞留全局 `ImageCache`。
+/// - 当 [evictOnDispose] 为 true（默认，适用于单实例大图弹窗/局部修复/流式预览）时，
+///   切换 LOD 或销毁组件会驱逐旧纹理，防止大图退出后滞留全局 `ImageCache`；
+///   列表/画板卡片可设为 false 以复用全局 `ImageCache` LRU。
 class AppBoundedImage extends StatefulWidget {
   final String? filePath;
   final Uint8List? bytes;
@@ -36,7 +38,9 @@ class AppBoundedImage extends StatefulWidget {
   final int? cacheHeight;
   final BoxFit fit;
   final FilterQuality filterQuality;
+  final bool evictOnDispose;
   final ImageFrameBuilder? frameBuilder;
+  final ImageErrorWidgetBuilder? errorBuilder;
 
   const AppBoundedImage({
     super.key,
@@ -46,7 +50,9 @@ class AppBoundedImage extends StatefulWidget {
     this.cacheHeight,
     this.fit = BoxFit.contain,
     this.filterQuality = FilterQuality.low,
+    this.evictOnDispose = true,
     this.frameBuilder,
+    this.errorBuilder,
   }) : assert(filePath != null || bytes != null),
        assert(cacheWidth != null || cacheHeight != null);
 
@@ -102,6 +108,9 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
   @override
   void didUpdateWidget(covariant AppBoundedImage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.evictOnDispose) {
+      _pendingEvictions.clear();
+    }
     final sourceChanged =
         oldWidget.filePath != widget.filePath ||
         !identical(oldWidget.bytes, widget.bytes);
@@ -113,17 +122,23 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
       }
       final stale = _provider;
       _provider = _createProvider();
-      _pendingEvictions.remove(_provider);
-      if (_provider != stale) {
-        _pendingEvictions.add(stale);
+      if (widget.evictOnDispose) {
+        _pendingEvictions.remove(_provider);
+        if (_provider != stale) {
+          _pendingEvictions.add(stale);
+        }
       }
     }
   }
 
   @override
   void dispose() {
-    _evictPendingNow();
-    unawaited(_provider.evict());
+    if (widget.evictOnDispose) {
+      _evictPendingNow();
+      unawaited(_provider.evict());
+    } else {
+      _pendingEvictions.clear();
+    }
     super.dispose();
   }
 
@@ -138,7 +153,7 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
         final hasNewFrame = wasSynchronouslyLoaded || frame != null;
         if (hasNewFrame) {
           _hasRenderedCurrentSource = true;
-          if (_pendingEvictions.isNotEmpty) {
+          if (widget.evictOnDispose && _pendingEvictions.isNotEmpty) {
             _scheduleEvictPending();
           }
         }
@@ -156,6 +171,7 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
         }
         return child;
       },
+      errorBuilder: widget.errorBuilder,
     );
   }
 }

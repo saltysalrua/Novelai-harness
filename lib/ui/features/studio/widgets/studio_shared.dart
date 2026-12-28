@@ -7,6 +7,13 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 
+/// 读取二维等比变换矩阵的平面缩放比例（Z 轴固定为 1.0，避免小于 1.0 时
+/// `Matrix4.getMaxScaleOnAxis()` 误返回 Z 轴的 1.0）
+double readPlanarMatrixScale(Matrix4 matrix, {double fallback = 1.0}) {
+  final s = matrix.entry(0, 0);
+  return (s.isFinite && s > 0) ? s : fallback;
+}
+
 /// 角色性别业务身份色 (跨主题恒定的粉/蓝/紫，非主题语义色)
 Color characterGenderColor(NaiCharacterGender gender) => switch (gender) {
   NaiCharacterGender.female => AppChromeColors.genderFemale,
