@@ -62,7 +62,7 @@ jobs:
               echo "docs_only=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            if ! CHANGED_FILES=$(git diff --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}" 2>/dev/null); then
+            if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}" 2>/dev/null); then
               echo "git diff failed for pull_request range; failing open."
               echo "docs_only=false" >> "$GITHUB_OUTPUT"
               exit 0
@@ -73,7 +73,7 @@ jobs:
               echo "docs_only=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            if ! CHANGED_FILES=$(git diff --name-only "${PUSH_BEFORE}" "${GITHUB_SHA}" 2>/dev/null); then
+            if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PUSH_BEFORE}" "${GITHUB_SHA}" 2>/dev/null); then
               echo "git diff failed for push range; failing open."
               echo "docs_only=false" >> "$GITHUB_OUTPUT"
               exit 0
