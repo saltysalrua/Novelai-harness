@@ -1586,5 +1586,98 @@ void main() {
         expect(debugDecodedImageByteCacheLength, 0);
       },
     );
+
+    test(
+      'coalesces rapid messages and context saves into a single .context.json write on flush',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('session_coalesce_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final log = SessionLogService();
+        await log.init(baseDir: dir.path);
+        final beforeWrites = SessionLogService.debugContextWriteCount;
+
+        for (var i = 0; i < 10; i++) {
+          log.recordMessage(
+            AgentMessage(
+              id: 'm_$i',
+              role: i.isEven ? AgentRole.user : AgentRole.assistant,
+              content: 'turn $i',
+            ),
+          );
+        }
+        log.saveContextState({'prompt': 'v1'});
+        log.saveContextState({'prompt': 'v2'});
+        log.saveContextState({'prompt': 'v3'});
+
+        await log.flush();
+        expect(
+          SessionLogService.debugContextWriteCount - beforeWrites,
+          equals(1),
+        );
+
+        final restored = SessionLogService();
+        await restored.init(baseDir: dir.path);
+        final snapshot = await restored.loadSessionAsync(log.currentSessionId!);
+        final contextState = restored.loadContextState();
+        expect(snapshot?.messages, hasLength(10));
+        expect(contextState['prompt'], equals('v3'));
+      },
+    );
+
+    test(
+      'prunes superseded context checkpoints to maxSavedCheckpoints while keeping active branch tips',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('session_prune_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final log = SessionLogService();
+        await log.init(baseDir: dir.path);
+
+        // Create a branch early so we have a protected branch tip.
+        log.recordMessage(
+          AgentMessage(id: 'root_u', role: AgentRole.user, content: 'root'),
+        );
+        log.saveContextState({'branch': 'base'});
+        log.recordMessage(
+          AgentMessage(
+            id: 'side_a',
+            role: AgentRole.assistant,
+            content: 'side branch tip',
+          ),
+        );
+        log.saveContextState({'branch': 'side'});
+        await log.flush();
+        final sideLeafId = log.currentLeafEntryId!;
+
+        // Rewind to root and push 40 linear checkpoints (> 32 limit).
+        log.rewindToMessageCount(1);
+        for (var i = 0; i < 40; i++) {
+          log.recordMessage(
+            AgentMessage(
+              id: 'main_$i',
+              role: i.isEven ? AgentRole.assistant : AgentRole.user,
+              content: 'step $i',
+            ),
+          );
+          log.saveContextState({'step': i});
+        }
+        await log.flush();
+
+        final ctxFile = dir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .firstWhere((f) => f.path.endsWith('.context.json'));
+        final decoded =
+            jsonDecode(await ctxFile.readAsString()) as Map<String, dynamic>;
+        final checkpoints =
+            decoded[r'harness$branchCheckpoints'] as Map<String, dynamic>;
+        expect(checkpoints.length, lessThanOrEqualTo(32));
+        expect(checkpoints.containsKey(sideLeafId), isTrue);
+        expect(checkpoints.containsKey(log.currentLeafEntryId), isTrue);
+      },
+    );
   });
 }

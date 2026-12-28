@@ -56,6 +56,10 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   static int debugDirectoryScanCount = 0;
   @visibleForTesting
   static int debugAttachmentReadCount = 0;
+  @visibleForTesting
+  static int debugContextWriteCount = 0;
+
+  static const Duration _contextPersistDebounce = Duration(milliseconds: 200);
 
   Directory? _baseDir;
   File? _currentFile;
@@ -63,6 +67,8 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
 
   /// 当前会话文件内全部条目的树形元信息（与 [_lastEntryId] 叶子共同描述活跃路径）
   List<SessionEntryMeta> _entries = [];
+  final Map<String, SessionEntryMeta> _entriesById = {};
+  Map<String, List<SessionEntryMeta>>? _entryChildrenByParent;
   _SessionCheckpoints _checkpoints = _SessionCheckpoints();
   List<SessionEntryMeta>? _activeMessages;
   Map<String, List<SessionEntryMeta>>? _siblings;
@@ -74,6 +80,10 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   String? _lastRecordedModelId;
   String? _lastRecordedThinkingLevel;
   int _sessionLoadEpoch = 0;
+
+  Timer? _contextPersistTimer;
+  bool _contextDirty = false;
+  File? _pendingContextFile;
 
   /// 串行写队列，保证 JSONL 行序与写入顺序一致
   Future<void> _queue = Future.value();
@@ -105,38 +115,110 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     ),
   ).catchError((Object _) => 0);
 
-  /// 仅等待 JSONL 写入队列落盘（不等待后台孤儿附件 GC）
-  Future<void> flushWrites() => _queue;
+  /// 仅等待 JSONL 写入队列与挂起上下文落盘（不等待后台孤儿附件 GC）
+  Future<void> flushWrites() {
+    _flushPendingContextPersist();
+    return _queue;
+  }
 
   /// 兼容内部别名
-  Future<void> _flushWrites() => _queue;
+  Future<void> _flushWrites() => flushWrites();
 
   /// 列表只缓存轻量元数据；文件大小/修改时间变化时才重新解析。
   final SessionDirectoryIndex _directoryIndex = SessionDirectoryIndex();
 
   bool get isInitialized => _baseDir != null;
 
+  @visibleForTesting
+  int get savedCheckpointCount => _checkpoints.savedCount;
+
   /// 检查点与叶子指针同一次原子落盘，并随原有会话附件同步。
   void saveContextState(Map<String, Object?> state) {
     if (_currentFile == null) return;
-    _checkpoints.save(_lastEntryId, state);
-    _persistLeafPointer();
+    _checkpoints.save(
+      _lastEntryId,
+      state,
+      protectedIds: _protectedCheckpointIds(),
+    );
+    _scheduleContextPersist();
   }
 
   @override
   Map<String, Object?> loadContextState() =>
       Map.unmodifiable(_checkpoints.current);
 
-  void _persistLeafPointer() {
+  void _scheduleContextPersist() {
     final file = _currentFile;
     if (file == null) return;
-    final encoded = _checkpoints.encode(_persistedLeafValue());
-    _enqueueFireAndForget(
-      () => AtomicFileWriter.writeString(
+    if (_contextDirty &&
+        _pendingContextFile != null &&
+        _pendingContextFile!.path != file.path) {
+      _enqueuePendingContextWrite();
+    }
+    _contextDirty = true;
+    _pendingContextFile = file;
+    _contextPersistTimer?.cancel();
+    _contextPersistTimer = Timer(
+      _contextPersistDebounce,
+      _enqueuePendingContextWrite,
+    );
+  }
+
+  void _persistLeafPointerNow() {
+    final file = _currentFile;
+    if (file == null) return;
+    _contextPersistTimer?.cancel();
+    _contextPersistTimer = null;
+    _contextDirty = true;
+    _pendingContextFile = file;
+    _enqueuePendingContextWrite();
+  }
+
+  void _flushPendingContextPersist() {
+    if (!_contextDirty) return;
+    _enqueuePendingContextWrite();
+  }
+
+  void _enqueuePendingContextWrite() {
+    _contextPersistTimer?.cancel();
+    _contextPersistTimer = null;
+    if (!_contextDirty) return;
+    final file = _pendingContextFile ?? _currentFile;
+    _contextDirty = false;
+    _pendingContextFile = null;
+    if (file == null) return;
+    final payload = _checkpoints.snapshotPayload(_persistedLeafValue());
+    _enqueueFireAndForget(() async {
+      final encoded = await jsonEncodeIsolated(payload);
+      assert((debugContextWriteCount++) >= 0);
+      await AtomicFileWriter.writeString(
         File('${file.path}.context.json'),
         encoded,
-      ),
-    );
+      );
+    });
+  }
+
+  Set<String> _protectedCheckpointIds() {
+    final protected = <String>{};
+    final leaf = _lastEntryId;
+    if (leaf != null && leaf.isNotEmpty) {
+      protected.add(leaf);
+    }
+    for (final entry in activePathEntries.reversed) {
+      if (_checkpoints.hasSaved(entry.id)) {
+        protected.add(entry.id);
+        break;
+      }
+    }
+    final childrenByParent = _ensureEntryChildrenByParent();
+    for (final entry in _entries) {
+      if (entry.id.isEmpty) continue;
+      final children = childrenByParent[entry.id];
+      if (children == null || children.isEmpty) {
+        protected.add(entry.id);
+      }
+    }
+    return protected;
   }
 
   /// 会话根目录 (供账本等其他服务复用同一目录)
@@ -163,12 +245,19 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
       SessionLogStore.resolveBaseDir(baseDir: baseDir);
 
   void _setActiveSession(File? file, [_LoadedSession? loaded]) {
+    _flushPendingContextPersist();
     _currentFile = file;
     _lastEntryId = loaded?.lastEntryId;
     _lastRecordedProvider = loaded?.provider;
     _lastRecordedModelId = loaded?.modelId;
     _lastRecordedThinkingLevel = loaded?.thinkingLevel;
     _entries = loaded?.metas.toList() ?? [];
+    _entriesById
+      ..clear()
+      ..addEntries([
+        for (final e in _entries)
+          if (e.id.isNotEmpty) MapEntry(e.id, e),
+      ]);
     _checkpoints = loaded?.checkpoints ?? _SessionCheckpoints();
     _invalidateMessageIndex();
   }
@@ -180,6 +269,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _messageParent = null;
     _messageById = null;
     _branchOverviewCache = null;
+    _entryChildrenByParent = null;
   }
 
   Future<void> init({String? baseDir}) async {
@@ -291,17 +381,13 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
 
   /// 当前活跃路径（根 → 叶子）上的全部条目元信息
   List<SessionEntryMeta> get activePathEntries {
-    final byId = <String, SessionEntryMeta>{
-      for (final e in _entries)
-        if (e.id.isNotEmpty) e.id: e,
-    };
     // 叶子为 null 表示显式位于根之前（或文件尚无条目），活跃路径为空
     final leaf = _lastEntryId;
     final reversed = <SessionEntryMeta>[];
     final seen = <String>{};
     String? cursor = leaf;
     while (cursor != null && seen.add(cursor)) {
-      final meta = byId[cursor];
+      final meta = _entriesById[cursor];
       if (meta == null) break;
       reversed.add(meta);
       cursor = meta.parentId;
@@ -314,7 +400,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   String? _persistedLeafValue() {
     final leaf = _lastEntryId;
     if (leaf != null && leaf.isNotEmpty) return leaf;
-    return _entries.any((e) => e.id.isNotEmpty) ? '' : null;
+    return _entriesById.isNotEmpty ? '' : null;
   }
 
   void _applyLeaf(String? leafEntryId) {
@@ -323,11 +409,15 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _lastEntryId = leafEntryId;
     _activeMessages = null;
     _branchOverviewCache = null;
-    _checkpoints.move(previous, activePathEntries);
+    _checkpoints.move(
+      previous,
+      activePathEntries,
+      protectedIds: _protectedCheckpointIds(),
+    );
     _lastRecordedProvider = null;
     _lastRecordedModelId = null;
     _lastRecordedThinkingLevel = null;
-    _persistLeafPointer();
+    _persistLeafPointerNow();
   }
 
   void _ensureMessageTreeIndex() {
@@ -568,17 +658,13 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   Future<SessionSnapshot?> loadExactLeafAsync(String leafEntryId) async {
     final sessionId = currentSessionId;
     if (sessionId == null || leafEntryId.isEmpty) return null;
-    final exists = _entries.any((e) => e.id == leafEntryId);
-    if (!exists) return null;
+    if (!_entriesById.containsKey(leafEntryId)) return null;
     return _loadSessionAsync(sessionId, leaf: leafEntryId);
   }
 
-  String? _leafUnder(String entryId) {
-    final byId = <String, SessionEntryMeta>{
-      for (final e in _entries)
-        if (e.id.isNotEmpty) e.id: e,
-    };
-    if (!byId.containsKey(entryId)) return null;
+  Map<String, List<SessionEntryMeta>> _ensureEntryChildrenByParent() {
+    final cached = _entryChildrenByParent;
+    if (cached != null) return cached;
     final childrenByParent = <String, List<SessionEntryMeta>>{};
     for (final e in _entries) {
       final parent = e.parentId;
@@ -586,6 +672,12 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
         childrenByParent.putIfAbsent(parent, () => []).add(e);
       }
     }
+    return _entryChildrenByParent = childrenByParent;
+  }
+
+  String? _leafUnder(String entryId) {
+    if (!_entriesById.containsKey(entryId)) return null;
+    final childrenByParent = _ensureEntryChildrenByParent();
     var leaf = entryId;
     final visited = <String>{};
     while (visited.add(leaf)) {
@@ -627,7 +719,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
 
   /// 等待所有排队的写入及后台附件清理落盘 (测试与退出前调用)
   Future<void> flush() async {
-    await _queue;
+    await flushWrites();
     await _pruneQueue;
   }
 
@@ -699,7 +791,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     ));
     if (epoch != _sessionLoadEpoch || loaded == null) return null;
     _setActiveSession(File(loaded.path), loaded);
-    if (leaf != null) _persistLeafPointer();
+    if (leaf != null) _persistLeafPointerNow();
     return loaded.snapshot;
   }
 
@@ -712,7 +804,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _sessionLoadEpoch++;
     await _flushWrites();
 
-    final created = SessionLogStore.createSessionFileSync(
+    final created = await SessionLogStore.createSessionFile(
       baseDir: baseDir,
       sessionVersion: _sessionVersion,
       title: title,
@@ -894,19 +986,23 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     entry['parentId'] = _lastEntryId;
     entry['timestamp'] = DateTime.now().toUtc().toIso8601String();
     _lastEntryId = id;
-    _entries.add(
-      _SessionLogCodec._entryMetaOf(
-        entry,
-        entry['type']! as String,
-        seq: _entries.length,
-      ),
+    final meta = _SessionLogCodec._entryMetaOf(
+      entry,
+      entry['type']! as String,
+      seq: _entries.length,
     );
+    _entries.add(meta);
+    if (meta.id.isNotEmpty) {
+      _entriesById[meta.id] = meta;
+    }
     _invalidateMessageIndex();
 
     if (pendingAttachments.isEmpty) {
-      final line = jsonEncode(entry);
-      _enqueueFireAndForget(() => SessionLogStore.writeSingleLine(file, line));
-      _persistLeafPointer();
+      _enqueueFireAndForget(() async {
+        final line = await jsonEncodeIsolated(entry);
+        await SessionLogStore.writeSingleLine(file, line);
+      });
+      _scheduleContextPersist();
       return;
     }
 
@@ -923,7 +1019,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
         onAttachmentsExternalized(externalized);
       }
     });
-    _persistLeafPointer();
+    _scheduleContextPersist();
   }
 
   File? _latestSessionFile() => _latestSessionInDirectory(_baseDir?.path);

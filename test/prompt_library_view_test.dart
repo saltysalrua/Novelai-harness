@@ -266,7 +266,11 @@ void main() {
         expect(submitBtn, findsOneWidget);
         await tester.runAsync(() async {
           await tester.tap(submitBtn);
-          await Future<void>.delayed(const Duration(milliseconds: 300));
+          final deadline = DateTime.now().add(const Duration(seconds: 5));
+          while (!viewModel.library.entries.any((e) => e.title == '月见八千代') &&
+              DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 25));
+          }
         });
         await tester.pump();
 

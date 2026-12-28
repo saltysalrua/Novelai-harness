@@ -23,6 +23,12 @@ export 'package:novelai_harness/data/repositories/novelai/novelai_inpaint_flow.d
 class NovelAiRepository {
   static const int maxLruCacheSize = NovelAiHistoryStore.maxLruCacheSize;
   static const int maxLruCacheBytes = NovelAiHistoryStore.maxLruCacheBytes;
+  static const int maxThumbnailCacheSize =
+      NovelAiHistoryStore.maxThumbnailCacheSize;
+  static const int maxThumbnailCacheBytes =
+      NovelAiHistoryStore.maxThumbnailCacheBytes;
+  static const int initialThumbnailPreloadCount =
+      NovelAiHistoryStore.initialThumbnailPreloadCount;
   static const String kBoardLayoutFileName =
       BoardLayoutStore.kBoardLayoutFileName;
   static const String kBoardRefsDirName = BoardLayoutStore.kBoardRefsDirName;
@@ -117,6 +123,14 @@ class NovelAiRepository {
   ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
       _historyStore.imageBytesNotifier;
 
+  ValueNotifier<Map<String, Uint8List>> get thumbnailBytesNotifier =>
+      _historyStore.thumbnailBytesNotifier;
+
+  @visibleForTesting
+  set spillUnbackedWriterForTesting(
+    String? Function(String imageId, Uint8List bytes)? writer,
+  ) => _historyStore.spillUnbackedWriterForTesting = writer;
+
   MediaGalleryExportFn? get galleryExportFn => _historyStore.galleryExportFn;
   set galleryExportFn(MediaGalleryExportFn? value) =>
       _historyStore.galleryExportFn = value;
@@ -125,7 +139,12 @@ class NovelAiRepository {
 
   Map<String, Uint8List> get lruImageCache => _historyStore.lruImageCache;
 
+  Map<String, Uint8List> get lruThumbnailCache =>
+      _historyStore.lruThumbnailCache;
+
   int get cachedImageByteCount => _historyStore.cachedImageByteCount;
+
+  int get cachedThumbnailByteCount => _historyStore.cachedThumbnailByteCount;
 
   /// 中止尚未开始的后台缩略图渐进解码与旧代次读图写入（关闭窗口前调用，避免空等几十张缩略图）。
   void cancelPendingImageLoads() => _historyStore.cancelPendingImageLoads();
@@ -151,6 +170,16 @@ class NovelAiRepository {
   Future<Uint8List?> loadHistoryImageBytes(NaiGeneratedImage image) =>
       _historyStore.loadHistoryImageBytes(image);
 
+  /// 同步读取内存 LRU 缩略图或未落盘内联缩略图字节。
+  Uint8List? getThumbnailBytes(NaiGeneratedImage image) =>
+      _historyStore.getThumbnailBytes(image);
+
+  /// 按需异步加载单张历史缩略图字节并纳入受控 LRU 缓存。
+  Future<Uint8List?> loadThumbnailBytes(
+    NaiGeneratedImage image, {
+    String? saveDir,
+  }) => _historyStore.loadThumbnailBytes(image, saveDir: saveDir);
+
   /// 从本地存储目录加载持久化的图像历史记录 (后台 Isolate 读 JSON 元信息并校验文件存在性，大图按需懒加载)
   Future<List<NaiGeneratedImage>> loadPersistedHistory({
     required String saveDir,
@@ -166,9 +195,11 @@ class NovelAiRepository {
   Future<void> loadHistoryThumbnails({
     required String saveDir,
     VoidCallback? onUpdated,
+    int? limit,
   }) => _historyStore.loadHistoryThumbnails(
     saveDir: saveDir,
     onUpdated: onUpdated,
+    limit: limit,
   );
 
   /// 独立于磁盘持久化的内存历史裁剪。

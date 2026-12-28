@@ -24,7 +24,7 @@ const Map<String, int> kEmptyCatchBaseline = {
   'lib/data/services/skill_package_service.dart': 1,
   'lib/data/services/tag_dictionary/tag_dictionary_sqlite_importer.dart': 4,
   'lib/data/services/tag_dictionary_service.dart': 2,
-  'lib/data/services/tag_dictionary_update_service.dart': 5,
+  'lib/data/services/tag_dictionary_update_service.dart': 4,
   'lib/ui/features/studio/widgets/mobile_composer_dock_switcher.dart': 1,
 };
 
@@ -35,7 +35,7 @@ const Map<String, int> kEmptyOnClauseBaseline = {
   'lib/data/services/danbooru_vector_index_service.dart': 1,
   'lib/data/services/image_file_store.dart': 1,
   'lib/data/services/image_storage_directory_service.dart': 1,
-  'lib/data/services/image_thumbnail_service.dart': 5,
+  'lib/data/services/image_thumbnail_service.dart': 4,
   'lib/ui/features/settings/views/settings_dialog.dart': 2,
   'lib/ui/features/studio/view_models/comfyui/comfyui_controller.dart': 1,
   'lib/ui/features/studio/view_models/studio_view_model.dart': 1,

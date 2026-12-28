@@ -107,6 +107,7 @@ class NaiGeneratedImage {
     String? id,
     Uint8List? bytes,
     Uint8List? thumbnailBytes,
+    bool clearThumbnailBytes = false,
     String? localFilePath,
     String? originalFilePath,
     NaiGenerationParams? params,
@@ -124,7 +125,9 @@ class NaiGeneratedImage {
     return NaiGeneratedImage(
       id: id ?? this.id,
       bytes: bytes ?? this.bytes,
-      thumbnailBytes: thumbnailBytes ?? this.thumbnailBytes,
+      thumbnailBytes: clearThumbnailBytes
+          ? null
+          : (thumbnailBytes ?? this.thumbnailBytes),
       localFilePath: localFilePath ?? this.localFilePath,
       originalFilePath: originalFilePath ?? this.originalFilePath,
       params: params ?? this.params,

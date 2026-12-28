@@ -4,10 +4,12 @@ part of '../prompt_library_tools.dart';
 class DeletePromptLibraryEntryTool extends AgentTool {
   final PromptLibraryEntriesGetter getEntries;
   final PromptLibraryDeleteEntry deleteEntry;
+  final PromptLibraryDeleteEntries? deleteEntries;
 
   DeletePromptLibraryEntryTool({
     required this.getEntries,
     required this.deleteEntry,
+    this.deleteEntries,
   }) : super(
          name: 'delete_prompt_library_entry',
          label: '删除词库条目',
@@ -62,8 +64,13 @@ class DeletePromptLibraryEntryTool extends AgentTool {
       );
     }
 
-    for (final target in targets) {
-      await deleteEntry(target.id);
+    final batchDelete = deleteEntries;
+    if (batchDelete != null) {
+      await batchDelete(targets.map((e) => e.id));
+    } else {
+      for (final target in targets) {
+        await deleteEntry(target.id);
+      }
     }
 
     final missing = ids.where((id) => !targets.any((e) => e.id == id)).toList();

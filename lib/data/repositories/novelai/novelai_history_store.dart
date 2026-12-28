@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
@@ -22,6 +23,9 @@ import 'package:path/path.dart' as p;
 class NovelAiHistoryStore {
   static const int maxLruCacheSize = 5;
   static const int maxLruCacheBytes = 64 * 1024 * 1024;
+  static const int maxThumbnailCacheSize = 64;
+  static const int maxThumbnailCacheBytes = 8 * 1024 * 1024;
+  static const int initialThumbnailPreloadCount = 24;
   static const String kCacheDirName = 'cache';
   static const int _thumbnailLoadConcurrency = 4;
 
@@ -37,19 +41,34 @@ class NovelAiHistoryStore {
   static String thumbnailDirOf(String saveDir) =>
       p.join(cacheDirOf(saveDir), 'thumbnails');
 
+  static bool _isDiskBacked(NaiGeneratedImage image) =>
+      image.displayFilePath != null && image.displayFilePath!.isNotEmpty;
+
   final List<NaiGeneratedImage> _history = [];
   final LinkedHashMap<String, Uint8List> _lruImageCache =
       LinkedHashMap<String, Uint8List>();
+  final LinkedHashMap<String, Uint8List> _lruThumbnailCache =
+      LinkedHashMap<String, Uint8List>();
   final ValueNotifier<Map<String, Uint8List>> imageBytesNotifier =
       ValueNotifier(const {});
+  final ValueNotifier<Map<String, Uint8List>> thumbnailBytesNotifier =
+      ValueNotifier(const {});
   final Map<String, Future<Uint8List?>> _imageLoads = {};
+  final Map<String, Future<Uint8List?>> _thumbnailLoads = {};
   final Set<Future<void>> _thumbnailTasks = {};
   final Set<Future<Uint8List?>> _imageReadTasks = {};
   final AsyncLock _historyPersistLock = AsyncLock();
 
   int _cacheEpoch = 0;
   bool _disposed = false;
+  String _lastThumbnailSaveDir = '';
+  Directory? _unbackedSpillDir;
+  int _spillSeq = 0;
+  final Set<String> _spilledFilePaths = {};
   MediaGalleryExportFn? galleryExportFn;
+
+  String? Function(String imageId, Uint8List bytes)?
+  spillUnbackedWriterForTesting;
 
   List<NaiGeneratedImage> get history => List.unmodifiable(_history);
 
@@ -58,7 +77,15 @@ class NovelAiHistoryStore {
   Map<String, Uint8List> get lruImageCache =>
       UnmodifiableMapView(_lruImageCache);
 
+  Map<String, Uint8List> get lruThumbnailCache =>
+      UnmodifiableMapView(_lruThumbnailCache);
+
   int get cachedImageByteCount => _lruImageCache.values.fold(
+    0,
+    (total, bytes) => total + bytes.lengthInBytes,
+  );
+
+  int get cachedThumbnailByteCount => _lruThumbnailCache.values.fold(
     0,
     (total, bytes) => total + bytes.lengthInBytes,
   );
@@ -75,7 +102,9 @@ class NovelAiHistoryStore {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _cleanupAllSpilledFilesSync();
     imageBytesNotifier.dispose();
+    thumbnailBytesNotifier.dispose();
   }
 
   void evictImageCache() => clearImageCache();
@@ -84,12 +113,122 @@ class NovelAiHistoryStore {
     _cacheEpoch++;
     _lruImageCache.clear();
     _imageLoads.clear();
+    _lruThumbnailCache.clear();
+    _thumbnailLoads.clear();
+    for (var i = 0; i < _history.length; i++) {
+      final item = _history[i];
+      if (_isDiskBacked(item) && item.thumbnailBytes != null) {
+        _history[i] = item.copyWith(clearThumbnailBytes: true);
+      }
+    }
     publishImageCache();
+    publishThumbnailCache();
   }
 
   void publishImageCache() {
     if (_disposed) return;
     imageBytesNotifier.value = Map.unmodifiable(_lruImageCache);
+  }
+
+  void publishThumbnailCache() {
+    if (_disposed) return;
+    thumbnailBytesNotifier.value = Map.unmodifiable(_lruThumbnailCache);
+  }
+
+  Uint8List? getThumbnailBytes(NaiGeneratedImage image) {
+    final cached = _lruThumbnailCache.remove(image.id);
+    if (cached != null) {
+      _lruThumbnailCache[image.id] = cached;
+      return cached;
+    }
+    final inline = image.thumbnailBytes;
+    if (inline != null && inline.isNotEmpty) {
+      return inline;
+    }
+    return null;
+  }
+
+  void cacheThumbnailBytes(String id, Uint8List bytes, {bool publish = true}) {
+    if (bytes.isEmpty) return;
+    _lruThumbnailCache.remove(id);
+    _lruThumbnailCache[id] = bytes;
+    final idx = _history.indexWhere((img) => img.id == id);
+    if (idx >= 0) {
+      _history[idx] = _history[idx].copyWith(thumbnailBytes: bytes);
+    }
+    while (_lruThumbnailCache.length > maxThumbnailCacheSize ||
+        (_lruThumbnailCache.length > 1 &&
+            cachedThumbnailByteCount > maxThumbnailCacheBytes)) {
+      final evictedId = _lruThumbnailCache.keys.first;
+      _lruThumbnailCache.remove(evictedId);
+      final evictedIdx = _history.indexWhere((img) => img.id == evictedId);
+      if (evictedIdx >= 0 && _isDiskBacked(_history[evictedIdx])) {
+        _history[evictedIdx] = _history[evictedIdx].copyWith(
+          clearThumbnailBytes: true,
+        );
+      }
+    }
+    if (publish) {
+      publishThumbnailCache();
+    }
+  }
+
+  Future<Uint8List?> loadThumbnailBytes(
+    NaiGeneratedImage image, {
+    String? saveDir,
+  }) {
+    final cached = _lruThumbnailCache.remove(image.id);
+    if (cached != null) {
+      _lruThumbnailCache[image.id] = cached;
+      return Future.value(cached);
+    }
+    final path = image.displayFilePath;
+    if (path == null || path.isEmpty) {
+      final inline = image.thumbnailBytes;
+      return Future.value(inline != null && inline.isNotEmpty ? inline : null);
+    }
+    final pending = _thumbnailLoads[image.id];
+    if (pending != null) return pending;
+
+    final epoch = _cacheEpoch;
+    final effectiveSaveDir = (saveDir != null && saveDir.isNotEmpty)
+        ? saveDir
+        : _lastThumbnailSaveDir;
+    final cacheDir = effectiveSaveDir.isNotEmpty
+        ? thumbnailDirOf(effectiveSaveDir)
+        : p.join(p.dirname(path), 'thumbnails');
+
+    final task = _readThumbnailBytes(image.id, path, cacheDir, epoch);
+    _thumbnailLoads[image.id] = task;
+    final tracked = task.then<void>((_) {});
+    _thumbnailTasks.add(tracked);
+    return task.whenComplete(() {
+      _thumbnailTasks.remove(tracked);
+      if (identical(_thumbnailLoads[image.id], task)) {
+        unawaited(_thumbnailLoads.remove(image.id));
+      }
+    });
+  }
+
+  Future<Uint8List?> _readThumbnailBytes(
+    String id,
+    String sourcePath,
+    String cacheDir,
+    int epoch,
+  ) async {
+    await Future<void>.value();
+    if (epoch != _cacheEpoch || _disposed) return null;
+    final thumb = await ImageThumbnailService.load(
+      sourcePath: sourcePath,
+      cacheDirectory: cacheDir,
+    );
+    if (thumb != null &&
+        thumb.isNotEmpty &&
+        epoch == _cacheEpoch &&
+        !_disposed) {
+      cacheThumbnailBytes(id, thumb);
+    }
+    return thumb;
   }
 
   void cacheImageBytes(String id, Uint8List bytes) {
@@ -211,40 +350,35 @@ class NovelAiHistoryStore {
   Future<void> loadHistoryThumbnails({
     required String saveDir,
     VoidCallback? onUpdated,
+    int? limit,
   }) {
-    final task = _loadHistoryThumbnails(saveDir, onUpdated);
+    if (saveDir.isNotEmpty) {
+      _lastThumbnailSaveDir = saveDir;
+    }
+    final task = _loadHistoryThumbnails(saveDir, onUpdated, limit: limit);
     _thumbnailTasks.add(task);
     return task.whenComplete(() => _thumbnailTasks.remove(task));
   }
 
   Future<void> _loadHistoryThumbnails(
     String saveDir,
-    VoidCallback? onUpdated,
-  ) async {
+    VoidCallback? onUpdated, {
+    int? limit,
+  }) async {
     final epoch = _cacheEpoch;
-    final pending = <({String id, String path})>[
+    final allPending = <({String id, String path})>[
       for (final image in _history)
-        if (image.thumbnailBytes == null && image.displayFilePath != null)
+        if (!_lruThumbnailCache.containsKey(image.id) &&
+            image.thumbnailBytes == null &&
+            image.displayFilePath != null)
           (id: image.id, path: image.displayFilePath!),
     ];
+    final pending = (limit != null && limit >= 0 && allPending.length > limit)
+        ? allPending.sublist(0, limit)
+        : allPending;
     if (pending.isEmpty) return;
 
     final thumbDir = thumbnailDirOf(saveDir);
-    Map<String, int> buildIndex() => {
-      for (var i = 0; i < _history.length; i++) _history[i].id: i,
-    };
-    var idToIndex = buildIndex();
-    int resolveIndex(String id) {
-      final cached = idToIndex[id];
-      if (cached != null &&
-          cached < _history.length &&
-          _history[cached].id == id) {
-        return cached;
-      }
-      idToIndex = buildIndex();
-      return idToIndex[id] ?? -1;
-    }
-
     var nextItem = 0;
     var changes = 0;
     final workerCount = math.min(_thumbnailLoadConcurrency, pending.length);
@@ -260,17 +394,185 @@ class NovelAiHistoryStore {
           cacheDirectory: thumbDir,
         );
         if (epoch != _cacheEpoch || _disposed) return;
-        if (thumb == null) continue;
-        final index = resolveIndex(item.id);
-        if (index < 0) continue;
-        _history[index] = _history[index].copyWith(thumbnailBytes: thumb);
-        if (++changes % 4 == 0) onUpdated?.call();
+        if (thumb == null || thumb.isEmpty) continue;
+        cacheThumbnailBytes(item.id, thumb, publish: false);
+        if (++changes % 4 == 0) {
+          publishThumbnailCache();
+          onUpdated?.call();
+        }
       }
     }
 
     await Future.wait(List.generate(workerCount, (_) => worker()));
     if (epoch == _cacheEpoch && !_disposed && changes % 4 != 0) {
+      publishThumbnailCache();
       onUpdated?.call();
+    }
+  }
+
+  Directory _ensureUnbackedSpillDir() {
+    final existing = _unbackedSpillDir;
+    if (existing != null && existing.existsSync()) return existing;
+    final created = Directory.systemTemp.createTempSync('nai_unbacked_spill_');
+    _unbackedSpillDir = created;
+    return created;
+  }
+
+  File _nextSpillFile(String imageId) {
+    final dir = _ensureUnbackedSpillDir();
+    final safeId = imageId.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    return File(p.join(dir.path, '${++_spillSeq}_$safeId.bin'));
+  }
+
+  String? _spillUnbackedImageSync(NaiGeneratedImage item) {
+    try {
+      final writer = spillUnbackedWriterForTesting;
+      if (writer != null) {
+        final path = writer(item.id, item.bytes);
+        if (path != null && path.isNotEmpty) {
+          _spilledFilePaths.add(path);
+          return path;
+        }
+        return null;
+      }
+      final file = _nextSpillFile(item.id);
+      AtomicFileWriter.writeBytesSync(file, item.bytes);
+      _spilledFilePaths.add(file.path);
+      return file.path;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiHistoryStore',
+        operation: 'spillUnbackedImageSync',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<String?> _spillUnbackedImageAsync(NaiGeneratedImage item) async {
+    try {
+      final writer = spillUnbackedWriterForTesting;
+      if (writer != null) {
+        final path = writer(item.id, item.bytes);
+        if (path != null && path.isNotEmpty) {
+          _spilledFilePaths.add(path);
+          return path;
+        }
+        return null;
+      }
+      final file = _nextSpillFile(item.id);
+      await AtomicFileWriter.writeBytes(file, item.bytes);
+      _spilledFilePaths.add(file.path);
+      return file.path;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiHistoryStore',
+        operation: 'spillUnbackedImageAsync',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<void> _deleteSpilledFileAsync(NaiGeneratedImage image) async {
+    final path = image.originalFilePath;
+    if (path != null && _spilledFilePaths.remove(path)) {
+      await BoardLayoutStore.deleteIfExists(File(path));
+    }
+  }
+
+  void _cleanupAllSpilledFilesSync() {
+    _spilledFilePaths.clear();
+    final dir = _unbackedSpillDir;
+    _unbackedSpillDir = null;
+    if (dir != null && dir.existsSync()) {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'NovelAiHistoryStore',
+          operation: 'cleanupSpilledFiles',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
+
+  void _enforceUnbackedHistoryMemoryCapSync({String? protectedImageId}) {
+    var totalUnbackedBytes = 0;
+    for (final item in _history) {
+      if (!_isDiskBacked(item) && item.bytes.isNotEmpty) {
+        totalUnbackedBytes += item.bytes.lengthInBytes;
+      }
+    }
+    if (totalUnbackedBytes <= maxLruCacheBytes) return;
+
+    for (var i = _history.length - 1; i >= 0; i--) {
+      if (totalUnbackedBytes <= maxLruCacheBytes) break;
+      final item = _history[i];
+      if (_isDiskBacked(item) ||
+          item.bytes.isEmpty ||
+          item.id == protectedImageId) {
+        continue;
+      }
+      final spillPath = _spillUnbackedImageSync(item);
+      if (spillPath == null) continue;
+      totalUnbackedBytes -= item.bytes.lengthInBytes;
+      _history[i] = item.copyWith(
+        bytes: Uint8List(0),
+        originalFilePath: spillPath,
+      );
+    }
+  }
+
+  Future<void> _enforceUnbackedHistoryMemoryCapAsync({
+    String? protectedImageId,
+  }) async {
+    var totalUnbackedBytes = 0;
+    final candidates = <NaiGeneratedImage>[];
+    for (var i = _history.length - 1; i >= 0; i--) {
+      final item = _history[i];
+      if (!_isDiskBacked(item) && item.bytes.isNotEmpty) {
+        totalUnbackedBytes += item.bytes.lengthInBytes;
+        if (item.id != protectedImageId) {
+          candidates.add(item);
+        }
+      }
+    }
+    if (totalUnbackedBytes <= maxLruCacheBytes) return;
+
+    for (final candidate in candidates) {
+      if (totalUnbackedBytes <= maxLruCacheBytes || _disposed) break;
+      final currentIdx = _history.indexWhere((img) => img.id == candidate.id);
+      if (currentIdx < 0) continue;
+      final current = _history[currentIdx];
+      if (_isDiskBacked(current) || current.bytes.isEmpty) continue;
+
+      final spillPath = await _spillUnbackedImageAsync(current);
+      if (spillPath == null) continue;
+
+      final postIdx = _history.indexWhere((img) => img.id == candidate.id);
+      if (_disposed || postIdx < 0) {
+        if (_spilledFilePaths.remove(spillPath)) {
+          await BoardLayoutStore.deleteIfExists(File(spillPath));
+        }
+        continue;
+      }
+      final latest = _history[postIdx];
+      if (_isDiskBacked(latest) || latest.bytes.isEmpty) {
+        if (_spilledFilePaths.remove(spillPath)) {
+          await BoardLayoutStore.deleteIfExists(File(spillPath));
+        }
+        continue;
+      }
+      totalUnbackedBytes -= latest.bytes.lengthInBytes;
+      _history[postIdx] = latest.copyWith(
+        bytes: Uint8List(0),
+        originalFilePath: spillPath,
+      );
     }
   }
 
@@ -283,16 +585,25 @@ class NovelAiHistoryStore {
     final removed = _history.sublist(effectiveMax);
     _history.removeRange(effectiveMax, _history.length);
     var evictedFromLru = false;
+    var evictedFromThumbLru = false;
     for (final image in removed) {
       if (_lruImageCache.remove(image.id) != null) {
         evictedFromLru = true;
       }
+      if (_lruThumbnailCache.remove(image.id) != null) {
+        evictedFromThumbLru = true;
+      }
       if (saveDir.isNotEmpty) {
         await deleteImageCache(image, saveDir);
+      } else {
+        await _deleteSpilledFileAsync(image);
       }
     }
     if (evictedFromLru) {
       publishImageCache();
+    }
+    if (evictedFromThumbLru) {
+      publishThumbnailCache();
     }
   }
 
@@ -370,7 +681,8 @@ class NovelAiHistoryStore {
       if (path != null) {
         await ImageThumbnailService.remove(path, thumbnailDirOf(saveDir));
       }
-      if (path != null && isCacheFilePath(saveDir, path)) {
+      if (path != null &&
+          (isCacheFilePath(saveDir, path) || _spilledFilePaths.remove(path))) {
         await BoardLayoutStore.deleteIfExists(File(path));
       }
     }
@@ -502,6 +814,10 @@ class NovelAiHistoryStore {
       isImportedReference: isImportedReference,
     );
     _history.insert(0, historySnapshot(image));
+    if (thumb != null && thumb.isNotEmpty && _isDiskBacked(image)) {
+      cacheThumbnailBytes(id, thumb);
+    }
+    await _enforceUnbackedHistoryMemoryCapAsync(protectedImageId: id);
     return image;
   }
 
@@ -537,6 +853,9 @@ class NovelAiHistoryStore {
     if (_lruImageCache.remove(imageId) != null) {
       publishImageCache();
     }
+    if (_lruThumbnailCache.remove(imageId) != null) {
+      publishThumbnailCache();
+    }
     final removedImage = _history.removeAt(index);
     await deleteImageCache(removedImage, saveDir);
 
@@ -559,6 +878,7 @@ class NovelAiHistoryStore {
 
   void clearHistory({String? saveDir}) {
     _history.clear();
+    _cleanupAllSpilledFilesSync();
     clearImageCache();
     if (saveDir != null && saveDir.isNotEmpty) {
       final historyFile = File(p.join(saveDir, 'image_history.json'));
@@ -592,6 +912,11 @@ class NovelAiHistoryStore {
     if (image.bytes.isNotEmpty) {
       cacheImageBytes(image.id, image.bytes);
     }
+    final thumb = image.thumbnailBytes;
+    if (thumb != null && thumb.isNotEmpty && _isDiskBacked(image)) {
+      cacheThumbnailBytes(image.id, thumb);
+    }
+    _enforceUnbackedHistoryMemoryCapSync(protectedImageId: image.id);
   }
 }
 

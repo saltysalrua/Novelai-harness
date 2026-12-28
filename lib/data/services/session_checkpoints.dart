@@ -4,8 +4,13 @@ part of 'session_log_service.dart';
 /// 留下历史检查点，避免为线性对话的每一条消息重复保存整个 messageIds。
 class _SessionCheckpoints {
   static const _historyKey = r'harness$branchCheckpoints';
+  static const int maxSavedCheckpoints = 32;
   final _saved = <String, Map<String, Object?>>{};
   Map<String, Object?> current = const {};
+
+  int get savedCount => _saved.length;
+
+  bool hasSaved(String entryId) => _saved.containsKey(entryId);
 
   static Map<String, Object?> _payload(Map<String, Object?> state) =>
       Map<String, Object?>.of(state)
@@ -72,9 +77,35 @@ class _SessionCheckpoints {
     }
   }
 
-  void move(String? previous, List<SessionEntryMeta> path) {
-    if (previous != null && current.isNotEmpty) _saved[previous] = current;
+  void prune({Set<String> protectedIds = const {}}) {
+    if (_saved.length <= maxSavedCheckpoints) return;
+    final evictable = <String>[
+      for (final key in _saved.keys)
+        if (!protectedIds.contains(key)) key,
+    ];
+    for (final key in evictable) {
+      if (_saved.length <= maxSavedCheckpoints) break;
+      _saved.remove(key);
+    }
+  }
+
+  void move(
+    String? previous,
+    List<SessionEntryMeta> path, {
+    Set<String> protectedIds = const {},
+  }) {
+    if (previous != null && current.isNotEmpty) {
+      _saved.remove(previous);
+      _saved[previous] = current;
+    }
     _select(path);
+    final leafId = path.isNotEmpty ? path.last.id : null;
+    prune(
+      protectedIds: {
+        ...protectedIds,
+        if (leafId != null && leafId.isNotEmpty) leafId,
+      },
+    );
   }
 
   static String _content(Map<String, Object?> state) => jsonEncode(
@@ -83,18 +114,30 @@ class _SessionCheckpoints {
       ..remove('replySequence'),
   );
 
-  void save(String? leaf, Map<String, Object?> state) {
+  void save(
+    String? leaf,
+    Map<String, Object?> state, {
+    Set<String> protectedIds = const {},
+  }) {
     final next = _payload(state);
     if (leaf != null &&
         (_saved.containsKey(leaf) || _content(current) != _content(next))) {
+      _saved.remove(leaf);
       _saved[leaf] = next;
+      prune(protectedIds: {...protectedIds, leaf});
     }
     current = next;
   }
 
-  String encode(String? leaf) => jsonEncode({
+  Map<String, Object?> snapshotPayload(String? leaf) => <String, Object?>{
     ...current,
     kSessionLeafEntryIdKey: ?leaf,
-    if (_saved.isNotEmpty) _historyKey: _saved,
-  });
+    if (_saved.isNotEmpty)
+      _historyKey: <String, Object?>{
+        for (final entry in _saved.entries)
+          entry.key: Map<String, Object?>.of(entry.value),
+      },
+  };
+
+  String encode(String? leaf) => jsonEncode(snapshotPayload(leaf));
 }

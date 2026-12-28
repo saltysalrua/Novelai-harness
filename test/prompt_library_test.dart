@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,8 +9,12 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_inbox_store.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_preview_asset_store.dart';
+import 'package:novelai_harness/data/services/prompt_library/prompt_library_sync_metadata_store.dart';
 import 'package:novelai_harness/data/services/prompt_library_search.dart';
 import 'package:novelai_harness/data/services/prompt_library_service.dart';
 import 'package:novelai_harness/data/services/prompt_library_vector_service.dart';
@@ -18,6 +23,7 @@ import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
+import 'package:path/path.dart' as p;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -2199,5 +2205,225 @@ void main() {
         db.close();
       }
     });
+  });
+
+  group('PromptLibraryService Cache, Batch & Suggestion Index', () {
+    test(
+      'batch addEntries/updateEntries/deleteEntries perform single disk write and zero redundant reads',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('pl_batch_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final svc = PromptLibraryService.forTesting();
+        svc.setCustomStorageDirectory(dir.path);
+
+        await svc.loadEntries();
+        final readsAfterInit = svc.debugEntriesReadCount;
+        final writesAfterInit = svc.debugEntriesWriteCount;
+
+        final now = DateTime.now();
+        final items = List.generate(
+          5,
+          (i) => PromptComboEntry(
+            id: 'batch_$i',
+            title: 'Title $i',
+            category: '风格',
+            prompt: 'tag_$i, masterpiece',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+        await svc.addEntries(items);
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(1));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        await svc.updateEntries(
+          items
+              .map((e) => e.copyWith(title: '${e.title} updated'))
+              .toList(growable: false),
+        );
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(2));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        final deleted = await svc.deleteEntries(
+          items.take(3).map((e) => e.id).toList(growable: false),
+        );
+        expect(deleted, equals(3));
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(3));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        final remaining = await svc.loadEntries();
+        expect(
+          remaining.map((e) => e.id),
+          unorderedEquals(['batch_3', 'batch_4']),
+        );
+      },
+    );
+
+    test(
+      'searchAsSuggestions reuses cached normalized entry index across repeated queries',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('pl_suggest_idx_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final svc = PromptLibraryService.forTesting();
+        svc.setCustomStorageDirectory(dir.path);
+
+        final now = DateTime.now();
+        await svc.addEntries([
+          PromptComboEntry(
+            id: 's1',
+            title: 'Starlight Girl',
+            category: '角色',
+            prompt: 'starry sky, glowing eyes',
+            tags: const ['fantasy', 'night'],
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptComboEntry(
+            id: 's2',
+            title: 'Watercolor Forest',
+            category: '风格',
+            prompt: 'watercolor, sunlit trees',
+            tags: const ['nature'],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+
+        final r1 = svc.searchAsSuggestions('star');
+        expect(r1, hasLength(1));
+        final buildsAfterFirst = svc.debugSuggestionIndexBuildCount;
+        expect(buildsAfterFirst, greaterThan(0));
+
+        final r2 = svc.searchAsSuggestions('water');
+        expect(r2, hasLength(1));
+        final r3 = svc.searchAsSuggestions('fantasy');
+        expect(r3, hasLength(1));
+        expect(svc.debugSuggestionIndexBuildCount, equals(buildsAfterFirst));
+      },
+    );
+
+    test(
+      'PromptLibraryInboxStore serializes concurrent load/add and preserves last good cache on write failure',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('pl_inbox_race_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final writeStarted = Completer<void>();
+        final releaseFirstWrite = Completer<void>();
+        var pauseNextWrite = true;
+        var failNextWrite = false;
+
+        Future<File> resolveFile(String name) async =>
+            File(p.join(dir.path, name));
+
+        Future<void> controlledAtomicWrite(File file, String content) async {
+          if (failNextWrite) {
+            throw const FileSystemException('injected write failure');
+          }
+          if (pauseNextWrite) {
+            pauseNextWrite = false;
+            writeStarted.complete();
+            await releaseFirstWrite.future;
+          }
+          await AtomicFileWriter.writeString(file, content);
+        }
+
+        final syncMeta = PromptLibrarySyncMetadataStore(
+          resolveDataFile: resolveFile,
+          atomicWriteString: AtomicFileWriter.writeString,
+        );
+        final previewAssets = PromptLibraryPreviewAssetStore(
+          resolveBaseDirectoryPath: () async => dir.path,
+          resolvePreviewDirectory: () async {
+            final d = Directory(p.join(dir.path, 'prompt_previews'));
+            if (!d.existsSync()) d.createSync(recursive: true);
+            return d;
+          },
+        );
+        final store = PromptLibraryInboxStore(
+          resolveDataFile: resolveFile,
+          atomicWriteString: controlledAtomicWrite,
+          loadEntries: () async => const [],
+          syncMetadata: syncMeta,
+          previewAssets: previewAssets,
+        );
+
+        final now = DateTime.now().toUtc();
+        final itemA = PromptInboxItem(
+          id: 'inbox_a',
+          prompt: 'prompt_a',
+          createdAt: now,
+          updatedAt: now,
+        );
+        final itemB = PromptInboxItem(
+          id: 'inbox_b',
+          prompt: 'prompt_b',
+          createdAt: now.add(const Duration(seconds: 1)),
+          updatedAt: now.add(const Duration(seconds: 1)),
+        );
+        final itemC = PromptInboxItem(
+          id: 'inbox_c',
+          prompt: 'prompt_c',
+          createdAt: now.add(const Duration(seconds: 2)),
+          updatedAt: now.add(const Duration(seconds: 2)),
+        );
+
+        // Start adding A and pause before the atomic write hits disk.
+        final addAFuture = store.addInboxItem(itemA);
+        await writeStarted.future;
+
+        // Cache must not publish A before the write succeeds.
+        expect(store.cachedInboxItems, isEmpty);
+
+        // Concurrent loadInboxItems() must wait behind the mutex, not read empty disk.
+        var loadCompleted = false;
+        final concurrentLoad = store.loadInboxItems().then((items) {
+          loadCompleted = true;
+          return items;
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(loadCompleted, isFalse);
+
+        // Release A's write; both addA and concurrentLoad complete consistently.
+        releaseFirstWrite.complete();
+        await addAFuture;
+        final loadedAfterA = await concurrentLoad;
+        expect(loadedAfterA.map((e) => e.id), equals(['inbox_a']));
+        expect(store.cachedInboxItems.map((e) => e.id), equals(['inbox_a']));
+
+        // Adding B must keep A on both cache and disk.
+        await store.addInboxItem(itemB);
+        expect(
+          store.cachedInboxItems.map((e) => e.id),
+          equals(['inbox_b', 'inbox_a']),
+        );
+        final reloaded = await store.loadInboxItems();
+        expect(reloaded.map((e) => e.id), equals(['inbox_b', 'inbox_a']));
+
+        // Failed write must preserve the last successful cache and disk state.
+        failNextWrite = true;
+        await expectLater(
+          store.addInboxItem(itemC),
+          throwsA(isA<FileSystemException>()),
+        );
+        failNextWrite = false;
+        expect(
+          store.cachedInboxItems.map((e) => e.id),
+          equals(['inbox_b', 'inbox_a']),
+        );
+        final reloadedAfterFailure = await store.loadInboxItems();
+        expect(
+          reloadedAfterFailure.map((e) => e.id),
+          equals(['inbox_b', 'inbox_a']),
+        );
+      },
+    );
   });
 }

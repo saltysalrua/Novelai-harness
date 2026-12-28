@@ -48,12 +48,23 @@ typedef PromptLibraryVisionChecker = bool Function();
 typedef PromptLibraryAddEntry =
     Future<PromptComboEntry> Function(PromptComboEntry entry);
 
+/// 词库条目批量新增回调
+typedef PromptLibraryAddEntries =
+    Future<List<PromptComboEntry>> Function(List<PromptComboEntry> entries);
+
 /// 词库条目更新回调
 typedef PromptLibraryUpdateEntry =
     Future<void> Function(PromptComboEntry entry);
 
+/// 词库条目批量更新回调
+typedef PromptLibraryUpdateEntries =
+    Future<void> Function(List<PromptComboEntry> entries);
+
 /// 词库条目删除回调
 typedef PromptLibraryDeleteEntry = Future<void> Function(String id);
+
+/// 词库条目批量删除回调
+typedef PromptLibraryDeleteEntries = Future<int> Function(Iterable<String> ids);
 
 /// 画板历史图片列表获取器 (从新到旧，索引 0 为最新)
 typedef PromptLibraryHistoryGetter = List<NaiGeneratedImage> Function();

@@ -261,7 +261,8 @@ class _CanvasImageCardState extends State<CanvasImageCard> {
                               cacheWidth: cacheWidth,
                               frameBuilder: (context, child, frame, wasSync) {
                                 if (wasSync || frame != null) return child;
-                                final thumb = item.thumbnailBytes;
+                                final thumb = viewModel.canvas
+                                    .getThumbnailBytes(item);
                                 if (thumb != null && thumb.isNotEmpty) {
                                   return Image.memory(
                                     thumb,
@@ -373,7 +374,7 @@ class _CanvasImageBytesSlotState extends State<_CanvasImageBytesSlot> {
   @override
   Widget build(BuildContext context) {
     final fullBytes = _cachedBytes;
-    final thumb = widget.item.thumbnailBytes;
+    final thumb = widget.viewModel.canvas.getThumbnailBytes(widget.item);
     final displayBytes = (fullBytes != null && fullBytes.isNotEmpty)
         ? fullBytes
         : ((thumb != null && thumb.isNotEmpty) ? thumb : null);
