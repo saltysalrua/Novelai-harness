@@ -299,7 +299,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final nextZoom = AppUiZoomController.instance.zoom.value;
     if ((_appearanceDraft.uiZoom - nextZoom).abs() < 0.0001) return;
     _appearanceDraft.uiZoom = nextZoom;
-    _appearanceDirty = _isAppearanceDirty(widget.viewModel.config);
+    _appearanceDirty = _isAppearanceDirty(
+      widget.viewModel.config.copyWith(uiZoom: nextZoom),
+    );
     _syncUnsavedNotifier();
     setState(() {});
   }

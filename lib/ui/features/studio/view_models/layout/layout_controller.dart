@@ -136,8 +136,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   double zoomOutUi() => _applyUiZoom(-AppUiZoomController.step);
 
   void resetUiZoom() {
-    _uiZoomController.reset();
     _host.syncUiZoomInMemory(1.0);
+    _uiZoomController.reset();
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = null;
     _uiZoomDirty = false;
@@ -145,8 +145,12 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   double _applyUiZoom(double delta) {
+    final nextZoom = AppUiZoomController.resolveAdjusted(
+      _uiZoomController.zoom.value,
+      delta,
+    );
+    _host.syncUiZoomInMemory(nextZoom);
     final value = _uiZoomController.adjust(delta);
-    _host.syncUiZoomInMemory(value);
     _uiZoomDirty = true;
     _uiZoomSaveTimer?.cancel();
     _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {

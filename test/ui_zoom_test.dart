@@ -69,6 +69,19 @@ void main() {
       expect(controller.zoom.value, ConfigService.minUiZoom);
     });
 
+    test('连续 5% 步进不累积浮点漂移', () {
+      final controller = AppUiZoomController.instance;
+      for (var i = 0; i < 5; i++) {
+        controller.adjust(AppUiZoomController.step);
+      }
+      expect(controller.zoom.value, 1.25);
+
+      for (var i = 0; i < 5; i++) {
+        controller.adjust(-AppUiZoomController.step);
+      }
+      expect(controller.zoom.value, 1.0);
+    });
+
     test('syncFromConfig 同步且同值不通知', () {
       final controller = AppUiZoomController.instance;
       controller.syncFromConfig(const AppConfig(uiZoom: 1.5));

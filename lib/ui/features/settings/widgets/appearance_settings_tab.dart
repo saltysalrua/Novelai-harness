@@ -558,12 +558,20 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
       valueListenable: AppUiZoomController.instance.zoom,
       builder: (context, _, _) {
         final currentZoom = _draft.uiZoom;
-        final zoomItems = presetZooms.contains(currentZoom)
+        double? matchedPreset;
+        for (final preset in presetZooms) {
+          if ((preset - currentZoom).abs() < 0.001) {
+            matchedPreset = preset;
+            break;
+          }
+        }
+        final effectiveZoom = matchedPreset ?? currentZoom;
+        final zoomItems = matchedPreset != null
             ? presetZooms
-            : (<double>[...presetZooms, currentZoom]..sort());
+            : (<double>[...presetZooms, effectiveZoom]..sort());
         final tile = AppDropdownRowTile<double>.simple(
           title: l10n.settingsUiZoom,
-          value: currentZoom,
+          value: effectiveZoom,
           items: zoomItems,
           labelOf: (zoom) => '${(zoom * 100).round()}%',
           onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
