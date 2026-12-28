@@ -135,7 +135,16 @@ class AppTooltip extends StatefulWidget {
 class _AppTooltipState extends State<AppTooltip>
     with SingleTickerProviderStateMixin {
   static const Duration _coldEnterDuration = Duration(milliseconds: 140);
-  static const Duration _longPressShowDuration = Duration(milliseconds: 1600);
+  static const Duration _defaultShowDuration = Duration(milliseconds: 1600);
+
+  // 与 Flutter RawTooltip 一致，鼠标只走悬停，避免长按抢走点击或拖拽。
+  static const _triggerDevices = <PointerDeviceKind>{
+    PointerDeviceKind.touch,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.unknown,
+  };
 
   final OverlayPortalController _portalController = OverlayPortalController();
   late final AnimationController _animController;
@@ -213,25 +222,24 @@ class _AppTooltipState extends State<AppTooltip>
     }
   }
 
-  void _handleLongPress() {
+  void _showFromTouch() {
     if (widget.message.trim().isEmpty) return;
     _waitTimer?.cancel();
     _autoHideTimer?.cancel();
     _show(instant: false);
-    _autoHideTimer = Timer(widget.showDuration ?? _longPressShowDuration, () {
-      if (!mounted) return;
-      _hideImmediately(releaseCoordinator: false);
-    });
   }
 
   void _handleTap() {
-    if (widget.message.trim().isEmpty) return;
-    _waitTimer?.cancel();
+    _showFromTouch();
+    _scheduleTouchDismiss();
+  }
+
+  void _scheduleTouchDismiss() {
+    if (!_isVisible || _pointerInside) return;
     _autoHideTimer?.cancel();
-    _show(instant: false);
-    _autoHideTimer = Timer(widget.showDuration ?? _longPressShowDuration, () {
+    _autoHideTimer = Timer(widget.showDuration ?? _defaultShowDuration, () {
       if (!mounted) return;
-      _hideImmediately(releaseCoordinator: false);
+      _hideImmediately(releaseCoordinator: true);
     });
   }
 
@@ -368,16 +376,18 @@ class _AppTooltipState extends State<AppTooltip>
       child: widget.child,
     );
 
-    if (widget.triggerMode == TooltipTriggerMode.longPress) {
+    final hasMessage = widget.message.trim().isNotEmpty;
+    final longPress = widget.triggerMode == TooltipTriggerMode.longPress;
+    if (hasMessage &&
+        (longPress || widget.triggerMode == TooltipTriggerMode.tap)) {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onLongPress: _handleLongPress,
-        child: result,
-      );
-    } else if (widget.triggerMode == TooltipTriggerMode.tap) {
-      result = GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: _handleTap,
+        supportedDevices: _triggerDevices,
+        excludeFromSemantics: true,
+        onLongPress: longPress ? _showFromTouch : null,
+        onLongPressUp: longPress ? _scheduleTouchDismiss : null,
+        onLongPressCancel: longPress ? _scheduleTouchDismiss : null,
+        onTap: longPress ? null : _handleTap,
         child: result,
       );
     }
@@ -389,7 +399,7 @@ class _AppTooltipState extends State<AppTooltip>
       child: result,
     );
 
-    if (widget.message.trim().isNotEmpty) {
+    if (hasMessage) {
       // TooltipVisibility(visible: false) 会跳过 Tooltip 内部的 RawTooltip 及其 Semantics：
       // 1) 在 !excludeFromSemantics 时显式挂载 Semantics(tooltip: ...)，保留平台语义识别；
       // 2) 向隐藏的 Tooltip 传入 excludeFromSemantics: true，使 Flutter 3.x 的
