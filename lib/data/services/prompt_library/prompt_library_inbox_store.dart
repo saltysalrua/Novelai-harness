@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -54,7 +53,7 @@ class PromptLibraryInboxStore {
     try {
       assert((debugInboxReadCount++) >= 0);
       final text = await file.readAsString();
-      final decoded = await Isolate.run(() => jsonDecode(text));
+      final decoded = await jsonDecodeIsolated(text);
       if (decoded is List) {
         final list = <PromptInboxItem>[];
         for (final item in decoded) {
@@ -92,7 +91,7 @@ class PromptLibraryInboxStore {
     _cachedInboxItems = snapshot;
     final file = await _resolveDataFile('prompt_library_inbox.json');
     final jsonList = snapshot.map((e) => e.toJson()).toList(growable: false);
-    final encoded = await Isolate.run(() => jsonEncode(jsonList));
+    final encoded = await jsonEncodeIsolated(jsonList);
     assert((debugInboxWriteCount++) >= 0);
     await _atomicWriteString(file, encoded);
   }

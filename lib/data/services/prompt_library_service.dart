@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -143,7 +143,7 @@ class PromptLibraryService {
     try {
       assert((debugEntriesReadCount++) >= 0);
       final text = await file.readAsString();
-      final decoded = await Isolate.run(() => jsonDecode(text));
+      final decoded = await jsonDecodeIsolated(text);
       if (decoded is List) {
         final list = <PromptComboEntry>[];
         for (final item in decoded) {
@@ -185,7 +185,7 @@ class PromptLibraryService {
     _cachedEntries = snapshot;
     final file = await _getStorageFile('prompt_library.json');
     final jsonList = snapshot.map((e) => e.toJson()).toList(growable: false);
-    final encoded = await Isolate.run(() => jsonEncode(jsonList));
+    final encoded = await jsonEncodeIsolated(jsonList);
     assert((debugEntriesWriteCount++) >= 0);
     await _atomicWriteString(file, encoded);
   }

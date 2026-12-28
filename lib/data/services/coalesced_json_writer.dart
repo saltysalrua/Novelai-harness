@@ -1,9 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 
 /// 共享的合并异步 JSON 落盘协调器：
@@ -81,7 +80,7 @@ class CoalescedJsonWriter {
       try {
         // isolate 消息复制得到此时的快照，编码期间的新变更由下一次循环保存。
         final payload = _buildPayload();
-        final encoded = await Isolate.run(() => jsonEncode(payload));
+        final encoded = await jsonEncodeIsolated(payload);
         await AtomicFileWriter.writeString(
           file,
           _trailingNewline ? '$encoded\n' : encoded,
