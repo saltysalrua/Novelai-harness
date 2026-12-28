@@ -752,11 +752,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   }) {
     final bufferSize = _resolveCommittedMaskBufferSize(srcW, srcH);
     if (strokes.isEmpty) {
-      if (_committedMaskImage != null) {
-        _committedMaskImage?.dispose();
-        _committedMaskImage = null;
-        _committedMaskRevision++;
-      }
+      _disposeCommittedMaskImage(defer: true);
       _committedCacheKey = strokes;
       _committedCacheBufferW = bufferSize.width;
       _committedCacheBufferH = bufferSize.height;
@@ -771,8 +767,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
       return _committedMaskImage;
     }
 
-    _committedMaskImage?.dispose();
-    _committedMaskImage = null;
+    _disposeCommittedMaskImage(defer: true);
     final recorder = ui.PictureRecorder();
     final bufferRect = Rect.fromLTWH(
       0,
