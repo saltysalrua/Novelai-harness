@@ -124,7 +124,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
   _ChatPickerSection _section = _ChatPickerSection.models;
   String? _selectedProviderId;
   String? _providerBeforeSearch;
-  late final ValueNotifier<_ModelPickerSnapshot> _snapshotNotifier;
+  late ValueNotifier<_ModelPickerSnapshot> _snapshotNotifier;
 
   _ModelPickerSnapshot _readSnapshot() {
     final vm = widget.viewModel;
@@ -176,10 +176,12 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
     if (!identical(oldWidget.viewModel, widget.viewModel)) {
       _detachListeners(oldWidget.viewModel);
       _attachListeners(widget.viewModel);
-      _selectedProviderId = widget.viewModel.config.activeLlmProvider.id;
+      final next = _readSnapshot();
+      _snapshotNotifier.dispose();
+      _snapshotNotifier = ValueNotifier<_ModelPickerSnapshot>(next);
+      _selectedProviderId = next.activeProvider.id;
       _providerBeforeSearch = null;
     }
-    _syncSnapshot();
   }
 
   @override
@@ -441,10 +443,12 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                           presets: filteredPresets,
                           currentPresetId: currentPresetId,
                           onSelectPresetId: (id) {
-                            final preset = widget.viewModel.presets.firstWhere(
-                              (p) => p.id == id,
-                            );
-                            widget.viewModel.selectPreset(preset);
+                            for (final preset in widget.viewModel.presets) {
+                              if (preset.id == id) {
+                                widget.viewModel.selectPreset(preset);
+                                return;
+                              }
+                            }
                           },
                         )
                       : _ModelPickerModelList(
@@ -613,21 +617,19 @@ class _ModelPickerThinkingBar extends StatelessWidget {
         builder: (context, constraints) {
           final maxWidth = constraints.maxWidth;
           final useStacked = availableLevels.length >= 4 || maxWidth < 340;
-          final useScrollable = availableLevels.length >= 5 && maxWidth < 280;
-          final labelRow = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.psychology_outlined, size: 15, color: colors.primary),
-              const SizedBox(width: 6),
-              Text(
-                l10n.settingsModelThinkingEffort,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
+          final useScrollable = availableLevels.length >= 5 && maxWidth < 310;
+          final labelRow = AppIconLabel(
+            leading: Icon(
+              Icons.psychology_outlined,
+              size: 15,
+              color: colors.primary,
+            ),
+            label: l10n.settingsModelThinkingEffort,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: colors.textSecondary,
+            ),
           );
           final segmentedBar = AppSegmentedCardBar<ThinkingEffort>(
             items: [

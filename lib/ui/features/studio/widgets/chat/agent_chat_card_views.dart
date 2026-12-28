@@ -13,82 +13,72 @@ extension _AgentChatCardViews on AgentChatCardState {
       onSent: _scrollToBottom,
     );
 
-    return BackdropGroup(
-      backdropKey: _compactBackdropKey,
-      child: AppFloatingDockBlurScope(
-        suspendBlur: _blurMotionController,
-        controller: _blurMotionController,
-        blurPills: false,
-        child: ColoredBox(
-          color: colors.cardBackground,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: _buildChatMessageStage(
-                  floatingChrome: true,
-                  listPadding: EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    topReserve,
-                    AppSpacing.md,
-                    bottomReserve,
-                  ),
-                  scrollButtonBottom: mediaPadding.bottom + 98.0,
-                  compactKeyboardAwareScrollButton: true,
-                ),
+    return ColoredBox(
+      color: colors.cardBackground,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: _buildChatMessageStage(
+              floatingChrome: true,
+              listPadding: EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                topReserve,
+                AppSpacing.md,
+                bottomReserve,
               ),
-
-              // 顶部柔和渐隐遮罩 + 无框色阶悬浮控制栏
-              Positioned.fill(
-                child: AppFloatingHeaderScrim(
-                  scrimHeight: topReserve + 8,
-                  scrimColor: colors.cardBackground,
-                  smooth: true,
-                  header: _buildCompactFloatingHeaderBar(),
-                ),
-              ),
-
-              // 底部柔和渐隐遮罩（滚动消息在悬浮输入胶囊与双圆点指示器后方平滑淡出）
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: AppEdgeScrim.smooth(
-                  side: AppEdgeScrimSide.bottom,
-                  height: mediaPadding.bottom + 76,
-                  scrimColor: colors.cardBackground,
-                ),
-              ),
-
-              // 底部无框色阶悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SafeArea(
-                  top: false,
-                  child: Builder(
-                    builder: (insetsContext) {
-                      final keyboardVisible =
-                          MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
-                      return AnimatedPadding(
-                        duration: AppMotion.resolveDuration(
-                          insetsContext,
-                          AppMotionDurations.quick,
-                        ),
-                        curve: AppMotionCurves.smoothOut,
-                        padding: EdgeInsets.only(
-                          bottom: keyboardVisible ? 0 : 20,
-                        ),
-                        child: inputBar,
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
+              scrollButtonBottom: mediaPadding.bottom + 98.0,
+              compactKeyboardAwareScrollButton: true,
+            ),
           ),
-        ),
+
+          // 顶部柔和渐隐遮罩 + 无框色阶悬浮控制栏
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + 8,
+              scrimColor: colors.cardBackground,
+              smooth: true,
+              header: _buildCompactFloatingHeaderBar(),
+            ),
+          ),
+
+          // 底部柔和渐隐遮罩（滚动消息在悬浮输入胶囊与双圆点指示器后方平滑淡出）
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppEdgeScrim.smooth(
+              side: AppEdgeScrimSide.bottom,
+              height: mediaPadding.bottom + 76,
+              scrimColor: colors.cardBackground,
+            ),
+          ),
+
+          // 底部无框色阶悬浮胶囊输入栏 (仅此处局部监听 viewInsets，键盘升降动画期间消息流零重建)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SafeArea(
+              top: false,
+              child: Builder(
+                builder: (insetsContext) {
+                  final keyboardVisible =
+                      MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
+                  return AnimatedPadding(
+                    duration: AppMotion.resolveDuration(
+                      insetsContext,
+                      AppMotionDurations.quick,
+                    ),
+                    curve: AppMotionCurves.smoothOut,
+                    padding: EdgeInsets.only(bottom: keyboardVisible ? 0 : 20),
+                    child: inputBar,
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

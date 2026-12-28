@@ -94,7 +94,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }
 
   bool _handleCompactScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification &&
+    if (notification.metrics.axis == Axis.vertical &&
+        notification is ScrollUpdateNotification &&
         notification.scrollDelta != null &&
         notification.scrollDelta != 0) {
       _blurMotionController.pulseMotion();

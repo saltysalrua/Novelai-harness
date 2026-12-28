@@ -172,24 +172,14 @@ class MobileUnifiedInpaintWorkspaceState
     }
   }
 
-  final BackdropKey _paramsBackdropKey = BackdropKey();
-  final AppFloatingDockMotionController _paramsBlurMotionController =
-      AppFloatingDockMotionController();
+  static final ValueNotifier<bool> _neverSuspendBlur = ValueNotifier<bool>(
+    false,
+  );
 
   @override
   void dispose() {
-    _paramsBlurMotionController.dispose();
     widget.viewModel.inpaint.removeListener(_onInpaintChanged);
     super.dispose();
-  }
-
-  bool _handleParamsScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification &&
-        notification.scrollDelta != null &&
-        notification.scrollDelta != 0) {
-      _paramsBlurMotionController.pulseMotion();
-    }
-    return false;
   }
 
   void _onInpaintChanged() {
@@ -255,122 +245,114 @@ class MobileUnifiedInpaintWorkspaceState
               slideOffset: AppMotionDistances.medium,
               enableBlur: false,
               maintainState: true,
-              child: BackdropGroup(
-                backdropKey: _paramsBackdropKey,
-                child: AppFloatingDockBlurScope(
-                  suspendBlur: _paramsBlurMotionController,
-                  controller: _paramsBlurMotionController,
-                  blurPills: false,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: _handleParamsScrollNotification,
-                    child: ColoredBox(
-                      color: colors.canvasBackground,
-                      child: SafeArea(
-                        child: Stack(
-                          fit: StackFit.expand,
+              child: AppFloatingDockBlurScope(
+                suspendBlur: _neverSuspendBlur,
+                blurPills: false,
+                child: ColoredBox(
+                  color: colors.canvasBackground,
+                  child: SafeArea(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)，底部柔和渐隐过渡到操作栏
-                                Expanded(
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Positioned.fill(
-                                        child: InpaintPage(
-                                          viewModel: vm,
-                                          showHeader: false,
-                                          topContentInset: 54,
-                                        ),
-                                      ),
-                                      const Positioned(
-                                        bottom: 0,
-                                        left: 0,
-                                        right: 0,
-                                        child: AppEdgeScrim(
-                                          side: AppEdgeScrimSide.bottom,
-                                          height: AppEdgeScrim.heightMd,
-                                        ),
-                                      ),
-                                    ],
+                            // 全屏修复参数表单 (保活不丢失滚动位置与输入草稿)，底部柔和渐隐过渡到操作栏
+                            Expanded(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Positioned.fill(
+                                    child: InpaintPage(
+                                      viewModel: vm,
+                                      showHeader: false,
+                                      topContentInset: 54,
+                                    ),
                                   ),
-                                ),
-
-                                // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
-                                _CompactInpaintSheetActionBar(viewModel: vm),
-                              ],
-                            ),
-                            Positioned.fill(
-                              child: AppFloatingHeaderScrim(
-                                scrimHeight: 68,
-                                scrimColor: colors.canvasBackground,
-                                smooth: true,
-                                useSafeArea: false,
-                                header: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppSpacing.md,
-                                    AppSpacing.sm,
-                                    AppSpacing.md,
-                                    6,
+                                  const Positioned(
+                                    bottom: 0,
+                                    left: 0,
+                                    right: 0,
+                                    child: AppEdgeScrim(
+                                      side: AppEdgeScrimSide.bottom,
+                                      height: AppEdgeScrim.heightMd,
+                                    ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      AppIconButton(
-                                        key: const Key(
-                                          'mobile_inpaint_params_close',
-                                        ),
-                                        icon: Icons.arrow_back_rounded,
-                                        tooltip: l10n.close,
-                                        size: 36,
-                                        iconSize: 18,
-                                        radius: AppRadius.pill,
-                                        variant: AppIconButtonVariant.glass,
-                                        onPressed: _closeParams,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: AppIconLabel(
-                                          leading: Icon(
-                                            Icons.tune_rounded,
-                                            size: 17,
-                                            color: colors.primary,
-                                          ),
-                                          label: l10n.inpaintPageTitle,
-                                          gap: 6,
-                                          style: TextStyle(
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: colors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      AppIconButton(
-                                        icon:
-                                            Icons.add_photo_alternate_outlined,
-                                        tooltip: l10n.importImageDialogTitle,
-                                        size: 36,
-                                        iconSize: 17.5,
-                                        radius: AppRadius.pill,
-                                        variant: AppIconButtonVariant.glass,
-                                        onPressed: () {
-                                          _closeParams();
-                                          unawaited(
-                                            pickAndImportImageForInpaint(
-                                              context,
-                                              vm,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                ],
                               ),
                             ),
+
+                            // 底部操作栏：独立消费 viewInsets 与 inpaint 通知，避免键盘动画/画笔描边牵连整页重建
+                            _CompactInpaintSheetActionBar(viewModel: vm),
                           ],
                         ),
-                      ),
+                        Positioned.fill(
+                          child: AppFloatingHeaderScrim(
+                            scrimHeight: 68,
+                            scrimColor: colors.canvasBackground,
+                            smooth: true,
+                            useSafeArea: false,
+                            header: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.md,
+                                AppSpacing.sm,
+                                AppSpacing.md,
+                                6,
+                              ),
+                              child: Row(
+                                children: [
+                                  AppIconButton(
+                                    key: const Key(
+                                      'mobile_inpaint_params_close',
+                                    ),
+                                    icon: Icons.arrow_back_rounded,
+                                    tooltip: l10n.close,
+                                    size: 36,
+                                    iconSize: 18,
+                                    radius: AppRadius.pill,
+                                    variant: AppIconButtonVariant.glass,
+                                    onPressed: _closeParams,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: AppIconLabel(
+                                      leading: Icon(
+                                        Icons.tune_rounded,
+                                        size: 17,
+                                        color: colors.primary,
+                                      ),
+                                      label: l10n.inpaintPageTitle,
+                                      gap: 6,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  AppIconButton(
+                                    icon: Icons.add_photo_alternate_outlined,
+                                    tooltip: l10n.importImageDialogTitle,
+                                    size: 36,
+                                    iconSize: 17.5,
+                                    radius: AppRadius.pill,
+                                    variant: AppIconButtonVariant.glass,
+                                    onPressed: () {
+                                      _closeParams();
+                                      unawaited(
+                                        pickAndImportImageForInpaint(
+                                          context,
+                                          vm,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

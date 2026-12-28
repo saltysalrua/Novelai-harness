@@ -207,39 +207,17 @@ class SessionListLayoutProps {
 }
 
 /// 移动端全出血 3-Shape 毛玻璃舞台布局（纯参数驱动）
-class SessionListCompactLayout extends StatefulWidget {
+class SessionListCompactLayout extends StatelessWidget {
+  static final ValueNotifier<bool> _neverSuspendBlur = ValueNotifier<bool>(
+    false,
+  );
+
   final SessionListLayoutProps props;
 
   const SessionListCompactLayout({super.key, required this.props});
 
   @override
-  State<SessionListCompactLayout> createState() =>
-      _SessionListCompactLayoutState();
-}
-
-class _SessionListCompactLayoutState extends State<SessionListCompactLayout> {
-  final BackdropKey _backdropKey = BackdropKey();
-  final AppFloatingDockMotionController _blurMotionController =
-      AppFloatingDockMotionController();
-
-  @override
-  void dispose() {
-    _blurMotionController.dispose();
-    super.dispose();
-  }
-
-  bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification &&
-        notification.scrollDelta != null &&
-        notification.scrollDelta != 0) {
-      _blurMotionController.pulseMotion();
-    }
-    return false;
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final props = widget.props;
     final colors = context.colors;
     final l10n = context.l10n;
     final mediaPadding = MediaQuery.paddingOf(context);
@@ -408,78 +386,70 @@ class _SessionListCompactLayoutState extends State<SessionListCompactLayout> {
       ],
     );
 
-    return BackdropGroup(
-      backdropKey: _backdropKey,
-      child: AppFloatingDockBlurScope(
-        suspendBlur: _blurMotionController,
-        controller: _blurMotionController,
-        blurPills: false,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: _handleScrollNotification,
-          child: ColoredBox(
-            color: colors.cardBackground,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: targetTopReserve),
-              duration: AppMotion.resolveDuration(
-                context,
-                props.selecting
-                    ? AppMotionDurations.fast
-                    : AppMotionDurations.quick,
-              ),
-              curve: AppMotionCurves.smoothOut,
-              child: headerColumn,
-              builder: (context, animatedTopReserve, header) {
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Positioned.fill(
-                      child: Builder(
-                        builder: (insetsContext) {
-                          final keyboardVisible =
-                              MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
-                          final bottomReserve =
-                              mediaPadding.bottom +
-                              (keyboardVisible ? 16.0 : 24.0);
-                          return SessionListBody(
-                            scrollController: props.scrollController,
-                            entries: props.entries,
-                            currentId: props.currentId,
-                            listPadding: EdgeInsets.fromLTRB(
-                              14,
-                              animatedTopReserve,
-                              14,
-                              bottomReserve,
-                            ),
-                            emptyTopInset: animatedTopReserve,
-                            hasActiveFilter: props.hasActiveFilter,
-                            compact: true,
-                            selecting: props.selecting,
-                            busy: props.busy,
-                            selectedIds: props.selectedIds,
-                            onTapSession: props.onTapSession,
-                            onEnterBatchWith: props.onEnterBatchWith,
-                            onToggleSelected: props.onToggleSelected,
-                            onShowSessionContextMenu:
-                                props.onShowSessionContextMenu,
-                          );
-                        },
-                      ),
-                    ),
-
-                    // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
-                    Positioned.fill(
-                      child: AppFloatingHeaderScrim(
-                        scrimHeight: animatedTopReserve + 8,
-                        stops: const [0.0, 0.84, 1.0],
-                        midStopAlpha: 0.94,
-                        header: header!,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
+    return AppFloatingDockBlurScope(
+      suspendBlur: _neverSuspendBlur,
+      blurPills: false,
+      child: ColoredBox(
+        color: colors.cardBackground,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: targetTopReserve),
+          duration: AppMotion.resolveDuration(
+            context,
+            props.selecting
+                ? AppMotionDurations.fast
+                : AppMotionDurations.quick,
           ),
+          curve: AppMotionCurves.smoothOut,
+          child: headerColumn,
+          builder: (context, animatedTopReserve, header) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: Builder(
+                    builder: (insetsContext) {
+                      final keyboardVisible =
+                          MediaQuery.viewInsetsOf(insetsContext).bottom > 0;
+                      final bottomReserve =
+                          mediaPadding.bottom + (keyboardVisible ? 16.0 : 24.0);
+                      return SessionListBody(
+                        scrollController: props.scrollController,
+                        entries: props.entries,
+                        currentId: props.currentId,
+                        listPadding: EdgeInsets.fromLTRB(
+                          14,
+                          animatedTopReserve,
+                          14,
+                          bottomReserve,
+                        ),
+                        emptyTopInset: animatedTopReserve,
+                        hasActiveFilter: props.hasActiveFilter,
+                        compact: true,
+                        selecting: props.selecting,
+                        busy: props.busy,
+                        selectedIds: props.selectedIds,
+                        onTapSession: props.onTapSession,
+                        onEnterBatchWith: props.onEnterBatchWith,
+                        onToggleSelected: props.onToggleSelected,
+                        onShowSessionContextMenu:
+                            props.onShowSessionContextMenu,
+                      );
+                    },
+                  ),
+                ),
+
+                // 顶部柔和渐隐遮罩 + 无底悬浮毛玻璃导航 + 搜索栏 + 筛选条 + 批量选择条
+                Positioned.fill(
+                  child: AppFloatingHeaderScrim(
+                    scrimHeight: animatedTopReserve + 8,
+                    stops: const [0.0, 0.84, 1.0],
+                    midStopAlpha: 0.94,
+                    header: header!,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
