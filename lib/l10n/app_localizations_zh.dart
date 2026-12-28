@@ -2327,11 +2327,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String rewindDiscardSummary(int count) {
-    return '撤回后续 $count 轮，此条消息放回输入框';
+    return '后续 $count 轮将保留为分支，此条消息放回输入框';
   }
 
   @override
   String get rewindRestoreOnlySummary => '此条消息放回输入框，不自动发送';
+
+  @override
+  String rewindBranchCountBadge(int count) {
+    return '$count 分支';
+  }
+
+  @override
+  String rewindBranchLabel(int index) {
+    return '分支 $index';
+  }
+
+  @override
+  String rewindContinuationSectionTitle(int count) {
+    return '后续保留分支 ($count)';
+  }
+
+  @override
+  String get rewindSwitchToBranch => '切换到此分支';
+
+  @override
+  String get rewindAssistantBranchTag => '回复';
 
   @override
   String rewindImageAttachments(int count) {
@@ -2764,17 +2785,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get vmSessionDeleted => '会话已删除';
 
   @override
-  String get vmRewindChatAndParams => '已回到该轮对话，后续对话与参数修改已撤回';
+  String get vmRewindChatAndParams => '已回到该轮对话，原后续记录已保留为分支，参数已回退';
 
   @override
-  String get vmRewindChatOnly => '已回到该轮对话，后续对话与修改已撤回';
+  String get vmRewindChatOnly => '已回到该轮对话，原后续记录已保留为分支';
 
   @override
-  String get vmRewindToInput => '已回到该条消息，内容已放回输入框。后续对话已撤回，不会自动发送';
+  String get vmRewindToInput => '消息已放回输入框，不会自动发送。原后续记录已保留为分支';
 
   @override
-  String get vmRewindToInputWithParams =>
-      '已回到该条消息，内容已放回输入框。后续对话与参数修改已撤回，不会自动发送';
+  String get vmRewindToInputWithParams => '消息已放回输入框，不会自动发送。原后续记录已保留为分支，参数已回退';
+
+  @override
+  String get vmRewindUndone => '已撤回回溯，恢复原对话';
 
   @override
   String get vmHistoryDeleted => '已从历史记录删除图片';
@@ -3570,6 +3593,35 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatForkSessionTooltip => '从此分叉为新会话';
+
+  @override
+  String chatRewindUndoToastTurns(int count) {
+    return '已回溯，原后续 $count 轮已保留为分支';
+  }
+
+  @override
+  String get chatRewindUndoToastInput => '已放回输入框，原记录已保留为分支';
+
+  @override
+  String get chatRewindUndoToastGeneric => '已回溯，原记录已保留为分支';
+
+  @override
+  String chatContinuationBranchTitle(int count) {
+    return '已有 $count 条后续分支';
+  }
+
+  @override
+  String get chatContinuationBranchRestore => '切回';
+
+  @override
+  String chatContinuationTurnsCount(int count) {
+    return '$count 轮';
+  }
+
+  @override
+  String chatContinuationMessagesCount(int count) {
+    return '$count 条';
+  }
 
   @override
   String get chatScrollToBottomTooltip => '回到底部';

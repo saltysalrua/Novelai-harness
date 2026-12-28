@@ -88,8 +88,9 @@ class _StudioSlashHost implements SlashCommandHost {
       _vm.chat.createNewSession(title: title);
 
   @override
-  Future<void> rewindToMessage(String messageId) =>
-      _vm.chat.rewindToMessage(messageId);
+  Future<void> rewindToMessage(String messageId) async {
+    await _vm.chat.rewindToMessage(messageId);
+  }
 
   @override
   Future<void> renameSession(String sessionId, String newTitle) =>

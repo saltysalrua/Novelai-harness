@@ -4,13 +4,17 @@ import 'package:novelai_harness/core/harness/types.dart';
 class ChatCheckpoint {
   final int index;
   final AgentMessage userMessage;
+  final int userMessageIndex;
   final AgentMessage? assistantMessage;
+  final int? assistantMessageIndex;
   final List<AgentMessage> toolMessages;
 
   const ChatCheckpoint({
     required this.index,
     required this.userMessage,
+    this.userMessageIndex = -1,
     this.assistantMessage,
+    this.assistantMessageIndex,
     this.toolMessages = const [],
   });
 }
@@ -23,7 +27,9 @@ List<ChatCheckpoint> extractChatCheckpoints(List<AgentMessage> messages) {
   final checkpoints = <ChatCheckpoint>[];
 
   AgentMessage? currentUser;
+  var currentUserIndex = -1;
   AgentMessage? currentAssistant;
+  int? currentAssistantIndex;
   final currentTools = <AgentMessage>[];
 
   void flush() {
@@ -32,21 +38,28 @@ List<ChatCheckpoint> extractChatCheckpoints(List<AgentMessage> messages) {
       ChatCheckpoint(
         index: checkpoints.length + 1,
         userMessage: currentUser!,
+        userMessageIndex: currentUserIndex,
         assistantMessage: currentAssistant,
+        assistantMessageIndex: currentAssistantIndex,
         toolMessages: List.of(currentTools),
       ),
     );
     currentUser = null;
+    currentUserIndex = -1;
     currentAssistant = null;
+    currentAssistantIndex = null;
     currentTools.clear();
   }
 
-  for (final msg in messages) {
+  for (var i = 0; i < messages.length; i++) {
+    final msg = messages[i];
     if (msg.role == AgentRole.user) {
       flush();
       currentUser = msg;
+      currentUserIndex = i;
     } else if (msg.role == AgentRole.assistant) {
       currentAssistant = msg;
+      currentAssistantIndex = i;
     } else if (msg.role == AgentRole.tool) {
       currentTools.add(msg);
     }

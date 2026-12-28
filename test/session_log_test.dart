@@ -695,6 +695,77 @@ void main() {
     expect(old.thinkingLevel, 'high');
   });
 
+  test('continuationBranches 与 branchOverview 暴露回溯后保留分支及精确叶子恢复', () async {
+    service.recordMessage(userMsg('第一轮提问'));
+    service.recordMessage(assistantMsg(content: '第一轮回答'));
+    service.recordModelChange('local', 'v2');
+    service.recordMessage(userMsg('分支A第二轮'));
+    service.recordMessage(assistantMsg(content: '分支A回答'));
+    final branchALeaf = service.currentLeafEntryId!;
+    await service.flush();
+
+    // 回溯到前 2 条消息（第一轮回答后），未发新消息前仍能看到下游保留分支
+    service.rewindToMessageCount(2);
+    final afterFirstRewind = service.branchOverview();
+    expect(afterFirstRewind.totalBranches, equals(1));
+    expect(afterFirstRewind.activeBranchIndex, equals(-1));
+    expect(afterFirstRewind.continuationBranches.length, equals(1));
+    expect(afterFirstRewind.continuationBranches.single.preview, '分支A第二轮');
+    expect(afterFirstRewind.continuationBranches.single.turnCount, equals(1));
+    expect(
+      afterFirstRewind.continuationBranches.single.messageCount,
+      equals(2),
+    );
+    expect(
+      afterFirstRewind.continuationBranches.single.leafEntryId,
+      equals(branchALeaf),
+    );
+
+    // 写入第二条兄弟分支后再回溯到同一位置，两条后续分支应同时可见
+    service.recordMessage(userMsg('分支B第二轮'));
+    service.recordMessage(assistantMsg(content: '分支B回答'));
+    service.recordMessage(userMsg('分支B第三轮'));
+    final branchBLeaf = service.currentLeafEntryId!;
+    await service.flush();
+
+    final atBranchB = service.branchOverview();
+    expect(atBranchB.totalBranches, equals(2));
+    expect(atBranchB.activeBranchIndex, equals(1));
+    expect(atBranchB.branches[0].isActive, isFalse);
+    expect(atBranchB.branches[0].preview, equals('分支A第二轮'));
+    expect(atBranchB.branches[0].turnCount, equals(2));
+    expect(atBranchB.branches[1].isActive, isTrue);
+    expect(atBranchB.branches[1].preview, equals('分支B第二轮'));
+    expect(atBranchB.branches[1].turnCount, equals(3));
+    expect(atBranchB.continuationBranches, isEmpty);
+
+    // 回溯到第一轮末尾，再精确恢复到分叉前的中间节点（不自动滑到分支末尾）
+    service.rewindToMessageCount(2);
+    final midLeaf = service.currentLeafEntryId!;
+    final twoContinuations = service.continuationBranches();
+    expect(twoContinuations.map((b) => b.preview).toList(), [
+      '分支A第二轮',
+      '分支B第二轮',
+    ]);
+    expect(twoContinuations.map((b) => b.turnCount).toList(), [1, 2]);
+
+    // 再回溯到首条消息之前（空路径），根级保留分支依然可见
+    service.rewindToMessageCount(0);
+    expect(service.continuationBranches().length, equals(1));
+    expect(service.continuationBranches().single.preview, equals('第一轮提问'));
+
+    // loadExactLeafAsync 精确停在 midLeaf，不会自动滑向 branchBLeaf
+    final restoredMid = await service.loadExactLeafAsync(midLeaf);
+    expect(restoredMid, isNotNull);
+    expect(restoredMid!.messages.length, equals(2));
+    expect(service.currentLeafEntryId, equals(midLeaf));
+
+    // loadExactLeafAsync 也可直接恢复到完整分支叶子
+    final restoredB = await service.loadExactLeafAsync(branchBLeaf);
+    expect(restoredB, isNotNull);
+    expect(restoredB!.messages.length, equals(5));
+  });
+
   test('切换分支可恢复各自的笔记，分叉仅继承共同前缀的检查点', () async {
     final harness = AgentHarness(tools: ToolRegistry(), recorder: service);
     addTearDown(harness.dispose);

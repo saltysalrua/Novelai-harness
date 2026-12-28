@@ -649,6 +649,10 @@ extension _AgentChatCardViews on AgentChatCardState {
     final streamingSlot = showStreamingBubble ? 1 : 0;
     final promptSlot = activePrompt != null ? 1 : 0;
     final errorSlot = modelError != null ? 1 : 0;
+    final continuationBranches = frozen || isStreaming
+        ? const <SessionBranchOption>[]
+        : widget.viewModel.chat.continuationBranches;
+    final tailBranchSlot = continuationBranches.isNotEmpty ? 1 : 0;
 
     final list = ListView.builder(
       key: ValueKey(widget.viewModel.chat.currentSessionId),
@@ -657,7 +661,12 @@ extension _AgentChatCardViews on AgentChatCardState {
       // 提高预渲染视口，配合 Widget 缓存让快速滚动不逐帧解析 Markdown
       scrollCacheExtent: const ScrollCacheExtent.pixels(600),
       addAutomaticKeepAlives: true,
-      itemCount: messages.length + streamingSlot + promptSlot + errorSlot,
+      itemCount:
+          messages.length +
+          streamingSlot +
+          promptSlot +
+          errorSlot +
+          tailBranchSlot,
       itemBuilder: (context, index) {
         if (index == messages.length && showStreamingBubble) {
           // 流式增量局部刷新：只重建气泡子树，主工作台与参数面板零重绘；
@@ -706,6 +715,15 @@ extension _AgentChatCardViews on AgentChatCardState {
             ),
           );
         }
+        if (tailBranchSlot > 0 &&
+            index == messages.length + streamingSlot + promptSlot + errorSlot) {
+          return ChatContinuationBranchBanner(
+            branches: continuationBranches,
+            onSwitchBranch: (entryId) =>
+                unawaited(widget.viewModel.chat.switchToBranchEntry(entryId)),
+            onOpenRewind: openRewindView,
+          );
+        }
 
         final message = messages[index];
         final keepAlive = index >= messages.length - _maxKeptAliveMessages;
@@ -725,7 +743,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             cached.thinkingExpanded == thinkingExpanded &&
             cached.isMergedToolResult == isHidden &&
             cached.isActiveTool == isActiveTurn &&
-            identical(cached.branch, branch) &&
+            cached.branch == branch &&
             (message.role != AgentRole.user ||
                 !message.content.contains('@[') ||
                 (identical(cached.libraryEntries, libraryEntries) &&
@@ -746,7 +764,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           libraryEntries: libraryEntries,
           mentionIndex: mentionIndex,
           onRewind: _handleRewindMessage,
-          branch: chat.messageBranchAt(index),
+          branch: branch,
           onSwitchBranch: (entryId) =>
               unawaited(chat.switchMessageBranch(index, entryId)),
           onFork: () => unawaited(chat.forkSessionFromMessage(message.id)),

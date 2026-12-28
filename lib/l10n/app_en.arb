@@ -1284,7 +1284,7 @@
   },
   "rewindSelectPrompt": "Please select a turn to rewind above",
   "rewindConfirmButton": "Rewind Here",
-  "rewindDiscardSummary": "{count, plural, =1{Undoes 1 later turn; returns this message to input} other{Undoes {count} later turns; returns this message to input}}",
+  "rewindDiscardSummary": "{count, plural, =1{Keeps 1 later turn as a branch; returns this message to input} other{Keeps {count} later turns as a branch; returns this message to input}}",
   "@rewindDiscardSummary": {
     "placeholders": {
       "count": {
@@ -1293,6 +1293,32 @@
     }
   },
   "rewindRestoreOnlySummary": "Returns this message to input without sending",
+  "rewindBranchCountBadge": "{count, plural, =1{1 branch} other{{count} branches}}",
+  "@rewindBranchCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindBranchLabel": "Branch {index}",
+  "@rewindBranchLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindContinuationSectionTitle": "Saved Continuation ({count})",
+  "@rewindContinuationSectionTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindSwitchToBranch": "Switch here",
+  "rewindAssistantBranchTag": "Reply",
   "rewindImageAttachments": "{count, plural, =1{1 image} other{{count} images}}",
   "@rewindImageAttachments": {
     "placeholders": {
@@ -1655,10 +1681,11 @@
   },
   "vmSessionCreated": "New session created",
   "vmSessionDeleted": "Session deleted",
-  "vmRewindChatAndParams": "Rewound to that turn. Later chat and parameter changes were reverted.",
-  "vmRewindChatOnly": "Rewound to that turn. Later chat and edits were reverted.",
-  "vmRewindToInput": "That message is back in the input. Later chat was discarded. Nothing was sent.",
-  "vmRewindToInputWithParams": "That message is back in the input. Later chat and parameter changes were discarded. Nothing was sent.",
+  "vmRewindChatAndParams": "Rewound to that turn. Later chat was kept as a branch and parameters reverted.",
+  "vmRewindChatOnly": "Rewound to that turn. Later chat was kept as a branch.",
+  "vmRewindToInput": "That message is back in the input. Later chat was kept as a branch. Nothing was sent.",
+  "vmRewindToInputWithParams": "That message is back in the input. Later chat was kept as a branch and parameters reverted. Nothing was sent.",
+  "vmRewindUndone": "Rewind undone; restored previous chat",
   "vmHistoryDeleted": "Image deleted from history",
   "vmHistoryCleared": "History cleared",
   "vmMetadataApplied": "Image metadata applied to workbench",
@@ -2164,6 +2191,41 @@
   "chatBranchPrevTooltip": "Previous version",
   "chatBranchNextTooltip": "Next version",
   "chatForkSessionTooltip": "Fork into a new session from here",
+  "chatRewindUndoToastTurns": "{count, plural, =1{Rewound; 1 later turn kept as a branch} other{Rewound; {count} later turns kept as a branch}}",
+  "@chatRewindUndoToastTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatRewindUndoToastInput": "Returned to input; original kept as a branch",
+  "chatRewindUndoToastGeneric": "Rewound; previous chat kept as a branch",
+  "chatContinuationBranchTitle": "{count, plural, =1{1 continuation branch} other{{count} continuation branches}}",
+  "@chatContinuationBranchTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatContinuationBranchRestore": "Restore",
+  "chatContinuationTurnsCount": "{count, plural, =1{1 turn} other{{count} turns}}",
+  "@chatContinuationTurnsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatContinuationMessagesCount": "{count, plural, =1{1 msg} other{{count} msgs}}",
+  "@chatContinuationMessagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatScrollToBottomTooltip": "Scroll to bottom",
   "settingsFrameRateLimit": "Frame Rate Limit",
   "frameRateUnlimited": "Uncapped (Display)",

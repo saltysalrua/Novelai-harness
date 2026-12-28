@@ -278,7 +278,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/resolution_pad_picker.dart': 4,
   'lib/ui/features/studio/widgets/resolution_pad_ratio_section.dart': 10,
   'lib/ui/features/studio/widgets/rewind/rewind_docks.dart': 5,
-  'lib/ui/features/studio/widgets/rewind/rewind_timeline_row.dart': 7,
+  'lib/ui/features/studio/widgets/rewind/rewind_timeline_row.dart': 6,
   'lib/ui/features/studio/widgets/session_list/session_list_chrome.dart': 19,
   'lib/ui/features/studio/widgets/session_list/session_list_controls.dart': 4,
   'lib/ui/features/studio/widgets/session_list/session_tile_surface.dart': 4,

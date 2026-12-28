@@ -4397,7 +4397,7 @@ abstract class AppLocalizations {
   /// No description provided for @rewindDiscardSummary.
   ///
   /// In zh, this message translates to:
-  /// **'撤回后续 {count} 轮，此条消息放回输入框'**
+  /// **'后续 {count} 轮将保留为分支，此条消息放回输入框'**
   String rewindDiscardSummary(int count);
 
   /// No description provided for @rewindRestoreOnlySummary.
@@ -4405,6 +4405,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'此条消息放回输入框，不自动发送'**
   String get rewindRestoreOnlySummary;
+
+  /// No description provided for @rewindBranchCountBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 分支'**
+  String rewindBranchCountBadge(int count);
+
+  /// No description provided for @rewindBranchLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分支 {index}'**
+  String rewindBranchLabel(int index);
+
+  /// No description provided for @rewindContinuationSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'后续保留分支 ({count})'**
+  String rewindContinuationSectionTitle(int count);
+
+  /// No description provided for @rewindSwitchToBranch.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到此分支'**
+  String get rewindSwitchToBranch;
+
+  /// No description provided for @rewindAssistantBranchTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'回复'**
+  String get rewindAssistantBranchTag;
 
   /// No description provided for @rewindImageAttachments.
   ///
@@ -5153,26 +5183,32 @@ abstract class AppLocalizations {
   /// No description provided for @vmRewindChatAndParams.
   ///
   /// In zh, this message translates to:
-  /// **'已回到该轮对话，后续对话与参数修改已撤回'**
+  /// **'已回到该轮对话，原后续记录已保留为分支，参数已回退'**
   String get vmRewindChatAndParams;
 
   /// No description provided for @vmRewindChatOnly.
   ///
   /// In zh, this message translates to:
-  /// **'已回到该轮对话，后续对话与修改已撤回'**
+  /// **'已回到该轮对话，原后续记录已保留为分支'**
   String get vmRewindChatOnly;
 
   /// No description provided for @vmRewindToInput.
   ///
   /// In zh, this message translates to:
-  /// **'已回到该条消息，内容已放回输入框。后续对话已撤回，不会自动发送'**
+  /// **'消息已放回输入框，不会自动发送。原后续记录已保留为分支'**
   String get vmRewindToInput;
 
   /// No description provided for @vmRewindToInputWithParams.
   ///
   /// In zh, this message translates to:
-  /// **'已回到该条消息，内容已放回输入框。后续对话与参数修改已撤回，不会自动发送'**
+  /// **'消息已放回输入框，不会自动发送。原后续记录已保留为分支，参数已回退'**
   String get vmRewindToInputWithParams;
+
+  /// No description provided for @vmRewindUndone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤回回溯，恢复原对话'**
+  String get vmRewindUndone;
 
   /// No description provided for @vmHistoryDeleted.
   ///
@@ -6625,6 +6661,48 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'从此分叉为新会话'**
   String get chatForkSessionTooltip;
+
+  /// No description provided for @chatRewindUndoToastTurns.
+  ///
+  /// In zh, this message translates to:
+  /// **'已回溯，原后续 {count} 轮已保留为分支'**
+  String chatRewindUndoToastTurns(int count);
+
+  /// No description provided for @chatRewindUndoToastInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放回输入框，原记录已保留为分支'**
+  String get chatRewindUndoToastInput;
+
+  /// No description provided for @chatRewindUndoToastGeneric.
+  ///
+  /// In zh, this message translates to:
+  /// **'已回溯，原记录已保留为分支'**
+  String get chatRewindUndoToastGeneric;
+
+  /// No description provided for @chatContinuationBranchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有 {count} 条后续分支'**
+  String chatContinuationBranchTitle(int count);
+
+  /// No description provided for @chatContinuationBranchRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'切回'**
+  String get chatContinuationBranchRestore;
+
+  /// No description provided for @chatContinuationTurnsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 轮'**
+  String chatContinuationTurnsCount(int count);
+
+  /// No description provided for @chatContinuationMessagesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 条'**
+  String chatContinuationMessagesCount(int count);
 
   /// No description provided for @chatScrollToBottomTooltip.
   ///

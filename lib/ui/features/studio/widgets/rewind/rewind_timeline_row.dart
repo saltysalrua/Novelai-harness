@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -10,9 +11,11 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_branch_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_rail_painter.dart';
 
-/// 单条时间线轮次行：左侧自绘连续轨道节点 + 右侧柔底卡片，直观区分「保留 / 回溯目标 / 将撤回」三态。
+/// 单条时间线轮次行：左侧自绘连续轨道与分叉支轨 + 右侧柔底卡片，
+/// 直观区分「保留 / 回溯目标 / 将保留为分支」三态，并支持就地切换该轮的兄弟分支。
 class RewindTimelineRow extends StatelessWidget {
   final ChatCheckpoint checkpoint;
   final bool compact;
@@ -20,6 +23,11 @@ class RewindTimelineRow extends StatelessWidget {
   final bool isLast;
   final RewindCheckpointStage stage;
   final bool nextIsTarget;
+  final bool hasContinuationBelow;
+  final SessionBranchInfo? userBranch;
+  final SessionBranchInfo? assistantBranch;
+  final ValueChanged<String>? onSwitchBranch;
+  final bool branchSwitchDisabled;
   final String formattedTime;
   final String assistantText;
   final VoidCallback onTap;
@@ -32,6 +40,11 @@ class RewindTimelineRow extends StatelessWidget {
     required this.isLast,
     required this.stage,
     required this.nextIsTarget,
+    this.hasContinuationBelow = false,
+    this.userBranch,
+    this.assistantBranch,
+    this.onSwitchBranch,
+    this.branchSwitchDisabled = false,
     required this.formattedTime,
     required this.assistantText,
     required this.onTap,
@@ -65,6 +78,9 @@ class RewindTimelineRow extends StatelessWidget {
     );
     final isSelected = stage == RewindCheckpointStage.target;
     final isDiscarded = stage == RewindCheckpointStage.discarded;
+    final hasBranches =
+        (userBranch?.hasSiblings ?? false) ||
+        (assistantBranch?.hasSiblings ?? false);
     final userText = checkpoint.userMessage.content.trim();
     final imageCount = checkpoint.userMessage.images.length;
     final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
@@ -82,10 +98,13 @@ class RewindTimelineRow extends StatelessWidget {
               isLast: isLast,
               stage: stage,
               nextIsTarget: nextIsTarget,
+              hasBranches: hasBranches,
+              hasContinuationBelow: hasContinuationBelow,
               primaryColor: colors.primary,
               borderColor: colors.borderHover.withValues(alpha: 0.55),
               mutedNodeColor: colors.textMuted.withValues(alpha: 0.55),
               discardColor: colors.error.withValues(alpha: 0.50),
+              branchColor: colors.primary.withValues(alpha: 0.72),
               nodeCenterY: compact ? 21.0 : 19.0,
             ),
           ),
@@ -98,7 +117,7 @@ class RewindTimelineRow extends StatelessWidget {
           child: AnimatedOpacity(
             duration: duration,
             curve: AppMotionCurves.smoothOut,
-            opacity: isDiscarded ? 0.48 : 1.0,
+            opacity: isDiscarded ? 0.54 : 1.0,
             child: AppTactileSurface(
               tier: AppTactileTier.card,
               onTap: onTap,
@@ -113,7 +132,9 @@ class RewindTimelineRow extends StatelessWidget {
                   : colors.mutedBackground.withValues(alpha: 0.72),
               borderColor: isSelected
                   ? colors.primary.withValues(alpha: 0.65)
-                  : colors.borderSubtle,
+                  : (hasBranches
+                        ? colors.primary.withValues(alpha: 0.28)
+                        : colors.borderSubtle),
               hoverBorderColor: isSelected
                   ? colors.primary.withValues(alpha: 0.65)
                   : colors.borderDefault,
@@ -126,8 +147,11 @@ class RewindTimelineRow extends StatelessWidget {
                   _RewindRowHeader(
                     turnIndex: checkpoint.index,
                     isSelected: isSelected,
-                    isLast: isLast,
+                    isLast: isLast && !hasContinuationBelow,
                     formattedTime: formattedTime,
+                    userBranch: userBranch,
+                    onSwitchBranch: onSwitchBranch,
+                    branchSwitchDisabled: branchSwitchDisabled,
                   ),
                   if (userText.isNotEmpty) ...[
                     const SizedBox(height: 7),
@@ -153,6 +177,17 @@ class RewindTimelineRow extends StatelessWidget {
                       text: assistantText,
                       compact: compact,
                       isSelected: isSelected,
+                    ),
+                  ],
+                  if (assistantBranch != null &&
+                      assistantBranch!.hasSiblings &&
+                      onSwitchBranch != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    RewindInlineBranchSwitcher(
+                      branch: assistantBranch!,
+                      prefixLabel: l10n.rewindAssistantBranchTag,
+                      disabled: branchSwitchDisabled,
+                      onSwitchTo: onSwitchBranch!,
                     ),
                   ],
                   if (checkpoint.toolMessages.isNotEmpty) ...[
@@ -183,12 +218,18 @@ class _RewindRowHeader extends StatelessWidget {
   final bool isSelected;
   final bool isLast;
   final String formattedTime;
+  final SessionBranchInfo? userBranch;
+  final ValueChanged<String>? onSwitchBranch;
+  final bool branchSwitchDisabled;
 
   const _RewindRowHeader({
     required this.turnIndex,
     required this.isSelected,
     required this.isLast,
     required this.formattedTime,
+    this.userBranch,
+    this.onSwitchBranch,
+    this.branchSwitchDisabled = false,
   });
 
   @override
@@ -196,31 +237,47 @@ class _RewindRowHeader extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        AppBadge.pill(
-          label: '#$turnIndex',
-          variant: isSelected
-              ? AppBadgeVariant.primary
-              : AppBadgeVariant.neutral,
-          customBackgroundColor: isSelected
-              ? colors.primary
-              : colors.cardBackground,
-          customForegroundColor: isSelected ? colors.onPrimary : null,
-          fontSize: 10.5,
-        ),
-        if (isLast) ...[
-          const SizedBox(width: 6),
-          Text(
-            l10n.rewindLatestBadge,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: colors.success,
-            ),
+        Expanded(
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              AppBadge.pill(
+                label: '#$turnIndex',
+                variant: isSelected
+                    ? AppBadgeVariant.primary
+                    : AppBadgeVariant.neutral,
+                customBackgroundColor: isSelected
+                    ? colors.primary
+                    : colors.cardBackground,
+                customForegroundColor: isSelected ? colors.onPrimary : null,
+                fontSize: 10.5,
+              ),
+              if (isLast)
+                Text(
+                  l10n.rewindLatestBadge,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.success,
+                  ),
+                ),
+              if (userBranch != null &&
+                  userBranch!.hasSiblings &&
+                  onSwitchBranch != null)
+                RewindInlineBranchSwitcher(
+                  branch: userBranch!,
+                  disabled: branchSwitchDisabled,
+                  onSwitchTo: onSwitchBranch!,
+                ),
+            ],
           ),
-        ],
-        const Spacer(),
-        if (formattedTime.isNotEmpty)
+        ),
+        if (formattedTime.isNotEmpty) ...[
+          const SizedBox(width: AppSpacing.xs),
           Text(
             formattedTime,
             style: TextStyle(
@@ -231,6 +288,7 @@ class _RewindRowHeader extends StatelessWidget {
               color: colors.textMuted,
             ),
           ),
+        ],
       ],
     );
   }

@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -22,6 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
@@ -32,6 +34,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_input_bar.
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_rewind_view.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_session_list_view.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_continuation_branch_banner.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inline_agent_question_card.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -803,6 +806,7 @@ class AgentChatCardState extends State<AgentChatCard> {
             _AgentCardView.rewind => AgentRewindView(
               controller: widget.viewModel.chat,
               onBack: () => _switchView(_AgentCardView.chat),
+              onRewound: _showRewindUndoToast,
               compact: widget.compact,
             ),
             _AgentCardView.chat => const SizedBox.shrink(),
@@ -813,6 +817,36 @@ class AgentChatCardState extends State<AgentChatCard> {
   }
 
   void _handleRewindMessage(String messageId) {
-    unawaited(widget.viewModel.chat.rewindToMessage(messageId));
+    unawaited(_performRewindMessage(messageId));
+  }
+
+  Future<void> _performRewindMessage(String messageId) async {
+    final outcome = await widget.viewModel.chat.rewindToMessage(messageId);
+    if (!mounted || outcome == null) return;
+    _showRewindUndoToast(outcome);
+  }
+
+  void _showRewindUndoToast(RewindOutcome outcome) {
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final message = outcome.hiddenTurnCount > 0
+        ? l10n.chatRewindUndoToastTurns(outcome.hiddenTurnCount)
+        : (outcome.restoredToInput
+              ? l10n.chatRewindUndoToastInput
+              : l10n.chatRewindUndoToastGeneric);
+    showAppToast(
+      context,
+      message: message,
+      icon: Icons.history_rounded,
+      usePrimaryAccent: true,
+      duration: const Duration(seconds: 6),
+      actionLabel: l10n.commonUndo,
+      showCountdownBar: true,
+      isUndo: true,
+      dedupeKey: 'chat_rewind_undo',
+      onAction: () {
+        unawaited(widget.viewModel.chat.undoRewind(outcome));
+      },
+    );
   }
 }

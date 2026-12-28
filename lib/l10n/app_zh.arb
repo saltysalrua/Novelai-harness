@@ -1284,7 +1284,7 @@
   },
   "rewindSelectPrompt": "请在上方列表中选择要回退的轮次",
   "rewindConfirmButton": "回到此处",
-  "rewindDiscardSummary": "撤回后续 {count} 轮，此条消息放回输入框",
+  "rewindDiscardSummary": "后续 {count} 轮将保留为分支，此条消息放回输入框",
   "@rewindDiscardSummary": {
     "placeholders": {
       "count": {
@@ -1293,6 +1293,32 @@
     }
   },
   "rewindRestoreOnlySummary": "此条消息放回输入框，不自动发送",
+  "rewindBranchCountBadge": "{count} 分支",
+  "@rewindBranchCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindBranchLabel": "分支 {index}",
+  "@rewindBranchLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindContinuationSectionTitle": "后续保留分支 ({count})",
+  "@rewindContinuationSectionTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rewindSwitchToBranch": "切换到此分支",
+  "rewindAssistantBranchTag": "回复",
   "rewindImageAttachments": "{count} 张图片",
   "@rewindImageAttachments": {
     "placeholders": {
@@ -1655,10 +1681,11 @@
   },
   "vmSessionCreated": "已创建新会话",
   "vmSessionDeleted": "会话已删除",
-  "vmRewindChatAndParams": "已回到该轮对话，后续对话与参数修改已撤回",
-  "vmRewindChatOnly": "已回到该轮对话，后续对话与修改已撤回",
-  "vmRewindToInput": "已回到该条消息，内容已放回输入框。后续对话已撤回，不会自动发送",
-  "vmRewindToInputWithParams": "已回到该条消息，内容已放回输入框。后续对话与参数修改已撤回，不会自动发送",
+  "vmRewindChatAndParams": "已回到该轮对话，原后续记录已保留为分支，参数已回退",
+  "vmRewindChatOnly": "已回到该轮对话，原后续记录已保留为分支",
+  "vmRewindToInput": "消息已放回输入框，不会自动发送。原后续记录已保留为分支",
+  "vmRewindToInputWithParams": "消息已放回输入框，不会自动发送。原后续记录已保留为分支，参数已回退",
+  "vmRewindUndone": "已撤回回溯，恢复原对话",
   "vmHistoryDeleted": "已从历史记录删除图片",
   "vmHistoryCleared": "已清空历史记录",
   "vmMetadataApplied": "已应用图片元数据至工作台",
@@ -2154,6 +2181,41 @@
   "chatBranchPrevTooltip": "上一个版本",
   "chatBranchNextTooltip": "下一个版本",
   "chatForkSessionTooltip": "从此分叉为新会话",
+  "chatRewindUndoToastTurns": "已回溯，原后续 {count} 轮已保留为分支",
+  "@chatRewindUndoToastTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatRewindUndoToastInput": "已放回输入框，原记录已保留为分支",
+  "chatRewindUndoToastGeneric": "已回溯，原记录已保留为分支",
+  "chatContinuationBranchTitle": "已有 {count} 条后续分支",
+  "@chatContinuationBranchTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatContinuationBranchRestore": "切回",
+  "chatContinuationTurnsCount": "{count} 轮",
+  "@chatContinuationTurnsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatContinuationMessagesCount": "{count} 条",
+  "@chatContinuationMessagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@chatBranchVersionLabel": {
     "placeholders": {
       "index": {

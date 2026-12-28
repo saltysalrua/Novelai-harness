@@ -102,6 +102,7 @@ class SessionEntryMeta {
   final String? role;
   final String? messageId;
   final int seq;
+  final DateTime? timestamp;
 
   /// 消息正文摘要（最多 60 个字符），供分支切换提示展示其他版本内容
   final String preview;
@@ -113,6 +114,7 @@ class SessionEntryMeta {
     this.seq = 0,
     this.role,
     this.messageId,
+    this.timestamp,
     this.preview = '',
   });
 
@@ -137,6 +139,97 @@ class SessionBranchInfo {
 
   int get count => siblingEntryIds.length;
   bool get hasSiblings => count > 1;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SessionBranchInfo) return false;
+    if (entryId != other.entryId ||
+        index != other.index ||
+        siblingEntryIds.length != other.siblingEntryIds.length ||
+        siblingPreviews.length != other.siblingPreviews.length) {
+      return false;
+    }
+    for (var i = 0; i < siblingEntryIds.length; i++) {
+      if (siblingEntryIds[i] != other.siblingEntryIds[i]) return false;
+    }
+    for (var i = 0; i < siblingPreviews.length; i++) {
+      if (siblingPreviews[i] != other.siblingPreviews[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    entryId,
+    index,
+    Object.hashAll(siblingEntryIds),
+    Object.hashAll(siblingPreviews),
+  );
+}
+
+/// 会话树中一条可切换分支的轻量摘要（用于下游后续分支提示与回溯管理页分支切换）。
+class SessionBranchOption {
+  /// 分支入口（下游分支为首个分叉消息 ID；全路径分支为该分支的叶子消息 ID）
+  final String entryId;
+
+  /// 该分支沿最新路径走到底的叶子条目 ID
+  final String leafEntryId;
+
+  /// 入口消息角色（`user` / `assistant` / `toolResult`）
+  final String? role;
+
+  /// 首条或关键消息摘要
+  final String preview;
+
+  /// 该分支末端最近一条消息摘要
+  final String latestPreview;
+
+  /// 统计的用户轮次数（下游分支为从当前点往后的轮次数；完整分支为整条路径轮次数）
+  final int turnCount;
+
+  /// 统计的消息总条数
+  final int messageCount;
+
+  /// 该分支最近一条消息时间戳
+  final DateTime? timestamp;
+
+  /// 是否为当前活跃路径所在分支
+  final bool isActive;
+
+  const SessionBranchOption({
+    required this.entryId,
+    required this.leafEntryId,
+    required this.turnCount,
+    required this.messageCount,
+    this.role,
+    this.preview = '',
+    this.latestPreview = '',
+    this.timestamp,
+    this.isActive = false,
+  });
+}
+
+/// 当前会话的分支树概览。
+class SessionBranchOverview {
+  /// 会话树全部独立分支路径（按文件顺序排列，每个叶子对应一条完整对话路径）
+  final List<SessionBranchOption> branches;
+
+  /// 当前活跃叶子下方仍保留的历史后续分支（例如刚回溯但尚未发送新消息时）
+  final List<SessionBranchOption> continuationBranches;
+
+  /// 当前活跃路径对应的分支下标；若当前停留在中间节点（尚未到达任何叶子）则为 -1
+  final int activeBranchIndex;
+
+  const SessionBranchOverview({
+    this.branches = const [],
+    this.continuationBranches = const [],
+    this.activeBranchIndex = -1,
+  });
+
+  int get totalBranches => branches.length;
+  bool get hasMultipleBranches =>
+      branches.length > 1 || continuationBranches.isNotEmpty;
 }
 
 /// `.context.json` 中保留的叶子指针键：记录当前活跃分支的末端条目 ID，

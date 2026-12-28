@@ -210,6 +210,7 @@ abstract final class _SessionLogCodec {
   }) {
     final msg = json['message'];
     final msgMap = msg is Map<String, dynamic> ? msg : null;
+    final rawTimestamp = json['timestamp'];
     return SessionEntryMeta(
       id: json['id'] as String? ?? '',
       parentId: json['parentId'] as String?,
@@ -217,6 +218,9 @@ abstract final class _SessionLogCodec {
       role: msgMap?['role'] as String?,
       messageId: type == 'message'
           ? (msgMap?['harnessMessageId'] as String? ?? 'restored_${json['id']}')
+          : null,
+      timestamp: rawTimestamp is String
+          ? DateTime.tryParse(rawTimestamp)
           : null,
       preview: msgMap == null
           ? ''

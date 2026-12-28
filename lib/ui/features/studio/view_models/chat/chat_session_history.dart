@@ -154,34 +154,57 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     await refreshSessions();
   }
 
-  /// 回退到指定历史消息。
+  /// 回退到指定历史消息（非破坏性移动分支叶子，原后续记录保留为历史分支）。
   ///
   /// 用户消息：截断该条及之后的对话，文本和图片放回输入框，不发送。
-  /// 其他消息：保留该条，只丢弃其后的内容。
-  Future<void> rewindToMessage(String messageId) async {
+  /// 其他消息：保留该条，只收起其后的内容。
+  /// 返回本次回溯快照 [RewindOutcome]，供 UI 弹出撤回提醒；无变化时返回 null。
+  Future<RewindOutcome?> rewindToMessage(String messageId) async {
     if (_isChatStreaming) {
       await abortChat();
     }
 
-    AgentMessage? target;
-    for (final msg in _harness.messages) {
-      if (msg.id == messageId) {
-        target = msg;
+    final previousMessages = List<AgentMessage>.of(
+      _harness.messages,
+      growable: false,
+    );
+    var targetIdx = -1;
+    for (var i = 0; i < previousMessages.length; i++) {
+      if (previousMessages[i].id == messageId) {
+        targetIdx = i;
         break;
       }
     }
-    if (target == null) return;
+    if (targetIdx < 0) return null;
 
+    final target = previousMessages[targetIdx];
     final targetTime = target.createdAt;
     final restoreToInput =
         target.role == AgentRole.user || target.isUserSystemInstruction;
+    final laterMessages = targetIdx + 1 < previousMessages.length
+        ? previousMessages.sublist(targetIdx + 1)
+        : const <AgentMessage>[];
+    if (!restoreToInput && laterMessages.isEmpty) {
+      // 已经位于该回复末尾，无需变更路径
+      return null;
+    }
+
+    final previousSessionId = currentSessionId;
+    final previousLeafEntryId = _sessionLog.currentLeafEntryId;
+    final previousParams = _host.params;
+    final previousDraft = _chatDraft;
+    final hiddenMessageCount = laterMessages.length;
+    final hiddenTurnCount = laterMessages
+        .where((m) => m.role == AgentRole.user)
+        .length;
+
     final removed = restoreToInput
         ? _harness.rewindBeforeMessage(messageId)
         : null;
     final truncated = restoreToInput
         ? removed != null
         : _harness.rewindToMessage(messageId);
-    if (!truncated) return;
+    if (!truncated) return null;
 
     final restoredParams = _paramJournal.stateAt(targetTime);
     if (restoredParams != null) {
@@ -212,6 +235,63 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     // 先把截断结果交回界面，会话目录刷新放后台，避免确认回溯时停在回溯页。
     _broadcastLocal();
     unawaited(refreshSessions());
+
+    return RewindOutcome(
+      sessionId: previousSessionId,
+      previousLeafEntryId: previousLeafEntryId,
+      previousMessages: previousMessages,
+      previousParams: previousParams,
+      paramsRewound: paramsRewound,
+      previousDraft: previousDraft,
+      restoredToInput: restoreToInput,
+      hiddenMessageCount: hiddenMessageCount,
+      hiddenTurnCount: hiddenTurnCount,
+      hasSavedBranch: _sessionLog.continuationBranches().isNotEmpty,
+    );
+  }
+
+  /// 撤回刚刚执行的回溯操作，恢复原分支路径、工作台参数与输入框草稿。
+  Future<bool> undoRewind(RewindOutcome outcome) async {
+    final token = _sessionNavigationGuard.next();
+    if (_isChatStreaming) {
+      await abortChat();
+    }
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return false;
+    if (outcome.sessionId != null && currentSessionId != outcome.sessionId) {
+      return false;
+    }
+
+    var thinkingEffortChanged = false;
+    SessionSnapshot? restoredSnapshot;
+    final leafId = outcome.previousLeafEntryId;
+    if (leafId != null && leafId.isNotEmpty) {
+      _harness.memoryChanged();
+      restoredSnapshot = await _sessionLog.loadExactLeafAsync(leafId);
+      if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return false;
+    }
+
+    if (restoredSnapshot != null) {
+      thinkingEffortChanged = _restoreHistory(restoredSnapshot);
+    } else {
+      _harness.setMessages(outcome.previousMessages);
+      _recomputeSessionUsage();
+      _lastModelError = null;
+    }
+
+    if (outcome.paramsRewound) {
+      _host.updateParams(outcome.previousParams);
+      _paramJournal.reset(outcome.previousParams);
+    }
+    if (outcome.restoredToInput) {
+      _publishComposerRestore(outcome.previousDraft, const []);
+    }
+
+    _host.setStatusMessage(_host.l10n.vmRewindUndone);
+    _broadcastLocal();
+    if (thinkingEffortChanged) {
+      _host.requestGlobalNotify();
+    }
+    return true;
   }
 
   void _publishComposerRestore(String text, List<AgentMessageImage> images) {
@@ -227,6 +307,13 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 }
 
 mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
+  /// 当前会话完整的分支树概览（全部独立分支路径与当前叶子下方的后续历史分支）。
+  SessionBranchOverview get branchOverview => _sessionLog.branchOverview();
+
+  /// 当前叶子下方仍保留的后续历史分支（刚回溯尚未发新消息时非空）。
+  List<SessionBranchOption> get continuationBranches =>
+      _sessionLog.continuationBranches();
+
   /// 活跃路径上第 [messageIndex] 条消息（与 [messages] 下标对齐）的版本分支信息；
   /// 该位置只有一个版本或下标越界时返回 null。
   SessionBranchInfo? messageBranchAt(int messageIndex) {
@@ -234,28 +321,34 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
     return branch != null && branch.hasSiblings ? branch : null;
   }
 
+  /// 切换到会话树中 [entryId] 所在的分支路径（走到该分支最新末端）。
+  Future<bool> switchToBranchEntry(String entryId) async {
+    final token = _sessionNavigationGuard.next();
+    if (_isChatStreaming) await abortChat();
+    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return false;
+    _harness.memoryChanged();
+    final snapshot = await _sessionLog.loadBranchAsync(entryId);
+    if (!isAlive ||
+        !_sessionNavigationGuard.isCurrent(token) ||
+        snapshot == null) {
+      return false;
+    }
+    if (_restoreHistory(snapshot)) _host.requestGlobalNotify();
+    _host.setStatusMessage(_host.l10n.vmBranchSwitched);
+    _broadcastLocal();
+    return true;
+  }
+
   /// 把第 [messageIndex] 条消息切换到兄弟版本 [siblingEntryId]，其后续记录一并切换到该版本所在的路径。
   Future<void> switchMessageBranch(
     int messageIndex,
     String siblingEntryId,
   ) async {
-    final token = _sessionNavigationGuard.next();
-    if (_isChatStreaming) await abortChat();
-    if (!isAlive || !_sessionNavigationGuard.isCurrent(token)) return;
     final branch = messageBranchAt(messageIndex);
     if (branch == null || !branch.siblingEntryIds.contains(siblingEntryId)) {
       return;
     }
-    _harness.memoryChanged();
-    final snapshot = await _sessionLog.loadBranchAsync(siblingEntryId);
-    if (!isAlive ||
-        !_sessionNavigationGuard.isCurrent(token) ||
-        snapshot == null) {
-      return;
-    }
-    if (_restoreHistory(snapshot)) _host.requestGlobalNotify();
-    _host.setStatusMessage(_host.l10n.vmBranchSwitched);
-    _broadcastLocal();
+    await switchToBranchEntry(siblingEntryId);
   }
 
   /// 以 [messageId] 为终点分叉出一个独立新会话并切换过去（原会话保持不变）。

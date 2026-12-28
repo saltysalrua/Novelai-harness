@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -20,6 +21,7 @@ import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.d
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_branch_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_docks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_rail_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_row.dart';
@@ -35,6 +37,9 @@ class AgentRewindView extends StatefulWidget {
   final ChatSessionController controller;
   final VoidCallback onBack;
 
+  /// 回溯确认完成后的回调（供宿主弹出撤回提醒 Toast）
+  final ValueChanged<RewindOutcome>? onRewound;
+
   /// 移动端/窄屏全出血毛玻璃形态
   final bool compact;
 
@@ -42,6 +47,7 @@ class AgentRewindView extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onBack,
+    this.onRewound,
     this.compact = false,
   });
 
@@ -58,6 +64,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       SmoothWheelScrollController();
   final Map<int, GlobalKey> _itemKeys = {};
   bool _confirming = false;
+  bool _switchingBranch = false;
+
+  bool get _busy => _confirming || _switchingBranch;
 
   @override
   void initState() {
@@ -102,7 +111,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   }
 
   void _handleCardTap(int index, List<ChatCheckpoint> checkpoints) {
-    if (_confirming) return;
+    if (_busy) return;
     _focusNode.requestFocus();
     final now = DateTime.now();
     final isQuickDoubleTap =
@@ -125,7 +134,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
   Future<void> _confirmRewind(List<ChatCheckpoint> checkpoints) async {
     final selected = _selectedCheckpointIndex;
-    if (_confirming ||
+    if (_busy ||
         selected == null ||
         selected < 0 ||
         selected >= checkpoints.length) {
@@ -134,13 +143,31 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
     final target = checkpoints[selected];
     setState(() => _confirming = true);
+    RewindOutcome? outcome;
     try {
-      await widget.controller.rewindToMessage(target.userMessage.id);
+      outcome = await widget.controller.rewindToMessage(target.userMessage.id);
     } finally {
       if (mounted) setState(() => _confirming = false);
     }
     if (!mounted) return;
     widget.onBack();
+    if (outcome != null) {
+      widget.onRewound?.call(outcome);
+    }
+  }
+
+  Future<void> _handleSwitchBranch(String entryId) async {
+    if (_busy) return;
+    if (widget.compact) AppHaptics.selection();
+    setState(() {
+      _switchingBranch = true;
+      _selectedCheckpointIndex = null;
+    });
+    try {
+      await widget.controller.switchToBranchEntry(entryId);
+    } finally {
+      if (mounted) setState(() => _switchingBranch = false);
+    }
   }
 
   KeyEventResult _handleKeyEvent(
@@ -152,10 +179,10 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (event is KeyDownEvent && !_confirming) widget.onBack();
+      if (event is KeyDownEvent && !_busy) widget.onBack();
       return KeyEventResult.handled;
     }
-    if (checkpoints.isEmpty || _confirming) return KeyEventResult.ignored;
+    if (checkpoints.isEmpty || _busy) return KeyEventResult.ignored;
 
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
       final current = _selectedCheckpointIndex;
@@ -195,6 +222,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       listenable: widget.controller,
       builder: (context, _) {
         final checkpoints = _extractCheckpoints();
+        final branchOverview = widget.controller.branchOverview;
         final selected = _selectedCheckpointIndex;
         final validSelected =
             selected != null && selected >= 0 && selected < checkpoints.length
@@ -209,11 +237,13 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               ? _buildCompactLayout(
                   context,
                   checkpoints: checkpoints,
+                  branchOverview: branchOverview,
                   selectedIndex: validSelected,
                 )
               : _buildDesktopLayout(
                   context,
                   checkpoints: checkpoints,
+                  branchOverview: branchOverview,
                   selectedIndex: validSelected,
                 ),
         );
@@ -224,6 +254,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   Widget _buildCompactLayout(
     BuildContext context, {
     required List<ChatCheckpoint> checkpoints,
+    required SessionBranchOverview branchOverview,
     required int? selectedIndex,
   }) {
     final colors = context.colors;
@@ -231,6 +262,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     final mediaPadding = MediaQuery.paddingOf(context);
     final topReserve = mediaPadding.top + 60.0;
     final hasCheckpoints = checkpoints.isNotEmpty;
+    final hasTimelineContent =
+        hasCheckpoints || branchOverview.hasMultipleBranches;
     final bottomReserve = mediaPadding.bottom + (hasCheckpoints ? 124.0 : 24.0);
 
     return ColoredBox(
@@ -239,7 +272,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: !hasCheckpoints
+            child: !hasTimelineContent
                 ? Padding(
                     padding: EdgeInsets.only(top: topReserve),
                     child: _buildEmptyState(l10n),
@@ -247,6 +280,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 : _buildTimelineList(
                     context,
                     checkpoints: checkpoints,
+                    branchOverview: branchOverview,
                     selectedIndex: selectedIndex,
                     padding: EdgeInsets.fromLTRB(
                       AppSpacing.md,
@@ -277,7 +311,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                       iconSize: 18,
                       radius: AppRadius.pill,
                       variant: AppIconButtonVariant.glass,
-                      onPressed: _confirming ? null : widget.onBack,
+                      onPressed: _busy ? null : widget.onBack,
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -300,6 +334,17 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                             AppBadge.pill(
                               label: '${checkpoints.length}',
                               variant: AppBadgeVariant.neutral,
+                              fontSize: 10.5,
+                            ),
+                          ],
+                          if (branchOverview.hasMultipleBranches) ...[
+                            const SizedBox(width: AppSpacing.xs),
+                            AppBadge.pill(
+                              label: l10n.rewindBranchCountBadge(
+                                branchOverview.totalBranches,
+                              ),
+                              icon: Icons.alt_route_rounded,
+                              variant: AppBadgeVariant.primary,
                               fontSize: 10.5,
                             ),
                           ],
@@ -334,7 +379,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                   child: RewindCompactFloatingDock(
                     checkpoints: checkpoints,
                     selectedIndex: selectedIndex,
-                    confirming: _confirming,
+                    confirming: _busy,
                     onCancel: widget.onBack,
                     onConfirm: () => _confirmRewind(checkpoints),
                   ),
@@ -350,12 +395,15 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   Widget _buildDesktopLayout(
     BuildContext context, {
     required List<ChatCheckpoint> checkpoints,
+    required SessionBranchOverview branchOverview,
     required int? selectedIndex,
   }) {
     final colors = context.colors;
     final l10n = context.l10n;
 
     final hasCheckpoints = checkpoints.isNotEmpty;
+    final hasTimelineContent =
+        hasCheckpoints || branchOverview.hasMultipleBranches;
     final hasSelection =
         selectedIndex != null &&
         selectedIndex >= 0 &&
@@ -387,7 +435,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                   iconSize: 16,
                   radius: AppRadius.pill,
                   variant: AppIconButtonVariant.ghost,
-                  onPressed: _confirming ? null : widget.onBack,
+                  onPressed: _busy ? null : widget.onBack,
                 ),
                 const SizedBox(width: AppSpacing.xs),
                 Expanded(
@@ -414,6 +462,17 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                         AppBadge.pill(
                           label: '${checkpoints.length}',
                           variant: AppBadgeVariant.neutral,
+                          fontSize: 10,
+                        ),
+                      ],
+                      if (branchOverview.hasMultipleBranches) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        AppBadge.pill(
+                          label: l10n.rewindBranchCountBadge(
+                            branchOverview.totalBranches,
+                          ),
+                          icon: Icons.alt_route_rounded,
+                          variant: AppBadgeVariant.primary,
                           fontSize: 10,
                         ),
                       ],
@@ -500,7 +559,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 height: 32,
                 radius: AppRadius.pill,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: _confirming ? null : widget.onBack,
+                onPressed: _busy ? null : widget.onBack,
               ),
               AppActionButton(
                 label: l10n.rewindConfirmButton,
@@ -509,7 +568,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 radius: AppRadius.pill,
                 isLoading: _confirming,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                onPressed: hasSelection && !_confirming
+                onPressed: hasSelection && !_busy
                     ? () => _confirmRewind(checkpoints)
                     : null,
               ),
@@ -535,7 +594,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
             children: [
               // 时间线列表 / 空态（全出血滚入顶底渐隐遮罩）
               Positioned.fill(
-                child: !hasCheckpoints
+                child: !hasTimelineContent
                     ? Padding(
                         padding: const EdgeInsets.only(
                           top: topReserve,
@@ -546,6 +605,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     : _buildTimelineList(
                         context,
                         checkpoints: checkpoints,
+                        branchOverview: branchOverview,
                         selectedIndex: selectedIndex,
                         padding: EdgeInsets.fromLTRB(
                           AppSpacing.md,
@@ -590,32 +650,67 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   Widget _buildTimelineList(
     BuildContext context, {
     required List<ChatCheckpoint> checkpoints,
+    required SessionBranchOverview branchOverview,
     required int? selectedIndex,
     required EdgeInsets padding,
   }) {
     final theme = ScrollbarTheme.of(context);
+    final showBranchStrip = branchOverview.totalBranches > 1;
+    final showContinuation = branchOverview.continuationBranches.isNotEmpty;
+    final headerOffset = showBranchStrip ? 1 : 0;
+    final itemCount =
+        headerOffset + checkpoints.length + (showContinuation ? 1 : 0);
+
     final list = ListView.builder(
       controller: _scrollController,
       padding: padding,
-      itemCount: checkpoints.length,
+      itemCount: itemCount,
       itemBuilder: (context, index) {
-        final cp = checkpoints[index];
-        final isFirst = index == 0;
-        final isLast = index == checkpoints.length - 1;
+        if (showBranchStrip && index == 0) {
+          return RewindBranchSelectorStrip(
+            branches: branchOverview.branches,
+            busy: _busy,
+            onSelectBranch: (entryId) =>
+                unawaited(_handleSwitchBranch(entryId)),
+          );
+        }
+
+        final cpIndex = index - headerOffset;
+        if (cpIndex >= checkpoints.length) {
+          return RewindContinuationBranchRow(
+            branches: branchOverview.continuationBranches,
+            compact: widget.compact,
+            connectTop: checkpoints.isNotEmpty,
+            busy: _busy,
+            formatTime: _formatTime,
+            onSwitchBranch: (entryId) =>
+                unawaited(_handleSwitchBranch(entryId)),
+          );
+        }
+
+        final cp = checkpoints[cpIndex];
+        final isFirst = cpIndex == 0;
+        final isLast = cpIndex == checkpoints.length - 1;
         final stage = selectedIndex == null
             ? RewindCheckpointStage.kept
-            : (index < selectedIndex
+            : (cpIndex < selectedIndex
                   ? RewindCheckpointStage.kept
-                  : (index == selectedIndex
+                  : (cpIndex == selectedIndex
                         ? RewindCheckpointStage.target
                         : RewindCheckpointStage.discarded));
         final nextIsTarget =
-            selectedIndex != null && index + 1 == selectedIndex;
-        final itemKey = _itemKeys.putIfAbsent(index, GlobalKey.new);
+            selectedIndex != null && cpIndex + 1 == selectedIndex;
+        final itemKey = _itemKeys.putIfAbsent(cpIndex, GlobalKey.new);
         final assistantRaw = cp.assistantMessage?.content ?? '';
         final assistantText = assistantRaw.isEmpty
             ? ''
             : ReplyMarker.strip(assistantRaw).trim();
+        final userBranch = cp.userMessageIndex >= 0
+            ? widget.controller.messageBranchAt(cp.userMessageIndex)
+            : null;
+        final assistantBranch = cp.assistantMessageIndex != null
+            ? widget.controller.messageBranchAt(cp.assistantMessageIndex!)
+            : null;
 
         return RewindTimelineRow(
           key: itemKey,
@@ -625,9 +720,14 @@ class _AgentRewindViewState extends State<AgentRewindView> {
           isLast: isLast,
           stage: stage,
           nextIsTarget: nextIsTarget,
+          hasContinuationBelow: isLast && showContinuation,
+          userBranch: userBranch,
+          assistantBranch: assistantBranch,
+          branchSwitchDisabled: _busy,
+          onSwitchBranch: (entryId) => unawaited(_handleSwitchBranch(entryId)),
           formattedTime: _formatTime(cp.userMessage.createdAt),
           assistantText: assistantText,
-          onTap: () => _handleCardTap(index, checkpoints),
+          onTap: () => _handleCardTap(cpIndex, checkpoints),
         );
       },
     );

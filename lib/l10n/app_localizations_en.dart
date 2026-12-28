@@ -2488,8 +2488,9 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Undoes $count later turns; returns this message to input',
-      one: 'Undoes 1 later turn; returns this message to input',
+      other:
+          'Keeps $count later turns as a branch; returns this message to input',
+      one: 'Keeps 1 later turn as a branch; returns this message to input',
     );
     return '$_temp0';
   }
@@ -2497,6 +2498,33 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get rewindRestoreOnlySummary =>
       'Returns this message to input without sending';
+
+  @override
+  String rewindBranchCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count branches',
+      one: '1 branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rewindBranchLabel(int index) {
+    return 'Branch $index';
+  }
+
+  @override
+  String rewindContinuationSectionTitle(int count) {
+    return 'Saved Continuation ($count)';
+  }
+
+  @override
+  String get rewindSwitchToBranch => 'Switch here';
+
+  @override
+  String get rewindAssistantBranchTag => 'Reply';
 
   @override
   String rewindImageAttachments(int count) {
@@ -2967,19 +2995,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmRewindChatAndParams =>
-      'Rewound to that turn. Later chat and parameter changes were reverted.';
+      'Rewound to that turn. Later chat was kept as a branch and parameters reverted.';
 
   @override
   String get vmRewindChatOnly =>
-      'Rewound to that turn. Later chat and edits were reverted.';
+      'Rewound to that turn. Later chat was kept as a branch.';
 
   @override
   String get vmRewindToInput =>
-      'That message is back in the input. Later chat was discarded. Nothing was sent.';
+      'That message is back in the input. Later chat was kept as a branch. Nothing was sent.';
 
   @override
   String get vmRewindToInputWithParams =>
-      'That message is back in the input. Later chat and parameter changes were discarded. Nothing was sent.';
+      'That message is back in the input. Later chat was kept as a branch and parameters reverted. Nothing was sent.';
+
+  @override
+  String get vmRewindUndone => 'Rewind undone; restored previous chat';
 
   @override
   String get vmHistoryDeleted => 'Image deleted from history';
@@ -3844,6 +3875,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatForkSessionTooltip => 'Fork into a new session from here';
+
+  @override
+  String chatRewindUndoToastTurns(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rewound; $count later turns kept as a branch',
+      one: 'Rewound; 1 later turn kept as a branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatRewindUndoToastInput =>
+      'Returned to input; original kept as a branch';
+
+  @override
+  String get chatRewindUndoToastGeneric =>
+      'Rewound; previous chat kept as a branch';
+
+  @override
+  String chatContinuationBranchTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count continuation branches',
+      one: '1 continuation branch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatContinuationBranchRestore => 'Restore';
+
+  @override
+  String chatContinuationTurnsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count turns',
+      one: '1 turn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chatContinuationMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count msgs',
+      one: '1 msg',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chatScrollToBottomTooltip => 'Scroll to bottom';

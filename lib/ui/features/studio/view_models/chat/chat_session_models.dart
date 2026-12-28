@@ -13,6 +13,39 @@ class ComposerRestore {
   });
 }
 
+/// 单次回溯操作的结果与撤回快照（供 UI 展示撤回提醒并一键恢复原路径）。
+class RewindOutcome {
+  final String? sessionId;
+  final String? previousLeafEntryId;
+  final List<AgentMessage> previousMessages;
+  final NaiGenerationParams previousParams;
+  final bool paramsRewound;
+  final String previousDraft;
+  final bool restoredToInput;
+
+  /// 被收起并保留在历史分支中的后续消息条数（不含被放回输入框的该条用户消息本身）
+  final int hiddenMessageCount;
+
+  /// 被收起并保留在历史分支中的后续用户轮次数
+  final int hiddenTurnCount;
+
+  /// 是否已在会话树中保留为可切换分支
+  final bool hasSavedBranch;
+
+  const RewindOutcome({
+    required this.sessionId,
+    required this.previousLeafEntryId,
+    required this.previousMessages,
+    required this.previousParams,
+    required this.paramsRewound,
+    required this.previousDraft,
+    required this.restoredToInput,
+    required this.hiddenMessageCount,
+    required this.hiddenTurnCount,
+    required this.hasSavedBranch,
+  });
+}
+
 /// 词库角色发送到输入框的一次文本插入请求。
 class ComposerInsertion {
   final int epoch;

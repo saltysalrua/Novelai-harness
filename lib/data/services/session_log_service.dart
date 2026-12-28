@@ -66,6 +66,10 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   _SessionCheckpoints _checkpoints = _SessionCheckpoints();
   List<SessionEntryMeta>? _activeMessages;
   Map<String, List<SessionEntryMeta>>? _siblings;
+  Map<String?, List<SessionEntryMeta>>? _messageChildren;
+  Map<String, String?>? _messageParent;
+  Map<String, SessionEntryMeta>? _messageById;
+  SessionBranchOverview? _branchOverviewCache;
   String? _lastRecordedProvider;
   String? _lastRecordedModelId;
   String? _lastRecordedThinkingLevel;
@@ -148,6 +152,9 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     return _SessionLogCodec._extractSessionIdFromFile(file);
   }
 
+  /// 当前活跃分支叶子条目 ID（null 表示空会话或位于根之前）
+  String? get currentLeafEntryId => _lastEntryId;
+
   @override
   String? get sessionId => currentSessionId;
 
@@ -169,6 +176,10 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   void _invalidateMessageIndex() {
     _activeMessages = null;
     _siblings = null;
+    _messageChildren = null;
+    _messageParent = null;
+    _messageById = null;
+    _branchOverviewCache = null;
   }
 
   Future<void> init({String? baseDir}) async {
@@ -311,6 +322,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     final previous = _lastEntryId;
     _lastEntryId = leafEntryId;
     _activeMessages = null;
+    _branchOverviewCache = null;
     _checkpoints.move(previous, activePathEntries);
     _lastRecordedProvider = null;
     _lastRecordedModelId = null;
@@ -318,38 +330,216 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _persistLeafPointer();
   }
 
+  void _ensureMessageTreeIndex() {
+    if (_siblings != null &&
+        _messageChildren != null &&
+        _messageParent != null &&
+        _messageById != null) {
+      return;
+    }
+    final siblingsById = <String, List<SessionEntryMeta>>{};
+    final childrenByParent = <String?, List<SessionEntryMeta>>{};
+    final parentByMessage = <String, String?>{};
+    final byId = <String, SessionEntryMeta>{};
+    final nearest = <String, String>{};
+    for (final entry in _entries) {
+      final parent = nearest[entry.parentId];
+      if (entry.isMessage) {
+        final group = childrenByParent.putIfAbsent(parent, () => []);
+        group.add(entry);
+        siblingsById[entry.id] = group;
+        parentByMessage[entry.id] = parent;
+        byId[entry.id] = entry;
+        nearest[entry.id] = entry.id;
+      } else if (parent != null) {
+        nearest[entry.id] = parent;
+      }
+    }
+    _siblings = siblingsById;
+    _messageChildren = childrenByParent;
+    _messageParent = parentByMessage;
+    _messageById = byId;
+  }
+
+  List<SessionEntryMeta> _getActiveMessages() => _activeMessages ??=
+      activePathEntries.where((e) => e.isMessage).toList(growable: false);
+
   /// 第 [messageIndex] 条活跃消息（与 Harness 消息列表下标对齐）的分支信息；
   /// 下标越界时返回 null。
   SessionBranchInfo? branchInfoForMessage(int messageIndex) {
-    final messages = _activeMessages ??= activePathEntries
-        .where((e) => e.isMessage)
-        .toList(growable: false);
+    final messages = _getActiveMessages();
     if (messageIndex < 0 || messageIndex >= messages.length) return null;
     final targetEntry = messages[messageIndex];
     // 同一消息的后续版本可能隔着不同的模型/思考强度条目。按最近的消息祖先分组。
-    if (_siblings == null) {
-      final siblingsById = <String, List<SessionEntryMeta>>{};
-      final groups = <String?, List<SessionEntryMeta>>{};
-      final nearest = <String, String>{};
-      for (final entry in _entries) {
-        final parent = nearest[entry.parentId];
-        if (entry.isMessage) {
-          final group = groups.putIfAbsent(parent, () => []);
-          group.add(entry);
-          siblingsById[entry.id] = group;
-          nearest[entry.id] = entry.id;
-        } else if (parent != null) {
-          nearest[entry.id] = parent;
-        }
-      }
-      _siblings = siblingsById;
-    }
+    _ensureMessageTreeIndex();
     final siblings = _siblings![targetEntry.id]!;
     return SessionBranchInfo(
       entryId: targetEntry.id,
       siblingEntryIds: [for (final s in siblings) s.id],
       siblingPreviews: [for (final s in siblings) s.preview],
       index: siblings.indexWhere((s) => s.id == targetEntry.id),
+    );
+  }
+
+  /// 当前活跃叶子下方仍保留的直接后续分支（例如回溯后尚未发新消息时的原后续路径）。
+  List<SessionBranchOption> continuationBranches() =>
+      branchOverview().continuationBranches;
+
+  /// 当前会话完整的分支树概览（含所有独立分支路径与当前叶子下方的后续历史分支）。
+  SessionBranchOverview branchOverview() {
+    final cached = _branchOverviewCache;
+    if (cached != null) return cached;
+    if (_entries.isEmpty) {
+      return _branchOverviewCache = const SessionBranchOverview();
+    }
+    _ensureMessageTreeIndex();
+    final childrenMap = _messageChildren!;
+    final parentMap = _messageParent!;
+    final byId = _messageById!;
+    final siblingsMap = _siblings!;
+    if (byId.isEmpty) {
+      return _branchOverviewCache = const SessionBranchOverview();
+    }
+
+    final activeMessages = _getActiveMessages();
+    final activeLastMessageId = activeMessages.isNotEmpty
+        ? activeMessages.last.id
+        : null;
+
+    // 1. 当前活跃末端下方的直接后续分支（未激活历史记录）
+    final directChildren = childrenMap[activeLastMessageId] ?? const [];
+    final continuations = <SessionBranchOption>[
+      for (final child in directChildren)
+        _buildContinuationOption(child, childrenMap),
+    ];
+
+    // 2. 会话树所有消息叶子节点（每片叶子代表一条完整独立分支）
+    final branches = <SessionBranchOption>[];
+    var activeBranchIndex = -1;
+    for (final entry in _entries) {
+      if (!entry.isMessage || entry.id.isEmpty) continue;
+      final children = childrenMap[entry.id];
+      if (children != null && children.isNotEmpty) continue;
+
+      final isActive = entry.id == activeLastMessageId;
+      if (isActive) activeBranchIndex = branches.length;
+      branches.add(
+        _buildFullBranchOption(
+          leafMessage: entry,
+          parentMap: parentMap,
+          byId: byId,
+          siblingsMap: siblingsMap,
+          isActive: isActive,
+        ),
+      );
+    }
+
+    return _branchOverviewCache = SessionBranchOverview(
+      branches: List.unmodifiable(branches),
+      continuationBranches: List.unmodifiable(continuations),
+      activeBranchIndex: activeBranchIndex,
+    );
+  }
+
+  SessionBranchOption _buildContinuationOption(
+    SessionEntryMeta start,
+    Map<String?, List<SessionEntryMeta>> childrenMap,
+  ) {
+    var cursor = start;
+    final visited = <String>{};
+    var messageCount = 0;
+    var turnCount = 0;
+    var firstPreview = '';
+    var latestPreview = '';
+    DateTime? latestTime;
+
+    while (visited.add(cursor.id)) {
+      messageCount++;
+      if (cursor.role == 'user') turnCount++;
+      if (firstPreview.isEmpty && cursor.preview.isNotEmpty) {
+        firstPreview = cursor.preview;
+      }
+      if (cursor.preview.isNotEmpty) {
+        latestPreview = cursor.preview;
+      }
+      if (cursor.timestamp != null) {
+        latestTime = cursor.timestamp;
+      }
+      final next = childrenMap[cursor.id];
+      if (next == null || next.isEmpty) break;
+      cursor = next.last;
+    }
+
+    final resolvedLeaf = _leafUnder(start.id) ?? cursor.id;
+    return SessionBranchOption(
+      entryId: start.id,
+      leafEntryId: resolvedLeaf,
+      role: start.role,
+      preview: firstPreview,
+      latestPreview: latestPreview,
+      turnCount: turnCount,
+      messageCount: messageCount,
+      timestamp: latestTime ?? start.timestamp,
+    );
+  }
+
+  SessionBranchOption _buildFullBranchOption({
+    required SessionEntryMeta leafMessage,
+    required Map<String, String?> parentMap,
+    required Map<String, SessionEntryMeta> byId,
+    required Map<String, List<SessionEntryMeta>> siblingsMap,
+    required bool isActive,
+  }) {
+    final reversed = <SessionEntryMeta>[];
+    final visited = <String>{};
+    String? cursorId = leafMessage.id;
+    while (cursorId != null && visited.add(cursorId)) {
+      final meta = byId[cursorId];
+      if (meta == null) break;
+      reversed.add(meta);
+      cursorId = parentMap[cursorId];
+    }
+    final path = reversed.reversed.toList(growable: false);
+
+    var turnCount = 0;
+    var branchPointPreview = '';
+    var firstUserPreview = '';
+    var latestPreview = '';
+    DateTime? latestTime;
+
+    for (final msg in path) {
+      if (msg.role == 'user') {
+        turnCount++;
+        if (firstUserPreview.isEmpty && msg.preview.isNotEmpty) {
+          firstUserPreview = msg.preview;
+        }
+      }
+      final siblings = siblingsMap[msg.id];
+      if (siblings != null && siblings.length > 1 && msg.preview.isNotEmpty) {
+        // 取该路径最近一个分叉点的差异文案，最直观区分各分支差异
+        branchPointPreview = msg.preview;
+      }
+      if (msg.preview.isNotEmpty) {
+        latestPreview = msg.preview;
+      }
+      if (msg.timestamp != null) {
+        latestTime = msg.timestamp;
+      }
+    }
+
+    final resolvedLeaf = _leafUnder(leafMessage.id) ?? leafMessage.id;
+    return SessionBranchOption(
+      entryId: leafMessage.id,
+      leafEntryId: resolvedLeaf,
+      role: leafMessage.role,
+      preview: branchPointPreview.isNotEmpty
+          ? branchPointPreview
+          : (firstUserPreview.isNotEmpty ? firstUserPreview : latestPreview),
+      latestPreview: latestPreview,
+      turnCount: turnCount,
+      messageCount: path.length,
+      timestamp: latestTime ?? leafMessage.timestamp,
+      isActive: isActive,
     );
   }
 
@@ -372,6 +562,15 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     final leaf = _leafUnder(entryId);
     if (sessionId == null || leaf == null) return null;
     return _loadSessionAsync(sessionId, leaf: leaf);
+  }
+
+  /// 精确恢复到指定的叶子条目（不自动向下滑到子树末端，供回溯撤回使用）。
+  Future<SessionSnapshot?> loadExactLeafAsync(String leafEntryId) async {
+    final sessionId = currentSessionId;
+    if (sessionId == null || leafEntryId.isEmpty) return null;
+    final exists = _entries.any((e) => e.id == leafEntryId);
+    if (!exists) return null;
+    return _loadSessionAsync(sessionId, leaf: leafEntryId);
   }
 
   String? _leafUnder(String entryId) {
