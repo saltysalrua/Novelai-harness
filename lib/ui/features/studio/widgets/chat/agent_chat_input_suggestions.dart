@@ -79,7 +79,8 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                             showAnchoredPopover<void>(
                               context: chipCtx,
                               preferAbove: true,
-                              maxWidth: 320,
+                              minWidth: widget.compact ? 280 : 260,
+                              maxWidth: widget.compact ? 380 : 320,
                               maxHeight: 380,
                               builder: (_) => MentionChipPopoverSheet(
                                 rawToken: token,
@@ -206,7 +207,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
         l10n: context.maybeL10n,
       );
       if (suggestions.isNotEmpty) {
-        final width = _inputFieldKey.currentContext?.size?.width;
+        final width =
+            _composerShellKey.currentContext?.size?.width ??
+            _inputFieldKey.currentContext?.size?.width;
         _mutateState(() {
           _suggestions = suggestions;
           _mentionSuggestions = const [];
@@ -271,7 +274,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
         }
 
         if (matched.isNotEmpty || _mentionCategoryFilter != null) {
-          final width = _inputFieldKey.currentContext?.size?.width;
+          final width =
+              _composerShellKey.currentContext?.size?.width ??
+              _inputFieldKey.currentContext?.size?.width;
           _mutateState(() {
             _suggestions = const [];
             _mentionSuggestions = matched;
@@ -292,11 +297,13 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
     _hideSuggestions();
   }
 
-  /// 帧后回调里测量输入框宽度并缓存 (size 只能在布局完成后读取)
+  /// 帧后回调里测量输入栏外框宽度并缓存 (size 只能在布局完成后读取)
   void _measureFieldWidth() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final width = _inputFieldKey.currentContext?.size?.width;
+      final width =
+          _composerShellKey.currentContext?.size?.width ??
+          _inputFieldKey.currentContext?.size?.width;
       if (width != null && width > 0 && width != _fieldWidth) {
         _mutateState(() => _fieldWidth = width);
       }
@@ -518,16 +525,31 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             },
           );
 
+    final media = MediaQuery.of(overlayContext);
+    final safeViewportWidth =
+        (media.size.width -
+                media.padding.left -
+                media.padding.right -
+                AppSpacing.md * 2)
+            .clamp(240.0, 560.0)
+            .toDouble();
+    final panelWidth = widget.compact
+        ? math
+              .max(_fieldWidth, safeViewportWidth)
+              .clamp(240.0, safeViewportWidth)
+              .toDouble()
+        : _fieldWidth.clamp(260.0, safeViewportWidth).toDouble();
+
     return Align(
       alignment: Alignment.topLeft,
       child: CompositedTransformFollower(
-        link: _layerLink,
+        link: _composerLayerLink,
         targetAnchor: Alignment.topLeft,
         followerAnchor: Alignment.bottomLeft,
         offset: const Offset(0, -6),
         showWhenUnlinked: false,
         child: SizedBox(
-          width: _fieldWidth,
+          width: panelWidth,
           child: TapRegion(
             groupId: _composerTapRegionGroupId,
             child: AppOverlayTransitionShell(

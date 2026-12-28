@@ -40,6 +40,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatContextFailed => '压缩失败';
 
   @override
+  String get chatContextWindowSection => '当前上下文';
+
+  @override
+  String get chatUsageInputLabel => '输入';
+
+  @override
+  String get chatUsageOutputLabel => '输出';
+
+  @override
+  String get chatUsageCacheLabel => '缓存读';
+
+  @override
+  String get chatUsageTotalLabel => '总计';
+
+  @override
+  String get chatUsageCacheSection => '缓存命中';
+
+  @override
   String get sessionManage => '批量管理';
 
   @override
@@ -831,6 +849,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsAgentMaxTurnsTitle => '最大工具调用轮数';
+
+  @override
+  String get settingsAgentMaxRetriesTitle => '错误自动重试次数';
 
   @override
   String get settingsSectionUsageBill => '用量账单';
@@ -2630,6 +2651,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vmChatRetrySoon => '即将重试';
+
+  @override
+  String vmChatRetryUnlimitedNotice(int attempt, String reason, String retry) {
+    return '持续重试中 (第 $attempt 次): $reason · $retry';
+  }
+
+  @override
+  String get chatRetryNowButton => '立即重试';
 
   @override
   String vmChatCompacted(int before, int after) {
@@ -5292,6 +5321,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatModelErrorDismissTooltip => '关闭错误提示';
+
+  @override
+  String get chatModelErrorQuickRetry => '快速重试';
+
+  @override
+  String get chatModelErrorRetryUntilSuccess => '重试直到成功';
 
   @override
   String chatModelErrorRetryHistory(int count) {

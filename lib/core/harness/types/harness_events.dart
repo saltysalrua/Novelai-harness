@@ -97,7 +97,7 @@ class RetryEvent extends HarnessEvent {
   /// 即将进行的第几次尝试 (从 2 开始计数，首次失败后为 2)
   final int attempt;
 
-  /// 含首次请求在内的总尝试上限
+  /// 含首次请求在内的总尝试上限（[unlimited] 为 true 时仅作参考）
   final int maxAttempts;
 
   /// 上一次失败的简短原因
@@ -106,11 +106,15 @@ class RetryEvent extends HarnessEvent {
   /// 本次退避等待时长
   final Duration delay;
 
+  /// 是否处于「重试直到成功/取消」模式
+  final bool unlimited;
+
   RetryEvent({
     required this.attempt,
     required this.maxAttempts,
     required this.reason,
     required this.delay,
+    this.unlimited = false,
   });
 }
 

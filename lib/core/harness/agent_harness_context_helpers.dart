@@ -492,10 +492,50 @@ class _ContextUsageCache {
 /// 每轮独立的取消信号，不依赖 async* 的 subscription.cancel 等待上游返回。
 class _HarnessRun {
   final Completer<void> _cancelled = Completer<void>();
+  Completer<void>? _retryWake;
+  bool _pendingRetrySkip = false;
   bool get isCancelled => _cancelled.isCompleted;
 
   void cancel() {
     if (!isCancelled) _cancelled.complete();
+    skipRetryDelay();
+  }
+
+  /// 跳过当前重试退避倒计时，立即唤醒并进入下一次请求尝试
+  void skipRetryDelay() {
+    final wake = _retryWake;
+    if (wake != null && !wake.isCompleted) {
+      _pendingRetrySkip = false;
+      wake.complete();
+    } else if (!isCancelled) {
+      _pendingRetrySkip = true;
+    }
+  }
+
+  /// 等待退避时间；可被取消信号或 [skipRetryDelay] 立即唤醒，并安全释放计时器
+  Future<void> waitRetryDelay(Duration delay) async {
+    if (isCancelled || delay <= Duration.zero) {
+      _pendingRetrySkip = false;
+      return;
+    }
+    if (_pendingRetrySkip) {
+      _pendingRetrySkip = false;
+      return;
+    }
+    final wake = Completer<void>();
+    _retryWake = wake;
+    final timer = Timer(delay, () {
+      if (!wake.isCompleted) wake.complete();
+    });
+    try {
+      await Future.any<void>([wake.future, _cancelled.future]);
+    } finally {
+      timer.cancel();
+      if (identical(_retryWake, wake)) {
+        _retryWake = null;
+      }
+      _pendingRetrySkip = false;
+    }
   }
 
   Future<T?> wait<T>(Future<T> work) {

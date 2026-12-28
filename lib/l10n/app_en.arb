@@ -26,6 +26,12 @@
   },
   "chatContextCompacting": "Compacting in background",
   "chatContextFailed": "Compaction failed",
+  "chatContextWindowSection": "Context window",
+  "chatUsageInputLabel": "Input",
+  "chatUsageOutputLabel": "Output",
+  "chatUsageCacheLabel": "Cache",
+  "chatUsageTotalLabel": "Total",
+  "chatUsageCacheSection": "Prompt cache",
   "sessionManage": "Manage sessions",
   "sessionSelectAll": "Select search results",
   "sessionSelectedCount": "{count} selected",
@@ -461,6 +467,7 @@
   "settingsDefaultScaleTitle": "Prompt Guidance",
   "settingsSectionAgentLoop": "Execution",
   "settingsAgentMaxTurnsTitle": "Max Tool Turns",
+  "settingsAgentMaxRetriesTitle": "Auto Retries on Error",
   "settingsSectionUsageBill": "Usage Bill",
   "billPeriodToday": "Today",
   "billPeriodLast7Days": "Last 7 Days",
@@ -1533,6 +1540,21 @@
     }
   },
   "vmChatRetrySoon": "retrying now",
+  "vmChatRetryUnlimitedNotice": "Retrying until success (#{attempt}): {reason} · {retry}",
+  "@vmChatRetryUnlimitedNotice": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "retry": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRetryNowButton": "Retry now",
   "vmChatCompacted": "Context auto-compacted ({before} → {after} tokens). Earlier messages were replaced with a summary.",
   "@vmChatCompacted": {
     "placeholders": {
@@ -3348,6 +3370,8 @@
   "cloudSyncHistoryBackToList": "Back to history",
   "chatModelErrorTitle": "Model request failed",
   "chatModelErrorDismissTooltip": "Dismiss error",
+  "chatModelErrorQuickRetry": "Quick retry",
+  "chatModelErrorRetryUntilSuccess": "Retry until success",
   "chatModelErrorRetryHistory": "Retry history ({count})",
   "@chatModelErrorRetryHistory": {
     "placeholders": {

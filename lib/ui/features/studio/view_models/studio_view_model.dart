@@ -599,6 +599,7 @@ class StudioViewModel extends ChangeNotifier
     if (old.activeLlmProviderId != next.activeLlmProviderId ||
         old.activePresetId != next.activePresetId ||
         old.agentMaxTurns != next.agentMaxTurns ||
+        old.agentMaxRetries != next.agentMaxRetries ||
         old.agentCompactionEnabled != next.agentCompactionEnabled ||
         old.agentBackgroundCompaction != next.agentBackgroundCompaction ||
         old.agentPersistentImages != next.agentPersistentImages ||

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -87,7 +88,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   final FocusNode _inputFocusNode = FocusNode();
   final GlobalKey _inputFieldKey = GlobalKey();
   final GlobalKey _fieldSubtreeKey = GlobalKey();
+  final GlobalKey _composerShellKey = GlobalKey();
   final LayerLink _layerLink = LayerLink();
+  final LayerLink _composerLayerLink = LayerLink();
   final Object _composerTapRegionGroupId = Object();
   final OverlayPortalController _overlayController = OverlayPortalController();
 
@@ -409,7 +412,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     await showAnchoredPopover<void>(
       context: chipContext,
       preferAbove: true,
-      maxWidth: 320,
+      minWidth: widget.compact ? 280 : 260,
+      maxWidth: widget.compact ? 380 : 320,
       maxHeight: 380,
       builder: (_) => MentionChipPopoverSheet(
         rawToken: rawToken,
@@ -435,11 +439,22 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   Future<void> _openLibraryMentionPicker(BuildContext anchorContext) async {
     if (!mounted) return;
     setState(() => _libraryPickerOpen = true);
+    final media = MediaQuery.of(context);
+    final safeCompactWidth =
+        (media.size.width -
+                media.padding.left -
+                media.padding.right -
+                AppSpacing.md * 2)
+            .clamp(260.0, 440.0)
+            .toDouble();
+    final minWidth = widget.compact ? safeCompactWidth : 320.0;
+    final maxWidth = widget.compact ? safeCompactWidth : 380.0;
     try {
       await showAnchoredPopover<void>(
         context: anchorContext,
         preferAbove: true,
-        maxWidth: 360,
+        minWidth: minWidth,
+        maxWidth: maxWidth,
         maxHeight: 440,
         builder: (_) => ListenableBuilder(
           listenable: widget.viewModel.promptLibraryNotifier,
@@ -755,6 +770,23 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     );
   }
 
+  bool _shouldShowCacheAffinityHint(
+    LlmProviderConfig activeProvider,
+    LlmModelConfig activeModel,
+  ) {
+    if (activeModel.cacheConfig.affinity != LlmCacheAffinity.off) return false;
+    final host = Uri.tryParse(
+      activeProvider.baseUrl.trim(),
+    )?.host.toLowerCase();
+    const officialHosts = {
+      'api.openai.com',
+      'api.anthropic.com',
+      'generativelanguage.googleapis.com',
+      'api.deepseek.com',
+    };
+    return host == null || !officialHosts.contains(host);
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeProvider = widget.viewModel.config.activeLlmProvider;
@@ -764,10 +796,58 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final contextStatus = ChatContextStatus(
       usage: widget.viewModel.chat.contextUsageSnapshot,
       modelName: '${activeProvider.name} · ${activeModel.name}',
+      sessionModelUsage: widget.viewModel.chat.sessionModelUsage,
+      cacheHealthBuilder: widget.viewModel.chat.analyzeSessionCacheHealth,
+      showCacheAffinityHint: _shouldShowCacheAffinityHint(
+        activeProvider,
+        activeModel,
+      ),
       sessionUsageBuilder: _buildSessionUsageTooltip,
       compact: widget.compact,
       preferAbove: widget.compact,
     );
+
+    final composerShell = widget.compact
+        ? AgentChatCompactFloatingComposer(
+            hasFocusListenable: _hasFocusNotifier,
+            hasDraftListenable: _hasDraftNotifier,
+            compactExpandedListenable: _compactExpandedNotifier,
+            fieldSubtreeKey: _fieldSubtreeKey,
+            hasPendingAttachments: _pendingAttachments.isNotEmpty,
+            contextStatus: contextStatus,
+            implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+            attachmentPreview: _buildAttachmentPreview(),
+            fieldBuilder: (isExpanded) => _buildMessageField(
+              compactSingleLine: true,
+              compactExpanded: isExpanded,
+            ),
+            sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
+              isStreaming: isStreaming,
+              hasDraft: hasDraft,
+              compact: true,
+            ),
+            onOpenToolsPopover: _openToolsPopover,
+          )
+        : AgentChatDesktopComposer(
+            hasFocusListenable: _hasFocusNotifier,
+            hasDraftListenable: _hasDraftNotifier,
+            processingImage: _processingImage,
+            libraryPickerOpen: _libraryPickerOpen,
+            field: _buildMessageField(),
+            implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
+            attachmentPreview: _buildAttachmentPreview(),
+            modelThinkingTrigger: _buildModelThinkingTrigger(
+              activeModel,
+              currentEffort,
+            ),
+            contextStatus: contextStatus,
+            sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
+              isStreaming: isStreaming,
+              hasDraft: hasDraft,
+              compact: false,
+            ),
+            onOpenToolsPopover: _openToolsPopover,
+          );
 
     return Padding(
       padding: widget.compact
@@ -787,7 +867,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 斜杠指令补全悬浮层 (渲染到根 Overlay，锚定在输入框上方)
+          // 斜杠指令与 @词库补全悬浮层 (渲染到根 Overlay，锚定在整条输入栏上方)
           OverlayPortal(
             controller: _overlayController,
             overlayChildBuilder: _buildSlashOverlay,
@@ -796,47 +876,10 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             viewModel: widget.viewModel,
             compact: widget.compact,
           ),
-          widget.compact
-              ? AgentChatCompactFloatingComposer(
-                  hasFocusListenable: _hasFocusNotifier,
-                  hasDraftListenable: _hasDraftNotifier,
-                  compactExpandedListenable: _compactExpandedNotifier,
-                  fieldSubtreeKey: _fieldSubtreeKey,
-                  hasPendingAttachments: _pendingAttachments.isNotEmpty,
-                  contextStatus: contextStatus,
-                  implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
-                  attachmentPreview: _buildAttachmentPreview(),
-                  fieldBuilder: (isExpanded) => _buildMessageField(
-                    compactSingleLine: true,
-                    compactExpanded: isExpanded,
-                  ),
-                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
-                    isStreaming: isStreaming,
-                    hasDraft: hasDraft,
-                    compact: true,
-                  ),
-                  onOpenToolsPopover: _openToolsPopover,
-                )
-              : AgentChatDesktopComposer(
-                  hasFocusListenable: _hasFocusNotifier,
-                  hasDraftListenable: _hasDraftNotifier,
-                  processingImage: _processingImage,
-                  libraryPickerOpen: _libraryPickerOpen,
-                  field: _buildMessageField(),
-                  implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
-                  attachmentPreview: _buildAttachmentPreview(),
-                  modelThinkingTrigger: _buildModelThinkingTrigger(
-                    activeModel,
-                    currentEffort,
-                  ),
-                  contextStatus: contextStatus,
-                  sendButtonBuilder: (hasDraft) => _buildSendOrStopButton(
-                    isStreaming: isStreaming,
-                    hasDraft: hasDraft,
-                    compact: false,
-                  ),
-                  onOpenToolsPopover: _openToolsPopover,
-                ),
+          CompositedTransformTarget(
+            link: _composerLayerLink,
+            child: KeyedSubtree(key: _composerShellKey, child: composerShell),
+          ),
         ],
       ),
     );

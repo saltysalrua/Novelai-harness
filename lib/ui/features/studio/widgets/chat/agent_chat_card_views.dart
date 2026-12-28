@@ -648,7 +648,8 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     final streamingSlot = showStreamingBubble ? 1 : 0;
     final promptSlot = activePrompt != null ? 1 : 0;
-    final errorSlot = modelError != null ? 1 : 0;
+    final showModelError = !isStreaming && modelError != null;
+    final errorSlot = showModelError ? 1 : 0;
     final continuationBranches = frozen || isStreaming
         ? const <SessionBranchOption>[]
         : widget.viewModel.chat.continuationBranches;
@@ -687,6 +688,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                   content: streaming.strippedContent,
                   thinkingExpanded: thinkingExpanded,
                   notice: streaming.notice,
+                  onSkipRetryDelay: widget.viewModel.chat.skipRetryDelay,
                   alreadyStripped: true,
                 ),
               );
@@ -703,8 +705,9 @@ extension _AgentChatCardViews on AgentChatCardState {
             onCancel: widget.viewModel.chat.cancelActiveQuestion,
           );
         }
-        if (modelError != null &&
+        if (showModelError &&
             index == messages.length + streamingSlot + promptSlot) {
+          final canRetry = widget.viewModel.chat.canRetryLastTurn;
           return ZoomSafeSelectableItem(
             child: ChatModelErrorCard(
               key: const ValueKey('chat_model_error_card'),
@@ -712,6 +715,14 @@ extension _AgentChatCardViews on AgentChatCardState {
               modelLabel: modelError.modelLabel,
               attemptReasons: modelError.attemptReasons,
               onDismiss: widget.viewModel.chat.dismissModelError,
+              onQuickRetry: canRetry
+                  ? () => unawaited(widget.viewModel.chat.retryLastTurn())
+                  : null,
+              onRetryUntilSuccess: canRetry
+                  ? () => unawaited(
+                      widget.viewModel.chat.retryLastTurn(untilSuccess: true),
+                    )
+                  : null,
             ),
           );
         }

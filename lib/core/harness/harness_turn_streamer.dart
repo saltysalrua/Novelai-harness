@@ -56,6 +56,7 @@ abstract final class HarnessTurnStreamer {
     required Stream<HarnessEvent> Function(Stream<HarnessEvent>)
     wrapCancellable,
     required Future<T?> Function<T>(Future<T>) waitCancellable,
+    Future<void> Function(Duration delay)? waitRetryDelay,
     required Future<CompactionEvent?> Function() forceCompact,
     required void Function(AgentMessage partial) onCancelledPartial,
     required HarnessTurnAttemptOutcome outcome,
@@ -130,8 +131,13 @@ abstract final class HarnessTurnStreamer {
             maxAttempts: retryConfig.maxRetryAttempts,
             reason: reason,
             delay: delay,
+            unlimited: retryConfig.retryUntilSuccess,
           );
-          await waitCancellable(Future<void>.delayed(delay));
+          if (waitRetryDelay != null) {
+            await waitRetryDelay(delay);
+          } else {
+            await waitCancellable(Future<void>.delayed(delay));
+          }
           if (isCancelled()) return;
         case HarnessGiveUp(:final reason, :final code):
           giveUpReason = reason;

@@ -24,6 +24,7 @@ enum AssistantSettingsSegment { presets, runtime }
 class AssistantRuntimeDraft implements NotifiableSettingsDraft {
   AssistantRuntimeDraft(AppConfig config, {this.onChanged})
     : agentMaxTurns = config.agentMaxTurns,
+      agentMaxRetries = config.agentMaxRetries,
       compactionEnabled = config.agentCompactionEnabled,
       backgroundCompaction = config.agentBackgroundCompaction,
       persistentImages = config.agentPersistentImages,
@@ -43,6 +44,9 @@ class AssistantRuntimeDraft implements NotifiableSettingsDraft {
 
   /// Agent 单次对话最大工具调用轮数 (1..100)
   int agentMaxTurns;
+
+  /// Agent 遇到错误/429 时的自动重试次数 (0..20)
+  int agentMaxRetries;
   bool compactionEnabled;
   bool backgroundCompaction;
   bool persistentImages;
@@ -242,6 +246,16 @@ class _AgentLoopSectionState extends State<_AgentLoopSection>
             min: 1,
             max: 100,
             onChanged: (v) => mutateDraft(() => _draft.agentMaxTurns = v),
+          ),
+        ),
+        AppSettingTile(
+          title: l10n.settingsAgentMaxRetriesTitle,
+          control: const SizedBox.shrink(),
+          bottomChild: AppNumberSlider.integer(
+            value: _draft.agentMaxRetries,
+            min: 0,
+            max: 20,
+            onChanged: (v) => mutateDraft(() => _draft.agentMaxRetries = v),
           ),
         ),
       ],

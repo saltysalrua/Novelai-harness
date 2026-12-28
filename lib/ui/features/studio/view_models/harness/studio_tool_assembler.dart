@@ -480,6 +480,7 @@ class StudioToolAssembler {
     harness.setPreset(activePreset);
     harness.compactToolSurface = true;
     harness.maxTurns = config.agentMaxTurns;
+    harness.maxRetryAttempts = config.agentMaxRetries.clamp(0, 20) + 1;
     harness.contextWindowTokens = activeModel.contextWindow;
     harness.compactionEnabled = config.agentCompactionEnabled;
     harness.backgroundCompactionEnabled = config.agentBackgroundCompaction;

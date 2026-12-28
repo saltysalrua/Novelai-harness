@@ -179,6 +179,9 @@ class AppConfig {
 
   /// Agent 单次对话最大工具调用轮数 (达到后自动收尾)
   final int agentMaxTurns;
+
+  /// Agent 请求遇到瞬态/429 限流错误时的自动重试次数 (0 = 不自动重试，默认 5 次)
+  final int agentMaxRetries;
   final bool agentCompactionEnabled;
   final bool agentBackgroundCompaction;
 
@@ -364,6 +367,7 @@ class AppConfig {
     this.imageEditProviderId = '',
     this.imageEditModelId = '',
     this.agentMaxTurns = 30,
+    this.agentMaxRetries = 5,
     this.agentCompactionEnabled = true,
     this.agentBackgroundCompaction = true,
     this.agentPersistentImages = false,
@@ -459,6 +463,7 @@ class AppConfig {
     String? imageEditProviderId,
     String? imageEditModelId,
     int? agentMaxTurns,
+    int? agentMaxRetries,
     bool? agentCompactionEnabled,
     bool? agentBackgroundCompaction,
     bool? agentPersistentImages,
@@ -602,6 +607,7 @@ class AppConfig {
       imageEditProviderId: imageEditProviderId ?? this.imageEditProviderId,
       imageEditModelId: imageEditModelId ?? this.imageEditModelId,
       agentMaxTurns: agentMaxTurns ?? this.agentMaxTurns,
+      agentMaxRetries: agentMaxRetries ?? this.agentMaxRetries,
       agentCompactionEnabled:
           agentCompactionEnabled ?? this.agentCompactionEnabled,
       agentBackgroundCompaction:

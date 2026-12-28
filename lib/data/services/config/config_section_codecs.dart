@@ -376,6 +376,7 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.imageEditProviderId: config.imageEditProviderId,
       ConfigStorageKeys.imageEditModelId: config.imageEditModelId,
       ConfigStorageKeys.agentMaxTurns: config.agentMaxTurns.clamp(1, 100),
+      ConfigStorageKeys.agentMaxRetries: config.agentMaxRetries.clamp(0, 20),
       ConfigStorageKeys.agentCompactionEnabled: config.agentCompactionEnabled,
       ConfigStorageKeys.agentBackgroundCompaction:
           config.agentBackgroundCompaction,

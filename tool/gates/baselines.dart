@@ -201,7 +201,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_sheet.dart': 6,
   'lib/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart':
       3,
-  'lib/ui/features/studio/widgets/chat/agent_chat_streaming_markdown.dart': 3,
+  'lib/ui/features/studio/widgets/chat/agent_chat_streaming_markdown.dart': 2,
   'lib/ui/features/studio/widgets/chat/agent_markdown_body.dart': 2,
   'lib/ui/features/studio/widgets/chat/agent_process_timeline.dart': 5,
   'lib/ui/features/studio/widgets/chat/assistant_message_item.dart': 1,
@@ -210,7 +210,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/chat/message_branch_switcher.dart': 1,
   'lib/ui/features/studio/widgets/chat/tool_call_blocks.dart': 8,
   'lib/ui/features/studio/widgets/chat/user_message_row.dart': 4,
-  'lib/ui/features/studio/widgets/chat_context_status.dart': 3,
   'lib/ui/features/studio/widgets/chat_mention_text_controller.dart': 9,
   'lib/ui/features/studio/widgets/clipboard_image_action_dialog.dart': 4,
   'lib/ui/features/studio/widgets/cloud_sync_popover.dart': 8,

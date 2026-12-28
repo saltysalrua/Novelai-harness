@@ -26,6 +26,12 @@
   },
   "chatContextCompacting": "后台压缩中",
   "chatContextFailed": "压缩失败",
+  "chatContextWindowSection": "当前上下文",
+  "chatUsageInputLabel": "输入",
+  "chatUsageOutputLabel": "输出",
+  "chatUsageCacheLabel": "缓存读",
+  "chatUsageTotalLabel": "总计",
+  "chatUsageCacheSection": "缓存命中",
   "sessionManage": "批量管理",
   "sessionSelectAll": "全选搜索结果",
   "sessionSelectedCount": "已选 {count} 项",
@@ -461,6 +467,7 @@
   "settingsDefaultScaleTitle": "提示词引导",
   "settingsSectionAgentLoop": "执行限制",
   "settingsAgentMaxTurnsTitle": "最大工具调用轮数",
+  "settingsAgentMaxRetriesTitle": "错误自动重试次数",
   "settingsSectionUsageBill": "用量账单",
   "billPeriodToday": "今天",
   "billPeriodLast7Days": "近 7 天",
@@ -1533,6 +1540,21 @@
     }
   },
   "vmChatRetrySoon": "即将重试",
+  "vmChatRetryUnlimitedNotice": "持续重试中 (第 {attempt} 次): {reason} · {retry}",
+  "@vmChatRetryUnlimitedNotice": {
+    "placeholders": {
+      "attempt": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      },
+      "retry": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRetryNowButton": "立即重试",
   "vmChatCompacted": "上下文已自动压缩 ({before} → {after} tokens)，更早消息已摘要替换",
   "@vmChatCompacted": {
     "placeholders": {
@@ -3348,6 +3370,8 @@
   "cloudSyncHistoryBackToList": "返回记录",
   "chatModelErrorTitle": "模型调用失败",
   "chatModelErrorDismissTooltip": "关闭错误提示",
+  "chatModelErrorQuickRetry": "快速重试",
+  "chatModelErrorRetryUntilSuccess": "重试直到成功",
   "chatModelErrorRetryHistory": "重试记录（{count} 次）",
   "@chatModelErrorRetryHistory": {
     "placeholders": {

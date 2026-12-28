@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
@@ -16,6 +17,8 @@ class ChatModelErrorCard extends StatelessWidget {
   final String? modelLabel;
   final List<String> attemptReasons;
   final VoidCallback? onDismiss;
+  final VoidCallback? onQuickRetry;
+  final VoidCallback? onRetryUntilSuccess;
 
   const ChatModelErrorCard({
     super.key,
@@ -23,6 +26,8 @@ class ChatModelErrorCard extends StatelessWidget {
     this.modelLabel,
     this.attemptReasons = const [],
     this.onDismiss,
+    this.onQuickRetry,
+    this.onRetryUntilSuccess,
   });
 
   String _buildCopyText() {
@@ -208,6 +213,46 @@ class ChatModelErrorCard extends StatelessWidget {
                       height: 1.45,
                     ),
                   ),
+                ),
+              ),
+            ],
+            if (onQuickRetry != null || onRetryUntilSuccess != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              SelectionContainer.disabled(
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    if (onQuickRetry != null)
+                      AppActionButton(
+                        key: const ValueKey('chat_model_error_quick_retry'),
+                        icon: Icons.refresh_rounded,
+                        label: l10n?.chatModelErrorQuickRetry ?? '快速重试',
+                        variant: AppActionButtonVariant.primary,
+                        height: 28,
+                        radius: AppRadius.pill,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        onPressed: onQuickRetry,
+                      ),
+                    if (onRetryUntilSuccess != null)
+                      AppActionButton(
+                        key: const ValueKey(
+                          'chat_model_error_retry_until_success',
+                        ),
+                        icon: Icons.all_inclusive_rounded,
+                        label:
+                            l10n?.chatModelErrorRetryUntilSuccess ?? '重试直到成功',
+                        variant: AppActionButtonVariant.outlined,
+                        height: 28,
+                        radius: AppRadius.pill,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        onPressed: onRetryUntilSuccess,
+                      ),
+                  ],
                 ),
               ),
             ],

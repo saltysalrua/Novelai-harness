@@ -111,6 +111,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   StreamSubscription<HarnessEvent>? _chatSubscription;
   Completer<void>? _chatCompletion;
   bool _isChatStreaming = false;
+  bool _abortedCurrentStream = false;
   bool _isThinkingExpanded = false;
 
   /// 当前 `_streamingText` 正在累积的助手消息 ID；

@@ -40,6 +40,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatContextFailed => 'Compaction failed';
 
   @override
+  String get chatContextWindowSection => 'Context window';
+
+  @override
+  String get chatUsageInputLabel => 'Input';
+
+  @override
+  String get chatUsageOutputLabel => 'Output';
+
+  @override
+  String get chatUsageCacheLabel => 'Cache';
+
+  @override
+  String get chatUsageTotalLabel => 'Total';
+
+  @override
+  String get chatUsageCacheSection => 'Prompt cache';
+
+  @override
   String get sessionManage => 'Manage sessions';
 
   @override
@@ -888,6 +906,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAgentMaxTurnsTitle => 'Max Tool Turns';
+
+  @override
+  String get settingsAgentMaxRetriesTitle => 'Auto Retries on Error';
 
   @override
   String get settingsSectionUsageBill => 'Usage Bill';
@@ -2827,6 +2848,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vmChatRetrySoon => 'retrying now';
+
+  @override
+  String vmChatRetryUnlimitedNotice(int attempt, String reason, String retry) {
+    return 'Retrying until success (#$attempt): $reason · $retry';
+  }
+
+  @override
+  String get chatRetryNowButton => 'Retry now';
 
   @override
   String vmChatCompacted(int before, int after) {
@@ -5645,6 +5674,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatModelErrorDismissTooltip => 'Dismiss error';
+
+  @override
+  String get chatModelErrorQuickRetry => 'Quick retry';
+
+  @override
+  String get chatModelErrorRetryUntilSuccess => 'Retry until success';
 
   @override
   String chatModelErrorRetryHistory(int count) {

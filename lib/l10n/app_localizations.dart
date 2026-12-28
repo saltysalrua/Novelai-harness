@@ -152,6 +152,42 @@ abstract class AppLocalizations {
   /// **'压缩失败'**
   String get chatContextFailed;
 
+  /// No description provided for @chatContextWindowSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前上下文'**
+  String get chatContextWindowSection;
+
+  /// No description provided for @chatUsageInputLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入'**
+  String get chatUsageInputLabel;
+
+  /// No description provided for @chatUsageOutputLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出'**
+  String get chatUsageOutputLabel;
+
+  /// No description provided for @chatUsageCacheLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存读'**
+  String get chatUsageCacheLabel;
+
+  /// No description provided for @chatUsageTotalLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'总计'**
+  String get chatUsageTotalLabel;
+
+  /// No description provided for @chatUsageCacheSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'缓存命中'**
+  String get chatUsageCacheSection;
+
   /// No description provided for @sessionManage.
   ///
   /// In zh, this message translates to:
@@ -1627,6 +1663,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'最大工具调用轮数'**
   String get settingsAgentMaxTurnsTitle;
+
+  /// No description provided for @settingsAgentMaxRetriesTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误自动重试次数'**
+  String get settingsAgentMaxRetriesTitle;
 
   /// No description provided for @settingsSectionUsageBill.
   ///
@@ -4927,6 +4969,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'即将重试'**
   String get vmChatRetrySoon;
+
+  /// No description provided for @vmChatRetryUnlimitedNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'持续重试中 (第 {attempt} 次): {reason} · {retry}'**
+  String vmChatRetryUnlimitedNotice(int attempt, String reason, String retry);
+
+  /// No description provided for @chatRetryNowButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'立即重试'**
+  String get chatRetryNowButton;
 
   /// No description provided for @vmChatCompacted.
   ///
@@ -9672,6 +9726,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'关闭错误提示'**
   String get chatModelErrorDismissTooltip;
+
+  /// No description provided for @chatModelErrorQuickRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速重试'**
+  String get chatModelErrorQuickRetry;
+
+  /// No description provided for @chatModelErrorRetryUntilSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试直到成功'**
+  String get chatModelErrorRetryUntilSuccess;
 
   /// No description provided for @chatModelErrorRetryHistory.
   ///

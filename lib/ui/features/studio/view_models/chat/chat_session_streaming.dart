@@ -105,12 +105,50 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     }
   }
 
+  /// 是否可以对当前未完成的最后一条请求发起快速重试 / 持续重试
+  bool get canRetryLastTurn =>
+      !_isChatStreaming &&
+      _harness.messages.isNotEmpty &&
+      _harness.messages.last.role != AgentRole.assistant;
+
+  /// 快速重试或持续重试当前未完成的请求（不重复追加用户消息）。
+  /// [untilSuccess] 为 true 时将持续自动重试直到成功或用户点停止/ESC 取消。
+  Future<void> retryLastTurn({bool untilSuccess = false}) async {
+    if (!canRetryLastTurn) return;
+    await _runHarnessStream(
+      () => _harness.retryLastTurn(
+        temperature: _host.config.llmTemperature,
+        retryUntilSuccess: untilSuccess,
+      ),
+    );
+  }
+
+  /// 在自动重试退避等待期间跳过倒计时，立即发起下一次请求
+  void skipRetryDelay() {
+    if (!_isChatStreaming) return;
+    _streamingText.setNotice(null);
+    _harness.skipRetryDelay();
+  }
+
   Future<void> _runAgentChatStream(
     String trimmed, {
     List<AgentMessageImage>? images,
     required Set<String> suppressedImplicitLibraryKeys,
   }) async {
+    final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
+    await _runHarnessStream(
+      () => _harness.send(
+        trimmed,
+        temperature: _host.config.llmTemperature,
+        images: images,
+        llmContext: llmContext,
+      ),
+    );
+  }
+
+  Future<void> _runHarnessStream(Stream<HarnessEvent> Function() start) async {
     _isChatStreaming = true;
+    _abortedCurrentStream = false;
     _streamingAssistantMsgId = null;
     _lastModelError = null;
     _streamingText.reset();
@@ -121,25 +159,40 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     final completer = Completer<void>();
     _chatCompletion = completer;
     final attemptReasons = <String>[];
+    String? pendingCardError;
+    String? pendingToastError;
+    var pendingReasons = const <String>[];
+    var completedSuccessfully = false;
+
+    void stageError(String cardMsg, String toastMsg) {
+      pendingCardError = cardMsg;
+      pendingToastError = toastMsg;
+      pendingReasons = List<String>.unmodifiable(attemptReasons);
+    }
 
     try {
-      final llmContext = _libraryContext(
-        trimmed,
-        suppressedImplicitLibraryKeys,
-      );
-      final stream = _harness.send(
-        trimmed,
-        temperature: _host.config.llmTemperature,
-        images: images,
-        llmContext: llmContext,
-      );
+      final stream = start();
 
       _chatSubscription = stream.listen(
-        (event) => _handleHarnessEvent(event, attemptReasons),
+        (event) {
+          if (!isAlive) return;
+          if (event is TurnEndEvent) {
+            completedSuccessfully = true;
+            pendingCardError = null;
+            pendingToastError = null;
+            pendingReasons = const [];
+            _lastModelError = null;
+            _host.clearErrorMessage();
+          } else if (event is ErrorEvent) {
+            final resolved = _formatHarnessError(event);
+            stageError(resolved.cardMessage, resolved.toastMessage);
+            return;
+          }
+          _handleHarnessEvent(event, attemptReasons);
+        },
         onError: (Object e) {
           final msg = _host.l10n.vmChatError('$e');
-          _recordModelError(msg, attemptReasons: attemptReasons);
-          _host.reportError(msg, source: AppNoticeSource.agent, notify: false);
+          stageError(msg, msg);
           if (!completer.isCompleted) completer.complete();
         },
         onDone: () {
@@ -151,9 +204,20 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       await completer.future;
     } catch (e) {
       final msg = _host.l10n.vmChatError('$e');
-      _recordModelError(msg, attemptReasons: attemptReasons);
-      _host.reportError(msg, source: AppNoticeSource.agent, notify: false);
+      stageError(msg, msg);
     } finally {
+      // 仅在真正失败且未被用户中止时才展示错误卡片；若最终成功则彻底丢弃任何中途报错。
+      if (completedSuccessfully || _abortedCurrentStream) {
+        _lastModelError = null;
+        _host.clearErrorMessage();
+      } else if (pendingCardError != null) {
+        _recordModelError(pendingCardError!, attemptReasons: pendingReasons);
+        _host.reportError(
+          pendingToastError ?? pendingCardError!,
+          source: AppNoticeSource.agent,
+          notify: false,
+        );
+      }
       await _finalizeChatStream();
     }
   }
@@ -195,30 +259,42 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       attemptReasons.clear();
       _resetStreamingIfCommitted();
       _broadcastLocal();
-    } else if (event is ErrorEvent) {
-      _handleHarnessErrorEvent(event, attemptReasons);
     }
   }
 
   void _handleHarnessRetryEvent(RetryEvent event, List<String> attemptReasons) {
-    final failedAttempt = (event.attempt - 1).clamp(1, event.maxAttempts);
+    final failedAttempt = event.unlimited
+        ? (event.attempt - 1).clamp(1, 9999)
+        : (event.attempt - 1).clamp(1, event.maxAttempts);
     final reason = event.reason.trim();
     if (reason.isNotEmpty) {
       attemptReasons.add('#$failedAttempt: $reason');
+      if (attemptReasons.length > 20) {
+        attemptReasons.removeAt(0);
+      }
     }
+    final delayText = event.delay.inSeconds > 0
+        ? _host.l10n.vmChatRetryDelayed(event.delay.inSeconds)
+        : _host.l10n.vmChatRetrySoon;
     _streamingText.setNotice(
-      _host.l10n.vmChatRetryNotice(
-        event.attempt,
-        event.maxAttempts,
-        event.reason,
-        event.delay.inSeconds > 0
-            ? _host.l10n.vmChatRetryDelayed(event.delay.inSeconds)
-            : _host.l10n.vmChatRetrySoon,
-      ),
+      event.unlimited
+          ? _host.l10n.vmChatRetryUnlimitedNotice(
+              event.attempt,
+              event.reason,
+              delayText,
+            )
+          : _host.l10n.vmChatRetryNotice(
+              event.attempt,
+              event.maxAttempts,
+              event.reason,
+              delayText,
+            ),
     );
   }
 
-  void _handleHarnessErrorEvent(ErrorEvent event, List<String> attemptReasons) {
+  ({String cardMessage, String toastMessage}) _formatHarnessError(
+    ErrorEvent event,
+  ) {
     final localized = localizeHarnessError(_host.l10n, event);
     var cardMessage = localized;
     if (event.code == HarnessErrorCode.contextWindowInsufficient) {
@@ -230,15 +306,14 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
         }
       }
     }
-    _recordModelError(cardMessage, attemptReasons: attemptReasons);
-    _host.reportError(localized, source: AppNoticeSource.agent, notify: false);
-    _broadcastLocal();
+    return (cardMessage: cardMessage, toastMessage: localized);
   }
 
   Future<void> _finalizeChatStream() async {
     _chatSubscription = null;
     _chatCompletion = null;
     _isChatStreaming = false;
+    _abortedCurrentStream = false;
     _streamingAssistantMsgId = null;
     if (isAlive) {
       _streamingText.reset();
@@ -253,6 +328,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   @override
   Future<void> abortChat() async {
     if (!_isChatStreaming) return;
+    _abortedCurrentStream = true;
     final completion = _chatCompletion;
     _harness.abort();
     final question = _activeQuestionPrompt;
@@ -264,6 +340,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
       await completion.future;
     } else {
       _isChatStreaming = false;
+      _abortedCurrentStream = false;
     }
     if (!isAlive) return;
     _host.setStatusMessage(_host.l10n.vmChatForceAborted);

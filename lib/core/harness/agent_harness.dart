@@ -258,6 +258,7 @@ class AgentHarness {
     double temperature = 0.7,
     List<AgentMessageImage>? images,
     String? llmContext,
+    bool retryUntilSuccess = false,
   }) {
     final hasImages = images != null && images.isNotEmpty;
     if (userText.trim().isEmpty && !hasImages) return const Stream.empty();
@@ -269,8 +270,31 @@ class AgentHarness {
       temperature: temperature,
       images: images,
       llmContext: llmContext,
+      retryUntilSuccess: retryUntilSuccess,
       run: run,
     );
+  }
+
+  /// 基于当前末尾已存在的对话上下文直接重试模型请求（不重复追加用户消息）。
+  /// 适用于本轮请求或工具调用后的模型回复失败时快速重试，或以 [retryUntilSuccess] 持续重试直到成功/取消。
+  Stream<HarnessEvent> retryLastTurn({
+    double temperature = 0.7,
+    bool retryUntilSuccess = false,
+  }) {
+    if (_messages.isEmpty) return const Stream.empty();
+    if (_activeRun != null) throw StateError('Agent 已在运行');
+    final run = _HarnessRun();
+    _activeRun = run;
+    return _retryLastTurn(
+      temperature: temperature,
+      retryUntilSuccess: retryUntilSuccess,
+      run: run,
+    );
+  }
+
+  /// 跳过当前重试退避等待，立即发起下一次请求尝试
+  void skipRetryDelay() {
+    _activeRun?.skipRetryDelay();
   }
 
   void _recordMessage(AgentMessage msg, {String? provider, String? model}) {
@@ -398,15 +422,49 @@ class AgentHarness {
     required double temperature,
     List<AgentMessageImage>? images,
     String? llmContext,
+    required bool retryUntilSuccess,
+    required _HarnessRun run,
+  }) async* {
+    final userMsgId = _appendUserMessage(
+      userText,
+      images: images,
+      llmContext: llmContext,
+    );
+    yield* _runAssistantLoop(
+      anchorUserMsgId: userMsgId,
+      temperature: temperature,
+      retryUntilSuccess: retryUntilSuccess,
+      run: run,
+    );
+  }
+
+  Stream<HarnessEvent> _retryLastTurn({
+    required double temperature,
+    required bool retryUntilSuccess,
+    required _HarnessRun run,
+  }) async* {
+    String? anchorUserMsgId;
+    for (var i = _messages.length - 1; i >= 0; i--) {
+      if (_messages[i].role == AgentRole.user) {
+        anchorUserMsgId = _messages[i].id;
+        break;
+      }
+    }
+    yield* _runAssistantLoop(
+      anchorUserMsgId: anchorUserMsgId ?? _messages.last.id,
+      temperature: temperature,
+      retryUntilSuccess: retryUntilSuccess,
+      run: run,
+    );
+  }
+
+  Stream<HarnessEvent> _runAssistantLoop({
+    required String anchorUserMsgId,
+    required double temperature,
+    required bool retryUntilSuccess,
     required _HarnessRun run,
   }) async* {
     try {
-      final userMsgId = _appendUserMessage(
-        userText,
-        images: images,
-        llmContext: llmContext,
-      );
-
       if (provider == null) {
         yield const ErrorEvent(
           '未配置 LLM 提供商，请在设置中配置 API Key。',
@@ -420,7 +478,7 @@ class AgentHarness {
       final liveActiveTools = _resolveProviderTools(enabledTools);
       final useMidConv = supportsMidConversationSystemInput;
       final anchor = _anchor.resolveTurnAnchor(
-        userMsgId: userMsgId,
+        userMsgId: anchorUserMsgId,
         liveSystemPrompt: liveSystemPrompt,
         liveActiveTools: liveActiveTools,
         useMidConv: useMidConv,
@@ -474,10 +532,12 @@ class AgentHarness {
               random: _retryRandom,
               compactionEnabled: compactionEnabled,
               contextWindowTokens: contextWindowTokens,
+              retryUntilSuccess: retryUntilSuccess,
             ),
             isCancelled: () => run.isCancelled,
             wrapCancellable: run.events,
             waitCancellable: run.wait,
+            waitRetryDelay: run.waitRetryDelay,
             forceCompact: () => compactContext(force: true),
             onCancelledPartial: (partial) {
               _messages.add(partial);

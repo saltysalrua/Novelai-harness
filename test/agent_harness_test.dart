@@ -498,6 +498,100 @@ void main() {
       expect(e3.whereType<TurnEndEvent>(), hasLength(1));
     });
 
+    test('429 文本错误按配置重试次数退避；retryLastTurn 支持快速重试、持续重试与跳过等待', () async {
+      // 1. 即使网关把 429 藏在普通错误体（transient: false），也会按 maxRetryAttempts 重试
+      var rateLimitCalls = 0;
+      final sse429Provider = MockLlmProvider((messages, toolList) {
+        rateLimitCalls++;
+        if (rateLimitCalls < 4) {
+          return const [
+            ErrorEvent('HTTP 429 Too Many Requests', transient: false),
+          ];
+        }
+        return [ContentDeltaEvent('429 恢复成功')];
+      });
+      final h1 = AgentHarness(
+        tools: tools,
+        provider: sse429Provider,
+        maxRetryAttempts: 4,
+        retryBaseDelay: Duration.zero,
+      );
+      final e1 = await h1.send('Hi').toList();
+      expect(rateLimitCalls, equals(4));
+      expect(e1.whereType<RetryEvent>(), hasLength(3));
+      expect(e1.whereType<ErrorEvent>(), isEmpty);
+      expect(
+        e1.whereType<TurnEndEvent>().single.finalMessage.content,
+        '429 恢复成功',
+      );
+
+      // 2. 失败后调用 retryLastTurn 不重复追加用户消息；retryUntilSuccess 超越上限直到成功
+      var calls = 0;
+      final flakyProvider = MockLlmProvider((messages, toolList) {
+        calls++;
+        if (calls <= 4) {
+          return const [ErrorEvent('HTTP 429 rate_limit', transient: true)];
+        }
+        return [ContentDeltaEvent('最终成功')];
+      });
+      final h2 = AgentHarness(
+        tools: tools,
+        provider: flakyProvider,
+        maxRetryAttempts: 1,
+        retryBaseDelay: Duration.zero,
+      );
+      final failed = await h2.send('只发一次').toList();
+      expect(failed.whereType<ErrorEvent>(), hasLength(1));
+      expect(h2.messages.where((m) => m.role == AgentRole.user), hasLength(1));
+
+      final retried = await h2.retryLastTurn(retryUntilSuccess: true).toList();
+      expect(h2.messages.where((m) => m.role == AgentRole.user), hasLength(1));
+      final unlimitedRetries = retried.whereType<RetryEvent>().toList();
+      expect(unlimitedRetries, hasLength(3));
+      expect(unlimitedRetries.every((r) => r.unlimited), isTrue);
+      expect(retried.whereType<ErrorEvent>(), isEmpty);
+      expect(
+        retried.whereType<TurnEndEvent>().single.finalMessage.content,
+        '最终成功',
+      );
+
+      // 3. skipRetryDelay 立即跳过长退避等待
+      var wakeCalls = 0;
+      final delayedProvider = MockLlmProvider((messages, toolList) {
+        wakeCalls++;
+        if (wakeCalls == 1) {
+          return const [
+            ErrorEvent(
+              'HTTP 429',
+              transient: true,
+              retryAfter: Duration(seconds: 30),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('跳过等待成功')];
+      });
+      final h3 = AgentHarness(
+        tools: tools,
+        provider: delayedProvider,
+        maxRetryAttempts: 2,
+        retryBaseDelay: const Duration(seconds: 10),
+      );
+      final sw = Stopwatch()..start();
+      final collected = <HarnessEvent>[];
+      await for (final evt in h3.send('快速跳过')) {
+        collected.add(evt);
+        if (evt is RetryEvent) {
+          h3.skipRetryDelay();
+        }
+      }
+      sw.stop();
+      expect(sw.elapsedMilliseconds, lessThan(2000));
+      expect(
+        collected.whereType<TurnEndEvent>().single.finalMessage.content,
+        '跳过等待成功',
+      );
+    });
+
     test('应用内置错误代码穿过 Harness 且不丢失', () async {
       final provider = MockLlmProvider((messages, toolList) {
         return const [

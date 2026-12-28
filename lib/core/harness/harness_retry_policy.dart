@@ -35,6 +35,9 @@ class HarnessRetryConfig {
   final bool compactionEnabled;
   final int contextWindowTokens;
 
+  /// 是否启用「持续重试直到成功或取消」模式
+  final bool retryUntilSuccess;
+
   const HarnessRetryConfig({
     required this.maxRetryAttempts,
     required this.retryBaseDelay,
@@ -42,6 +45,7 @@ class HarnessRetryConfig {
     required this.random,
     required this.compactionEnabled,
     required this.contextWindowTokens,
+    this.retryUntilSuccess = false,
   });
 }
 
@@ -77,6 +81,19 @@ class HarnessGiveUp extends HarnessRetryDecision {
 
 /// 单轮流式请求的退避计算与失败分类策略（纯 Dart，无 Flutter 依赖）
 abstract final class HarnessRetryPolicy {
+  static final RegExp _rateLimitPattern = RegExp(
+    r'\b429\b|too many requests|rate[_\s-]?limit|resource[_\s-]?exhausted|overloaded|temporarily unavailable',
+    caseSensitive: false,
+  );
+
+  /// 判断错误信息是否命中 429 / 限流 / 临时过载特征（兜底部分网关把 429 塞进 SSE 错误体的情况）
+  static bool isRateLimitOrOverloadMessage(String message) =>
+      _rateLimitPattern.hasMatch(message);
+
+  static bool _isUnrecoverableConfigError(HarnessErrorCode? code) =>
+      code == HarnessErrorCode.providerNotConfigured ||
+      code == HarnessErrorCode.apiKeyMissing;
+
   /// 计算本地指数退避时长 (baseDelay * 2^(attempt-1)) 并叠加 0–25% jitter
   static Duration computeBackoffDelay({
     required int attempt,
@@ -85,7 +102,8 @@ abstract final class HarnessRetryPolicy {
     required math.Random random,
   }) {
     if (retryBaseDelay == Duration.zero) return Duration.zero;
-    final rawUs = retryBaseDelay.inMicroseconds * (1 << (attempt - 1));
+    final shift = (attempt - 1).clamp(0, 10);
+    final rawUs = retryBaseDelay.inMicroseconds * (1 << shift);
     final jitterFactor = 0.75 + random.nextDouble() * 0.25;
     final jittered = Duration(microseconds: (rawUs * jitterFactor).round());
     return jittered > maxRetryDelay ? maxRetryDelay : jittered;
@@ -110,14 +128,35 @@ abstract final class HarnessRetryPolicy {
       );
     }
 
-    // 2. 瞬态错误: 尊重服务端退避信号，否则本地指数退避 + 0–25% jitter 后重试
+    // 2. 瞬态/限流错误: 尊重服务端退避信号，否则本地指数退避 + 0–25% jitter 后重试
     if (errorMessage != null) {
+      if (_isUnrecoverableConfigError(result.errorCode)) {
+        return HarnessGiveUp(reason: errorMessage, code: result.errorCode);
+      }
+      final rateLimited = isRateLimitOrOverloadMessage(errorMessage);
+      if (config.retryUntilSuccess) {
+        final serverDelay = result.errorRetryAfter;
+        final delay = serverDelay != null
+            ? (serverDelay > config.maxRetryDelay
+                  ? config.maxRetryDelay
+                  : serverDelay)
+            : computeBackoffDelay(
+                attempt: attempt,
+                retryBaseDelay: config.retryBaseDelay,
+                maxRetryDelay: config.maxRetryDelay,
+                random: config.random,
+              );
+        return HarnessRetryWithDelay(delay: delay, reason: errorMessage);
+      }
+
       if (result.errorServerShouldRetry == false) {
         return HarnessGiveUp(reason: errorMessage, code: result.errorCode);
       }
-      final canRetry =
-          (result.errorTransient || result.errorServerShouldRetry == true) &&
-          attempt < config.maxRetryAttempts;
+      final retryable =
+          result.errorTransient ||
+          result.errorServerShouldRetry == true ||
+          rateLimited;
+      final canRetry = retryable && attempt < config.maxRetryAttempts;
       if (canRetry) {
         final serverDelay = result.errorRetryAfter;
         if (serverDelay != null && serverDelay > config.maxRetryDelay) {
@@ -138,7 +177,7 @@ abstract final class HarnessRetryPolicy {
         return HarnessRetryWithDelay(delay: delay, reason: errorMessage);
       }
       return HarnessGiveUp(
-        reason: result.errorTransient
+        reason: retryable
             ? '连续 ${config.maxRetryAttempts} 次请求失败: $errorMessage'
             : errorMessage,
         code: result.errorCode,
@@ -169,7 +208,7 @@ abstract final class HarnessRetryPolicy {
 
     // 4. 空响应保护: 无正文无思考无工具调用视为异常响应，占用同一重试预算
     if (isEmptyResponse) {
-      if (attempt < config.maxRetryAttempts) {
+      if (config.retryUntilSuccess || attempt < config.maxRetryAttempts) {
         final delay = computeBackoffDelay(
           attempt: attempt,
           retryBaseDelay: config.retryBaseDelay,

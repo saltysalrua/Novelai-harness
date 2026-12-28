@@ -11,6 +11,9 @@ class StreamingMessageBubble extends StatelessWidget {
   /// 自动重试提示 (瞬态错误退避等待期间显示，null 则不渲染)
   final String? notice;
 
+  /// 跳过退避等待并立即重试的回调（可选）
+  final VoidCallback? onSkipRetryDelay;
+
   /// 上游是否已剥离回复标记（流式控制器透传时为 true，避免每 40ms 重复扫描全量文本）
   final bool alreadyStripped;
 
@@ -20,6 +23,7 @@ class StreamingMessageBubble extends StatelessWidget {
     required this.content,
     this.thinkingExpanded = false,
     this.notice,
+    this.onSkipRetryDelay,
     this.alreadyStripped = false,
   });
 
@@ -44,14 +48,34 @@ class StreamingMessageBubble extends StatelessWidget {
         children: [
           if (hasNotice)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
               child: SelectionContainer.disabled(
-                child: AppThinkingStatus(
-                  status: notice!,
-                  enableBlur: false,
-                  style: TextStyle(fontSize: 12, color: colors.textMuted),
-                  baseColor: colors.textMuted,
-                  highlightColor: colors.textPrimary,
+                child: Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    AppThinkingStatus(
+                      status: notice!,
+                      enableBlur: false,
+                      style: TextStyle(fontSize: 12, color: colors.textMuted),
+                      baseColor: colors.textMuted,
+                      highlightColor: colors.textPrimary,
+                    ),
+                    if (onSkipRetryDelay != null)
+                      AppActionButton(
+                        key: const ValueKey('chat_streaming_retry_now_button'),
+                        icon: Icons.bolt_rounded,
+                        label: l10n?.chatRetryNowButton ?? '立即重试',
+                        variant: AppActionButtonVariant.outlined,
+                        height: 24,
+                        radius: AppRadius.pill,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        onPressed: onSkipRetryDelay,
+                      ),
+                  ],
                 ),
               ),
             ),

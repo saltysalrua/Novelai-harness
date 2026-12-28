@@ -200,6 +200,7 @@ abstract final class _CloudSyncDiffCodecs {
     'keepOriginalImage': '保留原图副本',
     'watermarkConfig': '水印配置',
     'agentMaxTurns': 'Agent 最大轮次',
+    'agentMaxRetries': 'Agent 错误重试次数',
     'agentCompactionEnabled': '自动上下文压缩',
     'agentBackgroundCompaction': '后台上下文压缩',
     'agentPersistentImages': '图片持久发送',
