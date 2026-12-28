@@ -120,10 +120,8 @@ extension _PresetsSettingsActionsExt on _PresetsSettingsTabState {
       await controller.saveLocalFileBytes(
         dialogTitle: context.l10n.presetExportButton,
         fileName: 'agent-preset.json',
-        type: PickedFileKind.custom,
         allowedExtensions: const ['json'],
         bytes: bytes,
-        isMobile: _isMobile,
       );
     } catch (error) {
       _showPresetError(error);

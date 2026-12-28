@@ -189,15 +189,11 @@ class SettingsController {
   Future<String?> saveLocalFileBytes({
     required String fileName,
     required Uint8List bytes,
-    required bool isMobile,
-    PickedFileKind type = PickedFileKind.custom,
     List<String>? allowedExtensions,
     String? dialogTitle,
   }) => _filePickerService.saveFileBytes(
     fileName: fileName,
     bytes: bytes,
-    isMobile: isMobile,
-    type: type,
     allowedExtensions: allowedExtensions,
     dialogTitle: dialogTitle,
   );

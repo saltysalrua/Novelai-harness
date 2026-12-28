@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -709,13 +709,11 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
 
   /// 📎 按钮选择本地图片文件
   Future<void> _pickImageFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: true,
-      withData: true,
+    final files = await widget.viewModel.pickLocalFiles(
+      type: PickedFileKind.image,
     );
-    if (result == null) return;
-    for (final file in result.files) {
+    for (final file in files) {
+      if (!mounted) return;
       final bytes = file.bytes;
       if (bytes == null || bytes.isEmpty) continue;
       await _addImageAttachment(bytes);
