@@ -6,11 +6,11 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
 /// 局部修复页通用开关行
 class InpaintToggleRow extends StatelessWidget {
@@ -130,7 +130,10 @@ class InpaintAiEditControls extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(l10n.inpaintAiEditTask),
+              AppSectionHeader(
+                title: l10n.inpaintAiEditTask,
+                padding: EdgeInsets.zero,
+              ),
               const SizedBox(height: AppSpacing.sm),
               AppDropdown<AiImageEditTask>.simple(
                 value: inpaint.aiEditTask,
@@ -158,10 +161,11 @@ class InpaintAiEditControls extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(
-                isAiUpscale
+              AppSectionHeader(
+                title: isAiUpscale
                     ? l10n.inpaintAiEditResolution
                     : l10n.inpaintAiEditThinkingLevel,
+                padding: EdgeInsets.zero,
               ),
               const SizedBox(height: AppSpacing.sm),
               if (isAiUpscale)
@@ -213,7 +217,10 @@ class InpaintAiEditControls extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(l10n.inpaintAiEditAspectRatio),
+              AppSectionHeader(
+                title: l10n.inpaintAiEditAspectRatio,
+                padding: EdgeInsets.zero,
+              ),
               const SizedBox(height: AppSpacing.sm),
               AppDropdown<String>.simple(
                 key: const ValueKey('inpaint_ai_edit_aspect_ratio_dropdown'),
@@ -236,7 +243,10 @@ class InpaintAiEditControls extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SectionHeader(l10n.inpaintAiEditResolution),
+              AppSectionHeader(
+                title: l10n.inpaintAiEditResolution,
+                padding: EdgeInsets.zero,
+              ),
               const SizedBox(height: AppSpacing.sm),
               AppDropdown<String>.simple(
                 key: const ValueKey('inpaint_ai_edit_resolution_dropdown'),

@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_image_table.dart';
 
 /// 移动端/窄屏生图用量卡片列表 (替代宽表横向滚动)
@@ -55,14 +56,8 @@ class _BillImageMobileCard extends StatelessWidget {
     final l10n = context.l10n;
     final share = totalCount > 0 ? row.count / totalCount : 0.0;
     final pct = '${(share * 100).toStringAsFixed(1)}%';
-    return Container(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

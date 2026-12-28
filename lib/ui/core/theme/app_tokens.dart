@@ -364,11 +364,6 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x26000000), blurRadius: 2),
   ];
 
-  /// 分段选择器滑块投影
-  static const List<BoxShadow> segmentedControlThumb = [
-    BoxShadow(color: Color(0x0F000000), blurRadius: 4, offset: Offset(0, 1)),
-  ];
-
   /// 缩略图悬浮徽章微投影
   static const List<BoxShadow> overlayBadge = [
     BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1)),
@@ -547,9 +542,7 @@ abstract final class AppChromeColors {
   static const Color overlayGridLine = Color(0x33FFFFFF);
   static const Color overlayGuideLine = Color(0x40FFFFFF);
   static const Color overlayHudBorder = Colors.white24;
-  static const Color onDarkOverlay = Colors.white;
   static const Color onDarkOverlayMuted = Colors.white70;
-  static const Color controlThumb = Colors.white;
 
   /// 画布定位浮层半透明暗化遮罩、实时标签底色与手柄投影色
   static const Color overlayScrim = Color(0x38000000);

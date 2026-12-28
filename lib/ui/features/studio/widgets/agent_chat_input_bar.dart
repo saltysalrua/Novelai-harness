@@ -509,7 +509,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       return KeyEventResult.ignored;
     }
     final keyboard = HardwareKeyboard.instance;
-    final isPrimary = Theme.of(context).platform == TargetPlatform.macOS
+    final isPrimary = context.platform == TargetPlatform.macOS
         ? keyboard.isMetaPressed
         : keyboard.isControlPressed;
     if (widget.viewModel.chat.isChatStreaming &&
@@ -616,7 +616,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   /// 焦点节点按键拦截：处理 Ctrl+V（含图片/角色解码）以及含角色卡片选区的 Ctrl+C / Ctrl+X
   KeyEventResult _handleInputNodeKeyEvent(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final isPrimary = Theme.of(context).platform == TargetPlatform.macOS
+    final isPrimary = context.platform == TargetPlatform.macOS
         ? HardwareKeyboard.instance.isMetaPressed
         : HardwareKeyboard.instance.isControlPressed;
     if (!isPrimary) return KeyEventResult.ignored;

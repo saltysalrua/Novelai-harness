@@ -14,8 +14,9 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -801,91 +802,84 @@ class _OverwriteActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
+    return AppSoftContainer(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? Color.alphaBlend(
-                colors.error.withValues(
-                  alpha: context.isDarkMode ? 0.14 : 0.08,
+      radius: AppRadius.md,
+      backgroundColor: isSelected
+          ? Color.alphaBlend(
+              colors.error.withValues(alpha: context.isDarkMode ? 0.14 : 0.08),
+              colors.cardBackground,
+            )
+          : colors.cardBackground,
+      elevation: AppSurfaceElevation.control,
+      border: isSelected
+          ? Border.all(
+              color: colors.error.withValues(
+                alpha: context.isFlatShadowMode ? 0.5 : 0.4,
+              ),
+            )
+          : null,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 340;
+          final header = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(
+                  icon,
+                  size: 16,
+                  color: isSelected ? colors.error : colors.textSecondary,
                 ),
-                colors.cardBackground,
-              )
-            : colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: isSelected
-            ? Border.all(
-                color: colors.error.withValues(
-                  alpha: context.isFlatShadowMode ? 0.5 : 0.4,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ],
                 ),
-              )
-            : context.flatFallbackBorder,
-        boxShadow: context.shadowControl,
-      ),
-      child: AppSurfaceToneScope(
-        tone: AppSurfaceTone.card,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow = constraints.maxWidth < 340;
-            final header = Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+            ],
+          );
+          final actionBtn = AppActionButton(
+            label: buttonLabel,
+            variant: AppActionButtonVariant.outlined,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            onPressed: enabled ? onPressed : null,
+          );
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 1),
-                  child: Icon(
-                    icon,
-                    size: 16,
-                    color: isSelected ? colors.error : colors.textSecondary,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(fontSize: 11, color: colors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
+                header,
+                const SizedBox(height: AppSpacing.sm),
+                Align(alignment: Alignment.centerRight, child: actionBtn),
               ],
             );
-            final actionBtn = AppActionButton(
-              label: buttonLabel,
-              variant: AppActionButtonVariant.outlined,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              onPressed: enabled ? onPressed : null,
-            );
-            if (isNarrow) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  const SizedBox(height: AppSpacing.sm),
-                  Align(alignment: Alignment.centerRight, child: actionBtn),
-                ],
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: header),
-                const SizedBox(width: 10),
-                actionBtn,
-              ],
-            );
-          },
-        ),
+          }
+          return Row(
+            children: [
+              Expanded(child: header),
+              const SizedBox(width: 10),
+              actionBtn,
+            ],
+          );
+        },
       ),
     );
   }

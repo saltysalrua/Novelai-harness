@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
-
-export 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 
 /// 统一设置页布局度量：与绘画设置页保持一致的居中宽、左右留白、顶底留白与双列断点。
 abstract final class SettingsPageMetrics {

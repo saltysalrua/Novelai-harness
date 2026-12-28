@@ -160,11 +160,11 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
               errorStyle: TextStyle(fontSize: 11, color: colors.error),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                borderSide: BorderSide.none,
+                borderSide: context.flatFallbackBorderSide,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                borderSide: BorderSide.none,
+                borderSide: context.flatFallbackBorderSide,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(AppRadius.md),

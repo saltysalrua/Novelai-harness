@@ -75,14 +75,8 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
         final sliderValue = currentMp.clamp(0.25, sliderMax);
         final activeMpPreset = _matchClosestMpPreset(currentMp);
 
-        return Container(
+        return AppSoftContainer(
           key: const ValueKey('resolution_ratio_mp_panel'),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            boxShadow: context.shadowSurface,
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -298,13 +292,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
       visible: hasAny,
       child: Padding(
         padding: const EdgeInsets.only(top: AppSpacing.md),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: colors.elevatedBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            boxShadow: context.shadowSurface,
-          ),
+        child: AppSoftContainer(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -476,15 +464,13 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
     ResolutionEntry entry,
   ) async {
     final l10n = context.l10n;
-    final nextLabel = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AppPromptDialog(
-        title: '${l10n.resolutionRenameLabel} (${entry.width}×${entry.height})',
-        initialValue: entry.label,
-        hintText: l10n.resolutionRenameHint,
-        icon: Icons.star_rounded,
-        allowEmpty: true,
-      ),
+    final nextLabel = await showAppPromptDialog(
+      context,
+      title: '${l10n.resolutionRenameLabel} (${entry.width}×${entry.height})',
+      initialValue: entry.label,
+      hintText: l10n.resolutionRenameHint,
+      icon: Icons.star_rounded,
+      allowEmpty: true,
     );
     if (nextLabel == null || !mounted) return;
     widget.onRenameFavoriteEntry?.call(entry.width, entry.height, nextLabel);

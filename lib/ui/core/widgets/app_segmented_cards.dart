@@ -91,6 +91,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(radius),
+        border: context.flatFallbackBorder,
         boxShadow: context.shadowControl,
       ),
       child: AppSlidingSelectionBar(
@@ -124,7 +125,7 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
             borderRadius: BorderRadius.circular(innerRadius),
             border: item?.activeColor != null
                 ? Border.all(color: accent.withValues(alpha: 0.35))
-                : null,
+                : context.flatFallbackBorder,
             boxShadow: item?.activeColor == null
                 ? context.shadowSegmentedThumb
                 : null,
@@ -450,10 +451,14 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(color: borderColor, width: borderWidth),
+            border: Border.all(color: Colors.transparent, width: 1.0),
             boxShadow: _isHovered && !widget.isSelected
                 ? context.shadowSubtle
                 : null,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            border: Border.all(color: borderColor, width: borderWidth),
           ),
           child: TweenAnimationBuilder<Color?>(
             tween: ColorTween(end: titleColor),

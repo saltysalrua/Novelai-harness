@@ -5,7 +5,8 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
-import 'package:novelai_harness/ui/core/widgets/app_form_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -46,97 +47,87 @@ class FixedAffixesCardContent extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                boxShadow: context.shadowControl,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _AffixFieldHeader(
-                      badge: l10n.promptsPrefixBadge,
-                      isPrimary: true,
+            AppSoftContainer(
+              padding: EdgeInsets.zero,
+              radius: AppRadius.md,
+              backgroundColor: colors.cardBackground,
+              elevation: AppSurfaceElevation.control,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AffixFieldHeader(
+                    badge: l10n.promptsPrefixBadge,
+                    isPrimary: true,
+                  ),
+                  ResizableTextField(
+                    controller: prefixController,
+                    onChanged: (val) => viewModel.updateParams(
+                      params.copyWith(prefixPrompt: val),
                     ),
-                    ResizableTextField(
-                      controller: prefixController,
-                      onChanged: (val) => viewModel.updateParams(
-                        params.copyWith(prefixPrompt: val),
-                      ),
-                      hintText: '<artist>\n0.7::artist_name::, year 2026...',
-                      defaultHeight: _defaultPrefixHeight,
-                      initialHeight: viewModel.layout.prefixPromptHeight,
-                      onHeightChanged:
-                          viewModel.layout.updatePrefixPromptHeight,
-                      minHeight: 44,
-                      maxHeight: 400,
-                      resizeTooltip: l10n.affixResizePrefixTooltip,
-                      enableAutocomplete:
-                          viewModel.config.enableTagAutocomplete,
-                      showTranslation: viewModel.config.showTagTranslations,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.48,
-                        color: colors.textPrimary,
-                      ),
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        height: 1.48,
-                        color: colors.textMuted,
-                      ),
+                    hintText: '<artist>\n0.7::artist_name::, year 2026...',
+                    defaultHeight: _defaultPrefixHeight,
+                    initialHeight: viewModel.layout.prefixPromptHeight,
+                    onHeightChanged: viewModel.layout.updatePrefixPromptHeight,
+                    minHeight: 44,
+                    maxHeight: 400,
+                    resizeTooltip: l10n.affixResizePrefixTooltip,
+                    enableAutocomplete: viewModel.config.enableTagAutocomplete,
+                    showTranslation: viewModel.config.showTagTranslations,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.48,
+                      color: colors.textPrimary,
                     ),
-                  ],
-                ),
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      height: 1.48,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                boxShadow: context.shadowControl,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _AffixFieldHeader(
-                      badge: l10n.promptsSuffixBadge,
-                      isPrimary: false,
+            AppSoftContainer(
+              padding: EdgeInsets.zero,
+              radius: AppRadius.md,
+              backgroundColor: colors.cardBackground,
+              elevation: AppSurfaceElevation.control,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AffixFieldHeader(
+                    badge: l10n.promptsSuffixBadge,
+                    isPrimary: false,
+                  ),
+                  ResizableTextField(
+                    controller: suffixController,
+                    onChanged: (val) => viewModel.updateParams(
+                      params.copyWith(suffixPrompt: val),
                     ),
-                    ResizableTextField(
-                      controller: suffixController,
-                      onChanged: (val) => viewModel.updateParams(
-                        params.copyWith(suffixPrompt: val),
-                      ),
-                      hintText: 'very aesthetic, masterpiece...',
-                      defaultHeight: _defaultSuffixHeight,
-                      initialHeight: viewModel.layout.suffixPromptHeight,
-                      onHeightChanged:
-                          viewModel.layout.updateSuffixPromptHeight,
-                      minHeight: 38,
-                      maxHeight: 300,
-                      resizeTooltip: l10n.affixResizeSuffixTooltip,
-                      enableAutocomplete:
-                          viewModel.config.enableTagAutocomplete,
-                      showTranslation: viewModel.config.showTagTranslations,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.48,
-                        color: colors.textPrimary,
-                      ),
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        height: 1.48,
-                        color: colors.textMuted,
-                      ),
+                    hintText: 'very aesthetic, masterpiece...',
+                    defaultHeight: _defaultSuffixHeight,
+                    initialHeight: viewModel.layout.suffixPromptHeight,
+                    onHeightChanged: viewModel.layout.updateSuffixPromptHeight,
+                    minHeight: 38,
+                    maxHeight: 300,
+                    resizeTooltip: l10n.affixResizeSuffixTooltip,
+                    enableAutocomplete: viewModel.config.enableTagAutocomplete,
+                    showTranslation: viewModel.config.showTagTranslations,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.48,
+                      color: colors.textPrimary,
                     ),
-                  ],
-                ),
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      height: 1.48,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

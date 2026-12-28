@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_cache_hit_value.dart';
 
 /// 移动端 LLM 模型用量卡片列表：无横向挤压，每张卡片清晰展示模型、供应商、金额与 6 项核心指标。
@@ -150,14 +151,8 @@ class _BillModelMobileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    return Container(
+    return AppSoftContainer(
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

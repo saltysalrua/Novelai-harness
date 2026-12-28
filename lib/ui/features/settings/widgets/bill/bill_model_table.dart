@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_cache_hit_value.dart';
 
 /// 桌面端 LLM 模型用量明细表格 (带金额列与等宽右对齐数字)
@@ -289,36 +290,27 @@ class _BillModelTableState extends State<BillModelTable> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final radius = BorderRadius.circular(AppRadius.lg);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: radius,
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowSurface,
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: Table(
-          defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-          columnWidths: const {
-            0: FlexColumnWidth(2.6),
-            1: FlexColumnWidth(0.85),
-            2: FlexColumnWidth(1.05),
-            3: FlexColumnWidth(1.0),
-            4: FlexColumnWidth(1.0),
-            5: FlexColumnWidth(0.95),
-            6: FlexColumnWidth(1.0),
-            7: FlexColumnWidth(1.1),
-          },
-          children: [
-            _buildHeaderRow(colors, l10n),
-            for (var i = 0; i < widget.rows.length; i++)
-              _buildDataRow(context, colors, l10n, widget.rows[i], i),
-            _buildTotalRow(colors, l10n),
-          ],
-        ),
+    return AppSoftContainer(
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Table(
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        columnWidths: const {
+          0: FlexColumnWidth(2.6),
+          1: FlexColumnWidth(0.85),
+          2: FlexColumnWidth(1.05),
+          3: FlexColumnWidth(1.0),
+          4: FlexColumnWidth(1.0),
+          5: FlexColumnWidth(0.95),
+          6: FlexColumnWidth(1.0),
+          7: FlexColumnWidth(1.1),
+        },
+        children: [
+          _buildHeaderRow(colors, l10n),
+          for (var i = 0; i < widget.rows.length; i++)
+            _buildDataRow(context, colors, l10n, widget.rows[i], i),
+          _buildTotalRow(colors, l10n),
+        ],
       ),
     );
   }
