@@ -234,7 +234,8 @@ abstract final class SessionLogStore {
     return (file: file, headerJson: jsonEncode(header));
   }
 
-  static ({File file, SessionInfo info}) createSessionFileSync({
+  static ({File file, String headerJson, SessionInfo info})
+  _prepareSessionFile({
     required Directory baseDir,
     required int sessionVersion,
     String? title,
@@ -254,12 +255,12 @@ abstract final class SessionLogStore {
       if (trimmedTitle != null && trimmedTitle.isNotEmpty)
         'title': trimmedTitle,
     };
-    file.writeAsStringSync('${jsonEncode(header)}\n', flush: true);
     final displayTitle = (trimmedTitle != null && trimmedTitle.isNotEmpty)
         ? trimmedTitle
         : '新会话';
     return (
       file: file,
+      headerJson: '${jsonEncode(header)}\n',
       info: SessionInfo(
         id: sessionId,
         filePath: file.path,
@@ -271,6 +272,34 @@ abstract final class SessionLogStore {
         isActive: true,
       ),
     );
+  }
+
+  static Future<({File file, SessionInfo info})> createSessionFile({
+    required Directory baseDir,
+    required int sessionVersion,
+    String? title,
+  }) async {
+    final prepared = _prepareSessionFile(
+      baseDir: baseDir,
+      sessionVersion: sessionVersion,
+      title: title,
+    );
+    await prepared.file.writeAsString(prepared.headerJson, flush: true);
+    return (file: prepared.file, info: prepared.info);
+  }
+
+  static ({File file, SessionInfo info}) createSessionFileSync({
+    required Directory baseDir,
+    required int sessionVersion,
+    String? title,
+  }) {
+    final prepared = _prepareSessionFile(
+      baseDir: baseDir,
+      sessionVersion: sessionVersion,
+      title: title,
+    );
+    prepared.file.writeAsStringSync(prepared.headerJson, flush: true);
+    return (file: prepared.file, info: prepared.info);
   }
 
   /// 8 位十六进制短 ID (Pi 条目 ID 风格)

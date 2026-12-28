@@ -1,10 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/notification_models.dart';
-import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/coalesced_json_writer.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -18,9 +17,16 @@ class NotificationHistoryService {
 
   final List<AppNoticeRecord> _records = [];
   File? _historyFile;
-  Future<void>? _pendingWrite;
-  bool _dirty = false;
   int _seq = 0;
+
+  late final CoalescedJsonWriter _writer = CoalescedJsonWriter(
+    resolveFile: () => _historyFile,
+    buildPayload: () => <String, dynamic>{
+      'version': _version,
+      'records': [for (final r in _records) r.toJson()],
+    },
+    logScope: 'NotificationHistoryService',
+  );
 
   /// 按最新优先排序的只读记录列表
   List<AppNoticeRecord> get records => List.unmodifiable(_records);
@@ -55,8 +61,7 @@ class NotificationHistoryService {
         ..addAll(merged);
 
       if (startup.isNotEmpty) {
-        _dirty = true;
-        _schedulePersist();
+        _writer.markDirty();
       }
     } catch (error, stackTrace) {
       // 无插件环境或受限沙盒下退化为内存保留，不阻塞主流程。
@@ -89,8 +94,7 @@ class NotificationHistoryService {
     if (_records.length > maxRecords) {
       _records.removeRange(maxRecords, _records.length);
     }
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return item;
   }
 
@@ -104,8 +108,7 @@ class NotificationHistoryService {
       }
     }
     if (!changed) return false;
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return true;
   }
 
@@ -114,8 +117,7 @@ class NotificationHistoryService {
     final before = _records.length;
     _records.removeWhere((r) => r.id == id);
     if (_records.length == before) return false;
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return true;
   }
 
@@ -123,20 +125,12 @@ class NotificationHistoryService {
   bool clear() {
     if (_records.isEmpty) return false;
     _records.clear();
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return true;
   }
 
   /// 等待挂起的异步写盘完成（用于测试与优雅退出）。
-  Future<void> flush() async {
-    if (_dirty && _historyFile != null && _pendingWrite == null) {
-      _schedulePersist();
-    }
-    while (_pendingWrite != null) {
-      await _pendingWrite;
-    }
-  }
+  Future<void> flush() => _writer.flush();
 
   Future<List<AppNoticeRecord>> _readFromDisk() async {
     final file = _historyFile;
@@ -166,38 +160,6 @@ class NotificationHistoryService {
       return parsed;
     } catch (_) {
       return const [];
-    }
-  }
-
-  void _schedulePersist() {
-    if (_historyFile == null) return;
-    _pendingWrite ??= _persist().whenComplete(() {
-      _pendingWrite = null;
-      if (_dirty) _schedulePersist();
-    });
-  }
-
-  Future<void> _persist() async {
-    final file = _historyFile;
-    if (file == null) return;
-    while (_dirty) {
-      _dirty = false;
-      try {
-        final payload = <String, dynamic>{
-          'version': _version,
-          'records': [for (final r in _records) r.toJson()],
-        };
-        final encoded = await Isolate.run(() => jsonEncode(payload));
-        await AtomicFileWriter.writeString(file, '$encoded\n');
-      } catch (error, stackTrace) {
-        // 写盘失败不影响内存中的实时通知历史展示。
-        DiagnosticLogger.logError(
-          scope: 'NotificationHistoryService',
-          operation: 'persist',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
     }
   }
 }

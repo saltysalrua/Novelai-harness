@@ -2,14 +2,13 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/danbooru_vector_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/danbooru_vector/nhvec_codec.dart';
 import 'package:novelai_harness/data/services/isolate_rpc_worker.dart';
 import 'package:novelai_harness/data/services/top_k_min_heap.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
-import 'package:path/path.dart' as p;
 
 /// 常驻 Danbooru 量化向量扫描 Worker Isolate 封装
 class DanbooruVectorWorker {
@@ -122,29 +121,7 @@ LoadedDanbooruIndex _installIndexFileSync({
   final raw = File(sourcePath).readAsBytesSync();
   final plain = NhvecCodec.maybeGunzip(raw);
   final decoded = NhvecCodec.decode(plain, fileSizeBytes: plain.length);
-  final targetDir = Directory(p.dirname(targetPath));
-  if (!targetDir.existsSync()) {
-    targetDir.createSync(recursive: true);
-  }
-  final tmpPath =
-      '$targetPath.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp';
-  final tmpFile = File(tmpPath);
-  try {
-    tmpFile.writeAsBytesSync(plain, flush: true);
-    tmpFile.renameSync(targetPath);
-  } catch (_) {
-    try {
-      if (tmpFile.existsSync()) tmpFile.deleteSync();
-    } catch (cleanupError, cleanupStack) {
-      DiagnosticLogger.logError(
-        scope: 'DanbooruVectorWorker',
-        operation: 'cleanup temp index file',
-        error: cleanupError,
-        stackTrace: cleanupStack,
-      );
-    }
-    rethrow;
-  }
+  AtomicFileWriter.writeBytesSync(File(targetPath), plain);
   return decoded;
 }
 

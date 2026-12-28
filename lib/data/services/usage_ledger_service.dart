@@ -6,7 +6,7 @@ import 'dart:isolate';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
-import 'package:novelai_harness/data/services/atomic_file_writer.dart';
+import 'package:novelai_harness/data/services/coalesced_json_writer.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -26,25 +26,18 @@ class UsageLedgerService {
   final int maxRetainedKeys;
 
   File? _ledgerFile;
-  Future<void>? _pendingWrite;
-  Timer? _debounceTimer;
-  bool _dirty = false;
 
   static const Duration _persistDebounce = Duration(seconds: 2);
 
+  late final CoalescedJsonWriter _writer = CoalescedJsonWriter(
+    resolveFile: () => _ledgerFile,
+    buildPayload: () => _data,
+    logScope: 'UsageLedgerService',
+    debounce: _persistDebounce,
+  );
+
   /// 退出和测试时等待最新账本落盘；记账本身只更新内存，不阻塞 UI。
-  Future<void> flush() async {
-    if (_debounceTimer != null) {
-      _debounceTimer!.cancel();
-      _debounceTimer = null;
-      if (_dirty) {
-        _startPersistNow();
-      }
-    }
-    while (_pendingWrite != null) {
-      await _pendingWrite;
-    }
-  }
+  Future<void> flush() => _writer.flush();
 
   /// 内存中的账本数据: {version, days, keys}
   /// 注意: 内层容器必须显式声明为 `Map<String, dynamic>`，否则字面量会被
@@ -148,8 +141,7 @@ class UsageLedgerService {
       }
     }
 
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return true;
   }
 
@@ -294,8 +286,7 @@ class UsageLedgerService {
       }
     }
 
-    _dirty = true;
-    _schedulePersist();
+    _writer.markDirty();
     return true;
   }
 
@@ -538,8 +529,7 @@ class UsageLedgerService {
     );
     if (changes > 0) {
       _rebuildDaysSummary();
-      _dirty = true;
-      _schedulePersist();
+      _writer.markDirty();
       await flush();
     }
     return changes;
@@ -776,44 +766,6 @@ class UsageLedgerService {
         node[entry.key] = TokenUsage.fromLegacyAppJson(value).toJson();
       } else {
         _migrateLegacyUsage(value);
-      }
-    }
-  }
-
-  void _schedulePersist() {
-    if (_pendingWrite != null) return;
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(_persistDebounce, () {
-      _debounceTimer = null;
-      if (_dirty) _startPersistNow();
-    });
-  }
-
-  void _startPersistNow() {
-    _pendingWrite ??= _persist().whenComplete(() {
-      _pendingWrite = null;
-      if (_dirty) _schedulePersist();
-    });
-  }
-
-  Future<void> _persist() async {
-    final file = _ledgerFile;
-    if (file == null) return;
-    while (_dirty) {
-      _dirty = false;
-      try {
-        // isolate 消息复制得到此时的快照，编码期间的新记录由下一次循环保存。
-        final data = _data;
-        final encoded = await Isolate.run(() => jsonEncode(data));
-        await AtomicFileWriter.writeString(file, '$encoded\n');
-      } catch (error, stackTrace) {
-        // 落盘失败不影响主流程，内存数据仍可用于本会话统计。
-        DiagnosticLogger.logError(
-          scope: 'UsageLedgerService',
-          operation: 'persist',
-          error: error,
-          stackTrace: stackTrace,
-        );
       }
     }
   }

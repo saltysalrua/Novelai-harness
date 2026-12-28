@@ -121,6 +121,9 @@ class _BuildOutput {
 class TagDictionaryUpdateService {
   TagDictionaryUpdateService._();
 
+  @visibleForTesting
+  TagDictionaryUpdateService.forTesting();
+
   static final TagDictionaryUpdateService instance =
       TagDictionaryUpdateService._();
 
@@ -373,7 +376,6 @@ class TagDictionaryUpdateService {
       '${dir.path}${Platform.pathSeparator}'
       'tag_download_${DateTime.now().microsecondsSinceEpoch}.tmp.sqlite',
     );
-    File? tsvTemp;
     try {
       await _downloadSqliteToFile(
         sqliteTemp,
@@ -392,10 +394,8 @@ class TagDictionaryUpdateService {
 
       // 5. 原子写入 (临时文件 + rename) 并热替换
       status('写入并应用新词库');
-      tsvTemp = File('${dir.path}${Platform.pathSeparator}danbooru.tmp.tsv');
-      await tsvTemp.writeAsString(output.tsv, flush: true);
       final tsvFile = _tsvFile(dir);
-      await tsvTemp.rename(tsvFile.path);
+      await AtomicFileWriter.writeString(tsvFile, output.tsv);
 
       final now = DateTime.now();
       final newMeta = TagDictMeta(
@@ -414,12 +414,9 @@ class TagDictionaryUpdateService {
         entryCount: output.entryCount,
       );
     } finally {
-      // 清理 sqlite 与 tsv 临时文件
+      // 清理 sqlite 临时文件
       try {
         if (await sqliteTemp.exists()) await sqliteTemp.delete();
-      } catch (_) {}
-      try {
-        if (tsvTemp != null && await tsvTemp.exists()) await tsvTemp.delete();
       } catch (_) {}
     }
   }

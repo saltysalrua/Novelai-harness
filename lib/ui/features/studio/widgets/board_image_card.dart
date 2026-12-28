@@ -100,7 +100,7 @@ class _BoardImageCardState extends State<BoardImageCard> {
     final cacheWidth =
         _frozenCacheWidth ?? _computeCacheWidth(context, size.width);
     Widget fallback() {
-      final thumb = image.thumbnailBytes;
+      final thumb = widget.viewModel.canvas.getThumbnailBytes(image);
       return thumb != null && thumb.isNotEmpty
           ? Image.memory(thumb, fit: BoxFit.contain, gaplessPlayback: true)
           : const Center(child: Icon(Icons.broken_image_outlined));

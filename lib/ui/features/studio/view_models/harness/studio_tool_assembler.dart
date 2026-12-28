@@ -332,8 +332,11 @@ class StudioToolAssembler {
       PromptLibraryTool(
         getEntries: () => host.library.entries,
         addEntry: host.library.addEntry,
+        addEntries: host.library.addEntries,
         updateEntry: host.library.updateEntry,
+        updateEntries: host.library.updateEntries,
         deleteEntry: host.library.deleteEntry,
+        deleteEntries: host.library.deleteEntries,
         getInboxItems: () => host.library.inboxItems,
         deleteInboxItems: host.library.deleteInboxItems,
         isModelMultimodal: () =>

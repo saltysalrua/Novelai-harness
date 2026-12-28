@@ -16,8 +16,11 @@ class PromptLibraryTool extends AgentTool {
   PromptLibraryTool({
     required PromptLibraryEntriesGetter getEntries,
     required PromptLibraryAddEntry addEntry,
+    PromptLibraryAddEntries? addEntries,
     required PromptLibraryUpdateEntry updateEntry,
+    PromptLibraryUpdateEntries? updateEntries,
     required PromptLibraryDeleteEntry deleteEntry,
+    PromptLibraryDeleteEntries? deleteEntries,
     PromptLibraryInboxGetter? getInboxItems,
     this.deleteInboxItems,
     this.isModelMultimodal,
@@ -43,6 +46,7 @@ class PromptLibraryTool extends AgentTool {
        _addTool = AddPromptLibraryEntryTool(
          getEntries: getEntries,
          addEntry: addEntry,
+         addEntries: addEntries,
          getInboxItems: getInboxItems,
          excludedCategories: excludedCategories,
          snapshotWorkspacePrecise: snapshotWorkspacePrecise,
@@ -51,10 +55,12 @@ class PromptLibraryTool extends AgentTool {
        _updateTool = UpdatePromptLibraryEntryTool(
          getEntries: getEntries,
          updateEntry: updateEntry,
+         updateEntries: updateEntries,
        ),
        _deleteTool = DeletePromptLibraryEntryTool(
          getEntries: getEntries,
          deleteEntry: deleteEntry,
+         deleteEntries: deleteEntries,
        ),
        _previewTool = SetPromptLibraryPreviewTool(
          getEntries: getEntries,

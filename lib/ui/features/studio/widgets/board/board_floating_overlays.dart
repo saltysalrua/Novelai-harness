@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -208,44 +210,62 @@ Future<void> showMobileBoardHistoryReferenceSheet(
               itemBuilder: (_, index) {
                 final item = gallery[index];
                 final isSelected = item.id == selectedId;
-                final thumb =
-                    item.thumbnailBytes ??
-                    (item.bytes.isNotEmpty ? item.bytes : null);
-                return AppTactileSurface(
-                  tier: AppTactileTier.card,
-                  onTap: () {
-                    viewModel.board.addImageNodeToBoard(item);
-                    Navigator.of(sheetContext).pop();
-                    showCanvasSnackBar(context, l10n.boardAddedHistoryImage);
-                  },
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Container(
-                    padding: const EdgeInsets.all(1.0),
-                    decoration: BoxDecoration(
-                      color: colors.mutedBackground,
+                return ValueListenableBuilder<Map<String, Uint8List>>(
+                  valueListenable: viewModel.canvas.thumbnailBytesNotifier,
+                  builder: (context, _, _) {
+                    final thumb =
+                        viewModel.canvas.getThumbnailBytes(item) ??
+                        (item.bytes.isNotEmpty ? item.bytes : null);
+                    if (thumb == null &&
+                        item.displayFilePath != null &&
+                        item.displayFilePath!.isNotEmpty) {
+                      unawaited(viewModel.canvas.ensureThumbnailLoaded(item));
+                    }
+                    return AppTactileSurface(
+                      tier: AppTactileTier.card,
+                      onTap: () {
+                        viewModel.board.addImageNodeToBoard(item);
+                        Navigator.of(sheetContext).pop();
+                        showCanvasSnackBar(
+                          context,
+                          l10n.boardAddedHistoryImage,
+                        );
+                      },
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(
-                        color: isSelected
-                            ? colors.primary
-                            : colors.borderDefault,
-                        width: isSelected ? 2 : 1,
+                      child: Container(
+                        padding: const EdgeInsets.all(1.0),
+                        decoration: BoxDecoration(
+                          color: colors.mutedBackground,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        foregroundDecoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                          border: Border.all(
+                            color: isSelected
+                                ? colors.primary
+                                : colors.borderDefault,
+                            width: isSelected ? 2 : 1,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppRadius.sm - 1.0,
+                          ),
+                          child: thumb != null && thumb.isNotEmpty
+                              ? Image.memory(
+                                  thumb,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  cacheWidth: 240,
+                                )
+                              : Icon(
+                                  Icons.image_outlined,
+                                  color: colors.textMuted,
+                                ),
+                        ),
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(AppRadius.sm - 1.0),
-                      child: thumb != null && thumb.isNotEmpty
-                          ? Image.memory(
-                              thumb,
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              cacheWidth: 240,
-                            )
-                          : Icon(Icons.image_outlined, color: colors.textMuted),
-                    ),
-                  ),
+                    );
+                  },
                 );
               },
             ),

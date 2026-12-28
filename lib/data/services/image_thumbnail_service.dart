@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:path/path.dart' as p;
 
 /// 可丢弃的 ≤240px 缩略图缓存，版本由原图路径、大小与修改时间决定。
@@ -18,7 +19,6 @@ abstract final class ImageThumbnailService {
   static final Map<String, Future<Map<String, Set<String>>>>
   _pendingIndexLoads = {};
   static final Set<String> _createdDirs = {};
-  static int _tempFileSeq = 0;
 
   /// 测试可观测计数：目录全量列举次数（仅在启用 assert 的调试/测试环境下递增，Release 构建零开销）
   @visibleForTesting
@@ -151,19 +151,7 @@ abstract final class ImageThumbnailService {
           _createdDirs.add(dirKey);
         }
         // 独占创建，不覆盖其他正在写的缓存；可丢弃缓存不强制 fsync，依赖原子重命名保证一致性。
-        final temp = File(
-          '${cache.path}.${DateTime.now().microsecondsSinceEpoch}.${_tempFileSeq++}.tmp',
-        );
-        try {
-          await temp.writeAsBytes(thumb, flush: false);
-          await temp.rename(cache.path);
-        } finally {
-          try {
-            if (await temp.exists()) await temp.delete();
-          } on FileSystemException {
-            /* 忽略临时文件清理异常 */
-          }
-        }
+        await AtomicFileWriter.writeBytes(cache, thumb, flush: false);
         final existingNames = index[prefix];
         if (existingNames != null && existingNames.isNotEmpty) {
           final stale = existingNames

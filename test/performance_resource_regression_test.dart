@@ -490,5 +490,119 @@ void main() {
         expect(cancelledUpdates, equals(0));
       },
     );
+
+    test(
+      'thumbnail LRU cache bounds entries/bytes, supports limit preload, evicts on pause, and reloads lazily',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('nai_thumb_lru_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final sample = img.Image(width: 64, height: 64);
+        img.fill(sample, color: img.ColorRgb8(80, 140, 210));
+        final pngBytes = Uint8List.fromList(img.encodePng(sample));
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+
+        const total = 70;
+        for (var i = 0; i < total; i++) {
+          final file = File(p.join(dir.path, 'lru_$i.png'));
+          await file.writeAsBytes(pngBytes);
+          repo.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'lru_$i',
+              bytes: Uint8List(0),
+              localFilePath: file.path,
+              params: const NaiGenerationParams(prompt: ''),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+
+        // Initial startup preload respects limit window.
+        await repo.loadHistoryThumbnails(
+          saveDir: dir.path,
+          limit: NovelAiRepository.initialThumbnailPreloadCount,
+        );
+        expect(
+          repo.lruThumbnailCache.length,
+          equals(NovelAiRepository.initialThumbnailPreloadCount),
+        );
+
+        // Loading all 70 items stays strictly bounded by maxThumbnailCacheSize (64).
+        await repo.loadHistoryThumbnails(saveDir: dir.path);
+        expect(
+          repo.lruThumbnailCache.length,
+          lessThanOrEqualTo(NovelAiRepository.maxThumbnailCacheSize),
+        );
+        expect(
+          repo.cachedThumbnailByteCount,
+          lessThanOrEqualTo(NovelAiRepository.maxThumbnailCacheBytes),
+        );
+        final retainedInHistory = repo.history
+            .where((e) => e.thumbnailBytes != null)
+            .length;
+        expect(
+          retainedInHistory,
+          lessThanOrEqualTo(NovelAiRepository.maxThumbnailCacheSize),
+        );
+
+        // Evicting cache (pause / memory pressure) drops all disk-backed thumbnails.
+        repo.evictImageCache();
+        expect(repo.lruThumbnailCache, isEmpty);
+        expect(repo.cachedThumbnailByteCount, equals(0));
+        expect(repo.history.every((e) => e.thumbnailBytes == null), isTrue);
+
+        // On-demand lazy reload repopulates a visible thumbnail.
+        final target = repo.history.first;
+        final reloaded = await repo.loadThumbnailBytes(
+          target,
+          saveDir: dir.path,
+        );
+        expect(reloaded, isNotNull);
+        expect(reloaded, isNotEmpty);
+        expect(repo.getThumbnailBytes(target), isNotNull);
+      },
+    );
+
+    test(
+      'unbacked history entries cap total full-image bytes to maxLruCacheBytes while keeping metadata and newest image',
+      () {
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+
+        final chunk = Uint8List(4 * 1024 * 1024);
+        final thumb = Uint8List.fromList([1, 2, 3, 4]);
+        for (var i = 0; i < 20; i++) {
+          repo.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'unbacked_$i',
+              bytes: chunk,
+              thumbnailBytes: thumb,
+              params: const NaiGenerationParams(prompt: 'diskless'),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+
+        final totalUnbackedBytes = repo.history.fold<int>(
+          0,
+          (sum, e) => sum + e.bytes.lengthInBytes,
+        );
+        expect(
+          totalUnbackedBytes,
+          lessThanOrEqualTo(NovelAiRepository.maxLruCacheBytes),
+        );
+        expect(repo.history, hasLength(20));
+        expect(repo.history.first.bytes.lengthInBytes, equals(chunk.length));
+        expect(repo.history.every((e) => e.thumbnailBytes != null), isTrue);
+      },
+    );
   });
 }

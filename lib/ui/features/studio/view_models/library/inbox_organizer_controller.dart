@@ -549,8 +549,11 @@ class InboxOrganizerController extends ChangeNotifier
       PromptLibraryTool(
         getEntries: () => _library.entries,
         addEntry: _library.addEntry,
+        addEntries: _library.addEntries,
         updateEntry: _library.updateEntry,
+        updateEntries: _library.updateEntries,
         deleteEntry: _library.deleteEntry,
+        deleteEntries: _library.deleteEntries,
         getInboxItems: () => _library.inboxItems,
         deleteInboxItems: _library.deleteInboxItems,
         isModelMultimodal: () => multimodal,

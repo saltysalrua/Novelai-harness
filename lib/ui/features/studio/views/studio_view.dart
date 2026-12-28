@@ -179,15 +179,22 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
     HardwareKeyboard.instance.addHandler(_handleGlobalKeyEvents);
   }
 
+  void _evictMemoryCaches() {
+    _viewModel.evictMemoryCaches();
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  }
+
   @override
   void didHaveMemoryPressure() {
-    _viewModel.evictMemoryCaches();
+    _evictMemoryCaches();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      _viewModel.evictMemoryCaches();
+      _evictMemoryCaches();
     }
   }
 

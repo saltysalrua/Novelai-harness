@@ -4,10 +4,12 @@ part of '../prompt_library_tools.dart';
 class UpdatePromptLibraryEntryTool extends AgentTool {
   final PromptLibraryEntriesGetter getEntries;
   final PromptLibraryUpdateEntry updateEntry;
+  final PromptLibraryUpdateEntries? updateEntries;
 
   UpdatePromptLibraryEntryTool({
     required this.getEntries,
     required this.updateEntry,
+    this.updateEntries,
   }) : super(
          name: 'update_prompt_library_entry',
          label: '修改词库条目',
@@ -100,12 +102,35 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
 
     final applied = <String>[];
     final failed = <String>[];
-    for (final spec in specs) {
-      final result = await _applySingleUpdate(spec);
-      if (result.appliedSummary != null) {
-        applied.add(result.appliedSummary!);
-      } else if (result.failureReason != null) {
-        failed.add(result.failureReason!);
+    final batchUpdate = updateEntries;
+    if (batchUpdate != null) {
+      final workingEntries = List<PromptComboEntry>.of(getEntries());
+      final pendingById = <String, PromptComboEntry>{};
+      for (final spec in specs) {
+        final result = _buildSingleUpdate(spec, workingEntries);
+        if (result.updated != null) {
+          final updated = result.updated!;
+          final idx = workingEntries.indexWhere((e) => e.id == updated.id);
+          if (idx != -1) {
+            workingEntries[idx] = updated;
+          }
+          pendingById[updated.id] = updated;
+          applied.add('已修改词库条目：\n${formatPromptComboEntry(updated)}');
+        } else if (result.failureReason != null) {
+          failed.add(result.failureReason!);
+        }
+      }
+      if (pendingById.isNotEmpty) {
+        await batchUpdate(pendingById.values.toList(growable: false));
+      }
+    } else {
+      for (final spec in specs) {
+        final result = await _applySingleUpdate(spec);
+        if (result.appliedSummary != null) {
+          applied.add(result.appliedSummary!);
+        } else if (result.failureReason != null) {
+          failed.add(result.failureReason!);
+        }
       }
     }
 
@@ -130,14 +155,30 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
   Future<({String? appliedSummary, String? failureReason})> _applySingleUpdate(
     Map<String, dynamic> spec,
   ) async {
+    // 每次重新读取，保证同一批次内对同一条目的多次修改依次生效
+    final built = _buildSingleUpdate(spec, getEntries());
+    if (built.updated == null) {
+      return (appliedSummary: null, failureReason: built.failureReason);
+    }
+    final updated = built.updated!;
+    await updateEntry(updated);
+    return (
+      appliedSummary: '已修改词库条目：\n${formatPromptComboEntry(updated)}',
+      failureReason: null,
+    );
+  }
+
+  ({PromptComboEntry? updated, String? failureReason}) _buildSingleUpdate(
+    Map<String, dynamic> spec,
+    List<PromptComboEntry> entries,
+  ) {
     final id = (spec['id'] as String?)?.trim() ?? '';
     if (id.isEmpty) {
-      return (appliedSummary: null, failureReason: '缺少条目 id');
+      return (updated: null, failureReason: '缺少条目 id');
     }
-    // 每次重新读取，保证同一批次内对同一条目的多次修改依次生效
-    final current = getEntries().where((e) => e.id == id).firstOrNull;
+    final current = entries.where((e) => e.id == id).firstOrNull;
     if (current == null) {
-      return (appliedSummary: null, failureReason: '未找到 ID 为 $id 的词库条目');
+      return (updated: null, failureReason: '未找到 ID 为 $id 的词库条目');
     }
 
     final hasLinkedField =
@@ -147,7 +188,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
         ? _resolveLinkedIds(
             rawIds: spec['linked_entry_ids'],
             rawTitles: spec['linked_entry_titles'],
-            existingEntries: getEntries(),
+            existingEntries: entries,
             excludeId: current.id,
           )
         : null;
@@ -183,10 +224,6 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
       updatedAt: DateTime.now(),
     );
 
-    await updateEntry(updated);
-    return (
-      appliedSummary: '已修改词库条目：\n${formatPromptComboEntry(updated)}',
-      failureReason: null,
-    );
+    return (updated: updated, failureReason: null);
   }
 }

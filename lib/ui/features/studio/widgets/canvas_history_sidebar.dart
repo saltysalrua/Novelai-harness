@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -606,34 +608,45 @@ class _ImageHistoryThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb =
-        item.thumbnailBytes ?? (item.bytes.isNotEmpty ? item.bytes : null);
+    return ValueListenableBuilder<Map<String, Uint8List>>(
+      valueListenable: viewModel.canvas.thumbnailBytesNotifier,
+      builder: (context, _, _) {
+        final thumb =
+            viewModel.canvas.getThumbnailBytes(item) ??
+            (item.bytes.isNotEmpty ? item.bytes : null);
+        if (thumb == null &&
+            item.displayFilePath != null &&
+            item.displayFilePath!.isNotEmpty) {
+          unawaited(viewModel.canvas.ensureThumbnailLoaded(item));
+        }
 
-    return AppThumbnailCard(
-      isSelected: isSelected,
-      aspectRatio: aspectRatio,
-      radius: radius,
-      imageBytes: thumb,
-      imageWidget: thumb == null
-          ? const AppSkeletonBox(
-              width: double.infinity,
-              height: double.infinity,
-              radius: 0,
-            )
-          : null,
-      cacheWidth: 280,
-      badgeLabel: historyBadgeLabelOf(context.l10n, item.provenance),
-      badgeColor: AppChromeColors.overlayPillBackdrop,
-      onTap: () {
-        viewModel.canvas.selectImage(item);
-        if (scrollToStream) stream.scrollToItem(galleryIndex, item.id);
+        return AppThumbnailCard(
+          isSelected: isSelected,
+          aspectRatio: aspectRatio,
+          radius: radius,
+          imageBytes: thumb,
+          imageWidget: thumb == null
+              ? const AppSkeletonBox(
+                  width: double.infinity,
+                  height: double.infinity,
+                  radius: 0,
+                )
+              : null,
+          cacheWidth: 280,
+          badgeLabel: historyBadgeLabelOf(context.l10n, item.provenance),
+          badgeColor: AppChromeColors.overlayPillBackdrop,
+          onTap: () {
+            viewModel.canvas.selectImage(item);
+            if (scrollToStream) stream.scrollToItem(galleryIndex, item.id);
+          },
+          onContextMenu: (position) => showImageContextMenu(
+            context,
+            position: position,
+            viewModel: viewModel,
+            image: item,
+          ),
+        );
       },
-      onContextMenu: (position) => showImageContextMenu(
-        context,
-        position: position,
-        viewModel: viewModel,
-        image: item,
-      ),
     );
   }
 }

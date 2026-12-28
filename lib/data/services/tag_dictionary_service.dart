@@ -40,6 +40,11 @@ class TagDictionaryService {
     _seedSpecialLookups();
   }
 
+  @visibleForTesting
+  TagDictionaryService.forTesting() {
+    _seedSpecialLookups();
+  }
+
   /// 后台检索 Isolate 开关：
   /// 生产环境默认开启 (短生命周期 Isolate 打开只读 SQLite 检索，不占 UI 主线程)；
   /// widget 测试的 FakeAsync 环境无法处理真实 Isolate 回投，

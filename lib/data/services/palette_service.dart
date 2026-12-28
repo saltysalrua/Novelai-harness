@@ -1,6 +1,7 @@
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:image/image.dart' as img;
 import 'package:material_color_utilities/material_color_utilities.dart';
 
@@ -13,6 +14,9 @@ import 'package:novelai_harness/data/models/image_palette.dart';
 /// 量化在后台 Isolate 执行，解码后先降采样到最长边 128px，大图零卡顿。
 class PaletteService {
   PaletteService._();
+
+  @visibleForTesting
+  PaletteService.forTesting();
 
   /// 全局唯一实例
   static final PaletteService instance = PaletteService._();

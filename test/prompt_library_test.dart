@@ -2200,4 +2200,105 @@ void main() {
       }
     });
   });
+
+  group('PromptLibraryService Cache, Batch & Suggestion Index', () {
+    test(
+      'batch addEntries/updateEntries/deleteEntries perform single disk write and zero redundant reads',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('pl_batch_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final svc = PromptLibraryService.forTesting();
+        svc.setCustomStorageDirectory(dir.path);
+
+        await svc.loadEntries();
+        final readsAfterInit = svc.debugEntriesReadCount;
+        final writesAfterInit = svc.debugEntriesWriteCount;
+
+        final now = DateTime.now();
+        final items = List.generate(
+          5,
+          (i) => PromptComboEntry(
+            id: 'batch_$i',
+            title: 'Title $i',
+            category: '风格',
+            prompt: 'tag_$i, masterpiece',
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+        await svc.addEntries(items);
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(1));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        await svc.updateEntries(
+          items
+              .map((e) => e.copyWith(title: '${e.title} updated'))
+              .toList(growable: false),
+        );
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(2));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        final deleted = await svc.deleteEntries(
+          items.take(3).map((e) => e.id).toList(growable: false),
+        );
+        expect(deleted, equals(3));
+        expect(svc.debugEntriesWriteCount - writesAfterInit, equals(3));
+        expect(svc.debugEntriesReadCount, equals(readsAfterInit));
+
+        final remaining = await svc.loadEntries();
+        expect(
+          remaining.map((e) => e.id),
+          unorderedEquals(['batch_3', 'batch_4']),
+        );
+      },
+    );
+
+    test(
+      'searchAsSuggestions reuses cached normalized entry index across repeated queries',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('pl_suggest_idx_');
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        final svc = PromptLibraryService.forTesting();
+        svc.setCustomStorageDirectory(dir.path);
+
+        final now = DateTime.now();
+        await svc.addEntries([
+          PromptComboEntry(
+            id: 's1',
+            title: 'Starlight Girl',
+            category: '角色',
+            prompt: 'starry sky, glowing eyes',
+            tags: const ['fantasy', 'night'],
+            createdAt: now,
+            updatedAt: now,
+          ),
+          PromptComboEntry(
+            id: 's2',
+            title: 'Watercolor Forest',
+            category: '风格',
+            prompt: 'watercolor, sunlit trees',
+            tags: const ['nature'],
+            createdAt: now,
+            updatedAt: now,
+          ),
+        ]);
+
+        final r1 = svc.searchAsSuggestions('star');
+        expect(r1, hasLength(1));
+        final buildsAfterFirst = svc.debugSuggestionIndexBuildCount;
+        expect(buildsAfterFirst, greaterThan(0));
+
+        final r2 = svc.searchAsSuggestions('water');
+        expect(r2, hasLength(1));
+        final r3 = svc.searchAsSuggestions('fantasy');
+        expect(r3, hasLength(1));
+        expect(svc.debugSuggestionIndexBuildCount, equals(buildsAfterFirst));
+      },
+    );
+  });
 }

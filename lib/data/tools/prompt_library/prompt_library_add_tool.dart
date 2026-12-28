@@ -4,6 +4,7 @@ part of '../prompt_library_tools.dart';
 class AddPromptLibraryEntryTool extends AgentTool {
   final PromptLibraryEntriesGetter getEntries;
   final PromptLibraryAddEntry addEntry;
+  final PromptLibraryAddEntries? addEntries;
   final PromptLibraryInboxGetter? getInboxItems;
   final Set<String>? excludedCategories;
   final PromptLibraryWorkspacePreciseSnapshot? snapshotWorkspacePrecise;
@@ -12,6 +13,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
   AddPromptLibraryEntryTool({
     required this.getEntries,
     required this.addEntry,
+    this.addEntries,
     this.getInboxItems,
     this.excludedCategories,
     this.snapshotWorkspacePrecise,
@@ -261,8 +263,9 @@ class AddPromptLibraryEntryTool extends AgentTool {
         item.id: item,
     };
 
-    final created = <PromptComboEntry>[];
+    final toCreate = <PromptComboEntry>[];
     final createdIdByTitle = <String, String>{};
+    final existingEntries = getEntries();
     for (var i = 0; i < specs.length; i++) {
       final spec = specs[i];
       final now = DateTime.now();
@@ -292,7 +295,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
       final linkedIds = _resolveLinkedIds(
         rawIds: spec['linked_entry_ids'],
         rawTitles: spec['linked_entry_titles'],
-        existingEntries: getEntries(),
+        existingEntries: existingEntries,
         batchIdByTitle: createdIdByTitle,
       );
       final previewInboxId = parseTextArg(spec['preview_inbox_id']);
@@ -326,29 +329,38 @@ class AddPromptLibraryEntryTool extends AgentTool {
       final newId =
           'combo_${now.millisecondsSinceEpoch}'
           '${specs.length > 1 ? '_$i' : ''}';
-      final saved = await addEntry(
-        PromptComboEntry(
-          id: newId,
-          title: entryTitle,
-          category: category,
-          series: parseTextArg(spec['series']),
-          prompt: promptText,
-          negativePrompt: negativeText,
-          prefixPrompt: prefixText,
-          suffixPrompt: suffixText,
-          previewImagePath: resolvedPreviewPath,
-          characterPrompts: charPrompts,
-          linkedEntryIds: linkedIds,
-          preciseReferences: attachedPrecise,
-          vibeReferences: attachedVibes,
-          createdAt: now,
-          updatedAt: now,
-          isFavorite: parseBoolArg(spec['favorite'], false),
-          tags: _parseTags(spec['tags']),
-        ),
+      final candidate = PromptComboEntry(
+        id: newId,
+        title: entryTitle,
+        category: category,
+        series: parseTextArg(spec['series']),
+        prompt: promptText,
+        negativePrompt: negativeText,
+        prefixPrompt: prefixText,
+        suffixPrompt: suffixText,
+        previewImagePath: resolvedPreviewPath,
+        characterPrompts: charPrompts,
+        linkedEntryIds: linkedIds,
+        preciseReferences: attachedPrecise,
+        vibeReferences: attachedVibes,
+        createdAt: now,
+        updatedAt: now,
+        isFavorite: parseBoolArg(spec['favorite'], false),
+        tags: _parseTags(spec['tags']),
       );
-      created.add(saved);
-      createdIdByTitle[entryTitle.toLowerCase()] = saved.id;
+      toCreate.add(candidate);
+      createdIdByTitle[entryTitle.toLowerCase()] = candidate.id;
+    }
+
+    final batchAdd = addEntries;
+    if (batchAdd != null) {
+      final created = await batchAdd(toCreate);
+      return (created: created, error: null);
+    }
+
+    final created = <PromptComboEntry>[];
+    for (final candidate in toCreate) {
+      created.add(await addEntry(candidate));
     }
     return (created: created, error: null);
   }

@@ -25,6 +25,9 @@ export 'package:novelai_harness/data/services/tokenizers/prompt_token_encoder.da
 class PromptTokenCounterService {
   PromptTokenCounterService._();
 
+  @visibleForTesting
+  PromptTokenCounterService.forTesting();
+
   static final PromptTokenCounterService instance =
       PromptTokenCounterService._();
 

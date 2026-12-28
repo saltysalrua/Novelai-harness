@@ -30,14 +30,18 @@ abstract final class AtomicFileWriter {
   }
 
   /// 异步原子写入二进制字节
-  static Future<void> writeBytes(File target, List<int> bytes) async {
+  static Future<void> writeBytes(
+    File target,
+    List<int> bytes, {
+    bool flush = true,
+  }) async {
     final parent = target.parent;
     if (!await parent.exists()) {
       await parent.create(recursive: true);
     }
     final tmp = _nextTempFile(target);
     try {
-      await tmp.writeAsBytes(bytes, flush: true);
+      await tmp.writeAsBytes(bytes, flush: flush);
       await tmp.rename(target.path);
     } catch (_) {
       try {

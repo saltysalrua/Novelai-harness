@@ -269,6 +269,24 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     }
   }
 
+  void _adoptEntriesSnapshot(List<PromptComboEntry> entries) {
+    if (!isAlive) return;
+    _entriesReloadGuard.next();
+    _entries = List.unmodifiable(entries);
+    _mentionIndex = PromptLibraryMentionIndex(_entries);
+    // 词组合会注入标签自动补全建议，清掉查询缓存避免陈旧条目残留
+    _tagDictionaryService.clearQueryCache();
+    notifyListeners();
+    scheduleVectorSync();
+  }
+
+  void _adoptInboxSnapshot(List<PromptInboxItem> items) {
+    if (!isAlive) return;
+    _inboxReloadGuard.next();
+    _inboxItems = List.unmodifiable(items);
+    notifyListeners();
+  }
+
   Future<List<PromptComboEntry>> _reloadEntries() async {
     final token = _entriesReloadGuard.next();
     final entries = await _libraryService.loadEntries();
@@ -300,7 +318,18 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   /// 添加新词组合条目
   Future<PromptComboEntry> addEntry(PromptComboEntry entry) async {
     final created = await _libraryService.addEntry(entry);
-    await _reloadEntries();
+    _adoptEntriesSnapshot(_libraryService.cachedEntries);
+    scheduleAutoSync();
+    return created;
+  }
+
+  /// 批量添加新词组合条目（单次落盘与索引重建）
+  Future<List<PromptComboEntry>> addEntries(
+    List<PromptComboEntry> entries,
+  ) async {
+    if (entries.isEmpty) return const [];
+    final created = await _libraryService.addEntries(entries);
+    _adoptEntriesSnapshot(_libraryService.cachedEntries);
     scheduleAutoSync();
     return created;
   }
@@ -308,15 +337,33 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   /// 更新词组合条目
   Future<void> updateEntry(PromptComboEntry entry) async {
     await _libraryService.updateEntry(entry);
-    await _reloadEntries();
+    _adoptEntriesSnapshot(_libraryService.cachedEntries);
+    scheduleAutoSync();
+  }
+
+  /// 批量更新词组合条目（单次落盘与索引重建）
+  Future<void> updateEntries(List<PromptComboEntry> entries) async {
+    if (entries.isEmpty) return;
+    await _libraryService.updateEntries(entries);
+    _adoptEntriesSnapshot(_libraryService.cachedEntries);
     scheduleAutoSync();
   }
 
   /// 删除词组合条目
   Future<void> deleteEntry(String id) async {
     await _libraryService.deleteEntry(id);
-    await _reloadEntries();
+    _adoptEntriesSnapshot(_libraryService.cachedEntries);
     scheduleAutoSync();
+  }
+
+  /// 批量删除词组合条目（单次落盘与索引重建）
+  Future<int> deleteEntries(Iterable<String> ids) async {
+    final removed = await _libraryService.deleteEntries(ids);
+    if (removed > 0) {
+      _adoptEntriesSnapshot(_libraryService.cachedEntries);
+      scheduleAutoSync();
+    }
+    return removed;
   }
 
   /// 批量将多个词条收录到指定系列（传空字符串可移出系列）
@@ -329,7 +376,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
       seriesName,
     );
     if (changed > 0) {
-      await _reloadEntries();
+      _adoptEntriesSnapshot(_libraryService.cachedEntries);
       scheduleAutoSync();
     }
     return changed;
@@ -342,7 +389,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
       newSeriesName,
     );
     if (changed > 0) {
-      await _reloadEntries();
+      _adoptEntriesSnapshot(_libraryService.cachedEntries);
       scheduleAutoSync();
     }
     return changed;
@@ -417,7 +464,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     if (!item.hasContent) return null;
 
     final created = await _libraryService.addInboxItem(item);
-    await _reloadInbox();
+    _adoptInboxSnapshot(_libraryService.cachedInboxItems);
     scheduleAutoSync();
     return created;
   }
@@ -425,7 +472,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   /// 更新待整理区条目（用于详情弹窗内手动编辑主/角色提示词）
   Future<void> updateInboxItem(PromptInboxItem item) async {
     await _libraryService.updateInboxItem(item);
-    await _reloadInbox();
+    _adoptInboxSnapshot(_libraryService.cachedInboxItems);
     scheduleAutoSync();
   }
 
@@ -438,7 +485,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   Future<int> deleteInboxItems(Iterable<String> ids) async {
     final removed = await _libraryService.deleteInboxItems(ids);
     if (removed > 0) {
-      await _reloadInbox();
+      _adoptInboxSnapshot(_libraryService.cachedInboxItems);
       scheduleAutoSync();
     }
     return removed;
@@ -447,7 +494,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   /// 清空待整理区
   Future<void> clearInbox() async {
     await _libraryService.clearInboxItems();
-    await _reloadInbox();
+    _adoptInboxSnapshot(_libraryService.cachedInboxItems);
     scheduleAutoSync();
   }
 

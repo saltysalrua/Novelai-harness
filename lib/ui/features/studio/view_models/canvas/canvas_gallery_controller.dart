@@ -137,6 +137,10 @@ class CanvasGalleryController extends ChangeNotifier
   ValueNotifier<Map<String, Uint8List>> get imageBytesNotifier =>
       _repository.imageBytesNotifier;
 
+  /// 历史缩略图受控 LRU 缓存通知器：供可见缩略图按需刷新，避免全局重建。
+  ValueNotifier<Map<String, Uint8List>> get thumbnailBytesNotifier =>
+      _repository.thumbnailBytesNotifier;
+
   bool get stripMetadata => _host.config.stripMetadata;
   bool get enableWatermark => _host.config.enableWatermark;
   bool get autoSaveImages => _host.config.autoSaveImages;
@@ -162,6 +166,20 @@ class CanvasGalleryController extends ChangeNotifier
       return pinnedInpaint.bytes;
     }
     return imageBytesNotifier.value[image.id];
+  }
+
+  /// 同步读取受控 LRU 缩略图或未落盘内联缩略图字节。
+  Uint8List? getThumbnailBytes(NaiGeneratedImage image) =>
+      _repository.getThumbnailBytes(image);
+
+  /// 按需异步加载单张可见缩略图字节并写入受控 LRU 缓存。
+  Future<Uint8List?> ensureThumbnailLoaded(NaiGeneratedImage image) {
+    final existing = getThumbnailBytes(image);
+    if (existing != null) return Future.value(existing);
+    return _repository.loadThumbnailBytes(
+      image,
+      saveDir: _host.config.saveDirectory,
+    );
   }
 
   /// 唯一的共享缓存由仓储按张数与字节预算治理；当前查看/修复源图单独固定驻留。
@@ -436,7 +454,8 @@ class CanvasGalleryController extends ChangeNotifier
       }
       unawaited(() async {
         try {
-          final thumb = image.thumbnailBytes;
+          final thumb =
+              getThumbnailBytes(image) ?? await ensureThumbnailLoaded(image);
           final bytes = (thumb != null && thumb.isNotEmpty)
               ? thumb
               : (image.bytes.isNotEmpty

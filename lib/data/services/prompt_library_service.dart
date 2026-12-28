@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_image_probe.dart';
@@ -34,19 +36,36 @@ class PromptLibraryService {
     _inboxStore = PromptLibraryInboxStore(
       resolveDataFile: _getStorageFile,
       atomicWriteString: _atomicWriteString,
-      loadEntries: loadEntries,
+      loadEntries: () async => _cachedEntries ?? await loadEntries(),
       syncMetadata: _syncMetadata,
       previewAssets: _previewAssets,
     );
   }
+
+  @visibleForTesting
+  PromptLibraryService.forTesting() : this._();
+
   factory PromptLibraryService() => instance;
 
   String? _customStorageDir;
   final AsyncLock _writeLock = AsyncLock();
+  final AsyncLock _mutationLock = AsyncLock();
   List<PromptComboEntry>? _cachedEntries;
+  final Map<String, _SuggestionEntryIndex> _suggestionIndexCache = {};
+  List<PromptComboEntry>? _lastSuggestionPruneRef;
+  int _lastSuggestionPruneLength = -1;
   late final PromptLibrarySyncMetadataStore _syncMetadata;
   late final PromptLibraryPreviewAssetStore _previewAssets;
   late final PromptLibraryInboxStore _inboxStore;
+
+  @visibleForTesting
+  int debugEntriesWriteCount = 0;
+
+  @visibleForTesting
+  int debugEntriesReadCount = 0;
+
+  @visibleForTesting
+  int debugSuggestionIndexBuildCount = 0;
 
   /// 获取当前已加载的词库条目内存缓存 (未显式加载时视为空)
   List<PromptComboEntry> get cachedEntries => _cachedEntries ?? const [];
@@ -61,6 +80,9 @@ class PromptLibraryService {
   void setCustomStorageDirectory(String? dir) {
     _customStorageDir = dir;
     _cachedEntries = null;
+    _suggestionIndexCache.clear();
+    _lastSuggestionPruneRef = null;
+    _lastSuggestionPruneLength = -1;
     _inboxStore.clearCache();
     _syncMetadata.clearCache();
   }
@@ -119,8 +141,9 @@ class PromptLibraryService {
     }
 
     try {
+      assert((debugEntriesReadCount++) >= 0);
       final text = await file.readAsString();
-      final decoded = jsonDecode(text);
+      final decoded = await Isolate.run(() => jsonDecode(text));
       if (decoded is List) {
         final list = <PromptComboEntry>[];
         for (final item in decoded) {
@@ -158,10 +181,19 @@ class PromptLibraryService {
 
   /// 持久化保存词组合列表
   Future<void> saveEntries(List<PromptComboEntry> entries) async {
-    _cachedEntries = List.from(entries);
+    final snapshot = List<PromptComboEntry>.of(entries);
+    _cachedEntries = snapshot;
     final file = await _getStorageFile('prompt_library.json');
-    final jsonList = entries.map((e) => e.toJson()).toList();
-    await _atomicWriteString(file, jsonEncode(jsonList));
+    final jsonList = snapshot.map((e) => e.toJson()).toList(growable: false);
+    final encoded = await Isolate.run(() => jsonEncode(jsonList));
+    assert((debugEntriesWriteCount++) >= 0);
+    await _atomicWriteString(file, encoded);
+  }
+
+  Future<List<PromptComboEntry>> _ensureEntriesLoaded() async {
+    final cached = _cachedEntries;
+    if (cached != null) return List<PromptComboEntry>.of(cached);
+    return List<PromptComboEntry>.of(await loadEntries());
   }
 
   /// 搜索词库中的所有词组合条目 (含角色与非角色) 并转换为自动补全建议 (TagSuggestion)
@@ -171,28 +203,17 @@ class PromptLibraryService {
     final entries = cachedEntries;
     if (entries.isEmpty) return const [];
 
+    _pruneSuggestionIndexIfNeeded(entries);
+
     final isCjk = q.runes.any((r) => r >= 0x4E00 && r <= 0x9FFF);
     final minFuzzyLen = isCjk ? 2 : 3;
     final results = <TagSuggestion>[];
 
     for (final entry in entries) {
-      final score = _scoreEntryForQuery(entry, q, minFuzzyLen);
+      final indexed = _getOrBuildSuggestionIndex(entry);
+      final score = _scoreIndexedEntryForQuery(indexed, q, minFuzzyLen);
       if (score <= 0) continue;
-
-      final insertText = entry.prompt.trim().isNotEmpty
-          ? entry.prompt
-          : (entry.isStyle
-                ? [
-                    entry.prefixPrompt.trim(),
-                    entry.suffixPrompt.trim(),
-                  ].where((s) => s.isNotEmpty).join(', ')
-                : '');
-      if (insertText.isEmpty) continue;
-
-      final summary = entry.displayPromptSummary.replaceAll('\n', ' · ');
-      final desc = entry.tags.isNotEmpty
-          ? entry.tags.join(', ')
-          : '${entry.category} · $summary';
+      if (indexed.insertText.isEmpty) continue;
 
       results.add(
         TagSuggestion(
@@ -201,8 +222,8 @@ class PromptLibraryService {
               ? DanbooruTagCategory.character
               : DanbooruTagCategory.meta,
           customCategoryLabel: entry.category,
-          translation: desc,
-          insertText: insertText,
+          translation: indexed.desc,
+          insertText: indexed.insertText,
           isPromptCombo: true,
           score: score,
           postCount: 0,
@@ -217,17 +238,38 @@ class PromptLibraryService {
     return results;
   }
 
-  static double _scoreEntryForQuery(
-    PromptComboEntry entry,
+  void _pruneSuggestionIndexIfNeeded(List<PromptComboEntry> entries) {
+    if (_suggestionIndexCache.isEmpty) return;
+    if (identical(entries, _lastSuggestionPruneRef) &&
+        entries.length == _lastSuggestionPruneLength) {
+      return;
+    }
+    final activeIds = <String>{for (final e in entries) e.id};
+    _suggestionIndexCache.removeWhere((id, _) => !activeIds.contains(id));
+    _lastSuggestionPruneRef = entries;
+    _lastSuggestionPruneLength = entries.length;
+  }
+
+  _SuggestionEntryIndex _getOrBuildSuggestionIndex(PromptComboEntry entry) {
+    final existing = _suggestionIndexCache[entry.id];
+    if (existing != null && existing.matches(entry)) {
+      return existing;
+    }
+    assert((debugSuggestionIndexBuildCount++) >= 0);
+    final built = _SuggestionEntryIndex.fromEntry(entry);
+    _suggestionIndexCache[entry.id] = built;
+    return built;
+  }
+
+  static double _scoreIndexedEntryForQuery(
+    _SuggestionEntryIndex indexed,
     String q,
     int minFuzzyLen,
   ) {
-    final titleLower = entry.title.toLowerCase().replaceAll('_', ' ');
-    final seriesLower = entry.series.trim().toLowerCase().replaceAll('_', ' ');
-    final categoryLower = entry.category.toLowerCase();
-    final tagsLower = entry.tags
-        .map((t) => t.toLowerCase().replaceAll('_', ' '))
-        .toList(growable: false);
+    final titleLower = indexed.titleLower;
+    final seriesLower = indexed.seriesLower;
+    final categoryLower = indexed.categoryLower;
+    final tagsLower = indexed.tagsLower;
 
     if (titleLower == q) return 1500.0;
     if (titleLower.startsWith(q)) return 1000.0;
@@ -252,24 +294,50 @@ class PromptLibraryService {
 
   /// 添加词组合条目
   Future<PromptComboEntry> addEntry(PromptComboEntry entry) async {
-    final list = await loadEntries();
-    list.insert(0, entry);
-    await saveEntries(list);
-    await _syncMetadata.clearTombstonesForIds([entry.id]);
+    await addEntries([entry]);
     return entry;
   }
 
-  /// 更新词组合条目 (预览图/参考图被更换或移除时自动清理不再被引用的旧托管文件)
-  Future<void> updateEntry(PromptComboEntry entry) async {
-    final list = await loadEntries();
-    final idx = list.indexWhere((e) => e.id == entry.id);
-    if (idx != -1) {
-      final oldPaths = list[idx].managedImagePaths.toSet();
-      list[idx] = entry;
+  /// 批量添加词组合条目（单次落盘与墓碑清理）
+  Future<List<PromptComboEntry>> addEntries(
+    List<PromptComboEntry> entries,
+  ) async {
+    if (entries.isEmpty) return const [];
+    return _mutationLock.runExclusive(() async {
+      final list = await _ensureEntriesLoaded();
+      for (final entry in entries) {
+        list.insert(0, entry);
+      }
       await saveEntries(list);
-      await _syncMetadata.clearTombstonesForIds([entry.id]);
-      await _cleanupRemovedEntryPaths(oldPaths, list);
-    }
+      await _syncMetadata.clearTombstonesForIds(entries.map((e) => e.id));
+      return List<PromptComboEntry>.unmodifiable(entries);
+    });
+  }
+
+  /// 更新词组合条目 (预览图/参考图被更换或移除时自动清理不再被引用的旧托管文件)
+  Future<void> updateEntry(PromptComboEntry entry) => updateEntries([entry]);
+
+  /// 批量更新词组合条目（单次落盘、墓碑清理与孤儿预览图回收）
+  Future<void> updateEntries(List<PromptComboEntry> entries) async {
+    if (entries.isEmpty) return;
+    await _mutationLock.runExclusive(() async {
+      final list = await _ensureEntriesLoaded();
+      final oldPaths = <String>{};
+      final updatedIds = <String>[];
+      for (final entry in entries) {
+        final idx = list.indexWhere((e) => e.id == entry.id);
+        if (idx != -1) {
+          oldPaths.addAll(list[idx].managedImagePaths);
+          list[idx] = entry;
+          updatedIds.add(entry.id);
+        }
+      }
+      if (updatedIds.isNotEmpty) {
+        await saveEntries(list);
+        await _syncMetadata.clearTombstonesForIds(updatedIds);
+        await _cleanupRemovedEntryPaths(oldPaths, list);
+      }
+    });
   }
 
   /// 批量更新词组合条目的所属系列（单次落盘，返回实际变更条数）
@@ -283,21 +351,23 @@ class PromptLibraryService {
         .toSet();
     if (targetIds.isEmpty) return 0;
     final cleanSeries = seriesName.trim();
-    final list = await loadEntries();
-    final now = DateTime.now();
-    var changed = 0;
-    for (var i = 0; i < list.length; i++) {
-      final entry = list[i];
-      if (!targetIds.contains(entry.id)) continue;
-      if (entry.series.trim() == cleanSeries) continue;
-      list[i] = entry.copyWith(series: cleanSeries, updatedAt: now);
-      changed++;
-    }
-    if (changed > 0) {
-      await saveEntries(list);
-      await _syncMetadata.clearTombstonesForIds(targetIds);
-    }
-    return changed;
+    return _mutationLock.runExclusive(() async {
+      final list = await _ensureEntriesLoaded();
+      final now = DateTime.now();
+      var changed = 0;
+      for (var i = 0; i < list.length; i++) {
+        final entry = list[i];
+        if (!targetIds.contains(entry.id)) continue;
+        if (entry.series.trim() == cleanSeries) continue;
+        list[i] = entry.copyWith(series: cleanSeries, updatedAt: now);
+        changed++;
+      }
+      if (changed > 0) {
+        await saveEntries(list);
+        await _syncMetadata.clearTombstonesForIds(targetIds);
+      }
+      return changed;
+    });
   }
 
   /// 重命名或解散指定系列（[newSeriesName] 为空字符串时解散该系列，仅清空系列标记不删除词条）
@@ -305,41 +375,65 @@ class PromptLibraryService {
     final oldKey = oldSeriesName.trim().toLowerCase();
     if (oldKey.isEmpty) return 0;
     final cleanNext = newSeriesName.trim();
-    final list = await loadEntries();
-    final now = DateTime.now();
-    final updatedIds = <String>[];
-    for (var i = 0; i < list.length; i++) {
-      final entry = list[i];
-      if (entry.series.trim().toLowerCase() != oldKey) continue;
-      if (entry.series.trim() == cleanNext) continue;
-      list[i] = entry.copyWith(series: cleanNext, updatedAt: now);
-      updatedIds.add(entry.id);
-    }
-    if (updatedIds.isNotEmpty) {
-      await saveEntries(list);
-      await _syncMetadata.clearTombstonesForIds(updatedIds);
-    }
-    return updatedIds.length;
+    return _mutationLock.runExclusive(() async {
+      final list = await _ensureEntriesLoaded();
+      final now = DateTime.now();
+      final updatedIds = <String>[];
+      for (var i = 0; i < list.length; i++) {
+        final entry = list[i];
+        if (entry.series.trim().toLowerCase() != oldKey) continue;
+        if (entry.series.trim() == cleanNext) continue;
+        list[i] = entry.copyWith(series: cleanNext, updatedAt: now);
+        updatedIds.add(entry.id);
+      }
+      if (updatedIds.isNotEmpty) {
+        await saveEntries(list);
+        await _syncMetadata.clearTombstonesForIds(updatedIds);
+      }
+      return updatedIds.length;
+    });
   }
 
   /// 删除词组合条目 (同时记录删除墓碑，供多端云同步感知删除)
   Future<void> deleteEntry(String id) async {
-    final list = await loadEntries();
-    final idx = list.indexWhere((e) => e.id == id);
-    if (idx != -1) {
-      final oldPaths = list[idx].managedImagePaths.toSet();
-      list.removeAt(idx);
+    await deleteEntries([id]);
+  }
+
+  /// 批量删除词组合条目（单次落盘、墓碑记录与孤儿预览图回收）
+  Future<int> deleteEntries(Iterable<String> ids) async {
+    final targetIds = ids
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    if (targetIds.isEmpty) return 0;
+    return _mutationLock.runExclusive(() async {
+      final list = await _ensureEntriesLoaded();
+      final oldPaths = <String>{};
+      final removedIds = <String>[];
+      list.removeWhere((e) {
+        if (targetIds.contains(e.id)) {
+          oldPaths.addAll(e.managedImagePaths);
+          removedIds.add(e.id);
+          return true;
+        }
+        return false;
+      });
+      if (removedIds.isEmpty) return 0;
       await saveEntries(list);
-      await _syncMetadata.recordTombstones([id]);
+      await _syncMetadata.recordTombstones(removedIds);
       await _cleanupRemovedEntryPaths(oldPaths, list);
-    }
+      return removedIds.length;
+    });
   }
 
   Future<void> _cleanupRemovedEntryPaths(
     Set<String> oldPaths,
     List<PromptComboEntry> remainingEntries,
   ) async {
-    final inboxItems = await loadInboxItems();
+    if (oldPaths.isEmpty) return;
+    final inboxItems = _inboxStore.hasCache
+        ? _inboxStore.cachedInboxItems
+        : await loadInboxItems();
     final remainingPaths = <String>{
       ...remainingEntries.expand((e) => e.managedImagePaths),
       ...inboxItems.expand((i) => i.managedImagePaths),
@@ -535,5 +629,71 @@ class PromptLibraryService {
     await saveEntries(currentList);
     await _syncMetadata.clearTombstonesForIds(addedIds);
     return added;
+  }
+}
+
+class _SuggestionEntryIndex {
+  _SuggestionEntryIndex({
+    required this.sourceEntry,
+    required this.titleLower,
+    required this.seriesLower,
+    required this.categoryLower,
+    required this.tagsLower,
+    required this.insertText,
+    required this.desc,
+  });
+
+  factory _SuggestionEntryIndex.fromEntry(PromptComboEntry entry) {
+    final insertText = entry.prompt.trim().isNotEmpty
+        ? entry.prompt
+        : (entry.isStyle
+              ? [
+                  entry.prefixPrompt.trim(),
+                  entry.suffixPrompt.trim(),
+                ].where((s) => s.isNotEmpty).join(', ')
+              : '');
+    final summary = entry.displayPromptSummary.replaceAll('\n', ' · ');
+    final desc = entry.tags.isNotEmpty
+        ? entry.tags.join(', ')
+        : '${entry.category} · $summary';
+    return _SuggestionEntryIndex(
+      sourceEntry: entry,
+      titleLower: entry.title.toLowerCase().replaceAll('_', ' '),
+      seriesLower: entry.series.trim().toLowerCase().replaceAll('_', ' '),
+      categoryLower: entry.category.toLowerCase(),
+      tagsLower: entry.tags
+          .map((t) => t.toLowerCase().replaceAll('_', ' '))
+          .toList(growable: false),
+      insertText: insertText,
+      desc: desc,
+    );
+  }
+
+  PromptComboEntry sourceEntry;
+  final String titleLower;
+  final String seriesLower;
+  final String categoryLower;
+  final List<String> tagsLower;
+  final String insertText;
+  final String desc;
+
+  bool matches(PromptComboEntry entry) {
+    final prev = sourceEntry;
+    if (identical(prev, entry)) return true;
+    if (prev.updatedAt != entry.updatedAt ||
+        prev.title != entry.title ||
+        prev.series != entry.series ||
+        prev.category != entry.category ||
+        prev.prompt != entry.prompt ||
+        prev.prefixPrompt != entry.prefixPrompt ||
+        prev.suffixPrompt != entry.suffixPrompt ||
+        prev.tags.length != entry.tags.length) {
+      return false;
+    }
+    for (var i = 0; i < prev.tags.length; i++) {
+      if (prev.tags[i] != entry.tags[i]) return false;
+    }
+    sourceEntry = entry;
+    return true;
   }
 }

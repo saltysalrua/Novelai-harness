@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -147,13 +150,29 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      Builder(
-                                        builder: (context) {
+                                      ValueListenableBuilder<
+                                        Map<String, Uint8List>
+                                      >(
+                                        valueListenable: viewModel
+                                            .canvas
+                                            .thumbnailBytesNotifier,
+                                        builder: (context, _, _) {
                                           final thumb =
-                                              item.thumbnailBytes ??
+                                              viewModel.canvas
+                                                  .getThumbnailBytes(item) ??
                                               (item.bytes.isNotEmpty
                                                   ? item.bytes
                                                   : null);
+                                          if (thumb == null &&
+                                              item.displayFilePath != null &&
+                                              item
+                                                  .displayFilePath!
+                                                  .isNotEmpty) {
+                                            unawaited(
+                                              viewModel.canvas
+                                                  .ensureThumbnailLoaded(item),
+                                            );
+                                          }
                                           if (thumb != null &&
                                               thumb.isNotEmpty) {
                                             return Image.memory(
@@ -213,7 +232,9 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   child: Builder(
                                     builder: (context) {
                                       final thumb =
-                                          item.thumbnailBytes ??
+                                          viewModel.canvas.getThumbnailBytes(
+                                            item,
+                                          ) ??
                                           (item.bytes.isNotEmpty
                                               ? item.bytes
                                               : null);

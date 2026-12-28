@@ -460,6 +460,7 @@ class StudioViewModel extends ChangeNotifier
         _repository.loadHistoryThumbnails(
           saveDir: saveDir,
           onUpdated: canvas.notifyHistoryThumbnails,
+          limit: NovelAiRepository.initialThumbnailPreloadCount,
         ),
       );
 
