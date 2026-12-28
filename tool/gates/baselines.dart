@@ -52,12 +52,6 @@ const Map<String, int> kEmptyCatchErrorBaseline = {
   'lib/ui/features/studio/widgets/watermark_position_overlay.dart': 1,
 };
 
-/// 已审计的 `lib/core/harness/tools/` 依赖 `data/` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDataBaseline = {};
-
-/// 已审计的 `lib/core/harness/tools/` 依赖 `dart:ui` 存量基线（精确棘轮）。
-const Map<String, int> kHarnessToolsToDartUiBaseline = {};
-
 /// 已审计的 `lib/data/` 依赖 Flutter UI / `dart:ui` 存量基线（精确棘轮）。
 const Map<String, int> kDataToFlutterUiBaseline = {
   'lib/data/models/canvas_board_models.dart': 1,

@@ -634,8 +634,6 @@ List<List<String>> _findImportCycles(
 ///    - `lib/ui/core/` 不得依赖 `lib/ui/shared/` 或 `lib/ui/features/`；
 ///    - `lib/ui/shared/` 不得依赖 `lib/ui/features/`；
 /// 4. 对称精确存量棘轮基线（新增或陈旧未收紧均阻断）：
-///    - `core/harness/tools/` -> `data/`；
-///    - `core/harness/tools/` -> `dart:ui`；
 ///    - `lib/data/` -> Flutter UI / `dart:ui`；
 ///    - 非控制器 `lib/ui/` -> `core/harness/`；
 ///    - `settings` <-> `studio` 跨特性依赖。
@@ -664,8 +662,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final relativeExports = <String>[];
   final hardViolations = <String>[];
 
-  final toolsToDataHits = <String, List<String>>{};
-  final toolsToDartUiHits = <String, List<String>>{};
   final dataToUiHits = <String, List<String>>{};
   final uiToHarnessHits = <String, List<String>>{};
   final crossFeatureHits = <String, List<String>>{};
@@ -705,22 +701,13 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
 
       if (relPath.startsWith('lib/core/')) {
         if (target != null && target.startsWith('lib/data/')) {
-          if (relPath.startsWith('lib/core/harness/tools/')) {
-            toolsToDataHits.putIfAbsent(relPath, () => <String>[]).add(loc);
-          } else {
-            hardViolations.add('[core->data] $loc');
-          }
+          hardViolations.add('[core->data] $loc');
         }
         if (target != null && target.startsWith('lib/ui/')) {
           hardViolations.add('[core->ui] $loc');
         }
         if (uri.startsWith('package:flutter/') || uri == 'dart:ui') {
-          if (relPath.startsWith('lib/core/harness/tools/') &&
-              uri == 'dart:ui') {
-            toolsToDartUiHits.putIfAbsent(relPath, () => <String>[]).add(loc);
-          } else {
-            hardViolations.add('[core->flutter] $loc');
-          }
+          hardViolations.add('[core->flutter] $loc');
         }
       }
 
@@ -800,12 +787,6 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
     staleBaselineViolations.addAll(result.staleEntries);
   }
 
-  checkRatchet('tools->data', toolsToDataHits, kHarnessToolsToDataBaseline);
-  checkRatchet(
-    'tools->dart_ui',
-    toolsToDartUiHits,
-    kHarnessToolsToDartUiBaseline,
-  );
   checkRatchet('data->flutter_ui', dataToUiHits, kDataToFlutterUiBaseline);
   checkRatchet('ui->core_harness', uiToHarnessHits, kUiToCoreHarnessBaseline);
   checkRatchet(

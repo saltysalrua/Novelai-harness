@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'gate_utils.dart';
-import 'runner.dart';
 import 'static_gates.dart';
 
 /// 运行 `tool/gates/` 内置自检（无须新建 `*_test.dart`），验证词法扫描器边界、
@@ -358,6 +357,46 @@ Map<String, int> map(Object value) =>
     }
   }
 
+  // 8. Verify .gitleaks.toml [allowlist].paths are ^-anchored and exempt zero lib/ Dart files.
+  {
+    final gitleaksConfig = File('.gitleaks.toml');
+    expect(
+      gitleaksConfig.existsSync(),
+      'gitleaks-config-exists',
+      'expected .gitleaks.toml to exist at repository root',
+    );
+    if (gitleaksConfig.existsSync()) {
+      final allowlistPaths = _extractGitleaksAllowlistPaths(
+        gitleaksConfig.readAsStringSync(),
+      );
+      expect(
+        allowlistPaths.isNotEmpty,
+        'gitleaks-allowlist-paths-non-empty',
+        'expected [allowlist].paths in .gitleaks.toml to contain at least one entry',
+      );
+      final libDir = Directory('lib');
+      final libDartPaths = libDir.existsSync()
+          ? listDartFilesSorted(
+              libDir,
+            ).map((f) => normalizeRelPath(f.path)).toList()
+          : const <String>[];
+      for (final pattern in allowlistPaths) {
+        expect(
+          pattern.startsWith('^'),
+          'gitleaks-allowlist-anchored-$pattern',
+          'expected .gitleaks.toml allowlist path "$pattern" to start with ^',
+        );
+        final regex = RegExp(pattern);
+        final matchedLibFiles = libDartPaths.where(regex.hasMatch).toList();
+        expect(
+          matchedLibFiles.isEmpty,
+          'gitleaks-allowlist-no-lib-match-$pattern',
+          'expected .gitleaks.toml allowlist path "$pattern" to match 0 lib/ files, matched ${matchedLibFiles.length} (e.g. ${matchedLibFiles.take(3).join(', ')})',
+        );
+      }
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {
@@ -368,4 +407,53 @@ Map<String, int> map(Object value) =>
 
   reporter.info('[gates] self-check 全部通过 ($passed 项断言)。');
   return reporter.pass();
+}
+
+List<String> _extractGitleaksAllowlistPaths(String tomlContent) {
+  final lines = tomlContent.split(RegExp(r'\r?\n'));
+  var inAllowlist = false;
+  var inPathsArray = false;
+  final pathsBuffer = StringBuffer();
+
+  for (final rawLine in lines) {
+    final trimmed = rawLine.trim();
+    if (!inPathsArray) {
+      if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
+      if (trimmed.startsWith('[')) {
+        inAllowlist = trimmed == '[allowlist]';
+        continue;
+      }
+      if (!inAllowlist) continue;
+      final match = RegExp(r'^paths\s*=\s*(\[.*)$').firstMatch(trimmed);
+      if (match != null) {
+        final rest = match.group(1)!;
+        pathsBuffer.writeln(rest);
+        if (rest.contains(']')) {
+          break;
+        }
+        inPathsArray = true;
+      }
+    } else {
+      pathsBuffer.writeln(rawLine);
+      if (trimmed.contains(']')) {
+        break;
+      }
+    }
+  }
+
+  final rawArray = pathsBuffer.toString();
+  final entryPattern = RegExp(
+    r"'''([^']*)'''|"
+    r'"""([^"]*)"""|'
+    r"'([^']*)'|"
+    r'"([^"]*)"',
+  );
+  final result = <String>[];
+  for (final m in entryPattern.allMatches(rawArray)) {
+    final value = m.group(1) ?? m.group(2) ?? m.group(3) ?? m.group(4);
+    if (value != null && value.isNotEmpty) {
+      result.add(value);
+    }
+  }
+  return result;
 }
