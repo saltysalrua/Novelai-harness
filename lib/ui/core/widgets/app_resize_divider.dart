@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 class _ResizeStepIntent extends Intent {
   final double delta;
@@ -591,7 +592,8 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
 
     final tooltipMsg = widget.tooltip ?? defaultTooltip;
     if (tooltipMsg.isNotEmpty) {
-      content = Tooltip(
+      content = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: tooltipMsg,
         waitDuration: AppMotionDurations.tooltipChromeDelay,
         excludeFromSemantics: true,

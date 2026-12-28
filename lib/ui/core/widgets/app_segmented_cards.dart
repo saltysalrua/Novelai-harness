@@ -112,9 +112,9 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
               : null;
           final accent = item?.activeColor ?? colors.primary;
           final selectedBg = item?.activeColor != null
-              ? accent.withValues(alpha: 0.14)
+              ? accent.withValues(alpha: AppOpacity.selectedHoverTint)
               : (isDark
-                    ? Color.alphaBlend(
+                    ? context.flattenOn(
                         AppChromeColors.overlayGlassHighlight,
                         colors.mutedBackground,
                       )

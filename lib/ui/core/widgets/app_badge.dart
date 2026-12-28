@@ -196,22 +196,22 @@ class _AppBadgeState extends State<AppBadge>
       AppBadgeVariant.primary => (
         colors.primaryTint,
         colors.primary,
-        colors.primary.withValues(alpha: 0.25),
+        colors.primary.withValues(alpha: AppOpacity.borderSubtle),
       ),
       AppBadgeVariant.success => (
-        colors.success.withValues(alpha: 0.12),
+        colors.success.withValues(alpha: AppOpacity.tintMedium),
         colors.success,
-        colors.success.withValues(alpha: 0.25),
+        colors.success.withValues(alpha: AppOpacity.borderSubtle),
       ),
       AppBadgeVariant.warning => (
-        colors.warning.withValues(alpha: 0.12),
+        colors.warning.withValues(alpha: AppOpacity.tintMedium),
         colors.warning,
-        colors.warning.withValues(alpha: 0.25),
+        colors.warning.withValues(alpha: AppOpacity.borderSubtle),
       ),
       AppBadgeVariant.error => (
         colors.errorSurface,
         colors.error,
-        colors.error.withValues(alpha: 0.25),
+        colors.error.withValues(alpha: AppOpacity.borderSubtle),
       ),
       AppBadgeVariant.neutral => (
         colors.mutedBackground,

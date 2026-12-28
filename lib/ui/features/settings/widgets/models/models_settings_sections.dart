@@ -756,15 +756,15 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
                 vertical: AppSpacing.sm,
               ),
               backgroundColor: isCleared
-                  ? Color.alphaBlend(
-                      colors.primary.withValues(alpha: 0.09),
-                      colors.cardBackground,
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.selectedTint,
                     )
                   : Colors.transparent,
               hoverColor: isCleared
-                  ? Color.alphaBlend(
-                      colors.primary.withValues(alpha: 0.14),
-                      colors.cardBackground,
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.selectedHoverTint,
                     )
                   : colors.mutedBackground,
               semanticButton: true,
@@ -874,19 +874,15 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
                                     vertical: AppSpacing.sm,
                                   ),
                                   backgroundColor: isSelected
-                                      ? Color.alphaBlend(
-                                          colors.primary.withValues(
-                                            alpha: 0.09,
-                                          ),
-                                          colors.cardBackground,
+                                      ? context.tintSurface(
+                                          colors.primary,
+                                          alpha: AppOpacity.selectedTint,
                                         )
                                       : Colors.transparent,
                                   hoverColor: isSelected
-                                      ? Color.alphaBlend(
-                                          colors.primary.withValues(
-                                            alpha: 0.14,
-                                          ),
-                                          colors.cardBackground,
+                                      ? context.tintSurface(
+                                          colors.primary,
+                                          alpha: AppOpacity.selectedHoverTint,
                                         )
                                       : colors.mutedBackground,
                                   semanticButton: true,

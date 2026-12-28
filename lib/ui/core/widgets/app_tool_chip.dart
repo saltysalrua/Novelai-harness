@@ -131,7 +131,7 @@ class _AppToolChipState extends State<AppToolChip> {
         colors.borderSubtle.withValues(alpha: 0);
     final Color hoveredUnselectedBg = widget.unselectedBackgroundColor == null
         ? colors.borderSubtle
-        : Color.alphaBlend(colors.borderSubtle, baseUnselectedBg);
+        : context.hoverOver(baseUnselectedBg);
 
     final Color bgColor = switch (widget.variant) {
       AppToolChipVariant.filled =>
@@ -153,7 +153,7 @@ class _AppToolChipState extends State<AppToolChip> {
         : (isSelected
               ? (widget.variant == AppToolChipVariant.filled
                     ? colors.primary
-                    : colors.primary.withValues(alpha: 0.35))
+                    : colors.primary.withValues(alpha: AppOpacity.borderActive))
               : widget.borderColor);
 
     final Color enabledUnselectedFg =
@@ -212,8 +212,8 @@ class _AppToolChipState extends State<AppToolChip> {
         !hasVisibleBorder &&
         widget.unselectedBackgroundColor != null &&
         bgColor.a > 0;
-    final resolvedBg = (hasSurfaceShadow && bgColor.a < 1.0)
-        ? Color.alphaBlend(bgColor, colors.cardBackground)
+    final resolvedBg = hasSurfaceShadow
+        ? context.flattenOnCard(bgColor)
         : bgColor;
 
     final borderRadius = BorderRadius.circular(widget.radius);

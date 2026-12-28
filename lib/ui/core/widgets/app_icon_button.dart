@@ -214,7 +214,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       AppIconButtonVariant.tonal => (
         widget.backgroundColor ??
             (_isHovered && isInteractive
-                ? Color.alphaBlend(colors.borderSubtle, colors.mutedBackground)
+                ? context.mutedHoverColor
                 : colors.mutedBackground),
         widget.borderColor ??
             (fallbackBorder != null
@@ -246,17 +246,15 @@ class _AppIconButtonState extends State<AppIconButton> {
         ? (bg.a == 0 ? null : bg)
         : (isGhost || isGlass || isFloating
               ? null
-              : Color.alphaBlend(
-                  colors.mutedBackground.withValues(alpha: 0.5),
-                  colors.cardBackground,
+              : context.tintSurface(
+                  colors.mutedBackground,
+                  alpha: AppOpacity.half,
                 ));
     final bool hasShadow = rawBg != null && shadow != null && shadow.isNotEmpty;
-    final Color? effectiveBg = (hasShadow && rawBg.a < 1.0)
-        ? Color.alphaBlend(rawBg, colors.cardBackground)
-        : rawBg;
+    final Color? effectiveBg = hasShadow ? context.flattenOnCard(rawBg) : rawBg;
     final effectiveFg = showActiveSurface
         ? fg
-        : colors.textMuted.withValues(alpha: 0.45);
+        : colors.textMuted.withValues(alpha: AppOpacity.disabled);
     final effectiveBorder = showActiveSurface
         ? border
         : (isGhost || isGlass || isFloating
@@ -294,20 +292,19 @@ class _AppIconButtonState extends State<AppIconButton> {
                 ? colors.elevatedBackground
                 : colors.cardBackground);
         floatingBg = _isHovered && isInteractive
-            ? Color.alphaBlend(
-                colors.textPrimary.withValues(
-                  alpha: context.isDarkMode ? 0.06 : 0.04,
-                ),
+            ? context.neutralHoverOver(
                 baseBg,
+                lightAlpha: AppOpacity.hoverLight,
+                darkAlpha: AppOpacity.hoverDark,
               )
             : baseBg;
       } else {
         floatingBg =
             widget.backgroundColor ??
             (_isHovered && isInteractive
-                ? Color.alphaBlend(
-                    colors.mutedBackground.withValues(alpha: 0.55),
-                    colors.cardBackground,
+                ? context.tintSurface(
+                    colors.mutedBackground,
+                    alpha: AppOpacity.mutedSoft,
                   )
                 : null);
       }

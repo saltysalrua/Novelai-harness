@@ -710,7 +710,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       ),
       radius: AppRadius.md,
       backgroundColor: hasWatermark
-          ? Color.alphaBlend(colors.primaryTint, colors.cardBackground)
+          ? context.flattenOnCard(colors.primaryTint)
           : colors.elevatedBackground,
       border: hasWatermark
           ? (context.isFlatShadowMode

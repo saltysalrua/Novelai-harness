@@ -438,7 +438,8 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
 
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: Tooltip(
+      child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: l10n.librarySortTooltip,
         child: SizedBox(
           height: 34,

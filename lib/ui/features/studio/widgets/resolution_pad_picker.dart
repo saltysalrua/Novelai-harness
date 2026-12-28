@@ -641,10 +641,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                       : colors.mutedBackground,
                   hoverColor: isFav
                       ? colors.primaryTint
-                      : Color.alphaBlend(
-                          colors.borderSubtle,
-                          colors.mutedBackground,
-                        ),
+                      : context.mutedHoverColor,
                   boxShadow: context.shadowControl,
                   semanticButton: true,
                   semanticSelected: isFav,

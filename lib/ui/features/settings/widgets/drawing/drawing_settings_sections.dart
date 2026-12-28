@@ -194,10 +194,7 @@ class _NovelAiKeyItemCard extends StatelessWidget {
 
     // 嵌于分组浅底容器内时以清晰卡片底浮起，选中态微微叠加主色淡彩
     final cardBg = isActive
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.04),
-            colors.cardBackground,
-          )
+        ? context.tintSurface(colors.primary, alpha: AppOpacity.hoverLight)
         : colors.cardBackground;
 
     final radioIndicator = _ActiveKeyRadioButton(
@@ -329,10 +326,7 @@ class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
     final fillColor = widget.isActive
         ? colors.primary
         : _hovered
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.08),
-            colors.cardBackground,
-          )
+        ? context.tintSurface(colors.primary, alpha: AppOpacity.tintSubtle)
         : colors.cardBackground;
     final borderColor = widget.isActive
         ? colors.primary
@@ -340,7 +334,8 @@ class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
         ? colors.primary.withValues(alpha: 0.65)
         : colors.borderHover;
 
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: widget.tooltip,
       excludeFromSemantics: true,
       child: MouseRegion(

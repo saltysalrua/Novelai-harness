@@ -3,6 +3,7 @@ import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 /// 账单页缓存命中率上报完整度
 enum BillCacheReportStatus { complete, partial, unreported }
@@ -83,7 +84,7 @@ class BillCacheHitValue extends StatelessWidget {
         ? colors.warning
         : colors.textMuted;
 
-    return Tooltip(
+    return AppTooltip(
       message: reason,
       triggerMode: TooltipTriggerMode.tap,
       waitDuration: AppMotionDurations.tooltipTapDelay,

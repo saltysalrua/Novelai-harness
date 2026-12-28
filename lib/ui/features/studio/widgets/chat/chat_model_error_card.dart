@@ -65,9 +65,10 @@ class ChatModelErrorCard extends StatelessWidget {
           AppSpacing.sm,
           10,
         ),
-        backgroundColor: Color.alphaBlend(
-          colors.error.withValues(alpha: context.isDarkMode ? 0.12 : 0.08),
-          colors.cardBackground,
+        backgroundColor: context.adaptiveTintSurface(
+          colors.error,
+          lightAlpha: AppOpacity.tintSubtle,
+          darkAlpha: AppOpacity.tintMedium,
         ),
         border: Border.all(
           color: colors.error.withValues(

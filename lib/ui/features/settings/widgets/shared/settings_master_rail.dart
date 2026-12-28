@@ -350,15 +350,12 @@ class _SettingsSwitchOptionRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final baseBgColor = isSelected
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.09),
-            colors.cardBackground,
-          )
+        ? context.tintSurface(colors.primary, alpha: AppOpacity.selectedTint)
         : colors.cardBackground;
     final hoverBgColor = isSelected
-        ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.14),
-            colors.cardBackground,
+        ? context.tintSurface(
+            colors.primary,
+            alpha: AppOpacity.selectedHoverTint,
           )
         : colors.mutedBackground;
 

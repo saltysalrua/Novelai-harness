@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/prompt_library/prompt_card_primitives.dart';
 
 /// 词库词组合瀑布流卡片：
@@ -188,7 +189,8 @@ class PromptComboCard extends StatelessWidget {
 
   Widget _buildTitle(BuildContext context) {
     final colors = context.colors;
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: combo.title,
       child: Text(
         combo.title,
@@ -212,7 +214,8 @@ class PromptComboCard extends StatelessWidget {
     final tooltipText = !combo.isStyle && hasNegative
         ? '$summary\nUC: ${combo.negativePrompt}'
         : summary;
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltipText,
       child: Text(
         summary,

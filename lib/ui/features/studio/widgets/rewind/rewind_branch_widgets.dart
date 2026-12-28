@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_rail_painter.dart';
 
 /// 回溯管理页顶部的分支路径快切条：
@@ -54,7 +55,8 @@ class RewindBranchSelectorStrip extends StatelessWidget {
             final tooltip = preview.isNotEmpty ? '$label · $preview' : label;
             final radius = BorderRadius.circular(AppRadius.pill);
 
-            return Tooltip(
+            return AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: tooltip,
               waitDuration: AppMotion.resolveDuration(
                 context,
@@ -166,7 +168,8 @@ class RewindInlineBranchSwitcher extends StatelessWidget {
         ? versionLabel
         : '${l10n.chatBranchVersionsTooltip}\n${previews.join('\n')}';
 
-    return Tooltip(
+    return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltip,
       waitDuration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
       child: Container(

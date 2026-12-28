@@ -247,9 +247,10 @@ class _AppSettingTileState extends State<AppSettingTile> {
     final resolvedBg = inGroup
         ? ((interactive && _hovered) ? context.groupedRowHoverColor : null)
         : ((interactive && _hovered)
-              ? Color.alphaBlend(
-                  colors.mutedBackground.withValues(alpha: 0.72),
-                  colors.elevatedBackground,
+              ? context.tintSurface(
+                  colors.mutedBackground,
+                  alpha: AppOpacity.mutedHoverStrong,
+                  surface: colors.elevatedBackground,
                 )
               : colors.elevatedBackground);
 

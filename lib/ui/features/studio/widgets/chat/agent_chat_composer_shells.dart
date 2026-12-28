@@ -239,9 +239,10 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
 
         final isDark = context.isDarkMode;
         final focusedBg = isDark
-            ? Color.alphaBlend(
-                AppChromeColors.white.withValues(alpha: 0.045),
-                colors.elevatedBackground,
+            ? context.tintSurface(
+                AppChromeColors.white,
+                alpha: 0.045,
+                surface: colors.elevatedBackground,
               )
             : colors.cardBackground;
         final borderRadius = BorderRadius.circular(radius);
@@ -363,9 +364,10 @@ class AgentChatDesktopComposer extends StatelessWidget {
 
     final isDark = context.isDarkMode;
     final focusedBg = isDark
-        ? Color.alphaBlend(
-            AppChromeColors.white.withValues(alpha: 0.045),
-            colors.elevatedBackground,
+        ? context.tintSurface(
+            AppChromeColors.white,
+            alpha: 0.045,
+            surface: colors.elevatedBackground,
           )
         : colors.cardBackground;
     final borderRadius = BorderRadius.circular(AppRadius.xl);

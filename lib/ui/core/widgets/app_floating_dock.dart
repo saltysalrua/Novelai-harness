@@ -302,9 +302,8 @@ class AppFloatingDock extends StatelessWidget {
           AppFloatingDockSurface.card => context.shadowElevated,
         };
     // 无实时背景采样时若外部传入半透明底色与阴影叠加，预混合到画布底避免圆角边缘出现暗边。
-    final effectiveBg =
-        !useDesktopGlass && effectiveShadows.isNotEmpty && rawBg.a < 1.0
-        ? Color.alphaBlend(rawBg, colors.canvasBackground)
+    final effectiveBg = !useDesktopGlass && effectiveShadows.isNotEmpty
+        ? context.flattenOn(rawBg, colors.canvasBackground)
         : rawBg;
     final Color? effectiveBorder = useTonalChrome
         ? (borderColor ?? context.flatFallbackBorderColor)
