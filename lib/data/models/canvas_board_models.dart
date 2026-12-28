@@ -1,5 +1,6 @@
 import 'dart:ui' show Color, Offset;
 import 'package:novelai_harness/data/models/image_annotation.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
 
 /// 图片卡片拖拽缩放的最小尺寸与全局上限 (UI 手柄与 ViewModel 共用)
@@ -88,11 +89,11 @@ class CanvasImageNode {
       id: json['id'] as String? ?? image.id,
       image: image,
       offset: Offset(
-        (json['offsetX'] as num?)?.toDouble() ?? 0.0,
-        (json['offsetY'] as num?)?.toDouble() ?? 0.0,
+        readJsonDouble(json, 'offsetX'),
+        readJsonDouble(json, 'offsetY'),
       ),
-      width: (json['width'] as num?)?.toDouble() ?? 360.0,
-      height: (json['height'] as num?)?.toDouble() ?? 480.0,
+      width: readJsonDouble(json, 'width', 360.0),
+      height: readJsonDouble(json, 'height', 480.0),
       isMain: json['isMain'] as bool? ?? false,
       annotations: rawAnnotations
           .map((item) => ImageAnnotation.fromJson(item as Map<String, dynamic>))
@@ -181,11 +182,11 @@ class CanvasNoteNode {
           'note-${DateTime.now().millisecondsSinceEpoch}',
       text: json['text'] as String? ?? '',
       offset: Offset(
-        (json['offsetX'] as num?)?.toDouble() ?? 0.0,
-        (json['offsetY'] as num?)?.toDouble() ?? 0.0,
+        readJsonDouble(json, 'offsetX'),
+        readJsonDouble(json, 'offsetY'),
       ),
-      width: (json['width'] as num?)?.toDouble() ?? 220.0,
-      height: (json['height'] as num?)?.toDouble() ?? 132.0,
+      width: readJsonDouble(json, 'width', 220.0),
+      height: readJsonDouble(json, 'height', 132.0),
       colorIndex: json['colorIndex'] as int? ?? 0,
       targetImageId: json['targetImageId'] as String?,
       targetAnnotationId: json['targetAnnotationId'] as String?,
@@ -327,9 +328,9 @@ class CanvasBoardData {
       imageNodes: imageNodes,
       noteNodes: noteNodes,
       imageLinks: imageLinks,
-      viewScale: (json['viewScale'] as num?)?.toDouble() ?? 1.0,
-      viewTx: (json['viewTx'] as num?)?.toDouble() ?? 0.0,
-      viewTy: (json['viewTy'] as num?)?.toDouble() ?? 0.0,
+      viewScale: readJsonDouble(json, 'viewScale', 1.0),
+      viewTx: readJsonDouble(json, 'viewTx'),
+      viewTy: readJsonDouble(json, 'viewTy'),
     );
   }
 }

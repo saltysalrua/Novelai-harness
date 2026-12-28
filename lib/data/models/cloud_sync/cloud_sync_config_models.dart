@@ -1,3 +1,4 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
 /// 全域云同步支持的数据作用域（用户可在设置 → 云同步中逐项勾选）
@@ -257,7 +258,7 @@ class CloudSyncDocumentRecord {
       blobHashes: hashes,
       updatedAt: updatedAt,
       deletedAt: deletedAt,
-      revision: (json['revision'] as num?)?.toInt() ?? 0,
+      revision: readJsonInt(json, 'revision'),
     );
   }
 }

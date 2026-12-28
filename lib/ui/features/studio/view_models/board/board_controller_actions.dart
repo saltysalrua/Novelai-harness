@@ -456,17 +456,6 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
     _scheduleBoardSave();
   }
 
-  /// 删除便利贴
-  void removeNoteNode(String noteId) {
-    if (_boardData == null) return;
-    final updated = _boardData!.noteNodes
-        .where((node) => node.id != noteId)
-        .toList();
-    _boardData = _boardData!.copyWith(noteNodes: updated);
-    notifyListeners();
-    _scheduleBoardSave();
-  }
-
   /// 连接便利贴到指定图片的批注选区
   void connectNoteToAnnotation(
     String noteId,

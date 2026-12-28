@@ -1,6 +1,7 @@
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_diff_models.dart';
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_health_models.dart';
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
 /// 一次已执行云同步的持久化历史记录（供“同步记录 / Diff 历史”界面随时回看）
@@ -91,16 +92,15 @@ class CloudSyncHistoryRecord {
           : DateTime.now().toUtc(),
       mode: mode,
       isAuto: json['isAuto'] == true,
-      httpRequests: (json['httpRequests'] as num?)?.toInt() ?? 0,
-      uploadedBlobs: (json['uploadedBlobs'] as num?)?.toInt() ?? 0,
-      downloadedBlobs: (json['downloadedBlobs'] as num?)?.toInt() ?? 0,
-      pushedCount: (json['pushedCount'] as num?)?.toInt() ?? 0,
-      pulledCount: (json['pulledCount'] as num?)?.toInt() ?? 0,
-      deletedLocalCount: (json['deletedLocalCount'] as num?)?.toInt() ?? 0,
-      deletedRemoteCount: (json['deletedRemoteCount'] as num?)?.toInt() ?? 0,
-      conflictResolvedCount:
-          (json['conflictResolvedCount'] as num?)?.toInt() ?? 0,
-      skippedCount: (json['skippedCount'] as num?)?.toInt() ?? 0,
+      httpRequests: readJsonInt(json, 'httpRequests'),
+      uploadedBlobs: readJsonInt(json, 'uploadedBlobs'),
+      downloadedBlobs: readJsonInt(json, 'downloadedBlobs'),
+      pushedCount: readJsonInt(json, 'pushedCount'),
+      pulledCount: readJsonInt(json, 'pulledCount'),
+      deletedLocalCount: readJsonInt(json, 'deletedLocalCount'),
+      deletedRemoteCount: readJsonInt(json, 'deletedRemoteCount'),
+      conflictResolvedCount: readJsonInt(json, 'conflictResolvedCount'),
+      skippedCount: readJsonInt(json, 'skippedCount'),
       warnings: warnings,
       items: items,
     );

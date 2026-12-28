@@ -6,6 +6,8 @@
 /// 错误时 code 为 -1，message 携带错误原因，request_id 可选。
 library;
 
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
+
 /// AnySearch 调用异常
 class AnySearchException implements Exception {
   final String message;
@@ -106,10 +108,10 @@ class AnySearchResponse {
     }
     final metadata = json['metadata'];
     final total = metadata is Map<String, dynamic>
-        ? (metadata['total_results'] as num?)?.toInt() ?? results.length
+        ? readJsonInt(metadata, 'total_results', results.length)
         : results.length;
     final elapsed = metadata is Map<String, dynamic>
-        ? (metadata['search_time_ms'] as num?)?.toInt() ?? 0
+        ? readJsonInt(metadata, 'search_time_ms')
         : 0;
     return AnySearchResponse(
       results: results,
@@ -160,7 +162,7 @@ class AnySearchSubDomain {
             name: name,
             description: info['description'] as String? ?? '',
             required: info['required'] as bool? ?? false,
-            sortOrder: (info['sort_order'] as num?)?.toInt() ?? 0,
+            sortOrder: readJsonInt(info, 'sort_order'),
           ),
         );
       });

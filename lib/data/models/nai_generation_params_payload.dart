@@ -126,26 +126,29 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
     };
   }
 
-  Map<String, dynamic> _buildApiPayload({
-    bool streaming = false,
+  Map<String, dynamic> _buildRequestPayload({
+    required String modelId,
+    required String action,
+    required int requestWidth,
+    required int requestHeight,
+    required bool streaming,
+    required bool forInpaint,
+    Map<String, dynamic> modeParameters = const {},
     List<String>? preparedReferenceImages,
     List<String>? preparedVibeImages,
-    String? preparedImg2ImgImage,
   }) {
     final apiPrompt = effectivePrompt;
     final apiNegative = requestNegativePrompt;
     final isV4OrAbove = model.isV4OrAbove;
     final requestSampler = effectiveSampler;
-    final activeImg2Img = hasEffectiveImg2Img ? img2imgReference : null;
-    final action = activeImg2Img != null ? 'img2img' : 'generate';
     // 官网对 Euler Ancestral + 非 Native 噪声调度固定开启布朗尼修正，保持一致
     final usesBrownianEulerAncestral =
         requestSampler == NaiSampler.kEulerAncestral &&
         noiseSchedule != NoiseSchedule.native;
 
     final baseParameters = <String, dynamic>{
-      'width': width,
-      'height': height,
+      'width': requestWidth,
+      'height': requestHeight,
       'scale': scale,
       'cfg_rescale': effectiveCfgRescale,
       'sampler': requestSampler.id,
@@ -161,13 +164,7 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
       'legacy': false,
       'add_original_image': false,
       'image_format': 'png',
-      if (activeImg2Img != null) ...{
-        'image': preparedImg2ImgImage ?? base64Encode(activeImg2Img.imageBytes),
-        'strength': activeImg2Img.clampedStrength,
-        'noise': activeImg2Img.clampedNoise,
-        'extra_noise_seed': seed - 1,
-        'color_correct': false,
-      },
+      ...modeParameters,
       // 流式端点必须显式声明 msgpack 分帧，否则服务端不会输出 intermediate 中间帧
       if (streaming) 'stream': 'msgpack',
       // 官网在负面词为空时改发 uc 空串
@@ -179,6 +176,10 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
       },
     };
 
+    final vibeFields = forInpaint
+        ? const <String, dynamic>{}
+        : _buildVibeTransferPayload(preparedVibeImages: preparedVibeImages);
+
     if (isV4OrAbove) {
       // 多角色隔离: characterPrompts + v4_prompt 的 char_captions (仅启用角色)。
       // AI's Choice 用 use_coords=false 关闭位置约束，但仍保留协议必需的
@@ -188,18 +189,15 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
       final parts = _buildCharacterPayloadParts();
       final useCoords = this.useCoords;
       final referenceFields = _buildPreciseReferencePayload(
-        forInpaint: false,
+        forInpaint: forInpaint,
         preparedReferenceImages: preparedReferenceImages,
-      );
-      final vibeFields = _buildVibeTransferPayload(
-        preparedVibeImages: preparedVibeImages,
       );
 
       return {
         'input': apiPrompt,
-        'model': apiModelId,
+        'model': modelId,
         'action': action,
-        'parameters': {
+        'parameters': <String, dynamic>{
           ...baseParameters,
           ...referenceFields,
           ...vibeFields,
@@ -228,20 +226,49 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
     }
 
     // v3 时代模型才下发 SMEA 开关 (同时支持 V3 原图式 Vibe Transfer)
-    final v3VibeFields = _buildVibeTransferPayload(
-      preparedVibeImages: preparedVibeImages,
-    );
     return {
       'input': apiPrompt,
-      'model': apiModelId,
+      'model': modelId,
       'action': action,
-      'parameters': {
+      'parameters': <String, dynamic>{
         ...baseParameters,
-        ...v3VibeFields,
+        ...vibeFields,
         'sm': false,
         'sm_dyn': false,
       },
     };
+  }
+
+  Map<String, dynamic> _buildApiPayload({
+    bool streaming = false,
+    List<String>? preparedReferenceImages,
+    List<String>? preparedVibeImages,
+    String? preparedImg2ImgImage,
+  }) {
+    final activeImg2Img = hasEffectiveImg2Img ? img2imgReference : null;
+    final action = activeImg2Img != null ? 'img2img' : 'generate';
+
+    return _buildRequestPayload(
+      modelId: apiModelId,
+      action: action,
+      requestWidth: width,
+      requestHeight: height,
+      streaming: streaming,
+      forInpaint: false,
+      modeParameters: activeImg2Img == null
+          ? const {}
+          : {
+              'image':
+                  preparedImg2ImgImage ??
+                  base64Encode(activeImg2Img.imageBytes),
+              'strength': activeImg2Img.clampedStrength,
+              'noise': activeImg2Img.clampedNoise,
+              'extra_noise_seed': seed - 1,
+              'color_correct': false,
+            },
+      preparedReferenceImages: preparedReferenceImages,
+      preparedVibeImages: preparedVibeImages,
+    );
   }
 
   Future<String> _encodeInfillApiBodyAsync({
@@ -294,93 +321,22 @@ extension _NaiGenerationParamsPayloadExt on NaiGenerationParams {
     String? preparedSourceBase64,
     String? preparedMaskBase64,
   }) {
-    final apiPrompt = effectivePrompt;
-    final apiNegative = requestNegativePrompt;
-    final inpaintModel = apiInpaintModelId;
-    final isV4OrAbove = model.isV4OrAbove;
-    final requestSampler = effectiveSampler;
-
-    final usesBrownianEulerAncestral =
-        requestSampler == NaiSampler.kEulerAncestral &&
-        noiseSchedule != NoiseSchedule.native;
-
-    final baseParameters = <String, dynamic>{
-      'width': requestWidth,
-      'height': requestHeight,
-      'scale': scale,
-      'cfg_rescale': effectiveCfgRescale,
-      'sampler': requestSampler.id,
-      'noise_schedule': noiseSchedule.id,
-      'steps': effectiveSteps,
-      'n_samples': nSamples,
-      'ucPresetId': requestUcPresetId,
-      'qualityPresetId': _qualityPresetId,
-      'tag_hint_uc_preset': requestUcPresetTagHint,
-      'tag_hint_qt': _qualityTagHint,
-      'dynamic_thresholding': false,
-      'controlnet_strength': 1,
-      'legacy': false,
-      'add_original_image': false,
-      'image_format': 'png',
-      'image': preparedSourceBase64 ?? base64Encode(sourceBytes),
-      'mask': preparedMaskBase64 ?? base64Encode(maskBytes),
-      'strength': strength,
-      'noise': noise,
-      'extra_noise_seed': seed - 1,
-      if (streaming) 'stream': 'msgpack',
-      if (apiNegative.isEmpty) 'uc': '' else 'negative_prompt': apiNegative,
-      'seed': seed,
-      if (usesBrownianEulerAncestral) ...{
-        'deliberate_euler_ancestral_bug': false,
-        'prefer_brownian': true,
+    return _buildRequestPayload(
+      modelId: apiInpaintModelId,
+      action: 'infill',
+      requestWidth: requestWidth,
+      requestHeight: requestHeight,
+      streaming: streaming,
+      forInpaint: true,
+      modeParameters: {
+        'image': preparedSourceBase64 ?? base64Encode(sourceBytes),
+        'mask': preparedMaskBase64 ?? base64Encode(maskBytes),
+        'strength': strength,
+        'noise': noise,
+        'extra_noise_seed': seed - 1,
       },
-    };
-
-    if (isV4OrAbove) {
-      final parts = _buildCharacterPayloadParts();
-      final useCoords = this.useCoords;
-      final referenceFields = _buildPreciseReferencePayload(
-        forInpaint: true,
-        preparedReferenceImages: preparedReferenceImages,
-      );
-
-      return {
-        'input': apiPrompt,
-        'model': inpaintModel,
-        'action': 'infill',
-        'parameters': {
-          ...baseParameters,
-          ...referenceFields,
-          'params_version': 4,
-          'use_coords': useCoords,
-          'legacy_v3_extend': false,
-          'legacy_uc': false,
-          'characterPrompts': parts.characterPrompts,
-          'v4_prompt': {
-            'caption': {
-              'base_caption': apiPrompt,
-              'char_captions': parts.charCaptions,
-            },
-            'use_coords': useCoords,
-            'use_order': true,
-          },
-          'v4_negative_prompt': {
-            'caption': {
-              'base_caption': apiNegative,
-              'char_captions': parts.negativeCharCaptions,
-            },
-            'legacy_uc': false,
-          },
-        },
-      };
-    }
-
-    return {
-      'input': apiPrompt,
-      'model': inpaintModel,
-      'action': 'infill',
-      'parameters': {...baseParameters, 'sm': false, 'sm_dyn': false},
-    };
+      preparedReferenceImages: preparedReferenceImages,
+    );
   }
 
   /// 构建 V4+ 多角色的三套官方协议结构 (正向/负向 char_captions 与

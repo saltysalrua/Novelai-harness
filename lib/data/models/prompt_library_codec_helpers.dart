@@ -1,3 +1,4 @@
+import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 
@@ -52,10 +53,9 @@ class PromptLibraryCodecHelpers {
       preferSameOutfit: json['preferSameOutfit'] is bool
           ? json['preferSameOutfit'] as bool
           : type == NaiPreciseRefType.characterAndStyle,
-      strength: (json['strength'] as num?)?.toDouble() ?? 1.0,
-      fidelity: (json['fidelity'] as num?)?.toDouble() ?? 1.0,
-      informationExtracted:
-          (json['informationExtracted'] as num?)?.toDouble() ?? 1.0,
+      strength: readJsonDouble(json, 'strength', 1.0),
+      fidelity: readJsonDouble(json, 'fidelity', 1.0),
+      informationExtracted: readJsonDouble(json, 'informationExtracted', 1.0),
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
     );
   }
@@ -134,14 +134,16 @@ class PromptLibraryCodecHelpers {
       encodedInfoExtractedByModel: parseVibeInfoExtractedByModel(
         json['encodedInfoExtractedByModel'],
       ),
-      strength:
-          (json['strength'] as num?)?.toDouble() ??
-          NaiVibeReference.defaultStrength,
-      informationExtracted:
-          ((json['informationExtracted'] as num?)?.toDouble() ??
-                  NaiVibeReference.defaultInfoExtracted)
-              .clamp(0.01, 1.0)
-              .toDouble(),
+      strength: readJsonDouble(
+        json,
+        'strength',
+        NaiVibeReference.defaultStrength,
+      ),
+      informationExtracted: readJsonDouble(
+        json,
+        'informationExtracted',
+        NaiVibeReference.defaultInfoExtracted,
+      ).clamp(0.01, 1.0).toDouble(),
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
     );
   }
