@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
-import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -8,7 +7,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
@@ -17,7 +15,7 @@ import 'package:novelai_harness/ui/features/studio/widgets/session_list/session_
 typedef SessionContextMenuCallback =
     void Function(BuildContext anchorContext, Offset position);
 
-/// 会话卡片（纯参数驱动，无 ViewModel 耦合）
+/// 极简会话项：仅保留用户关心的三要素（标题 / 摘要 / 时间），风格对齐新版回溯列表
 class SessionTileCard extends StatelessWidget {
   final SessionInfo session;
   final bool compact;
@@ -50,7 +48,6 @@ class SessionTileCard extends StatelessWidget {
     final l10n = context.l10n;
     final preview = session.preview.trim();
     final showPreview = !isRedundantSessionPreview(session.title, preview);
-    final modelId = session.modelId?.trim() ?? '';
 
     return SessionTileSurface(
       compact: compact,
@@ -63,8 +60,8 @@ class SessionTileCard extends StatelessWidget {
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // 顶部行：可选复选框 + 标题 + 当前徽章 + 时间 + 菜单键
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -89,21 +86,20 @@ class SessionTileCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: compact ? 13.5 : 13,
+                          fontSize: compact ? 13.5 : 12.5,
                           fontWeight: isCurrent
-                              ? FontWeight.w700
-                              : FontWeight.w600,
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                           color: colors.textPrimary,
+                          height: 1.35,
                         ),
                       ),
                     ),
                     if (isCurrent) ...[
-                      const SizedBox(width: AppSpacing.xsSm),
+                      const SizedBox(width: AppSpacing.xs),
                       AppBadge.pill(
                         label: l10n.sessionCurrentBadge,
                         variant: AppBadgeVariant.primary,
-                        customBackgroundColor: colors.primary,
-                        customForegroundColor: colors.onPrimary,
                         fontSize: 10,
                       ),
                     ],
@@ -115,19 +111,22 @@ class SessionTileCard extends StatelessWidget {
                 formatSessionDateTime(session.lastModified, l10n),
                 style: TextStyle(
                   fontSize: 11,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   fontFeatures: const [FontFeature.tabularFigures()],
                   color: colors.textMuted,
                 ),
               ),
               if (!selecting) ...[
-                const SizedBox(width: AppSpacing.xxs),
+                const SizedBox(width: AppSpacing.xs),
                 Builder(
                   builder: (btnCtx) => AppIconButton(
                     icon: Icons.more_horiz_rounded,
                     tooltip: l10n.sessionMoreActions,
-                    size: compact ? 30 : 24,
-                    iconSize: compact ? 17 : 15,
+                    size: compact ? 28 : 22,
+                    iconSize: compact ? 16 : 14,
                     radius: AppRadius.pill,
+                    iconColor: colors.textMuted,
                     variant: AppIconButtonVariant.ghost,
                     onPressed: busy || onShowContextMenu == null
                         ? null
@@ -144,8 +143,6 @@ class SessionTileCard extends StatelessWidget {
               ],
             ],
           ),
-
-          // 智能去重后的摘要预览
           if (showPreview) ...[
             const SizedBox(height: AppSpacing.xs),
             Text(
@@ -154,89 +151,18 @@ class SessionTileCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: compact ? 12 : 11.5,
-                color: colors.textSecondary,
-                height: 1.4,
+                color: colors.textMuted,
+                height: 1.38,
               ),
             ),
           ],
-
-          const SizedBox(height: AppSpacing.sm),
-
-          // 底部低噪元数据条：消息数 · 模型芯片 · Token 统计 (弹性截断零溢出)
-          Row(
-            children: [
-              AppIconLabel(
-                leading: Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 11.5,
-                  color: colors.textMuted,
-                ),
-                label: l10n.sessionMessageCount(session.messageCount),
-                gap: 4,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: colors.textMuted,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              if (modelId.isNotEmpty) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xsSm,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isCurrent
-                          ? colors.cardBackground.withValues(alpha: 0.72)
-                          : colors.cardBackground,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    child: Text(
-                      modelId,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              if (session.totalTokens > 0) ...[
-                if (modelId.isEmpty)
-                  const Spacer()
-                else
-                  const SizedBox(width: AppSpacing.sm),
-                AppIconLabel(
-                  leading: Icon(
-                    Icons.token_outlined,
-                    size: 11.5,
-                    color: colors.primary,
-                  ),
-                  label: formatTokenCount(session.totalTokens),
-                  gap: 3,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: colors.primary,
-                  ),
-                ),
-              ],
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-/// 会话卡片外框：沉稳柔底表面 + 克制悬停反馈 + 当前/选中态主色描边（零抖动、零暗色外发光）
+/// 极简会话行表面：常态无外框融入底面，悬停轻柔着色，当前/选中态柔和主色高亮
 class SessionTileSurface extends StatelessWidget {
   final bool compact;
   final bool isCurrent;
@@ -261,45 +187,33 @@ class SessionTileSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final highlighted = isCurrent || isBatchSelected;
-    final highlightedBg = context.tintSurface(
-      colors.primaryTint,
-      alpha: 0.42,
-      surface: colors.elevatedBackground,
-    );
     final radius = BorderRadius.circular(compact ? AppRadius.lg : AppRadius.md);
 
     return AppContextMenuRegion(
       onShow: onContextMenu,
       child: AppTactileSurface(
-        tier: AppTactileTier.card,
+        tier: AppTactileTier.row,
         enabled: onTap != null || onLongPress != null,
         onTap: onTap,
         onLongPress: onLongPress,
         borderRadius: radius,
         focusBorderRadius: radius,
-        padding: EdgeInsets.fromLTRB(
-          compact ? 13 : 11,
-          compact ? 11 : AppSpacing.smMd,
-          compact ? 10 : AppSpacing.smMd,
-          compact ? 11 : AppSpacing.smMd,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? AppSpacing.md : AppSpacing.sm,
+          vertical: AppSpacing.sm,
         ),
         backgroundColor: highlighted
-            ? highlightedBg
-            : colors.elevatedBackground,
+            ? colors.primaryTint.withValues(alpha: AppOpacity.half)
+            : null,
         hoverColor: highlighted
-            ? highlightedBg
-            : context.tintSurface(
-                colors.mutedBackground,
-                alpha: AppOpacity.mutedHoverStrong,
-                surface: colors.elevatedBackground,
-              ),
+            ? colors.primaryTint.withValues(alpha: 0.58)
+            : colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill),
         borderColor: highlighted
-            ? colors.primary.withValues(alpha: 0.48)
-            : colors.borderSubtle,
+            ? colors.primary.withValues(alpha: AppOpacity.borderActive)
+            : null,
         hoverBorderColor: highlighted
-            ? colors.primary.withValues(alpha: 0.75)
-            : colors.borderDefault,
-        borderWidth: highlighted ? 1.2 : 1.0,
+            ? colors.primary.withValues(alpha: AppOpacity.half)
+            : null,
         semanticButton: onTap != null ? true : null,
         semanticSelected: highlighted,
         child: child,

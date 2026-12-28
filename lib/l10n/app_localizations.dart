@@ -4418,12 +4418,6 @@ abstract class AppLocalizations {
   /// **'回溯对话'**
   String get rewindTitle;
 
-  /// No description provided for @rewindEscExit.
-  ///
-  /// In zh, this message translates to:
-  /// **'ESC 退出'**
-  String get rewindEscExit;
-
   /// No description provided for @rewindEmptyTitle.
   ///
   /// In zh, this message translates to:
@@ -4436,83 +4430,53 @@ abstract class AppLocalizations {
   /// **'返回对话'**
   String get rewindBackAction;
 
-  /// No description provided for @rewindLatestBadge.
+  /// No description provided for @rewindCurrentBadge.
   ///
   /// In zh, this message translates to:
-  /// **'(最新)'**
-  String get rewindLatestBadge;
+  /// **'当前'**
+  String get rewindCurrentBadge;
 
-  /// No description provided for @rewindSelectedTurn.
+  /// No description provided for @rewindContinueHereAction.
   ///
   /// In zh, this message translates to:
-  /// **'已选择第 #{index} 轮对话'**
-  String rewindSelectedTurn(int index);
+  /// **'从此继续'**
+  String get rewindContinueHereAction;
 
-  /// No description provided for @rewindSelectPrompt.
+  /// No description provided for @rewindSwitchHereAction.
   ///
   /// In zh, this message translates to:
-  /// **'请在上方列表中选择要回退的轮次'**
-  String get rewindSelectPrompt;
+  /// **'切到此处'**
+  String get rewindSwitchHereAction;
 
-  /// No description provided for @rewindConfirmButton.
+  /// No description provided for @rewindEditPromptAction.
   ///
   /// In zh, this message translates to:
-  /// **'回到此处'**
-  String get rewindConfirmButton;
+  /// **'改写提问'**
+  String get rewindEditPromptAction;
 
-  /// No description provided for @rewindDiscardSummary.
+  /// No description provided for @rewindReplyBranchLabel.
   ///
   /// In zh, this message translates to:
-  /// **'后续 {count} 轮将保留为分支，此条消息放回输入框'**
-  String rewindDiscardSummary(int count);
+  /// **'回复分支'**
+  String get rewindReplyBranchLabel;
 
-  /// No description provided for @rewindRestoreOnlySummary.
+  /// No description provided for @rewindSelectNodeHint.
   ///
   /// In zh, this message translates to:
-  /// **'此条消息放回输入框，不自动发送'**
-  String get rewindRestoreOnlySummary;
+  /// **'选择节点切换或改写'**
+  String get rewindSelectNodeHint;
 
-  /// No description provided for @rewindBranchCountBadge.
+  /// No description provided for @rewindRestoreParamsHint.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 分支'**
-  String rewindBranchCountBadge(int count);
-
-  /// No description provided for @rewindBranchLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'分支 {index}'**
-  String rewindBranchLabel(int index);
-
-  /// No description provided for @rewindContinuationSectionTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'后续保留分支 ({count})'**
-  String rewindContinuationSectionTitle(int count);
-
-  /// No description provided for @rewindSwitchToBranch.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换到此分支'**
-  String get rewindSwitchToBranch;
-
-  /// No description provided for @rewindAssistantBranchTag.
-  ///
-  /// In zh, this message translates to:
-  /// **'回复'**
-  String get rewindAssistantBranchTag;
+  /// **'同步恢复 {time} 参数'**
+  String rewindRestoreParamsHint(String time);
 
   /// No description provided for @rewindImageAttachments.
   ///
   /// In zh, this message translates to:
   /// **'{count} 张图片'**
   String rewindImageAttachments(int count);
-
-  /// No description provided for @rewindToolCallsCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 次工具'**
-  String rewindToolCallsCount(int count);
 
   /// No description provided for @sessionRenameTitle.
   ///
@@ -4580,11 +4544,11 @@ abstract class AppLocalizations {
   /// **'重命名'**
   String get sessionRenameAction;
 
-  /// No description provided for @sessionMessageCount.
+  /// No description provided for @sessionFilterTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 条'**
-  String sessionMessageCount(int count);
+  /// **'筛选'**
+  String get sessionFilterTooltip;
 
   /// No description provided for @sessionGroupYesterday.
   ///
@@ -4615,12 +4579,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'向用户提问'**
   String get askCardDefaultHeader;
-
-  /// No description provided for @askCardPendingConfirm.
-  ///
-  /// In zh, this message translates to:
-  /// **'待确认'**
-  String get askCardPendingConfirm;
 
   /// No description provided for @askCardSubmit.
   ///
@@ -6761,13 +6719,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatContinuationBranchTitle.
   ///
   /// In zh, this message translates to:
-  /// **'已有 {count} 条后续分支'**
+  /// **'{count} 条后续分支'**
   String chatContinuationBranchTitle(int count);
 
   /// No description provided for @chatContinuationBranchRestore.
   ///
   /// In zh, this message translates to:
-  /// **'切回'**
+  /// **'恢复'**
   String get chatContinuationBranchRestore;
 
   /// No description provided for @chatContinuationTurnsCount.
@@ -9800,20 +9758,26 @@ abstract class AppLocalizations {
   /// No description provided for @chatModelErrorQuickRetry.
   ///
   /// In zh, this message translates to:
-  /// **'快速重试'**
+  /// **'重试'**
   String get chatModelErrorQuickRetry;
 
   /// No description provided for @chatModelErrorRetryUntilSuccess.
   ///
   /// In zh, this message translates to:
-  /// **'重试直到成功'**
+  /// **'持续重试'**
   String get chatModelErrorRetryUntilSuccess;
 
   /// No description provided for @chatModelErrorRetryHistory.
   ///
   /// In zh, this message translates to:
-  /// **'重试记录（{count} 次）'**
+  /// **'{count} 次重试'**
   String chatModelErrorRetryHistory(int count);
+
+  /// No description provided for @chatToolToggleJsonTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换原始 JSON'**
+  String get chatToolToggleJsonTooltip;
 
   /// No description provided for @settingsSectionMobileDock.
   ///
@@ -10300,18 +10264,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在执行...'**
   String get chatTimelineFooterRunning;
-
-  /// No description provided for @chatTimelineFooterErrors.
-  ///
-  /// In zh, this message translates to:
-  /// **'有 {errorCount} 项执行异常'**
-  String chatTimelineFooterErrors(int errorCount);
-
-  /// No description provided for @chatTimelineFooterCompleted.
-  ///
-  /// In zh, this message translates to:
-  /// **'已完成'**
-  String get chatTimelineFooterCompleted;
 
   /// No description provided for @organizerLogFallbackToolCall.
   ///

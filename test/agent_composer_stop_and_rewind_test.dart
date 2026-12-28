@@ -279,11 +279,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('回溯对话'), findsOneWidget);
-    await tester.tap(find.text('#2'));
-    // 列表项同时有双击确认，单击要等双击窗口结束才会选中。
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('已选择第 #'), findsOneWidget);
-    await tester.tap(find.text('回到此处'));
+    await tester.tap(find.byKey(const ValueKey('rewind_graph_node_edit_user')));
+    await tester.pump();
+    // 选中 HEAD 节点时，主操作按钮直接为「改写提问」
+    await tester.tap(find.byKey(const ValueKey('rewind_confirm_button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -416,10 +415,21 @@ void main() {
         matching: find.byType(AppTactileSurface),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.textContaining('"query": "silver_hair"'), findsOneWidget);
+    expect(find.text('query'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is SelectableText && w.data == 'silver_hair',
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('detail: count=42'), findsOneWidget);
+
+    // 切换原始 JSON 图标后展示完整格式化 JSON
+    await tester.tap(find.byKey(const ValueKey('tool_raw_json_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('"query": "silver_hair"'), findsOneWidget);
   });
 
   testWidgets('用户气泡行内编辑撤回按钮将消息恢复到输入框，顶栏回溯按钮可打开回溯视图', (tester) async {
@@ -749,16 +759,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    const secondBody = '{\n  "text": "second"\n}';
-    expect(find.text(secondBody), findsOneWidget);
-    expect(find.text('{\n  "text": "first"\n}'), findsNothing);
+    Finder expandedArgValue(String value) =>
+        find.byWidgetPredicate((w) => w is SelectableText && w.data == value);
+    expect(expandedArgValue('second'), findsOneWidget);
+    expect(expandedArgValue('first'), findsNothing);
 
     await render(updated: true);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(ToolCallBlock), findsNWidgets(5));
-    expect(find.text(secondBody), findsOneWidget);
-    expect(find.text('{\n  "text": "fifth"\n}'), findsNothing);
+    expect(expandedArgValue('second'), findsOneWidget);
+    expect(expandedArgValue('fifth'), findsNothing);
     expect(calls.map((call) => call.id), [
       'toolu_duplicate',
       'toolu_duplicate',

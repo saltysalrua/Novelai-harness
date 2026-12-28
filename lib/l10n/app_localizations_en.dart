@@ -2493,9 +2493,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewindTitle => 'Rewind Chat';
 
   @override
-  String get rewindEscExit => 'ESC to Exit';
-
-  @override
   String get rewindEmptyTitle =>
       'No chat checkpoints available to rewind in current session';
 
@@ -2503,61 +2500,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewindBackAction => 'Back to Chat';
 
   @override
-  String get rewindLatestBadge => '(Latest)';
+  String get rewindCurrentBadge => 'Current';
 
   @override
-  String rewindSelectedTurn(int index) {
-    return 'Selected turn #$index';
+  String get rewindContinueHereAction => 'Continue here';
+
+  @override
+  String get rewindSwitchHereAction => 'Switch here';
+
+  @override
+  String get rewindEditPromptAction => 'Edit prompt';
+
+  @override
+  String get rewindReplyBranchLabel => 'Reply branch';
+
+  @override
+  String get rewindSelectNodeHint => 'Select a node to switch or edit';
+
+  @override
+  String rewindRestoreParamsHint(String time) {
+    return 'Restores $time params';
   }
-
-  @override
-  String get rewindSelectPrompt => 'Please select a turn to rewind above';
-
-  @override
-  String get rewindConfirmButton => 'Rewind Here';
-
-  @override
-  String rewindDiscardSummary(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Keeps $count later turns as a branch; returns this message to input',
-      one: 'Keeps 1 later turn as a branch; returns this message to input',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get rewindRestoreOnlySummary =>
-      'Returns this message to input without sending';
-
-  @override
-  String rewindBranchCountBadge(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count branches',
-      one: '1 branch',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String rewindBranchLabel(int index) {
-    return 'Branch $index';
-  }
-
-  @override
-  String rewindContinuationSectionTitle(int count) {
-    return 'Saved Continuation ($count)';
-  }
-
-  @override
-  String get rewindSwitchToBranch => 'Switch here';
-
-  @override
-  String get rewindAssistantBranchTag => 'Reply';
 
   @override
   String rewindImageAttachments(int count) {
@@ -2566,17 +2529,6 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count images',
       one: '1 image',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String rewindToolCallsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count tools',
-      one: '1 tool',
     );
     return '$_temp0';
   }
@@ -2617,15 +2569,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRenameAction => 'Rename';
 
   @override
-  String sessionMessageCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count messages',
-      one: '1 message',
-    );
-    return '$_temp0';
-  }
+  String get sessionFilterTooltip => 'Filter';
 
   @override
   String get sessionGroupYesterday => 'Yesterday';
@@ -2641,9 +2585,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get askCardDefaultHeader => 'Question for User';
-
-  @override
-  String get askCardPendingConfirm => 'Pending Confirmation';
 
   @override
   String get askCardSubmit => 'Submit Answer';
@@ -5717,15 +5658,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatModelErrorDismissTooltip => 'Dismiss error';
 
   @override
-  String get chatModelErrorQuickRetry => 'Quick retry';
+  String get chatModelErrorQuickRetry => 'Retry';
 
   @override
-  String get chatModelErrorRetryUntilSuccess => 'Retry until success';
+  String get chatModelErrorRetryUntilSuccess => 'Keep retrying';
 
   @override
   String chatModelErrorRetryHistory(int count) {
-    return 'Retry history ($count)';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count retries',
+      one: '1 retry',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get chatToolToggleJsonTooltip => 'Toggle raw JSON';
 
   @override
   String get settingsSectionMobileDock => 'Mobile Bottom Dock';
@@ -5981,14 +5931,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatTimelineFooterRunning => 'Running...';
-
-  @override
-  String chatTimelineFooterErrors(int errorCount) {
-    return '$errorCount action(s) failed';
-  }
-
-  @override
-  String get chatTimelineFooterCompleted => 'Completed';
 
   @override
   String get organizerLogFallbackToolCall => 'Tool call';

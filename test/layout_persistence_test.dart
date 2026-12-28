@@ -64,15 +64,21 @@ void main() {
       expect(defaults.deckActiveTab, 0);
       expect(defaults.canvasHistoryOpen, isFalse);
       expect(defaults.leftSidebarCollapsed, isFalse);
+      expect(defaults.resolutionRatioMpMode, isFalse);
+      expect(defaults.resolutionOpusFreeLocked, isNull);
 
       await configService.saveDeckActiveTab(1);
       await configService.saveCanvasHistoryOpen(true);
       await configService.saveLeftSidebarCollapsed(true);
+      await configService.saveResolutionRatioMpMode(true);
+      await configService.saveResolutionOpusFreeLocked(false);
 
       final loaded = await configService.loadStudioBootPrefs(const AppConfig());
       expect(loaded.deckActiveTab, 1);
       expect(loaded.canvasHistoryOpen, isTrue);
       expect(loaded.leftSidebarCollapsed, isTrue);
+      expect(loaded.resolutionRatioMpMode, isTrue);
+      expect(loaded.resolutionOpusFreeLocked, isFalse);
     });
 
     test('prompt field heights default and save/load', () async {
@@ -135,6 +141,8 @@ void main() {
         'novelai_layout_deck_active_tab': 1,
         'novelai_layout_canvas_history_open': true,
         'novelai_layout_left_sidebar_collapsed': true,
+        'novelai_layout_resolution_ratio_mp_mode': true,
+        'novelai_layout_resolution_opus_free_locked': false,
         'novelai_layout_prompt_height_stacked': 140.0,
         'novelai_layout_negative_height_stacked': 110.0,
         'novelai_layout_prompt_height_tabbed': 260.0,
@@ -157,6 +165,8 @@ void main() {
       expect(vm.layout.deckActiveTab, 1);
       expect(vm.layout.canvasHistoryOpen, isTrue);
       expect(vm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(vm.layout.resolutionRatioMpMode, isTrue);
+      expect(vm.layout.resolutionOpusFreeLocked, isFalse);
       expect(vm.layout.promptHeightStacked, 140.0);
       expect(vm.layout.negativePromptHeightStacked, 110.0);
       expect(vm.layout.promptHeightTabbed, 260.0);
@@ -179,6 +189,8 @@ void main() {
       vm.layout.setDeckActiveTab(1);
       vm.layout.setCanvasHistoryOpen(true);
       vm.layout.setLeftSidebarCollapsed(true);
+      vm.layout.setResolutionRatioMpMode(true);
+      vm.layout.setResolutionOpusFreeLocked(true);
       vm.layout.updatePromptHeightStacked(160.0);
       vm.layout.updateNegativePromptHeightStacked(130.0);
       vm.layout.updatePromptHeightTabbed(300.0);
@@ -197,6 +209,8 @@ void main() {
       expect(vm.layout.deckActiveTab, 1);
       expect(vm.layout.canvasHistoryOpen, isTrue);
       expect(vm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(vm.layout.resolutionRatioMpMode, isTrue);
+      expect(vm.layout.resolutionOpusFreeLocked, isTrue);
       expect(vm.layout.promptHeightStacked, 160.0);
       expect(vm.layout.negativePromptHeightStacked, 130.0);
       expect(vm.layout.promptHeightTabbed, 300.0);
@@ -223,6 +237,8 @@ void main() {
       expect(restartedVm.layout.deckActiveTab, 1);
       expect(restartedVm.layout.canvasHistoryOpen, isTrue);
       expect(restartedVm.layout.isLeftSidebarCollapsed, isTrue);
+      expect(restartedVm.layout.resolutionRatioMpMode, isTrue);
+      expect(restartedVm.layout.resolutionOpusFreeLocked, isTrue);
       expect(restartedVm.layout.promptHeightStacked, 160.0);
       expect(restartedVm.layout.negativePromptHeightStacked, 130.0);
       expect(restartedVm.layout.promptHeightTabbed, 300.0);

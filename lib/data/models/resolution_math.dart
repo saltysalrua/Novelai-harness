@@ -152,12 +152,12 @@ abstract final class ResolutionMath {
     return snapped.clamp(minDimension, maxDimension);
   }
 
-  /// 解析比例字符串（支持 `"16:9"`, `"3/4"`, `"2x3"`, `"1.5"` 等）为正数 `width / height`
+  /// 解析比例字符串（支持 `"16:9"`, `"16：9"`, `"3/4"`, `"2x3"`, `"1.5"` 等）为正数 `width / height`
   static double? parseAspectRatio(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
     final separatorMatch = RegExp(
-      r'^([0-9]+(?:\.[0-9]+)?)\s*[:/xX×]\s*([0-9]+(?:\.[0-9]+)?)$',
+      r'^([0-9]+(?:\.[0-9]+)?)\s*[:：/xX×]\s*([0-9]+(?:\.[0-9]+)?)$',
     ).firstMatch(trimmed);
     if (separatorMatch != null) {
       final w = double.tryParse(separatorMatch.group(1)!);
@@ -330,6 +330,16 @@ abstract final class ResolutionMath {
       return '${actual.toStringAsFixed(2)}:1';
     }
     return '1:${(1.0 / actual).toStringAsFixed(2)}';
+  }
+
+  /// 将 [formatAspectRatio] 拆分为左右两段数字字符串（供双框比例输入与显示严格一致）。
+  static ({String w, String h}) splitAspectRatio(int width, int height) {
+    final formatted = formatAspectRatio(width, height);
+    final idx = formatted.indexOf(':');
+    if (idx <= 0 || idx >= formatted.length - 1) {
+      return (w: '1', h: '1');
+    }
+    return (w: formatted.substring(0, idx), h: formatted.substring(idx + 1));
   }
 
   /// 格式化总像素量（单位 MP）

@@ -1281,65 +1281,24 @@
   "chatAddAttachmentTooltip": "添加附件",
   "rewindBackTooltip": "返回对话 (ESC)",
   "rewindTitle": "回溯对话",
-  "rewindEscExit": "ESC 退出",
   "rewindEmptyTitle": "当前会话暂无历史对话轮次可回溯",
   "rewindBackAction": "返回对话",
-  "rewindLatestBadge": "(最新)",
-  "rewindSelectedTurn": "已选择第 #{index} 轮对话",
-  "@rewindSelectedTurn": {
+  "rewindCurrentBadge": "当前",
+  "rewindContinueHereAction": "从此继续",
+  "rewindSwitchHereAction": "切到此处",
+  "rewindEditPromptAction": "改写提问",
+  "rewindReplyBranchLabel": "回复分支",
+  "rewindSelectNodeHint": "选择节点切换或改写",
+  "rewindRestoreParamsHint": "同步恢复 {time} 参数",
+  "@rewindRestoreParamsHint": {
     "placeholders": {
-      "index": {
-        "type": "int"
+      "time": {
+        "type": "String"
       }
     }
   },
-  "rewindSelectPrompt": "请在上方列表中选择要回退的轮次",
-  "rewindConfirmButton": "回到此处",
-  "rewindDiscardSummary": "后续 {count} 轮将保留为分支，此条消息放回输入框",
-  "@rewindDiscardSummary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindRestoreOnlySummary": "此条消息放回输入框，不自动发送",
-  "rewindBranchCountBadge": "{count} 分支",
-  "@rewindBranchCountBadge": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindBranchLabel": "分支 {index}",
-  "@rewindBranchLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindContinuationSectionTitle": "后续保留分支 ({count})",
-  "@rewindContinuationSectionTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindSwitchToBranch": "切换到此分支",
-  "rewindAssistantBranchTag": "回复",
   "rewindImageAttachments": "{count} 张图片",
   "@rewindImageAttachments": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindToolCallsCount": "{count} 次工具",
-  "@rewindToolCallsCount": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1370,20 +1329,12 @@
   "sessionEmptyTitle": "暂无历史会话记录",
   "sessionCurrentBadge": "当前",
   "sessionRenameAction": "重命名",
-  "sessionMessageCount": "{count} 条",
-  "@sessionMessageCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "sessionFilterTooltip": "筛选",
   "sessionGroupYesterday": "昨天",
   "sessionGroupEarlier": "更早",
   "sessionFilterEmpty": "空会话",
   "sessionInvertSelection": "反选",
   "askCardDefaultHeader": "向用户提问",
-  "askCardPendingConfirm": "待确认",
   "askCardSubmit": "提交回答",
   "askCardCustomInputHint": "输入自定义回答...",
   "askCardNextQuestion": "下一题",
@@ -2217,7 +2168,7 @@
   },
   "chatRewindUndoToastInput": "已放回输入框，原记录已保留为分支",
   "chatRewindUndoToastGeneric": "已回溯，原记录已保留为分支",
-  "chatContinuationBranchTitle": "已有 {count} 条后续分支",
+  "chatContinuationBranchTitle": "{count} 条后续分支",
   "@chatContinuationBranchTitle": {
     "placeholders": {
       "count": {
@@ -2225,7 +2176,7 @@
       }
     }
   },
-  "chatContinuationBranchRestore": "切回",
+  "chatContinuationBranchRestore": "恢复",
   "chatContinuationTurnsCount": "{count} 轮",
   "@chatContinuationTurnsCount": {
     "placeholders": {
@@ -3401,9 +3352,9 @@
   "cloudSyncHistoryBackToList": "返回记录",
   "chatModelErrorTitle": "模型调用失败",
   "chatModelErrorDismissTooltip": "关闭错误提示",
-  "chatModelErrorQuickRetry": "快速重试",
-  "chatModelErrorRetryUntilSuccess": "重试直到成功",
-  "chatModelErrorRetryHistory": "重试记录（{count} 次）",
+  "chatModelErrorQuickRetry": "重试",
+  "chatModelErrorRetryUntilSuccess": "持续重试",
+  "chatModelErrorRetryHistory": "{count} 次重试",
   "@chatModelErrorRetryHistory": {
     "placeholders": {
       "count": {
@@ -3411,6 +3362,7 @@
       }
     }
   },
+  "chatToolToggleJsonTooltip": "切换原始 JSON",
   "settingsSectionMobileDock": "移动端底部栏",
   "settingsMobileDockBehaviorTitle": "创作入口方式",
   "settingsMobileDockModeMerged": "合并长按",
@@ -3533,15 +3485,6 @@
   },
   "chatTimelineShowFullReasoning": "展开全部思考",
   "chatTimelineFooterRunning": "正在执行...",
-  "chatTimelineFooterErrors": "有 {errorCount} 项执行异常",
-  "@chatTimelineFooterErrors": {
-    "placeholders": {
-      "errorCount": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTimelineFooterCompleted": "已完成",
   "organizerLogFallbackToolCall": "调用工具",
   "organizerLogFallbackToolResult": "工具结果",
   "organizerLogFallbackError": "整理出错",

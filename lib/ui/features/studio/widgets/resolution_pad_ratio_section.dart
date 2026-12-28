@@ -80,8 +80,9 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. 比例小标题行 + 右侧紧凑自定义 W:H 输入
+              // 1. 比例小标题行 + 右侧双格纯数字 W : H 比例输入
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     l10n.resolutionCustomRatioHint,
@@ -93,9 +94,13 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                   ),
                   const Spacer(),
                   _CustomRatioInputField(
-                    controller: _customRatioController,
-                    focusNode: _customRatioFocusNode,
-                    onSubmitted: _submitCustomRatio,
+                    widthController: _ratioWController,
+                    heightController: _ratioHController,
+                    widthFocusNode: _ratioWFocusNode,
+                    heightFocusNode: _ratioHFocusNode,
+                    onSubmitted: _submitSplitAspectRatio,
+                    onReset: () =>
+                        _syncRatioControllers(widget.width, widget.height),
                   ),
                 ],
               ),
@@ -257,7 +262,7 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
       label: '${mp.toStringAsFixed(1)}M',
       selected: selected,
       dimmed: dimmedByLock,
-      onTap: () => _applyMegapixels(mp),
+      onTap: dimmedByLock ? null : () => _applyMegapixels(mp),
     );
   }
 
@@ -645,16 +650,22 @@ class _MiniChipAction extends StatelessWidget {
   }
 }
 
-/// 比例面板右上角自定义 W:H 输入胶囊（严格光学居中 + 聚焦态描边 + 失焦自动提交）
+/// 比例面板右上角双格 W : H 纯数字输入胶囊（光学居中 + 聚焦全选 + 整组失焦防误触）
 class _CustomRatioInputField extends StatefulWidget {
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final ValueChanged<String> onSubmitted;
+  final TextEditingController widthController;
+  final TextEditingController heightController;
+  final FocusNode widthFocusNode;
+  final FocusNode heightFocusNode;
+  final void Function(String rawW, String rawH) onSubmitted;
+  final VoidCallback onReset;
 
   const _CustomRatioInputField({
-    required this.controller,
-    required this.focusNode,
+    required this.widthController,
+    required this.heightController,
+    required this.widthFocusNode,
+    required this.heightFocusNode,
     required this.onSubmitted,
+    required this.onReset,
   });
 
   @override
@@ -662,75 +673,112 @@ class _CustomRatioInputField extends StatefulWidget {
 }
 
 class _CustomRatioInputFieldState extends State<_CustomRatioInputField> {
+  static final RegExp _separatorPattern = RegExp(r'[:：/xX×]');
+
   bool _isFocused = false;
+  String _initialW = '';
+  String _initialH = '';
+  bool _submittedOnAction = false;
 
   @override
   void initState() {
     super.initState();
-    _isFocused = widget.focusNode.hasFocus;
-    widget.focusNode.addListener(_handleFocusChange);
+    widget.widthFocusNode.addListener(_handleWidthFocus);
+    widget.heightFocusNode.addListener(_handleHeightFocus);
   }
 
   @override
   void didUpdateWidget(covariant _CustomRatioInputField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.focusNode, widget.focusNode)) {
-      oldWidget.focusNode.removeListener(_handleFocusChange);
-      _isFocused = widget.focusNode.hasFocus;
-      widget.focusNode.addListener(_handleFocusChange);
+    if (!identical(oldWidget.widthFocusNode, widget.widthFocusNode)) {
+      oldWidget.widthFocusNode.removeListener(_handleWidthFocus);
+      widget.widthFocusNode.addListener(_handleWidthFocus);
+    }
+    if (!identical(oldWidget.heightFocusNode, widget.heightFocusNode)) {
+      oldWidget.heightFocusNode.removeListener(_handleHeightFocus);
+      widget.heightFocusNode.addListener(_handleHeightFocus);
     }
   }
 
   @override
   void dispose() {
-    widget.focusNode.removeListener(_handleFocusChange);
+    widget.widthFocusNode.removeListener(_handleWidthFocus);
+    widget.heightFocusNode.removeListener(_handleHeightFocus);
     super.dispose();
   }
 
-  void _handleFocusChange() {
-    if (!mounted) return;
-    final hasFocus = widget.focusNode.hasFocus;
-    if (_isFocused != hasFocus) {
-      setState(() => _isFocused = hasFocus);
-    }
-    if (!hasFocus) {
-      widget.onSubmitted(widget.controller.text);
+  void _selectAll(TextEditingController controller, FocusNode node) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !node.hasFocus) return;
+      final text = controller.text;
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.length,
+      );
+    });
+  }
+
+  void _handleWidthFocus() {
+    if (widget.widthFocusNode.hasFocus) {
+      _selectAll(widget.widthController, widget.widthFocusNode);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return AppNumericInputFrame(
-      width: 74,
-      height: 28,
-      radius: AppRadius.smMd,
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      isFocused: _isFocused,
+  void _handleHeightFocus() {
+    if (widget.heightFocusNode.hasFocus) {
+      _selectAll(widget.heightController, widget.heightFocusNode);
+    }
+  }
+
+  void _handleGroupFocusChange(bool hasFocus) {
+    if (!mounted) return;
+    if (_isFocused != hasFocus) {
+      setState(() => _isFocused = hasFocus);
+    }
+    if (hasFocus) {
+      _initialW = widget.widthController.text;
+      _initialH = widget.heightController.text;
+      _submittedOnAction = false;
+      return;
+    }
+    if (_submittedOnAction) {
+      _submittedOnAction = false;
+      return;
+    }
+    final curW = widget.widthController.text;
+    final curH = widget.heightController.text;
+    if (curW != _initialW || curH != _initialH) {
+      widget.onSubmitted(curW, curH);
+    } else {
+      widget.onReset();
+    }
+  }
+
+  Widget _buildPartField({
+    required Key fieldKey,
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required TextInputAction textInputAction,
+    required ValueChanged<String> onSubmitted,
+    required AppColorsExtension colors,
+  }) {
+    return Expanded(
       child: TextField(
-        key: const ValueKey('resolution_custom_ratio_input'),
-        controller: widget.controller,
-        focusNode: widget.focusNode,
+        key: fieldKey,
+        controller: controller,
+        focusNode: focusNode,
         maxLines: 1,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction: textInputAction,
         textAlign: TextAlign.center,
-        textAlignVertical: TextAlignVertical.center,
         style: AppTheme.monoStyle(
-          fontSize: 12,
+          fontSize: 12.5,
           fontWeight: FontWeight.w600,
-          height: 1.15,
-          leadingDistribution: TextLeadingDistribution.even,
           fontFeatures: const [FontFeature.tabularFigures()],
           color: colors.textPrimary,
         ),
-        strutStyle: const StrutStyle(
-          fontSize: 12,
-          height: 1.15,
-          leadingDistribution: TextLeadingDistribution.even,
-          forceStrutHeight: true,
-        ),
         decoration: const InputDecoration(
-          isCollapsed: true,
+          isDense: true,
           contentPadding: EdgeInsets.zero,
           filled: false,
           hoverColor: Colors.transparent,
@@ -740,7 +788,68 @@ class _CustomRatioInputFieldState extends State<_CustomRatioInputField> {
           errorBorder: InputBorder.none,
           disabledBorder: InputBorder.none,
         ),
-        onSubmitted: widget.onSubmitted,
+        onSubmitted: onSubmitted,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Focus(
+      skipTraversal: true,
+      onFocusChange: _handleGroupFocusChange,
+      child: AppNumericInputFrame(
+        width: 118,
+        height: 32,
+        radius: AppRadius.smMd,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        isFocused: _isFocused,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _buildPartField(
+              fieldKey: const ValueKey('resolution_custom_ratio_w_input'),
+              controller: widget.widthController,
+              focusNode: widget.widthFocusNode,
+              textInputAction: TextInputAction.next,
+              colors: colors,
+              onSubmitted: (val) {
+                if (_separatorPattern.hasMatch(val)) {
+                  _submittedOnAction = true;
+                  widget.onSubmitted(val, '');
+                  FocusScope.of(context).unfocus();
+                } else {
+                  widget.heightFocusNode.requestFocus();
+                }
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: Text(
+                ':',
+                style: AppTheme.monoStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textMuted,
+                ),
+              ),
+            ),
+            _buildPartField(
+              fieldKey: const ValueKey('resolution_custom_ratio_h_input'),
+              controller: widget.heightController,
+              focusNode: widget.heightFocusNode,
+              textInputAction: TextInputAction.done,
+              colors: colors,
+              onSubmitted: (val) {
+                _submittedOnAction = true;
+                widget.onSubmitted(widget.widthController.text, val);
+                FocusScope.of(context).unfocus();
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -750,7 +859,7 @@ class _ResolutionGridCell extends StatelessWidget {
   final String label;
   final bool selected;
   final bool dimmed;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _ResolutionGridCell({
     super.key,
@@ -763,22 +872,26 @@ class _ResolutionGridCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final enabled = onTap != null;
     return AppTactileSurface(
       tier: AppTactileTier.button,
+      enabled: enabled,
       onTap: onTap,
       height: 34,
       borderRadius: BorderRadius.circular(AppRadius.smMd),
       focusBorderRadius: BorderRadius.circular(AppRadius.smMd),
-      backgroundColor: selected ? colors.primaryTint : colors.cardBackground,
+      backgroundColor: selected
+          ? colors.primaryTint
+          : (dimmed ? colors.mutedBackground : colors.cardBackground),
       hoverColor: selected ? colors.primaryTint : colors.mutedBackground,
-      boxShadow: context.shadowControl,
+      boxShadow: dimmed ? null : context.shadowControl,
       semanticButton: true,
       semanticSelected: selected,
       child: Center(
         child: Text(
           label,
           maxLines: 1,
-          style: TextStyle(
+          style: AppTheme.monoStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
             color: selected
@@ -786,8 +899,6 @@ class _ResolutionGridCell extends StatelessWidget {
                 : (dimmed
                       ? colors.textMuted.withValues(alpha: 0.55)
                       : colors.textPrimary),
-            fontFamily: AppTheme.monoFontFamily,
-            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),

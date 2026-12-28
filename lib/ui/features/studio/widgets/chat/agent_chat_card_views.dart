@@ -360,60 +360,76 @@ extension _AgentChatCardViews on AgentChatCardState {
     );
   }
 
-  /// 桌面端无分隔线顶部拆分操作栏：
-  /// 左：会话管理；右：历史回溯 + 新建会话（预设选择已与模型/思考合一移至底栏）。
+  /// 桌面端顶部悬浮操作栏（与窄屏、会话管理、历史回溯统一无框色阶悬浮按钮语言）：
+  /// 左：正圆会话管理浮钮；右：回溯 + 新建会话一体化色阶悬浮胶囊。
   Widget _buildDesktopTopHeader() {
+    final colors = context.colors;
     final l10n = context.l10n;
     final isDesktop = context.isDesktopPlatform;
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.smMd,
+        AppSpacing.md,
         AppSpacing.sm,
-        AppSpacing.smMd,
-        AppSpacing.xxs,
+        AppSpacing.md,
+        0,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           AppIconButton(
             key: const ValueKey('chat_sessions_button'),
             icon: Icons.menu_rounded,
-            size: 30,
-            iconSize: 17,
+            size: 36,
+            iconSize: 18,
             radius: AppRadius.pill,
             tooltip: l10n.sessionTitle,
-            variant: AppIconButtonVariant.ghost,
+            variant: AppIconButtonVariant.floating,
+            backgroundColor: colors.elevatedBackground,
             onPressed: () => _switchView(_AgentCardView.sessions),
           ),
           const Spacer(),
-          AppIconButton(
-            key: const ValueKey('chat_rewind_button'),
-            icon: Icons.history_rounded,
-            size: 30,
-            iconSize: 17,
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.tonalPill,
+            backgroundColor: colors.elevatedBackground,
             radius: AppRadius.pill,
-            tooltip: isDesktop
-                ? l10n.rewindTitleWithShortcut
-                : l10n.rewindTitle,
-            variant: AppIconButtonVariant.ghost,
-            onPressed: openRewindView,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          AppIconButton(
-            key: const ValueKey('chat_new_session_button'),
-            icon: Icons.maps_ugc_rounded,
-            size: 30,
-            iconSize: 16,
-            radius: AppRadius.pill,
-            tooltip: l10n.sessionNew,
-            variant: AppIconButtonVariant.ghost,
-            onPressed: widget.viewModel.chat.isChatStreaming
-                ? null
-                : () async {
-                    await widget.viewModel.chat.createNewSession();
-                    if (mounted) _scrollToBottom(animate: false);
-                  },
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: SizedBox(
+              height: 36,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    key: const ValueKey('chat_rewind_button'),
+                    icon: Icons.history_rounded,
+                    size: 32,
+                    iconSize: 17,
+                    radius: AppRadius.pill,
+                    tooltip: isDesktop
+                        ? l10n.rewindTitleWithShortcut
+                        : l10n.rewindTitle,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: openRewindView,
+                  ),
+                  AppIconButton(
+                    key: const ValueKey('chat_new_session_button'),
+                    icon: Icons.maps_ugc_rounded,
+                    size: 32,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    tooltip: l10n.sessionNew,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: widget.viewModel.chat.isChatStreaming
+                        ? null
+                        : () async {
+                            await widget.viewModel.chat.createNewSession();
+                            if (mounted) _scrollToBottom(animate: false);
+                          },
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

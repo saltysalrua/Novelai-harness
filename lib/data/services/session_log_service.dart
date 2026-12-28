@@ -16,6 +16,7 @@ import 'package:novelai_harness/data/services/session_attachment_gc.dart';
 import 'package:novelai_harness/data/services/session_log_store.dart';
 import 'package:novelai_harness/data/services/session_message_serializer.dart';
 import 'package:novelai_harness/data/services/session_transfer_helper.dart';
+import 'package:novelai_harness/data/services/session_turn_graph_builder.dart';
 import 'package:path/path.dart' as p;
 
 export 'package:novelai_harness/data/models/session_models.dart';
@@ -76,6 +77,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   Map<String, String?>? _messageParent;
   Map<String, SessionEntryMeta>? _messageById;
   SessionBranchOverview? _branchOverviewCache;
+  SessionTurnGraph? _turnGraphCache;
   String? _lastRecordedProvider;
   String? _lastRecordedModelId;
   String? _lastRecordedThinkingLevel;
@@ -269,6 +271,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _messageParent = null;
     _messageById = null;
     _branchOverviewCache = null;
+    _turnGraphCache = null;
     _entryChildrenByParent = null;
   }
 
@@ -409,6 +412,7 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
     _lastEntryId = leafEntryId;
     _activeMessages = null;
     _branchOverviewCache = null;
+    _turnGraphCache = null;
     _checkpoints.move(
       previous,
       activePathEntries,
@@ -474,6 +478,30 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
   /// 当前活跃叶子下方仍保留的直接后续分支（例如回溯后尚未发新消息时的原后续路径）。
   List<SessionBranchOption> continuationBranches() =>
       branchOverview().continuationBranches;
+
+  /// 当前会话完整的轮次级 Git Graph 拓扑快照（所有分支与历史延续一图铺开）。
+  SessionTurnGraph turnGraph() {
+    final cached = _turnGraphCache;
+    if (cached != null) return cached;
+    if (_entries.isEmpty) {
+      return _turnGraphCache = const SessionTurnGraph();
+    }
+    _ensureMessageTreeIndex();
+    final childrenMap = _messageChildren!;
+    if (_messageById!.isEmpty) {
+      return _turnGraphCache = const SessionTurnGraph();
+    }
+    final activeMessages = _getActiveMessages();
+    final activeIds = {for (final m in activeMessages) m.id};
+    final activeLastId = activeMessages.isNotEmpty
+        ? activeMessages.last.id
+        : null;
+    return _turnGraphCache = SessionTurnGraphBuilder.fromMessageTree(
+      childrenByParent: childrenMap,
+      activeMessageIds: activeIds,
+      activeLastMessageId: activeLastId,
+    );
+  }
 
   /// 当前会话完整的分支树概览（含所有独立分支路径与当前叶子下方的后续历史分支）。
   SessionBranchOverview branchOverview() {

@@ -44,6 +44,7 @@ abstract interface class StudioToolAssemblerHost {
   NaiAccountInfo? get accountInfo;
   bool get isComfyUiMode;
   bool get isViewingLatest;
+  bool get isViewingGeneratingPreview;
   bool get isGenerating;
   ThinkingEffort get currentThinkingEffort;
 
@@ -59,7 +60,7 @@ abstract interface class StudioToolAssemblerHost {
   BoardController get board;
   PromptLibraryController get library;
 
-  void setGenerating(bool value);
+  void setGenerating(bool value, {bool? followPreview});
   void updateParams(NaiGenerationParams newParams);
   void setCharacterPrompts(List<NaiCharacterPrompt> characters);
   void applySeedMutationBefore();
@@ -164,7 +165,7 @@ class StudioToolAssembler {
         host.liveProgressController.complete();
       } else {
         if (!host.isGenerating) {
-          host.setGenerating(true);
+          host.setGenerating(true, followPreview: agentWasViewingLatest);
           host.requestGlobalNotify();
         }
         host.liveProgressController.updateFrame(
@@ -181,12 +182,12 @@ class StudioToolAssembler {
       bool applySeedAfter = false,
       bool refreshAccount = false,
     }) {
+      final shouldSelectNew = host.isGenerating
+          ? host.isViewingGeneratingPreview
+          : (agentWasViewingLatest || host.isViewingLatest);
       host.setGenerating(false);
       host.liveProgressController.clear();
-      host.applyGeneratedImage(
-        image,
-        wasViewingLatest: agentWasViewingLatest || host.isViewingLatest,
-      );
+      host.applyGeneratedImage(image, wasViewingLatest: shouldSelectNew);
       if (applySeedAfter && host.params.seedTiming == NaiSeedTiming.after) {
         host.applySeedMutationAfter(image.seed);
       }

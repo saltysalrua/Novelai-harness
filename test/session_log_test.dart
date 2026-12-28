@@ -1679,5 +1679,70 @@ void main() {
         expect(checkpoints.containsKey(log.currentLeafEntryId), isTrue);
       },
     );
+
+    test(
+      'turnGraph builds multi-lane Git Graph with active spine on lane 0 and dashed continuation below HEAD',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('session_graph_');
+        final log = SessionLogService();
+        addTearDown(() async {
+          await log.flush();
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+        await log.init(baseDir: dir.path);
+
+        log.recordMessage(userMsg('根提问'));
+        log.recordMessage(assistantMsg(content: '根回答'));
+        log.recordMessage(userMsg('支线一提问'));
+        log.recordMessage(assistantMsg(content: '支线一回答'));
+        await log.flush();
+
+        // 回退到根回答后开启主线二
+        log.rewindToMessageCount(2);
+        log.recordMessage(userMsg('主线二提问'));
+        log.recordMessage(assistantMsg(content: '主线二回答'));
+        log.recordMessage(userMsg('主线三提问'));
+        log.recordMessage(assistantMsg(content: '主线三回答'));
+        await log.flush();
+
+        // 再回退到主线二回答后，使主线三成为 HEAD 下方的虚线延续
+        log.rewindToMessageCount(4);
+        final graph = log.turnGraph();
+
+        expect(graph.laneCount, 2);
+        expect(graph.branchCount, 2);
+        expect(graph.rows.map((r) => r.node.userPreview).toList(), [
+          '根提问',
+          '支线一提问',
+          '主线二提问',
+          '主线三提问',
+        ]);
+        // 根提问 -> Lane 0 活跃
+        expect(graph.rows[0].lane, 0);
+        expect(graph.rows[0].node.isOnActivePath, isTrue);
+        expect(graph.rows[0].hasBottomEdge, isTrue);
+        expect(graph.rows[0].bottomEdgeActive, isTrue);
+
+        // 支线一提问 -> Lane 1 从 Lane 0 拐出，同时 Lane 0 实线贯穿
+        expect(graph.rows[1].lane, 1);
+        expect(graph.rows[1].parentLane, 0);
+        expect(graph.rows[1].node.isOnActivePath, isFalse);
+        expect(graph.rows[1].passThroughLanes.length, 1);
+        expect(graph.rows[1].passThroughLanes.first.lane, 0);
+        expect(graph.rows[1].passThroughLanes.first.isActive, isTrue);
+
+        // 主线二提问 -> Lane 0 HEAD，底部向主线三延伸虚线
+        expect(graph.headRowIndex, 2);
+        expect(graph.rows[2].lane, 0);
+        expect(graph.rows[2].node.isHead, isTrue);
+        expect(graph.rows[2].hasBottomEdge, isTrue);
+        expect(graph.rows[2].bottomEdgeDashed, isTrue);
+
+        // 主线三提问 -> Lane 0 HEAD 下方虚线延续
+        expect(graph.rows[3].lane, 0);
+        expect(graph.rows[3].parentEdgeDashed, isTrue);
+        expect(graph.rows[3].node.isHeadContinuation, isTrue);
+      },
+    );
   });
 }

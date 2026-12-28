@@ -1281,65 +1281,24 @@
   "chatAddAttachmentTooltip": "Add attachment",
   "rewindBackTooltip": "Back to Chat (ESC)",
   "rewindTitle": "Rewind Chat",
-  "rewindEscExit": "ESC to Exit",
   "rewindEmptyTitle": "No chat checkpoints available to rewind in current session",
   "rewindBackAction": "Back to Chat",
-  "rewindLatestBadge": "(Latest)",
-  "rewindSelectedTurn": "Selected turn #{index}",
-  "@rewindSelectedTurn": {
+  "rewindCurrentBadge": "Current",
+  "rewindContinueHereAction": "Continue here",
+  "rewindSwitchHereAction": "Switch here",
+  "rewindEditPromptAction": "Edit prompt",
+  "rewindReplyBranchLabel": "Reply branch",
+  "rewindSelectNodeHint": "Select a node to switch or edit",
+  "rewindRestoreParamsHint": "Restores {time} params",
+  "@rewindRestoreParamsHint": {
     "placeholders": {
-      "index": {
-        "type": "int"
+      "time": {
+        "type": "String"
       }
     }
   },
-  "rewindSelectPrompt": "Please select a turn to rewind above",
-  "rewindConfirmButton": "Rewind Here",
-  "rewindDiscardSummary": "{count, plural, =1{Keeps 1 later turn as a branch; returns this message to input} other{Keeps {count} later turns as a branch; returns this message to input}}",
-  "@rewindDiscardSummary": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindRestoreOnlySummary": "Returns this message to input without sending",
-  "rewindBranchCountBadge": "{count, plural, =1{1 branch} other{{count} branches}}",
-  "@rewindBranchCountBadge": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindBranchLabel": "Branch {index}",
-  "@rewindBranchLabel": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindContinuationSectionTitle": "Saved Continuation ({count})",
-  "@rewindContinuationSectionTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindSwitchToBranch": "Switch here",
-  "rewindAssistantBranchTag": "Reply",
   "rewindImageAttachments": "{count, plural, =1{1 image} other{{count} images}}",
   "@rewindImageAttachments": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "rewindToolCallsCount": "{count, plural, =1{1 tool} other{{count} tools}}",
-  "@rewindToolCallsCount": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1370,20 +1329,12 @@
   "sessionEmptyTitle": "No session history recorded",
   "sessionCurrentBadge": "Current",
   "sessionRenameAction": "Rename",
-  "sessionMessageCount": "{count, plural, =1{1 message} other{{count} messages}}",
-  "@sessionMessageCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "sessionFilterTooltip": "Filter",
   "sessionGroupYesterday": "Yesterday",
   "sessionGroupEarlier": "Earlier",
   "sessionFilterEmpty": "Empty",
   "sessionInvertSelection": "Invert",
   "askCardDefaultHeader": "Question for User",
-  "askCardPendingConfirm": "Pending Confirmation",
   "askCardSubmit": "Submit Answer",
   "askCardCustomInputHint": "Enter custom answer...",
   "askCardNextQuestion": "Next",
@@ -3401,9 +3352,9 @@
   "cloudSyncHistoryBackToList": "Back to history",
   "chatModelErrorTitle": "Model request failed",
   "chatModelErrorDismissTooltip": "Dismiss error",
-  "chatModelErrorQuickRetry": "Quick retry",
-  "chatModelErrorRetryUntilSuccess": "Retry until success",
-  "chatModelErrorRetryHistory": "Retry history ({count})",
+  "chatModelErrorQuickRetry": "Retry",
+  "chatModelErrorRetryUntilSuccess": "Keep retrying",
+  "chatModelErrorRetryHistory": "{count, plural, =1{1 retry} other{{count} retries}}",
   "@chatModelErrorRetryHistory": {
     "placeholders": {
       "count": {
@@ -3411,6 +3362,7 @@
       }
     }
   },
+  "chatToolToggleJsonTooltip": "Toggle raw JSON",
   "settingsSectionMobileDock": "Mobile Bottom Dock",
   "settingsMobileDockBehaviorTitle": "Composer Entry",
   "settingsMobileDockModeMerged": "Merged (Hold)",
@@ -3533,15 +3485,6 @@
   },
   "chatTimelineShowFullReasoning": "Show full reasoning",
   "chatTimelineFooterRunning": "Running...",
-  "chatTimelineFooterErrors": "{errorCount} action(s) failed",
-  "@chatTimelineFooterErrors": {
-    "placeholders": {
-      "errorCount": {
-        "type": "int"
-      }
-    }
-  },
-  "chatTimelineFooterCompleted": "Completed",
   "organizerLogFallbackToolCall": "Tool call",
   "organizerLogFallbackToolResult": "Tool result",
   "organizerLogFallbackError": "Organization failed",

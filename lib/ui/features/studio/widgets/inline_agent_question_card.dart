@@ -8,7 +8,6 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -261,46 +260,33 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
       child: AppSoftContainer(
         margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
         padding: EdgeInsets.zero,
-        radius: AppRadius.xl,
-        border: isPayment
-            ? Border.all(
-                color: colors.warning.withValues(
+        radius: AppRadius.lg,
+        border: Border.all(
+          color: isPayment
+              ? colors.warning.withValues(
                   alpha: context.isFlatShadowMode ? 0.5 : 0.35,
-                ),
-              )
-            : null,
+                )
+              : colors.borderSubtle,
+        ),
         child: AppCardResize(
           alignment: Alignment.topCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.mdLg,
-              AppSpacing.md,
-              AppSpacing.mdLg,
-              AppSpacing.md,
-            ),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 顶部标题栏：圆角柔色图标托盘 + 当前标题 + 状态胶囊/分页器
+                // 顶部标题栏：极简图标标题 + 多题分页控制（零多余「待确认」废话胶囊）
                 Row(
                   children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(AppRadius.sm + 2),
-                      ),
-                      child: Icon(
-                        isPayment
-                            ? Icons.monetization_on_outlined
-                            : Icons.help_outline_rounded,
-                        size: 14.5,
-                        color: accentColor,
-                      ),
+                    Icon(
+                      isPayment
+                          ? Icons.monetization_on_outlined
+                          : Icons.help_outline_rounded,
+                      size: 15,
+                      color: accentColor,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
+                    const SizedBox(width: AppSpacing.xs),
                     Expanded(
                       child: isMultiPage
                           ? AppTextSwap(
@@ -326,33 +312,26 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                               ),
                             ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    if (isMultiPage)
+                    if (isMultiPage) ...[
+                      const SizedBox(width: AppSpacing.sm),
                       _buildPageControls(
                         activeIndex: activeIndex,
                         total: questions.length,
-                      )
-                    else
-                      AppBadge(
-                        label: l10n.askCardPendingConfirm,
-                        variant: isPayment
-                            ? AppBadgeVariant.warning
-                            : AppBadgeVariant.neutral,
-                        fontSize: 11,
                       ),
+                    ],
                   ],
                 ),
 
                 // 多题可点击步骤进度条
                 if (isMultiPage) ...[
-                  const SizedBox(height: 9),
+                  const SizedBox(height: AppSpacing.sm),
                   _buildStepProgressBar(
                     activeIndex: activeIndex,
                     total: questions.length,
                   ),
                 ],
 
-                const SizedBox(height: AppSpacing.smMd),
+                const SizedBox(height: AppSpacing.sm),
 
                 // 当前问题内容区（多题时单向方向滑入，零交叉叠影）
                 ClipRect(
@@ -447,7 +426,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
           onPressed: activeIndex > 0 ? () => _goToPage(activeIndex - 1) : null,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           child: Text(
             '${activeIndex + 1} / $total',
             style: TextStyle(
@@ -490,7 +469,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
               focusBorderRadius: BorderRadius.circular(AppRadius.pill),
               onTap: () => _goToPage(i),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                 child: AnimatedContainer(
                   duration: duration,
                   curve: AppMotionCurves.smoothOut,
@@ -535,7 +514,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
             height: 1.45,
           ),
         ),
-        const SizedBox(height: AppSpacing.smMd),
+        const SizedBox(height: AppSpacing.sm),
 
         if (isSingleBinaryConfirm)
           LayoutBuilder(
@@ -586,7 +565,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                 optIdx < question.options.length;
                 optIdx++
               ) ...[
-                if (optIdx > 0) const SizedBox(height: AppSpacing.xsSm),
+                if (optIdx > 0) const SizedBox(height: AppSpacing.xs),
                 _QuestionOptionTile(
                   option: question.options[optIdx],
                   isSelected: _selectedIndices[qIndex].contains(optIdx),
@@ -634,7 +613,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                 hintText: context.l10n.askCardCustomInputHint,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 9,
+                  vertical: AppSpacing.sm,
                 ),
               ),
             ),
@@ -686,7 +665,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
         : (fallbackBorder != null
               ? (_hovered ? colors.borderHover : fallbackBorder)
               : null);
-    final borderRadius = BorderRadius.circular(AppRadius.lg);
+    final borderRadius = BorderRadius.circular(AppRadius.md);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -707,7 +686,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
           curve: AppMotionCurves.smoothOut,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.smMd,
+            vertical: AppSpacing.sm,
           ),
           decoration: BoxDecoration(
             color: bgColor,
@@ -733,7 +712,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
                   color: widget.isPrimary ? accent : colors.textSecondary,
                 ),
                 label: widget.option.label,
-                gap: 6,
+                gap: AppSpacing.xs,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -742,7 +721,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
               ),
               if (widget.option.description != null &&
                   widget.option.description!.isNotEmpty) ...[
-                const SizedBox(height: 3),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   widget.option.description!,
                   style: TextStyle(
@@ -801,7 +780,7 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
               : colors.cardBackground);
 
     final fallbackBorder = context.flatFallbackBorderColor;
-    final borderRadius = BorderRadius.circular(AppRadius.lg);
+    final borderRadius = BorderRadius.circular(AppRadius.md);
     final BoxBorder? foregroundBorder = isSelected
         ? Border.all(
             color: context.tintSurface(
@@ -828,7 +807,10 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
         child: AnimatedContainer(
           duration: duration,
           curve: AppMotionCurves.smoothOut,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: borderRadius,
@@ -881,7 +863,7 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
                         : const SizedBox.shrink(key: ValueKey<bool>(false)),
                   ),
                 ),
-              const SizedBox(width: 9),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -898,7 +880,7 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
                     ),
                     if (widget.option.description != null &&
                         widget.option.description!.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xxs),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         widget.option.description!,
                         style: TextStyle(

@@ -32,8 +32,11 @@ class _ParametersPageState extends State<ParametersPage> {
   late final TextEditingController _seedController;
   late Listenable _pageListenable;
 
-  Listenable _buildPageListenable() =>
-      Listenable.merge([widget.viewModel.workbench, widget.viewModel.comfyUi]);
+  Listenable _buildPageListenable() => Listenable.merge([
+    widget.viewModel.workbench,
+    widget.viewModel.comfyUi,
+    widget.viewModel.layout,
+  ]);
 
   @override
   void initState() {
@@ -119,6 +122,11 @@ class _ParametersPageState extends State<ParametersPage> {
               isOpusFree: params.isOpusFree,
               showCostBadge: !viewModel.isComfyUiMode,
               defaultOpusFreeLock: viewModel.config.opusFreeMode,
+              isRatioMpMode: viewModel.layout.resolutionRatioMpMode,
+              onRatioMpModeChanged: viewModel.layout.setResolutionRatioMpMode,
+              opusFreeLocked: viewModel.layout.resolutionOpusFreeLocked,
+              onOpusFreeLockedChanged:
+                  viewModel.layout.setResolutionOpusFreeLocked,
               favoriteResolutions: viewModel.workbench.favoriteResolutions,
               recentResolutions: viewModel.workbench.recentResolutions,
               onChanged: (dims) =>

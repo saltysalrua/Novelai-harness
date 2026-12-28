@@ -97,7 +97,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   String? _cachedLastId;
   bool _cachedIsGenerating = false;
   String? _cachedSelectedId;
-  bool _cachedViewingLatest = false;
+  bool _cachedViewingGeneratingPreview = false;
   double _cachedColumnWidth = -1.0;
   double _cachedGeneratingAspect = -1.0;
 
@@ -172,7 +172,8 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     required double columnWidth,
   }) {
     final selectedId = widget.selectedImage?.id;
-    final viewingLatest = widget.viewModel.canvas.isViewingLatest;
+    final viewingGenerating =
+        isGenerating && widget.viewModel.canvas.isViewingGeneratingPreview;
     final firstId = gallery.isNotEmpty ? gallery.first.id : null;
     final lastId = gallery.isNotEmpty ? gallery.last.id : null;
     final generatingAspect = isGenerating
@@ -186,7 +187,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
         _cachedLastId == lastId &&
         _cachedIsGenerating == isGenerating &&
         _cachedSelectedId == selectedId &&
-        _cachedViewingLatest == viewingLatest &&
+        _cachedViewingGeneratingPreview == viewingGenerating &&
         (_cachedColumnWidth - columnWidth).abs() < 0.01 &&
         (_cachedGeneratingAspect - generatingAspect).abs() < 0.001) {
       return cached;
@@ -198,7 +199,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
       growable: false,
     );
     final colHeights = List<double>.filled(_crossAxisCount, 0.0);
-    final selectingGenerating = isGenerating && viewingLatest;
+    final selectingGenerating = viewingGenerating;
     double? selectedTopY;
 
     void placeItem({
@@ -273,7 +274,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     _cachedLastId = lastId;
     _cachedIsGenerating = isGenerating;
     _cachedSelectedId = selectedId;
-    _cachedViewingLatest = viewingLatest;
+    _cachedViewingGeneratingPreview = viewingGenerating;
     _cachedColumnWidth = columnWidth;
     _cachedGeneratingAspect = generatingAspect;
     return result;
@@ -294,10 +295,9 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
         radius: _thumbRadius,
       );
     }
-    final isSelected = isGenerating
-        ? !widget.viewModel.canvas.isViewingLatest &&
-              widget.selectedImage?.id == item.id
-        : widget.selectedImage?.id == item.id;
+    final isSelected =
+        !(isGenerating && widget.viewModel.canvas.isViewingGeneratingPreview) &&
+        widget.selectedImage?.id == item.id;
     return _ImageHistoryThumb(
       key: ValueKey<String>(item.id),
       viewModel: widget.viewModel,
@@ -669,11 +669,11 @@ class _GeneratingHistoryThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppThumbnailCard(
-      isSelected: viewModel.canvas.isViewingLatest,
+      isSelected: viewModel.canvas.isViewingGeneratingPreview,
       aspectRatio: aspectRatio,
       radius: radius,
       onTap: () {
-        viewModel.canvas.selectLatestImage();
+        viewModel.canvas.selectGeneratingPreview();
         stream.scrollToTop();
       },
       // 去噪中间帧仅在缩略图内部局部重绘，生成期间浮岛零重建

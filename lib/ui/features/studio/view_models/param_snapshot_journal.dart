@@ -49,15 +49,19 @@ class ParamSnapshotJournal {
     }
   }
 
-  /// 取 [moment] 时刻 (含) 之前最近一次的参数状态；早于全部快照时返回 null。
+  /// 取 [moment] 时刻 (含) 之前最近一次的参数快照条目；早于全部快照时返回 null。
   /// (快照在用户消息发出之前记录，时间戳恒 <= 该消息的 createdAt。)
-  NaiGenerationParams? stateAt(DateTime moment) {
+  ParamSnapshot? snapshotAt(DateTime moment) {
     ParamSnapshot? found;
     for (final entry in _entries) {
       if (!entry.at.isAfter(moment)) found = entry;
     }
-    return found?.params;
+    return found;
   }
+
+  /// 取 [moment] 时刻 (含) 之前最近一次的参数状态；早于全部快照时返回 null。
+  /// (快照在用户消息发出之前记录，时间戳恒 <= 该消息的 createdAt。)
+  NaiGenerationParams? stateAt(DateTime moment) => snapshotAt(moment)?.params;
 
   /// 丢弃 [moment] 之后的所有快照，使时间轴与回溯后的消息保持同一时间线
   void truncateAfter(DateTime moment) {

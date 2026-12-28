@@ -1,14 +1,16 @@
 part of '../image_stream_view.dart';
 
-/// 生图过程占位符卡片 (渲染去噪中间步与流式进度，点击回到最新)
+/// 生图过程占位符卡片 (渲染去噪中间步与流式进度，点击切回流式预览)
 class CanvasGeneratingCard extends StatelessWidget {
   final StudioViewModel viewModel;
+  final Key? cardKey;
   final double maxCardWidth;
   final double maxCardHeight;
 
   const CanvasGeneratingCard({
     super.key,
     required this.viewModel,
+    this.cardKey,
     required this.maxCardWidth,
     required this.maxCardHeight,
   });
@@ -16,7 +18,7 @@ class CanvasGeneratingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final params = viewModel.params;
-    final isSelected = viewModel.canvas.isViewingLatest;
+    final isSelected = viewModel.canvas.isViewingGeneratingPreview;
     final aspectRatio = imageAspectRatioOf(params);
     // 按实际显示物理像素尺寸解码 (与 AppUiZoomScope 缩放后的 dpr 同步，避免 1x 过解或高分屏发糊)
     final displayWidth = maxCardWidth < maxCardHeight * aspectRatio
@@ -29,9 +31,10 @@ class CanvasGeneratingCard extends StatelessWidget {
     return RepaintBoundary(
       child: Center(
         child: MouseRegion(
+          key: cardKey,
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
-            onTap: () => viewModel.canvas.selectLatestImage(),
+            onTap: () => viewModel.canvas.selectGeneratingPreview(),
             child: Container(
               constraints: BoxConstraints(
                 maxWidth: maxCardWidth,

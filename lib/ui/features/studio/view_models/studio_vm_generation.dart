@@ -16,7 +16,7 @@ mixin _StudioGenerationMixin on _StudioCore {
     }
     await _generationSubscription?.cancel();
     _generationSubscription = null;
-    _isGenerating = false;
+    _setGeneratingState(false);
     _liveProgressController.clear();
     _statusMessage = vmL10n.vmGenAborted;
     notifyListeners();
@@ -57,7 +57,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       return;
     }
 
-    _isGenerating = true;
+    _setGeneratingState(true, followPreview: wasViewingLatest);
     unawaited(workbench.recordRecentResolution(_params.width, _params.height));
     _liveProgressController.begin(_params.effectiveSteps, DateTime.now());
     _errorMessage = null;
@@ -93,8 +93,8 @@ mixin _StudioGenerationMixin on _StudioCore {
               if (newImage != null) {
                 canvas.applyGeneratedImage(
                   newImage,
-                  // 发起前在看最新，或生成期间已滚回顶部看预览，都视为正在看最新
-                  wasViewingLatest: wasViewingLatest || canvas.isViewingLatest,
+                  // 仅当当前焦点仍在流式预览卡上时自动切至新图，否则保留用户选中的历史图并弹出新图提示
+                  wasViewingLatest: canvas.isViewingGeneratingPreview,
                 );
                 // 种子生成控制：生图后变更种子 (若 timing == after)
                 if (_params.seedTiming == NaiSeedTiming.after) {
@@ -138,7 +138,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         _statusMessage = null;
       } finally {
         _generationSubscription = null;
-        _isGenerating = false;
+        _setGeneratingState(false);
         _liveProgressController.clear();
         notifyListeners();
         unawaited(refreshAccountInfo());
@@ -154,7 +154,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         if (results.isNotEmpty) {
           canvas.applyGeneratedImage(
             results.first,
-            wasViewingLatest: wasViewingLatest || canvas.isViewingLatest,
+            wasViewingLatest: canvas.isViewingGeneratingPreview,
           );
           for (final extra in results.skip(1)) {
             recordGeneratedImageStat(extra, source: ImageGenSource.novelai);
@@ -171,7 +171,7 @@ mixin _StudioGenerationMixin on _StudioCore {
         );
         _statusMessage = null;
       } finally {
-        _isGenerating = false;
+        _setGeneratingState(false);
         _liveProgressController.clear();
         notifyListeners();
         unawaited(refreshAccountInfo());
@@ -227,7 +227,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       return;
     }
 
-    _isGenerating = true;
+    _setGeneratingState(true, followPreview: true);
     _errorMessage = null;
     _statusMessage = vmL10n.vmUpscaleRunning;
     notifyListeners();
@@ -263,7 +263,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       );
       _statusMessage = null;
     } finally {
-      _isGenerating = false;
+      _setGeneratingState(false);
       notifyListeners();
       unawaited(refreshAccountInfo());
     }
@@ -272,7 +272,7 @@ mixin _StudioGenerationMixin on _StudioCore {
   /// Windows 本地 RTX 放大：冻结菜单目标，不读取执行期间切换的选中图。
   Future<void> _upscaleRtxImage(NaiGeneratedImage image) async {
     if (_isGenerating || _rtxDisposed || !supportsRtxUpscale) return;
-    _isGenerating = true;
+    _setGeneratingState(true, followPreview: true);
     _isRtxUpscaling = true;
     _errorMessage = null;
     _statusMessage = vmL10n.vmUpscaleRunning;
@@ -320,7 +320,7 @@ mixin _StudioGenerationMixin on _StudioCore {
       _statusMessage = null;
     } finally {
       _isRtxUpscaling = false;
-      _isGenerating = false;
+      _setGeneratingState(false);
       if (!_rtxDisposed) notifyListeners();
     }
   }

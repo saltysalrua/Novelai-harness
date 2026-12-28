@@ -2336,65 +2336,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewindTitle => '回溯对话';
 
   @override
-  String get rewindEscExit => 'ESC 退出';
-
-  @override
   String get rewindEmptyTitle => '当前会话暂无历史对话轮次可回溯';
 
   @override
   String get rewindBackAction => '返回对话';
 
   @override
-  String get rewindLatestBadge => '(最新)';
+  String get rewindCurrentBadge => '当前';
 
   @override
-  String rewindSelectedTurn(int index) {
-    return '已选择第 #$index 轮对话';
+  String get rewindContinueHereAction => '从此继续';
+
+  @override
+  String get rewindSwitchHereAction => '切到此处';
+
+  @override
+  String get rewindEditPromptAction => '改写提问';
+
+  @override
+  String get rewindReplyBranchLabel => '回复分支';
+
+  @override
+  String get rewindSelectNodeHint => '选择节点切换或改写';
+
+  @override
+  String rewindRestoreParamsHint(String time) {
+    return '同步恢复 $time 参数';
   }
-
-  @override
-  String get rewindSelectPrompt => '请在上方列表中选择要回退的轮次';
-
-  @override
-  String get rewindConfirmButton => '回到此处';
-
-  @override
-  String rewindDiscardSummary(int count) {
-    return '后续 $count 轮将保留为分支，此条消息放回输入框';
-  }
-
-  @override
-  String get rewindRestoreOnlySummary => '此条消息放回输入框，不自动发送';
-
-  @override
-  String rewindBranchCountBadge(int count) {
-    return '$count 分支';
-  }
-
-  @override
-  String rewindBranchLabel(int index) {
-    return '分支 $index';
-  }
-
-  @override
-  String rewindContinuationSectionTitle(int count) {
-    return '后续保留分支 ($count)';
-  }
-
-  @override
-  String get rewindSwitchToBranch => '切换到此分支';
-
-  @override
-  String get rewindAssistantBranchTag => '回复';
 
   @override
   String rewindImageAttachments(int count) {
     return '$count 张图片';
-  }
-
-  @override
-  String rewindToolCallsCount(int count) {
-    return '$count 次工具';
   }
 
   @override
@@ -2433,9 +2405,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionRenameAction => '重命名';
 
   @override
-  String sessionMessageCount(int count) {
-    return '$count 条';
-  }
+  String get sessionFilterTooltip => '筛选';
 
   @override
   String get sessionGroupYesterday => '昨天';
@@ -2451,9 +2421,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get askCardDefaultHeader => '向用户提问';
-
-  @override
-  String get askCardPendingConfirm => '待确认';
 
   @override
   String get askCardSubmit => '提交回答';
@@ -3648,11 +3615,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatContinuationBranchTitle(int count) {
-    return '已有 $count 条后续分支';
+    return '$count 条后续分支';
   }
 
   @override
-  String get chatContinuationBranchRestore => '切回';
+  String get chatContinuationBranchRestore => '恢复';
 
   @override
   String chatContinuationTurnsCount(int count) {
@@ -5364,15 +5331,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatModelErrorDismissTooltip => '关闭错误提示';
 
   @override
-  String get chatModelErrorQuickRetry => '快速重试';
+  String get chatModelErrorQuickRetry => '重试';
 
   @override
-  String get chatModelErrorRetryUntilSuccess => '重试直到成功';
+  String get chatModelErrorRetryUntilSuccess => '持续重试';
 
   @override
   String chatModelErrorRetryHistory(int count) {
-    return '重试记录（$count 次）';
+    return '$count 次重试';
   }
+
+  @override
+  String get chatToolToggleJsonTooltip => '切换原始 JSON';
 
   @override
   String get settingsSectionMobileDock => '移动端底部栏';
@@ -5626,14 +5596,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatTimelineFooterRunning => '正在执行...';
-
-  @override
-  String chatTimelineFooterErrors(int errorCount) {
-    return '有 $errorCount 项执行异常';
-  }
-
-  @override
-  String get chatTimelineFooterCompleted => '已完成';
 
   @override
   String get organizerLogFallbackToolCall => '调用工具';

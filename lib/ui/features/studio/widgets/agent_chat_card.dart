@@ -754,7 +754,7 @@ class AgentChatCardState extends State<AgentChatCard> {
                                 floatingChrome: true,
                                 listPadding: const EdgeInsets.fromLTRB(
                                   AppSpacing.md,
-                                  50,
+                                  56,
                                   AppSpacing.md,
                                   AppSpacing.mdLg,
                                 ),
@@ -762,7 +762,7 @@ class AgentChatCardState extends State<AgentChatCard> {
                             ),
                             Positioned.fill(
                               child: AppFloatingHeaderScrim(
-                                scrimHeight: 58,
+                                scrimHeight: 62,
                                 stops: AppEdgeScrim.compactStops,
                                 midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
                                 useSafeArea: false,

@@ -1,45 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/session_models.dart';
 
-/// 回溯时间线单条轮次所处阶段：保留 / 回溯目标 / 将撤回。
-enum RewindCheckpointStage { kept, target, discarded }
+/// Git Graph 多轨分支绘制器：
+/// - 活跃主轨（Root → HEAD）用主色实线 + 实心节点；
+/// - 历史支线从父轨道顶部经三阶贝塞尔曲线平滑滑入子轨道；
+/// - HEAD 下方的历史延续用柔和虚线延续；
+/// - HEAD 节点采用双环高亮圆点，节点层铺底遮罩防穿线。
+class RewindGitGraphPainter extends CustomPainter {
+  static const double laneWidth = 15.0;
+  static const double railPaddingLeft = 4.0;
+  static const double railPaddingRight = 4.0;
 
-/// 时间线左轨自绘器：连接上下轮次、渲染高亮目标光晕、分支分叉支轨及下游虚线。
-class RewindTimelineRailPainter extends CustomPainter {
-  final bool isFirst;
-  final bool isLast;
-  final RewindCheckpointStage stage;
-  final bool nextIsTarget;
-  final bool hasBranches;
-  final bool hasContinuationBelow;
-  final Color primaryColor;
-  final Color borderColor;
-  final Color mutedNodeColor;
-  final Color discardColor;
-  final Color? branchColor;
+  static double graphWidthFor(int laneCount) {
+    final clamped = laneCount.clamp(1, 6);
+    return railPaddingLeft + clamped * laneWidth + railPaddingRight;
+  }
+
+  static double xForLane(int lane) =>
+      railPaddingLeft + lane * laneWidth + laneWidth / 2;
+
+  final SessionGraphRow row;
+  final bool isSelected;
   final double nodeCenterY;
+  final Color primaryColor;
+  final Color cardBackground;
+  final Color mutedRailColor;
+  final List<Color> branchLaneColors;
 
-  const RewindTimelineRailPainter({
-    required this.isFirst,
-    required this.isLast,
-    required this.stage,
-    required this.nextIsTarget,
-    this.hasBranches = false,
-    this.hasContinuationBelow = false,
-    required this.primaryColor,
-    required this.borderColor,
-    required this.mutedNodeColor,
-    required this.discardColor,
-    this.branchColor,
+  const RewindGitGraphPainter({
+    required this.row,
+    required this.isSelected,
     required this.nodeCenterY,
+    required this.primaryColor,
+    required this.cardBackground,
+    required this.mutedRailColor,
+    required this.branchLaneColors,
   });
 
-  void _drawDashedLine(
+  Color _colorForLane(
+    int lane, {
+    required bool isActive,
+    required bool dashed,
+  }) {
+    if (isActive) return primaryColor;
+    if (dashed || lane == 0) return mutedRailColor;
+    if (branchLaneColors.isEmpty) return mutedRailColor;
+    return branchLaneColors[(lane - 1) % branchLaneColors.length];
+  }
+
+  void _drawVerticalDashedLine(
     Canvas canvas,
     double x,
     double startY,
     double endY,
     Paint paint,
   ) {
+    if (endY <= startY) return;
     const dash = 3.5;
     const gap = 3.0;
     var y = startY;
@@ -50,197 +66,181 @@ class RewindTimelineRailPainter extends CustomPainter {
     }
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final cy = nodeCenterY.clamp(8.0, size.height - 8.0).toDouble();
-    final nodeRadius = stage == RewindCheckpointStage.target ? 4.2 : 3.2;
-    final gapFromNode = nodeRadius + 3.5;
-
-    if (!isFirst && cy - gapFromNode > 0) {
-      final topPaint = Paint()
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..color = switch (stage) {
-          RewindCheckpointStage.kept => borderColor,
-          RewindCheckpointStage.target => primaryColor.withValues(alpha: 0.65),
-          RewindCheckpointStage.discarded => discardColor,
-        };
-      if (stage == RewindCheckpointStage.discarded) {
-        _drawDashedLine(canvas, cx, 0, cy - gapFromNode, topPaint);
-      } else {
-        canvas.drawLine(Offset(cx, 0), Offset(cx, cy - gapFromNode), topPaint);
+  void _drawCurve(
+    Canvas canvas,
+    double startX,
+    double endX,
+    double endY,
+    Paint paint, {
+    required bool dashed,
+  }) {
+    final path = Path()
+      ..moveTo(startX, 0)
+      ..cubicTo(startX, endY * 0.62, endX, endY * 0.28, endX, endY);
+    if (!dashed) {
+      canvas.drawPath(path, paint);
+      return;
+    }
+    for (final metric in path.computeMetrics()) {
+      const dash = 3.5;
+      const gap = 3.0;
+      var dist = 0.0;
+      while (dist < metric.length) {
+        final next = (dist + dash).clamp(0.0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(dist, next), paint);
+        dist += dash + gap;
       }
-    }
-
-    final shouldDrawBottom =
-        (!isLast || hasContinuationBelow) && cy + gapFromNode < size.height;
-    if (shouldDrawBottom) {
-      final isCutBelow =
-          stage == RewindCheckpointStage.target ||
-          stage == RewindCheckpointStage.discarded;
-      final isContinuationTail = isLast && hasContinuationBelow;
-      final bottomPaint = Paint()
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..color = isCutBelow
-            ? discardColor
-            : (isContinuationTail
-                  ? (branchColor ?? primaryColor.withValues(alpha: 0.55))
-                  : (nextIsTarget
-                        ? primaryColor.withValues(alpha: 0.65)
-                        : borderColor));
-      if (isCutBelow || isContinuationTail) {
-        _drawDashedLine(canvas, cx, cy + gapFromNode, size.height, bottomPaint);
-      } else {
-        canvas.drawLine(
-          Offset(cx, cy + gapFromNode),
-          Offset(cx, size.height),
-          bottomPaint,
-        );
-      }
-    }
-
-    // 存在多版本分叉时，从主轨节点向右侧绘出柔和支路弧线与小支点
-    if (hasBranches) {
-      final resolvedBranchColor =
-          branchColor ?? primaryColor.withValues(alpha: 0.72);
-      final spurPaint = Paint()
-        ..color = resolvedBranchColor
-        ..strokeWidth = 1.35
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round;
-      final tipX = (cx + 7.5).clamp(cx + 4.0, size.width - 2.2).toDouble();
-      final tipY = (cy + 9.5).clamp(cy + 4.0, size.height - 3.0).toDouble();
-      final path = Path()
-        ..moveTo(cx + nodeRadius * 0.55, cy + nodeRadius * 0.45)
-        ..quadraticBezierTo(cx + 6.8, cy + 2.2, tipX, tipY);
-      canvas.drawPath(path, spurPaint);
-      canvas.drawCircle(
-        Offset(tipX, tipY),
-        2.1,
-        Paint()..color = resolvedBranchColor,
-      );
-    }
-
-    switch (stage) {
-      case RewindCheckpointStage.kept:
-        if (hasBranches) {
-          canvas.drawCircle(
-            Offset(cx, cy),
-            nodeRadius + 2.4,
-            Paint()..color = primaryColor.withValues(alpha: 0.14),
-          );
-          canvas.drawCircle(
-            Offset(cx, cy),
-            nodeRadius,
-            Paint()..color = primaryColor.withValues(alpha: 0.85),
-          );
-        } else {
-          canvas.drawCircle(
-            Offset(cx, cy),
-            nodeRadius,
-            Paint()..color = mutedNodeColor,
-          );
-        }
-      case RewindCheckpointStage.target:
-        canvas.drawCircle(
-          Offset(cx, cy),
-          8.0,
-          Paint()..color = primaryColor.withValues(alpha: 0.16),
-        );
-        canvas.drawCircle(
-          Offset(cx, cy),
-          nodeRadius,
-          Paint()..color = primaryColor,
-        );
-      case RewindCheckpointStage.discarded:
-        canvas.drawCircle(
-          Offset(cx, cy),
-          nodeRadius,
-          Paint()
-            ..color = discardColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5,
-        );
     }
   }
 
   @override
-  bool shouldRepaint(covariant RewindTimelineRailPainter oldDelegate) =>
-      isFirst != oldDelegate.isFirst ||
-      isLast != oldDelegate.isLast ||
-      stage != oldDelegate.stage ||
-      nextIsTarget != oldDelegate.nextIsTarget ||
-      hasBranches != oldDelegate.hasBranches ||
-      hasContinuationBelow != oldDelegate.hasContinuationBelow ||
-      primaryColor != oldDelegate.primaryColor ||
-      borderColor != oldDelegate.borderColor ||
-      mutedNodeColor != oldDelegate.mutedNodeColor ||
-      discardColor != oldDelegate.discardColor ||
-      branchColor != oldDelegate.branchColor ||
-      nodeCenterY != oldDelegate.nodeCenterY;
-}
-
-/// 后续保留分支区块左侧的分叉虚线轨道自绘器。
-class RewindContinuationRailPainter extends CustomPainter {
-  final bool connectTop;
-  final Color branchColor;
-  final double nodeCenterY;
-
-  const RewindContinuationRailPainter({
-    required this.connectTop,
-    required this.branchColor,
-    required this.nodeCenterY,
-  });
-
-  @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
     final cy = nodeCenterY.clamp(8.0, size.height - 8.0).toDouble();
-    final linePaint = Paint()
-      ..color = branchColor.withValues(alpha: 0.55)
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
+    final cx = xForLane(row.lane);
 
-    if (connectTop && cy - 7 > 0) {
-      const dash = 3.5;
-      const gap = 3.0;
-      var y = 0.0;
-      while (y < cy - 7) {
-        final segEnd = (y + dash).clamp(0.0, cy - 7).toDouble();
-        canvas.drawLine(Offset(cx, y), Offset(cx, segEnd), linePaint);
-        y += dash + gap;
+    // 1. 贯穿本行的祖先轨道（在分叉曲线与节点下方）
+    for (final pass in row.passThroughLanes) {
+      final px = xForLane(pass.lane);
+      final paint = Paint()
+        ..color = _colorForLane(
+          pass.lane,
+          isActive: pass.isActive,
+          dashed: pass.isDashed,
+        )
+        ..strokeWidth = pass.isActive ? 2.0 : 1.5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      if (pass.isDashed) {
+        _drawVerticalDashedLine(canvas, px, 0, size.height, paint);
+      } else {
+        canvas.drawLine(Offset(px, 0), Offset(px, size.height), paint);
       }
     }
 
-    // 空心分叉节点 + 向右小引线
+    // 2. 入边（直线接父节点或从父轨道平滑分叉拐入）
+    final pLane = row.parentLane;
+    if (pLane != null) {
+      final edgeColor = _colorForLane(
+        row.lane,
+        isActive: row.parentEdgeActive,
+        dashed: row.parentEdgeDashed,
+      );
+      final edgePaint = Paint()
+        ..color = edgeColor
+        ..strokeWidth = row.parentEdgeActive ? 2.0 : 1.5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      if (pLane == row.lane) {
+        if (row.parentEdgeDashed) {
+          _drawVerticalDashedLine(canvas, cx, 0, cy, edgePaint);
+        } else {
+          canvas.drawLine(Offset(cx, 0), Offset(cx, cy), edgePaint);
+        }
+      } else {
+        _drawCurve(
+          canvas,
+          xForLane(pLane),
+          cx,
+          cy,
+          edgePaint,
+          dashed: row.parentEdgeDashed,
+        );
+      }
+    }
+
+    // 3. 出边（沿当前轨道继续向下连接子节点）
+    if (row.hasBottomEdge && cy < size.height) {
+      final bottomPaint = Paint()
+        ..color = _colorForLane(
+          row.lane,
+          isActive: row.bottomEdgeActive,
+          dashed: row.bottomEdgeDashed,
+        )
+        ..strokeWidth = row.bottomEdgeActive ? 2.0 : 1.5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      if (row.bottomEdgeDashed) {
+        _drawVerticalDashedLine(canvas, cx, cy, size.height, bottomPaint);
+      } else {
+        canvas.drawLine(Offset(cx, cy), Offset(cx, size.height), bottomPaint);
+      }
+    }
+
+    // 4. 节点圆点（铺底遮罩防穿线）
+    final node = row.node;
+    final nodeColor = node.isOnActivePath || isSelected
+        ? primaryColor
+        : _colorForLane(
+            row.lane,
+            isActive: false,
+            dashed: node.isHeadContinuation,
+          );
+    final baseRadius = node.isReplyBranch ? 2.8 : 3.4;
+
+    if (node.isHead) {
+      canvas.drawCircle(
+        Offset(cx, cy),
+        7.2,
+        Paint()..color = primaryColor.withValues(alpha: 0.16),
+      );
+      canvas.drawCircle(Offset(cx, cy), 5.0, Paint()..color = cardBackground);
+      canvas.drawCircle(Offset(cx, cy), 3.7, Paint()..color = primaryColor);
+      return;
+    }
+
+    if (isSelected) {
+      canvas.drawCircle(
+        Offset(cx, cy),
+        6.6,
+        Paint()..color = primaryColor.withValues(alpha: 0.14),
+      );
+      canvas.drawCircle(Offset(cx, cy), 4.6, Paint()..color = cardBackground);
+      canvas.drawCircle(Offset(cx, cy), 3.4, Paint()..color = primaryColor);
+      return;
+    }
+
+    if (node.isOnActivePath) {
+      canvas.drawCircle(
+        Offset(cx, cy),
+        baseRadius + 1.3,
+        Paint()..color = cardBackground,
+      );
+      canvas.drawCircle(Offset(cx, cy), baseRadius, Paint()..color = nodeColor);
+      return;
+    }
+
+    // 非活跃支线 / 历史延续：空心圆环节点
     canvas.drawCircle(
       Offset(cx, cy),
-      6.5,
-      Paint()..color = branchColor.withValues(alpha: 0.14),
+      baseRadius + 0.8,
+      Paint()..color = cardBackground,
     );
     canvas.drawCircle(
       Offset(cx, cy),
-      3.5,
+      baseRadius,
       Paint()
-        ..color = branchColor
+        ..color = nodeColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6,
     );
-    canvas.drawLine(
-      Offset(cx + 4.5, cy),
-      Offset(size.width - 1.5, cy),
-      Paint()
-        ..color = branchColor.withValues(alpha: 0.55)
-        ..strokeWidth = 1.3
-        ..strokeCap = StrokeCap.round,
-    );
   }
 
   @override
-  bool shouldRepaint(covariant RewindContinuationRailPainter oldDelegate) =>
-      connectTop != oldDelegate.connectTop ||
-      branchColor != oldDelegate.branchColor ||
-      nodeCenterY != oldDelegate.nodeCenterY;
+  bool shouldRepaint(covariant RewindGitGraphPainter oldDelegate) =>
+      row.rowIndex != oldDelegate.row.rowIndex ||
+      row.lane != oldDelegate.row.lane ||
+      row.parentLane != oldDelegate.row.parentLane ||
+      row.parentEdgeActive != oldDelegate.row.parentEdgeActive ||
+      row.parentEdgeDashed != oldDelegate.row.parentEdgeDashed ||
+      row.hasBottomEdge != oldDelegate.row.hasBottomEdge ||
+      row.bottomEdgeActive != oldDelegate.row.bottomEdgeActive ||
+      row.bottomEdgeDashed != oldDelegate.row.bottomEdgeDashed ||
+      row.passThroughLanes.length != oldDelegate.row.passThroughLanes.length ||
+      row.node.isHead != oldDelegate.row.node.isHead ||
+      row.node.isOnActivePath != oldDelegate.row.node.isOnActivePath ||
+      isSelected != oldDelegate.isSelected ||
+      nodeCenterY != oldDelegate.nodeCenterY ||
+      primaryColor != oldDelegate.primaryColor ||
+      cardBackground != oldDelegate.cardBackground ||
+      mutedRailColor != oldDelegate.mutedRailColor;
 }
