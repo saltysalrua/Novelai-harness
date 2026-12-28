@@ -74,6 +74,7 @@ class ChatImageThumbnail extends StatelessWidget {
             top: -6,
             right: -6,
             child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: context.l10n.chatRemoveAttachmentTooltip,
               child: AppHoverLift(
                 lift: -1.5,

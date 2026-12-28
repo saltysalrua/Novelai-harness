@@ -206,7 +206,11 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
             : null);
 
     if (effectiveTooltip != null) {
-      row = AppTooltip(message: effectiveTooltip, child: row);
+      row = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: effectiveTooltip,
+        child: row,
+      );
     }
 
     return row;

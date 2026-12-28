@@ -242,6 +242,7 @@ class InpaintBottomControlsBar extends StatelessWidget {
                         : null,
                   ),
                   AppTooltip(
+                    triggerMode: TooltipTriggerMode.longPress,
                     message: l10n.inpaintZoomReset,
                     child: AppTactileSurface(
                       key: const Key('inpaint_zoom_reset_text'),

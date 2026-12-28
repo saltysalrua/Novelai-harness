@@ -297,6 +297,7 @@ class AnnotationHistoryStrip extends StatelessWidget {
                   child: SizedBox(
                     width: double.infinity,
                     child: AppTooltip(
+                      triggerMode: TooltipTriggerMode.longPress,
                       message: l10n.annotHistoryImportTooltip,
                       child: AppTactileSurface(
                         tier: AppTactileTier.button,

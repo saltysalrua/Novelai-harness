@@ -109,6 +109,7 @@ class ChatContextStatus extends StatelessWidget {
     final percentText = '${(usage.fraction * 100).round()}%';
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: _tooltipSummary(l10n),
       child: AppTactileSurface(
         key: const ValueKey('chat_context_details'),

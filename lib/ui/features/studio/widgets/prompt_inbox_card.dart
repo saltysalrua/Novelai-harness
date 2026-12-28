@@ -168,6 +168,7 @@ class PromptInboxCard extends StatelessWidget {
                 if (summary.isNotEmpty) ...[
                   SizedBox(height: compact ? 4 : 6),
                   AppTooltip(
+                    triggerMode: TooltipTriggerMode.longPress,
                     message: fullText.isNotEmpty ? fullText : summary,
                     child: Text(
                       summary,

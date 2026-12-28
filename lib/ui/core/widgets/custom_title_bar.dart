@@ -237,6 +237,7 @@ class _AppWindowButtonState extends State<AppWindowButton> {
     );
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: widget.tooltip,
       waitDuration: AppMotionDurations.tooltipChromeDelay,
       excludeFromSemantics: true,

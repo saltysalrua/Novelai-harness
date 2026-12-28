@@ -1268,6 +1268,7 @@ class _AppDropdownPopoverSheetState<T>
                                     }
                                   }),
                               child: AppTooltip(
+                                triggerMode: TooltipTriggerMode.longPress,
                                 message: item.tooltip ?? item.label,
                                 waitDuration: AppMotionDurations.verySlow,
                                 excludeFromSemantics: true,

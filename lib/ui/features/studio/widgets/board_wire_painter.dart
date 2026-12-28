@@ -160,6 +160,7 @@ class BoardCardResizeHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltip,
       child: GestureDetector(
         onPanStart: (_) => onPanStart(),

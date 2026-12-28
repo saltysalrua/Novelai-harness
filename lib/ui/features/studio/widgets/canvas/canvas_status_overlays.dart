@@ -84,6 +84,7 @@ class CanvasParamBadges extends StatelessWidget {
           ],
           if (viewModel != null)
             AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: l10n.canvasEnterAnnotationTooltip,
               child: AppTactilePressable(
                 tier: AppTactileTier.button,
@@ -211,6 +212,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
 
     if (widget.compact) {
       return AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: l10n.canvasCopySeedTooltip,
         child: AppTactilePressable(
           tier: AppTactileTier.button,
@@ -230,6 +232,7 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
     }
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: l10n.canvasCopySeedTooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.button,
@@ -266,6 +269,7 @@ class CanvasSaveButton extends StatelessWidget {
       builder: (context, saving, _) {
         final busy = saving.contains(viewModel.canvas.selectedImage?.id);
         return AppTooltip(
+          triggerMode: TooltipTriggerMode.longPress,
           message: l10n.canvasSaveButtonTooltip,
           child: AppTactilePressable(
             tier: AppTactileTier.button,

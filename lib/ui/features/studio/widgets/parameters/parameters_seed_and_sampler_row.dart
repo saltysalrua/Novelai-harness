@@ -213,6 +213,7 @@ class _SeedInputFieldBox extends StatelessWidget {
             ),
           ),
           AppTooltip(
+            triggerMode: TooltipTriggerMode.longPress,
             message: l10n.paramsSeedTooltip(
               _seedModeShortLabel(l10n, params.seedMode),
               _seedTimingLabel(l10n, params.seedTiming),

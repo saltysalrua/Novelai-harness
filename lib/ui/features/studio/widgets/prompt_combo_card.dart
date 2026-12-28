@@ -190,6 +190,7 @@ class PromptComboCard extends StatelessWidget {
   Widget _buildTitle(BuildContext context) {
     final colors = context.colors;
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: combo.title,
       child: Text(
         combo.title,
@@ -214,6 +215,7 @@ class PromptComboCard extends StatelessWidget {
         ? '$summary\nUC: ${combo.negativePrompt}'
         : summary;
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltipText,
       child: Text(
         summary,

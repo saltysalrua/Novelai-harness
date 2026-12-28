@@ -315,6 +315,7 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
             enableBlur: false,
             child: Center(
               child: AppTooltip(
+                triggerMode: TooltipTriggerMode.longPress,
                 message: l10n.inpaintZoomReset,
                 child: AppTactilePressable(
                   key: const Key('inpaint_zoom_reset_text'),

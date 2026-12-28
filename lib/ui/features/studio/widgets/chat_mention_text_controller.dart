@@ -159,6 +159,7 @@ class CharacterMentionChip extends StatelessWidget {
             semanticLabel: removeTooltip,
             semanticButton: true,
             child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: removeTooltip ?? '',
               child: Padding(
                 padding: const EdgeInsets.all(0.5),
@@ -201,7 +202,11 @@ class CharacterMentionChip extends StatelessWidget {
 
     final tip = tooltip?.trim();
     if (tip != null && tip.isNotEmpty) {
-      chip = AppTooltip(message: tip, child: chip);
+      chip = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
+        message: tip,
+        child: chip,
+      );
     }
     return chip;
   }

@@ -463,6 +463,7 @@ class _PositionPill extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: l10n.charPromptEnterCanvasEditTooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.button,

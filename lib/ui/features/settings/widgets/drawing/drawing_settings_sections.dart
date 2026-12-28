@@ -334,6 +334,7 @@ class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
         : colors.borderHover;
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: widget.tooltip,
       excludeFromSemantics: true,
       child: MouseRegion(

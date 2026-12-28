@@ -508,6 +508,7 @@ class _AnchorCircle extends StatelessWidget {
           ? SystemMouseCursors.grabbing
           : SystemMouseCursors.grab,
       child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: tooltip,
         child: AnimatedContainer(
           duration: duration,

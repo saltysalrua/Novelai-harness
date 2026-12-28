@@ -667,6 +667,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
               children: [
                 for (final gender in NaiCharacterGender.values)
                   AppTooltip(
+                    triggerMode: TooltipTriggerMode.longPress,
                     message: _genderTooltip(l10n, gender),
                     waitDuration: AppMotionDurations.verySlow,
                     child: AppTactileSurface(

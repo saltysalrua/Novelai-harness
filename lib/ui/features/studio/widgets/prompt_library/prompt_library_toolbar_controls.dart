@@ -205,6 +205,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     }
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltip,
       child: SizedBox(
         height: 34,
@@ -283,6 +284,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
           );
         }
         return AppTooltip(
+          triggerMode: TooltipTriggerMode.longPress,
           message: l10n.libraryDataManagement,
           child: SizedBox(
             height: 34,
@@ -353,6 +355,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
       );
     }
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: l10n.libraryReturnToWorkbench,
       child: AppActionButton(
         key: const Key('library_close_button'),

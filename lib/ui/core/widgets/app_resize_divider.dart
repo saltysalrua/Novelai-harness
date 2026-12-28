@@ -593,6 +593,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
     final tooltipMsg = widget.tooltip ?? defaultTooltip;
     if (tooltipMsg.isNotEmpty) {
       content = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: tooltipMsg,
         waitDuration: AppMotionDurations.tooltipChromeDelay,
         excludeFromSemantics: true,

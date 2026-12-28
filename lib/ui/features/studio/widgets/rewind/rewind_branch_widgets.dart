@@ -56,6 +56,7 @@ class RewindBranchSelectorStrip extends StatelessWidget {
             final radius = BorderRadius.circular(AppRadius.pill);
 
             return AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
               message: tooltip,
               waitDuration: AppMotion.resolveDuration(
                 context,
@@ -168,6 +169,7 @@ class RewindInlineBranchSwitcher extends StatelessWidget {
         : '${l10n.chatBranchVersionsTooltip}\n${previews.join('\n')}';
 
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltip,
       waitDuration: AppMotion.resolveDuration(context, AppMotionDurations.fast),
       child: Container(

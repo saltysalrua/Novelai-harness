@@ -493,6 +493,7 @@ class _WatermarkPositionPill extends StatelessWidget {
     final colors = context.colors;
     final foreground = isSelected ? colors.onPrimary : colors.primary;
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: context.l10n.watermarkPositionPillTooltip,
       child: AppTactileSurface(
         tier: AppTactileTier.button,

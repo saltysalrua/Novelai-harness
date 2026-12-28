@@ -532,6 +532,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       controller: _overlayController,
       overlayChildBuilder: _buildOverlay,
       child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: active.label,
         child: GestureDetector(
           key: const Key('mobile_open_composer_button'),

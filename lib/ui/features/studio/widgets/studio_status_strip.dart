@@ -446,6 +446,7 @@ Widget _wrapTooltipIfOverlayPresent(
     return child;
   }
   return AppTooltip(
+    triggerMode: TooltipTriggerMode.longPress,
     message: message,
     waitDuration: AppMotionDurations.verySlow,
     excludeFromSemantics: true,

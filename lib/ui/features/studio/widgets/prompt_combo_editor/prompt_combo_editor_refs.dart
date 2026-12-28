@@ -330,6 +330,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
               if (draft.type.supportsPreferSameOutfit) ...[
                 const SizedBox(width: 6),
                 AppTooltip(
+                  triggerMode: TooltipTriggerMode.longPress,
                   message: l10n.referencePreferSameOutfit,
                   child: AppToolChip(
                     icon: Icons.checkroom_outlined,

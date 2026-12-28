@@ -255,6 +255,7 @@ class _BoardRectAnnotationOverlayState
         onPanEnd: (_) => _finishDrag(),
         onPanCancel: _finishDrag,
         child: AppTooltip(
+          triggerMode: TooltipTriggerMode.longPress,
           message: context.l10n.boardAnnotationResizeRect,
           child: MouseRegion(
             cursor:
@@ -513,6 +514,7 @@ class _PinPortBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: context.l10n.boardAnnotationSelectTooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
@@ -560,6 +562,7 @@ class _AnnotationDeleteChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: tooltip,
       child: AppTactilePressable(
         tier: AppTactileTier.micro,
@@ -608,6 +611,7 @@ class BoardWireSourcePort extends StatelessWidget {
       minWidth: 24.0,
       minHeight: 24.0,
       child: AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: context.l10n.boardWireDragSourceTooltip,
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,

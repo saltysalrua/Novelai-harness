@@ -191,6 +191,7 @@ class PromptSoftActionPill extends StatelessWidget {
 
     if (tooltip != null) {
       pill = AppTooltip(
+        triggerMode: TooltipTriggerMode.longPress,
         message: tooltip!,
         waitDuration: AppMotionDurations.verySlow,
         child: pill,
@@ -220,6 +221,7 @@ class PromptQuietBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: label,
       waitDuration: AppMotionDurations.verySlow,
       child: Container(
@@ -289,6 +291,7 @@ class _PromptCopyIconButtonState extends State<PromptCopyIconButton>
       alpha: AppOpacity.selectedHoverTint,
     );
     return AppTooltip(
+      triggerMode: TooltipTriggerMode.longPress,
       message: widget.tooltip,
       waitDuration: AppMotionDurations.verySlow,
       child: AppTactileSurface(
