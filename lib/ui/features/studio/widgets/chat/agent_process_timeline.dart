@@ -10,10 +10,10 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_call_blocks.dart';
 
-/// Gemini 风格整轮可折叠过程时间线：
-/// - 有最终正文时默认折叠为一行清爽摘要 (`<摘要> ›`)；
-/// - 尚无正文（运行中或纯工具轮次）时默认展开，点击顶部依然可随时收起；
-/// - 展开后呈现共轴纵向时间线：左侧细竖线引导的思考段 + 单色细线图标工具节点 + 底部完成态。
+/// 极简可折叠过程时间线：
+/// - 折叠态为一行清爽摘要（仅运行中显示微动画，零冗余计数胶囊与状态圆点）；
+/// - 有正文时默认收起，纯工具或执行中默认展开；
+/// - 展开后呈共轴纵向时间线，执行完成后自动干净收束，不追加多余尾行。
 class AgentProcessTimeline extends StatefulWidget {
   final String anchorMessageId;
   final List<AgentProcessStep> steps;
@@ -41,7 +41,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
   @override
   void initState() {
     super.initState();
-    // 有正文回复的完成轮次默认收起成一行；纯过程/执行中轮次默认展开方便实时查看
     _expanded = !widget.hasBody || widget.isActiveTurn;
   }
 
@@ -49,20 +48,19 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
   void didUpdateWidget(covariant AgentProcessTimeline oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.forceExpanded != widget.forceExpanded) {
-      // Ctrl+O 全局切换会同步触发视口锚点补偿，必须无动画即时生效避免漂移
       _animateNext = false;
     }
     if (!oldWidget.hasBody && widget.hasBody && !widget.isActiveTurn) {
-      // 从无正文过程步演进为带正文的最终回复时，自动轻柔收起
       _animateNext = true;
       _expanded = false;
     }
   }
 
-  String _buildSummaryLabel(AppLocalizations l10n) {
-    final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
-    final thoughtSteps = widget.steps.whereType<AgentThoughtStep>().toList();
-
+  String _buildSummaryLabel(
+    AppLocalizations l10n,
+    List<AgentToolStep> toolSteps,
+    List<AgentThoughtStep> thoughtSteps,
+  ) {
     if (widget.isActiveTurn) {
       final running = toolSteps.cast<AgentToolStep?>().lastWhere(
         (step) => step!.result == null,
@@ -108,8 +106,17 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
     final colors = context.colors;
     final l10n = context.l10n;
     final effectiveExpanded = _expanded || widget.forceExpanded;
-    final summaryText = _buildSummaryLabel(l10n);
-    final shimmerHeader = widget.isActiveTurn && !effectiveExpanded;
+    final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
+    final thoughtSteps = widget.steps.whereType<AgentThoughtStep>().toList();
+    final hasPendingTool = toolSteps.any((s) => s.result == null);
+    final errorCount = toolSteps
+        .where((s) => s.result?.isError ?? false)
+        .length;
+    final isRunning =
+        widget.isActiveTurn && (hasPendingTool || !widget.hasBody);
+    final summaryText = _buildSummaryLabel(l10n, toolSteps, thoughtSteps);
+    final shimmerHeader = isRunning && !effectiveExpanded;
+    final hasError = !isRunning && errorCount > 0;
 
     return CollapsibleTile(
       key: ValueKey('agent_process_timeline_${widget.anchorMessageId}'),
@@ -118,10 +125,10 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       inlineChevron: true,
       rotateChevronRightToDown: true,
       headerPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
+        horizontal: AppSpacing.xs,
         vertical: AppSpacing.xs,
       ),
-      bodyPadding: const EdgeInsets.only(top: 10, bottom: 2),
+      bodyPadding: const EdgeInsets.only(top: AppSpacing.sm),
       isExpanded: effectiveExpanded,
       animate: _animateNext,
       onToggle: () => setState(() {
@@ -158,7 +165,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                       baseColor: colors.textSecondary,
                       highlightColor: colors.textPrimary,
                       style: const TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                         height: 1.4,
                       ),
@@ -168,10 +175,10 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 13,
                         fontWeight: FontWeight.w500,
                         height: 1.4,
-                        color: colors.textSecondary,
+                        color: hasError ? colors.error : colors.textSecondary,
                       ),
                     ),
             ),
@@ -179,11 +186,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
         ),
       ),
       bodyBuilder: (context) {
-        final toolSteps = widget.steps.whereType<AgentToolStep>().toList();
-        final hasPendingTool = toolSteps.any((s) => s.result == null);
-        final errorCount = toolSteps
-            .where((s) => s.result?.isError ?? false)
-            .length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -192,16 +194,15 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                 // Key 必须挂在 Column 的直接子级 Padding 上，前插思考步骤或追加工具时才能保活各节点折叠态
                 key: _stepKey(widget.steps[i], i),
                 padding: EdgeInsets.only(
-                  bottom: i == widget.steps.length - 1 ? 0 : 10,
+                  bottom: i == widget.steps.length - 1 ? 0 : AppSpacing.sm,
                 ),
                 child: _buildStepNode(context, widget.steps[i]),
               ),
-            if (toolSteps.isNotEmpty)
+            if (widget.isActiveTurn && hasPendingTool)
               Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: _TimelineFooterNode(
-                  isRunning: widget.isActiveTurn && hasPendingTool,
-                  errorCount: errorCount,
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: _TimelineRunningFooter(
+                  label: l10n.chatTimelineFooterRunning,
                 ),
               ),
           ],
@@ -215,7 +216,6 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       AgentThoughtStep() => ValueKey(
         'thought_${step.sourceMessageId}_$stepIndex',
       ),
-      // 协议 ID 在旧历史中可能重复或为空，消息 + 原始 ID + 调用下标保证唯一且保活折叠态
       AgentToolStep() => ValueKey((
         step.sourceMessageId,
         step.call.id,
@@ -240,7 +240,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
   }
 }
 
-/// 时间线内的思考节点：严格与工具图标共轴 (x = 9.0) 的 1px 细竖线 + 清洗后的自然段落
+/// 时间线内的思考节点：与工具图标共轴 (x = 9.0) 的 1px 细竖线 + 清洗后的自然段落
 class _TimelineThoughtNode extends StatefulWidget {
   final String text;
   final bool forceFullText;
@@ -294,8 +294,12 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(left: 8.5, top: 2, bottom: 2),
-      padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),
+      margin: const EdgeInsets.only(
+        left: kChatTimelineTrackAxisOffset,
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+      ),
+      padding: const EdgeInsets.only(left: kChatTimelineThoughtTextIndent),
       decoration: BoxDecoration(
         border: Border(
           left: BorderSide(
@@ -318,13 +322,16 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
           ),
           if (needsTruncate)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: AppTactileSurface(
                 tier: AppTactileTier.micro,
                 onTap: () => setState(() => _showAll = true),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xs,
+                  vertical: AppSpacing.xs,
+                ),
                 semanticLabel: l10n.chatTimelineShowFullReasoning,
                 semanticButton: true,
                 child: Text(
@@ -343,57 +350,36 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
   }
 }
 
-/// 时间线底部收尾状态节点 (`⊙ 已完成` / `正在执行...` / 错误提示)
-class _TimelineFooterNode extends StatelessWidget {
-  final bool isRunning;
-  final int errorCount;
+/// 运行中底部轻量脉动提示（仅存在未返回工具时显示，完成后自动消失）
+class _TimelineRunningFooter extends StatelessWidget {
+  final String label;
 
-  const _TimelineFooterNode({
-    required this.isRunning,
-    required this.errorCount,
-  });
+  const _TimelineRunningFooter({required this.label});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final l10n = context.l10n;
-    final hasError = !isRunning && errorCount > 0;
-    final label = isRunning
-        ? l10n.chatTimelineFooterRunning
-        : hasError
-        ? l10n.chatTimelineFooterErrors(errorCount)
-        : l10n.chatTimelineFooterCompleted;
-    final textColor = hasError ? colors.error : colors.textSecondary;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
           width: kChatTimelineTrackWidth,
-          height: 20,
+          height: 18,
           child: Center(
-            child: isRunning
-                ? SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: Center(
-                      child: AppMatrixDotLoader(
-                        variant: AppMatrixDotVariant.orbit,
-                        rounded: true,
-                        dotSize: 1.9,
-                        gap: 1.4,
-                        baseColor: colors.primary.withValues(alpha: 0.25),
-                        activeColor: colors.primary,
-                      ),
-                    ),
-                  )
-                : Icon(
-                    hasError
-                        ? Icons.error_outline_rounded
-                        : Icons.check_circle_outline_rounded,
-                    size: 15,
-                    color: hasError ? colors.error : colors.textMuted,
-                  ),
+            child: SizedBox(
+              width: 13,
+              height: 13,
+              child: Center(
+                child: AppMatrixDotLoader(
+                  variant: AppMatrixDotVariant.orbit,
+                  rounded: true,
+                  dotSize: 1.8,
+                  gap: 1.3,
+                  baseColor: colors.primary.withValues(alpha: 0.25),
+                  activeColor: colors.primary,
+                ),
+              ),
+            ),
           ),
         ),
         const SizedBox(width: kChatTimelineTrackGap),
@@ -404,10 +390,9 @@ class _TimelineFooterNode extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: textColor,
-                height: 1.4,
+                fontSize: 12,
+                color: colors.textMuted,
+                height: 1.35,
               ),
             ),
           ),

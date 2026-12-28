@@ -89,8 +89,7 @@ void main() {
 
     expect(find.text('回溯对话'), findsOneWidget);
     expect(find.text('取消'), findsOneWidget);
-    expect(find.text('回到此处'), findsOneWidget);
-    expect(find.text('ESC 退出'), findsOneWidget);
+    expect(find.text('从此继续'), findsOneWidget);
   });
 
   testWidgets('AgentChatCard integrates session view and rewind view toggles', (
@@ -413,7 +412,6 @@ Paragraph two''',
     await tester.pump();
 
     expect(find.text('向用户提问'), findsOneWidget);
-    expect(find.text('待确认'), findsOneWidget);
     expect(find.text('请选择生图风格'), findsOneWidget);
     expect(find.text('二次元动漫'), findsOneWidget);
     expect(find.text('写实厚涂'), findsOneWidget);
@@ -469,7 +467,6 @@ Paragraph two''',
     await tester.pump();
 
     expect(find.text('付费确认 (消耗点数)'), findsOneWidget);
-    expect(find.text('待确认'), findsOneWidget);
     expect(find.text('确认生成'), findsOneWidget);
     expect(find.text('取消生图'), findsOneWidget);
 

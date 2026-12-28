@@ -154,6 +154,29 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     await refreshSessions();
   }
 
+  /// 预览回溯到 [messageId] 时是否会同时回滚工作台参数。
+  ///
+  /// 若该时刻存在与当前工作台状态不同的参数快照，返回对应快照时间戳；否则返回 null。
+  DateTime? previewRewindParamsSnapshotAt(String messageId) {
+    AgentMessage? target;
+    for (final msg in _harness.messages) {
+      if (msg.id == messageId) {
+        target = msg;
+        break;
+      }
+    }
+    if (target == null) return null;
+    final snapshot = _paramJournal.snapshotAt(target.createdAt);
+    if (snapshot == null) return null;
+    final current = _host.params;
+    final restored = snapshot.params;
+    final changed =
+        restored.prompt != current.prompt ||
+        restored.negativePrompt != current.negativePrompt ||
+        restored.hasStructuralDiff(current);
+    return changed ? snapshot.at : null;
+  }
+
   /// 回退到指定历史消息（非破坏性移动分支叶子，原后续记录保留为历史分支）。
   ///
   /// 用户消息：截断该条及之后的对话，文本和图片放回输入框，不发送。
@@ -307,6 +330,173 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
 }
 
 mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
+  /// 当前会话完整的轮次级 Git Graph 拓扑（持久化树优先，纯内存消息自动兜底）。
+  SessionTurnGraph get turnGraph {
+    final graph = _sessionLog.turnGraph();
+    if (graph.isEmpty && _harness.messages.isNotEmpty) {
+      return SessionTurnGraphBuilder.fromLinearMessages(_harness.messages);
+    }
+    if (graph.isEmpty || _harness.messages.isEmpty) return graph;
+
+    final byId = <String, AgentMessage>{
+      for (final msg in _harness.messages) msg.id: msg,
+    };
+    final enrichedRows = <SessionGraphRow>[];
+    for (final row in graph.rows) {
+      var node = row.node;
+      if (node.isOnActivePath) {
+        final userMsg = node.userMessageId != null
+            ? byId[node.userMessageId!]
+            : null;
+        if (userMsg != null) {
+          final userImages = userMsg.images.length;
+          if (userImages > node.imageCount) {
+            node = node.copyWith(imageCount: userImages);
+          }
+        }
+      }
+      enrichedRows.add(
+        identical(node, row.node)
+            ? row
+            : SessionGraphRow(
+                node: node,
+                rowIndex: row.rowIndex,
+                lane: row.lane,
+                passThroughLanes: row.passThroughLanes,
+                parentLane: row.parentLane,
+                parentEdgeActive: row.parentEdgeActive,
+                parentEdgeDashed: row.parentEdgeDashed,
+                hasBottomEdge: row.hasBottomEdge,
+                bottomEdgeActive: row.bottomEdgeActive,
+                bottomEdgeDashed: row.bottomEdgeDashed,
+              ),
+      );
+    }
+    return SessionTurnGraph(
+      rows: List.unmodifiable(enrichedRows),
+      laneCount: graph.laneCount,
+      headRowIndex: graph.headRowIndex,
+      branchCount: graph.branchCount,
+    );
+  }
+
+  /// 在 Git Graph 中直接切换/回溯到任意分支的任意轮次节点：
+  /// - `editPrompt == true`：切回该轮提问之前，把原提问与附件放回输入框；
+  /// - `editPrompt == false`：直接把 HEAD 移动到该轮回答末端（支持同分支回退与跨分支精确跳转）。
+  Future<RewindOutcome?> checkoutTurnNode(
+    SessionTurnNode node, {
+    required bool editPrompt,
+  }) async {
+    if (_isChatStreaming) {
+      await abortChat();
+    }
+
+    if (editPrompt) {
+      if (!node.canEditPrompt) return null;
+      final activeUserId = node.userMessageId;
+      if (activeUserId != null &&
+          _harness.messages.any((m) => m.id == activeUserId)) {
+        return rewindToMessage(activeUserId);
+      }
+      if (!node.isBackedBySessionLog || node.userEntryId == null) return null;
+
+      final token = _sessionNavigationGuard.next();
+      final previousSessionId = currentSessionId;
+      final previousLeafEntryId = _sessionLog.currentLeafEntryId;
+      final previousMessages = List<AgentMessage>.of(
+        _harness.messages,
+        growable: false,
+      );
+      final previousParams = _host.params;
+      final previousDraft = _chatDraft;
+
+      _harness.memoryChanged();
+      final snapshot = await _sessionLog.loadExactLeafAsync(node.userEntryId!);
+      if (!isAlive ||
+          !_sessionNavigationGuard.isCurrent(token) ||
+          snapshot == null ||
+          snapshot.messages.isEmpty) {
+        return null;
+      }
+
+      final thinkingChanged = _restoreHistory(snapshot);
+      final targetUser = snapshot.messages.last;
+      final removed = _harness.rewindBeforeMessage(targetUser.id);
+      if (removed != null) {
+        final restoredText = removed.isUserSystemInstruction
+            ? '/sys ${removed.content}'
+            : removed.content;
+        _publishComposerRestore(restoredText, removed.images);
+      }
+      _recomputeSessionUsage();
+      _lastModelError = null;
+      _host.setStatusMessage(_host.l10n.vmRewindToInput);
+      _broadcastLocal();
+      if (thinkingChanged) _host.requestGlobalNotify();
+      unawaited(refreshSessions());
+
+      return RewindOutcome(
+        sessionId: previousSessionId,
+        previousLeafEntryId: previousLeafEntryId,
+        previousMessages: previousMessages,
+        previousParams: previousParams,
+        paramsRewound: false,
+        previousDraft: previousDraft,
+        restoredToInput: true,
+        hiddenMessageCount: 0,
+        hiddenTurnCount: 0,
+        hasSavedBranch: _sessionLog.continuationBranches().isNotEmpty,
+      );
+    }
+
+    // 非编辑模式：移动到该轮回答末端
+    if (node.isHead) return null;
+    final activeTailId = node.tailMessageId;
+    if (node.isOnActivePath &&
+        activeTailId != null &&
+        _harness.messages.any((m) => m.id == activeTailId)) {
+      return rewindToMessage(activeTailId);
+    }
+    if (!node.isBackedBySessionLog) return null;
+
+    final token = _sessionNavigationGuard.next();
+    final previousSessionId = currentSessionId;
+    final previousLeafEntryId = _sessionLog.currentLeafEntryId;
+    final previousMessages = List<AgentMessage>.of(
+      _harness.messages,
+      growable: false,
+    );
+    final previousParams = _host.params;
+    final previousDraft = _chatDraft;
+
+    _harness.memoryChanged();
+    final snapshot = await _sessionLog.loadExactLeafAsync(node.tailEntryId);
+    if (!isAlive ||
+        !_sessionNavigationGuard.isCurrent(token) ||
+        snapshot == null) {
+      return null;
+    }
+
+    final thinkingChanged = _restoreHistory(snapshot);
+    _host.setStatusMessage(_host.l10n.vmBranchSwitched);
+    _broadcastLocal();
+    if (thinkingChanged) _host.requestGlobalNotify();
+    unawaited(refreshSessions());
+
+    return RewindOutcome(
+      sessionId: previousSessionId,
+      previousLeafEntryId: previousLeafEntryId,
+      previousMessages: previousMessages,
+      previousParams: previousParams,
+      paramsRewound: false,
+      previousDraft: previousDraft,
+      restoredToInput: false,
+      hiddenMessageCount: 0,
+      hiddenTurnCount: 0,
+      hasSavedBranch: _sessionLog.continuationBranches().isNotEmpty,
+    );
+  }
+
   /// 当前会话完整的分支树概览（全部独立分支路径与当前叶子下方的后续历史分支）。
   SessionBranchOverview get branchOverview => _sessionLog.branchOverview();
 

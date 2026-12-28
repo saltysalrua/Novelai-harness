@@ -235,3 +235,176 @@ class SessionBranchOverview {
 /// `.context.json` 中保留的叶子指针键：记录当前活跃分支的末端条目 ID，
 /// 使分支切换在重启后仍然生效（由 `SessionLogService` 独占维护，不暴露给 Harness）。
 const String kSessionLeafEntryIdKey = r'harness$leafEntryId';
+
+/// 会话轮次级 Git Graph 节点：将一次用户提问及其紧随的线性回复链归并为一个节点；
+/// 若同轮回复产生多版本分叉，则派生出 `isReplyBranch == true` 的回复分支子节点。
+class SessionTurnNode {
+  final String id;
+  final String? parentNodeId;
+
+  /// 该轮用户提问对应的 JSONL 条目 ID（纯回复分支节点时为 null）
+  final String? userEntryId;
+
+  /// 活跃路径或内存兜底消息中的用户消息 ID（用于直接走内存回溯）
+  final String? userMessageId;
+
+  /// 「从此继续 / 切到此处」对应的目标末端条目 ID
+  final String tailEntryId;
+
+  /// 活跃路径或内存兜底消息中的末端回复消息 ID
+  final String? tailMessageId;
+
+  /// 从该分支根节点起算的 1-based 轮次序号
+  final int turnNumber;
+
+  /// 用户提问摘要文本
+  final String userPreview;
+
+  /// 助手最终回复摘要文本（已剥离内部回复标记）
+  final String assistantPreview;
+
+  /// 本轮工具调用结果条数
+  final int toolCount;
+
+  /// 本轮附带或产出的图片总数
+  final int imageCount;
+
+  /// 节点时间戳
+  final DateTime? timestamp;
+
+  /// 是否位于当前活跃路径（Root → HEAD）
+  final bool isOnActivePath;
+
+  /// 是否为当前活跃叶子（HEAD）
+  final bool isHead;
+
+  /// 是否位于 HEAD 下方的未丢失历史延续路径上
+  final bool isHeadContinuation;
+
+  /// 是否为仅包含助手回复的分叉节点（无新用户提问）
+  final bool isReplyBranch;
+
+  /// 本轮是否已有助手回复或工具执行记录
+  final bool hasResponse;
+
+  /// 是否关联真实持久化 JSONL 条目（测试用纯内存消息兜底时为 false）
+  final bool isBackedBySessionLog;
+
+  const SessionTurnNode({
+    required this.id,
+    required this.tailEntryId,
+    required this.turnNumber,
+    this.parentNodeId,
+    this.userEntryId,
+    this.userMessageId,
+    this.tailMessageId,
+    this.userPreview = '',
+    this.assistantPreview = '',
+    this.toolCount = 0,
+    this.imageCount = 0,
+    this.timestamp,
+    this.isOnActivePath = false,
+    this.isHead = false,
+    this.isHeadContinuation = false,
+    this.isReplyBranch = false,
+    this.hasResponse = false,
+    this.isBackedBySessionLog = true,
+  });
+
+  bool get canEditPrompt =>
+      !isReplyBranch &&
+      ((isBackedBySessionLog &&
+              userEntryId != null &&
+              userEntryId!.isNotEmpty) ||
+          (userMessageId != null && userMessageId!.isNotEmpty));
+
+  SessionTurnNode copyWith({
+    String? userMessageId,
+    String? tailMessageId,
+    String? userPreview,
+    String? assistantPreview,
+    int? toolCount,
+    int? imageCount,
+    DateTime? timestamp,
+    bool? hasResponse,
+  }) {
+    return SessionTurnNode(
+      id: id,
+      parentNodeId: parentNodeId,
+      userEntryId: userEntryId,
+      userMessageId: userMessageId ?? this.userMessageId,
+      tailEntryId: tailEntryId,
+      tailMessageId: tailMessageId ?? this.tailMessageId,
+      turnNumber: turnNumber,
+      userPreview: userPreview ?? this.userPreview,
+      assistantPreview: assistantPreview ?? this.assistantPreview,
+      toolCount: toolCount ?? this.toolCount,
+      imageCount: imageCount ?? this.imageCount,
+      timestamp: timestamp ?? this.timestamp,
+      isOnActivePath: isOnActivePath,
+      isHead: isHead,
+      isHeadContinuation: isHeadContinuation,
+      isReplyBranch: isReplyBranch,
+      hasResponse: hasResponse ?? this.hasResponse,
+      isBackedBySessionLog: isBackedBySessionLog,
+    );
+  }
+}
+
+/// Git Graph 单行中自顶向下贯穿的祖先轨道段
+class SessionGraphLanePass {
+  final int lane;
+  final bool isActive;
+  final bool isDashed;
+
+  const SessionGraphLanePass({
+    required this.lane,
+    this.isActive = false,
+    this.isDashed = false,
+  });
+}
+
+/// Git Graph 预计算视觉行（轨道几何信息全量预计算，渲染层零拓扑推导）
+class SessionGraphRow {
+  final SessionTurnNode node;
+  final int rowIndex;
+  final int lane;
+  final List<SessionGraphLanePass> passThroughLanes;
+  final int? parentLane;
+  final bool parentEdgeActive;
+  final bool parentEdgeDashed;
+  final bool hasBottomEdge;
+  final bool bottomEdgeActive;
+  final bool bottomEdgeDashed;
+
+  const SessionGraphRow({
+    required this.node,
+    required this.rowIndex,
+    required this.lane,
+    this.passThroughLanes = const [],
+    this.parentLane,
+    this.parentEdgeActive = false,
+    this.parentEdgeDashed = false,
+    this.hasBottomEdge = false,
+    this.bottomEdgeActive = false,
+    this.bottomEdgeDashed = false,
+  });
+}
+
+/// 完整会话轮次 Git Graph 拓扑快照
+class SessionTurnGraph {
+  final List<SessionGraphRow> rows;
+  final int laneCount;
+  final int headRowIndex;
+  final int branchCount;
+
+  const SessionTurnGraph({
+    this.rows = const [],
+    this.laneCount = 1,
+    this.headRowIndex = -1,
+    this.branchCount = 0,
+  });
+
+  bool get isEmpty => rows.isEmpty;
+  bool get isNotEmpty => rows.isNotEmpty;
+}

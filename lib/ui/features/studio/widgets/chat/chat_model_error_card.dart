@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -8,12 +9,14 @@ import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 
-/// Agent 卡片内嵌的模型调用错误卡片（纯参数驱动，不写入 LLM 协议历史）
-class ChatModelErrorCard extends StatelessWidget {
+/// 模型调用错误卡片：单层轻着色容器 + 柔和灰字模型尾注 + 单行底部操作与按需展开重试记录。
+class ChatModelErrorCard extends StatefulWidget {
   final String message;
   final String? modelLabel;
   final List<String> attemptReasons;
@@ -31,15 +34,22 @@ class ChatModelErrorCard extends StatelessWidget {
     this.onRetryUntilSuccess,
   });
 
+  @override
+  State<ChatModelErrorCard> createState() => _ChatModelErrorCardState();
+}
+
+class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
+  bool _historyExpanded = false;
+
   String _buildCopyText() {
     final buf = StringBuffer();
-    if (modelLabel != null && modelLabel!.trim().isNotEmpty) {
-      buf.writeln('[${modelLabel!.trim()}]');
+    if (widget.modelLabel != null && widget.modelLabel!.trim().isNotEmpty) {
+      buf.writeln('[${widget.modelLabel!.trim()}]');
     }
-    buf.write(message.trim());
-    if (attemptReasons.isNotEmpty) {
+    buf.write(widget.message.trim());
+    if (widget.attemptReasons.isNotEmpty) {
       buf.writeln();
-      for (final reason in attemptReasons) {
+      for (final reason in widget.attemptReasons) {
         buf.writeln(reason);
       }
     }
@@ -54,24 +64,23 @@ class ChatModelErrorCard extends StatelessWidget {
     final dismissTooltip = l10n?.chatModelErrorDismissTooltip ?? '关闭错误提示';
     final copyTooltip = l10n?.chatCopyMessageTooltip ?? '复制内容';
     final copiedTooltip = l10n?.commonCopied ?? '已复制';
-    final label = modelLabel?.trim();
+    final label = widget.modelLabel?.trim();
+    final hasActions =
+        widget.onQuickRetry != null || widget.onRetryUntilSuccess != null;
+    final hasHistory = widget.attemptReasons.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: AppSoftContainer(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.sm,
-          10,
-        ),
+        radius: AppRadius.lg,
+        padding: const EdgeInsets.all(AppSpacing.md),
         backgroundColor: Color.alphaBlend(
-          colors.error.withValues(alpha: context.isDarkMode ? 0.12 : 0.08),
+          colors.error.withValues(alpha: context.isDarkMode ? 0.11 : 0.065),
           colors.cardBackground,
         ),
         border: Border.all(
           color: colors.error.withValues(
-            alpha: context.isFlatShadowMode ? 0.42 : 0.22,
+            alpha: context.isFlatShadowMode ? 0.38 : 0.20,
           ),
         ),
         child: Column(
@@ -92,7 +101,7 @@ class ChatModelErrorCard extends StatelessWidget {
                           color: colors.error,
                         ),
                         label: title,
-                        gap: 5,
+                        gap: AppSpacing.xs,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -100,7 +109,7 @@ class ChatModelErrorCard extends StatelessWidget {
                         ),
                       ),
                       if (label != null && label.isNotEmpty) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xs),
                         Flexible(
                           child: Text(
                             '· $label',
@@ -128,7 +137,7 @@ class ChatModelErrorCard extends StatelessWidget {
                         copyTooltip: copyTooltip,
                         copiedTooltip: copiedTooltip,
                       ),
-                      if (onDismiss != null)
+                      if (widget.onDismiss != null)
                         AppIconButton(
                           key: const ValueKey(
                             'chat_model_error_dismiss_button',
@@ -140,115 +149,130 @@ class ChatModelErrorCard extends StatelessWidget {
                           iconColor: colors.textSecondary,
                           tooltip: dismissTooltip,
                           variant: AppIconButtonVariant.ghost,
-                          onPressed: onDismiss,
+                          onPressed: widget.onDismiss,
                         ),
                     ],
                   ),
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: AppSpacing.xs,
-                right: AppSpacing.xs,
-              ),
-              child: BoundedSelectableText(
-                text: message,
-                maxHeight: 220,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.45,
-                  color: colors.textPrimary,
-                ),
+            const SizedBox(height: AppSpacing.xs),
+            BoundedSelectableText(
+              text: widget.message.trim(),
+              maxHeight: 180,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.48,
+                color: colors.textPrimary,
               ),
             ),
-            if (attemptReasons.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              CollapsibleTile(
-                margin: EdgeInsets.zero,
-                borderRadius: AppRadius.sm,
-                inlineChevron: true,
-                rotateChevronRightToDown: true,
-                headerPadding: const EdgeInsets.symmetric(
-                  horizontal: 0,
-                  vertical: 2,
-                ),
-                bodyPadding: const EdgeInsets.fromLTRB(
-                  0,
-                  AppSpacing.xs,
-                  AppSpacing.xs,
-                  2,
-                ),
-                header: SelectionContainer.disabled(
-                  child: Text(
-                    l10n?.chatModelErrorRetryHistory(attemptReasons.length) ??
-                        '重试记录（${attemptReasons.length} 次）',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                bodyBuilder: (context) => AppSoftContainer(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  radius: AppRadius.sm,
-                  backgroundColor: colors.cardBackground,
-                  elevation: AppSurfaceElevation.control,
-                  child: BoundedSelectableText(
-                    text: attemptReasons.join('\n'),
-                    maxHeight: 160,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontFamily: AppTheme.monoFontFamily,
-                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      color: colors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            if (onQuickRetry != null || onRetryUntilSuccess != null) ...[
+            if (hasHistory || hasActions) ...[
               const SizedBox(height: AppSpacing.sm),
               SelectionContainer.disabled(
-                child: Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
+                child: Row(
                   children: [
-                    if (onQuickRetry != null)
+                    if (hasHistory)
+                      AppTactileSurface(
+                        key: const ValueKey('chat_model_error_history_toggle'),
+                        tier: AppTactileTier.micro,
+                        onTap: () => setState(
+                          () => _historyExpanded = !_historyExpanded,
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+                        hoverColor: colors.cardBackground.withValues(
+                          alpha: 0.55,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xs,
+                        ),
+                        semanticButton: true,
+                        child: AppIconLabel(
+                          leading: Icon(
+                            _historyExpanded
+                                ? Icons.keyboard_arrow_down_rounded
+                                : Icons.keyboard_arrow_right_rounded,
+                            size: 14,
+                            color: colors.textMuted,
+                          ),
+                          label:
+                              l10n?.chatModelErrorRetryHistory(
+                                widget.attemptReasons.length,
+                              ) ??
+                              '${widget.attemptReasons.length} 次重试',
+                          gap: AppSpacing.xs,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    const Spacer(),
+                    if (widget.onRetryUntilSuccess != null)
+                      AppActionButton(
+                        key: const ValueKey(
+                          'chat_model_error_retry_until_success',
+                        ),
+                        label: l10n?.chatModelErrorRetryUntilSuccess ?? '持续重试',
+                        variant: AppActionButtonVariant.ghost,
+                        height: 28,
+                        radius: AppRadius.pill,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        onPressed: widget.onRetryUntilSuccess,
+                      ),
+                    if (widget.onQuickRetry != null) ...[
+                      if (widget.onRetryUntilSuccess != null)
+                        const SizedBox(width: AppSpacing.xs),
                       AppActionButton(
                         key: const ValueKey('chat_model_error_quick_retry'),
                         icon: Icons.refresh_rounded,
-                        label: l10n?.chatModelErrorQuickRetry ?? '快速重试',
+                        label: l10n?.chatModelErrorQuickRetry ?? '重试',
                         variant: AppActionButtonVariant.primary,
                         height: 28,
                         radius: AppRadius.pill,
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
                         ),
-                        onPressed: onQuickRetry,
+                        onPressed: widget.onQuickRetry,
                       ),
-                    if (onRetryUntilSuccess != null)
-                      AppActionButton(
-                        key: const ValueKey(
-                          'chat_model_error_retry_until_success',
-                        ),
-                        icon: Icons.all_inclusive_rounded,
-                        label:
-                            l10n?.chatModelErrorRetryUntilSuccess ?? '重试直到成功',
-                        variant: AppActionButtonVariant.outlined,
-                        height: 28,
-                        radius: AppRadius.pill,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                        ),
-                        onPressed: onRetryUntilSuccess,
-                      ),
+                    ],
                   ],
                 ),
               ),
             ],
+            if (hasHistory)
+              AppPanelReveal(
+                visible: _historyExpanded,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.micro,
+                enableBlur: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Divider(
+                      height: AppSpacing.md,
+                      color: colors.error.withValues(alpha: 0.16),
+                    ),
+                    BoundedSelectableText(
+                      text: widget.attemptReasons.join('\n'),
+                      maxHeight: 150,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        color: colors.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

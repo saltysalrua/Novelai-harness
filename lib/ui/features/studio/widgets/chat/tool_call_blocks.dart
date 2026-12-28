@@ -9,12 +9,14 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_edge_selection.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart'
     show summarizeToolArguments;
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
@@ -24,6 +26,8 @@ const double kChatTimelineTrackWidth = 18.0;
 const double kChatTimelineTrackGap = 10.0;
 const double kChatTimelineContentIndent =
     kChatTimelineTrackWidth + kChatTimelineTrackGap;
+const double kChatTimelineTrackAxisOffset = 8.5;
+const double kChatTimelineThoughtTextIndent = kChatTimelineContentIndent - 9.5;
 
 typedef ToolDisplayMeta = ({String title, String subtitle});
 
@@ -189,10 +193,10 @@ IconData toolSemanticIcon(String toolName) {
   return Icons.build_outlined;
 }
 
-/// 时间线工具步骤行 (Gemini 极简去框时间线风格):
-/// 左侧 18px 轨道居中放置 15px 细线语义图标，文字精准对齐 x = 28.0，无吵闹右侧箭头；
-/// 点击整行平滑展开下方缩进对齐的 JSON 入参与完整输出面板。
-class ToolCallBlock extends StatelessWidget {
+/// 时间线工具步骤行：
+/// 未展开时无边框单行展示；点击展开为单层轻底色卡片（零嵌套子盒、零工程标题行），
+/// 默认呈现清爽的紧凑键值列表，右上角极轻 `{}` 图标按需切回原始 JSON。
+class ToolCallBlock extends StatefulWidget {
   final ToolCall call;
   final AgentMessage? result;
   final bool isActive;
@@ -209,18 +213,25 @@ class ToolCallBlock extends StatelessWidget {
   });
 
   @override
+  State<ToolCallBlock> createState() => _ToolCallBlockState();
+}
+
+class _ToolCallBlockState extends State<ToolCallBlock> {
+  bool _showRawJson = false;
+  final Set<String> _expandedKeys = <String>{};
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final pairedResult = result;
-    final running = pairedResult == null && isActive;
+    final pairedResult = widget.result;
+    final running = pairedResult == null && widget.isActive;
     final isError = pairedResult?.isError ?? false;
-    final meta = describeToolStep(call, pairedResult, l10n);
+    final meta = describeToolStep(widget.call, pairedResult, l10n);
 
-    // 针对 run_pipeline 单步场景也自动匹配子步骤的语义图标
-    var effectiveIconTool = call.name;
-    if (call.name == 'run_pipeline') {
-      if (call.arguments['steps'] case [
+    var effectiveIconTool = widget.call.name;
+    if (widget.call.name == 'run_pipeline') {
+      if (widget.call.arguments['steps'] case [
         final Map<Object?, Object?> firstStep,
       ]) {
         final sub = firstStep['tool']?.toString().trim() ?? '';
@@ -287,10 +298,13 @@ class ToolCallBlock extends StatelessWidget {
           margin: EdgeInsets.zero,
           borderRadius: AppRadius.md,
           showChevron: false,
-          headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
+          headerPadding: const EdgeInsets.symmetric(
+            horizontal: 0,
+            vertical: AppSpacing.xs,
+          ),
           bodyPadding: const EdgeInsets.fromLTRB(
             kChatTimelineContentIndent,
-            6,
+            AppSpacing.xs,
             AppSpacing.xs,
             AppSpacing.xs,
           ),
@@ -340,59 +354,13 @@ class ToolCallBlock extends StatelessWidget {
               ],
             ],
           ),
-          bodyBuilder: (context) => Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: colors.elevatedBackground.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (call.name != meta.title)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      call.name,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ),
-                SelectableText(
-                  const JsonEncoder.withIndent('  ').convert(call.arguments),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontFamily: AppTheme.monoFontFamily,
-                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                    color: colors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                if (pairedResult != null &&
-                    pairedResult.content.isNotEmpty) ...[
-                  Divider(height: 14, color: colors.borderSubtle),
-                  BoundedSelectableText(
-                    text: pairedResult.content,
-                    maxHeight: 280,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontFamily: AppTheme.monoFontFamily,
-                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      color: isError ? colors.error : colors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+          bodyBuilder: (context) => _buildExpandedSurface(
+            context,
+            pairedResult: pairedResult,
+            isError: isError,
           ),
         ),
-        if (showInlineImage && (pairedResult?.hasToolImage ?? false))
+        if (widget.showInlineImage && (pairedResult?.hasToolImage ?? false))
           ToolOutputImagePreview(
             filePath: pairedResult!.imageFilePath,
             bytes: pairedResult.imageFilePath == null
@@ -403,9 +371,228 @@ class ToolCallBlock extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildExpandedSurface(
+    BuildContext context, {
+    required AgentMessage? pairedResult,
+    required bool isError,
+  }) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final args = widget.call.arguments;
+    final hasArgs = args.isNotEmpty;
+    final hasResult =
+        pairedResult != null && pairedResult.content.trim().isNotEmpty;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.elevatedBackground.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: isError
+              ? colors.error.withValues(alpha: 0.25)
+              : colors.borderSubtle,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (hasArgs)
+            Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xxl),
+                  child: _showRawJson
+                      ? SelectableText(
+                          const JsonEncoder.withIndent('  ').convert(args),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                            color: colors.textSecondary,
+                            height: 1.45,
+                          ),
+                        )
+                      : _ToolCompactKeyValueList(
+                          arguments: args,
+                          expandedKeys: _expandedKeys,
+                          onToggleKey: (key) => setState(() {
+                            if (!_expandedKeys.remove(key)) {
+                              _expandedKeys.add(key);
+                            }
+                          }),
+                        ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: SelectionContainer.disabled(
+                    child: AppIconButton(
+                      key: const ValueKey('tool_raw_json_toggle'),
+                      icon: _showRawJson
+                          ? Icons.notes_rounded
+                          : Icons.data_object_rounded,
+                      size: 22,
+                      iconSize: 13.5,
+                      radius: AppRadius.sm,
+                      iconColor: _showRawJson
+                          ? colors.primary
+                          : colors.textMuted,
+                      tooltip: l10n.chatToolToggleJsonTooltip,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: () =>
+                          setState(() => _showRawJson = !_showRawJson),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          if (hasArgs && hasResult)
+            Divider(height: AppSpacing.md, color: colors.borderSubtle),
+          if (hasResult)
+            Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xxl),
+                  child: BoundedSelectableText(
+                    text: pairedResult.content,
+                    maxHeight: 260,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      color: isError ? colors.error : colors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: SelectionContainer.disabled(
+                    child: MessageCopyButton(
+                      text: pairedResult.content,
+                      size: 22,
+                      iconColor: colors.textMuted,
+                      copyTooltip: l10n.chatCopyMessageTooltip,
+                      copiedTooltip: l10n.commonCopied,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }
 
-/// 独立工具结果块 (无前序配对调用时的兜底渲染，同样采用极简去框时间线风格)
+class _ToolCompactKeyValueList extends StatelessWidget {
+  final Map<String, dynamic> arguments;
+  final Set<String> expandedKeys;
+  final ValueChanged<String> onToggleKey;
+
+  const _ToolCompactKeyValueList({
+    required this.arguments,
+    required this.expandedKeys,
+    required this.onToggleKey,
+  });
+
+  static const int _truncateCharLimit = 160;
+
+  String _formatValue(Object? value) {
+    if (value == null) return 'null';
+    if (value is String) return value;
+    if (value is num || value is bool) return value.toString();
+    try {
+      return const JsonEncoder.withIndent('  ').convert(value);
+    } catch (_) {
+      return value.toString();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final entries = arguments.entries.toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < entries.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.xs),
+          Builder(
+            builder: (context) {
+              final entry = entries[i];
+              final formatted = _formatValue(entry.value);
+              final lineCount = '\n'.allMatches(formatted).length + 1;
+              final canTruncate =
+                  formatted.length > _truncateCharLimit || lineCount > 3;
+              final isExpanded = expandedKeys.contains(entry.key);
+              final displayValue = canTruncate && !isExpanded
+                  ? (formatted.length > _truncateCharLimit
+                        ? '${formatted.substring(0, _truncateCharLimit)}…'
+                        : '${formatted.split('\n').take(3).join('\n')}…')
+                  : formatted;
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 64,
+                      maxWidth: 112,
+                    ),
+                    child: Text(
+                      entry.key,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        color: colors.textMuted,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: canTruncate ? () => onToggleKey(entry.key) : null,
+                      child: SelectableText(
+                        displayValue,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFamily: entry.value is String
+                              ? null
+                              : AppTheme.monoFontFamily,
+                          fontFamilyFallback: entry.value is String
+                              ? null
+                              : AppTheme.monoFontFamilyFallback,
+                          color: colors.textPrimary,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 独立工具结果块 (无前序配对调用时的兜底渲染，与工具步骤保持同一单层轻卡片风格)
 class ToolResultBlock extends StatelessWidget {
   final AgentMessage message;
 
@@ -430,7 +617,7 @@ class ToolResultBlock extends StatelessWidget {
         : colors.textPrimary.withValues(alpha: 0.85);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -445,7 +632,7 @@ class ToolResultBlock extends StatelessWidget {
             ),
             bodyPadding: const EdgeInsets.fromLTRB(
               kChatTimelineContentIndent,
-              6,
+              AppSpacing.xs,
               AppSpacing.xs,
               AppSpacing.xs,
             ),
@@ -497,21 +684,48 @@ class ToolResultBlock extends StatelessWidget {
             ),
             bodyBuilder: (context) => Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: colors.elevatedBackground.withValues(alpha: 0.7),
+                color: colors.elevatedBackground.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: BoundedSelectableText(
-                text: message.content,
-                maxHeight: 320,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                  color: message.isError ? colors.error : colors.textSecondary,
-                  height: 1.45,
+                border: Border.all(
+                  color: message.isError
+                      ? colors.error.withValues(alpha: 0.25)
+                      : colors.borderSubtle,
                 ),
+              ),
+              child: Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: AppSpacing.xxl),
+                    child: BoundedSelectableText(
+                      text: message.content,
+                      maxHeight: 280,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        color: message.isError
+                            ? colors.error
+                            : colors.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: SelectionContainer.disabled(
+                      child: MessageCopyButton(
+                        text: message.content,
+                        size: 22,
+                        iconColor: colors.textMuted,
+                        copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                        copiedTooltip: l10n?.commonCopied ?? '已复制',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -550,7 +764,7 @@ class ToolOutputImagePreview extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final panelWidth = constraints.maxWidth;

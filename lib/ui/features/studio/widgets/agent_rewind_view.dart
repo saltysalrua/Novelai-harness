@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -10,30 +9,22 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
-import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
-import 'package:novelai_harness/ui/features/studio/view_models/chat_checkpoints.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_branch_widgets.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_docks.dart';
-import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_rail_painter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/rewind/rewind_timeline_row.dart';
 
-/// 对话历史时刻回溯视图 (桌面端无缝卡片 + 移动端 3-Shape 毛玻璃全出血时间线)
+/// 对话历史回溯视图（Git Graph 多轨分支图）
 ///
-/// 特性：
-/// - 左侧真实时间线轨道：选中某轮后，上游保留、当前高亮、下游待撤回轮次自动降权并切换虚线红轨，
-///   无需冗长静态科普条即可一眼看清回溯影响范围。
-/// - 零延迟单击选中（移除阻塞手势识别的 `onDoubleTap`），桌面端保留快速双击与键盘 `↑/↓/Enter/Esc`。
-/// - 展示用户图片附件计数、剥离内部 `ReplyMarker` 的助手回复摘要及折叠后的工具调用概要。
+/// 交互模型：
+/// - 将整个会话的所有分支与历史延续一次铺开，活跃路径固定在最左主轨；
+/// - 单击任意节点即可选中，底部提供「从此继续 / 切到此处」与「改写提问」两项动作；
+/// - 桌面端双击节点直接执行主动作；键盘支持 `↑/↓` 移动、`Enter` 确认、`E` 改写提问、`Esc` 返回。
 class AgentRewindView extends StatefulWidget {
   final ChatSessionController controller;
   final VoidCallback onBack;
@@ -57,8 +48,8 @@ class AgentRewindView extends StatefulWidget {
 }
 
 class _AgentRewindViewState extends State<AgentRewindView> {
-  int? _selectedCheckpointIndex;
-  int? _lastTappedIndex;
+  String? _selectedNodeId;
+  String? _lastTappedNodeId;
   DateTime? _lastTapAt;
   final FocusNode _focusNode = FocusNode();
   final SmoothWheelScrollController _scrollController =
@@ -66,11 +57,8 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   final BackdropKey _compactBackdropKey = BackdropKey();
   final AppFloatingDockMotionController _blurMotionController =
       AppFloatingDockMotionController();
-  final Map<int, GlobalKey> _itemKeys = {};
-  bool _confirming = false;
-  bool _switchingBranch = false;
-
-  bool get _busy => _confirming || _switchingBranch;
+  final Map<String, GlobalKey> _rowKeys = {};
+  bool _busy = false;
 
   @override
   void initState() {
@@ -78,7 +66,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _focusNode.requestFocus();
-      if (_scrollController.hasClients &&
+      final graph = widget.controller.turnGraph;
+      if (graph.headRowIndex >= 0 && graph.headRowIndex < graph.rows.length) {
+        final headId = graph.rows[graph.headRowIndex].node.id;
+        _scrollToNode(headId, animate: false);
+      } else if (_scrollController.hasClients &&
           _scrollController.position.hasContentDimensions) {
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       }
@@ -103,66 +95,104 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     return false;
   }
 
-  List<ChatCheckpoint> _extractCheckpoints() =>
-      extractChatCheckpoints(widget.controller.messages);
-
-  String _formatTime(DateTime? dt) {
+  String _formatShortTime(DateTime? dt) {
     if (dt == null) return '';
     final local = dt.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(local.hour)}:${two(local.minute)}:${two(local.second)}';
+    return '${two(local.hour)}:${two(local.minute)}';
   }
 
-  void _scrollToCheckpoint(int index) {
-    final ctx = _itemKeys[index]?.currentContext;
+  void _scrollToNode(String nodeId, {bool animate = true}) {
+    final ctx = _rowKeys[nodeId]?.currentContext;
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
-        duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+        duration: animate
+            ? AppMotion.resolveDuration(context, AppMotionDurations.quick)
+            : Duration.zero,
         curve: AppMotionCurves.smoothOut,
         alignment: 0.5,
       );
     }
   }
 
-  void _handleCardTap(int index, List<ChatCheckpoint> checkpoints) {
+  int _selectedIndexIn(SessionTurnGraph graph) {
+    final id = _selectedNodeId;
+    if (id == null) return -1;
+    for (var i = 0; i < graph.rows.length; i++) {
+      if (graph.rows[i].node.id == id) return i;
+    }
+    return -1;
+  }
+
+  RewindNodeActionPlan? _buildPlan(SessionTurnGraph graph) {
+    final idx = _selectedIndexIn(graph);
+    if (idx < 0) return null;
+    final node = graph.rows[idx].node;
+
+    String? paramsTime;
+    if (node.isOnActivePath) {
+      final targetMsgId = node.isHead || !node.hasResponse
+          ? node.userMessageId
+          : node.tailMessageId;
+      if (targetMsgId != null) {
+        final snapshotAt = widget.controller.previewRewindParamsSnapshotAt(
+          targetMsgId,
+        );
+        if (snapshotAt != null) {
+          paramsTime = _formatShortTime(snapshotAt);
+        }
+      }
+    }
+
+    return RewindNodeActionPlan(
+      node: node,
+      paramsSnapshotTimeLabel: paramsTime,
+    );
+  }
+
+  void _handleTapNode(SessionTurnNode node) {
     if (_busy) return;
     _focusNode.requestFocus();
     final now = DateTime.now();
-    final isQuickDoubleTap =
+    final isDoubleTap =
         !widget.compact &&
-        _selectedCheckpointIndex == index &&
-        _lastTappedIndex == index &&
+        _lastTappedNodeId == node.id &&
         _lastTapAt != null &&
-        now.difference(_lastTapAt!) <= const Duration(milliseconds: 350);
-    _lastTappedIndex = index;
+        now.difference(_lastTapAt!) <= const Duration(milliseconds: 340);
+    _lastTappedNodeId = node.id;
     _lastTapAt = now;
-    if (isQuickDoubleTap) {
-      unawaited(_confirmRewind(checkpoints));
+
+    if (isDoubleTap) {
+      final plan = RewindNodeActionPlan(node: node);
+      if (plan.canCheckoutHere) {
+        unawaited(_executeAction(node, editPrompt: false));
+      } else if (plan.canEditPrompt) {
+        unawaited(_executeAction(node, editPrompt: true));
+      }
       return;
     }
-    if (widget.compact && _selectedCheckpointIndex != index) {
-      AppHaptics.selection();
+
+    if (_selectedNodeId != node.id) {
+      if (widget.compact) AppHaptics.selection();
+      setState(() => _selectedNodeId = node.id);
     }
-    setState(() => _selectedCheckpointIndex = index);
   }
 
-  Future<void> _confirmRewind(List<ChatCheckpoint> checkpoints) async {
-    final selected = _selectedCheckpointIndex;
-    if (_busy ||
-        selected == null ||
-        selected < 0 ||
-        selected >= checkpoints.length) {
-      return;
-    }
-
-    final target = checkpoints[selected];
-    setState(() => _confirming = true);
+  Future<void> _executeAction(
+    SessionTurnNode node, {
+    required bool editPrompt,
+  }) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     RewindOutcome? outcome;
     try {
-      outcome = await widget.controller.rewindToMessage(target.userMessage.id);
+      outcome = await widget.controller.checkoutTurnNode(
+        node,
+        editPrompt: editPrompt,
+      );
     } finally {
-      if (mounted) setState(() => _confirming = false);
+      if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
     widget.onBack();
@@ -171,24 +201,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     }
   }
 
-  Future<void> _handleSwitchBranch(String entryId) async {
-    if (_busy) return;
-    if (widget.compact) AppHaptics.selection();
-    setState(() {
-      _switchingBranch = true;
-      _selectedCheckpointIndex = null;
-    });
-    try {
-      await widget.controller.switchToBranchEntry(entryId);
-    } finally {
-      if (mounted) setState(() => _switchingBranch = false);
-    }
-  }
-
   KeyEventResult _handleKeyEvent(
     FocusNode node,
     KeyEvent event,
-    List<ChatCheckpoint> checkpoints,
+    SessionTurnGraph graph,
+    RewindNodeActionPlan? plan,
   ) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
@@ -197,36 +214,52 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       if (event is KeyDownEvent && !_busy) widget.onBack();
       return KeyEventResult.handled;
     }
-    if (checkpoints.isEmpty || _busy) return KeyEventResult.ignored;
+    if (graph.isEmpty || _busy) return KeyEventResult.ignored;
 
+    final currentIndex = _selectedIndexIn(graph);
     if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      final current = _selectedCheckpointIndex;
-      final next = current == null
-          ? checkpoints.length - 1
-          : (current - 1).clamp(0, checkpoints.length - 1);
-      setState(() => _selectedCheckpointIndex = next);
+      final next = currentIndex < 0
+          ? (graph.headRowIndex >= 0
+                ? graph.headRowIndex
+                : graph.rows.length - 1)
+          : (currentIndex - 1).clamp(0, graph.rows.length - 1);
+      final targetId = graph.rows[next].node.id;
+      setState(() => _selectedNodeId = targetId);
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _scrollToCheckpoint(next),
+        (_) => _scrollToNode(targetId),
       );
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
-      final current = _selectedCheckpointIndex;
-      final next = current == null
-          ? 0
-          : (current + 1).clamp(0, checkpoints.length - 1);
-      setState(() => _selectedCheckpointIndex = next);
+      final next = currentIndex < 0
+          ? (graph.headRowIndex >= 0 ? graph.headRowIndex : 0)
+          : (currentIndex + 1).clamp(0, graph.rows.length - 1);
+      final targetId = graph.rows[next].node.id;
+      setState(() => _selectedNodeId = targetId);
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _scrollToCheckpoint(next),
+        (_) => _scrollToNode(targetId),
       );
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyE &&
+        plan != null &&
+        plan.canEditPrompt) {
+      unawaited(_executeAction(plan.node, editPrompt: true));
       return KeyEventResult.handled;
     }
     if (event is KeyDownEvent &&
         (event.logicalKey == LogicalKeyboardKey.enter ||
             event.logicalKey == LogicalKeyboardKey.numpadEnter) &&
-        _selectedCheckpointIndex != null) {
-      unawaited(_confirmRewind(checkpoints));
-      return KeyEventResult.handled;
+        plan != null) {
+      if (plan.canCheckoutHere) {
+        unawaited(_executeAction(plan.node, editPrompt: false));
+        return KeyEventResult.handled;
+      }
+      if (plan.canEditPrompt) {
+        unawaited(_executeAction(plan.node, editPrompt: true));
+        return KeyEventResult.handled;
+      }
     }
     return KeyEventResult.ignored;
   }
@@ -236,31 +269,16 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
-        final checkpoints = _extractCheckpoints();
-        final branchOverview = widget.controller.branchOverview;
-        final selected = _selectedCheckpointIndex;
-        final validSelected =
-            selected != null && selected >= 0 && selected < checkpoints.length
-            ? selected
-            : null;
+        final graph = widget.controller.turnGraph;
+        final plan = _buildPlan(graph);
 
         return Focus(
           focusNode: _focusNode,
           onKeyEvent: (node, event) =>
-              _handleKeyEvent(node, event, checkpoints),
+              _handleKeyEvent(node, event, graph, plan),
           child: widget.compact
-              ? _buildCompactLayout(
-                  context,
-                  checkpoints: checkpoints,
-                  branchOverview: branchOverview,
-                  selectedIndex: validSelected,
-                )
-              : _buildDesktopLayout(
-                  context,
-                  checkpoints: checkpoints,
-                  branchOverview: branchOverview,
-                  selectedIndex: validSelected,
-                ),
+              ? _buildCompactLayout(context, graph: graph, plan: plan)
+              : _buildDesktopLayout(context, graph: graph, plan: plan),
         );
       },
     );
@@ -268,18 +286,15 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
   Widget _buildCompactLayout(
     BuildContext context, {
-    required List<ChatCheckpoint> checkpoints,
-    required SessionBranchOverview branchOverview,
-    required int? selectedIndex,
+    required SessionTurnGraph graph,
+    required RewindNodeActionPlan? plan,
   }) {
     final colors = context.colors;
     final l10n = context.l10n;
     final mediaPadding = MediaQuery.paddingOf(context);
-    final topReserve = mediaPadding.top + 60.0;
-    final hasCheckpoints = checkpoints.isNotEmpty;
-    final hasTimelineContent =
-        hasCheckpoints || branchOverview.hasMultipleBranches;
-    final bottomReserve = mediaPadding.bottom + (hasCheckpoints ? 124.0 : 24.0);
+    final topReserve = mediaPadding.top + 58.0;
+    final bottomReserve =
+        mediaPadding.bottom + (graph.isNotEmpty ? 116.0 : 24.0);
 
     return BackdropGroup(
       backdropKey: _compactBackdropKey,
@@ -295,16 +310,14 @@ class _AgentRewindViewState extends State<AgentRewindView> {
               fit: StackFit.expand,
               children: [
                 Positioned.fill(
-                  child: !hasTimelineContent
+                  child: graph.isEmpty
                       ? Padding(
                           padding: EdgeInsets.only(top: topReserve),
                           child: _buildEmptyState(l10n),
                         )
-                      : _buildTimelineList(
+                      : _buildGraphList(
                           context,
-                          checkpoints: checkpoints,
-                          branchOverview: branchOverview,
-                          selectedIndex: selectedIndex,
+                          graph: graph,
                           padding: EdgeInsets.fromLTRB(
                             AppSpacing.md,
                             topReserve,
@@ -315,9 +328,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 ),
                 Positioned.fill(
                   child: AppFloatingHeaderScrim(
-                    scrimHeight: topReserve + 10,
-                    stops: const [0.0, 0.74, 1.0],
-                    midStopAlpha: 0.92,
+                    scrimHeight: topReserve + 8,
+                    stops: AppEdgeScrim.compactStops,
+                    midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
                     header: Padding(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.md,
@@ -336,42 +349,17 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                             variant: AppIconButtonVariant.glass,
                             onPressed: _busy ? null : widget.onBack,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpacing.sm),
                           Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    l10n.rewindTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: colors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                if (hasCheckpoints) ...[
-                                  const SizedBox(width: 6),
-                                  AppBadge.pill(
-                                    label: '${checkpoints.length}',
-                                    variant: AppBadgeVariant.neutral,
-                                    fontSize: 10.5,
-                                  ),
-                                ],
-                                if (branchOverview.hasMultipleBranches) ...[
-                                  const SizedBox(width: AppSpacing.xs),
-                                  AppBadge.pill(
-                                    label: l10n.rewindBranchCountBadge(
-                                      branchOverview.totalBranches,
-                                    ),
-                                    icon: Icons.alt_route_rounded,
-                                    variant: AppBadgeVariant.primary,
-                                    fontSize: 10.5,
-                                  ),
-                                ],
-                              ],
+                            child: Text(
+                              l10n.rewindTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
+                              ),
                             ),
                           ),
                         ],
@@ -379,32 +367,44 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     ),
                   ),
                 ),
-                if (hasCheckpoints) ...[
+                if (graph.isNotEmpty) ...[
                   Positioned(
                     left: 0,
                     right: 0,
                     bottom: 0,
                     child: AppEdgeScrim(
                       side: AppEdgeScrimSide.bottom,
-                      height: bottomReserve + 16,
+                      height: bottomReserve + AppSpacing.md,
                       stops: AppEdgeScrim.compactStops,
                       midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
                     ),
                   ),
                   Positioned(
-                    left: 12,
-                    right: 12,
+                    left: AppSpacing.md,
+                    right: AppSpacing.md,
                     bottom: 0,
                     child: SafeArea(
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
                         child: RewindCompactFloatingDock(
-                          checkpoints: checkpoints,
-                          selectedIndex: selectedIndex,
-                          confirming: _busy,
+                          plan: plan,
+                          busy: _busy,
                           onCancel: widget.onBack,
-                          onConfirm: () => _confirmRewind(checkpoints),
+                          onCheckoutHere: () {
+                            if (plan != null) {
+                              unawaited(
+                                _executeAction(plan.node, editPrompt: false),
+                              );
+                            }
+                          },
+                          onEditPrompt: () {
+                            if (plan != null) {
+                              unawaited(
+                                _executeAction(plan.node, editPrompt: true),
+                              );
+                            }
+                          },
                         ),
                       ),
                     ),
@@ -420,243 +420,109 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
   Widget _buildDesktopLayout(
     BuildContext context, {
-    required List<ChatCheckpoint> checkpoints,
-    required SessionBranchOverview branchOverview,
-    required int? selectedIndex,
+    required SessionTurnGraph graph,
+    required RewindNodeActionPlan? plan,
   }) {
     final colors = context.colors;
     final l10n = context.l10n;
+    const double topReserve = 46.0;
+    const double emptyBottomReserve = 60.0;
+    final bool hasHint = plan == null || plan.paramsSnapshotTimeLabel != null;
+    final double bottomReserve = graph.isEmpty
+        ? emptyBottomReserve
+        : (hasHint ? 84.0 : emptyBottomReserve);
 
-    final hasCheckpoints = checkpoints.isNotEmpty;
-    final hasTimelineContent =
-        hasCheckpoints || branchOverview.hasMultipleBranches;
-    final hasSelection =
-        selectedIndex != null &&
-        selectedIndex >= 0 &&
-        selectedIndex < checkpoints.length;
-    final discardedAfter = hasSelection
-        ? checkpoints.length - 1 - selectedIndex
-        : 0;
-    const double topReserve = 48.0;
-    final double targetBottomReserve = hasSelection
-        ? 104.0
-        : (hasCheckpoints ? 86.0 : 58.0);
-
-    final headerOverlay = Positioned.fill(
-      child: AppFloatingHeaderScrim(
-        scrimHeight: topReserve + 12,
-        stops: AppEdgeScrim.compactStops,
-        midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
-        useSafeArea: false,
-        header: SizedBox(
-          height: 44,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Row(
-              children: [
-                AppIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  tooltip: l10n.rewindBackTooltip,
-                  size: 28,
-                  iconSize: 16,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.ghost,
-                  onPressed: _busy ? null : widget.onBack,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
+    return Material(
+      color: colors.cardBackground,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: graph.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.only(
+                      top: topReserve,
+                      bottom: emptyBottomReserve,
+                    ),
+                    child: _buildEmptyState(l10n),
+                  )
+                : _buildGraphList(
+                    context,
+                    graph: graph,
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      topReserve + AppSpacing.xs,
+                      AppSpacing.md,
+                      bottomReserve + AppSpacing.sm,
+                    ),
+                  ),
+          ),
+          Positioned.fill(
+            child: AppFloatingHeaderScrim(
+              scrimHeight: topReserve + AppSpacing.md,
+              stops: AppEdgeScrim.compactStops,
+              midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
+              useSafeArea: false,
+              header: SizedBox(
+                height: 44,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                  ),
                   child: Row(
                     children: [
-                      Flexible(
-                        child: AppIconLabel(
-                          leading: Icon(
-                            Icons.history_rounded,
-                            size: 15,
-                            color: colors.primary,
-                          ),
-                          label: l10n.rewindTitle,
-                          gap: 6,
+                      AppIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: l10n.rewindBackTooltip,
+                        size: 28,
+                        iconSize: 16,
+                        radius: AppRadius.pill,
+                        variant: AppIconButtonVariant.ghost,
+                        onPressed: _busy ? null : widget.onBack,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          l10n.rewindTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: colors.textPrimary,
                           ),
                         ),
                       ),
-                      if (hasCheckpoints) ...[
-                        const SizedBox(width: 6),
-                        AppBadge.pill(
-                          label: '${checkpoints.length}',
-                          variant: AppBadgeVariant.neutral,
-                          fontSize: 10,
-                        ),
-                      ],
-                      if (branchOverview.hasMultipleBranches) ...[
-                        const SizedBox(width: AppSpacing.xs),
-                        AppBadge.pill(
-                          label: l10n.rewindBranchCountBadge(
-                            branchOverview.totalBranches,
-                          ),
-                          icon: Icons.alt_route_rounded,
-                          variant: AppBadgeVariant.primary,
-                          fontSize: 10,
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                AppBadge.pill(
-                  label: l10n.rewindEscExit,
-                  variant: AppBadgeVariant.neutral,
-                  fontSize: 10,
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-
-    final footerContent = Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 10),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hasSelection || hasCheckpoints)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppTextSwap(
-                    text: hasSelection
-                        ? l10n.rewindSelectedTurn(
-                            checkpoints[selectedIndex].index,
-                          )
-                        : l10n.rewindSelectPrompt,
-                    enableBlur: false,
-                    duration: AppMotionDurations.quick,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: hasSelection
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: hasSelection ? colors.primary : colors.textMuted,
-                    ),
-                  ),
-                  AppPanelReveal(
-                    visible: hasSelection,
-                    openDuration: AppMotionDurations.fast,
-                    closeDuration: AppMotionDurations.quick,
-                    slideOffset: AppMotionDistances.micro,
-                    enableBlur: false,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        discardedAfter > 0
-                            ? l10n.rewindDiscardSummary(discardedAfter)
-                            : l10n.rewindRestoreOnlySummary,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+          Positioned.fill(
+            child: AppFloatingFooterScrim(
+              scrimHeight: bottomReserve + AppSpacing.md,
+              stops: AppEdgeScrim.compactStops,
+              midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
+              useSafeArea: false,
+              footer: RewindDesktopActionBar(
+                plan: plan,
+                busy: _busy,
+                onCancel: widget.onBack,
+                onCheckoutHere: () {
+                  if (plan != null) {
+                    unawaited(_executeAction(plan.node, editPrompt: false));
+                  }
+                },
+                onEditPrompt: () {
+                  if (plan != null) {
+                    unawaited(_executeAction(plan.node, editPrompt: true));
+                  }
+                },
               ),
             ),
-          Wrap(
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppActionButton(
-                label: l10n.cancel,
-                variant: AppActionButtonVariant.ghost,
-                height: 32,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: _busy ? null : widget.onBack,
-              ),
-              AppActionButton(
-                label: l10n.rewindConfirmButton,
-                variant: AppActionButtonVariant.primary,
-                height: 32,
-                radius: AppRadius.pill,
-                isLoading: _confirming,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                onPressed: hasSelection && !_busy
-                    ? () => _confirmRewind(checkpoints)
-                    : null,
-              ),
-            ],
           ),
         ],
-      ),
-    );
-
-    return Material(
-      color: colors.cardBackground,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: targetBottomReserve),
-        duration: AppMotion.resolveDuration(
-          context,
-          hasSelection ? AppMotionDurations.fast : AppMotionDurations.quick,
-        ),
-        curve: AppMotionCurves.smoothOut,
-        child: footerContent,
-        builder: (context, animatedBottomReserve, footer) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 时间线列表 / 空态（全出血滚入顶底渐隐遮罩）
-              Positioned.fill(
-                child: !hasTimelineContent
-                    ? Padding(
-                        padding: const EdgeInsets.only(
-                          top: topReserve,
-                          bottom: 58.0,
-                        ),
-                        child: _buildEmptyState(l10n),
-                      )
-                    : _buildTimelineList(
-                        context,
-                        checkpoints: checkpoints,
-                        branchOverview: branchOverview,
-                        selectedIndex: selectedIndex,
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpacing.md,
-                          topReserve + 6,
-                          AppSpacing.md,
-                          animatedBottomReserve + 10,
-                        ),
-                      ),
-              ),
-              // 顶部柔和渐隐遮罩 + 悬浮导航栏（无硬底线）
-              headerOverlay,
-
-              // 底部柔和渐隐遮罩 + 悬浮操作栏（无硬顶线）
-              Positioned.fill(
-                child: AppFloatingFooterScrim(
-                  scrimHeight: animatedBottomReserve + 14,
-                  stops: AppEdgeScrim.compactStops,
-                  midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
-                  useSafeArea: false,
-                  footer: footer!,
-                ),
-              ),
-            ],
-          );
-        },
       ),
     );
   }
@@ -673,100 +539,31 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     );
   }
 
-  Widget _buildTimelineList(
+  Widget _buildGraphList(
     BuildContext context, {
-    required List<ChatCheckpoint> checkpoints,
-    required SessionBranchOverview branchOverview,
-    required int? selectedIndex,
+    required SessionTurnGraph graph,
     required EdgeInsets padding,
   }) {
-    final theme = ScrollbarTheme.of(context);
-    final showBranchStrip = branchOverview.totalBranches > 1;
-    final showContinuation = branchOverview.continuationBranches.isNotEmpty;
-    final headerOffset = showBranchStrip ? 1 : 0;
-    final itemCount =
-        headerOffset + checkpoints.length + (showContinuation ? 1 : 0);
-
     final list = ListView.builder(
       controller: _scrollController,
       padding: padding,
-      itemCount: itemCount,
+      itemCount: graph.rows.length,
       itemBuilder: (context, index) {
-        if (showBranchStrip && index == 0) {
-          return RewindBranchSelectorStrip(
-            branches: branchOverview.branches,
-            busy: _busy,
-            onSelectBranch: (entryId) =>
-                unawaited(_handleSwitchBranch(entryId)),
-          );
-        }
-
-        final cpIndex = index - headerOffset;
-        if (cpIndex >= checkpoints.length) {
-          return RewindContinuationBranchRow(
-            branches: branchOverview.continuationBranches,
-            compact: widget.compact,
-            connectTop: checkpoints.isNotEmpty,
-            busy: _busy,
-            formatTime: _formatTime,
-            onSwitchBranch: (entryId) =>
-                unawaited(_handleSwitchBranch(entryId)),
-          );
-        }
-
-        final cp = checkpoints[cpIndex];
-        final isFirst = cpIndex == 0;
-        final isLast = cpIndex == checkpoints.length - 1;
-        final stage = selectedIndex == null
-            ? RewindCheckpointStage.kept
-            : (cpIndex < selectedIndex
-                  ? RewindCheckpointStage.kept
-                  : (cpIndex == selectedIndex
-                        ? RewindCheckpointStage.target
-                        : RewindCheckpointStage.discarded));
-        final nextIsTarget =
-            selectedIndex != null && cpIndex + 1 == selectedIndex;
-        final itemKey = _itemKeys.putIfAbsent(cpIndex, GlobalKey.new);
-        final assistantRaw = cp.assistantMessage?.content ?? '';
-        final assistantText = assistantRaw.isEmpty
-            ? ''
-            : ReplyMarker.strip(assistantRaw).trim();
-        final userBranch = cp.userMessageIndex >= 0
-            ? widget.controller.messageBranchAt(cp.userMessageIndex)
-            : null;
-        final assistantBranch = cp.assistantMessageIndex != null
-            ? widget.controller.messageBranchAt(cp.assistantMessageIndex!)
-            : null;
-
-        return RewindTimelineRow(
-          key: itemKey,
-          checkpoint: cp,
+        final row = graph.rows[index];
+        final node = row.node;
+        return RewindGraphRowTile(
+          key: _rowKeys.putIfAbsent(node.id, GlobalKey.new),
+          row: row,
+          laneCount: graph.laneCount,
+          isSelected: _selectedNodeId == node.id,
           compact: widget.compact,
-          isFirst: isFirst,
-          isLast: isLast,
-          stage: stage,
-          nextIsTarget: nextIsTarget,
-          hasContinuationBelow: isLast && showContinuation,
-          userBranch: userBranch,
-          assistantBranch: assistantBranch,
-          branchSwitchDisabled: _busy,
-          onSwitchBranch: (entryId) => unawaited(_handleSwitchBranch(entryId)),
-          formattedTime: _formatTime(cp.userMessage.createdAt),
-          assistantText: assistantText,
-          onTap: () => _handleCardTap(cpIndex, checkpoints),
+          formattedTime: _formatShortTime(node.timestamp),
+          onTap: () => _handleTapNode(node),
         );
       },
     );
 
-    return StableScrollbar(
-      controller: _scrollController,
-      thumbColor: theme.thumbColor?.resolve({}),
-      thickness: theme.thickness?.resolve({}),
-      radius: theme.radius,
-      child: ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-        child: list,
-      ),
-    );
+    if (widget.compact) return list;
+    return StableScrollbar(controller: _scrollController, child: list);
   }
 }
