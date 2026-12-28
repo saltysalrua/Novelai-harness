@@ -102,6 +102,49 @@ final class _DiffSpacerRow extends _DiffListRow {
   const _DiffSpacerRow(super.rowKey);
 }
 
+List<_DiffListRow> _buildScopeGroupedDiffRows({
+  required List<CloudSyncDiffItem> items,
+  required String Function(CloudSyncDiffItem item) itemRowKey,
+  required String Function(CloudSyncScope scope) spacerRowKey,
+  List<CloudSyncDiffItem> pinnedConflicts = const [],
+}) {
+  final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
+  for (final item in items) {
+    grouped.putIfAbsent(item.scope, () => []).add(item);
+  }
+
+  final rows = <_DiffListRow>[];
+  if (pinnedConflicts.isNotEmpty) {
+    rows.add(_DiffConflictHeaderRow(pinnedConflicts.length));
+    for (final item in pinnedConflicts) {
+      rows.add(_DiffItemRow(itemRowKey(item), item));
+    }
+    rows.add(const _DiffSpacerRow('spacer:conflict'));
+  }
+  for (final scope in CloudSyncScope.orderedAll) {
+    final scopeItems = grouped[scope];
+    if (scopeItems == null || scopeItems.isEmpty) continue;
+    rows.add(_DiffScopeHeaderRow(scope, scopeItems.length));
+    for (final item in scopeItems) {
+      rows.add(_DiffItemRow(itemRowKey(item), item));
+    }
+    rows.add(_DiffSpacerRow(spacerRowKey(scope)));
+  }
+  return rows;
+}
+
+void _applyExpandAllToggle(
+  Set<String> expandedIds,
+  Iterable<String> keys, {
+  required bool allExpanded,
+}) {
+  if (allExpanded) {
+    expandedIds.removeAll(keys);
+  } else {
+    expandedIds.addAll(keys);
+  }
+}
+
 bool _itemHasDetails(CloudSyncDiffItem item) =>
     item.fieldDiffs.isNotEmpty ||
     (item.localSummary != null && item.remoteSummary != null);
@@ -225,15 +268,11 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
 
   void _toggleExpandAll(List<CloudSyncDiffItem> expandable, bool allExpanded) {
     setState(() {
-      if (allExpanded) {
-        for (final item in expandable) {
-          _expandedIds.remove(item.id);
-        }
-      } else {
-        for (final item in expandable) {
-          _expandedIds.add(item.id);
-        }
-      }
+      _applyExpandAllToggle(
+        _expandedIds,
+        expandable.map((item) => item.id),
+        allExpanded: allExpanded,
+      );
     });
   }
 
@@ -307,28 +346,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           ]
         : visible;
 
-    final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
-    for (final item in regularItems) {
-      grouped.putIfAbsent(item.scope, () => []).add(item);
-    }
-
-    final rows = <_DiffListRow>[];
-    if (pinnedConflicts.isNotEmpty) {
-      rows.add(_DiffConflictHeaderRow(pinnedConflicts.length));
-      for (final item in pinnedConflicts) {
-        rows.add(_DiffItemRow('item:${item.id}', item));
-      }
-      rows.add(const _DiffSpacerRow('spacer:conflict'));
-    }
-    for (final scope in CloudSyncScope.orderedAll) {
-      final scopeItems = grouped[scope];
-      if (scopeItems == null || scopeItems.isEmpty) continue;
-      rows.add(_DiffScopeHeaderRow(scope, scopeItems.length));
-      for (final item in scopeItems) {
-        rows.add(_DiffItemRow('item:${item.id}', item));
-      }
-      rows.add(_DiffSpacerRow('spacer:scope:${scope.id}'));
-    }
+    final rows = _buildScopeGroupedDiffRows(
+      items: regularItems,
+      pinnedConflicts: pinnedConflicts,
+      itemRowKey: (item) => 'item:${item.id}',
+      spacerRowKey: (scope) => 'spacer:scope:${scope.id}',
+    );
 
     _cachedVisible = visible;
     _cachedExpandableVisible = expandableVisible;
@@ -502,7 +525,7 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                         title: l10n.cloudSyncDiffNoMatchingItems,
                       ),
                     )
-                  : ListView.builder(
+                  : _DiffRowListView(
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.lg,
@@ -510,46 +533,18 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                         AppSpacing.lg,
                         14,
                       ),
-                      itemCount: _cachedRows.length,
-                      itemBuilder: (context, index) {
-                        final row = _cachedRows[index];
-                        return switch (row) {
-                          _DiffConflictHeaderRow(:final count) =>
-                            _ScopeGroupHeader(
-                              key: ValueKey<String>(row.rowKey),
-                              title: l10n.cloudSyncDiffActionConflict,
-                              icon: Icons.warning_amber_rounded,
-                              accentColor: colors.warning,
-                              count: count,
-                            ),
-                          _DiffScopeHeaderRow(:final scope, :final count) =>
-                            _ScopeGroupHeader(
-                              key: ValueKey<String>(row.rowKey),
-                              title: cloudSyncScopeLabel(l10n, scope),
-                              icon: cloudSyncScopeIcon(scope),
-                              count: count,
-                            ),
-                          _DiffItemRow(:final item) => _DiffItemCard(
-                            key: ValueKey<String>(row.rowKey),
-                            item: item,
-                            resolution:
-                                _resolutions[item.id] ?? item.defaultResolution,
-                            expanded: _expandedIds.contains(item.id),
-                            interactive: true,
-                            onToggleExpand: () => setState(() {
-                              if (!_expandedIds.remove(item.id)) {
-                                _expandedIds.add(item.id);
-                              }
-                            }),
-                            onResolutionChanged: (next) =>
-                                _setResolution(item.id, next),
-                          ),
-                          _DiffSpacerRow() => SizedBox(
-                            key: ValueKey<String>(row.rowKey),
-                            height: 10,
-                          ),
-                        };
-                      },
+                      rows: _cachedRows,
+                      interactive: true,
+                      resolutionFor: (item) =>
+                          _resolutions[item.id] ?? item.defaultResolution,
+                      isExpanded: (row) => _expandedIds.contains(row.item.id),
+                      onToggleExpand: (row) => setState(() {
+                        if (!_expandedIds.remove(row.item.id)) {
+                          _expandedIds.add(row.item.id);
+                        }
+                      }),
+                      onResolutionChanged: (item, next) =>
+                          _setResolution(item.id, next),
                     ),
             ),
           ),

@@ -178,21 +178,11 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         if (_itemHasDetails(item)) item,
     ];
 
-    final grouped = <CloudSyncScope, List<CloudSyncDiffItem>>{};
-    for (final item in filtered) {
-      grouped.putIfAbsent(item.scope, () => []).add(item);
-    }
-
-    final rows = <_DiffListRow>[];
-    for (final scope in CloudSyncScope.orderedAll) {
-      final scopeItems = grouped[scope];
-      if (scopeItems == null || scopeItems.isEmpty) continue;
-      rows.add(_DiffScopeHeaderRow(scope, scopeItems.length));
-      for (final item in scopeItems) {
-        rows.add(_DiffItemRow('${selected.id}:${item.id}', item));
-      }
-      rows.add(_DiffSpacerRow('spacer:${selected.id}:${scope.id}'));
-    }
+    final rows = _buildScopeGroupedDiffRows(
+      items: filtered,
+      itemRowKey: (item) => '${selected.id}:${item.id}',
+      spacerRowKey: (scope) => 'spacer:${selected.id}:${scope.id}',
+    );
 
     _cachedRecordId = selected.id;
     _cachedFilter = _filter;
@@ -769,15 +759,13 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                           horizontal: AppSpacing.sm,
                         ),
                         onPressed: () => setState(() {
-                          if (allExpanded) {
-                            for (final i in expandableFiltered) {
-                              _expandedIds.remove('${selected.id}:${i.id}');
-                            }
-                          } else {
-                            for (final i in expandableFiltered) {
-                              _expandedIds.add('${selected.id}:${i.id}');
-                            }
-                          }
+                          _applyExpandAllToggle(
+                            _expandedIds,
+                            expandableFiltered.map(
+                              (item) => '${selected.id}:${item.id}',
+                            ),
+                            allExpanded: allExpanded,
+                          );
                         }),
                       ),
                   ],
@@ -798,7 +786,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                 )
               : Stack(
                   children: [
-                    ListView.builder(
+                    _DiffRowListView(
                       controller: _detailScroll,
                       padding: EdgeInsets.fromLTRB(
                         hPad,
@@ -806,46 +794,16 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         hPad,
                         14,
                       ),
-                      itemCount: _cachedRows.length,
-                      itemBuilder: (context, index) {
-                        final row = _cachedRows[index];
-                        return switch (row) {
-                          _DiffConflictHeaderRow(:final count) =>
-                            _ScopeGroupHeader(
-                              key: ValueKey<String>(row.rowKey),
-                              title: l10n.cloudSyncDiffActionConflict,
-                              icon: Icons.warning_amber_rounded,
-                              accentColor: colors.warning,
-                              count: count,
-                            ),
-                          _DiffScopeHeaderRow(:final scope, :final count) =>
-                            _ScopeGroupHeader(
-                              key: ValueKey<String>(row.rowKey),
-                              title: cloudSyncScopeLabel(l10n, scope),
-                              icon: cloudSyncScopeIcon(scope),
-                              count: count,
-                            ),
-                          _DiffItemRow(:final item) => _DiffItemCard(
-                            key: ValueKey<String>(row.rowKey),
-                            item: item,
-                            resolution:
-                                item.appliedResolution ??
-                                item.defaultResolution,
-                            expanded: _expandedIds.contains(row.rowKey),
-                            interactive: false,
-                            onToggleExpand: () => setState(() {
-                              if (!_expandedIds.remove(row.rowKey)) {
-                                _expandedIds.add(row.rowKey);
-                              }
-                            }),
-                            onResolutionChanged: (_) {},
-                          ),
-                          _DiffSpacerRow() => SizedBox(
-                            key: ValueKey<String>(row.rowKey),
-                            height: 10,
-                          ),
-                        };
-                      },
+                      rows: _cachedRows,
+                      interactive: false,
+                      resolutionFor: (item) =>
+                          item.appliedResolution ?? item.defaultResolution,
+                      isExpanded: (row) => _expandedIds.contains(row.rowKey),
+                      onToggleExpand: (row) => setState(() {
+                        if (!_expandedIds.remove(row.rowKey)) {
+                          _expandedIds.add(row.rowKey);
+                        }
+                      }),
                     ),
                     const Positioned(
                       top: 0,

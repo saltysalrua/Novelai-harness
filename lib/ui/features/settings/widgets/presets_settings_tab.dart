@@ -11,7 +11,6 @@ import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/preset_transfer_models.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -24,7 +23,6 @@ import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
-import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
@@ -41,6 +39,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_editor_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/skill_settings_actions.dart';
@@ -190,10 +189,98 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
           return detailScroll;
         }
 
+        final colors = context.colors;
+        final l10n = context.l10n;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildDesktopPresetRail(context, currentPreset),
+            SettingsMasterRail(
+              title: l10n.assistantSegmentPresets,
+              newButtonLabel: l10n.commonNew,
+              onAddNew: _addNewPreset,
+              topMargin: widget.topPadding,
+              itemCount: _draft.presets.length,
+              itemBuilder: (context, index) {
+                final preset = _draft.presets[index];
+                final isSelected = preset.id == _draft.selectedPresetId;
+                final isActiveDefault = preset.id == _draft.activePresetId;
+                final leading = preset.isBuiltin
+                    ? Icon(
+                        Icons.lock_outline_rounded,
+                        size: 12.5,
+                        color: isSelected ? colors.primary : colors.textMuted,
+                      )
+                    : null;
+                final trailing = isActiveDefault
+                    ? AppTooltip(
+                        message: l10n.presetBadgeActiveDefault,
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 13.5,
+                          color: colors.primary,
+                        ),
+                      )
+                    : null;
+                if (!isSelected || preset.isBuiltin) {
+                  return SettingsMasterRailRow(
+                    title: preset.name,
+                    isSelected: isSelected,
+                    leading: leading,
+                    trailing: trailing,
+                    onTap: () => _mutateState(
+                      () => _draft.switchPreset(
+                        preset.id,
+                        l10n.presetDefaultCustomName,
+                      ),
+                    ),
+                  );
+                }
+                return ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _draft.nameController,
+                  builder: (context, value, _) {
+                    final liveName = value.text.trim().isEmpty
+                        ? l10n.presetDefaultCustomName
+                        : value.text.trim();
+                    return SettingsMasterRailRow(
+                      title: liveName,
+                      isSelected: true,
+                      trailing: trailing,
+                      onTap: () {},
+                    );
+                  },
+                );
+              },
+              footer: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _PresetRailActionButton(
+                        icon: Icons.copy_rounded,
+                        tooltip: l10n.copy,
+                        onTap: () => _duplicateCurrentPreset(currentPreset),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: _PresetRailActionButton(
+                        icon: Icons.file_open_outlined,
+                        tooltip: l10n.presetImportButton,
+                        onTap: _importPresets,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Expanded(
+                      child: _PresetRailActionButton(
+                        icon: Icons.download_outlined,
+                        tooltip: l10n.presetExportButton,
+                        onTap: _exportPreset,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(child: detailScroll),
           ],
         );

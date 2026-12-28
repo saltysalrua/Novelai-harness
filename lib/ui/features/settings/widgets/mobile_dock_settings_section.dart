@@ -541,6 +541,7 @@ class _HiddenDockItemChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.pill),
       backgroundColor: colors.cardBackground,
       hoverColor: colors.mutedBackground,
+      borderColor: context.flatFallbackBorderColor,
       boxShadow: context.shadowControl,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,

@@ -42,6 +42,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/model_cache_setting
 import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'models/models_settings_draft.dart';
