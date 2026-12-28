@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
+import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -232,13 +232,12 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Future<void> _importFromArchiveOrFile() async {
     try {
-      final picked = await FilePicker.platform.pickFiles(
-        type: _isMobile ? FileType.any : FileType.custom,
+      final file = await widget.viewModel.pickLocalFile(
+        type: _isMobile ? PickedFileKind.any : PickedFileKind.custom,
+        loadBytes: _isMobile,
         allowedExtensions: _isMobile ? null : const ['zip', 'skill', 'md'],
-        withData: _isMobile,
       );
-      if (picked == null || !mounted) return;
-      final file = picked.files.single;
+      if (file == null || !mounted) return;
       final bytes = file.bytes;
       final List<SkillPackage> packages;
       if (bytes != null && bytes.isNotEmpty) {
@@ -264,7 +263,7 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
 
   Future<void> _importFromFolder() async {
     try {
-      final path = await FilePicker.platform.getDirectoryPath();
+      final path = await widget.viewModel.pickLocalDirectory();
       if (path == null || !mounted) return;
       final packages = await widget.viewModel.readSkillImportDirectoryAll(path);
       await _handleDecodedPackages(packages);

@@ -196,8 +196,6 @@ mixin _StudioHarnessMixin on _StudioCore {
       _skillPackageService.readResource(skill, path);
   Future<Uint8List> exportSkillPackage(Skill skill) =>
       _skillPackageService.exportPackage(skill);
-  Future<void> writeSkillExportFile(String path, Uint8List bytes) =>
-      _skillPackageService.writeExportFile(path, bytes);
 
   /// 判断内置技能是否存在本地覆盖版本
   bool isBuiltinSkillOverridden(String skillId) =>

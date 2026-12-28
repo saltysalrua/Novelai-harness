@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -112,14 +111,12 @@ abstract final class SkillSettingsActions {
       final bytes = await viewModel.exportSkillPackage(skill);
       if (!context.mounted) return;
       final name = kSkillIdPattern.hasMatch(skill.id) ? skill.id : 'skill';
-      final path = await FilePicker.platform.saveFile(
+      final path = await viewModel.saveLocalFileBytes(
         fileName: '$name.zip',
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-        bytes: isMobile ? bytes : null,
+        bytes: bytes,
+        allowedExtensions: const ['zip'],
       );
       if (path == null) return;
-      if (!isMobile) await viewModel.writeSkillExportFile(path, bytes);
       if (!context.mounted) return;
       showAppToast(
         context,

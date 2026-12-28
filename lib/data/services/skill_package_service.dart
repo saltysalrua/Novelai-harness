@@ -626,11 +626,6 @@ class SkillPackageService {
     });
   }
 
-  /// 路径来自系统保存对话框，覆盖确认由对话框负责；移动端由插件写 bytes。
-  Future<void> writeExportFile(String path, Uint8List bytes) async {
-    await File(path).writeAsBytes(bytes, flush: true);
-  }
-
   Future<void> deletePackage(Skill skill) async {
     if (skill.packageId == null) return;
     final directory = await _packageDirectory(skill.packageId!);

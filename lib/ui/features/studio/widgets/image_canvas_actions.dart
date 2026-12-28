@@ -359,8 +359,7 @@ Future<void> pickAndInspectImageMetadata(
   }
 }
 
-/// 是否为移动端 (Android / iOS)：导出走系统 SAF 单文件写入，
-/// 因为 `getDirectoryPath` 返回的 SAF 目录不能被 dart:io 可靠写入 (Android 10+ 作用域存储)。
+/// 移动端走系统导出接口，避免把 Android SAF 目录当成本地路径写入。
 bool get isMobilePlatform =>
     !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.android ||
@@ -371,7 +370,7 @@ bool get isMobilePlatform =>
 /// - Android：优先写入设置页自选的 SAF 导出目录 (含命名模板子目录)；
 ///   未选择时经 MediaStore 写入公共 `Pictures/NovelAI` (媒体库原生登记，
 ///   相册与文件管理器立即可见)；再失败回退 SAF 单文件写入；
-/// - iOS：`FilePicker.saveFile(bytes:)` 经 SAF/ContentResolver 单文件写入，
+/// - iOS：经系统文件选择器单文件写入，
 ///   命名沿用全局命名模板的纯文件名；
 /// - 桌面端：目录选择 + 命名模板 / 无覆盖落盘 (ImageSavePathService + ImageFileStore)。
 Future<void> exportImageToCustomDirectory(
@@ -450,8 +449,6 @@ Future<void> _exportImageToCustomDirectory(
       final savedPath = await viewModel.saveLocalFileBytes(
         fileName: viewModel.canvas.resolveExportFileName(image),
         bytes: bytes,
-        isMobile: true,
-        type: PickedFileKind.image,
       );
       if (!context.mounted || savedPath == null) return;
       showCanvasSnackBar(context, context.l10n.canvasSavedImage(savedPath));

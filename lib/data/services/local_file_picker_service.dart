@@ -29,8 +29,7 @@ class LocalFilePickerService {
     PickedFileKind.any => FileType.any,
   };
 
-  /// Picks a single file. When [loadBytes] is true, populates [PickedFilePayload.bytes]
-  /// from in-memory picker bytes or falls back to reading [PickedFilePayload.path].
+  /// Picks a single file, reading its contents only when requested.
   Future<PickedFilePayload?> pickFile({
     PickedFileKind type = PickedFileKind.custom,
     List<String>? allowedExtensions,
@@ -52,21 +51,26 @@ class LocalFilePickerService {
     bool allowMultiple = true,
     bool loadBytes = true,
   }) async {
-    final result = await FilePicker.platform.pickFiles(
-      type: _toFileType(type),
-      allowedExtensions: type == PickedFileKind.custom
-          ? allowedExtensions
-          : null,
-      allowMultiple: allowMultiple,
-      withData: loadBytes,
-    );
-    if (result == null || result.files.isEmpty) return const [];
+    final fileType = _toFileType(type);
+    final extensions = type == PickedFileKind.custom ? allowedExtensions : null;
+    final List<PlatformFile> files;
+    if (allowMultiple) {
+      files = await FilePicker.pickFiles(
+        type: fileType,
+        allowedExtensions: extensions,
+      );
+    } else {
+      final file = await FilePicker.pickFile(
+        type: fileType,
+        allowedExtensions: extensions,
+      );
+      if (file == null) return const [];
+      files = [file];
+    }
 
     final payloads = <PickedFilePayload>[];
-    for (final file in result.files) {
-      final bytes = loadBytes
-          ? await resolveFileBytes(inMemoryBytes: file.bytes, path: file.path)
-          : file.bytes;
+    for (final file in files) {
+      final bytes = loadBytes ? await _readPickedFileBytes(file) : null;
       payloads.add(
         PickedFilePayload(name: file.name, path: file.path, bytes: bytes),
       );
@@ -74,50 +78,46 @@ class LocalFilePickerService {
     return payloads;
   }
 
-  /// Opens the native directory picker and returns the chosen path, if any.
-  Future<String?> pickDirectory({String? dialogTitle}) {
-    return FilePicker.platform.getDirectoryPath(dialogTitle: dialogTitle);
+  Future<Uint8List?> _readPickedFileBytes(PlatformFile file) async {
+    try {
+      final bytes = await file.readAsBytes();
+      return bytes.isEmpty ? null : bytes;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'LocalFilePickerService',
+        operation: 'readPickedFileBytes',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
   }
 
-  /// Opens the native save-file dialog and persists [bytes].
-  ///
-  /// On mobile platforms (`isMobile: true`), passes [bytes] directly to
-  /// `FilePicker.platform.saveFile` (SAF / iOS document picker).
-  /// On desktop platforms (`isMobile: false`), writes [bytes] to the chosen path.
+  /// Only local directories are usable by dart:io. Android SAF trees go
+  /// through MediaStoreService instead.
+  Future<String?> pickDirectory({String? dialogTitle}) async {
+    final uri = await FilePicker.pickDirectory(dialogTitle: dialogTitle);
+    return uri != null && uri.scheme == 'file' ? uri.toFilePath() : null;
+  }
+
+  /// The native picker writes the bytes on every platform. Android may
+  /// return a content URI instead of a file path.
   Future<String?> saveFileBytes({
     required String fileName,
     required Uint8List bytes,
-    required bool isMobile,
-    PickedFileKind type = PickedFileKind.custom,
     List<String>? allowedExtensions,
     String? dialogTitle,
   }) async {
-    final path = await FilePicker.platform.saveFile(
+    final uri = await FilePicker.saveFile(
       dialogTitle: dialogTitle,
       fileName: fileName,
-      type: _toFileType(type),
-      allowedExtensions: type == PickedFileKind.custom
-          ? allowedExtensions
-          : null,
-      bytes: isMobile ? bytes : null,
+      bytes: bytes,
+      darwinOptions: DarwinOptions(saveExtensions: allowedExtensions),
+      windowsOptions: WindowsOptions(saveExtensions: allowedExtensions),
+      linuxOptions: LinuxOptions(saveExtensions: allowedExtensions),
     );
-    if (path == null || path.isEmpty) return null;
-    if (!isMobile) {
-      await writeFileBytes(path, bytes);
-    }
-    return path;
-  }
-
-  /// Returns [inMemoryBytes] if non-empty; otherwise reads bytes from [path].
-  Future<Uint8List?> resolveFileBytes({
-    Uint8List? inMemoryBytes,
-    String? path,
-  }) async {
-    if (inMemoryBytes != null && inMemoryBytes.isNotEmpty) {
-      return inMemoryBytes;
-    }
-    if (path == null || path.isEmpty) return null;
-    return readFileBytes(path);
+    if (uri == null) return null;
+    return uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
   }
 
   /// Reads raw bytes from [path], returning `null` if the file is missing or empty.
@@ -135,11 +135,6 @@ class LocalFilePickerService {
     final file = File(path);
     if (!await file.exists()) return null;
     return file.readAsString();
-  }
-
-  /// Writes [bytes] to [path].
-  Future<void> writeFileBytes(String path, Uint8List bytes) async {
-    await File(path).writeAsBytes(bytes);
   }
 
   /// Stages a temporary PNG file for clipboard copy (raw PNG metadata preservation
