@@ -132,6 +132,55 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
           constraints.maxWidth,
           maxContentWidth: SettingsPageMetrics.compactFormMaxWidth,
         );
+        final roleEntries = [
+          for (final item in roleItems)
+            (
+              item: item,
+              title: item.labelOf(l10n),
+              valueLabel: _formatModelSummary(
+                providers,
+                providerId: item.getProviderId(),
+                modelId: item.getModelId(),
+                emptyLabel: item.emptyLabelOf(l10n),
+              ),
+            ),
+        ];
+        // 同组所有默认模型行保持一致的单/双行排布，避免窄屏下个别短文本独自变单行造成错乱。
+        final groupInnerWidth = math.max(
+          0.0,
+          constraints.maxWidth - hPad * 2 - AppSpacing.md * 2 - AppSpacing.sm,
+        );
+        var groupTwoLines = false;
+        if (groupInnerWidth < 460) {
+          const titleStyle = TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          );
+          final valueStyle = AppTheme.monoStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          );
+          for (final entry in roleEntries) {
+            final requiredWidth =
+                measureSingleLinePopoverTextWidth(
+                  context,
+                  entry.title,
+                  titleStyle,
+                ) +
+                AppSpacing.md +
+                measureSingleLinePopoverTextWidth(
+                  context,
+                  entry.valueLabel,
+                  valueStyle,
+                ) +
+                AppSpacing.xs +
+                16.0;
+            if (requiredWidth > groupInnerWidth) {
+              groupTwoLines = true;
+              break;
+            }
+          }
+        }
         return SingleChildScrollView(
           controller: _overviewScrollController,
           padding: EdgeInsets.fromLTRB(
@@ -161,23 +210,28 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
               AppSettingGroup(
                 title: l10n.settingsModelsDefaultSection,
                 children: [
-                  for (var i = 0; i < roleItems.length; i++)
+                  for (var i = 0; i < roleEntries.length; i++)
                     () {
-                      final item = roleItems[i];
+                      final entry = roleEntries[i];
+                      final item = entry.item;
                       final allowClear = i != 0;
                       return AppPopoverRowTile<
                         ({String providerId, String modelId})
                       >(
                         key: ValueKey('models_overview_role_$i'),
-                        title: item.labelOf(l10n),
-                        valueLabel: _formatModelSummary(
-                          providers,
-                          providerId: item.getProviderId(),
-                          modelId: item.getModelId(),
-                          emptyLabel: item.emptyLabelOf(l10n),
-                        ),
-                        minMenuWidth: 280,
-                        maxMenuWidth: 380,
+                        title: entry.title,
+                        valueLabel: entry.valueLabel,
+                        twoLines: groupTwoLines,
+                        menuWidthResolver: (anchorContext, anchorWidth) =>
+                            _measureRoleModelPickerWidth(
+                              anchorContext,
+                              providers: providers,
+                              imageModelsOnly: item.imageModelsOnly,
+                              clearLabel: allowClear
+                                  ? item.emptyLabelOf(l10n)
+                                  : null,
+                              anchorWidth: anchorWidth,
+                            ),
                         maxMenuHeight: 420,
                         onSelected: (picked) => _mutateState(
                           () =>
@@ -213,15 +267,46 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
     );
   }
 
-  /// 窄屏弹出切换供应商 Bottom Sheet（带搜索与数量）
+  /// 窄屏弹出切换供应商 Bottom Sheet（参考账号切换抽屉：图标标题栏、无块感轻盈行与底部新建动作）
   Future<void> _openProviderPickerSheet() async {
     final l10n = context.l10n;
+    final colors = context.colors;
     final providers = _draft.snapshotProviders(
       l10n.settingsCustomProviderDefaultName,
     );
     await showAppBottomSheet<void>(
       context: context,
-      maxHeightFactor: 0.72,
+      useRootNavigator: true,
+      maxHeightFactor: 0.65,
+      header: Row(
+        children: [
+          Expanded(
+            child: AppIconLabel(
+              leading: Icon(
+                Icons.hub_outlined,
+                size: 17,
+                color: colors.primary,
+              ),
+              label: l10n.settingsSwitchProviderTitle,
+              gap: 8,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+          Text(
+            '${providers.length}',
+            style: AppTheme.monoStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: colors.textMuted,
+            ),
+          ),
+        ],
+      ),
       builder: (sheetContext) => _ProviderSwitchBottomSheet(
         providers: providers,
         selectedProviderId: _draft.selectedProviderId,
@@ -233,6 +318,10 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
               l10n.settingsCustomProviderDefaultName,
             ),
           );
+        },
+        onAddNew: () {
+          Navigator.of(sheetContext).pop();
+          _addNewProvider(l10n);
         },
       ),
     );
@@ -616,16 +705,18 @@ class _ProviderRailRow extends StatelessWidget {
   }
 }
 
-/// 窄屏切换供应商底栏 Sheet（带搜索与数量）
+/// 窄屏切换供应商底栏 Sheet（对齐账号切换抽屉：轻盈无块感行、柔和主色高亮、按需搜索与底部新建）
 class _ProviderSwitchBottomSheet extends StatefulWidget {
   final List<LlmProviderConfig> providers;
   final String selectedProviderId;
   final ValueChanged<String> onSelect;
+  final VoidCallback? onAddNew;
 
   const _ProviderSwitchBottomSheet({
     required this.providers,
     required this.selectedProviderId,
     required this.onSelect,
+    this.onAddNew,
   });
 
   @override
@@ -641,131 +732,241 @@ class _ProviderSwitchBottomSheetState
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final showSearch = widget.providers.length >= 6;
     final filtered = _query.isEmpty
         ? widget.providers
         : widget.providers
               .where((p) => p.name.toLowerCase().contains(_query))
-              .toList();
+              .toList(growable: false);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.sm,
-        AppSpacing.lg,
-        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.md,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.settingsSwitchProviderTitle,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
+          if (showSearch) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: AppSearchField(
+                hintText: l10n.settingsSearchProviderHint,
+                debounceDuration: const Duration(milliseconds: 120),
+                onChanged: (q) =>
+                    setState(() => _query = q.trim().toLowerCase()),
+              ),
+            ),
+          ],
+          if (filtered.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.xl,
+              ),
+              child: Text(
+                l10n.commonNoMatchingOptions,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: colors.textMuted),
+              ),
+            )
+          else
+            Flexible(
+              child: AppScrollFadeEdge(
+                scrimColor: colors.cardBackground,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final provider in filtered)
+                        _ProviderSheetOptionRow(
+                          provider: provider,
+                          isSelected: provider.id == widget.selectedProviderId,
+                          onTap: () => widget.onSelect(provider.id),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              Text(
-                '${widget.providers.length}',
+            ),
+          if (widget.onAddNew != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            AppTactileSurface(
+              tier: AppTactileTier.row,
+              hapticTier: AppHapticTier.light,
+              onTap: widget.onAddNew,
+              backgroundColor: colors.cardBackground,
+              hoverColor: colors.mutedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              semanticButton: true,
+              child: AppIconLabel(
+                leading: Icon(
+                  Icons.add_rounded,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
+                label: l10n.commonNew,
+                gap: AppSpacing.sm,
                 style: TextStyle(
-                  fontSize: 12,
-                  fontFamily: AppTheme.monoFontFamily,
-                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                  color: colors.textMuted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textSecondary,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppSearchField(
-            hintText: l10n.settingsSearchProviderHint,
-            debounceDuration: const Duration(milliseconds: 120),
-            onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Flexible(
-            child: AppScrollFadeEdge(
-              scrimColor: colors.cardBackground,
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                itemCount: filtered.length,
-                separatorBuilder: (_, _) =>
-                    const SizedBox(height: AppSpacing.xs),
-                itemBuilder: (context, index) {
-                  final provider = filtered[index];
-                  final isSelected = provider.id == widget.selectedProviderId;
-                  return AppTactileSurface(
-                    tier: AppTactileTier.row,
-                    onTap: () => widget.onSelect(provider.id),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    backgroundColor: isSelected
-                        ? colors.primaryTint
-                        : colors.elevatedBackground,
-                    hoverColor: isSelected
-                        ? colors.primaryTint
-                        : colors.mutedBackground,
-                    semanticButton: true,
-                    semanticSelected: isSelected,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            provider.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: isSelected
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? colors.primary
-                                  : colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          '${provider.models.length}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: isSelected
-                                ? colors.primary
-                                : colors.textMuted,
-                          ),
-                        ),
-                        if (isSelected) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: colors.primary,
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                },
-              ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
+}
+
+class _ProviderSheetOptionRow extends StatelessWidget {
+  final LlmProviderConfig provider;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ProviderSheetOptionRow({
+    required this.provider,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final baseBgColor = isSelected
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.09),
+            colors.cardBackground,
+          )
+        : colors.cardBackground;
+    final hoverBgColor = isSelected
+        ? Color.alphaBlend(
+            colors.primary.withValues(alpha: 0.14),
+            colors.cardBackground,
+          )
+        : colors.mutedBackground;
+
+    return AppTactileSurface(
+      tier: AppTactileTier.row,
+      hapticTier: AppHapticTier.selection,
+      onTap: onTap,
+      backgroundColor: baseBgColor,
+      hoverColor: hoverBgColor,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      constraints: const BoxConstraints(minHeight: 42),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      semanticButton: true,
+      semanticSelected: isSelected,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              provider.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                color: isSelected ? colors.primary : colors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            l10n.settingsProviderModelCount(provider.models.length),
+            style: AppTheme.monoStyle(
+              fontSize: 12,
+              color: isSelected ? colors.primary : colors.textMuted,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          if (isSelected) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Icon(Icons.check_rounded, size: 15, color: colors.primary),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 按实际供应商名与模型名长度测算跨供应商模型下拉浮层的贴合宽度。
+double _measureRoleModelPickerWidth(
+  BuildContext context, {
+  required List<LlmProviderConfig> providers,
+  required bool imageModelsOnly,
+  required String? clearLabel,
+  required double anchorWidth,
+}) {
+  const providerStyle = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
+  const modelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+  final countStyle = AppTheme.monoStyle(
+    fontSize: 11,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  // 外层 padding(16) + 行内左右 padding(24) + 安全缓冲(8)
+  const baseChrome = 48.0;
+  var widest = 0.0;
+
+  if (clearLabel != null && clearLabel.isNotEmpty) {
+    final w =
+        measureSingleLinePopoverTextWidth(context, clearLabel, modelStyle) +
+        baseChrome +
+        26.0;
+    if (w > widest) widest = w;
+  }
+
+  for (final provider in providers) {
+    final eligible =
+        !imageModelsOnly || provider.protocol == LlmProtocol.openAiImages
+        ? provider.models
+        : provider.models.where((m) => m.imageOutput).toList(growable: false);
+    if (eligible.isEmpty) continue;
+
+    final headerWidth =
+        measureSingleLinePopoverTextWidth(
+          context,
+          provider.name,
+          providerStyle,
+        ) +
+        measureSingleLinePopoverTextWidth(
+          context,
+          '${eligible.length}',
+          countStyle,
+        ) +
+        baseChrome +
+        AppSpacing.md;
+    if (headerWidth > widest) widest = headerWidth;
+
+    for (final model in eligible) {
+      var rowWidth =
+          measureSingleLinePopoverTextWidth(context, model.name, modelStyle) +
+          baseChrome +
+          26.0; // 10px gap + 16px check icon
+      if (model.isMultimodal) rowWidth += 21.0; // 8px gap + 13px icon
+      if (model.supportsThinking) rowWidth += 21.0; // 8px gap + 13px icon
+      if (rowWidth > widest) widest = rowWidth;
+    }
+  }
+
+  final minBound = math.max(anchorWidth, 240.0);
+  final maxBound = math.max(minBound, 460.0);
+  return widest.clamp(minBound, maxBound).toDouble();
 }
 
 /// 跨供应商统一「默认模型」锚定浮层选择器主体（搜索 + 可选清空/跟随项 + 按供应商分组列表）
@@ -850,6 +1051,7 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
           if (widget.clearLabel != null && _query.isEmpty) ...[
             AppTactileSurface(
               tier: AppTactileTier.row,
+              hapticTier: AppHapticTier.selection,
               onTap: () => widget.onPick('', ''),
               borderRadius: BorderRadius.circular(AppRadius.md),
               padding: const EdgeInsets.symmetric(
@@ -857,10 +1059,16 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
                 vertical: AppSpacing.sm,
               ),
               backgroundColor: isCleared
-                  ? colors.primaryTint
-                  : colors.elevatedBackground,
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: 0.09),
+                      colors.cardBackground,
+                    )
+                  : Colors.transparent,
               hoverColor: isCleared
-                  ? colors.primaryTint
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: 0.14),
+                      colors.cardBackground,
+                    )
                   : colors.mutedBackground,
               semanticButton: true,
               semanticSelected: isCleared,
@@ -878,8 +1086,10 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
                       ),
                     ),
                   ),
-                  if (isCleared)
-                    Icon(Icons.check_rounded, size: 16, color: colors.primary),
+                  if (isCleared) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Icon(Icons.check_rounded, size: 15, color: colors.primary),
+                  ],
                 ],
               ),
             ),
@@ -898,127 +1108,142 @@ class _RoleModelPickerBodyState extends State<_RoleModelPickerBody> {
                       ),
                     ),
                   )
-                : ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (var i = 0; i < groups.length; i++) ...[
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            AppSpacing.xs,
-                            i == 0 ? AppSpacing.xs : AppSpacing.md,
-                            AppSpacing.xs,
-                            AppSpacing.xs,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  groups[i].provider.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                : AppScrollFadeEdge(
+                    scrimColor: colors.cardBackground,
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (var i = 0; i < groups.length; i++) ...[
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              i == 0 ? AppSpacing.sm : AppSpacing.lg,
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    groups[i].provider.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.md),
+                                Text(
+                                  '${groups[i].models.length}',
                                   style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize: 11,
+                                    fontFamily: AppTheme.monoFontFamily,
+                                    fontFamilyFallback:
+                                        AppTheme.monoFontFamilyFallback,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                     color: colors.textMuted,
                                   ),
                                 ),
-                              ),
-                              Text(
-                                '${groups[i].models.length}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontFamily: AppTheme.monoFontFamily,
-                                  fontFamilyFallback:
-                                      AppTheme.monoFontFamilyFallback,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  color: colors.textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        for (final model in groups[i].models)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppSpacing.xs,
+                              ],
                             ),
-                            child: () {
-                              final isSelected =
-                                  groups[i].provider.id ==
-                                      widget.selectedProviderId &&
-                                  model.id == widget.selectedModelId;
-                              return AppTactileSurface(
-                                tier: AppTactileTier.row,
-                                onTap: () => widget.onPick(
-                                  groups[i].provider.id,
-                                  model.id,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.sm,
-                                ),
-                                backgroundColor: isSelected
-                                    ? colors.primaryTint
-                                    : null,
-                                hoverColor: isSelected
-                                    ? colors.primaryTint
-                                    : colors.mutedBackground,
-                                semanticButton: true,
-                                semanticSelected: isSelected,
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        model.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w600
-                                              : FontWeight.w400,
-                                          color: isSelected
-                                              ? colors.primary
-                                              : colors.textPrimary,
+                          ),
+                          for (final model in groups[i].models)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.xs,
+                              ),
+                              child: () {
+                                final isSelected =
+                                    groups[i].provider.id ==
+                                        widget.selectedProviderId &&
+                                    model.id == widget.selectedModelId;
+                                return AppTactileSurface(
+                                  tier: AppTactileTier.row,
+                                  hapticTier: AppHapticTier.selection,
+                                  onTap: () => widget.onPick(
+                                    groups[i].provider.id,
+                                    model.id,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.md,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm,
+                                  ),
+                                  backgroundColor: isSelected
+                                      ? Color.alphaBlend(
+                                          colors.primary.withValues(
+                                            alpha: 0.09,
+                                          ),
+                                          colors.cardBackground,
+                                        )
+                                      : Colors.transparent,
+                                  hoverColor: isSelected
+                                      ? Color.alphaBlend(
+                                          colors.primary.withValues(
+                                            alpha: 0.14,
+                                          ),
+                                          colors.cardBackground,
+                                        )
+                                      : colors.mutedBackground,
+                                  semanticButton: true,
+                                  semanticSelected: isSelected,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          model.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w600
+                                                : FontWeight.w400,
+                                            color: isSelected
+                                                ? colors.primary
+                                                : colors.textPrimary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    if (model.isMultimodal) ...[
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Icon(
-                                        Icons.visibility_outlined,
-                                        size: 13,
-                                        color: colors.success,
-                                      ),
+                                      if (model.isMultimodal) ...[
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Icon(
+                                          Icons.visibility_outlined,
+                                          size: 13,
+                                          color: colors.success,
+                                        ),
+                                      ],
+                                      if (model.supportsThinking) ...[
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Icon(
+                                          Icons.psychology_outlined,
+                                          size: 13,
+                                          color: colors.primary,
+                                        ),
+                                      ],
+                                      if (isSelected) ...[
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 15,
+                                          color: colors.primary,
+                                        ),
+                                      ],
                                     ],
-                                    if (model.supportsThinking) ...[
-                                      const SizedBox(width: AppSpacing.xs),
-                                      Icon(
-                                        Icons.psychology_outlined,
-                                        size: 13,
-                                        color: colors.primary,
-                                      ),
-                                    ],
-                                    if (isSelected) ...[
-                                      const SizedBox(width: AppSpacing.sm),
-                                      Icon(
-                                        Icons.check_rounded,
-                                        size: 16,
-                                        color: colors.primary,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              );
-                            }(),
-                          ),
+                                  ),
+                                );
+                              }(),
+                            ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
           ),
         ],
@@ -1198,7 +1423,6 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       variant: AppDropdownVariant.tonal,
       width: 158,
       height: AppFormMetrics.toolbarHeight,
-      menuWidth: 204,
       searchable: false,
       items: ModelSortMode.values
           .map(

@@ -1,5 +1,68 @@
 part of '../agent_chat_input_bar.dart';
 
+/// 根据实际供应商、模型、预设长度测算对话栏模型与思考浮层的贴合宽度。
+double _measureChatModelPickerWidth(
+  BuildContext context,
+  StudioViewModel viewModel, {
+  required bool showPresets,
+}) {
+  final providers = viewModel.config.llmProviders;
+  final activeModel = viewModel.config.activeLlmProvider.activeModel;
+  const headerStyle = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
+  const rowStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+  final countStyle = AppTheme.monoStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
+  // 外层左右 padding(24) + 行内左右 padding(24) + 安全缓冲(8)
+  const baseChrome = 56.0;
+  var widest = 0.0;
+
+  for (final provider in providers) {
+    final headerW =
+        measureSingleLinePopoverTextWidth(context, provider.name, headerStyle) +
+        measureSingleLinePopoverTextWidth(
+          context,
+          '${provider.models.length}',
+          countStyle,
+        ) +
+        baseChrome +
+        AppSpacing.md +
+        11.0; // active dot + gap
+    if (headerW > widest) widest = headerW;
+
+    for (final model in provider.models) {
+      var rowW =
+          measureSingleLinePopoverTextWidth(context, model.name, rowStyle) +
+          baseChrome +
+          26.0; // gap + check
+      if (model.isMultimodal) rowW += 21.0;
+      if (model.supportsThinking) rowW += 21.0;
+      if (rowW > widest) widest = rowW;
+    }
+  }
+
+  if (showPresets) {
+    for (final preset in viewModel.presets) {
+      final presetW =
+          measureSingleLinePopoverTextWidth(context, preset.name, rowStyle) +
+          baseChrome +
+          23.0 + // leading icon + gap
+          26.0; // trailing check + gap
+      if (presetW > widest) widest = presetW;
+    }
+  }
+
+  final needsWideToolbar =
+      providers.length > 1 ||
+      (activeModel.supportsThinking &&
+          activeModel.availableThinkingLevels.isNotEmpty);
+  final minBound = needsWideToolbar ? 308.0 : 268.0;
+  return widest.clamp(minBound, 380.0).toDouble();
+}
+
 /// 公开：弹出合并的模型与思考档位选择浮层 (供桌面端底栏与移动端 Stage B 顶栏共用)
 Future<void> showChatModelThinkingPicker(
   BuildContext anchorContext,
@@ -7,10 +70,16 @@ Future<void> showChatModelThinkingPicker(
   bool preferAbove = true,
   bool showPresets = false,
 }) {
+  final targetWidth = _measureChatModelPickerWidth(
+    anchorContext,
+    viewModel,
+    showPresets: showPresets,
+  );
   return showAnchoredPopover<void>(
     context: anchorContext,
     preferAbove: preferAbove,
-    maxWidth: 360,
+    minWidth: targetWidth,
+    maxWidth: targetWidth,
     maxHeight: showPresets ? 520 : 460,
     builder: (_) => _ModelThinkingPickerSheet(
       viewModel: viewModel,
@@ -470,21 +539,18 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
                   ],
                   const SizedBox(width: 2),
                   TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: _pickerOpen ? -1.0 : 1.0),
+                    tween: Tween<double>(end: _pickerOpen ? math.pi : 0.0),
                     duration: AppMotion.resolveDuration(
                       context,
-                      AppMotionDurations.fast,
+                      AppMotionDurations.dropdownOpen,
                     ),
-                    curve: AppMotionCurves.smoothOut,
-                    builder: (context, scaleY, child) => Transform.scale(
-                      scaleX: 1.0,
-                      scaleY: scaleY,
-                      child: child,
-                    ),
+                    curve: AppMotionCurves.segmentSnap,
+                    builder: (context, angle, child) =>
+                        Transform.rotate(angle: angle, child: child),
                     child: Icon(
                       Icons.keyboard_arrow_down_rounded,
                       size: 15,
-                      color: colors.textMuted,
+                      color: _pickerOpen ? colors.primary : colors.textMuted,
                     ),
                   ),
                 ],

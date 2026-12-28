@@ -197,7 +197,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/chat/agent_chat_composer_shells.dart': 8,
   'lib/ui/features/studio/widgets/chat/agent_chat_input_suggestions.dart': 1,
   'lib/ui/features/studio/widgets/chat/agent_chat_model_picker.dart': 1,
-  'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_lists.dart': 10,
+  'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_lists.dart': 8,
   'lib/ui/features/studio/widgets/chat/agent_chat_model_picker_sheet.dart': 6,
   'lib/ui/features/studio/widgets/chat/agent_chat_queued_messages_strip.dart':
       3,
@@ -275,7 +275,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/prompts_page.dart': 4,
   'lib/ui/features/studio/widgets/reference/precise_reference_cards.dart': 3,
   'lib/ui/features/studio/widgets/resolution_pad_picker.dart': 4,
-  'lib/ui/features/studio/widgets/resolution_pad_ratio_section.dart': 10,
+  'lib/ui/features/studio/widgets/resolution_pad_ratio_section.dart': 9,
   'lib/ui/features/studio/widgets/rewind/rewind_docks.dart': 5,
   'lib/ui/features/studio/widgets/rewind/rewind_timeline_row.dart': 6,
   'lib/ui/features/studio/widgets/session_list/session_list_chrome.dart': 19,

@@ -74,6 +74,7 @@ Future<T?> showAnchoredPopover<T>({
   double gap = 8,
   double viewportMargin = 8,
   bool preferAbove = true,
+  bool alignRight = false,
   bool autofocus = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -97,6 +98,7 @@ Future<T?> showAnchoredPopover<T>({
       gap: gap,
       viewportMargin: viewportMargin,
       preferAbove: preferAbove,
+      alignRight: alignRight,
       autofocus: autofocus,
     ),
   );
@@ -113,6 +115,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
   final double gap;
   final double viewportMargin;
   final bool preferAbove;
+  final bool alignRight;
   final bool autofocus;
 
   _AnchoredPopoverRoute({
@@ -127,6 +130,7 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
     required this.gap,
     required this.viewportMargin,
     required this.preferAbove,
+    required this.alignRight,
     required this.autofocus,
   });
 
@@ -303,7 +307,10 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
           );
         }
 
-        final left = anchor.left
+        final preferredLeft = alignRight
+            ? anchor.right - popoverWidth
+            : anchor.left;
+        final left = preferredLeft
             .clamp(minLeft, math.max(minLeft, maxRight - popoverWidth))
             .toDouble();
         final spaceAbove = (anchor.top - gap - minTop)

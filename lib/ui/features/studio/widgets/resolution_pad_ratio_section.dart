@@ -98,34 +98,10 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                     ),
                   ),
                   const Spacer(),
-                  AppNumericInputFrame(
-                    width: 68,
-                    height: 26,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: TextField(
-                      key: const ValueKey('resolution_custom_ratio_input'),
-                      controller: _customRatioController,
-                      focusNode: _customRatioFocusNode,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: colors.textPrimary,
-                      ),
-                      decoration: const InputDecoration(
-                        contentPadding: EdgeInsets.zero,
-                        isDense: true,
-                        filled: false,
-                        hoverColor: Colors.transparent,
-                        border: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                      ),
-                      onSubmitted: _submitCustomRatio,
-                    ),
+                  _CustomRatioInputField(
+                    controller: _customRatioController,
+                    focusNode: _customRatioFocusNode,
+                    onSubmitted: _submitCustomRatio,
                   ),
                 ],
               ),
@@ -679,6 +655,107 @@ class _MiniChipAction extends StatelessWidget {
       radius: AppRadius.xs,
       iconColor: color,
       onPressed: onTap,
+    );
+  }
+}
+
+/// 比例面板右上角自定义 W:H 输入胶囊（严格光学居中 + 聚焦态描边 + 失焦自动提交）
+class _CustomRatioInputField extends StatefulWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onSubmitted;
+
+  const _CustomRatioInputField({
+    required this.controller,
+    required this.focusNode,
+    required this.onSubmitted,
+  });
+
+  @override
+  State<_CustomRatioInputField> createState() => _CustomRatioInputFieldState();
+}
+
+class _CustomRatioInputFieldState extends State<_CustomRatioInputField> {
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _isFocused = widget.focusNode.hasFocus;
+    widget.focusNode.addListener(_handleFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _CustomRatioInputField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.focusNode, widget.focusNode)) {
+      oldWidget.focusNode.removeListener(_handleFocusChange);
+      _isFocused = widget.focusNode.hasFocus;
+      widget.focusNode.addListener(_handleFocusChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_handleFocusChange);
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (!mounted) return;
+    final hasFocus = widget.focusNode.hasFocus;
+    if (_isFocused != hasFocus) {
+      setState(() => _isFocused = hasFocus);
+    }
+    if (!hasFocus) {
+      widget.onSubmitted(widget.controller.text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppNumericInputFrame(
+      width: 74,
+      height: 28,
+      radius: AppRadius.smMd,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      isFocused: _isFocused,
+      child: TextField(
+        key: const ValueKey('resolution_custom_ratio_input'),
+        controller: widget.controller,
+        focusNode: widget.focusNode,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        textAlignVertical: TextAlignVertical.center,
+        style: AppTheme.monoStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          height: 1.15,
+          leadingDistribution: TextLeadingDistribution.even,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          color: colors.textPrimary,
+        ),
+        strutStyle: const StrutStyle(
+          fontSize: 12,
+          height: 1.15,
+          leadingDistribution: TextLeadingDistribution.even,
+          forceStrutHeight: true,
+        ),
+        decoration: const InputDecoration(
+          isCollapsed: true,
+          contentPadding: EdgeInsets.zero,
+          filled: false,
+          hoverColor: Colors.transparent,
+          border: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+        ),
+        onSubmitted: widget.onSubmitted,
+      ),
     );
   }
 }

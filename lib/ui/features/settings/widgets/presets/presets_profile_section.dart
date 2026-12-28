@@ -25,13 +25,44 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
     );
   }
 
-  /// 窄屏弹出切换预设 Bottom Sheet（带搜索、内置锁与默认徽标）
+  /// 窄屏弹出切换预设 Bottom Sheet（参考账号切换抽屉：图标标题栏、无块感轻盈行与底部新建动作）
   Future<void> _openPresetPickerSheet() async {
     final l10n = context.l10n;
+    final colors = context.colors;
     final presets = _draft.snapshotPresets(l10n.presetDefaultCustomName);
     await showAppBottomSheet<void>(
       context: context,
-      maxHeightFactor: 0.72,
+      useRootNavigator: true,
+      maxHeightFactor: 0.65,
+      header: Row(
+        children: [
+          Expanded(
+            child: AppIconLabel(
+              leading: Icon(
+                Icons.tune_rounded,
+                size: 17,
+                color: colors.primary,
+              ),
+              label: l10n.settingsSwitchPresetTitle,
+              gap: 8,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: colors.textPrimary,
+              ),
+            ),
+          ),
+          Text(
+            '${presets.length}',
+            style: AppTheme.monoStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: colors.textMuted,
+            ),
+          ),
+        ],
+      ),
       builder: (sheetContext) => _PresetSwitchBottomSheet(
         presets: presets,
         selectedPresetId: _draft.selectedPresetId,
@@ -41,6 +72,10 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           _mutateState(
             () => _draft.switchPreset(presetId, l10n.presetDefaultCustomName),
           );
+        },
+        onAddNew: () {
+          Navigator.of(sheetContext).pop();
+          _addNewPreset();
         },
       ),
     );

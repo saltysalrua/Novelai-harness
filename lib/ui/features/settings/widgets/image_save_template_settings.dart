@@ -76,7 +76,6 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                 variant: AppDropdownVariant.compact,
                 width: 170,
                 height: AppFormMetrics.toolbarHeight,
-                menuWidth: 210,
                 items: [
                   AppDropdownItem(
                     value: '',
@@ -105,7 +104,6 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                 variant: AppDropdownVariant.compact,
                 width: 140,
                 height: AppFormMetrics.toolbarHeight,
-                menuWidth: 230,
                 items: const [
                   '',
                   ...ImageSavePathService.macroNames,

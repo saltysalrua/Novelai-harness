@@ -9,12 +9,79 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
+
+/// 实测单行文本在当前上下文中的视觉宽度（严格释放 [TextPainter]）。
+double measureSingleLinePopoverTextWidth(
+  BuildContext context,
+  String text,
+  TextStyle style,
+) {
+  if (text.isEmpty) return 0.0;
+  final effectiveStyle = DefaultTextStyle.of(context).style.merge(style);
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: effectiveStyle),
+    maxLines: 1,
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+/// 根据下拉选项实际文本与图标/尾部徽章长度测算最合适的弹层宽度。
+double measureDropdownPopoverWidth<T>(
+  BuildContext context,
+  List<AppDropdownItem<T>> items, {
+  required double fontSize,
+  required bool showSearch,
+  double minWidth = 128.0,
+  double maxWidth = 420.0,
+}) {
+  final defaultStyle = DefaultTextStyle.of(context).style;
+  final textStyle = defaultStyle.merge(
+    TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
+  );
+  final direction = Directionality.of(context);
+  final scaler = MediaQuery.textScalerOf(context);
+  var widestRow = 0.0;
+  for (final item in items) {
+    final painter = TextPainter(
+      text: TextSpan(text: item.label, style: textStyle),
+      maxLines: 1,
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout();
+    final labelWidth = painter.width;
+    painter.dispose();
+
+    // 外层左右 padding(12) + 行内左右 padding(20) + 边框与舍入缓冲(6)
+    var rowWidth = labelWidth + 38.0;
+    if (item.icon != null) {
+      rowWidth += 21.0; // 14px icon + 7px gap
+    }
+    if (item.trailing != null) {
+      rowWidth += 46.0; // 6px gap + 徽章/状态标签安全宽度
+    } else {
+      rowWidth += 23.0; // 8px gap + 15px 选中勾
+    }
+    if (rowWidth > widestRow) {
+      widestRow = rowWidth;
+    }
+  }
+
+  final searchFloor = showSearch ? 224.0 : 0.0;
+  final desired = math.max(widestRow, searchFloor);
+  final effectiveMax = math.max(minWidth, maxWidth);
+  return desired.clamp(minWidth, effectiveMax).toDouble();
+}
 
 /// 下拉组件展示形态变体
 enum AppDropdownVariant {
@@ -176,21 +243,18 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
     final renderBox = triggerContext.findRenderObject() as RenderBox?;
     final triggerWidth = (renderBox != null && renderBox.hasSize)
         ? renderBox.size.width
-        : 160.0;
-    final defaultMin =
-        (widget.variant == AppDropdownVariant.pill ||
-            widget.variant == AppDropdownVariant.chip)
-        ? 200.0
-        : 160.0;
-    final defaultMax =
-        (widget.variant == AppDropdownVariant.pill ||
-            widget.variant == AppDropdownVariant.chip)
-        ? 240.0
-        : 320.0;
-    final effectiveMinWidth =
-        widget.menuWidth ?? math.max(triggerWidth, defaultMin);
-    final effectiveMaxWidth =
-        widget.menuWidth ?? math.max(triggerWidth, defaultMax);
+        : 140.0;
+    final showSearch = widget.searchable ?? (effectiveItems.length >= 8);
+    final effectiveWidth =
+        widget.menuWidth ??
+        measureDropdownPopoverWidth<T>(
+          triggerContext,
+          effectiveItems,
+          fontSize: fontSize,
+          showSearch: showSearch,
+          minWidth: math.max(triggerWidth, 124.0),
+          maxWidth: math.max(triggerWidth, 420.0),
+        );
 
     setState(() => _isOpen = true);
     try {
@@ -198,16 +262,16 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         context: triggerContext,
         preferAbove: false,
         autofocus: false,
-        gap: 4,
-        minWidth: effectiveMinWidth,
-        maxWidth: effectiveMaxWidth,
+        gap: AppSpacing.xs,
+        minWidth: effectiveWidth,
+        maxWidth: effectiveWidth,
         maxHeight: 380,
         builder: (_) => _AppDropdownPopoverSheet<T>(
           items: effectiveItems,
           selectedValue: widget.value,
           fontSize: fontSize,
           multilineMenu: widget.multilineMenu,
-          showSearch: widget.searchable ?? (effectiveItems.length >= 8),
+          showSearch: showSearch,
         ),
       );
       if (result != null) {
@@ -267,7 +331,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
       ),
       AppDropdownVariant.chip => (
         28.0,
-        6.0,
+        AppRadius.smMd,
         12.0,
         const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
       ),
@@ -311,48 +375,63 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
     final chevronIcon = Icon(
       Icons.keyboard_arrow_down_rounded,
       size: 16,
-      color: widget.enabled
-          ? colors.textMuted
-          : colors.textMuted.withValues(alpha: 0.45),
+      color: !widget.enabled
+          ? colors.textMuted.withValues(alpha: 0.45)
+          : (_isOpen ? colors.primary : colors.textMuted),
     );
 
     final chipBaseBg = AppSurfaceToneScope.isOnElevatedSurface(context)
         ? colors.cardBackground
         : colors.elevatedBackground;
+    final isRaised = _isOpen || (_isHovered && widget.enabled);
     final triggerFillColor = !widget.enabled
         ? colors.mutedBackground
         : switch (widget.variant) {
             AppDropdownVariant.inline =>
-              _isHovered ? colors.mutedBackground : Colors.transparent,
+              isRaised ? colors.mutedBackground : Colors.transparent,
             AppDropdownVariant.tonal ||
             AppDropdownVariant.standard ||
             AppDropdownVariant.compact =>
-              _isHovered
+              isRaised
                   ? Color.alphaBlend(
                       colors.borderSubtle,
                       colors.mutedBackground,
                     )
                   : colors.mutedBackground,
             AppDropdownVariant.chip =>
-              _isHovered
+              isRaised
                   ? Color.alphaBlend(colors.borderSubtle, chipBaseBg)
                   : chipBaseBg,
             AppDropdownVariant.pill =>
-              _isHovered ? colors.mutedBackground : colors.elevatedBackground,
+              isRaised ? colors.mutedBackground : colors.elevatedBackground,
           };
     final hasStaticBorder = widget.variant == AppDropdownVariant.pill;
     final triggerBorderColor = !widget.enabled
         ? colors.borderSubtle
         : (_isHovered ? colors.borderHover : colors.borderDefault);
-    final leadingIconColor = widget.enabled
-        ? colors.textMuted
-        : colors.textMuted.withValues(alpha: 0.45);
+    final leadingIconColor = !widget.enabled
+        ? colors.textMuted.withValues(alpha: 0.45)
+        : (_isOpen ? colors.primary : colors.textMuted);
 
     final hasControlShadow =
         widget.enabled &&
         !hasStaticBorder &&
         widget.variant != AppDropdownVariant.inline;
     final fallbackBorder = context.flatFallbackBorderColor;
+    final triggerBorder = _isOpen && widget.variant != AppDropdownVariant.inline
+        ? Border.all(color: colors.primary, width: 1.5)
+        : (hasStaticBorder
+              ? Border.all(color: triggerBorderColor)
+              : (widget.variant != AppDropdownVariant.inline &&
+                        fallbackBorder != null
+                    ? Border.all(
+                        color: !widget.enabled
+                            ? colors.borderSubtle
+                            : (_isHovered
+                                  ? colors.borderHover
+                                  : fallbackBorder),
+                      )
+                    : null));
 
     final triggerContent = Builder(
       builder: (triggerContext) => MouseRegion(
@@ -367,9 +446,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
               }
             : null,
         child: AppTactilePressable(
-          tier: AppTactileTier.card,
-          pressScale: 0.96,
-          maxTiltDeg: 6.0,
+          tier: AppTactileTier.button,
           hapticTier: AppHapticTier.selection,
           enabled: widget.enabled,
           focusBorderRadius: BorderRadius.circular(radius),
@@ -380,7 +457,12 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           onTap: widget.enabled
               ? () => _openPopover(triggerContext, effectiveItems, fontSize)
               : null,
-          child: Container(
+          child: AnimatedContainer(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.quick,
+            ),
+            curve: AppMotionCurves.smoothOut,
             height: widget.minHeight == 0 ? effectiveHeight : null,
             constraints: BoxConstraints(
               minHeight: widget.minHeight > effectiveHeight
@@ -392,20 +474,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
             decoration: BoxDecoration(
               color: triggerFillColor,
               borderRadius: BorderRadius.circular(radius),
-              border: hasStaticBorder
-                  ? Border.all(color: triggerBorderColor)
-                  : (_isOpen
-                        ? Border.all(color: colors.primary, width: 1.5)
-                        : (widget.variant != AppDropdownVariant.inline &&
-                                  fallbackBorder != null
-                              ? Border.all(
-                                  color: !widget.enabled
-                                      ? colors.borderSubtle
-                                      : (_isHovered
-                                            ? colors.borderHover
-                                            : fallbackBorder),
-                                )
-                              : null)),
+              border: triggerBorder,
               boxShadow: hasControlShadow ? context.shadowControl : null,
             ),
             child: Row(
@@ -462,7 +531,10 @@ class AppPopoverRowTile<T> extends StatefulWidget {
   final bool enabled;
   final bool valueMonospace;
   final bool highlightValue;
+  final bool? twoLines;
   final double? menuWidth;
+  final double Function(BuildContext context, double anchorWidth)?
+  menuWidthResolver;
   final double minMenuWidth;
   final double maxMenuWidth;
   final double maxMenuHeight;
@@ -478,9 +550,11 @@ class AppPopoverRowTile<T> extends StatefulWidget {
     this.enabled = true,
     this.valueMonospace = true,
     this.highlightValue = false,
+    this.twoLines,
     this.menuWidth,
-    this.minMenuWidth = 220.0,
-    this.maxMenuWidth = 320.0,
+    this.menuWidthResolver,
+    this.minMenuWidth = 140.0,
+    this.maxMenuWidth = 420.0,
     this.maxMenuHeight = 380.0,
   });
 
@@ -507,16 +581,20 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
     final anchorWidth = (renderBox != null && renderBox.hasSize)
         ? renderBox.size.width
         : widget.minMenuWidth;
+    final resolvedWidth =
+        widget.menuWidth ??
+        widget.menuWidthResolver?.call(anchorContext, anchorWidth);
     final effectiveMinWidth =
-        widget.menuWidth ?? math.max(anchorWidth, widget.minMenuWidth);
+        resolvedWidth ?? math.max(anchorWidth, widget.minMenuWidth);
     final effectiveMaxWidth =
-        widget.menuWidth ?? math.max(anchorWidth, widget.maxMenuWidth);
+        resolvedWidth ?? math.max(anchorWidth, widget.maxMenuWidth);
 
     setState(() => _isOpen = true);
     try {
       final result = await showAnchoredPopover<T>(
         context: anchorContext,
         preferAbove: false,
+        alignRight: true,
         autofocus: false,
         gap: AppSpacing.xs,
         minWidth: effectiveMinWidth,
@@ -617,8 +695,9 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
                   ),
                 );
 
-                var useTwoLines = false;
-                if (constraints.maxWidth.isFinite &&
+                var useTwoLines = widget.twoLines ?? false;
+                if (widget.twoLines == null &&
+                    constraints.maxWidth.isFinite &&
                     constraints.maxWidth < 460) {
                   final direction = Directionality.of(context);
                   final scaler = MediaQuery.textScalerOf(context);
@@ -640,6 +719,8 @@ class _AppPopoverRowTileState<T> extends State<AppPopoverRowTile<T>> {
                       valuePainter.width +
                       AppSpacing.xs +
                       16.0;
+                  titlePainter.dispose();
+                  valuePainter.dispose();
                   useTwoLines = requiredWidth > constraints.maxWidth;
                 }
 
@@ -729,6 +810,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
   final bool enabled;
   final bool valueMonospace;
   final bool highlightValue;
+  final bool? twoLines;
   final double? menuWidth;
   final String? danglingLabel;
   final bool? searchable;
@@ -743,6 +825,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
     this.enabled = true,
     this.valueMonospace = true,
     this.highlightValue = false,
+    this.twoLines,
     this.menuWidth,
     this.danglingLabel,
     this.searchable,
@@ -759,6 +842,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
     bool enabled = true,
     bool valueMonospace = true,
     bool highlightValue = false,
+    bool? twoLines,
     IconData? Function(T item)? iconOf,
     Widget? Function(T item, bool isSelected)? trailingOf,
     double? menuWidth,
@@ -782,6 +866,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
       enabled: enabled,
       valueMonospace: valueMonospace,
       highlightValue: highlightValue,
+      twoLines: twoLines,
       menuWidth: menuWidth,
       searchable: searchable,
       multilineMenu: multilineMenu,
@@ -809,20 +894,31 @@ class AppDropdownRowTile<T> extends StatelessWidget {
       orElse: () => effectiveItems.first,
     );
 
+    final showSearch = searchable ?? (effectiveItems.length >= 8);
     return AppPopoverRowTile<({T value})>(
       title: title,
       valueLabel: currentItem.label,
       enabled: enabled,
       valueMonospace: valueMonospace,
       highlightValue: highlightValue,
+      twoLines: twoLines,
       menuWidth: menuWidth,
+      menuWidthResolver: (anchorContext, anchorWidth) =>
+          measureDropdownPopoverWidth<T>(
+            anchorContext,
+            effectiveItems,
+            fontSize: 12.5,
+            showSearch: showSearch,
+            minWidth: math.max(anchorWidth, 132.0),
+            maxWidth: 420.0,
+          ),
       onSelected: (result) => onChanged(result.value),
       popoverBuilder: (_) => _AppDropdownPopoverSheet<T>(
         items: effectiveItems,
         selectedValue: value,
         fontSize: 12.5,
         multilineMenu: multilineMenu,
-        showSearch: searchable ?? (effectiveItems.length >= 8),
+        showSearch: showSearch,
       ),
     );
   }
@@ -1129,116 +1225,131 @@ class _AppDropdownPopoverSheetState<T>
                         ),
                       ),
                     )
-                  : AppPopoverListView(
-                      controller: _scrollController,
-                      padding: EdgeInsets.zero,
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final isSelected = item.value == widget.selectedValue;
-                        final isHighlighted = index == _activeIndex;
-                        final rowKey = _rowKeys.putIfAbsent(
-                          index,
-                          GlobalKey.new,
-                        );
-                        return MouseRegion(
-                          key: rowKey,
-                          onHover: (event) => handleAutocompletePointerHover(
-                            event,
+                  : AppScrollFadeEdge(
+                      scrimColor: colors.cardBackground,
+                      child: AppPopoverListView(
+                        controller: _scrollController,
+                        padding: EdgeInsets.zero,
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          final isSelected = item.value == widget.selectedValue;
+                          final isHighlighted = index == _activeIndex;
+                          final rowKey = _rowKeys.putIfAbsent(
                             index,
-                            (hoveredIndex) {
-                              if (_activeIndex != hoveredIndex) {
-                                setState(() => _activeIndex = hoveredIndex);
-                              }
-                            },
-                          ),
-                          child: Tooltip(
-                            message: item.tooltip ?? item.label,
-                            waitDuration: AppMotionDurations.verySlow,
-                            excludeFromSemantics: true,
-                            child: AppTactilePressable(
-                              tier: AppTactileTier.row,
-                              pressScale: 0.97,
-                              maxTiltDeg: 3.0,
-                              hapticTier: AppHapticTier.light,
-                              focusBorderRadius: BorderRadius.circular(
-                                AppRadius.md,
-                              ),
-                              semanticContainer: true,
-                              semanticButton: true,
-                              semanticSelected: isSelected,
-                              semanticLabel: item.label,
-                              onTap: () => Navigator.of(
-                                context,
-                              ).pop<({T value})>((value: item.value)),
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? colors.primaryTint
-                                      : (isHighlighted
-                                            ? colors.mutedBackground
-                                            : Colors.transparent),
-                                  borderRadius: BorderRadius.circular(
+                            GlobalKey.new,
+                          );
+                          final rowBg = isSelected
+                              ? Color.alphaBlend(
+                                  colors.primary.withValues(
+                                    alpha: isHighlighted ? 0.14 : 0.09,
+                                  ),
+                                  colors.cardBackground,
+                                )
+                              : (isHighlighted
+                                    ? colors.mutedBackground
+                                    : Colors.transparent);
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: index < filtered.length - 1 ? 2.0 : 0.0,
+                            ),
+                            child: MouseRegion(
+                              key: rowKey,
+                              onHover: (event) =>
+                                  handleAutocompletePointerHover(event, index, (
+                                    hoveredIndex,
+                                  ) {
+                                    if (_activeIndex != hoveredIndex) {
+                                      setState(
+                                        () => _activeIndex = hoveredIndex,
+                                      );
+                                    }
+                                  }),
+                              child: Tooltip(
+                                message: item.tooltip ?? item.label,
+                                waitDuration: AppMotionDurations.verySlow,
+                                excludeFromSemantics: true,
+                                child: AppTactilePressable(
+                                  tier: AppTactileTier.row,
+                                  hapticTier: AppHapticTier.light,
+                                  focusBorderRadius: BorderRadius.circular(
                                     AppRadius.md,
                                   ),
-                                ),
-                                child: DropdownMenuItem<T>(
-                                  value: item.value,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: AppSpacing.sm,
+                                  semanticContainer: true,
+                                  semanticButton: true,
+                                  semanticSelected: isSelected,
+                                  semanticLabel: item.label,
+                                  onTap: () => Navigator.of(
+                                    context,
+                                  ).pop<({T value})>((value: item.value)),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: rowBg,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
                                     ),
-                                    child: Row(
-                                      children: [
-                                        if (item.icon != null) ...[
-                                          Icon(
-                                            item.icon,
-                                            size: 14,
-                                            color: isSelected
-                                                ? colors.primary
-                                                : colors.textMuted,
-                                          ),
-                                          const SizedBox(width: 7),
-                                        ],
-                                        Expanded(
-                                          child: Text(
-                                            item.label,
-                                            overflow: TextOverflow.ellipsis,
-                                            maxLines: widget.multilineMenu
-                                                ? 2
-                                                : 1,
-                                            style: TextStyle(
-                                              fontSize: widget.fontSize,
-                                              fontWeight: isSelected
-                                                  ? FontWeight.w600
-                                                  : FontWeight.w400,
-                                              color: isSelected
-                                                  ? colors.primary
-                                                  : colors.textPrimary,
-                                            ),
-                                          ),
+                                    child: DropdownMenuItem<T>(
+                                      value: item.value,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: AppSpacing.sm,
                                         ),
-                                        if (item.trailing != null) ...[
-                                          const SizedBox(width: 6),
-                                          item.trailing!,
-                                        ] else if (isSelected) ...[
-                                          const SizedBox(width: AppSpacing.sm),
-                                          Icon(
-                                            Icons.check_rounded,
-                                            size: 15,
-                                            color: colors.primary,
-                                          ),
-                                        ],
-                                      ],
+                                        child: Row(
+                                          children: [
+                                            if (item.icon != null) ...[
+                                              Icon(
+                                                item.icon,
+                                                size: 14,
+                                                color: isSelected
+                                                    ? colors.primary
+                                                    : colors.textMuted,
+                                              ),
+                                              const SizedBox(width: 7),
+                                            ],
+                                            Expanded(
+                                              child: Text(
+                                                item.label,
+                                                overflow: TextOverflow.ellipsis,
+                                                maxLines: widget.multilineMenu
+                                                    ? 2
+                                                    : 1,
+                                                style: TextStyle(
+                                                  fontSize: widget.fontSize,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w400,
+                                                  color: isSelected
+                                                      ? colors.primary
+                                                      : colors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                            if (item.trailing != null) ...[
+                                              const SizedBox(width: 6),
+                                              item.trailing!,
+                                            ] else if (isSelected) ...[
+                                              const SizedBox(
+                                                width: AppSpacing.sm,
+                                              ),
+                                              Icon(
+                                                Icons.check_rounded,
+                                                size: 15,
+                                                color: colors.primary,
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                      ),
                     ),
             ),
           ],

@@ -460,7 +460,6 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
             variant: AppDropdownVariant.compact,
             isExpanded: false,
             searchable: false,
-            menuWidth: 168,
             items: [
               for (final mode in PromptLibrarySortMode.values)
                 AppDropdownItem<PromptLibrarySortMode>(

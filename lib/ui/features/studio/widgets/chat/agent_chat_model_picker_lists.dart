@@ -28,72 +28,94 @@ class _ModelPickerPresetList extends StatelessWidget {
         ),
       );
     }
-    return AppPopoverListView(
-      padding: EdgeInsets.zero,
-      itemCount: presets.length,
-      itemBuilder: (context, index) {
-        final preset = presets[index];
-        final isSelected = preset.id == currentPresetId;
-        final desc = preset.description.trim();
-        return AppTactileSurface(
-          key: ValueKey('chat_preset_option_${preset.id}'),
-          tier: AppTactileTier.row,
-          onTap: () => onSelectPresetId(preset.id),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          focusBorderRadius: BorderRadius.circular(AppRadius.md),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-          backgroundColor: isSelected ? colors.primaryTint : null,
-          hoverColor: isSelected
-              ? colors.primaryTint
-              : colors.mutedBackground.withValues(alpha: 0.6),
-          semanticButton: true,
-          semanticSelected: isSelected,
-          child: Row(
-            children: [
-              Icon(
-                Icons.tune_rounded,
-                size: 15,
-                color: isSelected ? colors.primary : colors.textMuted,
+    return AppScrollFadeEdge(
+      scrimColor: colors.cardBackground,
+      child: AppPopoverListView(
+        padding: EdgeInsets.zero,
+        itemCount: presets.length,
+        itemBuilder: (context, index) {
+          final preset = presets[index];
+          final isSelected = preset.id == currentPresetId;
+          final desc = preset.description.trim();
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: index < presets.length - 1 ? 3.0 : 0.0,
+            ),
+            child: AppTactileSurface(
+              key: ValueKey('chat_preset_option_${preset.id}'),
+              tier: AppTactileTier.row,
+              hapticTier: AppHapticTier.selection,
+              onTap: () => onSelectPresetId(preset.id),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              focusBorderRadius: BorderRadius.circular(AppRadius.md),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 10,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      preset.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: isSelected ? colors.primary : colors.textPrimary,
-                      ),
-                    ),
-                    if (desc.isNotEmpty) ...[
-                      const SizedBox(height: 1.5),
-                      Text(
-                        desc,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: colors.textSecondary,
+              backgroundColor: isSelected
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: 0.09),
+                      colors.cardBackground,
+                    )
+                  : Colors.transparent,
+              hoverColor: isSelected
+                  ? Color.alphaBlend(
+                      colors.primary.withValues(alpha: 0.14),
+                      colors.cardBackground,
+                    )
+                  : colors.mutedBackground,
+              semanticButton: true,
+              semanticSelected: isSelected,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.tune_rounded,
+                    size: 15,
+                    color: isSelected ? colors.primary : colors.textMuted,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          preset.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: isSelected
+                                ? colors.primary
+                                : colors.textPrimary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
+                        if (desc.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _PickerSelectedCheck(isSelected: isSelected),
+                ],
               ),
-              const SizedBox(width: AppSpacing.sm),
-              _PickerSelectedCheck(isSelected: isSelected),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -193,77 +215,85 @@ class _ModelPickerModelList extends StatelessWidget {
       }
     }
 
-    return AppPopoverListView(
-      padding: EdgeInsets.zero,
-      itemCount: entries.length,
-      itemBuilder: (context, index) {
-        final entry = entries[index];
-        return switch (entry) {
-          _ModelListHeaderEntry(
-            :final provider,
-            :final count,
-            :final isFirst,
-          ) =>
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                10,
-                isFirst ? 2 : 10,
-                10,
-                AppSpacing.xs,
-              ),
-              child: Row(
-                children: [
-                  if (provider.id == activeProviderId) ...[
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        shape: BoxShape.circle,
+    return AppScrollFadeEdge(
+      scrimColor: colors.cardBackground,
+      child: AppPopoverListView(
+        padding: EdgeInsets.zero,
+        itemCount: entries.length,
+        itemBuilder: (context, index) {
+          final entry = entries[index];
+          return switch (entry) {
+            _ModelListHeaderEntry(
+              :final provider,
+              :final count,
+              :final isFirst,
+            ) =>
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  isFirst ? 6 : AppSpacing.lg + 2,
+                  AppSpacing.md,
+                  AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    if (provider.id == activeProviderId) ...[
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Text(
+                        provider.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textMuted,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                  ],
-                  Expanded(
-                    child: Text(
-                      provider.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      '$count',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: colors.textMuted,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      fontFamily: AppTheme.monoFontFamily,
-                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          _ModelListItemEntry(
-            :final provider,
-            :final model,
-            :final useCompositeKey,
-          ) =>
-            _buildModelRow(
-              colors: colors,
-              provider: provider,
-              model: model,
-              useCompositeKey: useCompositeKey,
-            ),
-        };
-      },
+            _ModelListItemEntry(
+              :final provider,
+              :final model,
+              :final useCompositeKey,
+            ) =>
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: index < entries.length - 1 ? 3.0 : 0.0,
+                ),
+                child: _buildModelRow(
+                  colors: colors,
+                  provider: provider,
+                  model: model,
+                  useCompositeKey: useCompositeKey,
+                ),
+              ),
+          };
+        },
+      ),
     );
   }
 
@@ -281,14 +311,26 @@ class _ModelPickerModelList extends StatelessWidget {
     return AppTactileSurface(
       key: ValueKey(keyStr),
       tier: AppTactileTier.row,
+      hapticTier: AppHapticTier.selection,
       onTap: () => onSelectModel(provider.id, model.id),
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      backgroundColor: isSelected ? colors.primaryTint : null,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 10,
+      ),
+      backgroundColor: isSelected
+          ? Color.alphaBlend(
+              colors.primary.withValues(alpha: 0.09),
+              colors.cardBackground,
+            )
+          : Colors.transparent,
       hoverColor: isSelected
-          ? colors.primaryTint
-          : colors.mutedBackground.withValues(alpha: 0.6),
+          ? Color.alphaBlend(
+              colors.primary.withValues(alpha: 0.14),
+              colors.cardBackground,
+            )
+          : colors.mutedBackground,
       semanticButton: true,
       semanticSelected: isSelected,
       child: Row(
@@ -306,14 +348,14 @@ class _ModelPickerModelList extends StatelessWidget {
             ),
           ),
           if (model.isMultimodal) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.sm),
             Icon(Icons.visibility_outlined, size: 13, color: colors.success),
           ],
           if (model.supportsThinking) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.sm),
             Icon(Icons.psychology_outlined, size: 13, color: colors.primary),
           ],
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 10),
           _PickerSelectedCheck(isSelected: isSelected),
         ],
       ),

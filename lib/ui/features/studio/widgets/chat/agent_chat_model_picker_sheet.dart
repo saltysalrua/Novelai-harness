@@ -195,7 +195,6 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                             variant: AppDropdownVariant.tonal,
                             height: 34,
                             isExpanded: false,
-                            menuWidth: 184,
                             searchable: providers.length >= 8,
                             onChanged: _handleProviderFilterChanged,
                             items: [
