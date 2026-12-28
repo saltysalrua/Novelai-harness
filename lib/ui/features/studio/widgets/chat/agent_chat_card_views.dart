@@ -364,6 +364,11 @@ extension _AgentChatCardViews on AgentChatCardState {
   /// 左：会话管理；右：历史回溯 + 新建会话（预设选择已与模型/思考合一移至底栏）。
   Widget _buildDesktopTopHeader() {
     final l10n = context.l10n;
+    final platform = context.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
@@ -387,7 +392,9 @@ extension _AgentChatCardViews on AgentChatCardState {
             size: 30,
             iconSize: 17,
             radius: AppRadius.pill,
-            tooltip: l10n.rewindTitle,
+            tooltip: isDesktop
+                ? l10n.rewindTitleWithShortcut
+                : l10n.rewindTitle,
             variant: AppIconButtonVariant.ghost,
             onPressed: openRewindView,
           ),

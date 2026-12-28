@@ -142,12 +142,115 @@ class _BrushCursorPainter extends CustomPainter {
       old.maskColor != maskColor;
 }
 
-/// 蒙版可视化绘制器：外延框外压暗环带 + 已提交描边 Picture + 实时描边 + 选区框
+/// 实时描边增量状态：每帧 O(1) 追加点、增量维护 ui.Path 与归一化包围盒
+class _LiveStrokeState {
+  final List<Offset> points = [];
+  ui.Path? path;
+  Size pathSize = Size.zero;
+  Rect? normBounds;
+
+  bool get isEmpty => points.isEmpty;
+  bool get isNotEmpty => points.isNotEmpty;
+  int get length => points.length;
+  Offset get first => points.first;
+  Offset get last => points.last;
+
+  void start(Offset norm, Size imageSize) {
+    points
+      ..clear()
+      ..add(norm);
+    normBounds = Rect.fromLTRB(norm.dx, norm.dy, norm.dx, norm.dy);
+    pathSize = imageSize;
+    if (!imageSize.isEmpty) {
+      path = ui.Path()
+        ..moveTo(norm.dx * imageSize.width, norm.dy * imageSize.height);
+    } else {
+      path = null;
+    }
+  }
+
+  void append(Offset norm, Size imageSize) {
+    points.add(norm);
+    final bounds = normBounds;
+    normBounds = bounds == null
+        ? Rect.fromLTRB(norm.dx, norm.dy, norm.dx, norm.dy)
+        : Rect.fromLTRB(
+            math.min(bounds.left, norm.dx),
+            math.min(bounds.top, norm.dy),
+            math.max(bounds.right, norm.dx),
+            math.max(bounds.bottom, norm.dy),
+          );
+    if (imageSize.isEmpty) {
+      path = null;
+      pathSize = Size.zero;
+    } else if (path == null || pathSize != imageSize) {
+      _rebuildPath(imageSize);
+    } else {
+      path!.lineTo(norm.dx * imageSize.width, norm.dy * imageSize.height);
+    }
+  }
+
+  void ensurePathForSize(Size imageSize) {
+    if (points.isEmpty || imageSize.isEmpty) return;
+    if (path == null || pathSize != imageSize) {
+      _rebuildPath(imageSize);
+    }
+  }
+
+  void _rebuildPath(Size imageSize) {
+    pathSize = imageSize;
+    if (points.isEmpty || imageSize.isEmpty) {
+      path = null;
+      return;
+    }
+    final nextPath = ui.Path()
+      ..moveTo(
+        points.first.dx * imageSize.width,
+        points.first.dy * imageSize.height,
+      );
+    for (final p in points.skip(1)) {
+      nextPath.lineTo(p.dx * imageSize.width, p.dy * imageSize.height);
+    }
+    path = nextPath;
+  }
+
+  void clear() {
+    points.clear();
+    path = null;
+    pathSize = Size.zero;
+    normBounds = null;
+  }
+
+  Rect? expandedNormBounds(double radius) {
+    final bounds = normBounds;
+    if (bounds == null) return null;
+    return Rect.fromLTRB(
+      (bounds.left - radius).clamp(0.0, 1.0),
+      (bounds.top - radius).clamp(0.0, 1.0),
+      (bounds.right + radius).clamp(0.0, 1.0),
+      (bounds.bottom + radius).clamp(0.0, 1.0),
+    );
+  }
+
+  Rect? expandedCanvasBounds(Size size, double padPx) {
+    final bounds = normBounds;
+    if (bounds == null || size.isEmpty) return null;
+    final raw = Rect.fromLTRB(
+      (bounds.left * size.width - padPx).floorToDouble(),
+      (bounds.top * size.height - padPx).floorToDouble(),
+      (bounds.right * size.width + padPx).ceilToDouble(),
+      (bounds.bottom * size.height + padPx).ceilToDouble(),
+    );
+    final clipped = raw.intersect(Offset.zero & size);
+    return clipped.isEmpty ? null : clipped;
+  }
+}
+
+/// 蒙版可视化绘制器：外延框外压暗环带 + 已提交光栅 ui.Image + 增量实时描边
 class _InpaintMaskPainter extends CustomPainter {
-  final ui.Picture? committedPicture;
+  final ui.Image? committedMaskImage;
   final int committedRevision;
-  final bool committedHasEraser;
-  final List<Offset> liveStroke;
+  final _LiveStrokeState liveStroke;
   final bool liveStrokeIsEraser;
   final double liveBrushRadius;
   final InpaintTool tool;
@@ -170,9 +273,8 @@ class _InpaintMaskPainter extends CustomPainter {
 
   _InpaintMaskPainter({
     required Listenable repaint,
-    required this.committedPicture,
+    required this.committedMaskImage,
     required this.committedRevision,
-    required this.committedHasEraser,
     required this.liveStroke,
     required this.liveStrokeIsEraser,
     required this.liveBrushRadius,
@@ -196,29 +298,69 @@ class _InpaintMaskPainter extends CustomPainter {
         ? effectiveBrushSelectionRect
         : (liveSelection.value ?? baseSelectionRect);
 
-    if (tool == InpaintTool.brush && liveStroke.isNotEmpty) {
-      var l = liveStroke.first.dx;
-      var t = liveStroke.first.dy;
-      var r = l;
-      var b = t;
-      for (final p in liveStroke.skip(1)) {
-        l = math.min(l, p.dx);
-        t = math.min(t, p.dy);
-        r = math.max(r, p.dx);
-        b = math.max(b, p.dy);
+    if (tool == InpaintTool.brush) {
+      final liveBbox = liveStroke.expandedNormBounds(liveBrushRadius);
+      if (liveBbox != null) {
+        if (existing != null && hasEffectiveBrushMask) {
+          return existing.expandToInclude(liveBbox);
+        }
+        return liveBbox;
       }
-      final liveBbox = Rect.fromLTRB(
-        (l - liveBrushRadius).clamp(0.0, 1.0),
-        (t - liveBrushRadius).clamp(0.0, 1.0),
-        (r + liveBrushRadius).clamp(0.0, 1.0),
-        (b + liveBrushRadius).clamp(0.0, 1.0),
-      );
-      if (existing != null && hasEffectiveBrushMask) {
-        return existing.expandToInclude(liveBbox);
-      }
-      return liveBbox;
     }
     return existing;
+  }
+
+  void _drawCommittedImage(Canvas canvas, Size size, ui.Image image) {
+    final srcRect = Rect.fromLTWH(
+      0,
+      0,
+      image.width.toDouble(),
+      image.height.toDouble(),
+    );
+    canvas.drawImageRect(
+      image,
+      srcRect,
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  void _drawLiveStroke(Canvas canvas, Size size, double radius) {
+    final Color strokeColor = liveStrokeIsEraser
+        ? AppChromeColors.black
+        : maskColor.withValues(alpha: 0.42);
+    final BlendMode strokeBlend = liveStrokeIsEraser
+        ? BlendMode.clear
+        : BlendMode.srcOver;
+    if (liveStroke.length == 1) {
+      canvas.drawCircle(
+        Offset(
+          liveStroke.first.dx * size.width,
+          liveStroke.first.dy * size.height,
+        ),
+        radius,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = strokeColor
+          ..blendMode = strokeBlend
+          ..isAntiAlias = true,
+      );
+      return;
+    }
+    liveStroke.ensurePathForSize(size);
+    final path = liveStroke.path;
+    if (path == null) return;
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = strokeColor
+        ..blendMode = strokeBlend
+        ..isAntiAlias = true,
+    );
   }
 
   @override
@@ -248,70 +390,47 @@ class _InpaintMaskPainter extends CustomPainter {
       );
     }
 
-    // 2+3. 笔迹层：仅当存在橡皮擦笔迹 (BlendMode.clear) 时才分配 saveLayer 隔离图层
-    if (committedPicture != null || liveStroke.isNotEmpty) {
-      final needsIsolationLayer =
-          committedHasEraser || (liveStroke.isNotEmpty && liveStrokeIsEraser);
-      if (needsIsolationLayer) {
-        canvas.saveLayer(Offset.zero & size, Paint());
+    // 2+3. 笔迹层：已提交蒙版已光栅化为 ui.Image，常规画笔零 saveLayer；
+    // 仅实时橡皮擦除且存在已提交蒙版时，按橡皮包围盒局部 saveLayer 隔离。
+    final committed = committedMaskImage;
+    if (committed == null && liveStroke.isEmpty) return;
+
+    if (liveStroke.isNotEmpty && liveStrokeIsEraser) {
+      if (committed == null) return;
+      final shortSide = math.min(size.width, size.height);
+      final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
+      final layerBounds = liveStroke.expandedCanvasBounds(size, radius + 2.0);
+      if (layerBounds == null) {
+        _drawCommittedImage(canvas, size, committed);
+        return;
       }
-      if (committedPicture != null) {
-        canvas.drawPicture(committedPicture!);
-      }
-      if (liveStroke.isNotEmpty) {
-        final shortSide = math.min(size.width, size.height);
-        final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
-        final Color strokeColor = liveStrokeIsEraser
-            ? AppChromeColors.black
-            : maskColor.withValues(alpha: 0.42);
-        final BlendMode strokeBlend = liveStrokeIsEraser
-            ? BlendMode.clear
-            : BlendMode.srcOver;
-        if (liveStroke.length == 1) {
-          canvas.drawCircle(
-            Offset(
-              liveStroke.first.dx * size.width,
-              liveStroke.first.dy * size.height,
-            ),
-            radius,
-            Paint()
-              ..style = PaintingStyle.fill
-              ..color = strokeColor
-              ..blendMode = strokeBlend
-              ..isAntiAlias = true,
-          );
-        } else {
-          final path = ui.Path()
-            ..moveTo(
-              liveStroke.first.dx * size.width,
-              liveStroke.first.dy * size.height,
-            );
-          for (final p in liveStroke.skip(1)) {
-            path.lineTo(p.dx * size.width, p.dy * size.height);
-          }
-          canvas.drawPath(
-            path,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = radius * 2
-              ..strokeCap = StrokeCap.round
-              ..strokeJoin = StrokeJoin.round
-              ..color = strokeColor
-              ..blendMode = strokeBlend
-              ..isAntiAlias = true,
-          );
-        }
-      }
-      if (needsIsolationLayer) {
-        canvas.restore();
-      }
+      // 橡皮包围盒之外直接绘制光栅底图，避免整画布 saveLayer
+      canvas.save();
+      canvas.clipRect(layerBounds, clipOp: ui.ClipOp.difference);
+      _drawCommittedImage(canvas, size, committed);
+      canvas.restore();
+
+      // 仅对橡皮局部包围盒分配离屏层执行 BlendMode.clear
+      canvas.saveLayer(layerBounds, Paint());
+      _drawCommittedImage(canvas, size, committed);
+      _drawLiveStroke(canvas, size, radius);
+      canvas.restore();
+      return;
+    }
+
+    if (committed != null) {
+      _drawCommittedImage(canvas, size, committed);
+    }
+    if (liveStroke.isNotEmpty) {
+      final shortSide = math.min(size.width, size.height);
+      final radius = liveBrushRadius.clamp(0.003, 0.25) * shortSide;
+      _drawLiveStroke(canvas, size, radius);
     }
   }
 
   @override
   bool shouldRepaint(covariant _InpaintMaskPainter old) =>
       old.committedRevision != committedRevision ||
-      old.committedHasEraser != committedHasEraser ||
       old.liveStrokeIsEraser != liveStrokeIsEraser ||
       old.liveBrushRadius != liveBrushRadius ||
       old.tool != tool ||

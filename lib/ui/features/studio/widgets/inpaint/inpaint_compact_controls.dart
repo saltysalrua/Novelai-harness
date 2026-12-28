@@ -304,42 +304,49 @@ class InpaintCompactZoomResetPill extends StatelessWidget {
               (scale - 1.0).abs() < 0.02 &&
               matrix.storage[12].abs() < 8.0 &&
               matrix.storage[13].abs() < 8.0;
-          if (isDefaultView) return const SizedBox.shrink();
-          return Center(
-            child: Tooltip(
-              message: l10n.inpaintZoomReset,
-              child: AppTactilePressable(
-                key: const Key('inpaint_zoom_reset_text'),
-                tier: AppTactileTier.button,
-                hapticTier: AppHapticTier.light,
-                focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-                onTap: onResetViewport,
-                child: AppFloatingDock(
-                  surface: AppFloatingDockSurface.glassPill,
-                  radius: AppRadius.pill,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.fit_screen_rounded,
-                        size: 13.5,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Text(
-                        '${(scale * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+          return AppPanelReveal(
+            visible: !isDefaultView,
+            openDuration: AppMotionDurations.fast,
+            closeDuration: AppMotionDurations.quick,
+            slideOffset: AppMotionDistances.micro,
+            animateSize: false,
+            enableBlur: false,
+            child: Center(
+              child: Tooltip(
+                message: l10n.inpaintZoomReset,
+                child: AppTactilePressable(
+                  key: const Key('inpaint_zoom_reset_text'),
+                  tier: AppTactileTier.button,
+                  hapticTier: AppHapticTier.light,
+                  focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+                  onTap: onResetViewport,
+                  child: AppFloatingDock(
+                    surface: AppFloatingDockSurface.glassPill,
+                    radius: AppRadius.pill,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.fit_screen_rounded,
+                          size: 13.5,
                           color: colors.primary,
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '${(scale * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

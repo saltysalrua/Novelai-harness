@@ -2603,6 +2603,9 @@
   },
   "mcpValidationError": "请填写完整的服务名称与端点地址（或命令）。",
   "inpaintToolPan": "抓手漫游 (H / 按住空格 / 中键或右键拖拽)",
+  "inpaintToolRectTooltip": "框选 (R)",
+  "inpaintToolBrushTooltip": "画笔 (B)",
+  "inpaintToolEraserTooltip": "橡皮 (E)",
   "inpaintUndoMask": "撤销蒙版 (Ctrl+Z)",
   "inpaintRedoMask": "重做蒙版 (Ctrl+Shift+Z)",
   "inpaintToggleMaskVisibility": "隐藏蒙版对比原图 (V)",
@@ -2610,6 +2613,29 @@
   "inpaintZoomOut": "缩小视图",
   "inpaintZoomIn": "放大视图",
   "inpaintZoomReset": "适应画布 (0)",
+  "settingsUiZoomShortcutTooltip": "界面缩放 ({zoomIn} / {zoomOut} / {reset})",
+  "@settingsUiZoomShortcutTooltip": {
+    "placeholders": {
+      "zoomIn": {
+        "type": "String"
+      },
+      "zoomOut": {
+        "type": "String"
+      },
+      "reset": {
+        "type": "String"
+      }
+    }
+  },
+  "rewindTitleWithShortcut": "回溯对话 (Esc ×2)",
+  "chatThinkingToggleTooltip": "展开/折叠思考过程 ({shortcut})",
+  "@chatThinkingToggleTooltip": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
   "sidebarTabReference": "参考",
   "tabReference": "精准参考",
   "referencePickImage": "选择图片",

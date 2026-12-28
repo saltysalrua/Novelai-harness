@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mobile_dock_settings_section.dart';
@@ -549,6 +550,19 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final platform = context.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
+    final isMac = platform == TargetPlatform.macOS;
+    final uiZoomTile = AppDropdownRowTile<double>.simple(
+      title: l10n.settingsUiZoom,
+      value: _draft.uiZoom,
+      items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
+      labelOf: (zoom) => '${(zoom * 100).round()}%',
+      onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
+    );
     return AppSettingGroup(
       title: l10n.settingsSectionDisplay,
       children: [
@@ -565,13 +579,17 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
           onChanged: (locale) =>
               mutateDraft(() => _draft.localePreference = locale),
         ),
-        AppDropdownRowTile<double>.simple(
-          title: l10n.settingsUiZoom,
-          value: _draft.uiZoom,
-          items: const [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75],
-          labelOf: (zoom) => '${(zoom * 100).round()}%',
-          onChanged: (zoom) => mutateDraft(() => _draft.uiZoom = zoom),
-        ),
+        if (isDesktop)
+          AppTooltip(
+            message: l10n.settingsUiZoomShortcutTooltip(
+              isMac ? '⌘=' : 'Ctrl+=',
+              isMac ? '⌘-' : 'Ctrl+-',
+              isMac ? '⌘0' : 'Ctrl+0',
+            ),
+            child: uiZoomTile,
+          )
+        else
+          uiZoomTile,
         AppDropdownRowTile<int>.simple(
           title: l10n.settingsFrameRateLimit,
           value: kSupportedMaxFrameRates.contains(_draft.maxFrameRate)

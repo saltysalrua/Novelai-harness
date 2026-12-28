@@ -3,6 +3,8 @@ part of 'studio_view.dart';
 /// 工作台全局快捷键分发、双击 ESC 回溯与全局 Ctrl+V 剪贴板粘贴路由
 extension _StudioViewShortcuts on _StudioViewState {
   bool _handleGlobalKeyEvents(KeyEvent event) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+
     // 仅处理按下与长按重复；ESC 重复必须一并吞掉，否则会穿透到根级
     // 双击 ESC 判定，长按 ESC 误触发回溯视图
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
@@ -67,9 +69,7 @@ extension _StudioViewShortcuts on _StudioViewState {
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyV) {
-      final isTopRoute = ModalRoute.of(context)?.isCurrent ?? true;
-      if (isTopRoute &&
-          !isEditingTextFocus() &&
+      if (!isEditingTextFocus() &&
           !_viewModel.workbench.isEditingCharacterPositions &&
           !_viewModel.canvas.isEditingWatermarkPosition &&
           !_viewModel.board.isAnnotatingImage) {
@@ -83,7 +83,9 @@ extension _StudioViewShortcuts on _StudioViewState {
     // 全局 Ctrl+O / Cmd+O：全局展开/折叠对话思考块 (与 Pi TUI 习惯一致)。
     // 走 HardwareKeyboard 优先分发而非焦点链 CallbackShortcuts，
     // 下拉菜单/覆盖层聚焦、焦点悬空等场景同样百分百生效
-    if (isControlOrCmd && event.logicalKey == LogicalKeyboardKey.keyO) {
+    if (isControlOrCmd &&
+        event.logicalKey == LogicalKeyboardKey.keyO &&
+        !isEditingTextFocus()) {
       // 长按重复事件只消费不动作
       if (event is KeyDownEvent) {
         _viewModel.chat.toggleThinkingExpanded();

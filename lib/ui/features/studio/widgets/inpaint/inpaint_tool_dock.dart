@@ -55,6 +55,11 @@ class InpaintToolDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final platform = context.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
     final dockRadius = (btnSize + 8.0) / 2;
     final iconBtnRadius = btnSize / 2;
 
@@ -93,12 +98,18 @@ class InpaintToolDock extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: isPanModeListenable,
       builder: (context, isPanMode, _) {
-        Widget toolChip(InpaintTool tool, IconData icon, String label) {
+        Widget toolChip(
+          InpaintTool tool,
+          IconData icon,
+          String label, {
+          String? tooltip,
+        }) {
           final selected =
               !isPanMode && !isReviewingResult && activeTool == tool;
           return AppToolChip(
             icon: icon,
             label: label,
+            tooltip: tooltip,
             isSelected: selected,
             variant: AppToolChipVariant.tinted,
             fontSize: 11.5,
@@ -128,7 +139,8 @@ class InpaintToolDock extends StatelessWidget {
                     AppIconButton(
                       key: const Key('inpaint_pan_toggle_button'),
                       icon: Icons.pan_tool_outlined,
-                      tooltip: l10n.inpaintToolPan,
+                      tooltip: isDesktop ? l10n.inpaintToolPan : null,
+                      semanticsLabel: l10n.inpaintToolPan,
                       size: btnSize,
                       iconSize: 15,
                       radius: iconBtnRadius,
@@ -142,18 +154,21 @@ class InpaintToolDock extends StatelessWidget {
                       InpaintTool.rect,
                       Icons.crop_free_rounded,
                       l10n.inpaintToolRect,
+                      tooltip: isDesktop ? l10n.inpaintToolRectTooltip : null,
                     ),
                     const SizedBox(width: 2),
                     toolChip(
                       InpaintTool.brush,
                       Icons.brush_rounded,
                       l10n.inpaintToolBrush,
+                      tooltip: isDesktop ? l10n.inpaintToolBrushTooltip : null,
                     ),
                     const SizedBox(width: 2),
                     toolChip(
                       InpaintTool.eraser,
                       Icons.layers_clear_rounded,
                       l10n.inpaintToolEraser,
+                      tooltip: isDesktop ? l10n.inpaintToolEraserTooltip : null,
                     ),
                     divider(),
                     AppToolChip(

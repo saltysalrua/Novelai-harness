@@ -4166,6 +4166,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintToolPan => '抓手漫游 (H / 按住空格 / 中键或右键拖拽)';
 
   @override
+  String get inpaintToolRectTooltip => '框选 (R)';
+
+  @override
+  String get inpaintToolBrushTooltip => '画笔 (B)';
+
+  @override
+  String get inpaintToolEraserTooltip => '橡皮 (E)';
+
+  @override
   String get inpaintUndoMask => '撤销蒙版 (Ctrl+Z)';
 
   @override
@@ -4185,6 +4194,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inpaintZoomReset => '适应画布 (0)';
+
+  @override
+  String settingsUiZoomShortcutTooltip(
+    String zoomIn,
+    String zoomOut,
+    String reset,
+  ) {
+    return '界面缩放 ($zoomIn / $zoomOut / $reset)';
+  }
+
+  @override
+  String get rewindTitleWithShortcut => '回溯对话 (Esc ×2)';
+
+  @override
+  String chatThinkingToggleTooltip(String shortcut) {
+    return '展开/折叠思考过程 ($shortcut)';
+  }
 
   @override
   String get sidebarTabReference => '参考';

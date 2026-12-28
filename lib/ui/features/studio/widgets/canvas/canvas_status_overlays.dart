@@ -283,19 +283,34 @@ class CanvasSaveButton extends StatelessWidget {
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: AppIconLabel(
-                  leading: busy
-                      ? SizedBox.square(
-                          dimension: 16.5,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
+                  leading: AppIconSwap(
+                    swapKey: busy,
+                    duration: AppMotionDurations.fast,
+                    enableBlur: false,
+                    child: busy
+                        ? SizedBox.square(
+                            key: const ValueKey<String>('canvas-save-loading'),
+                            dimension: 16.5,
+                            child: Center(
+                              child: AppMatrixDotLoader(
+                                variant: AppMatrixDotVariant.orbit,
+                                rounded: true,
+                                dotSize: (16.5 * 0.15).clamp(1.2, 3.0),
+                                gap: (16.5 * 0.10).clamp(0.8, 2.0),
+                                activeColor: colors.primary,
+                                baseColor: colors.primary.withValues(
+                                  alpha: 0.28,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            Icons.save_rounded,
+                            key: const ValueKey<String>('canvas-save-icon'),
+                            size: 16.5,
                             color: colors.primary,
                           ),
-                        )
-                      : Icon(
-                          Icons.save_rounded,
-                          size: 16.5,
-                          color: colors.primary,
-                        ),
+                  ),
                   label: l10n.canvasSaveImage,
                   style: TextStyle(
                     fontSize: 12.5,

@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 一轮 Agent 响应内的统一过程步骤模型（跨多条中间助手/工具消息聚合）
@@ -428,12 +429,47 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final platform = context.platform;
+    final isDesktop =
+        platform == TargetPlatform.windows ||
+        platform == TargetPlatform.macOS ||
+        platform == TargetPlatform.linux;
+    final isMac = platform == TargetPlatform.macOS;
+    final toggleTooltip = isDesktop
+        ? context.maybeL10n?.chatThinkingToggleTooltip(isMac ? '⌘O' : 'Ctrl+O')
+        : null;
     final expanded = _expanded || widget.forceExpanded;
     final preview = _sanitizer.firstCleanLine(_resolvedThoughts);
     final headerText = preview.isNotEmpty
         ? preview
         : (context.maybeL10n?.chatThinkingProcess ?? '思考过程');
     final shimmerActive = widget.isThinking && !expanded;
+    final headerContent = SelectionContainer.disabled(
+      child: shimmerActive
+          ? AppShimmerText(
+              text: headerText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              baseColor: colors.textSecondary,
+              highlightColor: colors.textPrimary,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            )
+          : Text(
+              headerText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+                color: colors.textSecondary,
+              ),
+            ),
+    );
 
     return CollapsibleTile(
       margin: const EdgeInsets.only(bottom: AppSpacing.xs),
@@ -456,32 +492,9 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
         _animateNext = true;
         _expanded = !_expanded;
       }),
-      header: SelectionContainer.disabled(
-        child: shimmerActive
-            ? AppShimmerText(
-                text: headerText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                baseColor: colors.textSecondary,
-                highlightColor: colors.textPrimary,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  height: 1.4,
-                ),
-              )
-            : Text(
-                headerText,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  height: 1.4,
-                  color: colors.textSecondary,
-                ),
-              ),
-      ),
+      header: toggleTooltip != null
+          ? AppTooltip(message: toggleTooltip, child: headerContent)
+          : headerContent,
       bodyBuilder: _buildExpandedBody,
     );
   }
