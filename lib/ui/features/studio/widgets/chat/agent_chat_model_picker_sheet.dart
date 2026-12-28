@@ -177,8 +177,11 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
       _detachListeners(oldWidget.viewModel);
       _attachListeners(widget.viewModel);
       final next = _readSnapshot();
-      _snapshotNotifier.dispose();
+      final oldNotifier = _snapshotNotifier;
       _snapshotNotifier = ValueNotifier<_ModelPickerSnapshot>(next);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => oldNotifier.dispose(),
+      );
       _selectedProviderId = next.activeProvider.id;
       _providerBeforeSearch = null;
     }
