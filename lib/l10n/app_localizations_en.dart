@@ -4484,6 +4484,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pan view (H / Hold Space / Middle or Right drag)';
 
   @override
+  String get inpaintToolPanLabel => 'Pan view';
+
+  @override
   String get inpaintToolRectTooltip => 'Marquee (R)';
 
   @override

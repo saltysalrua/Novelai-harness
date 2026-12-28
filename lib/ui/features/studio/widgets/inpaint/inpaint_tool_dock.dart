@@ -55,11 +55,7 @@ class InpaintToolDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final platform = context.platform;
-    final isDesktop =
-        platform == TargetPlatform.windows ||
-        platform == TargetPlatform.macOS ||
-        platform == TargetPlatform.linux;
+    final isDesktop = context.isDesktopPlatform;
     final dockRadius = (btnSize + 8.0) / 2;
     final iconBtnRadius = btnSize / 2;
 
@@ -140,7 +136,9 @@ class InpaintToolDock extends StatelessWidget {
                       key: const Key('inpaint_pan_toggle_button'),
                       icon: Icons.pan_tool_outlined,
                       tooltip: isDesktop ? l10n.inpaintToolPan : null,
-                      semanticsLabel: l10n.inpaintToolPan,
+                      semanticsLabel: isDesktop
+                          ? l10n.inpaintToolPan
+                          : l10n.inpaintToolPanLabel,
                       size: btnSize,
                       iconSize: 15,
                       radius: iconBtnRadius,

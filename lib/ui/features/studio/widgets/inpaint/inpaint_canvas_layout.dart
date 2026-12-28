@@ -29,6 +29,7 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
             const dockHeight = btnSize + 8.0;
 
             if (image == null) {
+              _disposeCommittedMaskImage(defer: true);
               return Stack(
                 fit: StackFit.expand,
                 children: [

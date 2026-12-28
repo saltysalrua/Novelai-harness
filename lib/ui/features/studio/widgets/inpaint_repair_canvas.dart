@@ -206,6 +206,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     _transformController.addListener(_onTransformChanged);
     widget.viewModel.addListener(_onViewModelChanged);
     widget.viewModel.inpaint.addListener(_onViewModelChanged);
+    widget.viewModel.canvas.addListener(_onViewModelChanged);
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
   }
 
@@ -231,8 +232,10 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (oldWidget.viewModel != widget.viewModel) {
       oldWidget.viewModel.removeListener(_onViewModelChanged);
       oldWidget.viewModel.inpaint.removeListener(_onViewModelChanged);
+      oldWidget.viewModel.canvas.removeListener(_onViewModelChanged);
       widget.viewModel.addListener(_onViewModelChanged);
       widget.viewModel.inpaint.addListener(_onViewModelChanged);
+      widget.viewModel.canvas.addListener(_onViewModelChanged);
       _overlayListenable = Listenable.merge([
         widget.viewModel,
         widget.viewModel.inpaint,
@@ -254,6 +257,7 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     widget.viewModel.removeListener(_onViewModelChanged);
     widget.viewModel.inpaint.removeListener(_onViewModelChanged);
+    widget.viewModel.canvas.removeListener(_onViewModelChanged);
     _transformController.removeListener(_onTransformChanged);
     _transformController.dispose();
     _imageLodNotifier.dispose();
@@ -336,7 +340,6 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
     if (image == null) {
       _lastTrackedSrcW = null;
       _lastTrackedSrcH = null;
-      _disposeCommittedMaskImage();
       if (resetOnChange && _transformController.value != Matrix4.identity()) {
         _resetTransformWithoutMotionPulse();
       }
@@ -653,11 +656,18 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   // 生效选区与已提交描边 ui.Image 缓存
   // ---------------------------------------------------------------------------
 
-  void _disposeCommittedMaskImage() {
-    if (_committedMaskImage != null) {
-      _committedMaskImage?.dispose();
+  void _disposeCommittedMaskImage({bool defer = false}) {
+    final oldImage = _committedMaskImage;
+    if (oldImage != null) {
       _committedMaskImage = null;
       _committedMaskRevision++;
+      if (defer) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          oldImage.dispose();
+        });
+      } else {
+        oldImage.dispose();
+      }
     }
     _committedCacheKey = null;
     _committedCacheBufferW = 0;

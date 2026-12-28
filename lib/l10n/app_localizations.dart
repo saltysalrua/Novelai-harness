@@ -7665,6 +7665,12 @@ abstract class AppLocalizations {
   /// **'抓手漫游 (H / 按住空格 / 中键或右键拖拽)'**
   String get inpaintToolPan;
 
+  /// No description provided for @inpaintToolPanLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'抓手漫游'**
+  String get inpaintToolPanLabel;
+
   /// No description provided for @inpaintToolRectTooltip.
   ///
   /// In zh, this message translates to:

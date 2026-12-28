@@ -2603,6 +2603,7 @@
   },
   "mcpValidationError": "请填写完整的服务名称与端点地址（或命令）。",
   "inpaintToolPan": "抓手漫游 (H / 按住空格 / 中键或右键拖拽)",
+  "inpaintToolPanLabel": "抓手漫游",
   "inpaintToolRectTooltip": "框选 (R)",
   "inpaintToolBrushTooltip": "画笔 (B)",
   "inpaintToolEraserTooltip": "橡皮 (E)",

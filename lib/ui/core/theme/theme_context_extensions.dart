@@ -25,6 +25,15 @@ extension ThemeContextX on BuildContext {
   /// 当前运行目标平台 (供快捷键与桌面/移动交互分支使用)
   TargetPlatform get platform => Theme.of(this).platform;
 
+  /// 当前运行目标平台是否为桌面端 (Windows / macOS / Linux)
+  bool get isDesktopPlatform =>
+      platform == TargetPlatform.windows ||
+      platform == TargetPlatform.macOS ||
+      platform == TargetPlatform.linux;
+
+  /// 当前运行目标平台是否为 macOS
+  bool get isMacPlatform => platform == TargetPlatform.macOS;
+
   /// 当前是否处于「关闭阴影 (纯扁平)」模式 (`shadowScale <= 0.01`)
   bool get isFlatShadowMode => colors.shadowScale <= 0.01;
 

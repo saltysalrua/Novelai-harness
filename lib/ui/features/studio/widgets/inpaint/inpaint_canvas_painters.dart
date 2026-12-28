@@ -404,16 +404,23 @@ class _InpaintMaskPainter extends CustomPainter {
         _drawCommittedImage(canvas, size, committed);
         return;
       }
-      // 橡皮包围盒之外直接绘制光栅底图，避免整画布 saveLayer
+      // 橡皮包围盒之外直接绘制光栅底图，关闭抗锯齿裁剪避免与局部 saveLayer 产生互补半透明接缝
       canvas.save();
-      canvas.clipRect(layerBounds, clipOp: ui.ClipOp.difference);
+      canvas.clipRect(
+        layerBounds,
+        clipOp: ui.ClipOp.difference,
+        doAntiAlias: false,
+      );
       _drawCommittedImage(canvas, size, committed);
       canvas.restore();
 
-      // 仅对橡皮局部包围盒分配离屏层执行 BlendMode.clear
+      // 仅对橡皮局部包围盒硬裁剪并分配离屏层执行 BlendMode.clear，防止外缘像素双重混合
+      canvas.save();
+      canvas.clipRect(layerBounds, doAntiAlias: false);
       canvas.saveLayer(layerBounds, Paint());
       _drawCommittedImage(canvas, size, committed);
       _drawLiveStroke(canvas, size, radius);
+      canvas.restore();
       canvas.restore();
       return;
     }
@@ -431,6 +438,7 @@ class _InpaintMaskPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _InpaintMaskPainter old) =>
       old.committedRevision != committedRevision ||
+      !identical(old.committedMaskImage, committedMaskImage) ||
       old.liveStrokeIsEraser != liveStrokeIsEraser ||
       old.liveBrushRadius != liveBrushRadius ||
       old.tool != tool ||

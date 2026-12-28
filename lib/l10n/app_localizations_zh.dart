@@ -4166,6 +4166,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inpaintToolPan => '抓手漫游 (H / 按住空格 / 中键或右键拖拽)';
 
   @override
+  String get inpaintToolPanLabel => '抓手漫游';
+
+  @override
   String get inpaintToolRectTooltip => '框选 (R)';
 
   @override

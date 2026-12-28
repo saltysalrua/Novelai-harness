@@ -429,14 +429,10 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final platform = context.platform;
-    final isDesktop =
-        platform == TargetPlatform.windows ||
-        platform == TargetPlatform.macOS ||
-        platform == TargetPlatform.linux;
-    final isMac = platform == TargetPlatform.macOS;
-    final toggleTooltip = isDesktop
-        ? context.maybeL10n?.chatThinkingToggleTooltip(isMac ? '⌘O' : 'Ctrl+O')
+    final toggleTooltip = context.isDesktopPlatform
+        ? context.maybeL10n?.chatThinkingToggleTooltip(
+            context.isMacPlatform ? '⌘O' : 'Ctrl+O',
+          )
         : null;
     final expanded = _expanded || widget.forceExpanded;
     final preview = _sanitizer.firstCleanLine(_resolvedThoughts);

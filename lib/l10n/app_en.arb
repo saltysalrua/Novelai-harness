@@ -2603,6 +2603,7 @@
   },
   "mcpValidationError": "Please enter a valid server name and endpoint URL (or command).",
   "inpaintToolPan": "Pan view (H / Hold Space / Middle or Right drag)",
+  "inpaintToolPanLabel": "Pan view",
   "inpaintToolRectTooltip": "Marquee (R)",
   "inpaintToolBrushTooltip": "Brush (B)",
   "inpaintToolEraserTooltip": "Eraser (E)",
