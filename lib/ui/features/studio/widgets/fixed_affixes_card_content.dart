@@ -219,7 +219,9 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                 isSelected: enabled,
                 height: 28,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                ),
                 unselectedBackgroundColor: colors.cardBackground,
                 borderColor: Colors.transparent,
                 onTap: () => widget.viewModel.updateParams(
@@ -277,7 +279,7 @@ class _AffixFieldHeader extends StatelessWidget {
         AppSpacing.sm + 2,
         AppSpacing.sm,
         AppSpacing.sm,
-        2,
+        AppSpacing.xxs,
       ),
       child: Align(
         alignment: Alignment.centerLeft,
@@ -288,7 +290,10 @@ class _AffixFieldHeader extends StatelessWidget {
               : AppBadgeVariant.neutral,
           shape: AppBadgeShape.rounded,
           fontSize: 10.5,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xsSm,
+            vertical: AppSpacing.xxs,
+          ),
           animate: false,
         ),
       ),

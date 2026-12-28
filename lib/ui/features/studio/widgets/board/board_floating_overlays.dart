@@ -97,13 +97,13 @@ class BoardFloatingOverlays extends StatelessWidget {
                   variant: AppActionButtonVariant.ghost,
                   onPressed: () => viewModel.board.setAnnotatingImage(false),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppActionButton(
                   icon: Icons.smart_toy_outlined,
                   label: context.l10n.boardSendAllToAi,
                   variant: AppActionButtonVariant.primary,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: AppSpacing.mdLg,
                     vertical: 9,
                   ),
                   onPressed: () => viewModel.board.sendAnnotationsToChat(),
@@ -174,7 +174,12 @@ Future<void> showMobileBoardHistoryReferenceSheet(
       const mainAxisSpacing = 8.0;
       const crossAxisSpacing = 8.0;
       const childAspectRatio = 0.85;
-      const gridPadding = EdgeInsets.fromLTRB(14, 6, 14, 14);
+      const gridPadding = EdgeInsets.fromLTRB(
+        AppSpacing.mdLg,
+        AppSpacing.xsSm,
+        AppSpacing.mdLg,
+        AppSpacing.mdLg,
+      );
       final rowCount = (gallery.length + crossAxisCount - 1) ~/ crossAxisCount;
       return LayoutBuilder(
         builder: (context, constraints) {

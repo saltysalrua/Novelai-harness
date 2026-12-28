@@ -158,10 +158,10 @@ class _ParametersPageState extends State<ParametersPage> {
               seedController: _seedController,
               showSampler: !viewModel.isComfyUiMode,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpacing.mdLg),
             if (viewModel.isComfyUiMode) ...[
               ParametersComfySamplingSection(viewModel: viewModel),
-              const SizedBox(height: 14),
+              const SizedBox(height: AppSpacing.mdLg),
             ],
             if (!viewModel.isComfyUiMode)
               ParametersAdvancedSection(viewModel: viewModel),

@@ -130,7 +130,7 @@ class WatermarkPadPicker extends StatelessWidget {
                   color: colors.textPrimary,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.auto_awesome,
                 tooltip: l10n.watermarkSmartPositionTooltip,
@@ -193,7 +193,7 @@ class WatermarkPadPicker extends StatelessWidget {
             fractionDigits: 1,
             onChanged: (v) => onChanged(config.copyWith(scalePercent: v)),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           AppNumberSlider(
             title: l10n.watermarkOpacityPercent,
             value: config.opacity * 100.0,
@@ -202,7 +202,7 @@ class WatermarkPadPicker extends StatelessWidget {
             fractionDigits: 0,
             onChanged: (v) => onChanged(config.copyWith(opacity: v / 100.0)),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           AppNumberSlider(
             title: l10n.watermarkMarginPercent,
             value: config.marginPercent,
@@ -224,7 +224,7 @@ class WatermarkPadPicker extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     return AppSoftContainer(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       radius: AppRadius.md,
       backgroundColor: colors.cardBackground,
       elevation: AppSurfaceElevation.control,
@@ -238,7 +238,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 size: 13,
                 color: colors.textSecondary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Text(
                 l10n.watermarkBlindTitle,
                 style: TextStyle(
@@ -249,7 +249,7 @@ class WatermarkPadPicker extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             l10n.watermarkBlindSubtitle,
             style: TextStyle(fontSize: 10, color: colors.textSecondary),
@@ -333,7 +333,7 @@ class WatermarkPadPicker extends StatelessWidget {
                 gaplessPlayback: true,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.smMd),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -377,7 +377,7 @@ class WatermarkPadPicker extends StatelessWidget {
       tier: AppTactileTier.card,
       onTap: canPickImage ? () => _pickImage(context) : null,
       padding: const EdgeInsets.symmetric(
-        vertical: 14,
+        vertical: AppSpacing.mdLg,
         horizontal: AppSpacing.md,
       ),
       backgroundColor: colors.cardBackground,

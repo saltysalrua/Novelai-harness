@@ -271,11 +271,11 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
 
                 // 2. 模型能力 (软底分组)
                 AppFieldLabel(label: l10n.settingsModelSectionCapabilities),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppSoftContainer(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+                    horizontal: AppSpacing.mdLg,
+                    vertical: AppSpacing.smMd,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -303,7 +303,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                                   color: colors.textMuted,
                                 ),
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: AppSpacing.xsSm),
                               Wrap(
                                 spacing: 6,
                                 runSpacing: 6,
@@ -347,9 +347,14 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
 
                 // 3. 采样与上下文限制
                 AppFieldLabel(label: l10n.settingsModelSectionParameters),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppSoftContainer(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, AppSpacing.md),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.mdLg,
+                    AppSpacing.smMd,
+                    AppSpacing.mdLg,
+                    AppSpacing.md,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -378,7 +383,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
 
                 // 4. 提示词缓存
                 AppFieldLabel(label: l10n.settingsModelSectionCache),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 ModelCacheSettings(
                   value: _cacheConfig,
                   embedded: true,
@@ -388,9 +393,14 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
 
                 // 5. 模型单价 ($ / 1M tokens)
                 AppFieldLabel(label: l10n.settingsModelSectionPricing),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppSoftContainer(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, AppSpacing.md),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.mdLg,
+                    AppSpacing.smMd,
+                    AppSpacing.mdLg,
+                    AppSpacing.md,
+                  ),
                   child: _buildPricingFields(context, isNarrow: isNarrow),
                 ),
               ],
@@ -429,7 +439,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppFieldLabel(label: l10n.settingsModelDisplayName),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         _buildTextField(
           controller: _nameController,
           hint: l10n.settingsModelDisplayNameHint,
@@ -443,7 +453,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppFieldLabel(label: l10n.settingsModelId),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           _buildTextField(
             controller: _idController,
             hint: l10n.settingsModelIdHint,
@@ -457,7 +467,11 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     if (isNarrow) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [nameField, const SizedBox(height: 10), idField],
+        children: [
+          nameField,
+          const SizedBox(height: AppSpacing.smMd),
+          idField,
+        ],
       );
     }
 
@@ -514,7 +528,11 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     if (isNarrow) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [contextField, const SizedBox(height: 10), maxTokensField],
+        children: [
+          contextField,
+          const SizedBox(height: AppSpacing.smMd),
+          maxTokensField,
+        ],
       );
     }
 
@@ -584,7 +602,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
             Expanded(child: outputField),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.smMd),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

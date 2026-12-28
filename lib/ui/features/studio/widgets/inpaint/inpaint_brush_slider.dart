@@ -41,7 +41,10 @@ class InpaintBrushSizePill extends StatelessWidget {
           ? AppFloatingDockSurface.glassPill
           : AppFloatingDockSurface.card,
       radius: AppRadius.pill,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xxs,
+      ),
       enableBlur: false,
       child: Row(
         mainAxisSize: MainAxisSize.min,

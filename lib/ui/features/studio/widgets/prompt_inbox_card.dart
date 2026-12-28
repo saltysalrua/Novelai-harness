@@ -115,7 +115,12 @@ class PromptInboxCard extends StatelessWidget {
           Padding(
             padding: compact
                 ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
-                : const EdgeInsets.fromLTRB(AppSpacing.md, 10, 10, 10),
+                : const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                    AppSpacing.smMd,
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
@@ -141,11 +146,11 @@ class PromptInboxCard extends StatelessWidget {
                       ),
                     ),
                     if (item.hasCharacters) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                          horizontal: AppSpacing.xsSm,
+                          vertical: AppSpacing.xxs,
                         ),
                         decoration: BoxDecoration(
                           color: colors.errorSurface,
@@ -220,7 +225,7 @@ class PromptInboxCard extends StatelessWidget {
                           ),
                         ],
                         if (item.characterPrompts.length > 2) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
                             '+${item.characterPrompts.length - 2}',
                             style: TextStyle(
@@ -259,7 +264,7 @@ class PromptInboxCard extends StatelessWidget {
                       onPressed: onManualConvert,
                     ),
                     if (fullText.isNotEmpty) ...[
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       AppIconButton(
                         icon: Icons.copy_outlined,
                         tooltip: l10n.canvasActionCopyPrompt,
@@ -271,7 +276,7 @@ class PromptInboxCard extends StatelessWidget {
                         onPressed: () => _copyToClipboard(context),
                       ),
                     ],
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                     AppIconButton(
                       icon: Icons.delete_outline,
                       tooltip: l10n.delete,

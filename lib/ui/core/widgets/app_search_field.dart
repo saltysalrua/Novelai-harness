@@ -232,7 +232,10 @@ class _AppSearchFieldState extends State<AppSearchField>
             widget.fillColor ??
             (widget.outlined ? colors.cardBackground : colors.mutedBackground),
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: 0,
+        ),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 32,
           minHeight: 34,

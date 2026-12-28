@@ -38,7 +38,7 @@ class MessageBranchSwitcher extends StatelessWidget {
         : '${l10n?.chatBranchVersionsTooltip ?? 'Other versions'}\n${previews.join('\n')}';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -237,10 +237,15 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
           margin:
               widget.widePadding ??
               (isNarrow
-                  ? const EdgeInsets.fromLTRB(14, AppSpacing.xs, 14, 14)
+                  ? const EdgeInsets.fromLTRB(
+                      AppSpacing.mdLg,
+                      AppSpacing.xs,
+                      AppSpacing.mdLg,
+                      AppSpacing.mdLg,
+                    )
                   : const EdgeInsets.fromLTRB(
                       AppSpacing.xs,
-                      2,
+                      AppSpacing.xxs,
                       AppSpacing.lg,
                       AppSpacing.lg,
                     )),
@@ -301,9 +306,14 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
     final colors = context.colors;
     return ListView.separated(
       controller: _listScroll,
-      padding: EdgeInsets.fromLTRB(14, 8 + widget.compactTopInset, 14, 14),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.mdLg,
+        8 + widget.compactTopInset,
+        AppSpacing.mdLg,
+        AppSpacing.mdLg,
+      ),
       itemCount: history.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 6),
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xsSm),
       itemBuilder: (context, idx) {
         final rec = history[idx];
         final deleted = rec.deletedLocalCount + rec.deletedRemoteCount;
@@ -338,7 +348,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                             color: colors.textPrimary,
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         AppBadge(
                           label: modeLabel,
                           variant: rec.isAuto
@@ -376,7 +386,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                           ),
                         ),
                         if (rec.skippedCount > 0) ...[
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpacing.xsSm),
                           Text(
                             '⊘${rec.skippedCount}',
                             style: TextStyle(
@@ -422,7 +432,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            10,
+            AppSpacing.smMd,
             4 + widget.compactTopInset,
             AppSpacing.md,
             AppSpacing.xs,
@@ -475,7 +485,12 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
       onExit: (_) => _hoveredIndex.value = null,
       child: SingleChildScrollView(
         controller: _listScroll,
-        padding: const EdgeInsets.fromLTRB(14, 2, AppSpacing.sm, AppSpacing.lg),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.mdLg,
+          AppSpacing.xxs,
+          AppSpacing.sm,
+          AppSpacing.lg,
+        ),
         child: Stack(
           children: [
             // 1. 瞬时 Hover 背景层（置于选中胶囊下方，点击滑入过程中无空白闪烁）
@@ -572,7 +587,12 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
     final colors = context.colors;
     return ListView.separated(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.mdLg,
+        AppSpacing.xxs,
+        AppSpacing.mdLg,
+        AppSpacing.xsSm,
+      ),
       itemCount: history.length,
       separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
       itemBuilder: (context, idx) {
@@ -638,9 +658,9 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
         Padding(
           padding: EdgeInsets.fromLTRB(
             hPad,
-            compactPadding ? 4 : 14,
+            compactPadding ? 4 : AppSpacing.mdLg,
             hPad,
-            compactPadding ? 8 : 10,
+            compactPadding ? 8 : AppSpacing.smMd,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -711,7 +731,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         warnings: selected.warnings,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
-                          vertical: 6,
+                          vertical: AppSpacing.xsSm,
                         ),
                         borderRadius: AppRadius.sm,
                         iconSize: 14,
@@ -792,7 +812,7 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         hPad,
                         AppSpacing.sm,
                         hPad,
-                        14,
+                        AppSpacing.mdLg,
                       ),
                       rows: _cachedRows,
                       interactive: false,
@@ -886,7 +906,7 @@ class _HistoryRecordRowContent extends StatelessWidget {
                   pulled: record.pulledCount,
                   deleted: deleted,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
               ] else ...[
                 Icon(
                   Icons.check_circle_outline_rounded,

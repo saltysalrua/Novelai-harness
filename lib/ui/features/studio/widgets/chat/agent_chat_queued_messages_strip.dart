@@ -81,7 +81,7 @@ class AgentChatQueuedMessagesStrip extends StatelessWidget {
                 );
 
           content = Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
             child: surface,
           );
         }
@@ -132,7 +132,7 @@ class _QueuedMessageRow extends StatelessWidget {
             size: compact ? 15 : 14,
             color: isSteering ? colors.primary : colors.textMuted,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: Text(
               previewText,
@@ -145,7 +145,7 @@ class _QueuedMessageRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           if (isSteering)
             AppBadge(
               label: l10n.chatQueueSteerPendingBadge,

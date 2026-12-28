@@ -509,7 +509,7 @@ class _BoardImageCardHeader extends StatelessWidget {
                   onPanUpdate: onUpdateWire,
                   onPanEnd: onEndWire,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
               ],
               Icon(
                 isMain ? Icons.star_rounded : Icons.image_outlined,

@@ -124,9 +124,9 @@ class _McpServerCard extends StatelessWidget {
                     AppSwitch(value: server.enabled, onChanged: onToggle),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 badges,
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 Row(
                   children: [
                     Expanded(
@@ -189,7 +189,7 @@ class _McpServerCard extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     actionButtons,
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     AppSwitch(value: server.enabled, onChanged: onToggle),
                   ],
                 ),
@@ -325,7 +325,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
               l10n.skillBatchImportSubtitle(widget.packages.length),
               style: TextStyle(fontSize: 12, color: colors.textSecondary),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             Expanded(
               child: ListView.separated(
                 itemCount: widget.packages.length,
@@ -351,7 +351,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                           }),
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
-                      vertical: 10,
+                      vertical: AppSpacing.smMd,
                     ),
                     radius: AppRadius.md,
                     backgroundColor: colors.elevatedBackground,
@@ -372,7 +372,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                                   }
                                 }),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: AppSpacing.smMd),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,7 +409,7 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                                     ),
                                 ],
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: AppSpacing.xxs),
                               Text(
                                 skill.id,
                                 style: TextStyle(

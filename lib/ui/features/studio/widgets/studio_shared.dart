@@ -71,7 +71,7 @@ class ClearTextLink extends StatelessWidget {
       hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
-        vertical: 2,
+        vertical: AppSpacing.xxs,
       ),
       semanticLabel: context.l10n.clear,
       semanticButton: true,

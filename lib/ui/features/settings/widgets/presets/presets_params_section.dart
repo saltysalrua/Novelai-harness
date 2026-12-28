@@ -24,7 +24,7 @@ extension _PresetsParamsSection on _PresetsSettingsTabState {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppInlineLink(
                   label: l10n.presetDisableAll,
                   onTap: () => _mutateState(

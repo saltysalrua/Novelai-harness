@@ -31,7 +31,7 @@ class InpaintCostBadge extends StatelessWidget {
       variant: isFree ? AppBadgeVariant.success : AppBadgeVariant.warning,
       shape: AppBadgeShape.pill,
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.xs,
       ),
       animate: false,

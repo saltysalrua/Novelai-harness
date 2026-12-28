@@ -149,7 +149,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           AppSpacing.lg,
           AppSpacing.md,
           AppSpacing.lg,
-          14,
+          AppSpacing.mdLg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,7 +158,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             Expanded(
               child: SingleChildScrollView(
                 controller: _detailsScrollController,
-                padding: const EdgeInsets.only(top: 6, bottom: AppSpacing.md),
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.xsSm,
+                  bottom: AppSpacing.md,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -171,14 +174,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                       ),
                       child: _buildPreviewImage(context),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: AppSpacing.smMd),
                     _buildImageActions(context),
                     AppPanelReveal(
                       visible: _blindResult != null,
                       enableBlur: false,
                       child: _buildBlindWatermarkSection(context),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: AppSpacing.mdLg),
                     ..._buildDetailSections(context, meta),
                   ],
                 ),
@@ -191,12 +194,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       ),
       // 左侧完整大图与图像操作 (无灰底空边框、无分割线)
       previewPane: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 10, 18),
+        padding: const EdgeInsets.fromLTRB(22, 22, AppSpacing.smMd, 18),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (hasImage) Expanded(child: _buildPreviewImage(context)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             _buildImageActions(context),
             AppPanelReveal(
               visible: _blindResult != null,
@@ -209,7 +212,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       // 右侧一体式参数详情与选择回填
       detailPane: Padding(
         padding: const EdgeInsets.fromLTRB(
-          14,
+          AppSpacing.mdLg,
           AppSpacing.lg,
           AppSpacing.xl,
           18,
@@ -219,7 +222,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           children: [
             _buildTopHeader(context),
             Expanded(child: _buildDetailsScroll(context, meta)),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppSpacing.smMd),
             _buildBottomActionButtons(context, meta),
           ],
         ),
@@ -252,7 +255,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                 ),
               ),
               if (hasFileName) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   widget.fileName!,
                   maxLines: 1,
@@ -314,7 +317,10 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   Widget _buildDetailsScroll(BuildContext context, ImageMetadataResult meta) {
     return SingleChildScrollView(
       controller: _detailsScrollController,
-      padding: const EdgeInsets.only(top: 10, bottom: AppSpacing.sm),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.smMd,
+        bottom: AppSpacing.sm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: _buildDetailSections(context, meta),
@@ -339,7 +345,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           radius: AppRadius.md,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 10,
+            vertical: AppSpacing.smMd,
           ),
           child: Row(
             children: [
@@ -364,7 +370,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       // 2. 可选回填字段 (去外框，保留简洁交互胶囊)
       if (meta.hasData && meta.importableFields.isNotEmpty) ...[
         _buildImportSelection(context, meta),
-        const SizedBox(height: 14),
+        const SizedBox(height: AppSpacing.mdLg),
       ],
 
       // 3. 正向提示词
@@ -513,7 +519,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                       () => _selectedFields.addAll(meta.importableFields),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.smMd),
                   _InlineTextLink(
                     label: l10n.metadataImportSelectNone,
                     onTap: () => setState(_selectedFields.clear),
@@ -523,7 +529,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -560,15 +566,15 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionTitle(text: l10n.charPromptDeckTabCharacter),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         ...List.generate(meta.characterPrompts.length, (idx) {
           final prompt = meta.characterPrompts[idx];
           final neg = idx < meta.characterNegativePrompts.length
               ? meta.characterNegativePrompts[idx]
               : '';
           return AppSoftContainer(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: AppSpacing.xsSm),
+            padding: const EdgeInsets.all(AppSpacing.smMd),
             radius: AppRadius.md,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -639,12 +645,12 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionTitle(text: l10n.metadataParametersTitle),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         AppSoftContainer(
           radius: AppRadius.md,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 6,
+            vertical: AppSpacing.xsSm,
           ),
           child: Column(
             children: items.map((item) {
@@ -667,7 +673,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       title: l10n.metadataRawJsonTitle,
       initiallyExpanded: false,
       isCard: false,
-      headerPadding: const EdgeInsets.symmetric(vertical: 6),
+      headerPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xsSm),
       contentPadding: const EdgeInsets.only(top: AppSpacing.xs),
       trailing: AppIconButton(
         icon: Icons.copy_rounded,
@@ -679,7 +685,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
       ),
       child: AppSoftContainer(
         constraints: const BoxConstraints(maxHeight: 160),
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(AppSpacing.smMd),
         radius: AppRadius.md,
         child: SingleChildScrollView(
           child: SelectableText(
@@ -703,7 +709,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
     final colors = context.colors;
     final hasWatermark = _blindResult!.isNotEmpty;
     return AppSoftContainer(
-      margin: const EdgeInsets.only(top: 10),
+      margin: const EdgeInsets.only(top: AppSpacing.smMd),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: 9,
@@ -729,7 +735,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
                 size: 13,
                 color: hasWatermark ? colors.primary : colors.textSecondary,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Text(
                 hasWatermark
                     ? context.l10n.metadataBlindWatermarkContent
@@ -743,7 +749,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             ],
           ),
           if (hasWatermark) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             SelectableText(
               _blindResult!,
               style: TextStyle(
@@ -946,7 +952,7 @@ class _InlineTextLink extends StatelessWidget {
       hoverColor: colors.primaryTint.withValues(alpha: 0.6),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
-        vertical: 2,
+        vertical: AppSpacing.xxs,
       ),
       semanticLabel: label,
       semanticButton: true,

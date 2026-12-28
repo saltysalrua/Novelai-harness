@@ -79,7 +79,7 @@ class ModelCacheSettings extends StatelessWidget {
           fontSize: 12,
           itemPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 6,
+            vertical: AppSpacing.xsSm,
           ),
           onValueChanged: _selectTier,
           items: [
@@ -157,7 +157,7 @@ class ModelCacheSettings extends StatelessWidget {
               initiallyExpanded: hasCustomAdvanced,
               headerPadding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.xs,
-                vertical: 6,
+                vertical: AppSpacing.xsSm,
               ),
               contentPadding: const EdgeInsets.fromLTRB(
                 AppSpacing.xs,
@@ -228,7 +228,11 @@ class _EmbeddedRow extends StatelessWidget {
     if (stacked) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [labelWidget, const SizedBox(height: 6), control],
+        children: [
+          labelWidget,
+          const SizedBox(height: AppSpacing.xsSm),
+          control,
+        ],
       );
     }
     return Row(

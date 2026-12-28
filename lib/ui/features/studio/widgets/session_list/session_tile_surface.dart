@@ -98,7 +98,7 @@ class SessionTileCard extends StatelessWidget {
                       ),
                     ),
                     if (isCurrent) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       AppBadge.pill(
                         label: l10n.sessionCurrentBadge,
                         variant: AppBadgeVariant.primary,
@@ -120,7 +120,7 @@ class SessionTileCard extends StatelessWidget {
                 ),
               ),
               if (!selecting) ...[
-                const SizedBox(width: 2),
+                const SizedBox(width: AppSpacing.xxs),
                 Builder(
                   builder: (btnCtx) => AppIconButton(
                     icon: Icons.more_horiz_rounded,
@@ -184,7 +184,7 @@ class SessionTileCard extends StatelessWidget {
                 Flexible(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
+                      horizontal: AppSpacing.xsSm,
                       vertical: 1.5,
                     ),
                     decoration: BoxDecoration(
@@ -279,9 +279,9 @@ class SessionTileSurface extends StatelessWidget {
         focusBorderRadius: radius,
         padding: EdgeInsets.fromLTRB(
           compact ? 13 : 11,
-          compact ? 11 : 10,
-          compact ? 10 : 10,
-          compact ? 11 : 10,
+          compact ? 11 : AppSpacing.smMd,
+          compact ? 10 : AppSpacing.smMd,
+          compact ? 11 : AppSpacing.smMd,
         ),
         backgroundColor: highlighted
             ? highlightedBg

@@ -37,7 +37,12 @@ class RewindCompactFloatingDock extends StatelessWidget {
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
       radius: AppRadius.xl,
-      padding: const EdgeInsets.fromLTRB(14, AppSpacing.md, 14, AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.mdLg,
+        AppSpacing.md,
+        AppSpacing.mdLg,
+        AppSpacing.md,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,7 +68,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
             slideOffset: AppMotionDistances.micro,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: AppSpacing.xxs),
               child: Text(
                 discardedAfter > 0
                     ? l10n.rewindDiscardSummary(discardedAfter)
@@ -74,7 +79,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           Row(
             children: [
               AppActionButton(
@@ -82,7 +87,9 @@ class RewindCompactFloatingDock extends StatelessWidget {
                 variant: AppActionButtonVariant.outlined,
                 height: 38,
                 radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.mdLg,
+                ),
                 onPressed: confirming ? null : onCancel,
               ),
               const SizedBox(width: AppSpacing.sm),
@@ -93,7 +100,9 @@ class RewindCompactFloatingDock extends StatelessWidget {
                   variant: AppActionButtonVariant.primary,
                   height: 38,
                   radius: AppRadius.pill,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.mdLg,
+                  ),
                   isLoading: confirming,
                   onPressed: hasSelection && !confirming ? onConfirm : null,
                 ),

@@ -180,7 +180,12 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
 
           const double topHeaderReserve = 46.0;
           final header = Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, AppSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.mdLg,
+              AppSpacing.smMd,
+              AppSpacing.smMd,
+              AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Icon(
@@ -188,7 +193,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                   size: 16,
                   color: colors.textSecondary,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 Text(
                   l10n.notificationCenterTitle,
                   style: TextStyle(
@@ -197,7 +202,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                     color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppBadge(
                   label: '${records.length}',
                   variant: records.isNotEmpty
@@ -222,7 +227,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                       _copyText(context, joined);
                     },
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   AppIconButton(
                     key: const Key('notification_center_clear_all'),
                     icon: Icons.delete_sweep_outlined,
@@ -268,9 +273,9 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
             child: AppPopoverListView(
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(
-                10,
+                AppSpacing.smMd,
                 topHeaderReserve + 6,
-                10,
+                AppSpacing.smMd,
                 AppSpacing.md,
               ),
               itemCount: records.length,
@@ -327,7 +332,12 @@ class _NotificationRecordCard extends StatelessWidget {
 
     return AppSoftContainer(
       radius: AppRadius.md,
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, AppSpacing.sm, 9),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smMd,
+        AppSpacing.sm,
+        AppSpacing.sm,
+        9,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -335,7 +345,7 @@ class _NotificationRecordCard extends StatelessWidget {
           Row(
             children: [
               Icon(levelIcon, size: 14, color: accentColor),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Text(
                 sourceLabel,
                 style: TextStyle(

@@ -31,7 +31,7 @@ Widget billTableTextCell(
 }) {
   return Padding(
     padding: const EdgeInsets.symmetric(
-      horizontal: 10,
+      horizontal: AppSpacing.smMd,
       vertical: AppSpacing.sm,
     ),
     child: Text(

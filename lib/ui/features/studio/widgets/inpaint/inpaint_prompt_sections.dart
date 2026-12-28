@@ -112,7 +112,7 @@ class InpaintPromptSections extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           PromptEditorCard(
             controller: promptController,
             onChanged: viewModel.inpaint.setCustomPrompt,
@@ -193,7 +193,7 @@ class InpaintPromptSections extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpacing.xsSm),
           PromptEditorCard(
             controller: negativeController,
             onChanged: viewModel.inpaint.setCustomNegativePrompt,
@@ -260,7 +260,7 @@ class _ReusedPromptPreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.link_rounded, size: 14, color: colors.primary),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,7 +273,7 @@ class _ReusedPromptPreview extends StatelessWidget {
                     color: colors.primary,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   isEmpty ? l10n.inpaintReusedPromptEmpty : text.trim(),
                   maxLines: 3,

@@ -494,7 +494,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                           _applyDimensions(w, h);
                         },
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       _buildOrientationButton(
                         icon: Icons.crop_portrait_rounded,
                         tooltip: l10n.resolutionOrientationPortrait,
@@ -511,7 +511,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                           _applyDimensions(w, h);
                         },
                       ),
-                      const SizedBox(width: 2),
+                      const SizedBox(width: AppSpacing.xxs),
                       _buildOrientationButton(
                         icon: Icons.crop_square_rounded,
                         tooltip: ResolutionPresetHelper.supportsSquare(category)
@@ -571,7 +571,9 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xxs,
+                      ),
                       child: AppIconButton(
                         icon: Icons.swap_horiz_rounded,
                         tooltip: l10n.resolutionSwapTooltip,

@@ -78,11 +78,11 @@ class InpaintResultReviewPill extends StatelessWidget {
               fontSize: 11.5,
               iconSize: 14,
               height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
               radius: AppRadius.pill,
               onTap: onEnterReview,
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: AppSpacing.xxs),
             AppIconButton(
               key: const Key('inpaint_dismiss_results_button'),
               icon: Icons.close_rounded,
@@ -166,7 +166,7 @@ class InpaintResultReviewPill extends StatelessWidget {
                 onPressed: onSelectPrevious,
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
                 child: Text(
                   '${activeResultIndex + 1}/$resultCount',
                   style: TextStyle(
@@ -228,7 +228,7 @@ class InpaintResultReviewPill extends StatelessWidget {
               iconSize: 14,
               height: 28,
               radius: AppRadius.pill,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
               onPressed: onAdoptAsSource,
             ),
           ],

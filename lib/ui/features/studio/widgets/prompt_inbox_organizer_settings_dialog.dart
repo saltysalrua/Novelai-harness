@@ -154,7 +154,7 @@ class _PromptInboxOrganizerSettingsDialogState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(label, style: labelStyle),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
               dropdownBuilder(true),
             ],
           );
@@ -162,7 +162,7 @@ class _PromptInboxOrganizerSettingsDialogState
         return Row(
           children: [
             Expanded(child: Text(label, style: labelStyle)),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.smMd),
             dropdownBuilder(false),
           ],
         );
@@ -248,7 +248,7 @@ class _PromptInboxOrganizerSettingsDialogState
                     closeDuration: AppMotionDurations.quick,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(top: AppSpacing.smMd),
                       child: _buildResponsiveDropdownRow(
                         label: l10n.libraryInboxOrganizerModelTitle,
                         labelStyle: TextStyle(
@@ -293,7 +293,7 @@ class _PromptInboxOrganizerSettingsDialogState
                     closeDuration: AppMotionDurations.quick,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(top: AppSpacing.smMd),
                       child: _buildResponsiveDropdownRow(
                         label: l10n.libraryInboxOrganizerThinkingEffortTitle,
                         labelStyle: TextStyle(
@@ -392,7 +392,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       color: colors.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.smMd),
                   PromptOrganizerCategorySelector(
                     excludedCategories: _excludedCategories,
                     onToggleCategory: _toggleCategory,
@@ -438,7 +438,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       },
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.smMd),
                   Text(
                     l10n.libraryInboxOrganizerCustomInstructionsTitle,
                     style: TextStyle(
@@ -447,7 +447,7 @@ class _PromptInboxOrganizerSettingsDialogState
                       color: colors.textSecondary,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     fieldKey: const Key(
                       'inbox_organizer_custom_instructions_field',

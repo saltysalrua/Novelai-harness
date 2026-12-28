@@ -479,6 +479,103 @@ final bad = Tooltip(message: 'raw', child: const SizedBox());
     }
   }
 
+  // 10. AppSpacing token gate half-step (2, 6, 10, 14) boundary checks.
+  {
+    final tempDir = Directory.systemTemp.createTempSync('gates_spacing_check_');
+    try {
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      final featureDir = Directory('${tempDir.path}/lib/ui/features')
+        ..createSync(recursive: true);
+
+      // Theme directory is exempt from spacing token checks.
+      File('${themeDir.path}/app_theme.dart').writeAsStringSync('''
+const themePad = EdgeInsets.all(6);
+const themeGap = SizedBox(width: 10);
+''');
+
+      // Violations covering all 4 half-step tokens across EdgeInsets.* and single-axis SizedBox.
+      File('${featureDir.path}/half_step_violations.dart').writeAsStringSync('''
+const a = EdgeInsets.all(2);
+const b = EdgeInsets.symmetric(horizontal: 6.0, vertical: 10);
+const c = EdgeInsets.only(left: 14, top: 0);
+const d = EdgeInsets.fromLTRB(2.0, 6, 10.0, 14.0);
+const e = SizedBox(width: 2);
+const f = SizedBox(height: 6.0);
+const g = SizedBox(width: 10);
+const h = SizedBox(height: 14.0);
+''');
+
+      final spacingViolations = <String>[];
+      final spacingViolationsPassed = runAppSpacingTokenGate(
+        'self-check-app-spacing-half-steps',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+        exactViolationsOut: spacingViolations,
+      );
+      expect(
+        !spacingViolationsPassed && spacingViolations.length == 8,
+        'gate-app-spacing-half-step-count',
+        'expected 8 half-step spacing violations, got passed=$spacingViolationsPassed violations=$spacingViolations',
+      );
+      expect(
+        spacingViolations.length == 8 &&
+            spacingViolations[0].contains('AppSpacing.xxs') &&
+            spacingViolations[1].contains('AppSpacing.xsSm') &&
+            spacingViolations[1].contains('AppSpacing.smMd') &&
+            spacingViolations[2].contains('AppSpacing.mdLg') &&
+            spacingViolations[3].contains('AppSpacing.xxs') &&
+            spacingViolations[3].contains('AppSpacing.xsSm') &&
+            spacingViolations[3].contains('AppSpacing.smMd') &&
+            spacingViolations[3].contains('AppSpacing.mdLg') &&
+            spacingViolations[4].contains('AppSpacing.xxs') &&
+            spacingViolations[5].contains('AppSpacing.xsSm') &&
+            spacingViolations[6].contains('AppSpacing.smMd') &&
+            spacingViolations[7].contains('AppSpacing.mdLg'),
+        'gate-app-spacing-half-step-suggestions',
+        'expected exact AppSpacing half-step suggestions, got $spacingViolations',
+      );
+
+      // Valid usages + grandfathered off-scale literals (3, 5) should pass cleanly.
+      File('${featureDir.path}/half_step_violations.dart').deleteSync();
+      File('${featureDir.path}/valid_spacing.dart').writeAsStringSync('''
+// EdgeInsets.all(6)
+const label = "SizedBox(width: 10)";
+const ok1 = EdgeInsets.all(AppSpacing.xxs);
+const ok2 = EdgeInsets.symmetric(horizontal: AppSpacing.xsSm, vertical: AppSpacing.smMd);
+const ok3 = EdgeInsets.only(top: AppSpacing.mdLg);
+const ok4 = EdgeInsets.zero;
+const ok5 = SizedBox.shrink();
+const ok6 = SizedBox(width: 6, height: 6);
+const ok7 = SizedBox(width: 10, child: SizedBox.shrink());
+const ok8 = SizedBox(height: 0);
+const offScale1 = EdgeInsets.all(3);
+const offScale2 = SizedBox(width: 5);
+''');
+
+      final validSpacingViolations = <String>[];
+      final validSpacingPassed = runAppSpacingTokenGate(
+        'self-check-app-spacing-valid',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {'lib/ui/features/valid_spacing.dart': 2},
+        exactViolationsOut: validSpacingViolations,
+      );
+      expect(
+        validSpacingPassed && validSpacingViolations.isEmpty,
+        'gate-app-spacing-valid-and-offscale-ratchet',
+        'expected valid spacing + baselined off-scale file to pass, got passed=$validSpacingPassed violations=$validSpacingViolations',
+      );
+    } finally {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

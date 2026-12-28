@@ -83,7 +83,7 @@ class AppToolChip extends StatefulWidget {
     this.fontSize = 12.0,
     this.padding = const EdgeInsets.symmetric(
       horizontal: AppSpacing.sm,
-      vertical: 6,
+      vertical: AppSpacing.xsSm,
     ),
     this.radius = 6.0,
     this.height,

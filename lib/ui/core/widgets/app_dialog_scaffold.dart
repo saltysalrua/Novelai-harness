@@ -280,7 +280,7 @@ class AppDialogScaffold extends StatelessWidget {
                                       ),
                                       if (subtitle != null &&
                                           subtitle!.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
+                                        const SizedBox(height: AppSpacing.xxs),
                                         Text(
                                           subtitle!,
                                           maxLines: 1,
@@ -372,7 +372,7 @@ class AppDialogScaffold extends StatelessWidget {
                               padding: minimalChrome
                                   ? EdgeInsets.fromLTRB(
                                       availWidth < 400 ? 16 : 22,
-                                      10,
+                                      AppSpacing.smMd,
                                       availWidth < 400 ? 16 : 22,
                                       18,
                                     )

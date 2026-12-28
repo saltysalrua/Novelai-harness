@@ -184,7 +184,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                         color: color,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
+                                    const SizedBox(width: AppSpacing.xsSm),
                                     if (note.isConnected)
                                       Icon(
                                         Icons.link_rounded,

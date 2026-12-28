@@ -69,7 +69,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 selectedValue: params.seedMode,
                 expand: true,
                 itemPadding: const EdgeInsets.symmetric(
-                  horizontal: 6,
+                  horizontal: AppSpacing.xsSm,
                   vertical: 5,
                 ),
                 onValueChanged: viewModel.setSeedMode,
@@ -106,7 +106,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 },
               ),
               if (params.seed >= 0) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 _buildActionRow(
                   context: context,
                   icon: Icons.restart_alt_rounded,
@@ -125,7 +125,12 @@ class _SeedSettingsOverlay extends StatelessWidget {
 
   Widget _overlayGroupLabel(BuildContext context, String text) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, AppSpacing.xs, 6, 6),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.xsSm,
+        AppSpacing.xs,
+        AppSpacing.xsSm,
+        AppSpacing.xsSm,
+      ),
       child: Text(
         text,
         style: TextStyle(
@@ -141,7 +146,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
     return Container(
       height: 1,
       color: context.colors.borderSubtle,
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.xsSm),
     );
   }
 
@@ -159,7 +164,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
-        vertical: 6,
+        vertical: AppSpacing.xsSm,
       ),
       semanticButton: true,
       child: Row(

@@ -50,7 +50,7 @@ class _ModelPickerPresetList extends StatelessWidget {
               focusBorderRadius: BorderRadius.circular(AppRadius.md),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: 10,
+                vertical: AppSpacing.smMd,
               ),
               backgroundColor: isSelected
                   ? context.tintSurface(
@@ -94,7 +94,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                           ),
                         ),
                         if (desc.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
                             desc,
                             maxLines: 1,
@@ -108,7 +108,7 @@ class _ModelPickerPresetList extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpacing.smMd),
                   _PickerSelectedCheck(isSelected: isSelected),
                 ],
               ),
@@ -246,7 +246,7 @@ class _ModelPickerModelList extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                     ],
                     Expanded(
                       child: Text(
@@ -319,7 +319,7 @@ class _ModelPickerModelList extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 10,
+        vertical: AppSpacing.smMd,
       ),
       backgroundColor: isSelected
           ? context.tintSurface(colors.primary, alpha: AppOpacity.selectedTint)
@@ -354,7 +354,7 @@ class _ModelPickerModelList extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Icon(Icons.psychology_outlined, size: 13, color: colors.primary),
           ],
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           _PickerSelectedCheck(isSelected: isSelected),
         ],
       ),

@@ -143,7 +143,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
                 ),
               ),
               if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   widget.subtitle!,
                   style: TextStyle(fontSize: 11, color: colors.textSecondary),

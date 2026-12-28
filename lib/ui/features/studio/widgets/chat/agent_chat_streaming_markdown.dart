@@ -307,7 +307,12 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     final currClean = sanitizeProcessLine(_tail.currentLine);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, AppSpacing.xs, AppSpacing.xs, 6),
+      padding: const EdgeInsets.fromLTRB(
+        0,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xsSm,
+      ),
       child: Container(
         margin: const EdgeInsets.only(left: 8.5),
         padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),

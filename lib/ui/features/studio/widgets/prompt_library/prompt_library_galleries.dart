@@ -316,7 +316,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         final hPad = isNarrow ? 8.0 : 20.0;
         final galleryPadding = EdgeInsets.fromLTRB(
           hPad,
-          widget.topHeaderInset > 0 ? AppEdgeScrim.heightXs : 2,
+          widget.topHeaderInset > 0 ? AppEdgeScrim.heightXs : AppSpacing.xxs,
           hPad,
           isNarrow ? 14 : AppSpacing.xl,
         );

@@ -285,7 +285,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.md,
+                  hPad,
+                  AppSpacing.mdLg,
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: AppSegmentedCardBar<CloudSyncSettingsSegment>(

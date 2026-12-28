@@ -384,7 +384,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppFieldLabel(label: l10n.settingsProviderName),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppTextField(
                       controller: _draft.nameController,
                       hintText: l10n.settingsProviderNameHint,
@@ -397,7 +397,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppFieldLabel(label: l10n.settingsLlmApiKeyTitle),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppKeyField(
                       controller: _draft.apiKeyController,
                       hintText: 'sk-...',
@@ -419,7 +419,11 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [nameField, const SizedBox(height: 10), keyField],
+                  children: [
+                    nameField,
+                    const SizedBox(height: AppSpacing.smMd),
+                    keyField,
+                  ],
                 );
               },
             ),
@@ -441,7 +445,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppFieldLabel(label: l10n.settingsApiEndpointAndProtocol),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppTextField(
                       controller: _draft.baseUrlController,
                       hintText: 'https://api.deepseek.com/v1',
@@ -501,7 +505,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xs,
-                    vertical: 2,
+                    vertical: AppSpacing.xxs,
                   ),
                   child: Row(
                     children: [
@@ -565,7 +569,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
               setState(() => _advancedOptionsExpanded = next),
           headerPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 10,
+            vertical: AppSpacing.smMd,
           ),
           contentPadding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
@@ -621,7 +625,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   AppFieldLabel(label: l10n.settingsSectionProviderBehavior),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppSoftContainer(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
@@ -704,7 +708,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                   )
                                 : null,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.xsSm),
                           ModelCacheSettings(
                             value: _draft.defaultCacheConfig,
                             embedded: true,
@@ -757,7 +761,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 10),
+                                    const SizedBox(width: AppSpacing.smMd),
                                     AppActionButton(
                                       label: l10n.settingsProviderCacheSyncAll,
                                       icon: Icons.done_all_rounded,
@@ -857,7 +861,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
           child: AppErrorShake(
             trigger: _fetchErrorShakeTrigger,
             child: Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              margin: const EdgeInsets.only(bottom: AppSpacing.smMd),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
                 vertical: AppSpacing.sm,
@@ -898,7 +902,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                         size: 14,
                         color: colors.error,
                       ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
                       child: Text(
                         _cachedFetchStatus,

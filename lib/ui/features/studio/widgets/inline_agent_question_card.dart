@@ -273,9 +273,9 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
           alignment: Alignment.topCenter,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              14,
+              AppSpacing.mdLg,
               AppSpacing.md,
-              14,
+              AppSpacing.mdLg,
               AppSpacing.md,
             ),
             child: Column(
@@ -352,7 +352,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                   ),
                 ],
 
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.smMd),
 
                 // 当前问题内容区（多题时单向方向滑入，零交叉叠影）
                 ClipRect(
@@ -447,7 +447,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
           onPressed: activeIndex > 0 ? () => _goToPage(activeIndex - 1) : null,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           child: Text(
             '${activeIndex + 1} / $total',
             style: TextStyle(
@@ -535,7 +535,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
             height: 1.45,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.smMd),
 
         if (isSingleBinaryConfirm)
           LayoutBuilder(
@@ -586,7 +586,7 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
                 optIdx < question.options.length;
                 optIdx++
               ) ...[
-                if (optIdx > 0) const SizedBox(height: 6),
+                if (optIdx > 0) const SizedBox(height: AppSpacing.xsSm),
                 _QuestionOptionTile(
                   option: question.options[optIdx],
                   isSelected: _selectedIndices[qIndex].contains(optIdx),
@@ -707,7 +707,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
           curve: AppMotionCurves.smoothOut,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 10,
+            vertical: AppSpacing.smMd,
           ),
           decoration: BoxDecoration(
             color: bgColor,
@@ -898,7 +898,7 @@ class _QuestionOptionTileState extends State<_QuestionOptionTile> {
                     ),
                     if (widget.option.description != null &&
                         widget.option.description!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         widget.option.description!,
                         style: TextStyle(

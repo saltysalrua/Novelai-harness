@@ -66,7 +66,7 @@ class _BillModelMobileCard extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.smMd),
         Text(
           hasCost ? formatUsdAmount(row.costUsd!) : l10n.billCostUnpriced,
           style: TextStyle(
@@ -83,7 +83,7 @@ class _BillModelMobileCard extends StatelessWidget {
   Widget _buildMetricsGrid(AppColorsExtension colors, AppLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
@@ -157,7 +157,7 @@ class _BillModelMobileCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildHeader(colors, l10n),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           _buildMetricsGrid(colors, l10n),
         ],
       ),
@@ -196,7 +196,7 @@ class _MiniMetric extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 10, color: colors.textMuted),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: AppSpacing.xxs),
         if (valueBuilder != null)
           valueBuilder!(context, valueStyle)
         else

@@ -229,7 +229,10 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
       key: const Key('canvas_collapsed_quick_dock'),
       surface: AppFloatingDockSurface.glassPill,
       radius: AppRadius.pill,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: 3,
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -259,7 +262,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
             fontSize: 12,
             iconSize: 14,
             height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
             radius: AppRadius.pill,
             onTap: () => viewModel.layout.setActiveSidebarTab(
               StudioSidebarTab.library,

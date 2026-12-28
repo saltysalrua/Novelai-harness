@@ -52,7 +52,7 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                 boxShadow: context.shadowControl,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 6,
+                  vertical: AppSpacing.xsSm,
                 ),
                 semanticLabel: label,
                 semanticToggled: allowed,

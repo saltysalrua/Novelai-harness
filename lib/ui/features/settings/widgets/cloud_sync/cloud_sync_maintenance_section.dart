@@ -194,9 +194,9 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
             child: pendingOverwriteMode == null
                 ? null
                 : Padding(
-                    padding: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.only(top: AppSpacing.smMd),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(AppSpacing.smMd),
                       decoration: BoxDecoration(
                         color: colors.errorSurface,
                         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -224,7 +224,7 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
                             variant: AppActionButtonVariant.ghost,
                             onPressed: () => onPendingOverwriteChanged(null),
                           ),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: AppSpacing.xsSm),
                           AppActionButton(
                             label: l10n.librarySyncOverwriteConfirmButton,
                             variant: AppActionButtonVariant.danger,

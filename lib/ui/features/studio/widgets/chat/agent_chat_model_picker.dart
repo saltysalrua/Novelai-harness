@@ -537,7 +537,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
                       style: effortStyle,
                     ),
                   ],
-                  const SizedBox(width: 2),
+                  const SizedBox(width: AppSpacing.xxs),
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(end: _pickerOpen ? math.pi : 0.0),
                     duration: AppMotion.resolveDuration(

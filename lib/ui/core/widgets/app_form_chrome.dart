@@ -77,7 +77,7 @@ class AppStatusBanner extends StatelessWidget {
           size: 14,
           color: color,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpacing.xsSm),
         Expanded(
           child: Text(message, style: TextStyle(fontSize: 12, color: color)),
         ),
@@ -137,7 +137,10 @@ class AppInlineLink extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
       focusBorderRadius: BorderRadius.circular(AppRadius.sm),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 5,
+        vertical: AppSpacing.xxs,
+      ),
       semanticButton: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -236,7 +239,12 @@ class AppSelectableItemCard extends StatelessWidget {
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.sm, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.smMd,
+        AppSpacing.sm,
+        AppSpacing.smMd,
+      ),
       radius: AppRadius.lg,
       backgroundColor: baseBg,
       borderWidth: outlined ? 1.0 : 0.0,

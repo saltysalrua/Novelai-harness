@@ -83,7 +83,7 @@ class CanvasGeneratingCard extends StatelessWidget {
                                     ),
                                     if (viewModel.liveTotalSteps > 0 &&
                                         viewModel.liveCurrentStep > 0) ...[
-                                      const SizedBox(height: 10),
+                                      const SizedBox(height: AppSpacing.smMd),
                                       Text(
                                         '${viewModel.liveCurrentStep} / ${viewModel.liveTotalSteps}',
                                         style: TextStyle(

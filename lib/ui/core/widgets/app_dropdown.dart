@@ -322,7 +322,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         38.0,
         AppRadius.md,
         13.0,
-        const EdgeInsets.symmetric(horizontal: 10),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
       ),
       AppDropdownVariant.pill => (
         28.0,
@@ -346,7 +346,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         32.0,
         AppRadius.md,
         12.0,
-        const EdgeInsets.symmetric(horizontal: 6),
+        const EdgeInsets.symmetric(horizontal: AppSpacing.xsSm),
       ),
       AppDropdownVariant.tonal => (
         34.0,
@@ -486,14 +486,14 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
               children: [
                 if (currentItem.icon != null) ...[
                   Icon(currentItem.icon, size: 14, color: leadingIconColor),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                 ],
                 if (widget.isExpanded)
                   Expanded(child: labelWidget)
                 else
                   Flexible(child: labelWidget),
                 if (currentItem.trailing != null) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   currentItem.trailing!,
                 ],
                 if (widget.showChevron) ...[
@@ -1165,7 +1165,7 @@ class _AppDropdownPopoverSheetState<T>
       focusNode: _sheetFocusNode,
       autofocus: !(widget.showSearch && isDesktop),
       child: Padding(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(AppSpacing.xsSm),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1176,7 +1176,7 @@ class _AppDropdownPopoverSheetState<T>
                   AppSpacing.xs,
                   AppSpacing.xs,
                   AppSpacing.xs,
-                  6,
+                  AppSpacing.xsSm,
                 ),
                 child: AppSearchField(
                   autofocus: isDesktop,
@@ -1214,7 +1214,7 @@ class _AppDropdownPopoverSheetState<T>
                               size: 22,
                               color: colors.textMuted,
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: AppSpacing.xsSm),
                             Text(
                               context.maybeL10n?.commonNoMatchingOptions ??
                                   '无匹配选项',
@@ -1296,7 +1296,7 @@ class _AppDropdownPopoverSheetState<T>
                                       value: item.value,
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: AppSpacing.smMd,
                                           vertical: AppSpacing.sm,
                                         ),
                                         child: Row(
@@ -1330,7 +1330,9 @@ class _AppDropdownPopoverSheetState<T>
                                               ),
                                             ),
                                             if (item.trailing != null) ...[
-                                              const SizedBox(width: 6),
+                                              const SizedBox(
+                                                width: AppSpacing.xsSm,
+                                              ),
                                               item.trailing!,
                                             ] else if (isSelected) ...[
                                               const SizedBox(

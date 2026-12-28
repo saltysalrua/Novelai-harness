@@ -163,7 +163,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 2),
+                          const SizedBox(width: AppSpacing.xxs),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 16,
@@ -225,7 +225,7 @@ extension _AgentChatCardViews on AgentChatCardState {
             radius: AppRadius.pill,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
-              vertical: 2,
+              vertical: AppSpacing.xxs,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -368,7 +368,12 @@ extension _AgentChatCardViews on AgentChatCardState {
 
     return Padding(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(10, AppSpacing.sm, 10, 2),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.smMd,
+        AppSpacing.sm,
+        AppSpacing.smMd,
+        AppSpacing.xxs,
+      ),
       child: Row(
         children: [
           AppIconButton(

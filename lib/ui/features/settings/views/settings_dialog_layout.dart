@@ -218,7 +218,12 @@ extension _SettingsDialogLayout on _SettingsDialogState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 14, 10, AppSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.smMd,
+              AppSpacing.mdLg,
+              AppSpacing.smMd,
+              AppSpacing.sm,
+            ),
             child: _SettingsBackBar(
               title: l10n.settings,
               tooltip: l10n.close,
@@ -244,7 +249,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         22,
-                        groupIndex == 0 ? 6 : 14,
+                        groupIndex == 0 ? 6 : AppSpacing.mdLg,
                         AppSpacing.lg,
                         AppSpacing.xs,
                       ),
@@ -286,7 +291,10 @@ extension _SettingsDialogLayout on _SettingsDialogState {
     final colors = context.colors;
     final isSelected = _activeTabIndex == index;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xxs,
+      ),
       child: AppNavTile(
         title: label,
         icon: icon,
@@ -313,7 +321,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
 
   static const EdgeInsets _headerSegmentItemPadding = EdgeInsets.symmetric(
     horizontal: AppSpacing.md,
-    vertical: 6,
+    vertical: AppSpacing.xsSm,
   );
 
   Widget _buildHeaderSegmentedBar<T>({
@@ -429,8 +437,8 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   fontSize: 18,
                   iconSize: 18,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 6,
+                    horizontal: AppSpacing.xsSm,
+                    vertical: AppSpacing.xsSm,
                   ),
                   onTap: () {
                     AppTooltipCoordinator.dismissAll();
@@ -546,7 +554,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   key: const ValueKey('settings_floating_save_bar'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.sm,
-                    vertical: 6,
+                    vertical: AppSpacing.xsSm,
                   ),
                   decoration: BoxDecoration(
                     color: colors.cardBackground,
@@ -561,10 +569,12 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                         variant: AppActionButtonVariant.ghost,
                         radius: AppRadius.pill,
                         height: AppFormMetrics.controlHeight,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.mdLg,
+                        ),
                         onPressed: hasChanges ? _handleDiscardChanges : null,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       AppActionButton(
                         label: l10n.settingsSaveButton,
                         variant: AppActionButtonVariant.primary,

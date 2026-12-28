@@ -47,7 +47,7 @@ Future<T?> showAppBottomSheet<T>({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.smMd),
               Center(
                 child: Container(
                   width: 36,
@@ -60,7 +60,12 @@ Future<T?> showAppBottomSheet<T>({
               ),
               if (header != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, AppSpacing.md, 18, 6),
+                  padding: const EdgeInsets.fromLTRB(
+                    18,
+                    AppSpacing.md,
+                    18,
+                    AppSpacing.xsSm,
+                  ),
                   child: header,
                 )
               else

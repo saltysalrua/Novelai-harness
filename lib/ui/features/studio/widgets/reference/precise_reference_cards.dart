@@ -66,14 +66,14 @@ class _ReferenceCardShell extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppSwitch(
                 value: enabled,
                 width: 34,
                 height: 20,
                 onChanged: onEnabledChanged,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
                 icon: Icons.close_rounded,
                 size: 28,
@@ -553,7 +553,7 @@ class _NoticeBanner extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(

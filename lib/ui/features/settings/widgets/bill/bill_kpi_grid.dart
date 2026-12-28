@@ -84,7 +84,7 @@ class _BillKpiCard extends StatelessWidget {
     return AppSoftContainer(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
-        vertical: 10,
+        vertical: AppSpacing.smMd,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,7 +121,7 @@ class _BillKpiCard extends StatelessWidget {
             },
           ),
           if (item.footnote != null && item.footnote!.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: AppSpacing.xxs),
             Text(
               item.footnote!,
               maxLines: 1,

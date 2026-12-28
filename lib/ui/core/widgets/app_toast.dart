@@ -126,7 +126,7 @@ class AppToastCard extends StatelessWidget {
                       color: colors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: AppSpacing.xxs),
                 ],
                 Text(
                   message,

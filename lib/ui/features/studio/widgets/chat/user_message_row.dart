@@ -43,7 +43,7 @@ class SystemInstructionRow extends StatelessWidget {
     final label = l10n?.chatSystemInstructionLabel ?? '系统指令';
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.smMd),
       child: HoverableMessageActionScope(
         builder: (context, hoveredListenable) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,13 +163,16 @@ class UserMessageRow extends StatelessWidget {
     final images = message.images;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14, left: 36),
+      padding: const EdgeInsets.only(bottom: AppSpacing.mdLg, left: 36),
       child: HoverableMessageActionScope(
         builder: (context, hoveredListenable) => Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.mdLg,
+                vertical: AppSpacing.smMd,
+              ),
               decoration: BoxDecoration(
                 color: colors.mutedBackground.withValues(alpha: 0.85),
                 borderRadius: const BorderRadius.only(
@@ -209,7 +212,7 @@ class UserMessageRow extends StatelessWidget {
                       ],
                     ),
                   if (images.isNotEmpty && message.content.isNotEmpty)
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                   if (message.content.isNotEmpty)
                     _buildUserContent(
                       context,

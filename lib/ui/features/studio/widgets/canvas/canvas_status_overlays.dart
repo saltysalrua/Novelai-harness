@@ -60,7 +60,10 @@ class CanvasParamBadges extends StatelessWidget {
           AppFloatingDock(
             surface: AppFloatingDockSurface.glassPill,
             radius: AppRadius.pill,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.mdLg,
+              vertical: 0,
+            ),
             child: SizedBox(
               height: 36,
               child: Center(
@@ -285,7 +288,9 @@ class CanvasSaveButton extends StatelessWidget {
               padding: EdgeInsets.zero,
               child: Container(
                 height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.mdLg,
+                ),
                 child: AppIconLabel(
                   leading: AppIconSwap(
                     swapKey: busy,
@@ -351,7 +356,10 @@ class UnseenLatestBanner extends StatelessWidget {
       focusBorderRadius: BorderRadius.circular(AppRadius.pill),
       onTap: onViewLatest,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.mdLg,
+          vertical: 7,
+        ),
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -388,14 +396,14 @@ class UnseenLatestBanner extends StatelessWidget {
                 color: colors.textPrimary,
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
             AppTactilePressable(
               tier: AppTactileTier.micro,
               pressScale: 0.80,
               hapticTier: AppHapticTier.light,
               onTap: onDismiss,
               child: Padding(
-                padding: const EdgeInsets.all(2.0),
+                padding: const EdgeInsets.all(AppSpacing.xxs),
                 child: Icon(
                   Icons.close_rounded,
                   size: 14,

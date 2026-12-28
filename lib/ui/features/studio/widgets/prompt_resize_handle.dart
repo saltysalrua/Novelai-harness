@@ -101,7 +101,7 @@ class ResizableTextField extends StatefulWidget {
     this.style,
     this.hintStyle,
     this.padding = const EdgeInsets.symmetric(
-      horizontal: 14,
+      horizontal: AppSpacing.mdLg,
       vertical: AppSpacing.sm,
     ),
     this.focusNode,

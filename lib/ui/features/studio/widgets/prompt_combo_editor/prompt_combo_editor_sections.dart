@@ -221,11 +221,11 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           ),
         ),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: AppSpacing.smMd),
 
       // 2. 分类 (无框一键胶囊)
       _FieldLabel(text: '${l10n.libraryEditFieldCategory} *'),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpacing.xsSm),
       _buildCategoryChips(context),
       AppPanelReveal(
         visible: _isCustomCategory,
@@ -241,7 +241,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           ),
         ),
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: AppSpacing.mdLg),
 
       // 3. 主提示词 (非风格分类) 或 前置词/后置词 (风格分类) + 4. 负面提示词
       ValueListenableBuilder<TextEditingValue>(
@@ -285,7 +285,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppErrorShake(
                       trigger: _styleShakeTrigger,
                       child: AppTextField(
@@ -297,7 +297,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _FieldLabel(text: l10n.libraryEditFieldSuffix),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppTextField(
                       controller: _suffixPromptController,
                       minLines: 2,
@@ -340,7 +340,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     AppErrorShake(
                       trigger: _promptShakeTrigger,
                       child: AppTextField(
@@ -362,7 +362,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                 slideOffset: AppMotionDistances.base,
                 enableBlur: false,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 14),
+                  padding: const EdgeInsets.only(top: AppSpacing.mdLg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -406,7 +406,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.xsSm),
                       AppTextField(
                         controller: _negativePromptController,
                         minLines: 3,
@@ -421,15 +421,15 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           );
         },
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: AppSpacing.mdLg),
 
       // 4.5 多角色提示词 (当条目同时包含主提示词与角色提示词时)
       _buildCharactersSection(context),
-      const SizedBox(height: 14),
+      const SizedBox(height: AppSpacing.mdLg),
 
       // 5. 检索标签
       _FieldLabel(text: l10n.libraryEditFieldTags),
-      const SizedBox(height: 6),
+      const SizedBox(height: AppSpacing.xsSm),
       AppTextField(
         controller: _tagsController,
         hintText: l10n.libraryEditFieldTagsHint,
@@ -529,7 +529,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           for (var i = 0; i < _characterDrafts.length; i++) ...[
             Container(
               margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpacing.smMd),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -542,8 +542,8 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                          horizontal: AppSpacing.xsSm,
+                          vertical: AppSpacing.xxs,
                         ),
                         decoration: BoxDecoration(
                           color: colors.errorSurface,
@@ -565,7 +565,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                           hintText: l10n.libraryInboxCharacterNameHint,
                         ),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.xsSm),
                       AppIconButton(
                         icon: Icons.delete_outline,
                         size: 26,
@@ -582,14 +582,14 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _characterDrafts[i].promptController,
                     minLines: 2,
                     maxLines: 4,
                     hintText: l10n.libraryInboxCharacterPromptHint,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpacing.xsSm),
                   AppTextField(
                     controller: _characterDrafts[i].negativeController,
                     minLines: 1,
@@ -634,7 +634,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
               children: [
                 _FieldLabel(text: l10n.libraryEditFieldSeries),
                 if (siblings.isNotEmpty) ...[
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpacing.xsSm),
                   Text(
                     '· ${l10n.librarySeriesCountBadge(siblings.length + 1)}',
                     style: TextStyle(fontSize: 11, color: colors.textMuted),
@@ -642,7 +642,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                 ],
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Builder(
               builder: (fieldCtx) => AppTextField(
                 controller: _seriesController,
@@ -686,7 +686,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
               ),
             ),
             if (siblings.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
               Text(
                 '${l10n.libraryEditSeriesSiblings}：'
                 '${siblings.take(6).map((s) => s.title).join(' · ')}'
@@ -756,7 +756,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
               ? l10n.chatLibraryMentionLinkedEntries
               : '${l10n.chatLibraryMentionLinkedEntries} (${selectedEntries.length})',
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         if (linkableEntries.isEmpty && selectedEntries.isEmpty)
           Text(
             l10n.libraryEditLinkedEntryEmpty,

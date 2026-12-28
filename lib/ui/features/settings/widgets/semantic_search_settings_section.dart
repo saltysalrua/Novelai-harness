@@ -493,7 +493,7 @@ class _SemanticSearchSettingsSectionState
                                 height: AppFormMetrics.toolbarHeight,
                                 radius: AppRadius.md,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: AppSpacing.smMd,
                                 ),
                                 unselectedBackgroundColor:
                                     colors.cardBackground,

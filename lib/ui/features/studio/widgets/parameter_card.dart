@@ -297,7 +297,7 @@ class MobileUnifiedInpaintWorkspaceState
                                 AppSpacing.md,
                                 AppSpacing.sm,
                                 AppSpacing.md,
-                                6,
+                                AppSpacing.xsSm,
                               ),
                               child: Row(
                                 children: [
@@ -313,7 +313,7 @@ class MobileUnifiedInpaintWorkspaceState
                                     variant: AppIconButtonVariant.glass,
                                     onPressed: _closeParams,
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: AppSpacing.smMd),
                                   Expanded(
                                     child: AppIconLabel(
                                       leading: Icon(
@@ -420,9 +420,9 @@ class _CompactInpaintSheetActionBarState
         return Container(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.lg,
-            6,
+            AppSpacing.xsSm,
             AppSpacing.lg,
-            10,
+            AppSpacing.smMd,
           ),
           color: colors.cardBackground,
           child: AppActionButton(

@@ -1134,7 +1134,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       fontSize: 12,
       height: AppFormMetrics.toolbarHeight,
       radius: AppRadius.md,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
       label: l10n.settingsFilterImageOnly,
       isSelected: _imageOnly,
       variant: AppToolChipVariant.tinted,
@@ -1259,7 +1259,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (var col = 0; col < crossAxisCount; col++) ...[
-                            if (col > 0) const SizedBox(width: 10),
+                            if (col > 0) const SizedBox(width: AppSpacing.smMd),
                             Expanded(
                               child: startIndex + col < visible.length
                                   ? ModelCard(

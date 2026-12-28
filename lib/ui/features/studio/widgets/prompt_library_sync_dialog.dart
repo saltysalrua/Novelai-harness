@@ -369,7 +369,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         enabled: !syncing,
                         hintText: l10n.settingsLibrarySyncEndpointHint,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpacing.smMd),
                       AppFieldLabel(label: l10n.settingsLibrarySyncTokenTitle),
                       const SizedBox(height: 5),
                       AppKeyField(
@@ -378,7 +378,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         width: null,
                         soft: true,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpacing.smMd),
                       AppFieldLabel(
                         label: l10n.settingsLibrarySyncNamespaceTitle,
                       ),
@@ -409,7 +409,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.smMd),
 
                 // 强制覆盖与恢复区：折叠收起 + 内联确认（避免弹窗叠弹窗双重黑屏）
                 AppCollapsibleSection(
@@ -473,7 +473,9 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         child: _pendingOverwriteMode == null
                             ? const SizedBox.shrink()
                             : Padding(
-                                padding: const EdgeInsets.only(top: 10),
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.smMd,
+                                ),
                                 child: _InlineOverwriteConfirmBar(
                                   message:
                                       _pendingOverwriteMode ==
@@ -595,8 +597,8 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 variant: AppActionButtonVariant.outlined,
                 isLoading: _testing,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+                  horizontal: AppSpacing.smMd,
+                  vertical: AppSpacing.xsSm,
                 ),
                 onPressed: (!isReady || _testing || syncing)
                     ? null
@@ -628,7 +630,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         testButton,
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     statusText,
                   ],
                 );
@@ -645,14 +647,14 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             },
           ),
           if (host != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Text(
               lastSyncText,
               style: TextStyle(fontSize: 11.5, color: colors.textMuted),
             ),
           ],
           if (_statusMessage != null && _statusMessage!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Text(
               _statusMessage!,
               style: TextStyle(
@@ -665,7 +667,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             ),
           ] else if (widget.viewModel.library.lastSyncError != null &&
               widget.viewModel.library.lastSyncError!.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xsSm),
             Text(
               l10n.librarySyncFailed(widget.viewModel.library.lastSyncError!),
               style: TextStyle(fontSize: 12, height: 1.4, color: colors.error),
@@ -705,7 +707,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                         color: colors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       l10n.settingsLibrarySyncAutoSubtitle,
                       style: TextStyle(fontSize: 11, color: colors.textMuted),
@@ -713,7 +715,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               AppSwitch(
                 key: const Key('library_sync_auto_switch'),
                 value: _autoSyncEnabled,
@@ -729,7 +731,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
             closeDuration: AppMotionDurations.quick,
             enableBlur: false,
             child: Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: AppSpacing.smMd),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final isNarrow = constraints.maxWidth < 340;
@@ -758,7 +760,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         labelWidget,
-                        const SizedBox(height: 6),
+                        const SizedBox(height: AppSpacing.xsSm),
                         dropdown,
                       ],
                     );
@@ -766,7 +768,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   return Row(
                     children: [
                       Expanded(child: labelWidget),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpacing.smMd),
                       dropdown,
                     ],
                   );
@@ -803,7 +805,10 @@ class _OverwriteActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AppSoftContainer(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: 9,
+      ),
       radius: AppRadius.md,
       backgroundColor: isSelected
           ? context.adaptiveTintSurface(
@@ -834,7 +839,7 @@ class _OverwriteActionRow extends StatelessWidget {
                   color: isSelected ? colors.error : colors.textSecondary,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -847,7 +852,7 @@ class _OverwriteActionRow extends StatelessWidget {
                         color: colors.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: AppSpacing.xxs),
                     Text(
                       subtitle,
                       style: TextStyle(fontSize: 11, color: colors.textMuted),
@@ -860,7 +865,10 @@ class _OverwriteActionRow extends StatelessWidget {
           final actionBtn = AppActionButton(
             label: buttonLabel,
             variant: AppActionButtonVariant.outlined,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smMd,
+              vertical: AppSpacing.xsSm,
+            ),
             onPressed: enabled ? onPressed : null,
           );
           if (isNarrow) {
@@ -876,7 +884,7 @@ class _OverwriteActionRow extends StatelessWidget {
           return Row(
             children: [
               Expanded(child: header),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               actionBtn,
             ],
           );
@@ -905,7 +913,7 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(AppSpacing.smMd),
       decoration: BoxDecoration(
         color: colors.errorSurface,
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -923,7 +931,7 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(Icons.warning_amber_rounded, size: 16, color: colors.error),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               Expanded(
                 child: Text(
                   message,
@@ -944,18 +952,18 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
                 label: cancelLabel,
                 variant: AppActionButtonVariant.ghost,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+                  horizontal: AppSpacing.smMd,
+                  vertical: AppSpacing.xsSm,
                 ),
                 onPressed: onCancel,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppSpacing.xsSm),
               AppActionButton(
                 label: confirmLabel,
                 variant: AppActionButtonVariant.danger,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 6,
+                  vertical: AppSpacing.xsSm,
                 ),
                 onPressed: onConfirm,
               ),

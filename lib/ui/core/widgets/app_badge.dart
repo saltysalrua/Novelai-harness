@@ -238,7 +238,10 @@ class _AppBadgeState extends State<AppBadge>
         widget.padding ??
         (widget.shape == AppBadgeShape.pill
             ? const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5)
-            : const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2.0));
+            : const EdgeInsets.symmetric(
+                horizontal: 5.5,
+                vertical: AppSpacing.xxs,
+              ));
 
     final badgeBody = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),

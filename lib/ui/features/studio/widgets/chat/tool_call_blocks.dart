@@ -290,7 +290,7 @@ class ToolCallBlock extends StatelessWidget {
           headerPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 3),
           bodyPadding: const EdgeInsets.fromLTRB(
             kChatTimelineContentIndent,
-            6,
+            AppSpacing.xsSm,
             AppSpacing.xs,
             AppSpacing.xs,
           ),
@@ -342,7 +342,7 @@ class ToolCallBlock extends StatelessWidget {
           ),
           bodyBuilder: (context) => Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(AppSpacing.smMd),
             decoration: BoxDecoration(
               color: colors.elevatedBackground.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(AppRadius.md),
@@ -352,7 +352,7 @@ class ToolCallBlock extends StatelessWidget {
               children: [
                 if (call.name != meta.title)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
                     child: Text(
                       call.name,
                       style: TextStyle(
@@ -430,7 +430,7 @@ class ToolResultBlock extends StatelessWidget {
         : colors.textPrimary.withValues(alpha: 0.85);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpacing.smMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -445,7 +445,7 @@ class ToolResultBlock extends StatelessWidget {
             ),
             bodyPadding: const EdgeInsets.fromLTRB(
               kChatTimelineContentIndent,
-              6,
+              AppSpacing.xsSm,
               AppSpacing.xs,
               AppSpacing.xs,
             ),
@@ -497,7 +497,7 @@ class ToolResultBlock extends StatelessWidget {
             ),
             bodyBuilder: (context) => Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(AppSpacing.smMd),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -550,7 +550,10 @@ class ToolOutputImagePreview extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 2),
+      padding: const EdgeInsets.only(
+        top: AppSpacing.xsSm,
+        bottom: AppSpacing.xxs,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final panelWidth = constraints.maxWidth;

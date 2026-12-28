@@ -38,7 +38,12 @@ class ModelCard extends StatelessWidget {
     return AppCard(
       isSelected: isSelected,
       onTap: () => onSelect(model),
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, 6, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.smMd,
+        AppSpacing.xsSm,
+        AppSpacing.smMd,
+      ),
       radius: AppRadius.lg,
       backgroundColor: colors.elevatedBackground,
       selectedBackgroundColor: colors.primaryTint,
@@ -112,7 +117,7 @@ class ModelCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: Text(

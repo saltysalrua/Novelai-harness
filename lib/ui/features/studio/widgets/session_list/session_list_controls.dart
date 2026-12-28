@@ -38,7 +38,7 @@ class SessionFilterChipsBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         itemCount: options.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xsSm),
         itemBuilder: (context, index) {
           final opt = options[index];
           final active = activeFilter == opt.filter;
@@ -63,7 +63,7 @@ class SessionFilterChipsBar extends StatelessWidget {
             hoverBorderColor: active
                 ? colors.primary.withValues(alpha: 0.7)
                 : colors.borderDefault,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
             alignment: Alignment.center,
             semanticButton: true,
             semanticSelected: active,
@@ -181,7 +181,7 @@ class SessionBatchControlsRow extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(width: 2),
+          const SizedBox(width: AppSpacing.xxs),
           AppIconButton(
             icon: Icons.delete_outline_rounded,
             size: 28,
@@ -221,7 +221,7 @@ class SessionManageTogglePill extends StatelessWidget {
       enabled: onTap != null,
       onTap: onTap,
       height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
       alignment: Alignment.center,
       borderRadius: radius,
       focusBorderRadius: radius,

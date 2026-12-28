@@ -756,7 +756,7 @@ class AgentChatCardState extends State<AgentChatCard> {
                                   AppSpacing.md,
                                   50,
                                   AppSpacing.md,
-                                  14,
+                                  AppSpacing.mdLg,
                                 ),
                               ),
                             ),

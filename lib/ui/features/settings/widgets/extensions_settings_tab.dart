@@ -441,7 +441,12 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
           children: [
             if (widget.showSegmentBar)
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, 14),
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.md,
+                  hPad,
+                  AppSpacing.mdLg,
+                ),
                 child: AppSegmentedCardBar<ExtensionsSettingsSegment>(
                   highlightSelectedIcon: true,
                   items: ExtensionsSettingsTab.buildSegmentItems(
@@ -639,7 +644,9 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                     variant: AppToolChipVariant.tinted,
                     height: AppFormMetrics.toolbarHeight,
                     radius: AppRadius.md,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                    ),
                     unselectedBackgroundColor: colors.elevatedBackground,
                     borderColor: context.flatFallbackBorderColor,
                     onTap: () => setState(() => _skillFilter = entry.$1),

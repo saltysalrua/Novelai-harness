@@ -355,7 +355,7 @@ class _StudioSidebarState extends State<StudioSidebar>
               AppSpacing.sm,
             ),
             padding: const EdgeInsets.symmetric(
-              horizontal: 6,
+              horizontal: AppSpacing.xsSm,
               vertical: AppSpacing.sm,
             ),
             clipBehavior: Clip.antiAlias,
@@ -431,7 +431,10 @@ class _StudioSidebarState extends State<StudioSidebar>
       hoverBackgroundColor: hoverWash,
       radius: _itemRadius,
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: 7,
+      ),
       enableSplash: false,
       onTap: () => widget.onTabChanged(tab),
     );

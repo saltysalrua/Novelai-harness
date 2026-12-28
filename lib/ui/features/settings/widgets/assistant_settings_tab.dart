@@ -158,7 +158,7 @@ class _AssistantSettingsTabState extends State<AssistantSettingsTab>
                   segmentHPad,
                   AppSpacing.md,
                   segmentHPad,
-                  14,
+                  AppSpacing.mdLg,
                 ),
                 child: AppSegmentedCardBar<AssistantSettingsSegment>(
                   highlightSelectedIcon: true,

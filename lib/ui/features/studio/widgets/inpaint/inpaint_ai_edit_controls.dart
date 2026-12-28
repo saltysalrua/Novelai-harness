@@ -156,7 +156,7 @@ class InpaintAiEditControls extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.smMd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +238,7 @@ class InpaintAiEditControls extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.smMd),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

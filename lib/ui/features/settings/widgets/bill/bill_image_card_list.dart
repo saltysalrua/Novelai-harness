@@ -89,7 +89,7 @@ class _BillImageMobileCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               Text(
                 l10n.billImageCountUnit(row.count),
                 style: TextStyle(
@@ -101,7 +101,7 @@ class _BillImageMobileCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: Container(

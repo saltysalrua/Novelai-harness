@@ -123,7 +123,7 @@ class RewindTimelineRow extends StatelessWidget {
               onTap: onTap,
               borderRadius: radius,
               focusBorderRadius: radius,
-              padding: EdgeInsets.all(compact ? 12 : 10),
+              padding: EdgeInsets.all(compact ? 12 : AppSpacing.smMd),
               backgroundColor: isSelected
                   ? colors.primaryTint.withValues(alpha: 0.45)
                   : colors.elevatedBackground,
@@ -168,7 +168,7 @@ class RewindTimelineRow extends StatelessWidget {
                     ),
                   ],
                   if (imageCount > 0) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpacing.xsSm),
                     _RewindImageAttachmentBadge(imageCount: imageCount),
                   ],
                   if (assistantText.isNotEmpty) ...[

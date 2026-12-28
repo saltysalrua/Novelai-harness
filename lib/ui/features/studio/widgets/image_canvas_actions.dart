@@ -767,7 +767,7 @@ Future<void> showMobileImageActionSheet(
           ),
         ),
         if (!image.isImportedReference) ...[
-          const SizedBox(width: 10),
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             child: Text(
               'Seed ${image.seed}',
@@ -785,7 +785,10 @@ Future<void> showMobileImageActionSheet(
     ),
     builder: (sheetContext) {
       return SingleChildScrollView(
-        padding: const EdgeInsets.only(top: 2, bottom: AppSpacing.sm),
+        padding: const EdgeInsets.only(
+          top: AppSpacing.xxs,
+          bottom: AppSpacing.sm,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

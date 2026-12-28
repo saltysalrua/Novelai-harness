@@ -68,7 +68,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
               child: Padding(
                 padding: EdgeInsets.only(
                   left: usesNativeWindowControls ? 80 : 14,
-                  right: 14,
+                  right: AppSpacing.mdLg,
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

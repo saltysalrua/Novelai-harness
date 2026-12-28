@@ -118,10 +118,13 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
       inlineChevron: true,
       rotateChevronRightToDown: true,
       headerPadding: const EdgeInsets.symmetric(
-        horizontal: 2,
+        horizontal: AppSpacing.xxs,
         vertical: AppSpacing.xs,
       ),
-      bodyPadding: const EdgeInsets.only(top: 10, bottom: 2),
+      bodyPadding: const EdgeInsets.only(
+        top: AppSpacing.smMd,
+        bottom: AppSpacing.xxs,
+      ),
       isExpanded: effectiveExpanded,
       animate: _animateNext,
       onToggle: () => setState(() {
@@ -294,7 +297,11 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(left: 8.5, top: 2, bottom: 2),
+      margin: const EdgeInsets.only(
+        left: 8.5,
+        top: AppSpacing.xxs,
+        bottom: AppSpacing.xxs,
+      ),
       padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),
       decoration: BoxDecoration(
         border: Border(
@@ -318,13 +325,16 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
           ),
           if (needsTruncate)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: AppSpacing.xsSm),
               child: AppTactileSurface(
                 tier: AppTactileTier.micro,
                 onTap: () => setState(() => _showAll = true),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.xxs,
+                  vertical: AppSpacing.xxs,
+                ),
                 semanticLabel: l10n.chatTimelineShowFullReasoning,
                 semanticButton: true,
                 child: Text(

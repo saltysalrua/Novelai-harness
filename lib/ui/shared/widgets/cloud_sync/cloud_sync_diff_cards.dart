@@ -59,7 +59,7 @@ class _DiffRowListView extends StatelessWidget {
           ),
           _DiffSpacerRow() => SizedBox(
             key: ValueKey<String>(row.rowKey),
-            height: 10,
+            height: AppSpacing.smMd,
           ),
         };
       },
@@ -86,12 +86,12 @@ class _ScopeGroupHeader extends StatelessWidget {
     final colors = context.colors;
     final fg = accentColor ?? colors.textSecondary;
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 7),
+      padding: const EdgeInsets.only(top: AppSpacing.xsSm, bottom: 7),
       child: Row(
         children: [
           if (icon != null) ...[
             Icon(icon, size: 14, color: fg),
-            const SizedBox(width: 6),
+            const SizedBox(width: AppSpacing.xsSm),
           ],
           Text(
             title,
@@ -101,7 +101,7 @@ class _ScopeGroupHeader extends StatelessWidget {
               color: fg,
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           AppBadge(
             label: '$count',
             variant: accentColor == colors.warning
@@ -323,7 +323,7 @@ class _DiffItemCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(child: infoBlock),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: AppSpacing.smMd),
                     controls,
                   ],
                 );
@@ -338,7 +338,7 @@ class _DiffItemCard extends StatelessWidget {
                   AppSpacing.md,
                   AppSpacing.sm,
                   AppSpacing.md,
-                  10,
+                  AppSpacing.smMd,
                 ),
                 decoration: BoxDecoration(
                   color: colors.cardBackground,
@@ -521,7 +521,7 @@ class _DiffItemCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           localBox,
-                          const SizedBox(height: 6),
+                          const SizedBox(height: AppSpacing.xsSm),
                           remoteBox,
                         ],
                       );
@@ -622,7 +622,7 @@ class _DiffValueBox extends StatelessWidget {
     return AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
-      padding: const EdgeInsets.fromLTRB(9, 6, 9, 7),
+      padding: const EdgeInsets.fromLTRB(9, AppSpacing.xsSm, 9, 7),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(AppRadius.md),

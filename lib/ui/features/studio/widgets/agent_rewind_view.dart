@@ -336,7 +336,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                             variant: AppIconButtonVariant.glass,
                             onPressed: _busy ? null : widget.onBack,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: AppSpacing.smMd),
                           Expanded(
                             child: Row(
                               children: [
@@ -353,7 +353,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                                   ),
                                 ),
                                 if (hasCheckpoints) ...[
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: AppSpacing.xsSm),
                                   AppBadge.pill(
                                     label: '${checkpoints.length}',
                                     variant: AppBadgeVariant.neutral,
@@ -451,7 +451,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
         header: SizedBox(
           height: 44,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.smMd),
             child: Row(
               children: [
                 AppIconButton(
@@ -484,7 +484,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                         ),
                       ),
                       if (hasCheckpoints) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         AppBadge.pill(
                           label: '${checkpoints.length}',
                           variant: AppBadgeVariant.neutral,
@@ -505,7 +505,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 AppBadge.pill(
                   label: l10n.rewindEscExit,
                   variant: AppBadgeVariant.neutral,
@@ -519,7 +519,12 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     );
 
     final footerContent = Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 10, AppSpacing.md, 10),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.smMd,
+        AppSpacing.md,
+        AppSpacing.smMd,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -556,7 +561,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                     slideOffset: AppMotionDistances.micro,
                     enableBlur: false,
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.only(top: AppSpacing.xxs),
                       child: Text(
                         discardedAfter > 0
                             ? l10n.rewindDiscardSummary(discardedAfter)
@@ -593,7 +598,9 @@ class _AgentRewindViewState extends State<AgentRewindView> {
                 height: 32,
                 radius: AppRadius.pill,
                 isLoading: _confirming,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.mdLg,
+                ),
                 onPressed: hasSelection && !_busy
                     ? () => _confirmRewind(checkpoints)
                     : null,

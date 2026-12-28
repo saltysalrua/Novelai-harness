@@ -186,7 +186,7 @@ class SettingsIdentityFormFields extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppFieldLabel(label: idLabel),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppTextField(
                   controller: idController,
                   enabled: !readOnlyId,
@@ -200,14 +200,18 @@ class SettingsIdentityFormFields extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppFieldLabel(label: nameLabel),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppTextField(controller: nameController, hintText: nameHint),
               ],
             );
             if (constraints.maxWidth < 420) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [idField, const SizedBox(height: 10), nameField],
+                children: [
+                  idField,
+                  const SizedBox(height: AppSpacing.smMd),
+                  nameField,
+                ],
               );
             }
             return Row(
@@ -221,7 +225,7 @@ class SettingsIdentityFormFields extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         AppFieldLabel(label: descriptionLabel),
-        const SizedBox(height: 6),
+        const SizedBox(height: AppSpacing.xsSm),
         AppTextField(
           controller: descriptionController,
           minLines: 2,

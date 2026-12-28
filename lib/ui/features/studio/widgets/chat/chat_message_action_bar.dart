@@ -125,7 +125,7 @@ class MessageActionBar extends StatelessWidget {
                       copiedTooltip: copiedTooltip,
                     ),
                   if (copyText != null && onRewind != null)
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                   if (onRewind != null)
                     AppIconButton(
                       key: rewindKey,
@@ -139,9 +139,9 @@ class MessageActionBar extends StatelessWidget {
                       onPressed: onRewind,
                     ),
                   if (onRewind != null && onFork != null)
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                   if (onRewind == null && copyText != null && onFork != null)
-                    const SizedBox(width: 2),
+                    const SizedBox(width: AppSpacing.xxs),
                   if (onFork != null)
                     AppIconButton(
                       key: forkKey,

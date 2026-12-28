@@ -34,14 +34,17 @@ Future<String?> showChatToolsPopover(BuildContext anchorContext) {
           tier: AppTactileTier.row,
           borderRadius: BorderRadius.circular(AppRadius.md),
           hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.smMd,
+            vertical: 9,
+          ),
           semanticLabel: title,
           semanticButton: true,
           onTap: () => Navigator.of(popCtx).pop(value),
           child: Row(
             children: [
               Icon(icon, size: 17, color: colors.primary),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               Expanded(
                 child: Text(
                   title,
@@ -197,7 +200,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(
                             9,
-                            2,
+                            AppSpacing.xxs,
                             9,
                             AppSpacing.sm,
                           ),
@@ -222,9 +225,9 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         plusButton,
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         Expanded(child: fieldWidget),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: AppSpacing.xxs),
                         SizedBox(
                           height: 36,
                           child: Center(child: contextStatus),
@@ -521,7 +524,7 @@ class AgentChatMessageField extends StatelessWidget {
                 filled: false,
                 contentPadding: compactExpanded
                     ? const EdgeInsets.symmetric(
-                        horizontal: 2,
+                        horizontal: AppSpacing.xxs,
                         vertical: AppSpacing.xs,
                       )
                     : (compactSingleLine

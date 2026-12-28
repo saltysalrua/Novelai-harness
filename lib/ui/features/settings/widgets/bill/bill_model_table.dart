@@ -89,7 +89,7 @@ class BillModelTable extends StatelessWidget {
             return [
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: AppSpacing.smMd,
                   vertical: AppSpacing.sm,
                 ),
                 child: Column(
@@ -130,7 +130,7 @@ class BillModelTable extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: AppSpacing.smMd,
                   vertical: AppSpacing.sm,
                 ),
                 child: Align(
@@ -189,7 +189,7 @@ class BillModelTable extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: 10,
+            horizontal: AppSpacing.smMd,
             vertical: AppSpacing.sm,
           ),
           child: Align(

@@ -600,7 +600,7 @@ class CanvasPositionPlaceholderCard extends StatelessWidget {
                 Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: AppSpacing.mdLg,
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(

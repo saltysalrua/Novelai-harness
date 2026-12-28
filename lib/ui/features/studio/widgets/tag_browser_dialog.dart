@@ -141,7 +141,12 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
         children: [
           // 顶部搜索条
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 6, 22, 10),
+            padding: const EdgeInsets.fromLTRB(
+              22,
+              AppSpacing.xsSm,
+              22,
+              AppSpacing.smMd,
+            ),
             child: AppSearchField(
               controller: _searchController,
               hintText: l10n.tagBrowserSearchHint,
@@ -194,7 +199,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
       controller: _searchScrollController,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xl,
-        vertical: 10,
+        vertical: AppSpacing.smMd,
       ),
       itemCount: _searchResults.length,
       separatorBuilder: (context, index) =>
@@ -212,7 +217,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
           hoverColor: colors.primaryTint.withValues(alpha: 0.5),
           padding: const EdgeInsets.symmetric(
             vertical: AppSpacing.sm,
-            horizontal: 6,
+            horizontal: AppSpacing.xsSm,
           ),
           semanticLabel: item.tag,
           child: Row(
@@ -222,7 +227,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                 customLabel: item.customCategoryLabel,
                 fontSize: 11,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: AppSpacing.smMd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +302,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                 ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.md,
-                  vertical: 6,
+                  vertical: AppSpacing.xsSm,
                 ),
                 child: AppSegmentedPillBar<int>(
                   scrollable: true,
@@ -340,7 +345,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.sm,
-                      vertical: 2,
+                      vertical: AppSpacing.xxs,
                     ),
                     child: AppNavTile(
                       icon: group.icon,
@@ -384,7 +389,10 @@ class _TagChipItem extends StatelessWidget {
       borderColor: colors.borderDefault,
       hoverBorderColor: colors.borderHover,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.xsSm,
+      ),
       semanticLabel: tag,
       semanticButton: true,
       child: Row(
@@ -409,7 +417,7 @@ class _TagChipItem extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           Icon(Icons.add, size: 14, color: colors.primary),
         ],
       ),

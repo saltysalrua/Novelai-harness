@@ -357,7 +357,7 @@ class CloudSyncStatusCard extends StatelessWidget {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: AppSpacing.xxs),
                       Text(
                         lastSyncText,
                         maxLines: 1,
@@ -390,7 +390,7 @@ class CloudSyncStatusCard extends StatelessWidget {
           visible: busy,
           enableBlur: false,
           child: const Padding(
-            padding: EdgeInsets.only(top: 10),
+            padding: EdgeInsets.only(top: AppSpacing.smMd),
             child: AppProgressBar(value: null, height: 3),
           ),
         ),
@@ -400,7 +400,7 @@ class CloudSyncStatusCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 10,
+              horizontal: AppSpacing.smMd,
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
@@ -434,7 +434,7 @@ class CloudSyncStatusCard extends StatelessWidget {
                       _LastResultCompactStrip(result: lastResult!),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpacing.xsSm),
                 AppProgressBar(
                   value: budgetRatio,
                   height: 4,
@@ -448,7 +448,7 @@ class CloudSyncStatusCard extends StatelessWidget {
 
         // 4. 冲突提醒横幅
         if (hasConflicts) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           _SemanticAlertBox(
             icon: Icons.warning_amber_rounded,
             accent: colors.warning,
@@ -460,7 +460,9 @@ class CloudSyncStatusCard extends StatelessWidget {
                     label: l10n.cloudSyncResolveConflictsButton,
                     variant: AppActionButtonVariant.outlined,
                     height: 28,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                    ),
                     onPressed: busy ? null : onResolveConflicts,
                   )
                 : null,
@@ -469,7 +471,7 @@ class CloudSyncStatusCard extends StatelessWidget {
 
         // 5. 自动同步熔断暂停提醒
         if (isAutoPausedByFailures && !hasError) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           _SemanticAlertBox(
             icon: Icons.pause_circle_outline_rounded,
             accent: colors.warning,
@@ -481,14 +483,14 @@ class CloudSyncStatusCard extends StatelessWidget {
 
         // 6. 状态反馈 / 错误横幅（支持一键复制错误）
         if (statusMessage != null && statusMessage!.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           _buildStatusOrErrorRow(
             context,
             isSuccess: statusIsSuccess,
             message: statusMessage!,
           ),
         ] else if (hasError) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           _buildStatusOrErrorRow(
             context,
             isSuccess: false,
@@ -509,7 +511,10 @@ class CloudSyncStatusCard extends StatelessWidget {
       );
     }
 
-    return AppSoftContainer(padding: const EdgeInsets.all(14), child: content);
+    return AppSoftContainer(
+      padding: const EdgeInsets.all(AppSpacing.mdLg),
+      child: content,
+    );
   }
 
   Widget _buildStatusOrErrorRow(
@@ -619,7 +624,7 @@ class _SemanticAlertBox extends StatelessWidget {
     final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 10,
+        horizontal: AppSpacing.smMd,
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
@@ -666,7 +671,7 @@ class CloudSyncWarningBanner extends StatelessWidget {
     super.key,
     required this.warnings,
     this.padding = const EdgeInsets.symmetric(
-      horizontal: 10,
+      horizontal: AppSpacing.smMd,
       vertical: AppSpacing.sm,
     ),
     this.margin,

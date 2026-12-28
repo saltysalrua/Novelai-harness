@@ -63,7 +63,7 @@ class ChatModelErrorCard extends StatelessWidget {
           AppSpacing.md,
           AppSpacing.sm,
           AppSpacing.sm,
-          10,
+          AppSpacing.smMd,
         ),
         backgroundColor: context.adaptiveTintSurface(
           colors.error,
@@ -101,7 +101,7 @@ class ChatModelErrorCard extends StatelessWidget {
                         ),
                       ),
                       if (label != null && label.isNotEmpty) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         Flexible(
                           child: Text(
                             '· $label',
@@ -164,7 +164,7 @@ class ChatModelErrorCard extends StatelessWidget {
               ),
             ),
             if (attemptReasons.isNotEmpty) ...[
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpacing.xsSm),
               CollapsibleTile(
                 margin: EdgeInsets.zero,
                 borderRadius: AppRadius.sm,
@@ -172,13 +172,13 @@ class ChatModelErrorCard extends StatelessWidget {
                 rotateChevronRightToDown: true,
                 headerPadding: const EdgeInsets.symmetric(
                   horizontal: 0,
-                  vertical: 2,
+                  vertical: AppSpacing.xxs,
                 ),
                 bodyPadding: const EdgeInsets.fromLTRB(
                   0,
                   AppSpacing.xs,
                   AppSpacing.xs,
-                  2,
+                  AppSpacing.xxs,
                 ),
                 header: SelectionContainer.disabled(
                   child: Text(

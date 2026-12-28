@@ -393,7 +393,12 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, AppSpacing.xs, 22, 10),
+            padding: const EdgeInsets.fromLTRB(
+              22,
+              AppSpacing.xs,
+              22,
+              AppSpacing.smMd,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -483,7 +488,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             label: l10n.cloudSyncDiffBulkKeepLocal,
                             variant: AppActionButtonVariant.outlined,
                             height: 28,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.smMd,
+                            ),
                             onPressed: () =>
                                 _setAllConflicts(CloudSyncResolution.keepLocal),
                           ),
@@ -491,7 +498,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             label: l10n.cloudSyncDiffBulkKeepRemote,
                             variant: AppActionButtonVariant.outlined,
                             height: 28,
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.smMd,
+                            ),
                             onPressed: () => _setAllConflicts(
                               CloudSyncResolution.keepRemote,
                             ),
@@ -529,9 +538,9 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.lg,
-                        10,
+                        AppSpacing.smMd,
                         AppSpacing.lg,
-                        14,
+                        AppSpacing.mdLg,
                       ),
                       rows: _cachedRows,
                       interactive: true,

@@ -393,7 +393,7 @@ class _ModelThinkingPickerSheetState extends State<_ModelThinkingPickerSheet> {
                             : null,
                       ),
                       if (!showSectionTabs) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpacing.xsSm),
                         AppIconButton(
                           icon: Icons.close_rounded,
                           size: 32,
@@ -509,14 +509,17 @@ class _QuickUseProviderRow extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: 7,
+      ),
       backgroundColor: colors.primaryTint.withValues(alpha: 0.72),
       hoverColor: colors.primaryTint,
       semanticButton: true,
       child: Row(
         children: [
           Icon(Icons.bolt_rounded, size: 14, color: colors.primary),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: Text(
               l10n.chatProviderUseLastModel(lastModel.name),
@@ -569,7 +572,10 @@ class _ModelPickerSectionTabs extends StatelessWidget {
           selectedValue: section,
           expand: false,
           radius: AppRadius.md,
-          itemPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+          itemPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.mdLg,
+            vertical: 5,
+          ),
           fontSize: 12.5,
           onValueChanged: onSectionChanged,
         ),

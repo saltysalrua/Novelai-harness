@@ -40,7 +40,7 @@ class AppSectionHeader extends StatelessWidget {
           ),
         ),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
-          const SizedBox(height: 2),
+          const SizedBox(height: AppSpacing.xxs),
           Text(
             subtitle!,
             style: TextStyle(fontSize: 11, color: colors.textSecondary),

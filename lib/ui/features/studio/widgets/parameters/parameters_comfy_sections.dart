@@ -43,7 +43,7 @@ class ParametersComfyConnectionCard extends StatelessWidget {
     return AppCardResize(
       alignment: Alignment.topLeft,
       child: AppSoftContainer(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(AppSpacing.mdLg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

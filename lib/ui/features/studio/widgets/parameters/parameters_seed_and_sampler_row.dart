@@ -101,7 +101,7 @@ class _ParametersSeedAndSamplerRowState
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: AppSpacing.smMd),
         if (widget.showSampler)
           Expanded(
             flex: 6,
@@ -160,7 +160,10 @@ class _SeedInputFieldBox extends StatelessWidget {
 
     return AppNumericInputFrame(
       height: 38,
-      padding: const EdgeInsets.only(left: 10, right: AppSpacing.xs),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.smMd,
+        right: AppSpacing.xs,
+      ),
       isFocused: isSeedFocused,
       child: Row(
         children: [

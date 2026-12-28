@@ -166,7 +166,12 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
           final isOverview = effectiveTab == _CloudSyncPopoverTab.overview;
 
           final header = Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.mdLg,
+              AppSpacing.smMd,
+              AppSpacing.smMd,
+              AppSpacing.xsSm,
+            ),
             child: Row(
               children: [
                 Icon(
@@ -174,7 +179,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                   size: 16,
                   color: syncing ? colors.primary : colors.textSecondary,
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: AppSpacing.xsSm),
                 Text(
                   l10n.librarySyncButton,
                   style: TextStyle(
@@ -330,7 +335,12 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
         : lastSyncText;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, AppSpacing.xs, 14, 14),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.mdLg,
+        AppSpacing.xs,
+        AppSpacing.mdLg,
+        AppSpacing.mdLg,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -339,7 +349,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
           AppSoftContainer(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
-              vertical: 10,
+              vertical: AppSpacing.smMd,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -428,7 +438,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: AppSpacing.smMd,
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
@@ -448,7 +458,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                       size: 14,
                       color: colors.error,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Expanded(
                       child: Text(
                         _retainedErrorText,
@@ -517,7 +527,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
           ],
 
           // 4. 底部主操作按钮（统一全圆角胶囊主 CTA，对齐生成图片按钮形态）
-          const SizedBox(height: 10),
+          const SizedBox(height: AppSpacing.smMd),
           if (!isReady)
             AppActionButton(
               icon: Icons.tune_rounded,
