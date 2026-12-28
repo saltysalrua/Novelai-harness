@@ -14,6 +14,7 @@ import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 
@@ -433,11 +434,11 @@ class GoogleInteractionsProvider
       } else if (block['type'] == 'image_url') {
         final imageUrl = block['image_url'];
         final url = imageUrl is Map ? imageUrl['url'] as String? : null;
-        final parsed = _parseDataUrl(url);
+        final parsed = parseDataUrl(url);
         if (parsed != null) {
           parts.add({
             'type': 'image',
-            'data': parsed.base64,
+            'data': parsed.payload,
             'mime_type': parsed.mimeType,
           });
         }
@@ -790,17 +791,6 @@ class GoogleInteractionsProvider
         {'type': 'image', 'data': toolImgB64, 'mime_type': msg.imageMimeType},
       ]);
     }
-  }
-
-  static ({String mimeType, String base64})? _parseDataUrl(String? url) {
-    if (url == null || !url.startsWith('data:')) return null;
-    final commaIdx = url.indexOf(',');
-    if (commaIdx < 0) return null;
-    final header = url.substring(5, commaIdx);
-    final data = url.substring(commaIdx + 1);
-    final semiIdx = header.indexOf(';');
-    final mime = semiIdx >= 0 ? header.substring(0, semiIdx) : header;
-    return (mimeType: mime.isEmpty ? 'image/png' : mime, base64: data);
   }
 
   static String? _resolveAssistantThoughtSignature(AgentMessage msg) {

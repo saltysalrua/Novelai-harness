@@ -59,8 +59,8 @@ class DanbooruRelatedTagsTool extends AgentTool {
     if (prepared.error != null) return prepared.error!;
     final tags = prepared.tags;
 
-    final limit = _parseIntArg(args['limit'], 8).clamp(1, 30);
-    final includeWiki = _parseBoolArg(args['include_wiki'], false);
+    final limit = parseIntArg(args['limit'], 8).clamp(1, 30);
+    final includeWiki = parseBoolArg(args['include_wiki'], false);
     final categories = _parseTagCategories(args);
 
     try {

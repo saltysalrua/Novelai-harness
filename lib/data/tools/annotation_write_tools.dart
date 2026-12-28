@@ -1,5 +1,35 @@
 part of 'annotation_tools.dart';
 
+const String _kDefaultAnnotationTargetError = '图片索引超出范围或画板没有历史图片。';
+
+HistoryImageSelection _resolveAnnotationTargetImage({
+  required String toolCallId,
+  required CanvasHistoryGetter getHistory,
+  required Map<String, dynamic> args,
+  String? emptyHistoryMessage,
+  String Function(int index, int historyLength)? outOfRangeMessage,
+}) {
+  return resolveHistoryImageSelection(
+    toolCallId: toolCallId,
+    history: getHistory(),
+    rawIndex: args['index'],
+    emptyHistoryMessage: emptyHistoryMessage ?? _kDefaultAnnotationTargetError,
+    outOfRangeMessage:
+        outOfRangeMessage ?? (_, _) => _kDefaultAnnotationTargetError,
+  );
+}
+
+Future<ToolResult?> _persistAnnotations({
+  required String toolCallId,
+  required ImageAnnotationWriter writeAnnotations,
+  required String imageId,
+  required List<ImageAnnotation> annotations,
+}) async {
+  final ok = await writeAnnotations(imageId, annotations);
+  if (ok) return null;
+  return ToolResult.error(toolCallId: toolCallId, content: '批注写入失败，图片可能已被移除。');
+}
+
 /// 在历史图片上添加批注工具：支持矩形选区 / 图钉锚点 / 整图意见三种类型
 class AddImageAnnotationTool extends AgentTool {
   final CanvasHistoryGetter getHistory;
@@ -67,23 +97,18 @@ class AddImageAnnotationTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final history = getHistory();
-    if (history.isEmpty) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '画板当前没有已生成的图片历史，无法添加批注。',
-      );
-    }
-    final index = _resolveImageIndexArg(args, history.length);
-    if (index < 0) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content:
-            '图片索引超出范围。当前共 ${history.length} 张历史图片，有效索引为 0 到 ${history.length - 1}。',
-      );
-    }
+    final selection = _resolveAnnotationTargetImage(
+      toolCallId: toolCallId,
+      getHistory: getHistory,
+      args: args,
+      emptyHistoryMessage: '画板当前没有已生成的图片历史，无法添加批注。',
+      outOfRangeMessage: (_, length) =>
+          '图片索引超出范围。当前共 $length 张历史图片，有效索引为 0 到 ${length - 1}。',
+    );
+    if (selection.error != null) return selection.error!;
 
-    final target = history[index];
+    final index = selection.index!;
+    final target = selection.image!;
     final resolved = _resolveAnnotationSpecs(args);
     if (resolved.error case final String error) {
       return ToolResult.error(toolCallId: toolCallId, content: error);
@@ -103,13 +128,13 @@ class AddImageAnnotationTool extends AgentTool {
     }
 
     final updatedList = [...target.annotations, ...built];
-    final ok = await writeAnnotations(target.id, updatedList);
-    if (!ok) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '批注写入失败，图片可能已被移除。',
-      );
-    }
+    final writeError = await _persistAnnotations(
+      toolCallId: toolCallId,
+      writeAnnotations: writeAnnotations,
+      imageId: target.id,
+      annotations: updatedList,
+    );
+    if (writeError != null) return writeError;
 
     final dims = await AnlasCalculator.decodeImageDimensions(target.bytes);
     final width = dims?.width ?? target.params.width;
@@ -200,15 +225,14 @@ class UpdateImageAnnotationTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final history = getHistory();
-    final index = _resolveImageIndexArg(args, history.length);
-    if (history.isEmpty || index < 0) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '图片索引超出范围或画板没有历史图片。',
-      );
-    }
-    final target = history[index];
+    final selection = _resolveAnnotationTargetImage(
+      toolCallId: toolCallId,
+      getHistory: getHistory,
+      args: args,
+    );
+    if (selection.error != null) return selection.error!;
+    final index = selection.index!;
+    final target = selection.image!;
     final batch = args['updates'] != null;
     final resolved = _resolveAnnotationSpecs(args, key: 'updates');
     if (resolved.error case final String error) {
@@ -255,13 +279,13 @@ class UpdateImageAnnotationTool extends AgentTool {
       );
     }
 
-    final ok = await writeAnnotations(target.id, updatedList);
-    if (!ok) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '批注写入失败，图片可能已被移除。',
-      );
-    }
+    final writeError = await _persistAnnotations(
+      toolCallId: toolCallId,
+      writeAnnotations: writeAnnotations,
+      imageId: target.id,
+      annotations: updatedList,
+    );
+    if (writeError != null) return writeError;
 
     final buffer = StringBuffer(
       applied.length == 1
@@ -328,15 +352,14 @@ class RemoveImageAnnotationTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final history = getHistory();
-    final index = _resolveImageIndexArg(args, history.length);
-    if (history.isEmpty || index < 0) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '图片索引超出范围或画板没有历史图片。',
-      );
-    }
-    final target = history[index];
+    final selection = _resolveAnnotationTargetImage(
+      toolCallId: toolCallId,
+      getHistory: getHistory,
+      args: args,
+    );
+    if (selection.error != null) return selection.error!;
+    final index = selection.index!;
+    final target = selection.image!;
     final targets = _findAnnotations(target.annotations, args);
     if (targets.isEmpty) {
       return ToolResult.error(
@@ -349,13 +372,13 @@ class RemoveImageAnnotationTool extends AgentTool {
     final updatedList = target.annotations
         .where((a) => !removedIds.contains(a.id))
         .toList();
-    final ok = await writeAnnotations(target.id, updatedList);
-    if (!ok) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '批注写入失败，图片可能已被移除。',
-      );
-    }
+    final writeError = await _persistAnnotations(
+      toolCallId: toolCallId,
+      writeAnnotations: writeAnnotations,
+      imageId: target.id,
+      annotations: updatedList,
+    );
+    if (writeError != null) return writeError;
 
     final described = targets
         .map(
@@ -402,15 +425,14 @@ class ClearImageAnnotationsTool extends AgentTool {
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    final history = getHistory();
-    final index = _resolveImageIndexArg(args, history.length);
-    if (history.isEmpty || index < 0) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '图片索引超出范围或画板没有历史图片。',
-      );
-    }
-    final target = history[index];
+    final selection = _resolveAnnotationTargetImage(
+      toolCallId: toolCallId,
+      getHistory: getHistory,
+      args: args,
+    );
+    if (selection.error != null) return selection.error!;
+    final index = selection.index!;
+    final target = selection.image!;
     if (target.annotations.isEmpty) {
       return ToolResult(
         toolCallId: toolCallId,
@@ -420,13 +442,13 @@ class ClearImageAnnotationsTool extends AgentTool {
     }
 
     final count = target.annotations.length;
-    final ok = await writeAnnotations(target.id, const []);
-    if (!ok) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        content: '批注写入失败，图片可能已被移除。',
-      );
-    }
+    final writeError = await _persistAnnotations(
+      toolCallId: toolCallId,
+      writeAnnotations: writeAnnotations,
+      imageId: target.id,
+      annotations: const [],
+    );
+    if (writeError != null) return writeError;
 
     return ToolResult(
       toolCallId: toolCallId,

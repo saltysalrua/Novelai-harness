@@ -130,7 +130,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
   Future<({String? appliedSummary, String? failureReason})> _applySingleUpdate(
     Map<String, dynamic> spec,
   ) async {
-    final id = (spec['id'] as String?)?.trim() ?? '';
+    final id = parseTextArg(spec['id']);
     if (id.isEmpty) {
       return (appliedSummary: null, failureReason: '缺少条目 id');
     }
@@ -152,27 +152,21 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
           )
         : null;
 
+    final title = parseTextArg(spec['title']);
+    final category = parseTextArg(spec['category']);
     final updated = current.copyWith(
-      title: (spec['title'] as String?)?.trim().isNotEmpty == true
-          ? (spec['title'] as String).trim()
-          : null,
-      prompt: spec.containsKey('prompt')
-          ? ((spec['prompt'] as String?)?.trim() ?? '')
-          : null,
-      category: (spec['category'] as String?)?.trim().isNotEmpty == true
-          ? (spec['category'] as String).trim()
-          : null,
-      series: spec.containsKey('series')
-          ? ((spec['series'] as String?)?.trim() ?? '')
-          : null,
+      title: title.isNotEmpty ? title : null,
+      prompt: spec.containsKey('prompt') ? parseTextArg(spec['prompt']) : null,
+      category: category.isNotEmpty ? category : null,
+      series: spec.containsKey('series') ? parseTextArg(spec['series']) : null,
       prefixPrompt: spec.containsKey('prefix_prompt')
-          ? ((spec['prefix_prompt'] as String?)?.trim() ?? '')
+          ? parseTextArg(spec['prefix_prompt'])
           : null,
       suffixPrompt: spec.containsKey('suffix_prompt')
-          ? ((spec['suffix_prompt'] as String?)?.trim() ?? '')
+          ? parseTextArg(spec['suffix_prompt'])
           : null,
       negativePrompt: spec.containsKey('negative_prompt')
-          ? ((spec['negative_prompt'] as String?)?.trim() ?? '')
+          ? parseTextArg(spec['negative_prompt'])
           : null,
       characterPrompts: spec.containsKey('character_prompts')
           ? _parseCharacterPrompts(spec['character_prompts'])

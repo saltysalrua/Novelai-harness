@@ -4,6 +4,7 @@ import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 
 /// Anthropic Messages API (`POST /v1/messages`) 的请求体与响应解析。
 ///
@@ -189,19 +190,19 @@ class AnthropicMessages {
     };
     if (rawUrl == null || rawUrl.isEmpty) return null;
     if (rawUrl.startsWith('data:')) {
-      final comma = rawUrl.indexOf(',');
-      if (comma <= 5) return null;
-      final header = rawUrl.substring(5, comma);
-      final data = rawUrl.substring(comma + 1);
-      if (data.isEmpty) return null;
-      final semi = header.indexOf(';');
-      final mime = (semi > 0 ? header.substring(0, semi) : header).trim();
+      final parsed = parseDataUrl(
+        rawUrl,
+        trimMimeType: true,
+        requireNonEmptyHeader: true,
+        allowEmptyPayload: false,
+      );
+      if (parsed == null) return null;
       return {
         'type': 'image',
         'source': {
           'type': 'base64',
-          'media_type': mime.isEmpty ? 'image/png' : mime,
-          'data': data,
+          'media_type': parsed.mimeType,
+          'data': parsed.payload,
         },
       };
     }

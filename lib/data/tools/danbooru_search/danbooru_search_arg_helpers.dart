@@ -31,15 +31,6 @@ String _stripWeightShell(String raw) {
   return s.replaceAll(r'\(', '(').replaceAll(r'\)', ')').trim();
 }
 
-/// 安全读取字符串参数（兼容 List / num / bool，杜绝弱类型强转崩溃）
-String _parseTextArg(Object? raw) => parseTextArg(raw);
-
-/// 安全读取整型参数（兼容 num 与数字字符串）
-int _parseIntArg(Object? raw, int fallback) => parseIntArg(raw, fallback);
-
-/// 安全读取布尔参数（兼容 bool 与 "true"/"false"/"1"/"0"）
-bool _parseBoolArg(Object? raw, bool fallback) => parseBoolArg(raw, fallback);
-
 /// 从常见别名键提取查询文本（query / queries / keyword / q / keywords / tags / tag）
 String _extractQueryText(Map<String, dynamic> args) {
   for (final key in const [
@@ -51,7 +42,7 @@ String _extractQueryText(Map<String, dynamic> args) {
     'tags',
     'tag',
   ]) {
-    final text = _parseTextArg(args[key]);
+    final text = parseTextArg(args[key]);
     if (text.isNotEmpty) return text;
   }
   return '';
@@ -78,7 +69,7 @@ String _extractQueryText(Map<String, dynamic> args) {
     if (raw == null) return;
     if (raw is List) {
       for (final item in raw) {
-        final text = _parseTextArg(item);
+        final text = parseTextArg(item);
         if (text.isEmpty) continue;
         if (_tagSplitPattern.hasMatch(text)) {
           for (final part in text.split(_tagSplitPattern)) {
@@ -90,7 +81,7 @@ String _extractQueryText(Map<String, dynamic> args) {
       }
       return;
     }
-    final text = _parseTextArg(raw);
+    final text = parseTextArg(raw);
     if (text.isEmpty) return;
     if (_tagSplitPattern.hasMatch(text)) {
       for (final part in text.split(_tagSplitPattern)) {
@@ -131,7 +122,7 @@ List<String> _parseSeedTags(Object? rawTags) {
   final rawItems = <String>[];
   if (rawTags is List) {
     for (final entry in rawTags) {
-      final text = _parseTextArg(entry);
+      final text = parseTextArg(entry);
       if (text.isEmpty) continue;
       if (_tagSplitPattern.hasMatch(text)) {
         rawItems.addAll(text.split(_tagSplitPattern));
@@ -140,7 +131,7 @@ List<String> _parseSeedTags(Object? rawTags) {
       }
     }
   } else {
-    final text = _parseTextArg(rawTags);
+    final text = parseTextArg(rawTags);
     if (text.isNotEmpty) {
       rawItems.addAll(text.split(_tagSplitPattern));
     }
@@ -166,7 +157,7 @@ List<String> _extractSeedTags(Map<String, dynamic> args) {
 
 /// 解析单个 Danbooru 标签分类名
 DanbooruTagCategory? _parseTagCategory(Object? raw) {
-  final text = _parseTextArg(raw).toLowerCase();
+  final text = parseTextArg(raw).toLowerCase();
   return switch (text) {
     'general' || '通用' || '0' => DanbooruTagCategory.general,
     'artist' || '画师' || '1' => DanbooruTagCategory.artist,
@@ -192,7 +183,7 @@ List<DanbooruTagCategory>? _parseTagCategories(Map<String, dynamic> args) {
       }
       return;
     }
-    final text = _parseTextArg(item);
+    final text = parseTextArg(item);
     if (text.isEmpty) return;
     for (final part in text.split(_tagSplitPattern)) {
       final cat = _parseTagCategory(part);

@@ -257,14 +257,10 @@ List<PromptInboxCharacter> _parseCharacterPrompts(Object? raw) {
   for (final item in raw) {
     if (item is! Map<Object?, Object?>) continue;
     final map = item.cast<String, dynamic>();
-    final prompt = (map['prompt'] as String?)?.trim() ?? '';
+    final prompt = parseTextArg(map['prompt']);
     if (prompt.isEmpty) continue;
-    final name = (map['name'] as String?)?.trim() ?? '';
-    final neg =
-        ((map['negative_prompt'] as String?) ??
-                (map['negativePrompt'] as String?))
-            ?.trim() ??
-        '';
+    final name = parseTextArg(map['name']);
+    final neg = parseTextArg(map['negative_prompt'] ?? map['negativePrompt']);
     out.add(
       PromptInboxCharacter(name: name, prompt: prompt, negativePrompt: neg),
     );

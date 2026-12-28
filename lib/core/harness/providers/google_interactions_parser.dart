@@ -10,57 +10,37 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
     final ctx = _InteractionsParseContext(
       promptParser: promptToolUse ? PromptToolStreamParser(tools) : null,
     );
-    final rawLines = <String>[];
-    var sawSseData = false;
-    String? currentEventType;
 
     try {
-      final lines = ProviderHttpTransport.decodeLineStream(
+      await for (final frame in ProviderHttpTransport.readSseOrPreludeFrames(
         response,
         streamIdleTimeout: streamIdleTimeout,
-      );
+        resetEventAfterData: false,
+        stopOnDone: false,
+        treatEventLineAsSse: false,
+      )) {
+        switch (frame) {
+          case final SseJsonFrame sseFrame:
+            final json = sseFrame.json;
+            final eventType =
+                (json['event_type'] as String?) ??
+                (json['event'] as String?) ??
+                (json['type'] as String?) ??
+                sseFrame.eventType ??
+                '';
 
-      await for (final line in lines) {
-        if (!sawSseData) rawLines.add(line);
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) {
-          currentEventType = null;
-          continue;
+            yield* _dispatchSseEvent(eventType, json, ctx);
+            if (ctx.aborted) {
+              if (ctx.emitUsageOnAbort && ctx.latestUsage != null) {
+                yield UsageEvent(ctx.latestUsage!);
+              }
+              return;
+            }
+          case SseDoneFrame():
+            continue;
+          case final NonSsePreludeFrame prelude:
+            yield* _handleNonSseJsonFallback(prelude.rawText, ctx);
         }
-        if (trimmed.startsWith('event:')) {
-          currentEventType = trimmed.substring(6).trim();
-          continue;
-        }
-        if (!trimmed.startsWith('data:')) continue;
-
-        if (!sawSseData) {
-          sawSseData = true;
-          rawLines.clear();
-        }
-        final dataStr = trimmed.substring(5).trim();
-        if (dataStr.isEmpty || dataStr == '[DONE]') continue;
-
-        final json = _tryDecodeJsonObject(dataStr);
-        if (json == null) continue;
-
-        final eventType =
-            (json['event_type'] as String?) ??
-            (json['event'] as String?) ??
-            (json['type'] as String?) ??
-            currentEventType ??
-            '';
-
-        yield* _dispatchSseEvent(eventType, json, ctx);
-        if (ctx.aborted) {
-          if (ctx.emitUsageOnAbort && ctx.latestUsage != null) {
-            yield UsageEvent(ctx.latestUsage!);
-          }
-          return;
-        }
-      }
-
-      if (!sawSseData && rawLines.isNotEmpty) {
-        yield* _handleNonSseJsonFallback(rawLines, ctx);
       }
 
       yield* _finalizeParsedStream(ctx, normalizedMessages: normalizedMessages);
@@ -75,15 +55,6 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
 
     if (ctx.latestUsage != null) {
       yield UsageEvent(ctx.latestUsage!);
-    }
-  }
-
-  static Map<String, dynamic>? _tryDecodeJsonObject(String dataStr) {
-    try {
-      final decoded = jsonDecode(dataStr);
-      return decoded is Map<String, dynamic> ? decoded : null;
-    } catch (_) {
-      return null;
     }
   }
 
@@ -385,10 +356,10 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
   }
 
   Stream<HarnessEvent> _handleNonSseJsonFallback(
-    List<String> rawLines,
+    String rawBody,
     _InteractionsParseContext ctx,
   ) async* {
-    final fullBody = rawLines.join('\n').trim();
+    final fullBody = rawBody.trim();
     if (!fullBody.startsWith('{')) return;
     try {
       final decoded = jsonDecode(fullBody);

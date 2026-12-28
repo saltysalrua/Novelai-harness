@@ -1529,6 +1529,353 @@ void main() {
       expect(log, ['start_a', 'end_a', 'start_b', 'end_b']);
     });
 
+    test('混合批次 [par_a, par_b, seq_c] 先并发执行前段并行工具再执行串行屏障', () async {
+      final registry = ToolRegistry();
+      final eventsLog = <String>[];
+      final finishA = Completer<void>();
+      final finishB = Completer<void>();
+      registry.registerAll([
+        _DelayedTestTool(
+          name: 'par_a',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            eventsLog.add('start_a');
+            await finishA.future;
+            eventsLog.add('end_a');
+            return 'res_a';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'par_b',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            eventsLog.add('start_b');
+            await finishB.future;
+            eventsLog.add('end_b');
+            return 'res_b';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'seq_c',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            eventsLog.add('start_c');
+            eventsLog.add('end_c');
+            return 'res_c';
+          },
+        ),
+      ]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'par_a', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c2', name: 'par_b', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c3', name: 'seq_c', arguments: {}),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'mixed_front_par',
+          name: 'MixedFrontPar',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['par_a', 'par_b', 'seq_c'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final runFuture = harness.send('go').toList();
+      await Future<void>.delayed(Duration.zero);
+      // par_a 和 par_b 并发启动，且 seq_c 尚未启动
+      expect(eventsLog, ['start_a', 'start_b']);
+
+      // B 先于 A 完成，仍需等整段并行完成后才启动 seq_c
+      finishB.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(eventsLog, ['start_a', 'start_b', 'end_b']);
+
+      finishA.complete();
+      await runFuture;
+      expect(eventsLog, [
+        'start_a',
+        'start_b',
+        'end_b',
+        'end_a',
+        'start_c',
+        'end_c',
+      ]);
+
+      final toolMsgs = harness.messages
+          .where((m) => m.role == AgentRole.tool)
+          .toList();
+      expect(toolMsgs.map((m) => m.toolCallId).toList(), ['c1', 'c2', 'c3']);
+      expect(toolMsgs.map((m) => m.content).toList(), [
+        'res_a',
+        'res_b',
+        'res_c',
+      ]);
+    });
+
+    test('混合批次 [seq_a, par_b, par_c] 等待串行屏障后再并发执行后段并行工具', () async {
+      final registry = ToolRegistry();
+      final eventsLog = <String>[];
+      final finishA = Completer<void>();
+      final finishB = Completer<void>();
+      final finishC = Completer<void>();
+      registry.registerAll([
+        _DelayedTestTool(
+          name: 'seq_a',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            eventsLog.add('start_a');
+            await finishA.future;
+            eventsLog.add('end_a');
+            return 'res_a';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'par_b',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            eventsLog.add('start_b');
+            await finishB.future;
+            eventsLog.add('end_b');
+            return 'res_b';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'par_c',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            eventsLog.add('start_c');
+            await finishC.future;
+            eventsLog.add('end_c');
+            return 'res_c';
+          },
+        ),
+      ]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'seq_a', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c2', name: 'par_b', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c3', name: 'par_c', arguments: {}),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'mixed_back_par',
+          name: 'MixedBackPar',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['seq_a', 'par_b', 'par_c'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final runFuture = harness.send('go').toList();
+      await Future<void>.delayed(Duration.zero);
+      expect(eventsLog, ['start_a']);
+
+      finishA.complete();
+      await Future<void>.delayed(Duration.zero);
+      // seq_a 完成后 par_b 和 par_c 同时启动
+      expect(eventsLog, ['start_a', 'end_a', 'start_b', 'start_c']);
+
+      finishC.complete();
+      await Future<void>.delayed(Duration.zero);
+      finishB.complete();
+      await runFuture;
+
+      final toolMsgs = harness.messages
+          .where((m) => m.role == AgentRole.tool)
+          .toList();
+      expect(toolMsgs.map((m) => m.toolCallId).toList(), ['c1', 'c2', 'c3']);
+      expect(toolMsgs.map((m) => m.content).toList(), [
+        'res_a',
+        'res_b',
+        'res_c',
+      ]);
+    });
+
+    test('旧 Danbooru 别名工具与串行工具混排时按目标并行模式并发调度', () async {
+      final registry = ToolRegistry();
+      final started = <String>[];
+      final finishFirst = Completer<void>();
+      final finishSecond = Completer<void>();
+      var danbooruCalls = 0;
+      registry.registerAll([
+        _DelayedTestTool(
+          name: 'danbooru_tags',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            final idx = ++danbooruCalls;
+            started.add('danbooru_$idx');
+            if (idx == 1) {
+              await finishFirst.future;
+              return 'search_ok';
+            }
+            await finishSecond.future;
+            return 'related_ok';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'seq_update',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            started.add('seq_update');
+            return 'updated';
+          },
+        ),
+      ]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(
+                id: 'c1',
+                name: 'danbooru_search_tags',
+                arguments: {'query': 'maid'},
+              ),
+            ),
+            ToolCallEvent(
+              const ToolCall(
+                id: 'c2',
+                name: 'danbooru_related_tags',
+                arguments: {
+                  'tags': ['maid'],
+                },
+              ),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c3', name: 'seq_update', arguments: {}),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'alias_par',
+          name: 'AliasPar',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['danbooru_tags', 'seq_update'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final runFuture = harness.send('go').toList();
+      await Future<void>.delayed(Duration.zero);
+      // 两个旧别名解析到并行工具 danbooru_tags 后同时启动，seq_update 尚未开始
+      expect(started, ['danbooru_1', 'danbooru_2']);
+
+      finishFirst.complete();
+      finishSecond.complete();
+      await runFuture;
+      expect(started, ['danbooru_1', 'danbooru_2', 'seq_update']);
+    });
+
+    test('前段执行期间取消运行会跳过后续分段并记录中断结果', () async {
+      final registry = ToolRegistry();
+      final started = <String>[];
+      final finishFirst = Completer<void>();
+      registry.registerAll([
+        _DelayedTestTool(
+          name: 'seq_first',
+          mode: ToolExecutionMode.sequential,
+          onExecute: () async {
+            started.add('first');
+            await finishFirst.future;
+            return 'first_done';
+          },
+        ),
+        _DelayedTestTool(
+          name: 'par_later',
+          mode: ToolExecutionMode.parallel,
+          onExecute: () async {
+            started.add('later');
+            return 'later_done';
+          },
+        ),
+      ]);
+
+      var turn = 0;
+      final provider = MockLlmProvider((_, _) {
+        turn++;
+        if (turn == 1) {
+          return [
+            ToolCallEvent(
+              const ToolCall(id: 'c1', name: 'seq_first', arguments: {}),
+            ),
+            ToolCallEvent(
+              const ToolCall(id: 'c2', name: 'par_later', arguments: {}),
+            ),
+          ];
+        }
+        return [ContentDeltaEvent('done')];
+      });
+      final harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'cancel_seg',
+          name: 'CancelSeg',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: ['seq_first', 'par_later'],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      final runFuture = harness.send('go').toList();
+      await Future<void>.delayed(Duration.zero);
+      expect(started, ['first']);
+
+      harness.abort();
+      finishFirst.complete();
+      await runFuture;
+
+      expect(started, ['first']);
+      final toolMsgs = harness.messages
+          .where((m) => m.role == AgentRole.tool)
+          .toList();
+      expect(toolMsgs, hasLength(2));
+      expect(toolMsgs[1].isError, isTrue);
+      expect(toolMsgs[1].content, contains('中断'));
+    });
+
     test('ResponseTruncatedEvent 熔断工具执行并回写错误提示让模型自愈重试', () async {
       final registry = ToolRegistry();
       var executed = 0;

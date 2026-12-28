@@ -54,9 +54,9 @@ class DanbooruSearchTagsTool extends AgentTool {
       return ToolResult.error(toolCallId: toolCallId, content: '错误：查询描述不能为空。');
     }
 
-    final limit = _parseIntArg(args['limit'], 8).clamp(1, 30);
-    final seg = _parseBoolArg(args['use_segmentation'], true);
-    final includeWiki = _parseBoolArg(args['include_wiki'], false);
+    final limit = parseIntArg(args['limit'], 8).clamp(1, 30);
+    final seg = parseBoolArg(args['use_segmentation'], true);
+    final includeWiki = parseBoolArg(args['include_wiki'], false);
     final categories = _parseTagCategories(args);
 
     try {
