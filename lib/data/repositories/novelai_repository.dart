@@ -126,6 +126,11 @@ class NovelAiRepository {
   ValueNotifier<Map<String, Uint8List>> get thumbnailBytesNotifier =>
       _historyStore.thumbnailBytesNotifier;
 
+  @visibleForTesting
+  set spillUnbackedWriterForTesting(
+    String? Function(String imageId, Uint8List bytes)? writer,
+  ) => _historyStore.spillUnbackedWriterForTesting = writer;
+
   MediaGalleryExportFn? get galleryExportFn => _historyStore.galleryExportFn;
   set galleryExportFn(MediaGalleryExportFn? value) =>
       _historyStore.galleryExportFn = value;

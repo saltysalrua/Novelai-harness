@@ -188,12 +188,12 @@ class PromptLibraryService {
 
   Future<void> _saveEntriesUnlocked(List<PromptComboEntry> entries) async {
     final snapshot = List<PromptComboEntry>.of(entries);
-    _cachedEntries = snapshot;
     final file = await _getStorageFile('prompt_library.json');
     final jsonList = snapshot.map((e) => e.toJson()).toList(growable: false);
     final encoded = await jsonEncodeIsolated(jsonList);
     assert((debugEntriesWriteCount++) >= 0);
     await _atomicWriteString(file, encoded);
+    _cachedEntries = snapshot;
   }
 
   Future<List<PromptComboEntry>> _ensureEntriesLoaded() async {
@@ -326,7 +326,7 @@ class PromptLibraryService {
   /// 批量更新词组合条目（单次落盘、墓碑清理与孤儿预览图回收）
   Future<void> updateEntries(List<PromptComboEntry> entries) async {
     if (entries.isEmpty) return;
-    await _mutationLock.runExclusive(() async {
+    final cleanup = await _mutationLock.runExclusive(() async {
       final list = await _ensureEntriesLoaded();
       final oldPaths = <String>{};
       final updatedIds = <String>[];
@@ -338,12 +338,14 @@ class PromptLibraryService {
           updatedIds.add(entry.id);
         }
       }
-      if (updatedIds.isNotEmpty) {
-        await _saveEntriesUnlocked(list);
-        await _syncMetadata.clearTombstonesForIds(updatedIds);
-        await _cleanupRemovedEntryPaths(oldPaths, list);
-      }
+      if (updatedIds.isEmpty) return null;
+      await _saveEntriesUnlocked(list);
+      await _syncMetadata.clearTombstonesForIds(updatedIds);
+      return oldPaths.isEmpty ? null : (oldPaths: oldPaths, remaining: list);
     });
+    if (cleanup != null) {
+      await _cleanupRemovedEntryPaths(cleanup.oldPaths, cleanup.remaining);
+    }
   }
 
   /// 批量更新词组合条目的所属系列（单次落盘，返回实际变更条数）
@@ -412,7 +414,7 @@ class PromptLibraryService {
         .where((e) => e.isNotEmpty)
         .toSet();
     if (targetIds.isEmpty) return 0;
-    return _mutationLock.runExclusive(() async {
+    final outcome = await _mutationLock.runExclusive(() async {
       final list = await _ensureEntriesLoaded();
       final oldPaths = <String>{};
       final removedIds = <String>[];
@@ -424,12 +426,17 @@ class PromptLibraryService {
         }
         return false;
       });
-      if (removedIds.isEmpty) return 0;
+      if (removedIds.isEmpty) {
+        return (count: 0, oldPaths: const <String>{}, remaining: list);
+      }
       await _saveEntriesUnlocked(list);
       await _syncMetadata.recordTombstones(removedIds);
-      await _cleanupRemovedEntryPaths(oldPaths, list);
-      return removedIds.length;
+      return (count: removedIds.length, oldPaths: oldPaths, remaining: list);
     });
+    if (outcome.oldPaths.isNotEmpty) {
+      await _cleanupRemovedEntryPaths(outcome.oldPaths, outcome.remaining);
+    }
+    return outcome.count;
   }
 
   Future<void> _cleanupRemovedEntryPaths(

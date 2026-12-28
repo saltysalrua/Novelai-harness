@@ -44,10 +44,13 @@ class PromptLibraryInboxStore {
     _cachedInboxItems = null;
   }
 
-  Future<List<PromptInboxItem>> loadInboxItems() async {
+  Future<List<PromptInboxItem>> loadInboxItems() =>
+      _mutationLock.runExclusive(_loadInboxItemsUnlocked);
+
+  Future<List<PromptInboxItem>> _loadInboxItemsUnlocked() async {
     final file = await _resolveDataFile('prompt_library_inbox.json');
     if (!file.existsSync()) {
-      _cachedInboxItems = [];
+      _cachedInboxItems = const [];
       return [];
     }
     try {
@@ -70,7 +73,7 @@ class PromptLibraryInboxStore {
             }
           }
         }
-        _cachedInboxItems = list;
+        _cachedInboxItems = List<PromptInboxItem>.unmodifiable(list);
         unawaited(PromptImageProbe.warmUpPaths(list.map((e) => e.imagePath)));
         return list;
       }
@@ -82,46 +85,51 @@ class PromptLibraryInboxStore {
         stackTrace: stackTrace,
       );
     }
-    _cachedInboxItems = [];
+    _cachedInboxItems = const [];
     return [];
   }
 
-  Future<void> saveInboxItems(List<PromptInboxItem> items) async {
-    final snapshot = List<PromptInboxItem>.of(items);
-    _cachedInboxItems = snapshot;
+  Future<void> saveInboxItems(List<PromptInboxItem> items) =>
+      _mutationLock.runExclusive(() => _saveInboxItemsUnlocked(items));
+
+  Future<void> _saveInboxItemsUnlocked(List<PromptInboxItem> items) async {
+    final snapshot = List<PromptInboxItem>.unmodifiable(items);
     final file = await _resolveDataFile('prompt_library_inbox.json');
     final jsonList = snapshot.map((e) => e.toJson()).toList(growable: false);
     final encoded = await jsonEncodeIsolated(jsonList);
     assert((debugInboxWriteCount++) >= 0);
     await _atomicWriteString(file, encoded);
+    _cachedInboxItems = snapshot;
   }
 
-  Future<List<PromptInboxItem>> _ensureInboxLoaded() async {
+  Future<List<PromptInboxItem>> _ensureInboxLoadedUnlocked() async {
     final cached = _cachedInboxItems;
     if (cached != null) return List<PromptInboxItem>.of(cached);
-    return List<PromptInboxItem>.of(await loadInboxItems());
+    return List<PromptInboxItem>.of(await _loadInboxItemsUnlocked());
   }
 
   Future<PromptInboxItem> addInboxItem(PromptInboxItem item) =>
       _mutationLock.runExclusive(() async {
-        final list = await _ensureInboxLoaded();
+        final list = await _ensureInboxLoadedUnlocked();
         list.insert(0, item);
-        await saveInboxItems(list);
+        await _saveInboxItemsUnlocked(list);
         return item;
       });
 
-  Future<void> updateInboxItem(PromptInboxItem item) =>
-      _mutationLock.runExclusive(() async {
-        final list = await _ensureInboxLoaded();
-        final idx = list.indexWhere((e) => e.id == item.id);
-        if (idx == -1) return;
-        final oldPaths = list[idx].managedImagePaths.toSet();
-        list[idx] = item;
-        await saveInboxItems(list);
-        if (oldPaths.isNotEmpty) {
-          await _cleanupUnreferencedPaths(oldPaths, list);
-        }
-      });
+  Future<void> updateInboxItem(PromptInboxItem item) async {
+    final cleanup = await _mutationLock.runExclusive(() async {
+      final list = await _ensureInboxLoadedUnlocked();
+      final idx = list.indexWhere((e) => e.id == item.id);
+      if (idx == -1) return null;
+      final oldPaths = list[idx].managedImagePaths.toSet();
+      list[idx] = item;
+      await _saveInboxItemsUnlocked(list);
+      return oldPaths.isEmpty ? null : (oldPaths: oldPaths, remaining: list);
+    });
+    if (cleanup != null) {
+      await _cleanupUnreferencedPaths(cleanup.oldPaths, cleanup.remaining);
+    }
+  }
 
   Future<int> deleteInboxItems(Iterable<String> ids) async {
     final targetIds = ids
@@ -130,8 +138,8 @@ class PromptLibraryInboxStore {
         .toSet();
     if (targetIds.isEmpty) return 0;
 
-    return _mutationLock.runExclusive(() async {
-      final list = await _ensureInboxLoaded();
+    final outcome = await _mutationLock.runExclusive(() async {
+      final list = await _ensureInboxLoadedUnlocked();
       final removedPaths = <String>{};
       var removedCount = 0;
       list.removeWhere((item) {
@@ -142,34 +150,41 @@ class PromptLibraryInboxStore {
         }
         return false;
       });
-      if (removedCount == 0) return 0;
+      if (removedCount == 0) {
+        return (count: 0, removedPaths: const <String>{}, remaining: list);
+      }
 
-      await saveInboxItems(list);
+      await _saveInboxItemsUnlocked(list);
       await _syncMetadata.recordScopeTombstones(
         CloudSyncScope.promptInbox.id,
         targetIds,
       );
-      if (removedPaths.isNotEmpty) {
-        await _cleanupUnreferencedPaths(removedPaths, list);
-      }
-      return removedCount;
+      return (count: removedCount, removedPaths: removedPaths, remaining: list);
     });
+
+    if (outcome.removedPaths.isNotEmpty) {
+      await _cleanupUnreferencedPaths(outcome.removedPaths, outcome.remaining);
+    }
+    return outcome.count;
   }
 
-  Future<void> clearInboxItems() => _mutationLock.runExclusive(() async {
-    final list = await _ensureInboxLoaded();
-    if (list.isEmpty) return;
-    final removedIds = list.map((i) => i.id).toList(growable: false);
-    final removedPaths = list.expand((i) => i.managedImagePaths).toSet();
-    await saveInboxItems(const []);
-    await _syncMetadata.recordScopeTombstones(
-      CloudSyncScope.promptInbox.id,
-      removedIds,
-    );
+  Future<void> clearInboxItems() async {
+    final removedPaths = await _mutationLock.runExclusive(() async {
+      final list = await _ensureInboxLoadedUnlocked();
+      if (list.isEmpty) return const <String>{};
+      final removedIds = list.map((i) => i.id).toList(growable: false);
+      final paths = list.expand((i) => i.managedImagePaths).toSet();
+      await _saveInboxItemsUnlocked(const []);
+      await _syncMetadata.recordScopeTombstones(
+        CloudSyncScope.promptInbox.id,
+        removedIds,
+      );
+      return paths;
+    });
     if (removedPaths.isNotEmpty) {
       await _cleanupUnreferencedPaths(removedPaths, const []);
     }
-  });
+  }
 
   Future<void> _cleanupUnreferencedPaths(
     Set<String> candidatePaths,

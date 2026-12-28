@@ -570,19 +570,25 @@ void main() {
     );
 
     test(
-      'unbacked history entries cap total full-image bytes to maxLruCacheBytes while keeping metadata and newest image',
-      () {
+      'unbacked history entries spill to recoverable temp files under memory cap and preserve bytes on write failure',
+      () async {
         final repo = NovelAiRepository();
-        addTearDown(repo.dispose);
 
-        final chunk = Uint8List(4 * 1024 * 1024);
-        final thumb = Uint8List.fromList([1, 2, 3, 4]);
-        for (var i = 0; i < 20; i++) {
+        // Exact 6 x 11 MiB scenario: 6th image pushes oldest out of both the
+        // 5-item LRU cache and the 64 MiB unbacked memory cap.
+        const elevenMiB = 11 * 1024 * 1024;
+        final payloads = <String, Uint8List>{};
+        for (var i = 0; i < 6; i++) {
+          final bytes = Uint8List(elevenMiB);
+          bytes[0] = i + 1;
+          bytes[bytes.length - 1] = (i + 1) * 17;
+          final id = 'unbacked_$i';
+          payloads[id] = bytes;
           repo.addImageForTesting(
             NaiGeneratedImage(
-              id: 'unbacked_$i',
-              bytes: chunk,
-              thumbnailBytes: thumb,
+              id: id,
+              bytes: bytes,
+              thumbnailBytes: Uint8List.fromList([1, 2, 3, i]),
               params: const NaiGenerationParams(prompt: 'diskless'),
               createdAt: DateTime.now(),
               seed: i,
@@ -599,9 +605,64 @@ void main() {
           totalUnbackedBytes,
           lessThanOrEqualTo(NovelAiRepository.maxLruCacheBytes),
         );
-        expect(repo.history, hasLength(20));
-        expect(repo.history.first.bytes.lengthInBytes, equals(chunk.length));
+        expect(repo.history, hasLength(6));
+        expect(repo.history.first.bytes.lengthInBytes, equals(elevenMiB));
         expect(repo.history.every((e) => e.thumbnailBytes != null), isTrue);
+
+        // Oldest entry (unbacked_0) was evicted from both RAM and full-image LRU,
+        // yet its bytes must remain recoverable from the spilled temp file.
+        final oldest = repo.history.last;
+        expect(oldest.id, equals('unbacked_0'));
+        expect(oldest.bytes, isEmpty);
+        expect(repo.lruImageCache.containsKey(oldest.id), isFalse);
+        expect(oldest.originalFilePath, isNotNull);
+        final spillFile = File(oldest.originalFilePath!);
+        expect(spillFile.existsSync(), isTrue);
+
+        final recovered = await repo.loadHistoryImageBytes(oldest);
+        expect(recovered, isNotNull);
+        expect(recovered!.lengthInBytes, equals(elevenMiB));
+        expect(recovered[0], equals(payloads['unbacked_0']![0]));
+        expect(
+          recovered[recovered.length - 1],
+          equals(payloads['unbacked_0']![elevenMiB - 1]),
+        );
+
+        // Disposing the repository cleans up spilled temp files.
+        repo.dispose();
+        expect(spillFile.existsSync(), isFalse);
+
+        // If spilling fails, the original bytes must be retained in memory.
+        final failingRepo = NovelAiRepository();
+        addTearDown(failingRepo.dispose);
+        failingRepo.spillUnbackedWriterForTesting = (_, _) =>
+            throw const FileSystemException('disk full');
+
+        for (var i = 0; i < 6; i++) {
+          final bytes = Uint8List(elevenMiB);
+          bytes[0] = 100 + i;
+          failingRepo.addImageForTesting(
+            NaiGeneratedImage(
+              id: 'fail_$i',
+              bytes: bytes,
+              thumbnailBytes: Uint8List.fromList([9, 8, 7, i]),
+              params: const NaiGenerationParams(prompt: 'diskless_fail'),
+              createdAt: DateTime.now(),
+              seed: i,
+              isOpusFree: true,
+            ),
+          );
+        }
+
+        final retainedOldest = failingRepo.history.last;
+        expect(retainedOldest.id, equals('fail_0'));
+        expect(retainedOldest.originalFilePath, isNull);
+        expect(retainedOldest.bytes.lengthInBytes, equals(elevenMiB));
+        final loadedRetained = await failingRepo.loadHistoryImageBytes(
+          retainedOldest,
+        );
+        expect(loadedRetained, isNotNull);
+        expect(loadedRetained![0], equals(100));
       },
     );
   });

@@ -5650,5 +5650,95 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         expect(explicitFlags.isRemoteDeleted, isTrue);
       },
     );
+
+    test(
+      'PromptLibrarySyncService merge rebase preserves concurrent local edits instead of applying stale repairPreview',
+      () async {
+        final dir = await Directory.systemTemp.createTemp('sync_repair_race_');
+        final lib = PromptLibraryService.forTesting();
+        lib.setCustomStorageDirectory(dir.path);
+        addTearDown(() async {
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        });
+
+        final t1 = DateTime.utc(2026, 11, 20, 12, 0, 0);
+        final t2 = t1.add(const Duration(seconds: 30));
+        final initialLocal = PromptComboEntry(
+          id: 'entry_repair_race',
+          title: 'Concurrent Repair Entry',
+          category: '角色',
+          series: '',
+          prompt: '1girl, solo',
+          createdAt: t1,
+          updatedAt: t1,
+        );
+        await lib.saveEntries([initialLocal]);
+
+        var editedDuringSync = false;
+        final mockClient = MockClient((req) async {
+          if (req.method == 'GET' && req.url.path == '/api/sync') {
+            // Simulate a concurrent local edit arriving while remote fetch is in flight.
+            if (!editedDuringSync) {
+              editedDuringSync = true;
+              await lib.updateEntry(
+                initialLocal.copyWith(series: 'NEW', updatedAt: t2),
+              );
+            }
+            return http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'ok': true,
+                  'namespace': 'default',
+                  'revision': 2,
+                  'entries': [
+                    {
+                      'id': 'entry_repair_race',
+                      'title': 'Concurrent Repair Entry',
+                      'category': '角色',
+                      'series': 'OLD',
+                      'prompt': '1girl, solo',
+                      'negativePrompt': '',
+                      'tags': const <String>[],
+                      'isFavorite': false,
+                      'isBuiltin': false,
+                      'previewHash': null,
+                      'previewExt': null,
+                      'createdAt': t1.toIso8601String(),
+                      'updatedAt': t1.toIso8601String(),
+                      'deletedAt': null,
+                      'revision': 2,
+                    },
+                  ],
+                  'serverTime': t1.toIso8601String(),
+                }),
+              ),
+              200,
+              headers: const {
+                'content-type': 'application/json; charset=utf-8',
+              },
+            );
+          }
+          return http.Response('not found', 404);
+        });
+
+        final syncSvc = PromptLibrarySyncService(
+          libraryService: lib,
+          httpClient: mockClient,
+        );
+        const cfg = PromptLibrarySyncConfig(
+          endpoint: 'https://sync.example.invalid',
+          token: 'test-token',
+          namespace: 'default',
+        );
+
+        await syncSvc.sync(cfg, mode: PromptLibrarySyncMode.merge);
+
+        final persisted = await lib.loadEntries();
+        expect(persisted, hasLength(1));
+        expect(persisted.single.series, equals('NEW'));
+        expect(persisted.single.updatedAt.toUtc(), equals(t2));
+        expect(lib.cachedEntries.single.series, equals('NEW'));
+      },
+    );
   });
 }

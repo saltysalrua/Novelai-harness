@@ -300,14 +300,41 @@ class PromptLibrarySyncService {
       filteredDeletedLocalIds.add(id);
     }
 
+    final filteredRepairPreview = <RemotePromptEntryRecord>[];
+    for (final remote in plan.repairPreview) {
+      final current = currentById[remote.id];
+      final snapshot = snapshotEntriesById[remote.id];
+      if (current == null || snapshot == null) {
+        continue;
+      }
+      if (_hasConcurrentLocalEdit(snapshot, current)) {
+        continue;
+      }
+      filteredRepairPreview.add(remote);
+    }
+
     return PromptLibraryMergePlan(
       toPush: plan.toPush,
       pulledActive: filteredPulled,
-      repairPreview: plan.repairPreview,
+      repairPreview: filteredRepairPreview,
       deletedLocalIds: filteredDeletedLocalIds,
       deletedRemoteCount: plan.deletedRemoteCount,
       nextTombstones: plan.nextTombstones,
     );
+  }
+
+  bool _hasConcurrentLocalEdit(
+    PromptComboEntry snapshot,
+    PromptComboEntry current,
+  ) {
+    if (current.updatedAt.toUtc().isAfter(snapshot.updatedAt.toUtc())) {
+      return true;
+    }
+    if (current.series != snapshot.series ||
+        current.previewImagePath != snapshot.previewImagePath) {
+      return true;
+    }
+    return jsonEncode(current.toJson()) != jsonEncode(snapshot.toJson());
   }
 
   Future<PromptLibrarySyncResult> _syncForcePush(

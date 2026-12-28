@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/board_layout_store.dart';
+import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/image_file_store.dart';
 import 'package:novelai_harness/data/services/image_thumbnail_service.dart';
 import 'package:novelai_harness/data/services/media_store_service.dart'
@@ -61,7 +62,13 @@ class NovelAiHistoryStore {
   int _cacheEpoch = 0;
   bool _disposed = false;
   String _lastThumbnailSaveDir = '';
+  Directory? _unbackedSpillDir;
+  int _spillSeq = 0;
+  final Set<String> _spilledFilePaths = {};
   MediaGalleryExportFn? galleryExportFn;
+
+  String? Function(String imageId, Uint8List bytes)?
+  spillUnbackedWriterForTesting;
 
   List<NaiGeneratedImage> get history => List.unmodifiable(_history);
 
@@ -95,6 +102,7 @@ class NovelAiHistoryStore {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _cleanupAllSpilledFilesSync();
     imageBytesNotifier.dispose();
     thumbnailBytesNotifier.dispose();
   }
@@ -402,7 +410,98 @@ class NovelAiHistoryStore {
     }
   }
 
-  void _enforceUnbackedHistoryMemoryCap({String? protectedImageId}) {
+  Directory _ensureUnbackedSpillDir() {
+    final existing = _unbackedSpillDir;
+    if (existing != null && existing.existsSync()) return existing;
+    final created = Directory.systemTemp.createTempSync('nai_unbacked_spill_');
+    _unbackedSpillDir = created;
+    return created;
+  }
+
+  File _nextSpillFile(String imageId) {
+    final dir = _ensureUnbackedSpillDir();
+    final safeId = imageId.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    return File(p.join(dir.path, '${++_spillSeq}_$safeId.bin'));
+  }
+
+  String? _spillUnbackedImageSync(NaiGeneratedImage item) {
+    try {
+      final writer = spillUnbackedWriterForTesting;
+      if (writer != null) {
+        final path = writer(item.id, item.bytes);
+        if (path != null && path.isNotEmpty) {
+          _spilledFilePaths.add(path);
+          return path;
+        }
+        return null;
+      }
+      final file = _nextSpillFile(item.id);
+      AtomicFileWriter.writeBytesSync(file, item.bytes);
+      _spilledFilePaths.add(file.path);
+      return file.path;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiHistoryStore',
+        operation: 'spillUnbackedImageSync',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<String?> _spillUnbackedImageAsync(NaiGeneratedImage item) async {
+    try {
+      final writer = spillUnbackedWriterForTesting;
+      if (writer != null) {
+        final path = writer(item.id, item.bytes);
+        if (path != null && path.isNotEmpty) {
+          _spilledFilePaths.add(path);
+          return path;
+        }
+        return null;
+      }
+      final file = _nextSpillFile(item.id);
+      await AtomicFileWriter.writeBytes(file, item.bytes);
+      _spilledFilePaths.add(file.path);
+      return file.path;
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'NovelAiHistoryStore',
+        operation: 'spillUnbackedImageAsync',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<void> _deleteSpilledFileAsync(NaiGeneratedImage image) async {
+    final path = image.originalFilePath;
+    if (path != null && _spilledFilePaths.remove(path)) {
+      await BoardLayoutStore.deleteIfExists(File(path));
+    }
+  }
+
+  void _cleanupAllSpilledFilesSync() {
+    _spilledFilePaths.clear();
+    final dir = _unbackedSpillDir;
+    _unbackedSpillDir = null;
+    if (dir != null && dir.existsSync()) {
+      try {
+        dir.deleteSync(recursive: true);
+      } catch (error, stackTrace) {
+        DiagnosticLogger.logError(
+          scope: 'NovelAiHistoryStore',
+          operation: 'cleanupSpilledFiles',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+  }
+
+  void _enforceUnbackedHistoryMemoryCapSync({String? protectedImageId}) {
     var totalUnbackedBytes = 0;
     for (final item in _history) {
       if (!_isDiskBacked(item) && item.bytes.isNotEmpty) {
@@ -419,8 +518,61 @@ class NovelAiHistoryStore {
           item.id == protectedImageId) {
         continue;
       }
+      final spillPath = _spillUnbackedImageSync(item);
+      if (spillPath == null) continue;
       totalUnbackedBytes -= item.bytes.lengthInBytes;
-      _history[i] = item.copyWith(bytes: Uint8List(0));
+      _history[i] = item.copyWith(
+        bytes: Uint8List(0),
+        originalFilePath: spillPath,
+      );
+    }
+  }
+
+  Future<void> _enforceUnbackedHistoryMemoryCapAsync({
+    String? protectedImageId,
+  }) async {
+    var totalUnbackedBytes = 0;
+    final candidates = <NaiGeneratedImage>[];
+    for (var i = _history.length - 1; i >= 0; i--) {
+      final item = _history[i];
+      if (!_isDiskBacked(item) && item.bytes.isNotEmpty) {
+        totalUnbackedBytes += item.bytes.lengthInBytes;
+        if (item.id != protectedImageId) {
+          candidates.add(item);
+        }
+      }
+    }
+    if (totalUnbackedBytes <= maxLruCacheBytes) return;
+
+    for (final candidate in candidates) {
+      if (totalUnbackedBytes <= maxLruCacheBytes || _disposed) break;
+      final currentIdx = _history.indexWhere((img) => img.id == candidate.id);
+      if (currentIdx < 0) continue;
+      final current = _history[currentIdx];
+      if (_isDiskBacked(current) || current.bytes.isEmpty) continue;
+
+      final spillPath = await _spillUnbackedImageAsync(current);
+      if (spillPath == null) continue;
+
+      final postIdx = _history.indexWhere((img) => img.id == candidate.id);
+      if (_disposed || postIdx < 0) {
+        if (_spilledFilePaths.remove(spillPath)) {
+          await BoardLayoutStore.deleteIfExists(File(spillPath));
+        }
+        continue;
+      }
+      final latest = _history[postIdx];
+      if (_isDiskBacked(latest) || latest.bytes.isEmpty) {
+        if (_spilledFilePaths.remove(spillPath)) {
+          await BoardLayoutStore.deleteIfExists(File(spillPath));
+        }
+        continue;
+      }
+      totalUnbackedBytes -= latest.bytes.lengthInBytes;
+      _history[postIdx] = latest.copyWith(
+        bytes: Uint8List(0),
+        originalFilePath: spillPath,
+      );
     }
   }
 
@@ -443,6 +595,8 @@ class NovelAiHistoryStore {
       }
       if (saveDir.isNotEmpty) {
         await deleteImageCache(image, saveDir);
+      } else {
+        await _deleteSpilledFileAsync(image);
       }
     }
     if (evictedFromLru) {
@@ -527,7 +681,8 @@ class NovelAiHistoryStore {
       if (path != null) {
         await ImageThumbnailService.remove(path, thumbnailDirOf(saveDir));
       }
-      if (path != null && isCacheFilePath(saveDir, path)) {
+      if (path != null &&
+          (isCacheFilePath(saveDir, path) || _spilledFilePaths.remove(path))) {
         await BoardLayoutStore.deleteIfExists(File(path));
       }
     }
@@ -662,7 +817,7 @@ class NovelAiHistoryStore {
     if (thumb != null && thumb.isNotEmpty && _isDiskBacked(image)) {
       cacheThumbnailBytes(id, thumb);
     }
-    _enforceUnbackedHistoryMemoryCap(protectedImageId: id);
+    await _enforceUnbackedHistoryMemoryCapAsync(protectedImageId: id);
     return image;
   }
 
@@ -723,6 +878,7 @@ class NovelAiHistoryStore {
 
   void clearHistory({String? saveDir}) {
     _history.clear();
+    _cleanupAllSpilledFilesSync();
     clearImageCache();
     if (saveDir != null && saveDir.isNotEmpty) {
       final historyFile = File(p.join(saveDir, 'image_history.json'));
@@ -760,7 +916,7 @@ class NovelAiHistoryStore {
     if (thumb != null && thumb.isNotEmpty && _isDiskBacked(image)) {
       cacheThumbnailBytes(image.id, thumb);
     }
-    _enforceUnbackedHistoryMemoryCap(protectedImageId: image.id);
+    _enforceUnbackedHistoryMemoryCapSync(protectedImageId: image.id);
   }
 }
 
