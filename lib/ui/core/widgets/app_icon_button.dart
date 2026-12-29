@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -164,6 +165,11 @@ class _AppIconButtonState extends State<AppIconButton> {
         widget.iconSize ?? (widget.size * 0.54).clamp(12.0, 24.0);
 
     final fallbackBorder = context.flatFallbackBorderColor;
+    final controlBase = AppSurfaceToneScope.controlFillOf(context);
+    final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
+    final outlinedBase = widget.backgroundColor ?? controlBase;
+    final elevatedBase = widget.backgroundColor ?? colors.cardBackground;
+    final tonalBase = widget.backgroundColor ?? controlBase;
     // 计算各变体下的默认背景、边框、前景色与阴影
     final (
       Color bg,
@@ -172,7 +178,9 @@ class _AppIconButtonState extends State<AppIconButton> {
       List<BoxShadow>? shadow,
     ) = switch (widget.variant) {
       AppIconButtonVariant.outlined => (
-        widget.backgroundColor ?? colors.cardBackground,
+        _isHovered && isInteractive
+            ? context.controlHoverOver(outlinedBase)
+            : outlinedBase,
         widget.borderColor ??
             (_isHovered && isInteractive
                 ? colors.borderHover
@@ -184,7 +192,9 @@ class _AppIconButtonState extends State<AppIconButton> {
         isInteractive && _isHovered ? context.shadowSubtle : null,
       ),
       AppIconButtonVariant.elevated => (
-        widget.backgroundColor ?? colors.cardBackground,
+        _isHovered && isInteractive
+            ? context.controlHoverOver(elevatedBase)
+            : elevatedBase,
         widget.borderColor ?? colors.borderSubtle,
         widget.iconColor ??
             (_isHovered && isInteractive ? colors.primary : colors.textPrimary),
@@ -202,7 +212,7 @@ class _AppIconButtonState extends State<AppIconButton> {
       AppIconButtonVariant.ghost => (
         widget.backgroundColor ??
             (_isHovered && isInteractive
-                ? colors.mutedBackground
+                ? context.ghostHoverColor
                 : Colors.transparent),
         widget.borderColor ?? Colors.transparent,
         widget.iconColor ??
@@ -212,16 +222,15 @@ class _AppIconButtonState extends State<AppIconButton> {
         null,
       ),
       AppIconButtonVariant.tonal => (
-        widget.backgroundColor ??
-            (_isHovered && isInteractive
-                ? context.mutedHoverColor
-                : colors.mutedBackground),
+        _isHovered && isInteractive
+            ? context.controlHoverOver(tonalBase)
+            : tonalBase,
         widget.borderColor ??
             (fallbackBorder != null
                 ? (_isHovered && isInteractive
                       ? colors.borderHover
                       : fallbackBorder)
-                : Colors.transparent),
+                : colors.borderSubtle),
         widget.iconColor ??
             (_isHovered && isInteractive
                 ? colors.textPrimary
@@ -249,9 +258,12 @@ class _AppIconButtonState extends State<AppIconButton> {
               : context.tintSurface(
                   colors.mutedBackground,
                   alpha: AppOpacity.half,
+                  surface: surfaceBase,
                 ));
     final bool hasShadow = rawBg != null && shadow != null && shadow.isNotEmpty;
-    final Color? effectiveBg = hasShadow ? context.flattenOnCard(rawBg) : rawBg;
+    final Color? effectiveBg = hasShadow
+        ? context.flattenOn(rawBg, surfaceBase)
+        : rawBg;
     final effectiveFg = showActiveSurface
         ? fg
         : colors.textMuted.withValues(alpha: AppOpacity.disabled);

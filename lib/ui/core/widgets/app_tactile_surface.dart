@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 typedef AppTactileSurfaceBuilder =
@@ -179,16 +180,19 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final isInteractive = _isInteractive;
     final hovered = _isHovered && isInteractive;
     final resolvedRadius =
         widget.borderRadius ?? BorderRadius.circular(AppRadius.md);
     final resolvedFocusRadius = widget.focusBorderRadius ?? resolvedRadius;
 
+    final hasBaseBg =
+        widget.backgroundColor != null && widget.backgroundColor!.a > 0;
     final effectiveHoverColor =
         widget.hoverColor ??
-        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover);
+        (hasBaseBg
+            ? context.controlHoverOver(widget.backgroundColor!)
+            : context.ghostHoverColor);
     final effectiveBg = hovered ? effectiveHoverColor : widget.backgroundColor;
     final hasVisibleBg = effectiveBg != null && effectiveBg.a > 0;
 
@@ -205,7 +209,10 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
         hasVisibleBg && effectiveShadows != null && effectiveShadows.isNotEmpty;
     // 带阴影表面必须先合成为 100% 不透明实色，防止底部阴影透过半透明背景显露成脏灰底
     final resolvedBg = hasShadows
-        ? context.flattenOnCard(effectiveBg)
+        ? context.flattenOn(
+            effectiveBg,
+            AppSurfaceToneScope.surfaceColorOf(context),
+          )
         : effectiveBg;
 
     final hasDecoration =

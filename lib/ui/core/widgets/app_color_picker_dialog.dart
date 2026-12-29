@@ -354,7 +354,7 @@ class _HexField extends StatelessWidget {
           isDense: true,
           filled: true,
           fillColor: colors.elevatedBackground,
-          hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
+          hoverColor: context.inputHoverOverlay,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,
             vertical: AppSpacing.sm,

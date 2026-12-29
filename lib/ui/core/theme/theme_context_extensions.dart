@@ -87,6 +87,23 @@ extension ThemeContextX on BuildContext {
     base,
   );
 
+  /// 透明底控件（Ghost 按钮 / 透明行 / `InputDecoration.hoverColor` 叠层）统一悬停色：
+  /// 亮色轻微压暗、暗色轻微提亮，叠加在任意深浅底面上均保持同向清晰反馈，永不倒挂或隐身。
+  Color get ghostHoverColor => colors.textPrimary.withValues(
+    alpha: isDarkMode ? AppOpacity.hoverDark : AppOpacity.hoverLight,
+  );
+
+  /// `InputDecoration.hoverColor` 统一半透明叠色（由 Flutter `InputDecorator` 自动与 `fillColor` 混合）。
+  Color get inputHoverOverlay => ghostHoverColor;
+
+  /// 实底交互控件（按钮 / 下拉框 / 触感表面）统一悬停实色：
+  /// 在控件自身底色 [base] 上叠加亮色微暗 / 暗色微亮叠层并合成 100% 不透明实色。
+  Color controlHoverOver(Color base) => neutralHoverOver(
+    base,
+    lightAlpha: AppOpacity.hoverLight,
+    darkAlpha: AppOpacity.hoverDark,
+  );
+
   /// 将语义色 [tint] 按指定不透明度 [alpha] 混合到 [surface]（默认 `cardBackground`），
   /// 返回 100% 不透明实色，避免 `AnimatedContainer` 与投影叠加出现脏灰中间帧。
   Color tintSurface(Color tint, {required double alpha, Color? surface}) =>

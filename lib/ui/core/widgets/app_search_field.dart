@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一搜索与过滤输入框组件 (Search Field)
@@ -230,7 +231,10 @@ class _AppSearchFieldState extends State<AppSearchField>
         filled: true,
         fillColor:
             widget.fillColor ??
-            (widget.outlined ? colors.cardBackground : colors.mutedBackground),
+            (widget.outlined
+                ? colors.cardBackground
+                : AppSurfaceToneScope.controlFillOf(context)),
+        hoverColor: context.inputHoverOverlay,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.smMd,
@@ -271,13 +275,17 @@ class _AppSearchFieldState extends State<AppSearchField>
           borderRadius: BorderRadius.circular(widget.radius),
           borderSide: widget.outlined
               ? BorderSide(color: colors.borderDefault)
-              : context.flatFallbackBorderSide,
+              : BorderSide(
+                  color: context.flatFallbackBorderColor ?? colors.borderSubtle,
+                ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),
           borderSide: widget.outlined
               ? BorderSide(color: colors.borderDefault)
-              : context.flatFallbackBorderSide,
+              : BorderSide(
+                  color: context.flatFallbackBorderColor ?? colors.borderSubtle,
+                ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),

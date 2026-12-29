@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
@@ -160,15 +161,18 @@ class _AppActionButtonState extends State<AppActionButton> {
       AppActionButtonVariant.tonal =>
         visuallyActive ? colors.primary : colors.textMuted,
     };
+    final tonalSurface = AppSurfaceToneScope.surfaceColorOf(context);
+    final outlinedBase = AppSurfaceToneScope.controlFillOf(context);
     final background = switch (widget.variant) {
       AppActionButtonVariant.outlined =>
         visuallyActive
             ? (_isHovered && enabled
-                  ? context.mutedHoverColor
-                  : colors.mutedBackground)
+                  ? context.controlHoverOver(outlinedBase)
+                  : outlinedBase)
             : context.tintSurface(
                 colors.mutedBackground,
                 alpha: AppOpacity.mutedFill,
+                surface: tonalSurface,
               ),
       AppActionButtonVariant.primary =>
         visuallyActive
@@ -178,7 +182,9 @@ class _AppActionButtonState extends State<AppActionButton> {
         visuallyActive
             ? (_isHovered && enabled
                   ? context.tintSurface(
-                      AppChromeColors.black,
+                      context.isDarkMode
+                          ? AppChromeColors.white
+                          : AppChromeColors.black,
                       alpha: AppOpacity.tintSubtle,
                       surface: colors.error,
                     )
@@ -186,28 +192,27 @@ class _AppActionButtonState extends State<AppActionButton> {
             : colors.mutedBackground,
       AppActionButtonVariant.ghost =>
         (_isHovered && enabled)
-            ? colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill)
-            : colors.mutedBackground.withValues(alpha: 0),
+            ? context.ghostHoverColor
+            : colors.textPrimary.withValues(alpha: 0),
       AppActionButtonVariant.tonal =>
         visuallyActive
             ? (_isHovered && enabled
                   ? context.tintSurface(
                       colors.primary,
                       alpha: AppOpacity.tintStrong,
+                      surface: tonalSurface,
                     )
-                  : context.flattenOnCard(colors.primaryTint))
+                  : context.flattenOn(colors.primaryTint, tonalSurface))
             : colors.mutedBackground,
     };
     final fallbackBorder = context.flatFallbackBorderColor;
     final borderColor = switch (widget.variant) {
       AppActionButtonVariant.outlined =>
-        fallbackBorder != null
-            ? (visuallyActive
-                  ? (_isHovered && enabled
-                        ? colors.borderHover
-                        : fallbackBorder)
-                  : colors.borderSubtle)
-            : Colors.transparent,
+        visuallyActive
+            ? (_isHovered && enabled
+                  ? colors.borderHover
+                  : (fallbackBorder ?? colors.borderSubtle))
+            : colors.borderSubtle,
       AppActionButtonVariant.primary => colors.primary.withValues(
         alpha: visuallyActive ? 1.0 : 0.5,
       ),

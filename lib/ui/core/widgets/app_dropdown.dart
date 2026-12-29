@@ -381,23 +381,21 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           : (_isOpen ? colors.primary : colors.textMuted),
     );
 
-    final chipBaseBg = AppSurfaceToneScope.isOnElevatedSurface(context)
-        ? colors.cardBackground
-        : colors.elevatedBackground;
+    final controlBaseBg = AppSurfaceToneScope.controlFillOf(context);
     final isRaised = _isOpen || (_isHovered && widget.enabled);
     final triggerFillColor = !widget.enabled
         ? colors.mutedBackground
         : switch (widget.variant) {
             AppDropdownVariant.inline =>
-              isRaised ? colors.mutedBackground : Colors.transparent,
+              isRaised ? context.ghostHoverColor : Colors.transparent,
             AppDropdownVariant.tonal ||
             AppDropdownVariant.standard ||
-            AppDropdownVariant.compact =>
-              isRaised ? context.mutedHoverColor : colors.mutedBackground,
-            AppDropdownVariant.chip =>
-              isRaised ? context.hoverOver(chipBaseBg) : chipBaseBg,
+            AppDropdownVariant.compact ||
+            AppDropdownVariant.chip ||
             AppDropdownVariant.pill =>
-              isRaised ? colors.mutedBackground : colors.elevatedBackground,
+              isRaised
+                  ? context.controlHoverOver(controlBaseBg)
+                  : controlBaseBg,
           };
     final hasStaticBorder = widget.variant == AppDropdownVariant.pill;
     final triggerBorderColor = !widget.enabled

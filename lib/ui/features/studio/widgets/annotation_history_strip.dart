@@ -7,6 +7,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -287,8 +288,12 @@ class AnnotationHistoryStrip extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                           vertical: AppSpacing.xsSm,
                         ),
-                        backgroundColor: colors.mutedBackground,
-                        hoverColor: colors.elevatedBackground,
+                        backgroundColor: AppSurfaceToneScope.controlFillOf(
+                          context,
+                        ),
+                        hoverColor: context.controlHoverOver(
+                          AppSurfaceToneScope.controlFillOf(context),
+                        ),
                         borderColor: colors.borderDefault,
                         hoverBorderColor: colors.borderHover,
                         semanticButton: true,

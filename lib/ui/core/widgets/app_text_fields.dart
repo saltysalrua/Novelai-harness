@@ -93,15 +93,7 @@ InputDecoration appSoftInputDecoration(
     errorMaxLines: errorMaxLines,
     filled: true,
     fillColor: resolvedFill,
-    hoverColor: readOnly
-        ? resolvedFill
-        : (isOnElevated
-              ? (isDark
-                    ? colors.canvasBackground.withValues(
-                        alpha: AppOpacity.mutedSoft,
-                      )
-                    : colors.mutedBackground.withValues(alpha: 0.85))
-              : colors.mutedBackground.withValues(alpha: AppOpacity.mutedSoft)),
+    hoverColor: readOnly ? Colors.transparent : context.inputHoverOverlay,
     contentPadding:
         contentPadding ??
         (singleLine

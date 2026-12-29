@@ -155,7 +155,7 @@ class _AppPromptDialogState extends State<AppPromptDialog> {
               ),
               filled: true,
               fillColor: colors.elevatedBackground,
-              hoverColor: colors.mutedBackground.withValues(alpha: 0.7),
+              hoverColor: context.inputHoverOverlay,
               errorText: _errorText,
               errorStyle: TextStyle(fontSize: 11, color: colors.error),
               border: OutlineInputBorder(

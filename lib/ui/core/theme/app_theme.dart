@@ -240,7 +240,9 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colors.cardBackground,
-        hoverColor: colors.cardBackground,
+        hoverColor: colors.textPrimary.withValues(
+          alpha: effectiveDark ? AppOpacity.hoverDark : AppOpacity.hoverLight,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
           vertical: 10,
