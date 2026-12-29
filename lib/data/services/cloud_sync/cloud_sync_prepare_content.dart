@@ -19,7 +19,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.promptLibrary.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final rawEntries = switch (remoteScope['entries']) {
       final List<Object?> entries => entries,
       _ => const <Object?>[],
@@ -238,7 +238,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.promptInbox.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final localInbox = await _library.loadInboxItems();
     final legacyState = await _library.loadSyncState();
@@ -335,7 +335,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.preferences.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final remoteDoc = remoteDocs.where((d) => d.docKey == 'main').firstOrNull;
 
@@ -513,7 +513,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required int clockOffsetMs,
   }) async {
     final scopeId = CloudSyncScope.agentBundle.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final remoteMap = {for (final doc in remoteDocs) doc.docKey: doc};
     final baseDocs = state.baseDocPayloads[scopeId] ?? const {};
@@ -806,7 +806,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required CloudSyncState state,
   }) async {
     final scopeId = CloudSyncScope.usageLedger.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final localBuckets = ledger.exportMonthlyBuckets();
     final prevDigests = Map<String, String>.from(
@@ -950,7 +950,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           if (models is! Map) continue;
           for (final leaf in models.values) {
             if (leaf is Map) {
-              requests += (leaf['requests'] as num?)?.toInt() ?? 0;
+              requests += readJsonInt(leaf, 'requests');
             }
           }
         }
@@ -962,7 +962,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     if (imageKeys is Map) {
       for (final rec in imageKeys.values) {
         if (rec is Map) {
-          final count = (rec['count'] as num?)?.toInt() ?? 1;
+          final count = readJsonInt(rec, 'count', 1);
           if (count > 0) images += count;
         }
       }
@@ -976,7 +976,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
           if (models is! Map) continue;
           for (final leaf in models.values) {
             if (leaf is Map) {
-              final count = (leaf['count'] as num?)?.toInt() ?? 0;
+              final count = readJsonInt(leaf, 'count');
               if (count > 0) images += count;
             }
           }

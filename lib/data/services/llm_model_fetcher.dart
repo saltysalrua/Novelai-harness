@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -338,28 +339,28 @@ class LlmModelFetcher {
 
     // 上下文窗口: OpenRouter context_length / Google inputTokenLimit 及各家兼容字段
     int? contextWindow =
-        (item['context_length'] as num?)?.toInt() ??
-        (item['context_window'] as num?)?.toInt() ??
-        (item['inputTokenLimit'] as num?)?.toInt() ??
-        (item['max_context_length'] as num?)?.toInt() ??
-        (item['max_model_len'] as num?)?.toInt();
+        readJsonNullableInt(item, 'context_length') ??
+        readJsonNullableInt(item, 'context_window') ??
+        readJsonNullableInt(item, 'inputTokenLimit') ??
+        readJsonNullableInt(item, 'max_context_length') ??
+        readJsonNullableInt(item, 'max_model_len');
     if (contextWindow == null && architecture is Map<String, dynamic>) {
-      contextWindow = (architecture['context_length'] as num?)?.toInt();
+      contextWindow = readJsonNullableInt(architecture, 'context_length');
     }
 
     // 最大输出: OpenRouter top_provider.max_completion_tokens / Google outputTokenLimit 及兼容字段
     int? maxTokens =
-        (item['max_completion_tokens'] as num?)?.toInt() ??
-        (item['max_output_tokens'] as num?)?.toInt() ??
-        (item['outputTokenLimit'] as num?)?.toInt() ??
-        (item['max_tokens'] as num?)?.toInt();
+        readJsonNullableInt(item, 'max_completion_tokens') ??
+        readJsonNullableInt(item, 'max_output_tokens') ??
+        readJsonNullableInt(item, 'outputTokenLimit') ??
+        readJsonNullableInt(item, 'max_tokens');
     if (maxTokens == null) {
       final topProvider = item['top_provider'];
       if (topProvider is Map<String, dynamic>) {
         maxTokens =
-            (topProvider['max_completion_tokens'] as num?)?.toInt() ??
-            (topProvider['max_output_tokens'] as num?)?.toInt();
-        contextWindow ??= (topProvider['context_length'] as num?)?.toInt();
+            readJsonNullableInt(topProvider, 'max_completion_tokens') ??
+            readJsonNullableInt(topProvider, 'max_output_tokens');
+        contextWindow ??= readJsonNullableInt(topProvider, 'context_length');
       }
     }
 

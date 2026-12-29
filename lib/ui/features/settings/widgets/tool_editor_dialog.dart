@@ -314,36 +314,21 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
           ),
         ),
         const SizedBox(height: AppSpacing.xsSm),
-        TextField(
+        AppTextField(
           controller: _schemaController,
           maxLines: 8,
-          style: const TextStyle(
-            fontSize: 12,
-            fontFamily: AppTheme.monoFontFamily,
-            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-            height: 1.45,
-          ),
-          decoration: appSoftInputDecoration(
-            context,
-            contentPadding: const EdgeInsets.all(AppSpacing.md),
-          ),
+          monospace: true,
+          contentPadding: const EdgeInsets.all(AppSpacing.md),
         ),
         const SizedBox(height: AppSpacing.md),
         AppFieldLabel(label: l10n.toolFieldOutputTemplate),
         const SizedBox(height: AppSpacing.xsSm),
-        TextField(
+        AppTextField(
           controller: _templateController,
           maxLines: 3,
-          style: const TextStyle(
-            fontSize: 12,
-            fontFamily: AppTheme.monoFontFamily,
-            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-          ),
-          decoration: appSoftInputDecoration(
-            context,
-            hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),
-            contentPadding: const EdgeInsets.all(AppSpacing.md),
-          ),
+          monospace: true,
+          hintText: l10n.toolFieldOutputTemplateHint('{{query}}'),
+          contentPadding: const EdgeInsets.all(AppSpacing.md),
         ),
       ],
     );

@@ -377,7 +377,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
       Icons.keyboard_arrow_down_rounded,
       size: 16,
       color: !widget.enabled
-          ? colors.textMuted.withValues(alpha: 0.45)
+          ? colors.textMuted.withValues(alpha: AppOpacity.disabled)
           : (_isOpen ? colors.primary : colors.textMuted),
     );
 
@@ -404,7 +404,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         ? colors.borderSubtle
         : (_isHovered ? colors.borderHover : colors.borderDefault);
     final leadingIconColor = !widget.enabled
-        ? colors.textMuted.withValues(alpha: 0.45)
+        ? colors.textMuted.withValues(alpha: AppOpacity.disabled)
         : (_isOpen ? colors.primary : colors.textMuted);
 
     final hasControlShadow =

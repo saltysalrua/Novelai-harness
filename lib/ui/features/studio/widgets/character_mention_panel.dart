@@ -382,7 +382,9 @@ class _LibraryMentionListBodyState extends State<_LibraryMentionListBody> {
           tier: AppTactileTier.micro,
           onTap: () => widget.onExpandSeries?.call(null),
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+          hoverColor: colors.mutedBackground.withValues(
+            alpha: AppOpacity.mutedHover,
+          ),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.xs,
             vertical: AppSpacing.xs,
@@ -535,10 +537,12 @@ class _LibraryMentionRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         backgroundColor: isHighlighted
             ? colors.primaryTint
-            : (isChecked ? colors.primaryTint.withValues(alpha: 0.55) : null),
+            : (isChecked
+                  ? colors.primaryTint.withValues(alpha: AppOpacity.mutedSoft)
+                  : null),
         hoverColor: isHighlighted
             ? colors.primaryTint
-            : colors.mutedBackground.withValues(alpha: 0.6),
+            : colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover),
         semanticLabel: title,
         semanticSelected: isChecked,
         child: Row(

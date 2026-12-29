@@ -235,10 +235,13 @@ class EmbeddingService {
     for (var i = 0; i < data.length; i++) {
       final item = data[i];
       if (item is! Map<String, dynamic>) continue;
-      final idx = (item['index'] as num?)?.toInt() ?? i;
+      final idx = item['index'] ?? i;
+      if (idx is! num || !idx.isFinite || idx != idx.toInt()) {
+        throw const SemanticSearchException('OpenAI Embedding 响应的 index 不是整数');
+      }
       final rawEmb = item['embedding'];
       if (rawEmb is! List) continue;
-      indexed.add((index: idx, vec: _parseNormalizedVector(rawEmb)));
+      indexed.add((index: idx.toInt(), vec: _parseNormalizedVector(rawEmb)));
     }
     indexed.sort((a, b) => a.index.compareTo(b.index));
     return [for (final item in indexed) item.vec];
@@ -386,7 +389,10 @@ class EmbeddingService {
   Float32List _parseNormalizedVector(List<dynamic> raw) {
     final values = List<double>.generate(
       raw.length,
-      (i) => (raw[i] as num).toDouble(),
+      (i) => switch (raw[i]) {
+        final num value when value.isFinite => value.toDouble(),
+        _ => throw SemanticSearchException('Embedding 向量第 ${i + 1} 项不是有限数值'),
+      },
       growable: false,
     );
     return VectorQuantizer.l2Normalize(values);

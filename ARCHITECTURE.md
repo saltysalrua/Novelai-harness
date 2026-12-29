@@ -12,8 +12,8 @@
 graph TD
     subgraph UI ["表现层 (UI Layer - MVVM)"]
         StudioView["StudioView (宽屏三栏 / 窄屏双舞台)"]
-        Settings["SettingsDialog (七栏设置中枢 + SettingsController)"]
-        DesignSys["视觉与触觉体系 (AppTheme / AppTokens / AppMotion / AppHaptics)"]
+        Settings["SettingsDialog (九栏设置中枢 + SettingsController)"]
+        DesignSys["视觉与触觉体系 (AppTheme / AppTokens / AppOpacity / AppMotion / AppHaptics)"]
         VM["StudioViewModel (薄协调器 + 10 Scoped 领域控制器 + 底层状态总线)"]
     end
 
@@ -24,7 +24,7 @@ graph TD
         Tools["Agent Tools & CodeMode (按需展开 Schema + 管道编排)"]
         Skills["Skills System (SKILL.md 渐进式披露)"]
         MCP["MCP 子系统 (Streamable HTTP / Stdio)"]
-        VisionCodec["VisionImageCodec (最长边 1024 PNG 压缩)"]
+        VisionCodec["vision_image_codec (compressVisionImage / 最长边 1024 JPEG 85)"]
     end
 
     subgraph Data ["数据与服务层 (Data Layer)"]
@@ -55,16 +55,16 @@ graph TD
 | **云同步后端** | `cloudflare/prompt-library-sync/` | `src/worker.js`<br>`src/sync_push_plan.js`<br>`src/sync_v1_handlers.js`<br>`src/sync_v2_pull.js`<br>`src/sync_v2_push.js`<br>`src/blobs.js` | Cloudflare Workers + D1 SQLite 后端；提供 v2 批量拉推、revision 短路与 SHA-256 分块 Blob 去重存储（兼容 v1） |
 | **Core: Agent 运行时** | `lib/core/harness/` | `AgentHarness`<br>`HarnessToolExecutor`<br>`HarnessInputQueue`<br>`HarnessRetryPolicy` | 纯 Dart 事件流驱动调度器；包含单飞后台压缩（`agent_compaction.dart`）、上下文记忆（`ContextMemory`）、中段缓存锚点（`HarnessMidConversationAnchor`）与会话落盘抽象 |
 | **Core: 多协议 LLM** | `lib/core/harness/providers/` | `LlmProviderFactory`<br>`OpenAiCompatibleProvider`<br>`GoogleInteractionsProvider` | 统一装配 OpenAI Chat、OpenAI Responses、Anthropic Messages 与 Google Gemini Interactions 四协议；含 `ProviderHttpTransport`、跨模型清洗 `message_transformer.dart`、溢出检测 `context_overflow.dart`、`PromptToolCodec` 与 `EndpointCapabilityCache` |
-| **Core: 工具 / 技能 / 预设** | `lib/core/harness/tools/`<br>`.../skills/`, `.../presets/` | `ToolRegistry`<br>`SkillRegistry`<br>`AgentPreset` | 20+ 内置绘图/修复/批注/词库/搜索/CodeMode 编排工具、`VisionImageCodec`、标准技能包注册与预设权限白名单 |
+| **Core: 工具 / 技能 / 预设** | `lib/core/harness/tools/`<br>`.../skills/`, `.../presets/` | `ToolRegistry`<br>`SkillRegistry`<br>`AgentPreset` | 20+ 内置绘图/修复/批注/词库/搜索/CodeMode 编排工具、`compressVisionImage`（`VisionImagePayload`）、标准技能包注册与预设权限白名单 |
 | **Core: MCP 扩展** | `lib/core/harness/mcp/` | `McpManager`<br>`HttpMcpClient`<br>`StdioMcpClient` | 跨平台 Streamable HTTP/SSE 与桌面端 Stdio MCP 客户端、多服务连接生命周期及 `McpAgentTool` 适配 |
 | **Data: 领域模型与仓储** | `lib/data/models/`<br>`lib/data/repositories/` | `AppConfig`<br>`NaiGenerationParams`<br>`NovelAiRepository`<br>`BoardLayoutStore` | 强类型不可变领域模型；图片历史索引、原图 LRU 缓存、缩略图与生成/修复/超分仓储管线；大画布布局独立持久化 |
 | **Data: 生图 / 修复 / 导出** | `lib/data/services/` | `NovelAiService`<br>`AnlasCalculator`<br>`InpaintService`<br>`WatermarkService`<br>`ImageFileStore` | 官方 HTTP 通信与全局并发锁、计费单一事实源、精准参考与 Vibe 预处理、潜空间修复合成、导出管道、命名宏与无覆盖落盘、Android 存储探测与 MediaStore |
 | **Data: 词库 / 分词 / 向量** | `lib/data/services/`<br>`.../tokenizers/` | `TagDictionaryService`<br>`PromptAstEngine`<br>`PromptTokenCounterService`<br>`DanbooruVectorIndexService`<br>`PromptLibraryVectorService` | SQLite + FTS5 离线词库、提示词 AST 与真分词计数、本地量化语义向量（`.nhvec` 与 SQLite Int8）、`EmbeddingService`、`RerankService` 与 `VectorQuantizer` |
 | **Data: 云同步与配置账本** | `lib/data/services/cloud_sync/`<br>`.../config/`, `.../prompt_library/` | `CloudSyncService`<br>`CloudSyncCrypto`<br>`ConfigService`<br>`SessionLogService`<br>`UsageLedgerService` | 全域云同步 v2 两阶段计划/应用与 E2EE 加解密；全局配置串行写队列与密钥边界 `SecretStore`；Pi JSONL 会话日志（id/parentId 树形分支：编辑/回溯只移动叶子不删条目，版本按最近消息祖先分组，可从任意消息分叉为新会话，叶子指针与分支检查点随 `.context.json` 持久化）与 Token 用量账本 |
 | **Data: 外部集成服务** | `lib/data/services/` | `ComfyUiService`<br>`AnySearchService`<br>`ImageEditService`<br>`RtxUpscaleService` | ComfyUI PromptToolkit Bridge、AnySearch 联网搜索、外部多模态整图重绘、Windows RTX VSR 本地放大与技能包托管 `SkillPackageService` |
-| **UI Core: 设计系统与原子件** | `lib/ui/core/theme/`<br>`lib/ui/core/widgets/`<br>`lib/ui/core/locale/` | `AppTheme`, `AppTokens`<br>`AppMotion`, `AppHaptics`<br>`AppAccentController`<br>`AppPageStack`, `AppIconLabel` | MD3 动态强调色、亮暗主题、UI 缩放、帧率与语言控制器；无业务状态的原子组件库、统一过渡动效与二维/捏合手势区域（禁止依赖 `lib/ui/shared/` 与 `lib/ui/features/`） |
+| **UI Core: 设计系统与原子件** | `lib/ui/core/theme/`<br>`lib/ui/core/widgets/`<br>`lib/ui/core/locale/` | `AppTheme`, `AppTokens`<br>`AppOpacity`, `ThemeContextX`<br>`AppMotion`, `AppHaptics`<br>`AppAccentController`<br>`AppPageStack`, `AppIconLabel`, `AppTooltip` | MD3 动态强调色、亮暗主题、UI 缩放、帧率与语言控制器；无业务状态的原子组件库、统一过渡动效与二维/捏合手势区域（禁止依赖 `lib/ui/shared/` 与 `lib/ui/features/`） |
 | **UI Shared: 跨特性共享组件** | `lib/ui/shared/widgets/` | `cloud_sync/`<br>`prompt_organizer_category_selector.dart` | 跨 `studio` / `settings` 共享、耦合 `lib/data/models/` 领域模型的业务组件；仅依赖 `lib/ui/core/` 与领域模型，禁止反向依赖 `lib/ui/features/` |
-| **UI Features: 设置域** | `lib/ui/features/settings/` | `SettingsDialog`<br>`SettingsController` | 七栏全局设置整页壳（常规 / 模型 / 预设 / 扩展 / 默认 / 账单 / 云同步）+ 草稿隔离与悬浮保存坞；业务服务调用统一收口于 `SettingsController` |
+| **UI Features: 设置域** | `lib/ui/features/settings/` | `SettingsDialog`<br>`SettingsController` | 九栏全局设置整页壳（绘图 / 词库与搜索 / 模型 / 助手 / 扩展 / 外观 / 账单 / 云同步 / 关于，索引 0–8）+ 草稿隔离与悬浮保存坞；业务服务调用统一收口于 `SettingsController` |
 | **UI Features: 工作台域** | `lib/ui/features/studio/` | `StudioView`<br>`StudioNarrowLayout`<br>`StudioViewModel` | 宽屏三栏与窄屏双舞台壳层、10 个独立 Scoped 领域控制器、底层总线与全部画布/修复/大画布/词库/对话视图组件 |
 
 ---
@@ -125,7 +125,7 @@ sequenceDiagram
   - `context_overflow.dart` 识别多供应商显式溢出报错与 0 输出静默截断，由 `HarnessRetryPolicy` 触发强制压缩重试（不消耗常规瞬态重试次数）。
   - `ContextMemory`（`context_memory` 工具）与 `AgentMessage.replyNumber`（`[回复 #N]`）支持会话笔记、按编号释放旧回复与原文回读；原始消息在 UI 与 Pi JSONL 中完整保留，上下文检查点伴随 `.jsonl.context.json` 原子写入并校验消息 ID 前缀。
 - **视觉图片生命周期与 Prompt Cache**：
-  - `VisionImageCodec` 统一将视觉图片等比缩放至最长边 ≤ 1024px 的 PNG；需要微观细节时可显式以 `full_resolution: true` 请求原图。画板审查工具经 `NovelAiRepository.loadHistoryImageBytes` 按需懒加载原图，绝不误用缩略图或带水印导出图。
+  - `compressVisionImage`（`vision_image_codec.dart`，返回 `VisionImagePayload`）统一将视觉图片等比缩放至最长边 ≤ 1024px（`kVisionImageMaxSide = 1024`）并合成白底重编码为 JPEG（`kVisionImageJpegQuality = 85`，原图未超分辨率且更小时直接透传）；需要微观细节时可显式以 `full_resolution: true` 请求原图。画板审查工具经 `NovelAiRepository.loadHistoryImageBytes` 按需懒加载原图，绝不误用缩略图或带水印导出图。
   - 图片发送受三级策略约束：默认 `imageEpoch` **单次展示**（跨轮折叠为固定占位符）；可选滑动保留窗口 `agentRetainedHistoryImages`（超滞后高水位批量折叠最旧图片）；单次 `send()` 内的活跃工具图窗口上限 `maxActiveToolImagesPerSend`（默认 4，防止连续看图撑爆请求体）；显式开启 `agentPersistentImages` 时保留全量历史图。
   - Prompt Cache 策略、前缀稳定性与用量口径详见 [LLM_CACHING.md](./LLM_CACHING.md)。
 - **标准技能包与渐进式披露 (`SkillPackageService` + `load_skill`)**：
@@ -143,7 +143,7 @@ sequenceDiagram
   - `StdioMcpClient`：桌面端（Windows / macOS / Linux）本地命令行子进程客户端，基于换行分隔 JSON-RPC 2.0 通信，移动端明确拒绝并引导使用 HTTP MCP。
 - **CodeMode 二级表面隔离 (`McpAgentTool`)**：
   - 所有发现的 MCP 工具自动以 `<serverSlug>_<toolName>` 命名去重，强制标记 `preferCompactSurface: true` 收纳进 CodeMode 二级索引，由模型按需通过 `describe_tools` 展开 Schema 并执行，避免大量外部工具定义挤占常驻系统提示词。
-  - MCP 返回的图像内容在多模态模型下自动流经 `VisionImageCodec` 压缩并纳入 `imageEpoch` 生命周期。
+  - MCP 返回的图像内容在多模态模型下自动流经 `compressVisionImage` 压缩并纳入 `imageEpoch` 生命周期。
 
 ---
 
@@ -400,11 +400,11 @@ graph LR
 
 #### 视觉、动效与触觉设计系统 (`lib/ui/core/theme/` & `widgets/`)
 
-- **主题与动态强调色**：`AppTheme` + `AppColorsExtension`（语义色彩令牌）+ `AppAccentController` + `Md3Accent`（8 种 MD3 `DynamicScheme`，支持默认蓝 / 跟随当前图片主色盘 `PaletteService` / 手动种子色），深色模式卡片与缩略图禁止叠加彩色扩散发光阴影。
+- **主题与动态强调色**：`AppTheme` + `AppColorsExtension`（语义色彩令牌）+ `ThemeContextX`（`context.colors` / `context.isDarkMode` / `context.shadowSubtle` 等快捷读取）+ `AppAccentController` + `M3AccentTokens` / `buildM3AccentTokens`（8 种 MD3 `DynamicScheme`，支持默认蓝 / 跟随当前图片主色盘 `PaletteService` / 手动种子色），深色模式卡片与缩略图禁止叠加彩色扩散发光阴影。
 - **统一令牌与触感反馈**：
-  - 间距与圆角收口至 `AppTokens`（`AppSpacing` / `AppRadius`），时长与曲线收口至 `AppMotion`（支持系统减少动画降级）。
+  - 间距、圆角与透明度收口至 `AppTokens`（`AppSpacing` 含半步令牌 `xsSm` / `smMd` / `mdLg`、`AppRadius`、`AppOpacity`），时长与曲线收口至 `AppMotion`（支持系统减少动画降级）。
   - `AppHaptics` 提供 4 级移动端触感反馈（`selection` / `light` / `medium` / `heavy`，桌面端静默降级）；`AppTactilePressable` 与 `AppTactileSurface` 提供 L1–L4 按压深度、3D 倾斜与弹簧回正。
-  - 单行图标与文字对齐统一使用 `AppIconLabel`（基于 `TextPainter` 光学中轴对齐，禁用硬编码位移）；多视图切换优先使用 `AppPageStack` 单向入场，避免交叉淡入淡出造成文字叠影。
+  - 单行图标与文字对齐统一使用 `AppIconLabel`（基于 `TextPainter` 光学中轴对齐，禁用硬编码位移）；悬浮提示统一使用 `AppTooltip`；多视图切换优先使用 `AppPageStack` 单向入场，避免交叉淡入淡出造成文字叠影。
 
 ---
 

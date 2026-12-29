@@ -469,7 +469,8 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                             .colors
                                                             .primary
                                                             .withValues(
-                                                              alpha: 0.45,
+                                                              alpha: AppOpacity
+                                                                  .disabled,
                                                             ),
                                                         width: 1.2,
                                                       ),
@@ -497,11 +498,13 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                               const BorderRadius.only(
                                                                 topLeft:
                                                                     Radius.circular(
-                                                                      3,
+                                                                      AppRadius
+                                                                          .xs,
                                                                     ),
                                                                 bottomRight:
                                                                     Radius.circular(
-                                                                      3,
+                                                                      AppRadius
+                                                                          .xs,
                                                                     ),
                                                               ),
                                                         ),

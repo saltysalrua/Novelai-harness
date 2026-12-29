@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// 语义向量化协议类型
 enum EmbeddingProviderType {

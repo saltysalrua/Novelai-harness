@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// 端到端加密/解密异常（口令错误、密文被篡改或格式损坏）
 class CloudSyncCryptoException implements Exception {
@@ -89,9 +90,9 @@ class CloudSyncCrypto {
     if (trimmedPass.isEmpty) {
       throw const CloudSyncCryptoException('请先填写端到端加密口令以解密密钥');
     }
-    final version = (envelope['v'] as num?)?.toInt();
+    final version = readJsonNullableInt(envelope, 'v');
     final alg = envelope['alg'] as String?;
-    final iterations = (envelope['iter'] as num?)?.toInt() ?? defaultIterations;
+    final iterations = readJsonInt(envelope, 'iter', defaultIterations);
     if (version != currentVersion || alg != algorithmName) {
       throw const CloudSyncCryptoException('不支持的加密信封版本或算法');
     }

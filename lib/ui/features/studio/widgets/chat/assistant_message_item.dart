@@ -213,7 +213,9 @@ class AssistantMessageItem extends StatelessWidget {
                   rounded: true,
                   dotSize: 2.2,
                   gap: 1.8,
-                  baseColor: colors.primary.withValues(alpha: 0.25),
+                  baseColor: colors.primary.withValues(
+                    alpha: AppOpacity.borderSubtle,
+                  ),
                   activeColor: colors.primary,
                 ),
               ),

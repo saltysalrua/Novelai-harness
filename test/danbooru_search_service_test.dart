@@ -417,6 +417,32 @@ void main() {
   });
 
   group('EmbeddingService 三协议编解码', () {
+    test('拒绝非数值向量且不污染查询缓存', () async {
+      const cfg = SemanticSearchConfig(
+        embeddingEnabled: true,
+        embeddingBaseUrl: 'http://localhost',
+      );
+      for (final malformed in ['[3,null,4]', '["1","2","3"]']) {
+        var calls = 0;
+        final client = MockClient((_) async {
+          final vector = calls++ == 0 ? malformed : '[0,3,4]';
+          return http.Response(
+            '{"data":[{"index":0,"embedding":$vector}]}',
+            200,
+          );
+        });
+        addTearDown(client.close);
+        final svc = EmbeddingService.forTesting(httpClient: client);
+        await expectLater(
+          svc.embedQuery('query', config: cfg),
+          throwsA(isA<SemanticSearchException>()),
+        );
+        final retry = await svc.embedQuery('query', config: cfg);
+        expect(retry[1], closeTo(0.6, 1e-6));
+        expect(retry[2], closeTo(0.8, 1e-6));
+      }
+    });
+
     test('OpenAI 兼容协议按 index 排序并支持 Query 缓存', () async {
       var calls = 0;
       late Map<String, dynamic> capturedBody;

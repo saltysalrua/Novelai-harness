@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/llm_model_fetch_result.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
@@ -170,8 +171,8 @@ class ModelsDevCatalog {
     int? context;
     int? outputLimit;
     if (limit is Map<String, dynamic>) {
-      context = (limit['context'] as num?)?.toInt();
-      outputLimit = (limit['output'] as num?)?.toInt();
+      context = readJsonNullableInt(limit, 'context');
+      outputLimit = readJsonNullableInt(limit, 'output');
     }
 
     final input = <String>['text'];

@@ -141,7 +141,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
           9,
         ),
         decoration: BoxDecoration(
-          color: colors.error.withValues(alpha: 0.08),
+          color: colors.error.withValues(alpha: AppOpacity.tintSubtle),
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: colors.error.withValues(alpha: 0.28)),
         ),
@@ -394,7 +394,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
           AppSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: colors.elevatedBackground.withValues(alpha: 0.65),
+          color: colors.elevatedBackground.withValues(
+            alpha: AppOpacity.mutedFill,
+          ),
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(color: colors.borderSubtle),
         ),
@@ -464,7 +466,9 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 width: 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: colors.textMuted.withValues(alpha: 0.55),
+                  color: colors.textMuted.withValues(
+                    alpha: AppOpacity.mutedSoft,
+                  ),
                   shape: BoxShape.circle,
                 ),
               ),

@@ -737,7 +737,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
           borderRadius: BorderRadius.circular(AppRadius.md),
           focusBorderRadius: BorderRadius.circular(AppRadius.md),
           backgroundColor: colors.primaryTint,
-          hoverColor: colors.primary.withValues(alpha: 0.18),
+          hoverColor: colors.primary.withValues(alpha: AppOpacity.tintStrong),
           borderColor: context.flatFallbackBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,

@@ -89,7 +89,9 @@ class _SeriesPickerPopoverSheetState extends State<_SeriesPickerPopoverSheet> {
                         backgroundColor: isSelected ? colors.primaryTint : null,
                         hoverColor: isSelected
                             ? colors.primaryTint
-                            : colors.mutedBackground.withValues(alpha: 0.6),
+                            : colors.mutedBackground.withValues(
+                                alpha: AppOpacity.mutedHover,
+                              ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.sm,
@@ -282,7 +284,9 @@ class _LinkedEntriesMultiPickerSheetState
                         backgroundColor: selected ? colors.primaryTint : null,
                         hoverColor: selected
                             ? colors.primaryTint
-                            : colors.mutedBackground.withValues(alpha: 0.6),
+                            : colors.mutedBackground.withValues(
+                                alpha: AppOpacity.mutedHover,
+                              ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.smMd,
                           vertical: AppSpacing.sm,

@@ -324,7 +324,9 @@ class _KeySwitcherOptionRow extends StatelessWidget {
                   dotSize: 1.5,
                   gap: 1.0,
                   activeColor: colors.primary,
-                  baseColor: colors.primary.withValues(alpha: 0.25),
+                  baseColor: colors.primary.withValues(
+                    alpha: AppOpacity.borderSubtle,
+                  ),
                 ),
               ),
             ),

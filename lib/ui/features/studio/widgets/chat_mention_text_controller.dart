@@ -130,7 +130,7 @@ class CharacterMentionChip extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 0.5),
             decoration: BoxDecoration(
-              color: fgColor.withValues(alpha: 0.14),
+              color: fgColor.withValues(alpha: AppOpacity.selectedHoverTint),
               borderRadius: BorderRadius.circular(AppRadius.sm),
             ),
             child: Text(
@@ -148,7 +148,7 @@ class CharacterMentionChip extends StatelessWidget {
           Icon(
             Icons.unfold_more_rounded,
             size: 11,
-            color: fgColor.withValues(alpha: 0.72),
+            color: fgColor.withValues(alpha: AppOpacity.mutedHoverStrong),
           ),
         ],
         if (hasRemove) ...[
@@ -166,7 +166,7 @@ class CharacterMentionChip extends StatelessWidget {
                 child: Icon(
                   Icons.close_rounded,
                   size: 12,
-                  color: fgColor.withValues(alpha: 0.72),
+                  color: fgColor.withValues(alpha: AppOpacity.mutedHoverStrong),
                 ),
               ),
             ),

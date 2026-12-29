@@ -57,7 +57,8 @@ class AnySearchService {
 
   /// 校验统一信封；code != 0 或 HTTP >= 400 抛 [AnySearchException]
   void _validateEnvelope(Map<String, dynamic> body, int statusCode) {
-    final code = (body['code'] as num?)?.toInt() ?? 0;
+    // 兼容未提供 code 的响应，不能把字符串错误码或小数截断为成功。
+    final code = body['code'] ?? 0;
     if (statusCode >= 400 || code != 0) {
       final requestId = body['request_id'] as String? ?? '';
       var message = body['message'] as String? ?? 'HTTP $statusCode';

@@ -643,29 +643,20 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
   }
 
   Widget _buildRawEditor(AppLocalizations l10n) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: context.shadowControl,
+    return AppTextField(
+      controller: _rawMdController,
+      maxLines: null,
+      expands: true,
+      monospace: true,
+      style: const TextStyle(
+        fontSize: 12,
+        fontFamily: AppTheme.monoFontFamily,
+        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+        height: 1.48,
       ),
-      child: TextField(
-        controller: _rawMdController,
-        maxLines: null,
-        expands: true,
-        textAlignVertical: TextAlignVertical.top,
-        style: const TextStyle(
-          fontSize: 12,
-          fontFamily: AppTheme.monoFontFamily,
-          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-          height: 1.48,
-        ),
-        decoration: appSoftInputDecoration(
-          context,
-          hintText:
-              '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
-          contentPadding: const EdgeInsets.all(AppSpacing.md),
-        ),
-      ),
+      hintText:
+          '---\nname: my-skill\ndescription: Skill description...\n---\n\nSkill prompt content...',
+      contentPadding: const EdgeInsets.all(AppSpacing.md),
     );
   }
 

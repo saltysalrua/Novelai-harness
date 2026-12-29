@@ -116,7 +116,8 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
     final hasHeader = widget.title != null || widget.showCopyButton;
 
     final effectiveBg =
-        widget.backgroundColor ?? colors.mutedBackground.withValues(alpha: 0.6);
+        widget.backgroundColor ??
+        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover);
     final effectiveBorder = widget.borderColor ?? colors.borderDefault;
     final badgeColor = widget.prefixBadgeColor ?? colors.error;
 
@@ -211,7 +212,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
                 onTap: _handleCopy,
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 hoverColor: isCopied
-                    ? colors.success.withValues(alpha: 0.18)
+                    ? colors.success.withValues(alpha: AppOpacity.tintStrong)
                     : colors.primary.withValues(alpha: 0.16),
                 semanticButton: true,
                 child: AnimatedContainer(
@@ -226,7 +227,9 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
                   ),
                   decoration: BoxDecoration(
                     color: isCopied
-                        ? colors.success.withValues(alpha: 0.12)
+                        ? colors.success.withValues(
+                            alpha: AppOpacity.tintMedium,
+                          )
                         : colors.primaryTint,
                     borderRadius: BorderRadius.circular(AppRadius.sm),
                   ),

@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -312,9 +313,8 @@ class CloudSyncService {
       final data = await _decodeJsonResponseAsync(resp);
       final state = await _library.loadCloudSyncState();
       await _recordDailyRequests(state, client.requestCount);
-      return (data['deletedBlobs'] as num?)?.toInt() ??
-          (data['deletedImages'] as num?)?.toInt() ??
-          0;
+      return readJsonNullableInt(data, 'deletedBlobs') ??
+          readJsonInt(data, 'deletedImages');
     });
   }
 
@@ -397,7 +397,7 @@ class CloudSyncService {
       }
 
       final pullJson = await _decodeJsonResponseAsync(pullResp);
-      final workerProto = (pullJson['protocolVersion'] as num?)?.toInt() ?? 2;
+      final workerProto = readJsonInt(pullJson, 'protocolVersion', 2);
       final serverTimeUtc = pullJson['serverTime'] is String
           ? DateTime.tryParse(pullJson['serverTime'] as String)?.toUtc()
           : null;
@@ -1193,8 +1193,8 @@ class CloudSyncService {
     appendItems(existing[itemsField]);
     appendItems(incoming[itemsField]);
 
-    final existingRev = (existing['revision'] as num?)?.toInt() ?? 0;
-    final incomingRev = (incoming['revision'] as num?)?.toInt() ?? 0;
+    final existingRev = readJsonInt(existing, 'revision');
+    final incomingRev = readJsonInt(incoming, 'revision');
     final merged = Map<String, dynamic>.from(existing)
       ..['revision'] = incomingRev > existingRev ? incomingRev : existingRev
       ..['unchanged'] = false

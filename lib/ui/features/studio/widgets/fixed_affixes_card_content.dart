@@ -238,20 +238,17 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
             enableBlur: false,
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: TextField(
+              child: AppTextField(
                 controller: _controller,
                 minLines: 2,
                 maxLines: 4,
+                outlined: false,
+                fillColor: colors.cardBackground,
+                hintText: l10n.bannedWordsHint,
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
                   color: colors.textPrimary,
-                ),
-                decoration: appSoftInputDecoration(
-                  context,
-                  hintText: l10n.bannedWordsHint,
-                  outlined: false,
-                  fillColor: colors.cardBackground,
                 ),
                 onChanged: (val) => widget.viewModel.updateParams(
                   widget.viewModel.params.copyWith(bannedWords: val),

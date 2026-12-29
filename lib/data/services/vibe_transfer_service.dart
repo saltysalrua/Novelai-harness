@@ -16,6 +16,7 @@ import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
 /// 解析结果快照 (纯数据，可跨 Isolate 传输)
@@ -292,15 +293,17 @@ class VibeTransferService {
       _ => const <String, dynamic>{},
     };
 
-    final strength = (importInfo['strength'] is num)
-        ? (importInfo['strength'] as num).toDouble()
-        : NaiVibeReference.defaultStrength;
-    var infoExtracted = (importInfo['information_extracted'] is num)
-        ? (importInfo['information_extracted'] as num)
-              .toDouble()
-              .clamp(0.01, 1.0)
-              .toDouble()
-        : NaiVibeReference.defaultInfoExtracted;
+    final strength = readJsonDouble(
+      importInfo,
+      'strength',
+      NaiVibeReference.defaultStrength,
+    );
+    var infoExtracted =
+        readJsonNullableDouble(
+          importInfo,
+          'information_extracted',
+        )?.clamp(0.01, 1.0).toDouble() ??
+        NaiVibeReference.defaultInfoExtracted;
 
     final Uint8List? rawImage = _decodeOptionalBase64Image(map['image']);
     final Uint8List? thumbnail =
@@ -329,9 +332,8 @@ class VibeTransferService {
           final enc = variant['encoding'];
           if (enc is! String || enc.isEmpty) continue;
           final params = variant['params'];
-          final variantInfo =
-              (params is Map && params['information_extracted'] is num)
-              ? (params['information_extracted'] as num).toDouble()
+          final variantInfo = params is Map<Object?, Object?>
+              ? readJsonDouble(params, 'information_extracted', infoExtracted)
               : infoExtracted;
           final diff = (variantInfo - infoExtracted).abs();
           if (bestEncoding == null || diff < bestDiff) {

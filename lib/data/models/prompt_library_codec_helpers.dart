@@ -1,4 +1,4 @@
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 

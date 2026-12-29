@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
@@ -226,27 +227,19 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: _nameController,
+                      borderless: true,
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: colors.textPrimary,
                       ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: false,
-                        hoverColor: Colors.transparent,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        hintText: l10n.charPromptNameHint,
-                        hintStyle: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.normal,
-                          color: colors.textMuted,
-                        ),
-                        contentPadding: EdgeInsets.zero,
+                      hintText: l10n.charPromptNameHint,
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.normal,
+                        color: colors.textMuted,
                       ),
                       onChanged: (value) =>
                           _update(character.copyWith(name: value)),

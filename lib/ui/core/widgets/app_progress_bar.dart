@@ -189,9 +189,9 @@ class _IndeterminateShimmerTrackState extends State<_IndeterminateShimmerTrack>
                   end: Alignment(endX, 0),
                   colors: [
                     widget.backgroundColor,
-                    widget.color.withValues(alpha: 0.65),
+                    widget.color.withValues(alpha: AppOpacity.mutedFill),
                     widget.color,
-                    widget.color.withValues(alpha: 0.65),
+                    widget.color.withValues(alpha: AppOpacity.mutedFill),
                     widget.backgroundColor,
                   ],
                   stops: const [0.0, 0.25, 0.5, 0.75, 1.0],

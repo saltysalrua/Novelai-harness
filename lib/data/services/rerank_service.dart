@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 
 /// 统一重排 (Rerank) 客户端
@@ -109,13 +110,12 @@ class RerankService {
     final seenIdx = <int>{};
     for (final raw in results) {
       if (raw is! Map<String, dynamic>) continue;
-      final idx = (raw['index'] as num?)?.toInt();
+      final idx = readJsonNullableInt(raw, 'index');
       if (idx == null || idx < 0 || idx >= documents.length) continue;
       if (!seenIdx.add(idx)) continue;
       final score =
-          (raw['relevance_score'] as num?)?.toDouble() ??
-          (raw['score'] as num?)?.toDouble() ??
-          0.0;
+          readJsonNullableDouble(raw, 'relevance_score') ??
+          readJsonDouble(raw, 'score');
       parsed.add(RerankResultItem(index: idx, relevanceScore: score));
     }
     parsed.sort((a, b) => b.relevanceScore.compareTo(a.relevanceScore));

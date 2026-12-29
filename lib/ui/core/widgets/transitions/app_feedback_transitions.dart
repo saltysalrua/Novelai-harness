@@ -501,7 +501,7 @@ class _SuccessCheckPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(size.width / 2, size.height / 2),
         radius,
-        paint..color = color.withValues(alpha: 0.25),
+        paint..color = color.withValues(alpha: AppOpacity.borderSubtle),
       );
       paint.color = color;
     }

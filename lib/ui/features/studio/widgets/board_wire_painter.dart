@@ -539,7 +539,7 @@ class BoardWirePainter extends CustomPainter {
     // 外发光层
     if (isDynamicDragging) {
       final glowPaint = Paint()
-        ..color = color.withValues(alpha: 0.25)
+        ..color = color.withValues(alpha: AppOpacity.borderSubtle)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 6.0;
       canvas.drawPath(path, glowPaint);

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// 会话本地文件指纹缓存（避免未变更会话重复读取 JSONL / 附件与 GZIP 压缩）
 @immutable
@@ -310,8 +310,8 @@ class CloudSyncState {
     final rawRevs = json['scopeRevisions'];
     if (rawRevs is Map) {
       for (final e in rawRevs.entries) {
-        if (e.value is num) {
-          scopeRevisions[e.key.toString()] = (e.value as num).toInt();
+        if (e.value case final num rev) {
+          scopeRevisions[e.key.toString()] = rev.toInt();
         }
       }
     }

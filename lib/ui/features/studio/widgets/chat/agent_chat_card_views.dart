@@ -194,7 +194,9 @@ extension _AgentChatCardViews on AgentChatCardState {
               showPresets: true,
             ),
             borderRadius: BorderRadius.circular(AppRadius.md),
-            hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+            hoverColor: colors.mutedBackground.withValues(
+              alpha: AppOpacity.mutedHover,
+            ),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm,
               vertical: AppSpacing.xs,
@@ -256,7 +258,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                         ),
                       ),
                       Text(
-                        localizedThinkingEffortLabel(l10n, currentEffort),
+                        thinkingEffortLabelOf(l10n, currentEffort),
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 11.5,

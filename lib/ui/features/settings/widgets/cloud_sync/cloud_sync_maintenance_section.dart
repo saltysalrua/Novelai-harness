@@ -82,9 +82,7 @@ class _CloudSyncAutoQuotaSection extends StatelessWidget {
                   value: draft.autoIntervalMinutes,
                   valueMonospace: false,
                   items: CloudSyncConfig.allowedAutoSyncIntervals,
-                  labelOf: (minutes) => minutes <= 0
-                      ? l10n.librarySyncIntervalChangeOnly
-                      : l10n.librarySyncIntervalMinutes(minutes),
+                  labelOf: (minutes) => cloudSyncIntervalLabel(l10n, minutes),
                   onChanged: (val) =>
                       mutateDraft(() => draft.autoIntervalMinutes = val),
                 ),
@@ -201,7 +199,9 @@ class _CloudSyncMaintenanceSection extends StatelessWidget {
                         color: colors.errorSurface,
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(
-                          color: colors.error.withValues(alpha: 0.45),
+                          color: colors.error.withValues(
+                            alpha: AppOpacity.disabled,
+                          ),
                         ),
                       ),
                       child: Row(

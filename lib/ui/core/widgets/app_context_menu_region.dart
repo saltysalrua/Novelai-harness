@@ -396,7 +396,7 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
           ? colors.textMuted
           : (isDestructive ? colors.coral : colors.textPrimary);
       final hoverColor = isDestructive
-          ? colors.coral.withValues(alpha: 0.08)
+          ? colors.coral.withValues(alpha: AppOpacity.tintSubtle)
           : colors.mutedBackground;
 
       return _ContextMenuItemRow(

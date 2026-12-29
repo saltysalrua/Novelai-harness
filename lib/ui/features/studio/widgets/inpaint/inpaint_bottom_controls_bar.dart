@@ -95,7 +95,9 @@ class InpaintBottomControlsBar extends StatelessWidget {
                     rounded: true,
                     dotSize: 2.0,
                     gap: 1.5,
-                    baseColor: context.colors.primary.withValues(alpha: 0.25),
+                    baseColor: context.colors.primary.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                     activeColor: context.colors.primary,
                   ),
                 ),

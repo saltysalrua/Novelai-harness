@@ -23,6 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
 
 /// 格式化一次词库云同步的结果摘要文案
 String formatPromptLibrarySyncSummary(
@@ -684,9 +685,6 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
     required bool syncing,
   }) {
     final colors = context.colors;
-    String intervalLabel(int minutes) => minutes <= 0
-        ? l10n.librarySyncIntervalChangeOnly
-        : l10n.librarySyncIntervalMinutes(minutes);
 
     return AppSoftContainer(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -747,7 +745,7 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                     key: const Key('library_sync_auto_interval_dropdown'),
                     value: _autoSyncIntervalMinutes,
                     items: PromptLibrarySyncConfig.allowedAutoSyncIntervals,
-                    labelOf: intervalLabel,
+                    labelOf: (minutes) => cloudSyncIntervalLabel(l10n, minutes),
                     variant: AppDropdownVariant.compact,
                     width: isNarrow ? null : 170,
                     isExpanded: isNarrow,

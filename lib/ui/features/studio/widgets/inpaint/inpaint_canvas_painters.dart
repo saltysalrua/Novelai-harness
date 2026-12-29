@@ -81,7 +81,7 @@ class _BrushCursorPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.6
-        ..color = AppChromeColors.black.withValues(alpha: 0.45)
+        ..color = AppChromeColors.black.withValues(alpha: AppOpacity.disabled)
         ..isAntiAlias = true,
     );
     canvas.drawCircle(

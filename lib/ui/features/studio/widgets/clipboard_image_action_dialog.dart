@@ -190,7 +190,9 @@ class ClipboardImageActionDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(AppSpacing.smMd),
                 decoration: BoxDecoration(
-                  color: colors.mutedBackground.withValues(alpha: 0.55),
+                  color: colors.mutedBackground.withValues(
+                    alpha: AppOpacity.mutedSoft,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(color: colors.borderSubtle),
                 ),

@@ -8,6 +8,7 @@ library;
 
 import 'package:novelai_harness/data/models/llm_models.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
+import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -92,3 +93,13 @@ String comboCategoryLabelOf(AppLocalizations l10n, String category) {
     _ => category,
   };
 }
+
+/// 精准参考类型展示名 (角色/角色与画风/画风/服装)。
+String preciseRefTypeLabelOf(AppLocalizations l10n, NaiPreciseRefType type) =>
+    switch (type) {
+      NaiPreciseRefType.character => l10n.referenceTypeCharacter,
+      NaiPreciseRefType.characterAndStyle =>
+        l10n.referenceTypeCharacterAndStyle,
+      NaiPreciseRefType.style => l10n.referenceTypeStyle,
+      NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
+    };

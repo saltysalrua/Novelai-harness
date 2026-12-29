@@ -735,7 +735,7 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: colors.primaryTint.withValues(
-                                    alpha: 0.65,
+                                    alpha: AppOpacity.mutedFill,
                                   ),
                                   borderRadius: BorderRadius.circular(
                                     AppRadius.lg,

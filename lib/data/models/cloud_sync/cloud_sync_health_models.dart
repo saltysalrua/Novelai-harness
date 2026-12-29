@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 单个作用域的健康统计
 @immutable

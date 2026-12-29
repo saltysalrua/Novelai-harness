@@ -14,7 +14,7 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     int concurrency = CloudSyncTransport.defaultFileIoConcurrency,
   }) async {
     final scopeId = CloudSyncScope.sessions.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final sessions = await sessionLog.listSessions();
     final prevDigests = Map<String, String>.from(
@@ -358,7 +358,7 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
     required List<String> warnings,
   }) async {
     final scopeId = CloudSyncScope.libraryVectors.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final summaries = await vectorSvc.listModelVectorSummaries();
     final prevDigests = Map<String, String>.from(

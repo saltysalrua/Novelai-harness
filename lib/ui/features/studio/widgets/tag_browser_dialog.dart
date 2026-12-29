@@ -214,7 +214,7 @@ class _TagBrowserDialogState extends State<TagBrowserDialog> {
             item.tag,
           ),
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          hoverColor: colors.primaryTint.withValues(alpha: 0.5),
+          hoverColor: colors.primaryTint.withValues(alpha: AppOpacity.half),
           padding: const EdgeInsets.symmetric(
             vertical: AppSpacing.sm,
             horizontal: AppSpacing.xsSm,
@@ -385,7 +385,7 @@ class _TagChipItem extends StatelessWidget {
       tier: AppTactileTier.button,
       onTap: onTap,
       backgroundColor: colors.cardBackground,
-      hoverColor: colors.primaryTint.withValues(alpha: 0.6),
+      hoverColor: colors.primaryTint.withValues(alpha: AppOpacity.mutedHover),
       borderColor: colors.borderDefault,
       hoverBorderColor: colors.borderHover,
       borderRadius: BorderRadius.circular(AppRadius.sm),

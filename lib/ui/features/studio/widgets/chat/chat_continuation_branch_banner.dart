@@ -177,7 +177,9 @@ class _ContinuationBranchRow extends StatelessWidget {
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,
       ),
-      hoverColor: colors.mutedBackground.withValues(alpha: 0.65),
+      hoverColor: colors.mutedBackground.withValues(
+        alpha: AppOpacity.mutedFill,
+      ),
       semanticButton: true,
       child: Row(
         children: [

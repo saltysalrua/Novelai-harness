@@ -124,7 +124,9 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
             color: selectedBg,
             borderRadius: BorderRadius.circular(innerRadius),
             border: item?.activeColor != null
-                ? Border.all(color: accent.withValues(alpha: 0.35))
+                ? Border.all(
+                    color: accent.withValues(alpha: AppOpacity.borderActive),
+                  )
                 : context.flatFallbackBorder,
             boxShadow: item?.activeColor == null
                 ? context.shadowSegmentedThumb
@@ -226,8 +228,8 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
         ? Duration.zero
         : AppMotionDurations.quick;
     final hoverBg = widget.isDark
-        ? AppChromeColors.white.withValues(alpha: 0.05)
-        : colors.cardBackground.withValues(alpha: 0.65);
+        ? AppChromeColors.white.withValues(alpha: AppOpacity.hoverSubtleDark)
+        : colors.cardBackground.withValues(alpha: AppOpacity.mutedFill);
 
     Widget card = AppTactilePressable(
       key: item.key ?? Key('segmented_card_${item.value}'),
@@ -307,7 +309,9 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
                       horizontal: 5,
                       vertical: 1,
                     ),
-                    customBackgroundColor: fg.withValues(alpha: 0.12),
+                    customBackgroundColor: fg.withValues(
+                      alpha: AppOpacity.tintMedium,
+                    ),
                     customForegroundColor: fg,
                     customBorderColor: fg.withValues(alpha: 0.2),
                   ),
@@ -419,7 +423,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
         ? colors.primaryTint
         : colors.cardBackground;
     final borderColor = widget.isSelected
-        ? colors.primary.withValues(alpha: 0.6)
+        ? colors.primary.withValues(alpha: AppOpacity.mutedHover)
         : (_isHovered ? colors.borderHover : colors.borderDefault);
     final borderWidth = widget.isSelected ? 1.5 : 1.0;
     final titleColor = widget.isSelected ? colors.primary : colors.textPrimary;

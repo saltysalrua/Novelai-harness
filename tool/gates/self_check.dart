@@ -446,13 +446,26 @@ Widget build() => TooltipVisibility(
 );
 ''');
 
-      // Feature file with comments, strings, AppTooltip, TooltipVisibility, and 1 raw Tooltip.
+      // Feature file with comments, strings, AppTooltip, TooltipVisibility, and 3 violations (including multiline).
       File('${uiFeatureDir.path}/sample.dart').writeAsStringSync('''
 // Tooltip(message: 'commented out')
 const label = "Tooltip(message: 'in string')";
 final good1 = AppTooltip(message: 'ok', child: const SizedBox());
 final good2 = TooltipVisibility(visible: false, child: const SizedBox());
-final bad = Tooltip(message: 'raw', child: const SizedBox());
+final bad1 = Tooltip(
+  message: 'raw',
+  child: const SizedBox(),
+);
+final bad2 = AppTooltip(
+  message: 'raw-wait',
+  waitDuration:
+      const Duration(milliseconds: 500),
+  child: const SizedBox(),
+);
+void bad3() {
+  HapticFeedback
+      .lightImpact();
+}
 ''');
 
       final tooltipViolations = <String>[];
@@ -464,17 +477,19 @@ final bad = Tooltip(message: 'raw', child: const SizedBox());
         violationsOut: tooltipViolations,
       );
       expect(
-        !tooltipGatePassed && tooltipViolations.length == 1,
+        !tooltipGatePassed && tooltipViolations.length == 3,
         'gate-raw-tooltip-violation-count',
-        'expected 1 raw Tooltip violation, got passed=$tooltipGatePassed violations=$tooltipViolations',
+        'expected 3 haptics/tooltip violations, got passed=$tooltipGatePassed violations=$tooltipViolations',
       );
       expect(
-        tooltipViolations.length == 1 &&
-            tooltipViolations.single.startsWith(
-              'lib/ui/features/sample.dart:5:',
-            ),
+        tooltipViolations.length == 3 &&
+            tooltipViolations[0].startsWith('lib/ui/features/sample.dart:5:') &&
+            tooltipViolations[1].startsWith(
+              'lib/ui/features/sample.dart:11:',
+            ) &&
+            tooltipViolations[2].startsWith('lib/ui/features/sample.dart:16:'),
         'gate-raw-tooltip-violation-line',
-        'expected violation at lib/ui/features/sample.dart:5, got $tooltipViolations',
+        'expected violations at lines 5, 11, 16, got $tooltipViolations',
       );
     } finally {
       if (tempDir.existsSync()) {
@@ -620,6 +635,642 @@ const offScale2 = SizedBox(width: 5);
       'gate-reporter-skip-returns-true',
       'expected GateReporter.skip() to return true',
     );
+  }
+
+  // Data numeric cast gate self-check (positive & negative fixtures).
+  {
+    expect(
+      rawDataNumericCastPattern.hasMatch(
+        'final x = (m["a"] as num?)?.toInt();',
+      ),
+      'data-numeric-cast-nullable-match',
+      'expected nullable as num? to match',
+    );
+    expect(
+      rawDataNumericCastPattern.hasMatch(
+        'final x = (raw[i] as num).toDouble();',
+      ),
+      'data-numeric-cast-nonnull-match',
+      'expected non-nullable as num to match',
+    );
+    expect(
+      !rawDataNumericCastPattern.hasMatch('final x = raw as numValue;'),
+      'data-numeric-cast-identifier-no-match',
+      'expected identifier starting with num not to match',
+    );
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_data_num_cast_self_check_',
+    );
+    try {
+      final dataDir = Directory('${tempDir.path}/lib/data/services')
+        ..createSync(recursive: true);
+      File('${dataDir.path}/bad_service.dart').writeAsStringSync('''
+int badA(Map<String, dynamic> j) => (j['a'] as num?)?.toInt() ?? 0;
+double badB(List<dynamic> l) => (l[0] as num).toDouble();
+// comment: (j['c'] as num?)?.toInt()
+const text = "(j['d'] as num).toDouble()";
+''');
+      final violations = <String>[];
+      final okBad = runDataNumericCastGate(
+        'self-check-data-num-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: violations,
+      );
+      expect(
+        !okBad && violations.length == 2,
+        'data-numeric-cast-gate-catches-two',
+        'expected gate to fail with 2 violations, got ok=$okBad violations=$violations',
+      );
+      File('${dataDir.path}/bad_service.dart').writeAsStringSync('''
+int okA(Object? raw) => raw is num ? raw.toInt() : 0;
+// comment: (j['c'] as num?)?.toInt()
+const text = "(j['d'] as num).toDouble()";
+''');
+      final cleanViolations = <String>[];
+      final okClean = runDataNumericCastGate(
+        'self-check-data-num-clean',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: cleanViolations,
+      );
+      expect(
+        okClean && cleanViolations.isEmpty,
+        'data-numeric-cast-gate-clean-passes',
+        'expected clean fixture to pass, got ok=$okClean violations=$cleanViolations',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // AppOpacity token gate self-check (exact match, off-scale ratchet, 0/1 allowance, masking).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_opacity_self_check_',
+    );
+    try {
+      final uiDir = Directory('${tempDir.path}/lib/ui/features/demo')
+        ..createSync(recursive: true);
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      // Theme files are excluded.
+      File('${themeDir.path}/tokens.dart').writeAsStringSync('''
+final c = base.withValues(alpha: 0.5);
+''');
+      // Exact match + multiline exact match should fail with token suggestions.
+      File('${uiDir.path}/sample.dart').writeAsStringSync('''
+final a = c.withValues(alpha: 0.5);
+final b = c.withValues(
+  alpha: 0.12,
+);
+final shorthand = c.withValues(alpha: .5);
+final exponent = c.withValues(alpha: 5e-1);
+final okZero = c.withValues(alpha: 0.0);
+final okOne = c.withValues(alpha: 1);
+// c.withValues(alpha: 0.25)
+const s = "c.withValues(alpha: 0.35)";
+''');
+      final exactViolations = <String>[];
+      final okExactFail = runAppOpacityTokenGate(
+        'self-check-opacity-exact',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+        exactViolationsOut: exactViolations,
+      );
+      expect(
+        !okExactFail &&
+            exactViolations.length == 4 &&
+            exactViolations[0].contains('AppOpacity.half') &&
+            exactViolations[1].contains('AppOpacity.tintMedium') &&
+            exactViolations[2].contains('AppOpacity.half') &&
+            exactViolations[3].contains('AppOpacity.half'),
+        'opacity-gate-exact-match',
+        'expected 4 exact violations with suggestions, got ok=$okExactFail violations=$exactViolations',
+      );
+
+      // Off-scale ratchet: passes when baseline matches, fails on regression or stale baseline.
+      File('${uiDir.path}/sample.dart').writeAsStringSync('''
+final off = c.withValues(alpha: 0.77);
+final okZero = c.withValues(alpha: 0);
+final okOne = c.withValues(alpha: 1.0);
+final okToken = c.withValues(alpha: AppOpacity.half);
+''');
+      final okBaselinePass = runAppOpacityTokenGate(
+        'self-check-opacity-baseline-pass',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {'lib/ui/features/demo/sample.dart': 1},
+      );
+      expect(
+        okBaselinePass,
+        'opacity-gate-offscale-baseline-pass',
+        'expected matching off-scale baseline to pass',
+      );
+      final okRegressionFail = runAppOpacityTokenGate(
+        'self-check-opacity-regression',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+      );
+      expect(
+        !okRegressionFail,
+        'opacity-gate-offscale-regression-fail',
+        'expected unbaselined off-scale opacity to fail',
+      );
+      final okStaleFail = runAppOpacityTokenGate(
+        'self-check-opacity-stale',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {'lib/ui/features/demo/sample.dart': 2},
+      );
+      expect(
+        !okStaleFail,
+        'opacity-gate-offscale-stale-fail',
+        'expected stale off-scale baseline to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 14. AppRadius token gate self-check (multiline Radius.circular, theme exclusion, masking).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_radius_self_check_',
+    );
+    try {
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      final featureDir = Directory('${tempDir.path}/lib/ui/features')
+        ..createSync(recursive: true);
+      File('${themeDir.path}/tokens.dart').writeAsStringSync('''
+final themeR = BorderRadius.circular(8);
+''');
+      File('${featureDir.path}/sample.dart').writeAsStringSync('''
+// BorderRadius.circular(4)
+const s = "Radius.circular(3)";
+final ok = BorderRadius.circular(AppRadius.sm);
+final bad1 = BorderRadius.circular(8);
+final bad2 = Radius.circular(
+  3,
+);
+''');
+      final violations = <String>[];
+      final okBad = runAppRadiusTokenGate(
+        'self-check-radius-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: violations,
+      );
+      expect(
+        !okBad &&
+            violations.length == 2 &&
+            violations[0].startsWith('lib/ui/features/sample.dart:4:') &&
+            violations[1].startsWith('lib/ui/features/sample.dart:5:'),
+        'radius-gate-catches-single-and-multiline',
+        'expected 2 violations at lines 4 and 5, got ok=$okBad violations=$violations',
+      );
+      File('${featureDir.path}/sample.dart').writeAsStringSync('''
+final ok1 = BorderRadius.circular(AppRadius.sm);
+final ok2 = Radius.circular(
+  AppRadius.xs,
+);
+''');
+      final cleanViolations = <String>[];
+      final okClean = runAppRadiusTokenGate(
+        'self-check-radius-clean',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: cleanViolations,
+      );
+      expect(
+        okClean && cleanViolations.isEmpty,
+        'radius-gate-clean-passes',
+        'expected clean radius fixture to pass, got ok=$okClean violations=$cleanViolations',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 15. Monospace token gate self-check (raw literals, comment masking, theme exclusion).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_mono_self_check_',
+    );
+    try {
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      final featureDir = Directory('${tempDir.path}/lib/ui/features')
+        ..createSync(recursive: true);
+      File('${themeDir.path}/app_theme.dart').writeAsStringSync('''
+const mono = 'monospace';
+''');
+      File('${featureDir.path}/sample.dart').writeAsStringSync('''
+// fontFamily: 'monospace'
+const bad1 = 'monospace';
+const bad2 = "monospace";
+''');
+      final violations = <String>[];
+      final okBad = runMonospaceTokenGate(
+        'self-check-mono-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: violations,
+      );
+      expect(
+        !okBad &&
+            violations.length == 2 &&
+            violations[0].startsWith('lib/ui/features/sample.dart:2:') &&
+            violations[1].startsWith('lib/ui/features/sample.dart:3:'),
+        'mono-gate-catches-two',
+        'expected 2 monospace violations at lines 2 and 3, got ok=$okBad violations=$violations',
+      );
+      File('${featureDir.path}/sample.dart').writeAsStringSync('''
+// fontFamily: 'monospace'
+final ok = AppTheme.monoFontFamily;
+''');
+      final okClean = runMonospaceTokenGate(
+        'self-check-mono-clean',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+      );
+      expect(
+        okClean,
+        'mono-gate-clean-passes',
+        'expected clean monospace fixture to pass',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 16. L10n hygiene gate self-check (clean, missing key, placeholder mismatch, unused key).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_l10n_self_check_',
+    );
+    try {
+      final l10nDir = Directory('${tempDir.path}/lib/l10n')
+        ..createSync(recursive: true);
+      final uiDir = Directory('${tempDir.path}/lib/ui')
+        ..createSync(recursive: true);
+      File('${uiDir.path}/usage.dart').writeAsStringSync('''
+String render(dynamic l10n) => l10n.helloUser('a');
+''');
+      File('${l10nDir.path}/app_en.arb').writeAsStringSync('''
+{
+  "@@locale": "en",
+  "helloUser": "Hello {name}",
+  "@helloUser": { "placeholders": { "name": {} } }
+}
+''');
+      File('${l10nDir.path}/app_zh.arb').writeAsStringSync('''
+{
+  "@@locale": "zh",
+  "helloUser": "你好 {name}",
+  "@helloUser": { "placeholders": { "name": {} } }
+}
+''');
+      expect(
+        runL10nHygieneGate(
+          'self-check-l10n-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'l10n-gate-clean-passes',
+        'expected valid symmetric ARB fixture to pass',
+      );
+
+      // Missing key in ZH.
+      File(
+        '${l10nDir.path}/app_zh.arb',
+      ).writeAsStringSync('{"@@locale": "zh"}');
+      expect(
+        !runL10nHygieneGate(
+          'self-check-l10n-missing',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'l10n-gate-missing-key-fails',
+        'expected missing ZH key to fail',
+      );
+
+      // Placeholder mismatch.
+      File('${l10nDir.path}/app_zh.arb').writeAsStringSync('''
+{
+  "@@locale": "zh",
+  "helloUser": "你好 {other}",
+  "@helloUser": { "placeholders": { "other": {} } }
+}
+''');
+      expect(
+        !runL10nHygieneGate(
+          'self-check-l10n-placeholder',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'l10n-gate-placeholder-mismatch-fails',
+        'expected placeholder mismatch to fail',
+      );
+
+      // Unused key.
+      File('${l10nDir.path}/app_en.arb').writeAsStringSync('''
+{
+  "@@locale": "en",
+  "helloUser": "Hello {name}",
+  "@helloUser": { "placeholders": { "name": {} } },
+  "unusedKey": "Unused"
+}
+''');
+      File('${l10nDir.path}/app_zh.arb').writeAsStringSync('''
+{
+  "@@locale": "zh",
+  "helloUser": "你好 {name}",
+  "@helloUser": { "placeholders": { "name": {} } },
+  "unusedKey": "未使用"
+}
+''');
+      expect(
+        !runL10nHygieneGate(
+          'self-check-l10n-unused',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'l10n-gate-unused-key-fails',
+        'expected unused ARB key to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 17. Layer boundary gate self-check (cycles, relative export, hard boundary, baseline ratchet).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_layer_self_check_',
+    );
+    try {
+      final coreDir = Directory('${tempDir.path}/lib/core')
+        ..createSync(recursive: true);
+      final dataDir = Directory('${tempDir.path}/lib/data')
+        ..createSync(recursive: true);
+      File('${coreDir.path}/a.dart').writeAsStringSync('const a = 1;\n');
+      File('${dataDir.path}/d.dart').writeAsStringSync(
+        "import 'package:novelai_harness/core/a.dart';\nconst d = a;\n",
+      );
+      expect(
+        runLayerBoundaryGate(
+          'self-check-layer-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          dataToFlutterUiBaseline: const {},
+          uiToCoreHarnessBaseline: const {},
+          settingsStudioCrossFeatureBaseline: const {},
+        ),
+        'layer-gate-clean-passes',
+        'expected clean layered fixture to pass',
+      );
+
+      // Cycle + hard violation (core->data) + relative export.
+      File('${coreDir.path}/a.dart').writeAsStringSync('''
+import
+  'package:novelai_harness/data/d.dart';
+import 'package:novelai_harness/core/b.dart';
+export 'b.dart';
+''');
+      File('${coreDir.path}/b.dart').writeAsStringSync('''
+import 'package:novelai_harness/core/a.dart';
+''');
+      final violations = <String>[];
+      final okBad = runLayerBoundaryGate(
+        'self-check-layer-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        dataToFlutterUiBaseline: const {},
+        uiToCoreHarnessBaseline: const {},
+        settingsStudioCrossFeatureBaseline: const {},
+        violationsOut: violations,
+      );
+      expect(
+        !okBad &&
+            violations.any((v) => v.startsWith('[cycle]')) &&
+            violations.any((v) => v.startsWith('[core->data]')) &&
+            violations.any((v) => v.contains("export 'b.dart'")),
+        'layer-gate-catches-cycle-hard-and-relative-export',
+        'expected cycle, core->data, and relative export violations, got ok=$okBad violations=$violations',
+      );
+
+      // Baseline ratchet check for data->flutter_ui.
+      File('${coreDir.path}/a.dart').writeAsStringSync('const a = 1;\n');
+      File('${coreDir.path}/b.dart').deleteSync();
+      File(
+        '${dataDir.path}/d.dart',
+      ).writeAsStringSync("import 'dart:ui';\nconst d = 1;\n");
+      expect(
+        runLayerBoundaryGate(
+          'self-check-layer-baseline-pass',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          dataToFlutterUiBaseline: const {'lib/data/d.dart': 1},
+          uiToCoreHarnessBaseline: const {},
+          settingsStudioCrossFeatureBaseline: const {},
+        ),
+        'layer-gate-baseline-pass',
+        'expected matching data->flutter_ui baseline to pass',
+      );
+      expect(
+        !runLayerBoundaryGate(
+          'self-check-layer-baseline-stale',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          dataToFlutterUiBaseline: const {'lib/data/d.dart': 2},
+          uiToCoreHarnessBaseline: const {},
+          settingsStudioCrossFeatureBaseline: const {},
+        ),
+        'layer-gate-baseline-stale-fails',
+        'expected stale data->flutter_ui baseline to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 18. Empty catch gate self-check (catch / on / catchError + baseline ratchet).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_empty_catch_self_check_',
+    );
+    try {
+      final libDir = Directory('${tempDir.path}/lib')
+        ..createSync(recursive: true);
+      File('${libDir.path}/sample.dart').writeAsStringSync('''
+Future<void> run() async {
+  try {
+    throw const FormatException();
+  } on FormatException {}
+  try {
+    throw Exception();
+  } catch (e) {}
+  await Future<void>.value().catchError((_) {});
+}
+''');
+      expect(
+        !runEmptyCatchGate(
+          'self-check-empty-catch-fail',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          catchBaseline: const {},
+          onClauseBaseline: const {},
+          catchErrorBaseline: const {},
+        ),
+        'empty-catch-gate-unbaselined-fails',
+        'expected unbaselined empty catch/on/catchError to fail',
+      );
+      expect(
+        runEmptyCatchGate(
+          'self-check-empty-catch-baseline-pass',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          catchBaseline: const {'lib/sample.dart': 1},
+          onClauseBaseline: const {'lib/sample.dart': 1},
+          catchErrorBaseline: const {'lib/sample.dart': 1},
+        ),
+        'empty-catch-gate-baseline-pass',
+        'expected matching empty catch baselines to pass',
+      );
+      expect(
+        !runEmptyCatchGate(
+          'self-check-empty-catch-stale-fail',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+          catchBaseline: const {'lib/sample.dart': 2},
+          onClauseBaseline: const {'lib/sample.dart': 1},
+          catchErrorBaseline: const {'lib/sample.dart': 1},
+        ),
+        'empty-catch-gate-stale-baseline-fails',
+        'expected stale empty catch baseline to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 19. debugPrint gate self-check (allowed DiagnosticLogger sink in main.dart vs raw call).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_debug_print_self_check_',
+    );
+    try {
+      final libDir = Directory('${tempDir.path}/lib')
+        ..createSync(recursive: true);
+      File('${libDir.path}/main.dart').writeAsStringSync('''
+void main() {
+  DiagnosticLogger.setSink((msg) {
+    debugPrint(msg);
+  });
+  // debugPrint('commented');
+  const s = "debugPrint('string')";
+}
+''');
+      expect(
+        runDebugPrintGate(
+          'self-check-debug-print-allowed',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'debug-print-gate-allowed-sink-passes',
+        'expected DiagnosticLogger.setSink callback in lib/main.dart to pass',
+      );
+      File('${libDir.path}/leak.dart').writeAsStringSync('''
+void log() => debugPrint('raw');
+''');
+      expect(
+        !runDebugPrintGate(
+          'self-check-debug-print-raw',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'debug-print-gate-raw-call-fails',
+        'expected raw debugPrint outside DiagnosticLogger sink to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
+  // 20. UI chrome token gate self-check (BoxShadow, Theme.of(context).brightness, theme exclusion).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_chrome_self_check_',
+    );
+    try {
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      final featureDir = Directory('${tempDir.path}/lib/ui/features')
+        ..createSync(recursive: true);
+      File('${themeDir.path}/shadows.dart').writeAsStringSync('''
+final s = BoxShadow(blurRadius: 4);
+final b = Theme.of(context).brightness;
+''');
+      File('${featureDir.path}/clean.dart').writeAsStringSync('''
+// BoxShadow(blurRadius: 2)
+const t = "Theme.of(context).brightness";
+final ok1 = context.shadowSubtle;
+final ok2 = context.isDarkMode;
+''');
+      expect(
+        runUiChromeTokenGate(
+          'self-check-chrome-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'chrome-gate-clean-passes',
+        'expected clean chrome fixture to pass',
+      );
+      File('${featureDir.path}/bad.dart').writeAsStringSync('''
+final s = BoxShadow(blurRadius: 4);
+final b = Theme.of(context).brightness;
+''');
+      expect(
+        !runUiChromeTokenGate(
+          'self-check-chrome-bad',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'chrome-gate-catches-shadow-and-brightness',
+        'expected inline BoxShadow and Theme.of(context).brightness to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
   }
 
   if (failures.isNotEmpty) {

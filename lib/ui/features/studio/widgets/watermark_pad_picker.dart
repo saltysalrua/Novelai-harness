@@ -279,18 +279,10 @@ class WatermarkPadPicker extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Builder(
-                    builder: (fieldContext) => TextFormField(
-                      initialValue: config.blindText,
-                      style: TextStyle(fontSize: 12, color: colors.textPrimary),
-                      decoration: appSoftInputDecoration(
-                        fieldContext,
-                        hintText: l10n.watermarkBlindTextHint,
-                        singleLine: true,
-                      ),
-                      onChanged: (v) =>
-                          onChanged(config.copyWith(blindText: v)),
-                    ),
+                  AppTextField(
+                    initialValue: config.blindText,
+                    hintText: l10n.watermarkBlindTextHint,
+                    onChanged: (v) => onChanged(config.copyWith(blindText: v)),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   AppNumberSlider.integer(

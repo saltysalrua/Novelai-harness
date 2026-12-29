@@ -44,10 +44,10 @@ class PromptOrganizerCategorySelector extends StatelessWidget {
                     ? colors.primaryTint
                     : colors.mutedBackground,
                 borderColor: allowed
-                    ? colors.primary.withValues(alpha: 0.45)
+                    ? colors.primary.withValues(alpha: AppOpacity.disabled)
                     : Colors.transparent,
                 hoverBorderColor: allowed
-                    ? colors.primary.withValues(alpha: 0.65)
+                    ? colors.primary.withValues(alpha: AppOpacity.mutedFill)
                     : Colors.transparent,
                 boxShadow: context.shadowControl,
                 padding: const EdgeInsets.symmetric(

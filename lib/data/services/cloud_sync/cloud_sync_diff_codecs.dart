@@ -212,8 +212,8 @@ abstract final class _CloudSyncDiffCodecs {
     final labels = <String>[];
     for (final item in raw) {
       if (item is! Map) continue;
-      final w = (item['width'] as num?)?.toInt();
-      final h = (item['height'] as num?)?.toInt();
+      final w = readJsonNullableInt(item, 'width');
+      final h = readJsonNullableInt(item, 'height');
       if (w == null || h == null) continue;
       final name = (item['label'] as String?)?.trim() ?? '';
       labels.add(name.isNotEmpty ? '$w×$h ($name)' : '$w×$h');

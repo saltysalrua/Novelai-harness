@@ -20,12 +20,12 @@ final RegExp _emptyCatchErrorPattern = RegExp(
 );
 
 final RegExp _rawRadiusPattern = RegExp(
-  r'(?:BorderRadius|(?<![a-zA-Z0-9_])Radius)\.circular\(\s*\d',
+  r'(?:BorderRadius|(?<![a-zA-Z0-9_])Radius)\s*\.\s*circular\s*\(\s*\d',
 );
 
 final RegExp _rawMonospacePattern = RegExp(r'''['"]monospace['"]''');
 
-final RegExp _rawHapticFeedbackPattern = RegExp(r'\bHapticFeedback\.');
+final RegExp _rawHapticFeedbackPattern = RegExp(r'\bHapticFeedback\s*\.');
 
 final RegExp _rawTooltipWaitDurationPattern = RegExp(
   r'\bwaitDuration\s*:\s*(?:const\s+)?Duration\s*\(',
@@ -42,6 +42,7 @@ final RegExp _arbPlaceholderPattern = RegExp(
 
 final RegExp _directivePattern = RegExp(
   r'''^\s*(import|export)\s+['"]([^'"]+)['"]''',
+  multiLine: true,
 );
 
 const Set<String> _flutterUiDirectives = {
@@ -234,10 +235,21 @@ String stripDartSourcePreservingLines(
 /// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成 Dart 代码直接写裸数字
 /// `BorderRadius.circular(<number>)` 或 `Radius.circular(<number>)`，统一使用
 /// `AppRadius` 令牌。
-bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
-  final reporter = GateReporter(title, scriptStart);
+bool runAppRadiusTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  List<String>? violationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final uiDir = Directory('lib/ui');
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
   if (!uiDir.existsSync()) {
     reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppRadius 令牌检查。');
     return reporter.fail();
@@ -248,7 +260,7 @@ bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
   var scannedFiles = 0;
 
   for (final file in dartFiles) {
-    final normalizedPath = normalizeRelPath(file.path);
+    final normalizedPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
     if (normalizedPath.startsWith('lib/ui/core/theme/') ||
         isGeneratedDartFile(normalizedPath)) {
       continue;
@@ -257,18 +269,20 @@ bool runAppRadiusTokenGate(String title, DateTime scriptStart) {
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: true),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
     );
-    for (var i = 0; i < strippedLines.length; i++) {
-      if (_rawRadiusPattern.hasMatch(strippedLines[i])) {
-        final displayLine = i < rawLines.length
-            ? rawLines[i].trim()
-            : strippedLines[i].trim();
-        violations.add('$normalizedPath:${i + 1}: $displayLine');
-      }
+    for (final match in _rawRadiusPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$normalizedPath:${lineIdx + 1}: $displayLine');
     }
   }
+
+  violationsOut?.addAll(violations);
 
   if (violations.isNotEmpty) {
     reporter.error(
@@ -293,6 +307,7 @@ bool runMonospaceTokenGate(
   DateTime scriptStart, {
   String rootDir = '.',
   bool emitOutput = true,
+  List<String>? violationsOut,
 }) {
   final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
@@ -321,18 +336,20 @@ bool runMonospaceTokenGate(
 
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: false),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: false,
     );
-    for (var i = 0; i < strippedLines.length; i++) {
-      if (_rawMonospacePattern.hasMatch(strippedLines[i])) {
-        final displayLine = i < rawLines.length
-            ? rawLines[i].trim()
-            : strippedLines[i].trim();
-        violations.add('$normalizedPath:${i + 1}: $displayLine');
-      }
+    for (final match in _rawMonospacePattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$normalizedPath:${lineIdx + 1}: $displayLine');
     }
   }
+
+  violationsOut?.addAll(violations);
 
   if (violations.isNotEmpty) {
     reporter.error(
@@ -628,8 +645,7 @@ List<List<String>> _findImportCycles(
 /// 1. 零循环依赖（Tarjan SCC，扫描所有非生成 `lib/` 文件的 `import`/`export`）；
 /// 2. 零相对路径 `export`；
 /// 3. 零违规硬边界：
-///    - 非 `tools/` 的 `lib/core/` 不得依赖 `lib/data/`；
-///    - `lib/core/` 不得依赖 `lib/ui/` 或任何 `package:flutter/` / `dart:ui`（仅 `tools/` 的 `dart:ui` 走存量棘轮）；
+///    - `lib/core/` 零容忍不得依赖 `lib/data/`、`lib/ui/` 或任何 `package:flutter/` / `dart:ui`；
 ///    - `lib/data/` 不得依赖 `lib/ui/`；
 ///    - `view_models/` 与 `controllers/` 不得依赖 `widgets/`；
 ///    - 非控制器 `lib/ui/` 不得直接依赖 `lib/data/services/` 或 `lib/data/repositories/`；
@@ -640,10 +656,25 @@ List<List<String>> _findImportCycles(
 ///    - `lib/data/` -> Flutter UI / `dart:ui`；
 ///    - 非控制器 `lib/ui/` -> `core/harness/`；
 ///    - `settings` <-> `studio` 跨特性依赖。
-bool runLayerBoundaryGate(String title, DateTime scriptStart) {
-  final reporter = GateReporter(title, scriptStart);
+bool runLayerBoundaryGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  Map<String, int> dataToFlutterUiBaseline = kDataToFlutterUiBaseline,
+  Map<String, int> uiToCoreHarnessBaseline = kUiToCoreHarnessBaseline,
+  Map<String, int> settingsStudioCrossFeatureBaseline =
+      kSettingsStudioCrossFeatureBaseline,
+  List<String>? violationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
 
-  final libDir = Directory('lib');
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final libPath = normalizedRoot == '.' ? 'lib' : '$normalizedRoot/lib';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final libDir = Directory(libPath);
   if (!libDir.existsSync()) {
     reporter.error('[gates] 未找到 lib/ 目录，无法执行架构边界检查。');
     return reporter.fail();
@@ -654,7 +685,7 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final nonGeneratedPaths = <String>[];
   final existingFiles = <String>{};
   for (final file in dartFiles) {
-    final relPath = normalizeRelPath(file.path);
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
     existingFiles.add(relPath);
     if (!isGeneratedDartFile(relPath)) {
       nonGeneratedPaths.add(relPath);
@@ -670,24 +701,27 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
   final crossFeatureHits = <String, List<String>>{};
 
   for (final relPath in nonGeneratedPaths) {
-    final rawSource = File(relPath).readAsStringSync();
+    final filePath = normalizedRoot == '.'
+        ? relPath
+        : '$normalizedRoot/$relPath';
+    final rawSource = File(filePath).readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: false),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: false,
     );
     final isUi = relPath.startsWith('lib/ui/');
     final isVm =
         relPath.contains('/view_models/') || relPath.contains('/controllers/');
 
-    for (var i = 0; i < strippedLines.length; i++) {
-      final match = _directivePattern.firstMatch(strippedLines[i]);
-      if (match == null) continue;
+    for (final match in _directivePattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
       final kind = match.group(1)!;
       final uri = match.group(2)!;
-      final displayLine = i < rawLines.length
-          ? rawLines[i].trim()
-          : strippedLines[i].trim();
-      final loc = '$relPath:${i + 1}: $displayLine';
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      final loc = '$relPath:${lineIdx + 1}: $displayLine';
 
       if (kind == 'export' &&
           !uri.startsWith('package:') &&
@@ -790,13 +824,24 @@ bool runLayerBoundaryGate(String title, DateTime scriptStart) {
     staleBaselineViolations.addAll(result.staleEntries);
   }
 
-  checkRatchet('data->flutter_ui', dataToUiHits, kDataToFlutterUiBaseline);
-  checkRatchet('ui->core_harness', uiToHarnessHits, kUiToCoreHarnessBaseline);
+  checkRatchet('data->flutter_ui', dataToUiHits, dataToFlutterUiBaseline);
+  checkRatchet('ui->core_harness', uiToHarnessHits, uiToCoreHarnessBaseline);
   checkRatchet(
     'settings<->studio',
     crossFeatureHits,
-    kSettingsStudioCrossFeatureBaseline,
+    settingsStudioCrossFeatureBaseline,
   );
+
+  if (violationsOut != null) {
+    for (final cycle in cycles) {
+      violationsOut.add('[cycle] ${[...cycle, cycle.first].join(' -> ')}');
+    }
+    violationsOut
+      ..addAll(relativeExports)
+      ..addAll(hardViolations)
+      ..addAll(ratchetViolations)
+      ..addAll(staleBaselineViolations);
+  }
 
   final totalViolations =
       cycles.length +
@@ -1256,28 +1301,36 @@ bool runUiHapticsAndTooltipTokenGate(
         normalizedPath == 'lib/ui/core/widgets/app_tooltip.dart';
     final rawSource = file.readAsStringSync();
     final rawLines = const LineSplitter().convert(rawSource);
-    final strippedLines = const LineSplitter().convert(
-      stripDartSourcePreservingLines(rawSource, maskStrings: true),
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
     );
-    for (var i = 0; i < strippedLines.length; i++) {
-      final line = strippedLines[i];
-      final hasRawHaptic = _rawHapticFeedbackPattern.hasMatch(line);
-      final hasRawWaitDuration = _rawTooltipWaitDurationPattern.hasMatch(line);
-      final hasRawTooltip =
-          !isAppTooltipFile && rawTooltipWidgetPattern.hasMatch(line);
-      if (hasRawHaptic || hasRawWaitDuration || hasRawTooltip) {
-        final displayLine = i < rawLines.length
-            ? rawLines[i].trim()
-            : line.trim();
-        final reasons = <String>[
-          if (hasRawHaptic) 'HapticFeedback (请改用 AppHaptics)',
-          if (hasRawWaitDuration) 'waitDuration (请改用 AppMotionDurations)',
-          if (hasRawTooltip) 'Tooltip (请改用 AppTooltip)',
-        ];
-        violations.add(
-          '$normalizedPath:${i + 1}: [${reasons.join(' / ')}] $displayLine',
-        );
+    final reasonsByLine = <int, Set<String>>{};
+    void recordMatch(RegExp pattern, String reason) {
+      for (final match in pattern.allMatches(maskedSource)) {
+        final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+        reasonsByLine.putIfAbsent(lineIdx, () => <String>{}).add(reason);
       }
+    }
+
+    recordMatch(_rawHapticFeedbackPattern, 'HapticFeedback (请改用 AppHaptics)');
+    recordMatch(
+      _rawTooltipWaitDurationPattern,
+      'waitDuration (请改用 AppMotionDurations)',
+    );
+    if (!isAppTooltipFile) {
+      recordMatch(rawTooltipWidgetPattern, 'Tooltip (请改用 AppTooltip)');
+    }
+
+    final sortedLines = reasonsByLine.keys.toList()..sort();
+    for (final lineIdx in sortedLines) {
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      final reasons = reasonsByLine[lineIdx]!.toList();
+      violations.add(
+        '$normalizedPath:${lineIdx + 1}: [${reasons.join(' / ')}] $displayLine',
+      );
     }
   }
 
@@ -1360,6 +1413,78 @@ bool runRawCollectionCastGate(
   }
 
   reporter.info('[gates] 已扫描 $scannedFiles 个非生成源码文件，0 处裸集合强转违规。');
+  return reporter.pass();
+}
+
+/// 匹配 `lib/data/` 中内联的 `as num` 或 `as num?` 强转。
+final RegExp rawDataNumericCastPattern = RegExp(
+  r'\bas\s+num\??(?![A-Za-z0-9_])',
+);
+
+/// 静态数据层数值强转门禁：
+/// 禁止 `lib/data/` 下非生成代码使用内联 `as num` / `as num?` 强转，
+/// 统一改用 `package:novelai_harness/core/utils/json_read_helpers.dart`
+/// (`readJsonInt` / `readJsonDouble` / `readJsonNullableInt` /
+/// `readJsonNullableDouble` / `coerceJsonDouble`) 或 Dart 3 类型模式匹配。
+bool runDataNumericCastGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  List<String>? violationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final dataPath = normalizedRoot == '.'
+      ? 'lib/data'
+      : '$normalizedRoot/lib/data';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final dataDir = Directory(dataPath);
+  if (!dataDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/data/ 目录，无法执行数据层数值强转检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(dataDir);
+  final violations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (isGeneratedDartFile(relPath)) continue;
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+    for (final match in rawDataNumericCastPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$relPath:${lineIdx + 1}: $displayLine');
+    }
+  }
+
+  violationsOut?.addAll(violations);
+
+  if (violations.isNotEmpty) {
+    reporter.error(
+      '[gates] 检测到 ${violations.length} 处数据层内联 `as num` 强转（请改用 core/utils/json_read_helpers.dart 或 Dart 3 模式匹配）：',
+    );
+    for (final v in violations) {
+      reporter.error('  - $v');
+    }
+    return reporter.fail('${violations.length} 处违规');
+  }
+
+  reporter.info('[gates] 已扫描 $scannedFiles 个数据层非生成源码文件，0 处内联 as num 强转违规。');
   return reporter.pass();
 }
 
@@ -1643,6 +1768,165 @@ bool runAppSpacingTokenGate(
 
   reporter.info(
     '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处标尺裸间距违规，共 $totalOffScaleCalls 处基线内非标尺间距调用，0 处新增回归，0 处陈旧基线。',
+  );
+  return reporter.pass();
+}
+
+final RegExp _opacityLiteralPattern = RegExp(
+  r'^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$',
+);
+
+final RegExp _rawWithValuesCallPattern = RegExp(r'\.withValues\s*\(');
+
+final Map<double, String> _exactOpacityScaleTokens = {
+  0.03: 'AppOpacity.hoverSubtleLight',
+  0.04: 'AppOpacity.hoverLight',
+  0.05: 'AppOpacity.hoverSubtleDark',
+  0.06: 'AppOpacity.hoverDark',
+  0.07: 'AppOpacity.groupedRowHoverDark',
+  0.08: 'AppOpacity.tintSubtle',
+  0.09: 'AppOpacity.selectedTint',
+  0.12: 'AppOpacity.tintMedium',
+  0.14: 'AppOpacity.selectedHoverTint',
+  0.18: 'AppOpacity.tintStrong',
+  0.25: 'AppOpacity.borderSubtle',
+  0.35: 'AppOpacity.borderActive',
+  0.45: 'AppOpacity.disabled',
+  0.5: 'AppOpacity.half',
+  0.55: 'AppOpacity.mutedSoft',
+  0.6: 'AppOpacity.mutedHover',
+  0.65: 'AppOpacity.mutedFill',
+  0.72: 'AppOpacity.mutedHoverStrong',
+};
+
+/// 静态透明度 Token 门禁：
+/// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）命中 `AppOpacity` 18 个语义令牌
+///    的裸数字 `.withValues(alpha: <literal>)` 调用，并输出建议令牌名；
+/// 2. 允许 `alpha: 0` / `0.0` / `1` / `1.0`；
+/// 3. 对非标尺存量裸数字透明度调用执行对称精确棘轮 (`kRawOpacityBaseline`)，
+///    禁止新增并在清理存量时要求同步收紧基线。
+bool runAppOpacityTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  Map<String, int> baseline = kRawOpacityBaseline,
+  List<String>? exactViolationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppOpacity 令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final exactMatchViolations = <String>[];
+  final actualOffScaleCounts = <String, int>{};
+  var scannedFiles = 0;
+  var totalOffScaleCalls = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (relPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(relPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+
+    var offScaleInFile = 0;
+
+    for (final match in _rawWithValuesCallPattern.allMatches(maskedSource)) {
+      final openIdx = match.end - 1;
+      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      if (endIdx == -1) continue;
+      final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
+      final args = _splitTopLevelArgs(inner);
+      for (final arg in args) {
+        if (arg.isEmpty) continue;
+        final colonIdx = arg.indexOf(':');
+        if (colonIdx == -1) continue;
+        final key = arg.substring(0, colonIdx).trim();
+        if (key != 'alpha') continue;
+        final val = arg.substring(colonIdx + 1).trim().replaceAll('_', '');
+        if (!_opacityLiteralPattern.hasMatch(val)) continue;
+        final numVal = double.tryParse(val);
+        if (numVal == null || numVal == 0.0 || numVal == 1.0) continue;
+        final token = _exactOpacityScaleTokens[numVal];
+        if (token != null) {
+          final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+          final displayLine = lineIdx < rawLines.length
+              ? rawLines[lineIdx].trim()
+              : '';
+          exactMatchViolations.add(
+            '$relPath:${lineIdx + 1}: $displayLine (建议改用 $token)',
+          );
+        } else {
+          offScaleInFile++;
+        }
+      }
+    }
+
+    if (offScaleInFile > 0) {
+      actualOffScaleCounts[relPath] = offScaleInFile;
+      totalOffScaleCalls += offScaleInFile;
+    }
+  }
+
+  exactViolationsOut?.addAll(exactMatchViolations);
+
+  final ratchet = evaluateSymmetricRatchet(
+    actualCounts: actualOffScaleCounts,
+    baseline: baseline,
+    formatRegression: (path, actual, allowed) =>
+        '$path: 裸透明度调用超出基线 (actual=$actual, baseline=$allowed)',
+    formatStale: (path, actual, allowed) =>
+        '$path: 裸透明度基线陈旧，请同步收紧 kRawOpacityBaseline (actual=$actual, baseline=$allowed)',
+  );
+
+  if (exactMatchViolations.isNotEmpty || ratchet.hasFailures) {
+    if (exactMatchViolations.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${exactMatchViolations.length} 处命中 AppOpacity 语义令牌的裸数字透明度调用（请改用 AppOpacity.*）：',
+      );
+      for (final v in exactMatchViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.regressions.isNotEmpty) {
+      reporter.error('[gates] 检测到新增非标尺裸透明度调用（请优先使用 AppOpacity 语义令牌）：');
+      for (final v in ratchet.regressions) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.staleEntries.isNotEmpty) {
+      reporter.error('[gates] 检测到陈旧的 kRawOpacityBaseline 基线条目（棘轮要求同步收紧或删除）：');
+      for (final v in ratchet.staleEntries) {
+        reporter.error('  - $v');
+      }
+    }
+    final totalFailures =
+        exactMatchViolations.length +
+        ratchet.regressions.length +
+        ratchet.staleEntries.length;
+    return reporter.fail('$totalFailures 处违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处标尺裸透明度违规，共 $totalOffScaleCalls 处基线内非标尺透明度调用，0 处新增回归，0 处陈旧基线。',
   );
   return reporter.pass();
 }

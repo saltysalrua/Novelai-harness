@@ -186,7 +186,9 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
                     rounded: true,
                     dotSize: 1.9,
                     gap: 1.4,
-                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    baseColor: colors.primary.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                     activeColor: colors.primary,
                   ),
                 ),
@@ -432,7 +434,9 @@ class _TimelineThoughtNodeState extends State<_TimelineThoughtNode> {
                 tier: AppTactileTier.micro,
                 onTap: () => setState(() => _showAll = true),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+                hoverColor: colors.mutedBackground.withValues(
+                  alpha: AppOpacity.mutedHover,
+                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.xs,
                   vertical: AppSpacing.xs,
@@ -499,7 +503,9 @@ class _TimelineFooterNode extends StatelessWidget {
                     rounded: true,
                     dotSize: 1.9,
                     gap: 1.4,
-                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    baseColor: colors.primary.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                     activeColor: colors.primary,
                   ),
                 ),

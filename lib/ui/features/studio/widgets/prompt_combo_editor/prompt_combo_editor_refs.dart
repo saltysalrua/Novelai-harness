@@ -150,16 +150,8 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
     }
   }
 
-  String _refTypeLabel(BuildContext context, NaiPreciseRefType type) {
-    final l10n = context.l10n;
-    return switch (type) {
-      NaiPreciseRefType.character => l10n.referenceTypeCharacter,
-      NaiPreciseRefType.characterAndStyle =>
-        l10n.referenceTypeCharacterAndStyle,
-      NaiPreciseRefType.style => l10n.referenceTypeStyle,
-      NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
-    };
-  }
+  String _refTypeLabel(BuildContext context, NaiPreciseRefType type) =>
+      preciseRefTypeLabelOf(context.l10n, type);
 
   Widget _buildReferenceGuidesSection(BuildContext context) {
     final colors = context.colors;

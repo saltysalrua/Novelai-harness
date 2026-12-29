@@ -170,7 +170,9 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                       rounded: true,
                       dotSize: 2.5,
                       gap: 2.0,
-                      baseColor: colors.primary.withValues(alpha: 0.25),
+                      baseColor: colors.primary.withValues(
+                        alpha: AppOpacity.borderSubtle,
+                      ),
                       activeColor: colors.primary,
                     ),
                   ),
@@ -525,11 +527,12 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
             },
           );
 
-    final media = MediaQuery.of(overlayContext);
+    final viewportSize = MediaQuery.sizeOf(overlayContext);
+    final viewportPadding = MediaQuery.paddingOf(overlayContext);
     final safeViewportWidth =
-        (media.size.width -
-                media.padding.left -
-                media.padding.right -
+        (viewportSize.width -
+                viewportPadding.left -
+                viewportPadding.right -
                 AppSpacing.md * 2)
             .clamp(240.0, 560.0)
             .toDouble();

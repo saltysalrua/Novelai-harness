@@ -617,7 +617,9 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                           rounded: true,
                           dotSize: 1.9,
                           gap: 1.4,
-                          baseColor: colors.primary.withValues(alpha: 0.25),
+                          baseColor: colors.primary.withValues(
+                            alpha: AppOpacity.borderSubtle,
+                          ),
                           activeColor: colors.primary,
                         ),
                       ),

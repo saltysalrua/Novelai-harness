@@ -182,7 +182,7 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
                         borderRadius: BorderRadius.circular(AppRadius.sm),
                         focusBorderRadius: BorderRadius.circular(AppRadius.sm),
                         hoverColor: colors.cardBackground.withValues(
-                          alpha: 0.55,
+                          alpha: AppOpacity.mutedSoft,
                         ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xs,

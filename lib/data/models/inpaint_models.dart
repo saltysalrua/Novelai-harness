@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 import 'package:flutter/foundation.dart' show immutable, listEquals;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// 矩形几何类型别名，供工具层在不直接导入 `dart:ui` 的前提下复用 `Rect`。
