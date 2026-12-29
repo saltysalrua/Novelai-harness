@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/anysearch_models.dart';
@@ -16,15 +17,22 @@ import 'package:novelai_harness/data/models/anysearch_models.dart';
 class AnySearchService {
   static final AnySearchService instance = AnySearchService._();
 
-  AnySearchService._() : _client = http.Client();
+  AnySearchService._() : _client = http.Client(), _ownsClient = true;
 
   /// 测试或自定义部署用构造
-  AnySearchService.forTesting({http.Client? client, String? baseUrl})
-    : _client = client ?? http.Client() {
+  @visibleForTesting
+  AnySearchService.forTesting({http.Client? httpClient, String? baseUrl})
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null {
     if (baseUrl != null) _baseUrl = baseUrl;
   }
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   String _baseUrl = 'https://api.anysearch.com';
 

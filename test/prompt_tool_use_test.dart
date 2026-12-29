@@ -111,7 +111,7 @@ void main() {
     draft.syncFromForm();
     draft.switchProvider('relay');
     expect(draft.promptToolUse, isTrue);
-    final service = ConfigService();
+    final service = ConfigService.forTesting();
     await service.saveConfig(
       AppConfig(llmProviders: draft.providers, activeLlmProviderId: 'other'),
     );

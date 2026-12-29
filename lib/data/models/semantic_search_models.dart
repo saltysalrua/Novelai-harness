@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 语义向量化协议类型
@@ -96,6 +97,7 @@ class SemanticSearchPreset {
 ///
 /// 敏感密钥 ([embeddingApiKey] / [rerankApiKey]) 持久化时由 ConfigService
 /// 写入 SecretStore，绝不混入普通偏好 JSON。
+@immutable
 class SemanticSearchConfig {
   static const String defaultDanbooruRemoteUrl =
       'https://sakizuki-danboorusearch.hf.space/api';

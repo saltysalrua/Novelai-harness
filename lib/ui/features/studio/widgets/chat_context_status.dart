@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -147,12 +148,24 @@ class ChatContextStatus extends StatelessWidget {
                             activeColor: progressColor,
                           ),
                         )
-                      : CircularProgressIndicator(
+                      : TweenAnimationBuilder<double>(
                           key: const ValueKey(false),
-                          value: usage.fraction.clamp(0.0, 1.0),
-                          strokeWidth: 2.0,
-                          backgroundColor: colors.borderDefault,
-                          color: progressColor,
+                          tween: Tween<double>(
+                            end: usage.fraction.clamp(0.0, 1.0),
+                          ),
+                          duration: AppMotion.resolveDuration(
+                            context,
+                            AppMotionDurations.fast,
+                          ),
+                          curve: AppMotionCurves.smoothOut,
+                          builder: (context, animatedValue, _) =>
+                              CircularProgressIndicator(
+                                value: animatedValue.clamp(0.0, 1.0),
+                                strokeWidth: 2.0,
+                                strokeCap: StrokeCap.round,
+                                backgroundColor: colors.borderDefault,
+                                color: progressColor,
+                              ),
                         ),
                 ),
               ),
@@ -363,14 +376,12 @@ class _ContextWindowCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: LinearProgressIndicator(
-              value: fraction,
-              minHeight: 6,
-              backgroundColor: colors.borderSubtle,
-              color: barColor,
-            ),
+          AppProgressBar(
+            value: fraction,
+            height: 6,
+            radius: AppRadius.pill,
+            color: barColor,
+            backgroundColor: colors.borderSubtle,
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(

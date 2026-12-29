@@ -369,6 +369,33 @@ class ConfigSecretCoordinator {
     return (profiles: profiles, activeId: active.id, activeKey: active.apiKey);
   }
 
+  Future<String> _resolveSecretKey({
+    required String secretKey,
+    required String legacyApiKey,
+    required void Function() onWriteFailure,
+  }) async {
+    final secretRead = await _readSecretValue(secretKey);
+    final storedKey = secretRead.value;
+    if (storedKey != null && storedKey.isNotEmpty) {
+      return storedKey;
+    }
+    if (legacyApiKey.isNotEmpty) {
+      if (secretRead.readable) {
+        try {
+          await _secretStore.write(secretKey, legacyApiKey);
+          _activeLoadSnapshot?[secretKey] = legacyApiKey;
+        } on SecretStoreException catch (error) {
+          warning ??= error;
+          onWriteFailure();
+        }
+      } else {
+        onWriteFailure();
+      }
+      return legacyApiKey;
+    }
+    return '';
+  }
+
   Future<String> _resolveNovelAiProfileKey(
     NovelAiApiKeyProfile parsed, {
     required String legacyKey,
@@ -377,27 +404,11 @@ class ConfigSecretCoordinator {
     if (parsed.id == NovelAiApiKeyProfile.defaultId && legacyKey.isNotEmpty) {
       return legacyKey;
     }
-    final secretKey = ConfigStorageKeys.novelAiKeySecretKey(parsed.id);
-    final secretRead = await _readSecretValue(secretKey);
-    final storedKey = secretRead.value;
-    if (storedKey != null && storedKey.isNotEmpty) {
-      return storedKey;
-    }
-    if (parsed.apiKey.isNotEmpty) {
-      if (secretRead.readable) {
-        try {
-          await _secretStore.write(secretKey, parsed.apiKey);
-          _activeLoadSnapshot?[secretKey] = parsed.apiKey;
-        } on SecretStoreException catch (error) {
-          warning ??= error;
-          onWriteFailure();
-        }
-      } else {
-        onWriteFailure();
-      }
-      return parsed.apiKey;
-    }
-    return '';
+    return _resolveSecretKey(
+      secretKey: ConfigStorageKeys.novelAiKeySecretKey(parsed.id),
+      legacyApiKey: parsed.apiKey,
+      onWriteFailure: onWriteFailure,
+    );
   }
 
   /// 加载多供应商列表并从 SecretStore 恢复/迁移 API Key；为空时迁移旧单配置。
@@ -454,29 +465,11 @@ class ConfigSecretCoordinator {
   Future<String> _resolveProviderApiKey(
     LlmProviderConfig parsed, {
     required void Function() onWriteFailure,
-  }) async {
-    final secretKey = ConfigStorageKeys.llmProviderApiKeySecretKey(parsed.id);
-    final secretRead = await _readSecretValue(secretKey);
-    final storedKey = secretRead.value;
-    if (storedKey != null && storedKey.isNotEmpty) {
-      return storedKey;
-    }
-    if (parsed.apiKey.isNotEmpty) {
-      if (secretRead.readable) {
-        try {
-          await _secretStore.write(secretKey, parsed.apiKey);
-          _activeLoadSnapshot?[secretKey] = parsed.apiKey;
-        } on SecretStoreException catch (error) {
-          warning ??= error;
-          onWriteFailure();
-        }
-      } else {
-        onWriteFailure();
-      }
-      return parsed.apiKey;
-    }
-    return '';
-  }
+  }) => _resolveSecretKey(
+    secretKey: ConfigStorageKeys.llmProviderApiKeySecretKey(parsed.id),
+    legacyApiKey: parsed.apiKey,
+    onWriteFailure: onWriteFailure,
+  );
 
   Future<List<LlmProviderConfig>> _buildLegacyProviders(
     SharedPreferences prefs, {

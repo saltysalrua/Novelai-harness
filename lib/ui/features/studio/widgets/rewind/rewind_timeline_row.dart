@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -64,111 +65,119 @@ class RewindGraphRowTile extends StatelessWidget {
         ? colors.textPrimary
         : colors.textSecondary;
 
-    return Stack(
-      children: [
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: graphWidth,
-          child: CustomPaint(
-            painter: RewindGitGraphPainter(
-              row: row,
-              isSelected: isSelected,
-              nodeCenterY: nodeCenterY,
-              primaryColor: colors.primary,
-              cardBackground: colors.cardBackground,
-              mutedRailColor: colors.textMuted.withValues(alpha: 0.45),
-              branchLaneColors: branchColors,
+    return AppTactileSurface(
+      key: ValueKey('rewind_graph_node_${node.id}'),
+      tier: AppTactileTier.row,
+      onTap: onTap,
+      borderRadius: radius,
+      focusBorderRadius: radius,
+      padding: EdgeInsets.zero,
+      backgroundColor: isSelected
+          ? colors.primaryTint.withValues(alpha: 0.50)
+          : null,
+      hoverColor: isSelected
+          ? colors.primaryTint.withValues(alpha: 0.56)
+          : colors.mutedBackground.withValues(alpha: 0.65),
+      borderColor: isSelected ? colors.primary.withValues(alpha: 0.35) : null,
+      semanticButton: true,
+      semanticSelected: isSelected,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: graphWidth,
+            child: CustomPaint(
+              painter: RewindGitGraphPainter(
+                row: row,
+                isSelected: isSelected,
+                nodeCenterY: nodeCenterY,
+                primaryColor: colors.primary,
+                cardBackground: colors.cardBackground,
+                mutedRailColor: colors.textMuted.withValues(alpha: 0.45),
+                branchLaneColors: branchColors,
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: EdgeInsets.only(left: graphWidth + AppSpacing.xs),
-          child: AppTactileSurface(
-            key: ValueKey('rewind_graph_node_${node.id}'),
-            tier: AppTactileTier.row,
-            onTap: onTap,
-            borderRadius: radius,
-            focusBorderRadius: radius,
-            padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: verticalPad,
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              graphWidth + AppSpacing.xs + AppSpacing.sm,
+              verticalPad,
+              AppSpacing.sm,
+              verticalPad,
             ),
-            backgroundColor: isSelected
-                ? colors.primaryTint.withValues(alpha: 0.50)
-                : null,
-            hoverColor: isSelected
-                ? colors.primaryTint.withValues(alpha: 0.56)
-                : colors.mutedBackground.withValues(alpha: 0.65),
-            borderColor: isSelected
-                ? colors.primary.withValues(alpha: 0.35)
-                : null,
-            semanticButton: true,
-            semanticSelected: isSelected,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        primaryText,
-                        maxLines: isSelected ? 3 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: compact ? 13 : 12.5,
-                          fontWeight: node.isOnActivePath || isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: titleColor,
-                          height: 1.38,
+            child: AnimatedSize(
+              duration: AppMotion.resolveDuration(
+                context,
+                AppMotionDurations.quick,
+              ),
+              curve: AppMotionCurves.smoothOut,
+              alignment: Alignment.topLeft,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          primaryText,
+                          maxLines: isSelected ? 3 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 13 : 12.5,
+                            fontWeight: node.isOnActivePath || isSelected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: titleColor,
+                            height: 1.38,
+                          ),
                         ),
                       ),
-                    ),
-                    if (node.isHead) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      AppBadge.pill(
-                        label: l10n.rewindCurrentBadge,
-                        variant: AppBadgeVariant.primary,
-                        fontSize: 10,
-                      ),
-                    ],
-                    if (formattedTime.isNotEmpty) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Text(
-                        formattedTime,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: AppTheme.monoFontFamily,
-                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          color: colors.textMuted,
+                      if (node.isHead) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        AppBadge.pill(
+                          label: l10n.rewindCurrentBadge,
+                          variant: AppBadgeVariant.primary,
+                          fontSize: 10,
                         ),
-                      ),
+                      ],
+                      if (formattedTime.isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          formattedTime,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: AppTheme.monoFontFamily,
+                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-                if (secondaryText.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    secondaryText,
-                    maxLines: isSelected ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 12 : 11.5,
-                      color: colors.textMuted,
-                      height: 1.35,
-                    ),
                   ),
+                  if (secondaryText.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      secondaryText,
+                      maxLines: isSelected ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: compact ? 12 : 11.5,
+                        color: colors.textMuted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

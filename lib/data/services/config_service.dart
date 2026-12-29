@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
@@ -518,10 +519,16 @@ abstract class _ConfigServiceCore {
 /// 配置持久化与自适应加载服务
 class ConfigService extends _ConfigServiceCore
     with _ConfigServiceStudioPrefsMixin {
-  ConfigService({super.imageStorageDirectoryService, super.secretStore});
+  ConfigService._();
+
+  @visibleForTesting
+  ConfigService.forTesting({
+    super.imageStorageDirectoryService,
+    super.secretStore,
+  });
 
   /// 应用内默认共享实例，确保窗口服务与 ViewModel 复用统一配置与写入队列。
-  static final ConfigService instance = ConfigService();
+  static final ConfigService instance = ConfigService._();
 
   /// UI 缩放安全档位：钳到合法范围并防御 NaN/无穷 (损坏的持久化值回退 1.0)
   static double clampUiZoom(double value) => clampUiZoomValue(value);

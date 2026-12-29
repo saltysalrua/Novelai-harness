@@ -1,6 +1,8 @@
 /// NovelAI 多角色提示词与位置布局模型 (V4+ 多角色隔离)。
 library;
 
+import 'package:flutter/foundation.dart' show immutable;
+
 /// 多角色自动布局 (归一化坐标 X=水平 Y=垂直，与 Aaalice NAI Launcher 的
 /// CharacterPositionLayout 规则一致)
 abstract final class NaiCharacterPositionLayout {
@@ -87,6 +89,7 @@ enum NaiCharacterGender {
 /// 仅 V4 及以上模型生效：发送 characterPrompts 与 v4_prompt 的
 /// char_captions，v3 模型会直接忽略。位置默认由 AI 自动布局，
 /// 开启自定义后按 5x5 网格坐标发送。
+@immutable
 class NaiCharacterPrompt {
   /// 8 位十六进制短 ID，供 UI 与 Agent 工具稳定引用
   final String id;
@@ -215,4 +218,29 @@ class NaiCharacterPrompt {
       positionY: parseDouble('positionY', 0.5),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NaiCharacterPrompt &&
+          id == other.id &&
+          name == other.name &&
+          prompt == other.prompt &&
+          negativePrompt == other.negativePrompt &&
+          enabled == other.enabled &&
+          useCustomPosition == other.useCustomPosition &&
+          positionX == other.positionX &&
+          positionY == other.positionY;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    prompt,
+    negativePrompt,
+    enabled,
+    useCustomPosition,
+    positionX,
+    positionY,
+  );
 }

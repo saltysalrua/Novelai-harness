@@ -10,7 +10,10 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show immutable;
+
 /// 工作台单张图生图底图配置
+@immutable
 class NaiImg2ImgReference {
   static const double defaultStrength = 0.70;
   static const double defaultNoise = 0.00;
@@ -82,4 +85,27 @@ class NaiImg2ImgReference {
       enabled: enabled ?? this.enabled,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NaiImg2ImgReference &&
+          identical(imageBytes, other.imageBytes) &&
+          fileName == other.fileName &&
+          width == other.width &&
+          height == other.height &&
+          strength == other.strength &&
+          noise == other.noise &&
+          enabled == other.enabled;
+
+  @override
+  int get hashCode => Object.hash(
+    identityHashCode(imageBytes),
+    fileName,
+    width,
+    height,
+    strength,
+    noise,
+    enabled,
+  );
 }

@@ -288,20 +288,6 @@ abstract final class SessionLogStore {
     return (file: prepared.file, info: prepared.info);
   }
 
-  static ({File file, SessionInfo info}) createSessionFileSync({
-    required Directory baseDir,
-    required int sessionVersion,
-    String? title,
-  }) {
-    final prepared = _prepareSessionFile(
-      baseDir: baseDir,
-      sessionVersion: sessionVersion,
-      title: title,
-    );
-    prepared.file.writeAsStringSync(prepared.headerJson, flush: true);
-    return (file: prepared.file, info: prepared.info);
-  }
-
   /// 8 位十六进制短 ID (Pi 条目 ID 风格)
   static String hexId(int length) {
     const chars = '0123456789abcdef';

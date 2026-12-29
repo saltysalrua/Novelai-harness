@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
@@ -17,6 +18,7 @@ enum PromptLibrarySyncMode {
 }
 
 /// 词库云同步连接配置
+@immutable
 class PromptLibrarySyncConfig {
   /// 自动云同步允许的定时检查间隔选项 (0 表示仅启动与变更时同步)
   static const List<int> allowedAutoSyncIntervals = [0, 5, 15, 30, 60];
@@ -98,6 +100,7 @@ class PromptLibrarySyncConfig {
 }
 
 /// 本地预览图文件哈希缓存条目 (避免重复计算未变更图片的 SHA-256)
+@immutable
 class PromptPreviewHashCacheEntry {
   final String sha256;
   final String ext;
@@ -140,6 +143,7 @@ class PromptPreviewHashCacheEntry {
 }
 
 /// 本地持久化同步状态 (删除墓碑 + 哈希缓存 + 上次同步元信息)
+@immutable
 class PromptLibrarySyncState {
   final DateTime? lastSyncAt;
   final int lastRevision;
@@ -223,6 +227,7 @@ class PromptLibrarySyncState {
 }
 
 /// 远端同步精准参考条目（图片内容以 SHA-256 存入 sync_images 去重）
+@immutable
 class RemotePreciseRefRecord {
   final String id;
   final String imageHash;
@@ -303,6 +308,7 @@ class RemotePreciseRefRecord {
 }
 
 /// 远端同步 Vibe Transfer 条目（原图/缩略图按 SHA-256 存 sync_images，编码向量直存）
+@immutable
 class RemoteVibeRefRecord {
   final String id;
   final String displayName;
@@ -414,6 +420,7 @@ class RemoteVibeRefRecord {
 }
 
 /// 远端词条同步协议实体 (含删除墓碑与内容哈希)
+@immutable
 class RemotePromptEntryRecord {
   final String id;
   final String title;
@@ -725,6 +732,7 @@ class RemotePromptEntryRecord {
 }
 
 /// 云端健康检查统计响应
+@immutable
 class PromptLibrarySyncHealth {
   final String namespace;
   final int revision;

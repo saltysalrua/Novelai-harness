@@ -250,7 +250,7 @@ void main() {
 
   test('配置默认值、copyWith 与持久化往返', () async {
     SharedPreferences.setMockInitialValues({});
-    final service = ConfigService();
+    final service = ConfigService.forTesting();
     expect((await service.loadConfig()).imageSaveTemplate, '');
     const template = '{model}/{date:yyyy-MM-dd}/{seed}';
     await service.saveConfig(

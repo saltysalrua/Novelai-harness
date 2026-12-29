@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 
 /// 增量流式文本缓冲：使用 [StringBuffer] 避免每 token 拷贝整段字符串，
@@ -102,7 +101,11 @@ class StreamingTextController extends ChangeNotifier
   String? _notice;
 
   /// 增量批量刷新计时器 (40ms 窗口合并连续 token 增量)
-  Timer? _flushTimer;
+  late final DebouncedAction _flushDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 40),
+    isAlive: () => isAlive,
+    onFire: _onFlush,
+  );
   bool _dirty = false;
 
   /// 当前思考链累积文本
@@ -154,13 +157,10 @@ class StreamingTextController extends ChangeNotifier
   }
 
   void _scheduleFlush() {
-    final timer = _flushTimer;
-    if (timer != null && timer.isActive) return;
-    _flushTimer = Timer(const Duration(milliseconds: 40), _onFlush);
+    _flushDebounce.coalesce();
   }
 
   void _onFlush() {
-    _flushTimer = null;
     if (!_dirty) return;
     _dirty = false;
     notifyListeners();
@@ -168,8 +168,7 @@ class StreamingTextController extends ChangeNotifier
 
   /// 取消挂起的批量刷新，立即通知局部监听者
   void _notifyNow() {
-    _flushTimer?.cancel();
-    _flushTimer = null;
+    _flushDebounce.cancel();
     _dirty = false;
     notifyListeners();
   }
@@ -177,8 +176,7 @@ class StreamingTextController extends ChangeNotifier
   @override
   void dispose() {
     markDisposed();
-    _flushTimer?.cancel();
-    _flushTimer = null;
+    _flushDebounce.dispose();
     super.dispose();
   }
 }

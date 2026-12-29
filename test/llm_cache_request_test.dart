@@ -633,7 +633,7 @@ void main() {
         cacheConfig: LlmCacheConfig(affinity: LlmCacheAffinity.openrouter),
       );
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -644,8 +644,8 @@ void main() {
             200,
           ),
         ),
-        modelsDevCatalog: ModelsDevCatalog(
-          client: MockClient((_) async => http.Response('{}', 200)),
+        modelsDevCatalog: ModelsDevCatalog.forTesting(
+          httpClient: MockClient((_) async => http.Response('{}', 200)),
         ),
       );
       addTearDown(fetcher.close);

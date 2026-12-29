@@ -103,8 +103,7 @@ mixin _BoardControllerActionsMixin on _BoardControllerBase {
         return;
       }
       if (_pendingAnnotationPersist?.imageId == targetNode!.image.id) {
-        _annotationPersistDebounceTimer?.cancel();
-        _annotationPersistDebounceTimer = null;
+        _annotationPersistDebounce.cancel();
         _pendingAnnotationPersist = null;
       } else if (_pendingAnnotationPersist != null) {
         await _flushAnnotationPersist();

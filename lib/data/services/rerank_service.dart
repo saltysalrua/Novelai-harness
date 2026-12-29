@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
@@ -16,12 +17,15 @@ import 'package:novelai_harness/data/models/semantic_search_models.dart';
 class RerankService {
   static final RerankService instance = RerankService._();
 
-  RerankService._() : _client = http.Client();
+  RerankService._() : _client = http.Client(), _ownsClient = true;
 
-  RerankService.forTesting({http.Client? client})
-    : _client = client ?? http.Client();
+  @visibleForTesting
+  RerankService.forTesting({http.Client? httpClient})
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
 
   final http.Client _client;
+  final bool _ownsClient;
 
   static const Duration _timeout = Duration(seconds: 20);
   static const int _cacheCapacity = 128;
@@ -144,5 +148,7 @@ class RerankService {
     return res.first.relevanceScore;
   }
 
-  void dispose() => _client.close();
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 }

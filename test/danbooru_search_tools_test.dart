@@ -15,7 +15,7 @@ DanbooruSearchService _svc({
 }) {
   return DanbooruSearchService.forTesting(
     baseUrl: 'http://test/api',
-    client: MockClient((request) async {
+    httpClient: MockClient((request) async {
       final body = routes['${request.method} ${request.url.path}'];
       return http.Response.bytes(
         utf8.encode(body ?? '{}'),
@@ -126,7 +126,7 @@ void main() {
       final tool = DanbooruRelatedTagsTool(
         service: DanbooruSearchService.forTesting(
           baseUrl: 'http://test/api',
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             captured = jsonDecode(request.body) as Map<String, dynamic>;
             return http.Response.bytes(utf8.encode('{"results": []}'), 200);
           }),
@@ -242,7 +242,7 @@ void main() {
       final tool = DanbooruTagsTool(
         service: DanbooruSearchService.forTesting(
           baseUrl: 'http://test/api',
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             captured = jsonDecode(request.body) as Map<String, dynamic>;
             return http.Response.bytes(
               utf8.encode(
@@ -290,7 +290,7 @@ void main() {
       final tool = DanbooruTagsTool(
         service: DanbooruSearchService.forTesting(
           baseUrl: 'http://test/api',
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             if (request.url.path.endsWith('/related')) {
               capturedRelated =
                   jsonDecode(request.body) as Map<String, dynamic>;

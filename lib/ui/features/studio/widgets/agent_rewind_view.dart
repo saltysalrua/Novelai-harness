@@ -58,6 +58,7 @@ class _AgentRewindViewState extends State<AgentRewindView> {
   final AppFloatingDockMotionController _blurMotionController =
       AppFloatingDockMotionController();
   final Map<String, GlobalKey> _rowKeys = {};
+  int _scrollRequestEpoch = 0;
   bool _busy = false;
 
   @override
@@ -69,7 +70,12 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       final graph = widget.controller.turnGraph;
       if (graph.headRowIndex >= 0 && graph.headRowIndex < graph.rows.length) {
         final headId = graph.rows[graph.headRowIndex].node.id;
-        _scrollToNode(headId, animate: false);
+        _scrollToNode(
+          headId,
+          rowIndex: graph.headRowIndex,
+          totalRows: graph.rows.length,
+          animate: false,
+        );
       } else if (_scrollController.hasClients &&
           _scrollController.position.hasContentDimensions) {
         _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
@@ -102,16 +108,96 @@ class _AgentRewindViewState extends State<AgentRewindView> {
     return '${two(local.hour)}:${two(local.minute)}';
   }
 
-  void _scrollToNode(String nodeId, {bool animate = true}) {
+  void _scrollToNode(
+    String nodeId, {
+    required int rowIndex,
+    required int totalRows,
+    bool animate = true,
+  }) {
+    final epoch = ++_scrollRequestEpoch;
+    _scrollToNodeAttempt(
+      nodeId,
+      rowIndex: rowIndex,
+      totalRows: totalRows,
+      animate: animate,
+      epoch: epoch,
+      remainingAttempts: 2,
+    );
+  }
+
+  void _scrollToNodeAttempt(
+    String nodeId, {
+    required int rowIndex,
+    required int totalRows,
+    required bool animate,
+    required int epoch,
+    required int remainingAttempts,
+  }) {
+    if (!mounted || epoch != _scrollRequestEpoch) return;
     final ctx = _rowKeys[nodeId]?.currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: animate
-            ? AppMotion.resolveDuration(context, AppMotionDurations.quick)
-            : Duration.zero,
-        curve: AppMotionCurves.smoothOut,
-        alignment: 0.5,
+      unawaited(
+        Scrollable.ensureVisible(
+          ctx,
+          duration: animate
+              ? AppMotion.resolveDuration(context, AppMotionDurations.quick)
+              : Duration.zero,
+          curve: AppMotionCurves.smoothOut,
+          alignment: 0.5,
+        ),
+      );
+      return;
+    }
+
+    if (remainingAttempts <= 0 ||
+        totalRows <= 1 ||
+        !_scrollController.hasClients ||
+        !_scrollController.position.hasContentDimensions) {
+      return;
+    }
+
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    if (maxExtent <= 0) return;
+
+    final ratio = (rowIndex / (totalRows - 1)).clamp(0.0, 1.0);
+    final targetOffset = (maxExtent * ratio).clamp(0.0, maxExtent);
+    final duration = animate
+        ? AppMotion.resolveDuration(context, AppMotionDurations.quick)
+        : Duration.zero;
+
+    if (duration == Duration.zero) {
+      _scrollController.jumpTo(targetOffset);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollToNodeAttempt(
+          nodeId,
+          rowIndex: rowIndex,
+          totalRows: totalRows,
+          animate: false,
+          epoch: epoch,
+          remainingAttempts: remainingAttempts - 1,
+        );
+      });
+    } else {
+      unawaited(
+        _scrollController
+            .animateTo(
+              targetOffset,
+              duration: duration,
+              curve: AppMotionCurves.smoothOut,
+            )
+            .then((_) {
+              if (!mounted || epoch != _scrollRequestEpoch) return;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _scrollToNodeAttempt(
+                  nodeId,
+                  rowIndex: rowIndex,
+                  totalRows: totalRows,
+                  animate: true,
+                  epoch: epoch,
+                  remainingAttempts: remainingAttempts - 1,
+                );
+              });
+            }),
       );
     }
   }
@@ -226,7 +312,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       final targetId = graph.rows[next].node.id;
       setState(() => _selectedNodeId = targetId);
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _scrollToNode(targetId),
+        (_) => _scrollToNode(
+          targetId,
+          rowIndex: next,
+          totalRows: graph.rows.length,
+        ),
       );
       return KeyEventResult.handled;
     }
@@ -237,7 +327,11 @@ class _AgentRewindViewState extends State<AgentRewindView> {
       final targetId = graph.rows[next].node.id;
       setState(() => _selectedNodeId = targetId);
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _scrollToNode(targetId),
+        (_) => _scrollToNode(
+          targetId,
+          rowIndex: next,
+          totalRows: graph.rows.length,
+        ),
       );
       return KeyEventResult.handled;
     }
@@ -435,97 +529,104 @@ class _AgentRewindViewState extends State<AgentRewindView> {
 
     return Material(
       color: colors.cardBackground,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: graph.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.only(
-                      top: topReserve,
-                      bottom: emptyBottomReserve,
-                    ),
-                    child: _buildEmptyState(l10n),
-                  )
-                : _buildGraphList(
-                    context,
-                    graph: graph,
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      topReserve + AppSpacing.xs,
-                      AppSpacing.md,
-                      bottomReserve + AppSpacing.sm,
-                    ),
-                  ),
-          ),
-          Positioned.fill(
-            child: AppFloatingHeaderScrim(
-              scrimHeight: topReserve + AppSpacing.sm,
-              stops: AppEdgeScrim.compactStops,
-              midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
-              useSafeArea: false,
-              header: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  0,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    AppIconButton(
-                      icon: Icons.arrow_back_rounded,
-                      tooltip: l10n.rewindBackTooltip,
-                      size: 36,
-                      iconSize: 18,
-                      radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.floating,
-                      backgroundColor: colors.elevatedBackground,
-                      onPressed: _busy ? null : widget.onBack,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        l10n.rewindTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: bottomReserve),
+        duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
+        curve: AppMotionCurves.smoothOut,
+        builder: (context, animatedBottomReserve, _) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: graph.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.only(
+                          top: topReserve,
+                          bottom: emptyBottomReserve,
+                        ),
+                        child: _buildEmptyState(l10n),
+                      )
+                    : _buildGraphList(
+                        context,
+                        graph: graph,
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          topReserve + AppSpacing.xs,
+                          AppSpacing.md,
+                          animatedBottomReserve + AppSpacing.sm,
                         ),
                       ),
+              ),
+              Positioned.fill(
+                child: AppFloatingHeaderScrim(
+                  scrimHeight: topReserve + AppSpacing.sm,
+                  stops: AppEdgeScrim.compactStops,
+                  midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
+                  useSafeArea: false,
+                  header: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                      AppSpacing.md,
+                      0,
                     ),
-                  ],
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        AppIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: l10n.rewindBackTooltip,
+                          size: 36,
+                          iconSize: 18,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.floating,
+                          backgroundColor: colors.elevatedBackground,
+                          onPressed: _busy ? null : widget.onBack,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            l10n.rewindTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Positioned.fill(
-            child: AppFloatingFooterScrim(
-              scrimHeight: bottomReserve + AppSpacing.md,
-              stops: AppEdgeScrim.compactStops,
-              midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
-              useSafeArea: false,
-              footer: RewindDesktopActionBar(
-                plan: plan,
-                busy: _busy,
-                onCancel: widget.onBack,
-                onCheckoutHere: () {
-                  if (plan != null) {
-                    unawaited(_executeAction(plan.node, editPrompt: false));
-                  }
-                },
-                onEditPrompt: () {
-                  if (plan != null) {
-                    unawaited(_executeAction(plan.node, editPrompt: true));
-                  }
-                },
+              Positioned.fill(
+                child: AppFloatingFooterScrim(
+                  scrimHeight: animatedBottomReserve + AppSpacing.md,
+                  stops: AppEdgeScrim.compactStops,
+                  midStopAlpha: AppEdgeScrim.compactMidStopAlpha,
+                  useSafeArea: false,
+                  footer: RewindDesktopActionBar(
+                    plan: plan,
+                    busy: _busy,
+                    onCancel: widget.onBack,
+                    onCheckoutHere: () {
+                      if (plan != null) {
+                        unawaited(_executeAction(plan.node, editPrompt: false));
+                      }
+                    },
+                    onEditPrompt: () {
+                      if (plan != null) {
+                        unawaited(_executeAction(plan.node, editPrompt: true));
+                      }
+                    },
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

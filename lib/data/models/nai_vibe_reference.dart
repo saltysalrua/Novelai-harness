@@ -12,6 +12,7 @@
 library;
 
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show immutable, mapEquals;
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// Vibe 参考数据来源
@@ -30,6 +31,7 @@ enum NaiVibeSourceType {
 }
 
 /// 单条 Vibe Transfer 参考配置
+@immutable
 class NaiVibeReference {
   static const double defaultStrength = 0.6;
   static const double defaultInfoExtracted = 1.0;
@@ -181,4 +183,42 @@ class NaiVibeReference {
     if (total == 0.0 || total <= 1.0) return List<double>.from(strengths);
     return strengths.map((v) => v / total).toList();
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NaiVibeReference &&
+          id == other.id &&
+          displayName == other.displayName &&
+          sourceType == other.sourceType &&
+          identical(rawImageBytes, other.rawImageBytes) &&
+          identical(thumbnailBytes, other.thumbnailBytes) &&
+          mapEquals(encodingsByModel, other.encodingsByModel) &&
+          mapEquals(
+            encodedInfoExtractedByModel,
+            other.encodedInfoExtractedByModel,
+          ) &&
+          strength == other.strength &&
+          informationExtracted == other.informationExtracted &&
+          enabled == other.enabled;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    displayName,
+    sourceType,
+    identityHashCode(rawImageBytes),
+    identityHashCode(thumbnailBytes),
+    Object.hashAllUnordered(
+      encodingsByModel.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
+    Object.hashAllUnordered(
+      encodedInfoExtractedByModel.entries.map(
+        (e) => Object.hash(e.key, e.value),
+      ),
+    ),
+    strength,
+    informationExtracted,
+    enabled,
+  );
 }

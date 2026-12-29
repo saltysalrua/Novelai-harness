@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 外置附件在云同步导出时的元信息（免 Base64 往返与提前内存缓冲）
@@ -10,6 +11,7 @@ typedef SessionExternalAttachmentMeta = ({
 });
 
 /// 会话元数据信息 (供会话管理列表展示与操作)
+@immutable
 class SessionInfo {
   final String id;
   final String filePath;
@@ -228,8 +230,6 @@ class SessionBranchOverview {
   });
 
   int get totalBranches => branches.length;
-  bool get hasMultipleBranches =>
-      branches.length > 1 || continuationBranches.isNotEmpty;
 }
 
 /// `.context.json` 中保留的叶子指针键：记录当前活跃分支的末端条目 ID，
@@ -238,6 +238,7 @@ const String kSessionLeafEntryIdKey = r'harness$leafEntryId';
 
 /// 会话轮次级 Git Graph 节点：将一次用户提问及其紧随的线性回复链归并为一个节点；
 /// 若同轮回复产生多版本分叉，则派生出 `isReplyBranch == true` 的回复分支子节点。
+@immutable
 class SessionTurnNode {
   final String id;
   final String? parentNodeId;

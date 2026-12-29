@@ -10,11 +10,21 @@ import 'package:novelai_harness/data/models/novelai_models.dart';
 /// 提供每个模型的深度思考能力、输入模态、上下文窗口与最大输出 tokens
 /// 等经过验证的权威数据，替代本地硬编码的猜测式能力判断。
 class ModelsDevCatalog {
-  ModelsDevCatalog({http.Client? client}) : _client = client ?? http.Client();
+  ModelsDevCatalog._() : _client = http.Client(), _ownsClient = true;
 
-  static final ModelsDevCatalog instance = ModelsDevCatalog();
+  @visibleForTesting
+  ModelsDevCatalog.forTesting({http.Client? httpClient})
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
+
+  static final ModelsDevCatalog instance = ModelsDevCatalog._();
 
   final http.Client _client;
+  final bool _ownsClient;
+
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 
   /// 小写索引键 -> 候选模型条目 (同一 id 可能出现在多个供应商下)，加载成功后缓存
   Future<Map<String, List<ModelsDevModelInfo>>>? _loading;

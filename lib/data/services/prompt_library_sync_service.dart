@@ -22,6 +22,8 @@ export 'package:novelai_harness/data/services/prompt_library/prompt_library_merg
 /// - 强制上传覆盖云端 / 强制拉取覆盖本地
 /// - 单飞锁防止并发同步冲突
 class PromptLibrarySyncService {
+  /// 保留公开构造作为单例规约的显式 DI 例外：`StudioViewModel` 在生产初始化时会
+  /// 注入作用域化的 [PromptLibraryService] 实例。
   PromptLibrarySyncService({
     PromptLibraryService? libraryService,
     http.Client? httpClient,

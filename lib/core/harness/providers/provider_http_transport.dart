@@ -319,6 +319,7 @@ class ProviderHttpTransport {
     http.StreamedResponse response, {
     Duration timeout = requestStartupTimeout,
     Completer<void>? abortTrigger,
+    String Function(String rawBody)? formatErrorBody,
   }) async {
     final retrySignals = parseRetryHeaders(response.headers);
     final transient =
@@ -331,7 +332,10 @@ class ProviderHttpTransport {
         abortTrigger: abortTrigger,
         timeoutMessage: '读取错误响应超时',
       );
-      final summary = summarizeHttpErrorBody(response.statusCode, errBody);
+      final bodyText = formatErrorBody != null
+          ? formatErrorBody(errBody)
+          : errBody;
+      final summary = summarizeHttpErrorBody(response.statusCode, bodyText);
       return ErrorEvent(
         'LLM API 响应错误 (HTTP ${response.statusCode}): $summary',
         transient: transient,

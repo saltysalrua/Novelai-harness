@@ -134,7 +134,7 @@ class AppTooltip extends StatefulWidget {
 
 class _AppTooltipState extends State<AppTooltip>
     with SingleTickerProviderStateMixin {
-  static const Duration _coldEnterDuration = Duration(milliseconds: 140);
+  static const Duration _coldEnterDuration = AppMotionDurations.compactState;
   static const Duration _defaultShowDuration = Duration(milliseconds: 1600);
 
   // 与 Flutter RawTooltip 一致，鼠标只走悬停，避免长按抢走点击或拖拽。
@@ -341,33 +341,30 @@ class _AppTooltipState extends State<AppTooltip>
       ),
     );
 
-    final Widget animatedBubble = _instantShow
-        ? bubble
+    Widget buildPositioned(double entranceProgress, Widget child) {
+      return CustomSingleChildLayout(
+        delegate: _AppTooltipPositionDelegate(
+          targetRect: anchorRect,
+          verticalOffset: widget.verticalOffset,
+          preferBelow: widget.preferBelow,
+          entranceProgress: entranceProgress,
+        ),
+        child: child,
+      );
+    }
+
+    final Widget positionedBubble = _instantShow
+        ? buildPositioned(1.0, bubble)
         : AnimatedBuilder(
             animation: _curved,
             builder: (context, child) {
               final t = _curved.value.clamp(0.0, 1.0);
-              final dy = (widget.preferBelow ? -4.0 : 4.0) * (1.0 - t);
-              return Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, dy), child: child),
-              );
+              return buildPositioned(t, Opacity(opacity: t, child: child));
             },
             child: bubble,
           );
 
-    return Positioned.fill(
-      child: IgnorePointer(
-        child: CustomSingleChildLayout(
-          delegate: _AppTooltipPositionDelegate(
-            targetRect: anchorRect,
-            verticalOffset: widget.verticalOffset,
-            preferBelow: widget.preferBelow,
-          ),
-          child: animatedBubble,
-        ),
-      ),
-    );
+    return Positioned.fill(child: IgnorePointer(child: positionedBubble));
   }
 
   @override
@@ -432,11 +429,13 @@ class _AppTooltipPositionDelegate extends SingleChildLayoutDelegate {
   final Rect targetRect;
   final double verticalOffset;
   final bool preferBelow;
+  final double entranceProgress;
 
   const _AppTooltipPositionDelegate({
     required this.targetRect,
     required this.verticalOffset,
     required this.preferBelow,
+    required this.entranceProgress,
   });
 
   @override
@@ -461,18 +460,18 @@ class _AppTooltipPositionDelegate extends SingleChildLayoutDelegate {
         belowY + childSize.height <= size.height - _viewportMargin;
     final fitsAbove = aboveY >= _viewportMargin;
 
-    double dy;
-    if (preferBelow) {
-      dy = fitsBelow ? belowY : (fitsAbove ? aboveY : belowY);
-    } else {
-      dy = fitsAbove ? aboveY : (fitsBelow ? belowY : aboveY);
-    }
+    final bool placedBelow = preferBelow
+        ? (fitsBelow || !fitsAbove)
+        : (!fitsAbove && fitsBelow);
+    final double resolvedY = placedBelow ? belowY : aboveY;
 
     final maxY = (size.height - childSize.height - _viewportMargin).clamp(
       _viewportMargin,
       double.infinity,
     );
-    dy = dy.clamp(_viewportMargin, maxY);
+    final double slideDy =
+        (placedBelow ? -4.0 : 4.0) * (1.0 - entranceProgress);
+    final double dy = resolvedY.clamp(_viewportMargin, maxY) + slideDy;
 
     return Offset(dx, dy);
   }
@@ -481,5 +480,6 @@ class _AppTooltipPositionDelegate extends SingleChildLayoutDelegate {
   bool shouldRelayout(covariant _AppTooltipPositionDelegate oldDelegate) =>
       oldDelegate.targetRect != targetRect ||
       oldDelegate.verticalOffset != verticalOffset ||
-      oldDelegate.preferBelow != preferBelow;
+      oldDelegate.preferBelow != preferBelow ||
+      oldDelegate.entranceProgress != entranceProgress;
 }

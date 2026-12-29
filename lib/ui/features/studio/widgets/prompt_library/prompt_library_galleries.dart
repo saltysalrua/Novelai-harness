@@ -700,7 +700,10 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
       onActionPressed: isCompletelyEmpty
           ? null
           : () {
-              _mutateState(_searchController.clear);
+              _mutateState(() {
+                _searchController.clear();
+                _clearSearchQueryState();
+              });
             },
     );
   }
@@ -727,6 +730,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         } else {
           _mutateState(() {
             _searchController.clear();
+            _clearSearchQueryState();
             _selectedCategory = PromptComboCategories.allSentinel;
             _activeSeriesFilter = null;
           });

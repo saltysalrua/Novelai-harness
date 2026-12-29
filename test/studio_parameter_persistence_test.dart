@@ -127,7 +127,7 @@ void main() {
         ],
       ),
     );
-    final restored = await ConfigService().loadStudioBootPrefs(
+    final restored = await ConfigService.forTesting().loadStudioBootPrefs(
       const AppConfig(),
     );
     expect(restored.generation.toJson(), _generation.toJson());

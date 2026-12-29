@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 工具并发调度模式：`parallel` 允许同轮无依赖工具并发执行，`sequential` 保证串行执行。
@@ -87,13 +89,13 @@ class CustomAgentTool extends AgentTool {
 
   factory CustomAgentTool.fromJson(Map<String, dynamic> json) =>
       CustomAgentTool(
-        name: json['name'] as String? ?? 'custom_tool',
-        label: json['label'] as String? ?? '自定义工具',
-        description: json['description'] as String? ?? '',
-        parameters: json['parameters'] is Map<String, dynamic>
-            ? json['parameters'] as Map<String, dynamic>
-            : const {'type': 'object', 'properties': <String, dynamic>{}},
-        outputTemplate: json['outputTemplate'] as String? ?? '',
+        name: parseOptionalStringArg(json['name']) ?? 'custom_tool',
+        label: parseOptionalStringArg(json['label']) ?? '自定义工具',
+        description: parseOptionalStringArg(json['description']) ?? '',
+        parameters:
+            parseMapArg(json['parameters']) ??
+            const {'type': 'object', 'properties': <String, dynamic>{}},
+        outputTemplate: parseOptionalStringArg(json['outputTemplate']) ?? '',
       );
 }
 
@@ -143,10 +145,11 @@ class ToolRegistry {
   }
   final specs = <Map<String, dynamic>>[];
   for (final item in raw) {
-    if (item is! Map) {
+    final spec = parseMapArg(item);
+    if (spec == null) {
       return (specs: const [], error: '$key 必须是非空对象数组。');
     }
-    specs.add(item.cast<String, dynamic>());
+    specs.add(spec);
   }
   return (specs: specs, error: null);
 }

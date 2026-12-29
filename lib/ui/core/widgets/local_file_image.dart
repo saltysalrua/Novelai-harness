@@ -1,7 +1,7 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:novelai_harness/ui/core/widgets/evicting_image_state_mixin.dart';
 
 /// Shared UI image helper for creating a local file [ImageProvider] (with
 /// optional decode-time resizing) without requiring feature widgets to import
@@ -65,13 +65,16 @@ class LocalFileImage extends StatefulWidget {
   State<LocalFileImage> createState() => _LocalFileImageState();
 }
 
-class _LocalFileImageState extends State<LocalFileImage> {
-  late ImageProvider _provider;
-  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
-  bool _evictionScheduled = false;
-  bool _hasRenderedCurrentPath = false;
+class _LocalFileImageState extends State<LocalFileImage>
+    with EvictingImageStateMixin<LocalFileImage> {
+  @override
+  bool get evictOnDispose => widget.evictOnDispose;
 
-  ImageProvider _createProvider() => localFileImageProvider(
+  @override
+  bool get holdGaplessPlayback => widget.gaplessPlayback;
+
+  @override
+  ImageProvider createImageProvider() => localFileImageProvider(
     widget.path,
     cacheWidth: widget.cacheWidth,
     cacheHeight: widget.cacheHeight,
@@ -80,97 +83,26 @@ class _LocalFileImageState extends State<LocalFileImage> {
         : ResizeImagePolicy.exact,
   );
 
-  void _evictPendingNow() {
-    if (_pendingEvictions.isEmpty) return;
-    final toEvict = _pendingEvictions.toList(growable: false);
-    _pendingEvictions.clear();
-    for (final stale in toEvict) {
-      unawaited(stale.evict());
-    }
-  }
-
-  void _scheduleEvictPending() {
-    if (_evictionScheduled || _pendingEvictions.isEmpty) return;
-    _evictionScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _evictionScheduled = false;
-      _evictPendingNow();
-    });
-  }
+  @override
+  bool hasImageSourceChanged(covariant LocalFileImage oldWidget) =>
+      oldWidget.path != widget.path;
 
   @override
-  void initState() {
-    super.initState();
-    _provider = _createProvider();
-  }
-
-  @override
-  void didUpdateWidget(covariant LocalFileImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.evictOnDispose) {
-      _pendingEvictions.clear();
-    }
-    final pathChanged = oldWidget.path != widget.path;
-    final sizeChanged =
-        oldWidget.cacheWidth != widget.cacheWidth ||
-        oldWidget.cacheHeight != widget.cacheHeight;
-    if (pathChanged || sizeChanged) {
-      if (pathChanged) {
-        _hasRenderedCurrentPath = false;
-      }
-      final stale = _provider;
-      _provider = _createProvider();
-      if (widget.evictOnDispose) {
-        _pendingEvictions.remove(_provider);
-        if (_provider != stale) {
-          _pendingEvictions.add(stale);
-        }
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    if (widget.evictOnDispose) {
-      _evictPendingNow();
-      unawaited(_provider.evict());
-    } else {
-      _pendingEvictions.clear();
-    }
-    super.dispose();
-  }
+  bool hasImageDecodeSizeChanged(covariant LocalFileImage oldWidget) =>
+      oldWidget.cacheWidth != widget.cacheWidth ||
+      oldWidget.cacheHeight != widget.cacheHeight;
 
   @override
   Widget build(BuildContext context) {
-    final externalFrameBuilder = widget.frameBuilder;
     return Image(
-      image: _provider,
+      image: imageProvider,
       fit: widget.fit,
       alignment: widget.alignment,
       width: widget.width,
       height: widget.height,
       filterQuality: widget.filterQuality,
       gaplessPlayback: widget.gaplessPlayback,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        final hasNewFrame = wasSynchronouslyLoaded || frame != null;
-        if (hasNewFrame) {
-          _hasRenderedCurrentPath = true;
-          if (widget.evictOnDispose && _pendingEvictions.isNotEmpty) {
-            _scheduleEvictPending();
-          }
-        }
-        if (externalFrameBuilder != null) {
-          final holdGaplessFrame =
-              widget.gaplessPlayback && !hasNewFrame && _hasRenderedCurrentPath;
-          return externalFrameBuilder(
-            context,
-            child,
-            holdGaplessFrame ? 0 : frame,
-            wasSynchronouslyLoaded || holdGaplessFrame,
-          );
-        }
-        return child;
-      },
+      frameBuilder: buildEvictingFrameBuilder(widget.frameBuilder),
       errorBuilder: widget.errorBuilder,
     );
   }

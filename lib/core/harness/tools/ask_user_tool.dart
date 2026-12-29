@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// ask_user 工具的选项定义
@@ -157,11 +158,12 @@ class AskUserTool extends AgentTool {
 
     final questions = <AgentQuestion>[];
     for (final item in raw) {
-      if (item is! Map) return null;
-      final question = item['question'];
+      final itemMap = parseMapArg(item);
+      if (itemMap == null) return null;
+      final question = itemMap['question'];
       if (question is! String || question.trim().isEmpty) return null;
 
-      final rawOptions = item['options'];
+      final rawOptions = itemMap['options'];
       if (rawOptions is! List ||
           rawOptions.length < 2 ||
           rawOptions.length > 4) {
@@ -170,28 +172,29 @@ class AskUserTool extends AgentTool {
 
       final options = <AgentQuestionOption>[];
       for (final rawOption in rawOptions) {
-        if (rawOption is! Map) return null;
-        final label = rawOption['label'];
+        final optionMap = parseMapArg(rawOption);
+        if (optionMap == null) return null;
+        final label = optionMap['label'];
         if (label is! String || label.trim().isEmpty) return null;
         options.add(
           AgentQuestionOption(
             label: label.trim(),
-            description: rawOption['description'] is String
-                ? rawOption['description'] as String
+            description: optionMap['description'] is String
+                ? optionMap['description'] as String
                 : null,
           ),
         );
       }
 
-      final header = item['header'];
+      final header = itemMap['header'];
       questions.add(
         AgentQuestion(
           question: question.trim(),
           header: header is String && header.trim().isNotEmpty
               ? header.trim()
               : null,
-          multiSelect: item['multiSelect'] == true,
-          allowCustomInput: item['allowCustomInput'] != false,
+          multiSelect: parseBoolArg(itemMap['multiSelect'], false),
+          allowCustomInput: parseBoolArg(itemMap['allowCustomInput'], true),
           options: options,
         ),
       );

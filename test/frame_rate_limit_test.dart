@@ -44,7 +44,7 @@ void main() {
 
     test('saveConfig -> loadConfig 往返并归一化非法值', () async {
       SharedPreferences.setMockInitialValues({});
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       await service.saveConfig(const AppConfig(maxFrameRate: 120));
       expect((await service.loadConfig()).maxFrameRate, 120);
 

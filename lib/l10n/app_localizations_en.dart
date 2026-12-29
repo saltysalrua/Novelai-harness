@@ -5963,6 +5963,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatToolExpandValue => 'Expand';
+
+  @override
+  String get chatToolCollapseValue => 'Collapse';
+
+  @override
   String get organizerLogFallbackToolCall => 'Tool call';
 
   @override

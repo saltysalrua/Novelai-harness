@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -14,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/history_thumbnail_slot.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/studio_shared.dart';
 
@@ -151,29 +149,10 @@ class AnnotationHistoryStrip extends StatelessWidget {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      ValueListenableBuilder<
-                                        Map<String, Uint8List>
-                                      >(
-                                        valueListenable: viewModel
-                                            .canvas
-                                            .thumbnailBytesNotifier,
-                                        builder: (context, _, _) {
-                                          final thumb =
-                                              viewModel.canvas
-                                                  .getThumbnailBytes(item) ??
-                                              (item.bytes.isNotEmpty
-                                                  ? item.bytes
-                                                  : null);
-                                          if (thumb == null &&
-                                              item.displayFilePath != null &&
-                                              item
-                                                  .displayFilePath!
-                                                  .isNotEmpty) {
-                                            unawaited(
-                                              viewModel.canvas
-                                                  .ensureThumbnailLoaded(item),
-                                            );
-                                          }
+                                      HistoryThumbnailSlot(
+                                        viewModel: viewModel,
+                                        item: item,
+                                        builder: (context, thumb) {
                                           if (thumb != null &&
                                               thumb.isNotEmpty) {
                                             return Image.memory(

@@ -15,6 +15,7 @@ import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion;
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -704,8 +705,7 @@ class StudioViewModel extends ChangeNotifier
       workbench.notifyConfigChanged();
     }
     notifyListeners();
-    _configSaveDebounceTimer?.cancel();
-    _configSaveDebounceTimer = null;
+    _configSaveDebounce.cancel();
     _configDirty = false;
     _lastConfigSave = _configService.saveConfig(newConfig);
     try {
@@ -914,23 +914,8 @@ class StudioViewModel extends ChangeNotifier
       layout.flushPendingLayoutSave(),
       layout.flushPendingUiZoomSave(_config.uiZoom),
       chat.flushChatDraftIfDirty(),
+      _flushPendingConfigSave(waitForLastSave: true),
     ];
-
-    final configTimer = _configSaveDebounceTimer;
-    if (_configDirty || (configTimer != null && configTimer.isActive)) {
-      configTimer?.cancel();
-      _configSaveDebounceTimer = null;
-      _configDirty = false;
-      final save = _lastConfigSave
-          .catchError((Object _) {})
-          .then((_) => _configService.saveConfig(_config));
-      _lastConfigSave = save.catchError((Object _) {
-        _configDirty = true;
-      });
-      tasks.add(save);
-    } else {
-      tasks.add(_lastConfigSave);
-    }
 
     tasks.addAll([
       board.flushPendingSaves(),
@@ -953,12 +938,17 @@ class StudioViewModel extends ChangeNotifier
   /// 防抖保存全局配置 (避免滑块/高频拖拽频繁写盘)
   void _debounceSaveConfig() {
     _configDirty = true;
-    _configSaveDebounceTimer?.cancel();
-    _configSaveDebounceTimer = Timer(const Duration(milliseconds: 300), () {
+    _configSaveDebounce.schedule(() {
       _configDirty = false;
       final save = _configService.saveConfig(_config);
-      _lastConfigSave = save.catchError((Object _) {
+      _lastConfigSave = save.catchError((Object error, StackTrace stack) {
         _configDirty = true;
+        DiagnosticLogger.logError(
+          scope: 'StudioViewModel',
+          operation: 'debounceSaveConfig',
+          error: error,
+          stackTrace: stack,
+        );
       });
       _syncChangeBus.markDirty(SyncChangeSource.config);
     });
@@ -1016,7 +1006,7 @@ class StudioViewModel extends ChangeNotifier
     _rtxDisposed = true;
     // 取消定时与订阅
     unawaited(_generationSubscription?.cancel());
-    _configSaveDebounceTimer?.cancel();
+    _configSaveDebounce.dispose();
     // 按依赖拓扑：先销毁上层领域控制器与 Harness，再销毁底层共享客户端与仓储
     inboxOrganizer.dispose();
     cloudSync.dispose();

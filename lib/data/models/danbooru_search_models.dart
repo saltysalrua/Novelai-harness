@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 
@@ -17,6 +18,7 @@ String? danbooruCnHead(String cnName) {
 }
 
 /// DanbooruSearch 在线语义搜词结果条目 (HF Space /api/search)
+@immutable
 class DanbooruSearchResult {
   final String tag;
 
@@ -67,6 +69,7 @@ class DanbooruSearchResult {
 }
 
 /// DanbooruSearch 关联推荐条目 (HF Space /api/related，标签共现)
+@immutable
 class DanbooruRelatedTag {
   final String tag;
   final String cnName;
@@ -100,6 +103,7 @@ class DanbooruRelatedTag {
 }
 
 /// DanbooruSearch 推荐擅长画师条目 (HF Space /api/artists，标签-画师 NPMI 共现)
+@immutable
 class DanbooruArtistRecommendation {
   final String artist;
 

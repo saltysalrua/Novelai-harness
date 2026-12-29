@@ -48,8 +48,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
       canRunAutoSync: canRunAutoSync,
       intervalMinutes: syncConfig.normalizedAutoSyncIntervalMinutes,
       onDisabled: () {
-        _autoSyncDebounceTimer?.cancel();
-        _autoSyncDebounceTimer = null;
+        _autoSyncDebounce.cancel();
         _pendingAutoSync = false;
       },
       onPeriodicTrigger: _runAutoSync,
@@ -75,9 +74,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
       _pendingAutoSync = true;
       return;
     }
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = Timer(_autoSyncDebounceDelay, () {
-      _autoSyncDebounceTimer = null;
+    _autoSyncDebounce.schedule(() {
       unawaited(_runAutoSync());
     });
   }
@@ -128,8 +125,7 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
     PromptLibrarySyncConfig? overrideConfig,
   }) async {
     final targetConfig = overrideConfig ?? syncConfig;
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = null;
+    _autoSyncDebounce.cancel();
     _isSyncing = true;
     _syncStage = null;
     notifyListeners();
@@ -210,12 +206,11 @@ mixin _PromptLibrarySyncAndVectorsMixin on _PromptLibraryControllerBase {
   /// 防抖安排后台静默增量向量同步（仅在已启用 Embedding 且有条目时触发）
   @override
   void scheduleVectorSync() {
-    _vectorSyncDebounceTimer?.cancel();
+    _vectorSyncDebounce.cancel();
     if (!isAlive || _entries.isEmpty) return;
     final cfg = _host.config.semanticSearch;
     if (!cfg.isEmbeddingReady) return;
-    _vectorSyncDebounceTimer = Timer(const Duration(seconds: 2), () {
-      if (!isAlive) return;
+    _vectorSyncDebounce.schedule(() {
       final latestCfg = _host.config.semanticSearch;
       if (!latestCfg.isEmbeddingReady || _entries.isEmpty) return;
       unawaited(

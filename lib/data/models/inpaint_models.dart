@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
@@ -45,6 +46,7 @@ enum InpaintTool {
 ///
 /// [points] 为归一化坐标 (0.0~1.0) 的连续轨迹点，[radius] 为笔刷半径
 /// (相对原图短边的归一化值，如 0.03 ≈ 短边的 3%)。
+@immutable
 class InpaintBrushStroke {
   final List<Offset> points;
   final double radius;
@@ -97,6 +99,17 @@ class InpaintBrushStroke {
       isEraser: json['isEraser'] as bool? ?? false,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InpaintBrushStroke &&
+          listEquals(points, other.points) &&
+          radius == other.radius &&
+          isEraser == other.isEraser;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(points), radius, isEraser);
 }
 
 /// 局部重绘模式
@@ -200,6 +213,7 @@ abstract final class AiEditOptions {
 }
 
 /// AI 整图编辑请求选项参数对象（封装比例、分辨率、任务类型、透明背景、思考强度与多轮会话 ID）。
+@immutable
 class AiImageEditOptions {
   final String aspectRatio;
   final String imageResolution;
@@ -238,6 +252,27 @@ class AiImageEditOptions {
           : (previousInteractionId ?? this.previousInteractionId),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AiImageEditOptions &&
+          aspectRatio == other.aspectRatio &&
+          imageResolution == other.imageResolution &&
+          task == other.task &&
+          transparentBackground == other.transparentBackground &&
+          thinkingLevel == other.thinkingLevel &&
+          previousInteractionId == other.previousInteractionId;
+
+  @override
+  int get hashCode => Object.hash(
+    aspectRatio,
+    imageResolution,
+    task,
+    transparentBackground,
+    thinkingLevel,
+    previousInteractionId,
+  );
 }
 
 /// 焦点重绘几何信息 (对齐 Aaalice / NovelAI 空间布局标准)
@@ -276,6 +311,7 @@ class InpaintGeometry {
 }
 
 /// 局部修复工作台参数配置
+@immutable
 class InpaintParams {
   final InpaintMode mode;
 
@@ -582,4 +618,55 @@ class InpaintParams {
       customScale: readJsonNullableDouble(json, 'customScale'),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InpaintParams &&
+          mode == other.mode &&
+          selectionRect == other.selectionRect &&
+          listEquals(brushStrokes, other.brushStrokes) &&
+          maskBounds == other.maskBounds &&
+          brushRadius == other.brushRadius &&
+          contextPadding == other.contextPadding &&
+          strength == other.strength &&
+          noise == other.noise &&
+          customPrompt == other.customPrompt &&
+          customNegativePrompt == other.customNegativePrompt &&
+          useMainPrompt == other.useMainPrompt &&
+          useMainNegative == other.useMainNegative &&
+          customModel == other.customModel &&
+          aiEditAspectRatio == other.aiEditAspectRatio &&
+          aiEditResolution == other.aiEditResolution &&
+          aiEditTask == other.aiEditTask &&
+          aiEditTransparentBackground == other.aiEditTransparentBackground &&
+          aiEditThinkingLevel == other.aiEditThinkingLevel &&
+          aiEditMultiTurn == other.aiEditMultiTurn &&
+          customSteps == other.customSteps &&
+          customScale == other.customScale;
+
+  @override
+  int get hashCode => Object.hashAll([
+    mode,
+    selectionRect,
+    Object.hashAll(brushStrokes),
+    maskBounds,
+    brushRadius,
+    contextPadding,
+    strength,
+    noise,
+    customPrompt,
+    customNegativePrompt,
+    useMainPrompt,
+    useMainNegative,
+    customModel,
+    aiEditAspectRatio,
+    aiEditResolution,
+    aiEditTask,
+    aiEditTransparentBackground,
+    aiEditThinkingLevel,
+    aiEditMultiTurn,
+    customSteps,
+    customScale,
+  ]);
 }

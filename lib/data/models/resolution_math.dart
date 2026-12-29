@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/anlas_pricing.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 收藏或近期使用的分辨率记录条目 (64 像素对齐，范围 64..2048)。
+@immutable
 class ResolutionEntry {
   /// 收藏分辨率上限
   static const int maxFavorites = 24;

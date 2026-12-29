@@ -35,6 +35,7 @@ class DanbooruVectorIndexService {
 
   DanbooruVectorIndexService._()
     : _httpClient = http.Client(),
+      _ownsClient = true,
       _customIndexPath = null,
       _idleEvictDelay = _defaultIdleEvictDelay,
       _searchEngine = DanbooruVectorSearchEngine(
@@ -44,6 +45,7 @@ class DanbooruVectorIndexService {
     _downloader = DanbooruVectorBundleDownloader(_httpClient);
   }
 
+  @visibleForTesting
   DanbooruVectorIndexService.forTesting({
     required EmbeddingService embeddingService,
     required RerankService rerankService,
@@ -52,6 +54,7 @@ class DanbooruVectorIndexService {
     Uint8List? preloadedBytes,
     this._idleEvictDelay = _defaultIdleEvictDelay,
   }) : _httpClient = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null,
        _customIndexPath = indexPath,
        _searchEngine = DanbooruVectorSearchEngine(
          embeddingService: embeddingService,
@@ -65,6 +68,7 @@ class DanbooruVectorIndexService {
   }
 
   final http.Client _httpClient;
+  final bool _ownsClient;
   final String? _customIndexPath;
   final Duration _idleEvictDelay;
   final DanbooruVectorSearchEngine _searchEngine;
@@ -393,13 +397,13 @@ class DanbooruVectorIndexService {
     );
   }
 
-  void dispose() {
+  void close() {
     _idleEvictTimer?.cancel();
     _idleEvictTimer = null;
     _loadingFuture = null;
     unawaited(_terminateWorker());
     _preloadedBytes = null;
     _headerCache = null;
-    _httpClient.close();
+    if (_ownsClient) _httpClient.close();
   }
 }

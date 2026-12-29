@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
@@ -133,11 +134,11 @@ class LoadSkillTool extends AgentTool {
         blocks.add('$path：读取失败（$error）');
       }
     }
-    return ToolResult(
-      toolCallId: callId,
-      content: blocks.join('\n\n'),
-      isError: succeeded == 0,
-    );
+    final content = blocks.join('\n\n');
+    if (succeeded == 0) {
+      return ToolResult.error(toolCallId: callId, content: content);
+    }
+    return ToolResult(toolCallId: callId, content: content);
   }
 
   @override
@@ -166,33 +167,42 @@ class LoadSkillTool extends AgentTool {
 
     final rawPath = args['path'];
     final rawPaths = args['paths'];
+    final bool? parsedListResources = args.containsKey('list_resources')
+        ? parseNullableBoolArg(args['list_resources'])
+        : false;
     if ((args.containsKey('path') && (rawPath is! String || rawPath.isEmpty)) ||
         (args.containsKey('paths') &&
             (rawPaths is! List || rawPaths.isEmpty)) ||
-        (args.containsKey('list_resources') &&
-            args['list_resources'] is! bool)) {
+        parsedListResources == null) {
       return ToolResult.error(
         toolCallId: toolCallId,
         content: 'path/paths 必须提供有效路径，list_resources 必须是布尔值。',
       );
     }
+    final listResources = parsedListResources;
     final paths = <String>[];
     if (args['path'] case final String path) paths.add(path);
     if (args['paths'] case final List<Object?> values) {
-      if (values.any((value) => value is! String)) {
-        return ToolResult.error(
-          toolCallId: toolCallId,
-          content: 'paths 必须是字符串数组。',
-        );
+      for (final value in values) {
+        if (value is! String) {
+          return ToolResult.error(
+            toolCallId: toolCallId,
+            content: 'paths 必须是字符串数组。',
+          );
+        }
+        paths.add(value);
       }
-      paths.addAll(values.cast<String>());
     }
-    final resourceMode = paths.isNotEmpty || args['list_resources'] == true;
-    final offset = args['offset'] ?? 0;
-    final limit = args['limit'] ?? (args['list_resources'] == true ? 60 : 4000);
-    if (offset is! int ||
+    final resourceMode = paths.isNotEmpty || listResources;
+    final offset = args['offset'] == null
+        ? 0
+        : parseExactIntArg(args['offset']);
+    final limit = args['limit'] == null
+        ? (listResources ? 60 : 4000)
+        : parseExactIntArg(args['limit']);
+    if (offset == null ||
         offset < 0 ||
-        limit is! int ||
+        limit == null ||
         limit < 1 ||
         limit > 12000 ||
         paths.length > 8 ||
@@ -210,7 +220,7 @@ class LoadSkillTool extends AgentTool {
           content: '未找到技能或当前预设未开放该技能。',
         );
       }
-      if (args['list_resources'] == true) {
+      if (listResources) {
         return ToolResult(
           toolCallId: toolCallId,
           content: _manifest(skill, offset, limit.clamp(1, 100)),

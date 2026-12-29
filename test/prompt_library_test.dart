@@ -452,7 +452,7 @@ void main() {
       'applyPromptCombo appends or replaces main and negative prompts',
       () async {
         final vm = StudioViewModel(
-          configService: ConfigService(),
+          configService: ConfigService.forTesting(),
           promptLibraryService: service,
         );
         await vm.init();
@@ -486,7 +486,7 @@ void main() {
       'applyPromptCombo for style does not affect negative prompt',
       () async {
         final vm = StudioViewModel(
-          configService: ConfigService(),
+          configService: ConfigService.forTesting(),
           promptLibraryService: service,
         );
         await vm.init();
@@ -513,7 +513,7 @@ void main() {
 
     test('applyPromptCombo asCharacter adds a character prompt', () async {
       final vm = StudioViewModel(
-        configService: ConfigService(),
+        configService: ConfigService.forTesting(),
         promptLibraryService: service,
       );
       await vm.init();
@@ -586,7 +586,7 @@ void main() {
       'applyPromptCombo asStyle populates affixes and negative prompt with replace/append and legacy fallback',
       () async {
         final vm = StudioViewModel(
-          configService: ConfigService(),
+          configService: ConfigService.forTesting(),
           promptLibraryService: service,
         );
         await vm.init();
@@ -1009,7 +1009,7 @@ void main() {
       'StudioViewModel.saveImageToPromptInbox saves image and excludes fixed affixes',
       () async {
         final vm = StudioViewModel(
-          configService: ConfigService(),
+          configService: ConfigService.forTesting(),
           promptLibraryService: service,
         );
         await vm.init();
@@ -1135,7 +1135,7 @@ void main() {
 
         // Applying a combo with characterPrompts writes both main prompt and character cards
         final vm = StudioViewModel(
-          configService: ConfigService(),
+          configService: ConfigService.forTesting(),
           promptLibraryService: service,
         );
         await vm.init();
@@ -1276,7 +1276,7 @@ void main() {
       }
 
       final embedSvc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           embedBatches++;
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           final inputs = (body['input'] as List<dynamic>).cast<String>();
@@ -1295,7 +1295,7 @@ void main() {
       );
 
       final rerankSvc = RerankService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           if (rerankShouldFail) {
             return http.Response.bytes(utf8.encode('rate limited'), 429);
           }
@@ -1415,7 +1415,7 @@ void main() {
         'long_hair\t4350743\t长发\t\t0\n',
       );
       final embedSvc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           final inputs = (body['input'] as List<dynamic>).cast<String>();
           return http.Response.bytes(
@@ -1435,7 +1435,7 @@ void main() {
         }),
       );
       final rerankSvc = RerankService.forTesting(
-        client: MockClient((_) async => http.Response('{}', 200)),
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
       );
       final vectorSvc = PromptLibraryVectorService.forTesting(
         embeddingService: embedSvc,
@@ -1522,7 +1522,7 @@ void main() {
       }
 
       final embedSvc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           final inputs = (body['input'] as List<dynamic>).cast<String>();
           return http.Response.bytes(
@@ -1539,7 +1539,7 @@ void main() {
         }),
       );
       final rerankSvc = RerankService.forTesting(
-        client: MockClient((_) async => http.Response('{}', 200)),
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
       );
 
       final dbPathA = '${dir.path}/vectors_a.sqlite';
@@ -1659,7 +1659,7 @@ void main() {
     test('SemanticSearchConfig 密钥仅通过 SecretStore 持久化，不落入公开偏好 JSON', () async {
       final secrets = <String, String>{};
       final memSecretStore = InMemorySecretStore(secrets);
-      final cfgSvc = ConfigService(secretStore: memSecretStore);
+      final cfgSvc = ConfigService.forTesting(secretStore: memSecretStore);
 
       const semantic = SemanticSearchConfig(
         embeddingEnabled: true,

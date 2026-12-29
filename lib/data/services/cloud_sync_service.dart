@@ -106,6 +106,8 @@ class _CountingHttpClient {
 ///   空远端值绝不擦除本地已有密钥。
 /// - 用户显式选择“保留本地”覆盖冲突时自动递增推送时间戳，保证 Worker v2 无条件接受。
 class CloudSyncService {
+  /// 保留公开构造作为单例规约的显式 DI 例外：`StudioViewModel` 在生产初始化时会
+  /// 注入作用域化的 [PromptLibraryService] 与 [PromptLibrarySyncService] 实例。
   CloudSyncService({
     PromptLibraryService? libraryService,
     PromptLibrarySyncService? legacyPromptSync,

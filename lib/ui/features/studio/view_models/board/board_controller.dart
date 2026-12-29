@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -89,10 +90,18 @@ abstract class _BoardControllerBase extends ChangeNotifier
   CanvasBoardData? _boardData;
 
   /// 大画布布局持久化防抖计时器 (拖拽/缩放/移动后延迟落盘)
-  Timer? _boardSaveDebounceTimer;
+  late final DebouncedAction _boardSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 600),
+    isAlive: () => isAlive,
+    onFire: () => unawaited(_flushBoardSave()),
+  );
 
   /// 连线便利贴打字时同步主图批注的防抖计时器 (避免每次击键写盘)
-  Timer? _annotationPersistDebounceTimer;
+  late final DebouncedAction _annotationPersistDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 500),
+    isAlive: () => isAlive,
+    onFire: () => unawaited(_flushAnnotationPersist()),
+  );
   ({String imageId, List<ImageAnnotation> annotations})?
   _pendingAnnotationPersist;
 
@@ -135,10 +144,7 @@ abstract class _BoardControllerBase extends ChangeNotifier
         _host.boardSaveDirectory.isEmpty) {
       return;
     }
-    _boardSaveDebounceTimer?.cancel();
-    _boardSaveDebounceTimer = Timer(const Duration(milliseconds: 600), () {
-      unawaited(_flushBoardSave());
-    });
+    _boardSaveDebounce.schedule();
   }
 
   /// 立即写入当前大画布布局 (dispose 与退出持久化时调用)
@@ -161,16 +167,11 @@ abstract class _BoardControllerBase extends ChangeNotifier
       unawaited(_flushAnnotationPersist());
     }
     _pendingAnnotationPersist = (imageId: imageId, annotations: annotations);
-    _annotationPersistDebounceTimer?.cancel();
-    _annotationPersistDebounceTimer = Timer(
-      const Duration(milliseconds: 500),
-      () => unawaited(_flushAnnotationPersist()),
-    );
+    _annotationPersistDebounce.schedule();
   }
 
   Future<void> _flushAnnotationPersist() async {
-    _annotationPersistDebounceTimer?.cancel();
-    _annotationPersistDebounceTimer = null;
+    _annotationPersistDebounce.cancel();
     final pending = _pendingAnnotationPersist;
     if (pending == null) return;
     _pendingAnnotationPersist = null;
@@ -185,16 +186,12 @@ abstract class _BoardControllerBase extends ChangeNotifier
   /// 仅当存在未落盘的大画布/批注防抖修改时立即冲刷，无修改时零写盘。
   Future<void> flushPendingSaves() async {
     final tasks = <Future<void>>[];
-    final boardTimer = _boardSaveDebounceTimer;
-    if (boardTimer != null && boardTimer.isActive) {
-      boardTimer.cancel();
-      _boardSaveDebounceTimer = null;
+    if (_boardSaveDebounce.isActive) {
+      _boardSaveDebounce.cancel();
       tasks.add(_flushBoardSave());
     }
-    final annotationTimer = _annotationPersistDebounceTimer;
-    if (annotationTimer != null && annotationTimer.isActive) {
-      annotationTimer.cancel();
-      _annotationPersistDebounceTimer = null;
+    if (_annotationPersistDebounce.isActive) {
+      _annotationPersistDebounce.cancel();
       tasks.add(_flushAnnotationPersist());
     }
     if (tasks.isNotEmpty) {
@@ -208,18 +205,9 @@ abstract class _BoardControllerBase extends ChangeNotifier
   void dispose() {
     markDisposed();
     // 仅当存在未落盘的大画布/批注防抖修改时立即冲刷，避免无修改或已 flush 后重复写盘
-    final hasPendingBoardSave = _boardSaveDebounceTimer?.isActive ?? false;
-    _boardSaveDebounceTimer?.cancel();
-    _boardSaveDebounceTimer = null;
-    final hasPendingAnnotationSave =
-        (_annotationPersistDebounceTimer?.isActive ?? false) ||
-        _pendingAnnotationPersist != null;
-    _annotationPersistDebounceTimer?.cancel();
-    _annotationPersistDebounceTimer = null;
-    if (hasPendingBoardSave) {
-      unawaited(_flushBoardSave());
-    }
-    if (hasPendingAnnotationSave) {
+    _boardSaveDebounce.dispose(flushPending: true);
+    _annotationPersistDebounce.dispose(flushPending: true);
+    if (_pendingAnnotationPersist != null) {
       unawaited(_flushAnnotationPersist());
     }
     _canvasMode.removeListener(_onCanvasModeChanged);

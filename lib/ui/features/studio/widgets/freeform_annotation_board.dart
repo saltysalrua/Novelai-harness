@@ -167,29 +167,15 @@ class _FreeformAnnotationBoardState extends State<FreeformAnnotationBoard> {
   }
 
   bool _handleGlobalKey(KeyEvent event) {
-    if (!mounted || !widget.viewModel.board.isAnnotatingImage) {
-      if (_isSpacePressedNotifier.value) {
-        _isSpacePressedNotifier.value = false;
-      }
-      return false;
+    final isActive = mounted && widget.viewModel.board.isAnnotatingImage;
+    if (handleSpacePanKeyEvent(
+      event: event,
+      isActive: isActive,
+      isSpacePressedNotifier: _isSpacePressedNotifier,
+    )) {
+      return true;
     }
-    if (event.logicalKey == LogicalKeyboardKey.space) {
-      if (event is KeyUpEvent) {
-        if (_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = false;
-          return true;
-        }
-        return false;
-      }
-      if (isEditingTextFocus()) return false;
-      if (event is KeyDownEvent || event is KeyRepeatEvent) {
-        if (!_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = true;
-        }
-        return true;
-      }
-      return false;
-    }
+    if (!isActive) return false;
     // 空格漫游与 Ctrl+V 粘贴仅在非文本输入状态下接管
     if (isEditingTextFocus()) return false;
     if (event is KeyDownEvent &&

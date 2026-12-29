@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/harness/providers/message_transformer.dart'
 import 'package:novelai_harness/core/harness/providers/prompt_cache_policy.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
+import 'package:novelai_harness/core/harness/providers/provider_protocol_helpers.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -226,28 +227,11 @@ class GoogleInteractionsProvider
       );
 
       if (response.statusCode != 200) {
-        final errorBody = await ProviderHttpTransport.readResponseText(
+        yield await ProviderHttpTransport.readHttpErrorEvent(
           response,
           timeout: requestStartupTimeout,
           abortTrigger: abortTrigger,
-          timeoutMessage: '读取错误响应超时',
-        );
-        final status = response.statusCode;
-        final retrySignals = ProviderHttpTransport.parseRetryHeaders(
-          response.headers,
-        );
-        final isTransient =
-            retrySignals.serverShouldRetry ??
-            ProviderHttpTransport.isTransientStatus(status);
-        final summary = ProviderHttpTransport.summarizeHttpErrorBody(
-          status,
-          _extractErrorMessage(errorBody),
-        );
-        yield ErrorEvent(
-          'LLM API 响应错误 (HTTP $status): $summary',
-          transient: isTransient,
-          retryAfter: retrySignals.retryAfter,
-          serverShouldRetry: retrySignals.serverShouldRetry,
+          formatErrorBody: _extractErrorMessage,
         );
         return;
       }
@@ -482,17 +466,11 @@ class GoogleInteractionsProvider
       );
     }
 
-    void flushToolImages() {
-      if (pendingToolImageParts.isEmpty) return;
-      inputSteps.add({
-        'type': 'user_input',
-        'content': [
-          {'type': 'text', 'text': '以下是前面工具结果附带的图片，请直接查看。'},
-          ...pendingToolImageParts,
-        ],
-      });
-      pendingToolImageParts.clear();
-    }
+    void flushToolImages() => flushToolImageAttachments(
+      imageParts: pendingToolImageParts,
+      target: inputSteps,
+      buildMessage: (content) => {'type': 'user_input', 'content': content},
+    );
 
     for (final msg in normalizedMessages) {
       if (msg.role != AgentRole.tool) {
@@ -785,7 +763,7 @@ class GoogleInteractionsProvider
     // FunctionResponse.response (google.protobuf.Struct)，避免传数组在非多模态
     // 后端或兼容网关上触发「Proto field is not repeating, cannot start list」400。
     final resultText = msg.content.isEmpty && hasImage
-        ? '图片见随后的附件。'
+        ? kToolImagePlaceholderText
         : msg.content;
     inputSteps.add({
       'type': 'function_result',

@@ -31,7 +31,7 @@ void main() {
     SharedPreferences.resetStatic();
     stored = {};
     writes = [];
-    service = ConfigService();
+    service = ConfigService.forTesting();
     blocker = null;
     failNextWrite = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -256,7 +256,7 @@ void main() {
 
     test('默认 ConfigService 保存凭证时不向 SharedPreferences 写入任何明文密钥', () async {
       FlutterSecureStorage.setMockInitialValues({});
-      final defaultService = ConfigService();
+      final defaultService = ConfigService.forTesting();
       await defaultService.saveConfig(buildCanaryConfig());
 
       final prefs = await SharedPreferences.getInstance();
@@ -303,7 +303,7 @@ void main() {
       );
       expect(allPrefsValues, isNot(contains('CANARY_')));
 
-      final reloaded = await ConfigService().loadConfigTolerant();
+      final reloaded = await ConfigService.forTesting().loadConfigTolerant();
       expect(reloaded.novelAiKey, 'CANARY_NAI_KEY');
       expect(reloaded.cloudSyncE2eePassphrase, 'CANARY_E2EE_PASSPHRASE_312');
       expect(reloaded.llmProviders.single.apiKey, 'CANARY_LLM_KEY');
@@ -324,7 +324,9 @@ void main() {
     test('注入隔离 SecretStore 时所有 LLM 与 MCP 凭证仅落入 SecretStore 且可删除清理', () async {
       final isolatedMap = <String, String>{};
       final isolatedStore = _InMemorySecretStore(isolatedMap);
-      final isolatedService = ConfigService(secretStore: isolatedStore);
+      final isolatedService = ConfigService.forTesting(
+        secretStore: isolatedStore,
+      );
 
       final config = buildCanaryConfig();
       await isolatedService.saveConfig(config);
@@ -428,7 +430,7 @@ void main() {
       );
 
       final isolatedMap = <String, String>{};
-      final migrationService = ConfigService(
+      final migrationService = ConfigService.forTesting(
         secretStore: _InMemorySecretStore(isolatedMap),
       );
       final loaded = await migrationService.loadConfigTolerant();
@@ -607,7 +609,7 @@ void main() {
       await prefs.setString('novelai_prefix', 'masterpiece');
       await prefs.setString('novelai_key', 'legacy_key');
 
-      final unavailableService = ConfigService(
+      final unavailableService = ConfigService.forTesting(
         secretStore: FlutterSecureStorageSecretStore(
           storage: _FailingFlutterSecureStorage(),
         ),
@@ -724,7 +726,7 @@ void main() {
           mcp2EnvKey: jsonEncode({'TOKEN_B': 'TEST_ENV_2'}),
         };
         final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService(secretStore: secretStore);
+        final service = ConfigService.forTesting(secretStore: secretStore);
 
         final loaded = await service.loadConfig();
         expect(loaded.novelAiKey, 'TEST_NAI_KEY_1');
@@ -787,7 +789,7 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final rawSecrets = <String, String>{'novelai_key': 'TEST_KEY_OLD'};
         final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService(secretStore: secretStore);
+        final service = ConfigService.forTesting(secretStore: secretStore);
 
         final loaded = await service.loadConfig();
         expect(loaded.novelAiKey, 'TEST_KEY_OLD');
@@ -818,7 +820,7 @@ void main() {
       final secretStore = _InMemorySecretStore(rawSecrets)
         ..failReadAll = true
         ..failingReadKeys.add('novelai_anysearch_api_key');
-      final service = ConfigService(secretStore: secretStore);
+      final service = ConfigService.forTesting(secretStore: secretStore);
 
       final loaded = await service.loadConfig();
       expect(secretStore.readAllCount, 1);
@@ -835,7 +837,7 @@ void main() {
         SharedPreferences.setMockInitialValues(<String, Object>{});
         final rawSecrets = <String, String>{};
         final secretStore = _InMemorySecretStore(rawSecrets);
-        final service = ConfigService(secretStore: secretStore);
+        final service = ConfigService.forTesting(secretStore: secretStore);
 
         final multiConfig = const AppConfig().copyWith(
           novelAiKeys: const [

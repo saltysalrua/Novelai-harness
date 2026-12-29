@@ -162,13 +162,22 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
   }
 
+  void _resetSemanticSearchState() {
+    _semanticDebounceTimer?.cancel();
+    _semanticSearchEpoch++;
+    _semanticEntries = null;
+    _semanticMatchedQuery = null;
+  }
+
+  void _clearSearchQueryState() {
+    _resetSemanticSearchState();
+    _searchQuery = '';
+  }
+
   void _applySearchQuery(String raw) {
     final q = raw.trim();
     if (q != _searchQuery) {
-      _semanticDebounceTimer?.cancel();
-      _semanticSearchEpoch++;
-      _semanticEntries = null;
-      _semanticMatchedQuery = null;
+      _resetSemanticSearchState();
       setState(() => _searchQuery = q);
       _scheduleSemanticSearch(q);
     }

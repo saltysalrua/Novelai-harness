@@ -12,7 +12,7 @@ void main() {
 
   group('ConfigService Window State Persistence Tests', () {
     test('loads default window state when no preferences exist', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final state = await configService.loadWindowState();
 
       expect(state.width, 1380.0);
@@ -33,7 +33,7 @@ void main() {
           'novelai_window_maximized': false,
         });
 
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         final state = await configService.loadWindowState();
 
         // 窗口最小尺寸单一事实源：与 main.dart 的 minimumSize 必须一致，
@@ -47,7 +47,7 @@ void main() {
     );
 
     test('saves and loads custom window size and position', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
 
       await configService.saveWindowState(
         width: 1440.0,
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('saves and updates window maximized state independently', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
 
       await configService.saveWindowState(
         width: 1200.0,
@@ -98,7 +98,7 @@ void main() {
 
   group('WindowStateService Debounce and Lifecycle Tests', () {
     test('schedules debounced save on resize and move events', () {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final service = WindowStateService.forTesting(
         configService: configService,
       );
@@ -118,7 +118,7 @@ void main() {
     test(
       'cancels pending save and updates maximized state on maximize',
       () async {
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         final service = WindowStateService.forTesting(
           configService: configService,
         );
@@ -140,7 +140,7 @@ void main() {
     test(
       'updates maximized state to false on unmaximize and restore',
       () async {
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         await configService.saveWindowMaximized(true);
 
         final service = WindowStateService.forTesting(
@@ -167,7 +167,7 @@ void main() {
     );
 
     test('flushPendingSave executes and resets pending timer', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final service = WindowStateService.forTesting(
         configService: configService,
       );
