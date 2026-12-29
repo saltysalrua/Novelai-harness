@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:novelai_harness/core/harness/agent_harness.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_arg_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// 笔记写入与请求侧释放统一经 Harness 状态入口，原始历史只读。
@@ -54,87 +55,106 @@ class ContextMemoryTool extends AgentTool {
         },
       );
 
+  ToolResult _error(String toolCallId, String message) => ToolResult.error(
+    toolCallId: toolCallId,
+    toolName: name,
+    content: message,
+  );
+
   @override
   Future<ToolResult> execute(
     String toolCallId,
     Map<String, dynamic> args,
   ) async {
-    try {
-      if (!harness.currentPreset.isToolEnabled(name)) {
-        throw StateError('当前预设未开放上下文记忆工具');
+    if (!harness.currentPreset.isToolEnabled(name)) {
+      return _error(toolCallId, '当前预设未开放上下文记忆工具');
+    }
+    final int offset;
+    if (args['offset'] == null) {
+      offset = 0;
+    } else {
+      final parsedOffset = parseNullableIntArg(args['offset']);
+      if (parsedOffset == null || parsedOffset < 0) {
+        return _error(toolCallId, 'offset 必须是非负整数');
       }
-      final offset = args['offset'] ?? 0;
-      if (offset is! int || offset < 0) throw ArgumentError('offset 必须是非负整数');
-      final String content;
-      switch (args['action']) {
+      offset = parsedOffset;
+    }
+
+    try {
+      switch (parseTextArg(args['action'])) {
         case 'list':
           final replies = harness.messages
               .where((m) => m.replyNumber != null)
               .toList();
-          content = jsonEncode({
-            'notes': {
-              for (final e in harness.memory.notes.entries) '${e.key}': e.value,
-            },
-            'contextTokensEstimated': harness.contextUsage.tokens,
-            'replies': [
-              for (final m in replies.skip(offset).take(50))
-                {
-                  'number': m.replyNumber,
-                  'forgotten': harness.memory.forgottenReplies.contains(
-                    m.replyNumber,
-                  ),
-                  'preview': m.content.substring(
-                    0,
-                    m.content.length.clamp(0, 100),
-                  ),
-                },
-            ],
-            'totalReplies': replies.length,
-          });
+          return ToolResult(
+            toolCallId: toolCallId,
+            toolName: name,
+            content: jsonEncode({
+              'notes': {
+                for (final e in harness.memory.notes.entries)
+                  '${e.key}': e.value,
+              },
+              'contextTokensEstimated': harness.contextUsage.tokens,
+              'replies': [
+                for (final m in replies.skip(offset).take(50))
+                  {
+                    'number': m.replyNumber,
+                    'forgotten': harness.memory.forgottenReplies.contains(
+                      m.replyNumber,
+                    ),
+                    'preview': m.content.substring(
+                      0,
+                      m.content.length.clamp(0, 100),
+                    ),
+                  },
+              ],
+              'totalReplies': replies.length,
+            }),
+          );
         case 'add_note':
-          content = _addNotes(args);
+          return _addNotes(toolCallId, args);
         case 'delete_note':
-          content = _deleteNotes(args);
+          return _deleteNotes(toolCallId, args);
         case 'forget_reply':
-          final ids = _resolveIds(args);
-          if (ids.isEmpty) throw ArgumentError('需要回复编号 id 或 ids');
-          content = harness.forgetReplies(ids);
+          final resolved = _resolveIds(args);
+          if (resolved.error != null) {
+            return _error(toolCallId, resolved.error!);
+          }
+          if (resolved.ids.isEmpty) {
+            return _error(toolCallId, '需要回复编号 id 或 ids');
+          }
+          return ToolResult(
+            toolCallId: toolCallId,
+            toolName: name,
+            content: harness.forgetReplies(resolved.ids),
+          );
         case 'read_reply':
-          content = _readReplies(args, offset);
+          return _readReplies(toolCallId, args, offset);
         default:
-          throw ArgumentError('未知 action');
+          return _error(toolCallId, '未知 action');
       }
-      return ToolResult(
-        toolCallId: toolCallId,
-        toolName: name,
-        content: content,
-      );
     } catch (error) {
-      return ToolResult.error(
-        toolCallId: toolCallId,
-        toolName: name,
-        content: '$error',
-      );
+      return _error(toolCallId, '$error');
     }
   }
 
   /// 汇总 `text` 与 `texts` 两个参数并逐条保存，单条失败不影响其余
-  String _addNotes(Map<String, dynamic> args) {
+  ToolResult _addNotes(String toolCallId, Map<String, dynamic> args) {
     final texts = <String>[];
     if (args['text'] != null) {
       final raw = args['text'];
-      if (raw is! String) throw ArgumentError('text 必须是字符串');
+      if (raw is! String) return _error(toolCallId, 'text 必须是字符串');
       texts.add(raw);
     }
     final many = args['texts'];
     if (many != null) {
-      if (many is! List) throw ArgumentError('texts 必须是字符串数组');
+      if (many is! List) return _error(toolCallId, 'texts 必须是字符串数组');
       for (final item in many) {
-        if (item is! String) throw ArgumentError('texts 必须是字符串数组');
+        if (item is! String) return _error(toolCallId, 'texts 必须是字符串数组');
         texts.add(item);
       }
     }
-    if (texts.isEmpty) throw ArgumentError('需要 text 或 texts');
+    if (texts.isEmpty) return _error(toolCallId, '需要 text 或 texts');
 
     final saved = <int>[];
     final failed = <String>[];
@@ -145,23 +165,29 @@ class ContextMemoryTool extends AgentTool {
         failed.add('$error');
       }
     }
-    if (saved.isEmpty) throw StateError(failed.first);
+    if (saved.isEmpty) return _error(toolCallId, failed.first);
     harness.memoryChanged();
     final buffer = StringBuffer('已保存笔记 ${saved.map((n) => '#$n').join('、')}');
     if (failed.isNotEmpty) {
       buffer.write('；${failed.length} 条失败：${failed.first}');
     }
     buffer.write('\n\n${harness.memory.prompt}');
-    return buffer.toString();
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content: buffer.toString(),
+    );
   }
 
   /// 批量删除笔记，全部不存在时按错误返回
-  String _deleteNotes(Map<String, dynamic> args) {
-    final ids = _resolveIds(args);
-    if (ids.isEmpty) throw ArgumentError('需要笔记 id 或 ids');
+  ToolResult _deleteNotes(String toolCallId, Map<String, dynamic> args) {
+    final resolved = _resolveIds(args);
+    if (resolved.error != null) return _error(toolCallId, resolved.error!);
+    final ids = resolved.ids;
+    if (ids.isEmpty) return _error(toolCallId, '需要笔记 id 或 ids');
     final removed = harness.memory.deleteNotes(ids);
     if (removed.isEmpty) {
-      throw ArgumentError('笔记不存在：${ids.map((i) => '#$i').join('、')}');
+      return _error(toolCallId, '笔记不存在：${ids.map((i) => '#$i').join('、')}');
     }
     harness.memoryChanged();
     final missing = ids.where((i) => !removed.contains(i)).toList();
@@ -174,13 +200,23 @@ class ContextMemoryTool extends AgentTool {
     } else {
       buffer.write('\n\n当前无活跃笔记。');
     }
-    return buffer.toString();
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content: buffer.toString(),
+    );
   }
 
   /// 按编号读取回复原文，支持一次读取复数回复
-  String _readReplies(Map<String, dynamic> args, int offset) {
-    final ids = _resolveIds(args);
-    if (ids.isEmpty) throw ArgumentError('需要回复编号 id 或 ids');
+  ToolResult _readReplies(
+    String toolCallId,
+    Map<String, dynamic> args,
+    int offset,
+  ) {
+    final resolved = _resolveIds(args);
+    if (resolved.error != null) return _error(toolCallId, resolved.error!);
+    final ids = resolved.ids;
+    if (ids.isEmpty) return _error(toolCallId, '需要回复编号 id 或 ids');
     final missing = <int>[];
     final blocks = <String>[];
     for (final id in ids) {
@@ -194,15 +230,20 @@ class ContextMemoryTool extends AgentTool {
       );
     }
     if (blocks.isEmpty) {
-      throw ArgumentError('回复不存在：${missing.map((i) => '#$i').join('、')}');
+      return _error(toolCallId, '回复不存在：${missing.map((i) => '#$i').join('、')}');
     }
     final full = blocks.join('\n\n');
     if (offset > full.length) {
-      throw ArgumentError('offset 超出原文长度 ${full.length}');
+      return _error(toolCallId, 'offset 超出原文长度 ${full.length}');
     }
     final end = (offset + 8000).clamp(0, full.length);
-    return '${full.substring(offset, end)}\n[字符 $offset～$end / ${full.length}]'
-        '${missing.isEmpty ? '' : '\n未找到：${missing.map((i) => '#$i').join('、')}'}';
+    return ToolResult(
+      toolCallId: toolCallId,
+      toolName: name,
+      content:
+          '${full.substring(offset, end)}\n[字符 $offset～$end / ${full.length}]'
+          '${missing.isEmpty ? '' : '\n未找到：${missing.map((i) => '#$i').join('、')}'}',
+    );
   }
 
   /// 单条回复的完整原文 (正文 + 工具调用 + 工具结果)，不存在时返回 null
@@ -227,27 +268,26 @@ class ContextMemoryTool extends AgentTool {
   }
 
   /// 汇总 `id` 与 `ids` 两个参数为去重升序的正整数列表
-  List<int> _resolveIds(Map<String, dynamic> args) {
+  ({List<int> ids, String? error}) _resolveIds(Map<String, dynamic> args) {
     final result = <int>{};
-    if (args['id'] != null) result.add(_asPositiveInt(args['id'], 'id'));
+    if (args['id'] != null) {
+      final parsed = parseNullableIntArg(args['id']);
+      if (parsed == null || parsed < 1) {
+        return (ids: const [], error: 'id 必须是正整数（或正整数数组）');
+      }
+      result.add(parsed);
+    }
     final many = args['ids'];
     if (many != null) {
-      if (many is! List) throw ArgumentError('ids 必须是整数数组');
+      if (many is! List) return (ids: const [], error: 'ids 必须是整数数组');
       for (final item in many) {
-        result.add(_asPositiveInt(item, 'ids'));
+        final parsed = parseNullableIntArg(item);
+        if (parsed == null || parsed < 1) {
+          return (ids: const [], error: 'ids 必须是正整数（或正整数数组）');
+        }
+        result.add(parsed);
       }
     }
-    return result.toList()..sort();
-  }
-
-  static int _asPositiveInt(Object? raw, String key) {
-    final value = switch (raw) {
-      final int v => v,
-      final num v => v.toInt(),
-      final String v => int.tryParse(v.trim()) ?? -1,
-      _ => -1,
-    };
-    if (value < 1) throw ArgumentError('$key 必须是正整数（或正整数数组）');
-    return value;
+    return (ids: result.toList()..sort(), error: null);
   }
 }
