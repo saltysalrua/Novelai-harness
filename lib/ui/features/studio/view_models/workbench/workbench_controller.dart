@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
@@ -84,8 +85,7 @@ class WorkbenchController extends ChangeNotifier
   @override
   void dispose() {
     markDisposed();
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = null;
+    _paramSaveDebounce.dispose();
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {
       _canvasMode.dispose();
@@ -106,7 +106,11 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
 
   NaiGenerationParams _params = const NaiGenerationParams(prompt: '');
   final ValueNotifier<int> _promptTextNotifier = ValueNotifier<int>(0);
-  Timer? _paramSaveDebounceTimer;
+  late final DebouncedAction _paramSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+    onFire: () => unawaited(_saveParameterSnapshot()),
+  );
   Future<void> _lastParameterSave = Future<void>.value();
   bool _paramsDirty = false;
 
@@ -248,16 +252,11 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
   void scheduleParameterSave() {
     if (!isAlive) return;
     _paramsDirty = true;
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = Timer(
-      const Duration(milliseconds: 300),
-      _saveParameterSnapshot,
-    );
+    _paramSaveDebounce.schedule();
   }
 
   Future<void> _saveParameterSnapshot() {
-    _paramSaveDebounceTimer?.cancel();
-    _paramSaveDebounceTimer = null;
+    _paramSaveDebounce.cancel();
     _paramsDirty = false;
     final generation = _params;
     final inpaint = _host.inpaintParams;
@@ -278,7 +277,7 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
 
   /// 取消防抖并等待前序写入完成，关闭窗口及测试重启前使用；无改动时零序列化、零写盘。
   Future<void> flushPendingParameterSave() {
-    if (_paramsDirty || (_paramSaveDebounceTimer?.isActive ?? false)) {
+    if (_paramsDirty || _paramSaveDebounce.isActive) {
       return _saveParameterSnapshot();
     }
     return _lastParameterSave;

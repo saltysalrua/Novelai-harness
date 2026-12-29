@@ -11,6 +11,7 @@ import 'package:novelai_harness/core/harness/providers/llm_provider_factory.dart
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
@@ -82,7 +83,10 @@ class InboxOrganizerController extends ChangeNotifier
   String? _lastStatusModelLabel;
   AgentHarness? _harness;
   StreamSubscription<HarnessEvent>? _sub;
-  Timer? _logFlushTimer;
+  late final DebouncedAction _logFlushDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 60),
+    isAlive: () => isAlive,
+  );
   bool _aborted = false;
 
   /// 粗粒度状态通知器（仅在运行态、状态文案、模型名、有无日志或设置变化时通知）
@@ -199,10 +203,7 @@ class InboxOrganizerController extends ChangeNotifier
     if (!_lastStatusHasLogs && hasLogs) {
       _syncStatusNotifier();
     }
-    if (_logFlushTimer != null) return;
-    _logFlushTimer = Timer(const Duration(milliseconds: 60), () {
-      _logFlushTimer = null;
-      if (!isAlive) return;
+    _logFlushDebounce.coalesce(() {
       _liveStreamVersion.value++;
       if (hasListeners) {
         notifyListeners();
@@ -217,8 +218,7 @@ class InboxOrganizerController extends ChangeNotifier
   }) {
     if (!isAlive) return;
     if (liveChanged) {
-      _logFlushTimer?.cancel();
-      _logFlushTimer = null;
+      _logFlushDebounce.cancel();
     }
     final statusChanged = _syncStatusNotifier(force: forceStatus);
     if (logsChanged) {
@@ -895,8 +895,7 @@ class InboxOrganizerController extends ChangeNotifier
     _harness = null;
     unawaited(_sub?.cancel());
     _sub = null;
-    _logFlushTimer?.cancel();
-    _logFlushTimer = null;
+    _logFlushDebounce.dispose();
     _statusVersion.dispose();
     _logsVersion.dispose();
     _liveStreamVersion.dispose();
