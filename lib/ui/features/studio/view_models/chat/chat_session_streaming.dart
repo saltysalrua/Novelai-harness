@@ -79,7 +79,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
 
     // 发送消息后清空草稿
     _chatDraft = '';
-    _chatDraftSaveTimer?.cancel();
+    _chatDraftSaveDebounce.cancel();
     unawaited(_configService.saveChatDraft(''));
 
     if (trimmed.startsWith('/')) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
@@ -47,9 +48,18 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   double _characterPromptHeight = 72.0;
   double _characterNegativePromptHeight = 56.0;
 
-  Timer? _promptHeightsSaveTimer;
-  Timer? _splitWidthSaveTimer;
-  Timer? _uiZoomSaveTimer;
+  late final DebouncedAction _promptHeightsSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+  );
+  late final DebouncedAction _splitWidthSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+  );
+  late final DebouncedAction _uiZoomSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+  );
   bool _uiZoomDirty = false;
 
   double get splitLeftWidth => _splitLeftWidth;
@@ -146,8 +156,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   void resetUiZoom() {
     _host.syncUiZoomInMemory(1.0);
     _uiZoomController.reset();
-    _uiZoomSaveTimer?.cancel();
-    _uiZoomSaveTimer = null;
+    _uiZoomSaveDebounce.cancel();
     _uiZoomDirty = false;
     unawaited(_configService.saveUiZoom(1.0));
   }
@@ -160,8 +169,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     _host.syncUiZoomInMemory(nextZoom);
     final value = _uiZoomController.adjust(delta);
     _uiZoomDirty = true;
-    _uiZoomSaveTimer?.cancel();
-    _uiZoomSaveTimer = Timer(const Duration(milliseconds: 300), () {
+    _uiZoomSaveDebounce.schedule(() {
       _uiZoomDirty = false;
       unawaited(_configService.saveUiZoom(value));
     });
@@ -169,10 +177,8 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   Future<void> flushPendingUiZoomSave(double currentZoom) async {
-    final timer = _uiZoomSaveTimer;
-    if (_uiZoomDirty || (timer != null && timer.isActive)) {
-      timer?.cancel();
-      _uiZoomSaveTimer = null;
+    if (_uiZoomDirty || _uiZoomSaveDebounce.isActive) {
+      _uiZoomSaveDebounce.cancel();
       _uiZoomDirty = false;
       await _configService.saveUiZoom(currentZoom);
     }
@@ -182,8 +188,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void _schedulePromptHeightsSave() {
     if (!isAlive) return;
-    _promptHeightsSaveTimer?.cancel();
-    _promptHeightsSaveTimer = Timer(const Duration(milliseconds: 300), () {
+    _promptHeightsSaveDebounce.schedule(() {
       unawaited(
         _configService.savePromptFieldHeights(
           promptStacked: _promptHeightStacked,
@@ -262,8 +267,7 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
     }
     _splitLeftWidth = left;
     _splitRightWidth = right;
-    _splitWidthSaveTimer?.cancel();
-    _splitWidthSaveTimer = Timer(const Duration(milliseconds: 300), () {
+    _splitWidthSaveDebounce.schedule(() {
       unawaited(
         _configService.saveSplitWidths(_splitLeftWidth, _splitRightWidth),
       );
@@ -271,16 +275,12 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   }
 
   Future<void> flushPendingLayoutSave() async {
-    final timer = _splitWidthSaveTimer;
-    if (timer != null && timer.isActive) {
-      timer.cancel();
-      _splitWidthSaveTimer = null;
+    if (_splitWidthSaveDebounce.isActive) {
+      _splitWidthSaveDebounce.cancel();
       await _configService.saveSplitWidths(_splitLeftWidth, _splitRightWidth);
     }
-    final heightsTimer = _promptHeightsSaveTimer;
-    if (heightsTimer != null && heightsTimer.isActive) {
-      heightsTimer.cancel();
-      _promptHeightsSaveTimer = null;
+    if (_promptHeightsSaveDebounce.isActive) {
+      _promptHeightsSaveDebounce.cancel();
       await _configService.savePromptFieldHeights(
         promptStacked: _promptHeightStacked,
         negativeStacked: _negativePromptHeightStacked,
@@ -403,12 +403,9 @@ class LayoutController extends ChangeNotifier with SafeChangeNotifierMixin {
   @override
   void dispose() {
     markDisposed();
-    _splitWidthSaveTimer?.cancel();
-    _splitWidthSaveTimer = null;
-    _uiZoomSaveTimer?.cancel();
-    _uiZoomSaveTimer = null;
-    _promptHeightsSaveTimer?.cancel();
-    _promptHeightsSaveTimer = null;
+    _splitWidthSaveDebounce.dispose();
+    _uiZoomSaveDebounce.dispose();
+    _promptHeightsSaveDebounce.dispose();
     super.dispose();
   }
 }

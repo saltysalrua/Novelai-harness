@@ -48,7 +48,6 @@ const Map<String, int> kEmptyCatchErrorBaseline = {
   'lib/data/services/session_log_service.dart': 1,
   'lib/data/services/tag_dictionary_service.dart': 1,
   'lib/data/services/tag_dictionary_update_service.dart': 1,
-  'lib/ui/features/studio/view_models/studio_view_model.dart': 1,
   'lib/ui/features/studio/widgets/watermark_position_overlay.dart': 1,
 };
 

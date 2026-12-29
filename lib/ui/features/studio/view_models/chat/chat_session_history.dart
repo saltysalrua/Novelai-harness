@@ -324,7 +324,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
       images: List<AgentMessageImage>.unmodifiable(images),
     );
     _chatDraft = text;
-    _chatDraftSaveTimer?.cancel();
+    _chatDraftSaveDebounce.cancel();
     unawaited(_configService.saveChatDraft(text));
   }
 }

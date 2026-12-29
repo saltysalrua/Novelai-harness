@@ -3,6 +3,7 @@ import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/image_palette.dart';
 import 'package:novelai_harness/data/models/image_save_path_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -104,7 +105,10 @@ class CanvasGalleryController extends ChangeNotifier
 
   /// 自适应取色：当前在途（含防抖待发与异步提取中）的目标图片 id
   String? _inFlightAccentImageId;
-  Timer? _accentDebounceTimer;
+  late final DebouncedAction _accentDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 350),
+    isAlive: () => isAlive,
+  );
 
   /// 水印配置局部通知器：滑块拖拽、盲水印打字、画板滚轮调缩放仅刷新水印面板与覆盖层。
   final ValueNotifier<WatermarkConfig> watermarkNotifier;
@@ -435,8 +439,7 @@ class CanvasGalleryController extends ChangeNotifier
   void resetAdaptiveAccentCache() {
     _appliedAccentImageId = null;
     _inFlightAccentImageId = null;
-    _accentDebounceTimer?.cancel();
-    _accentDebounceTimer = null;
+    _accentDebounce.cancel();
     _accentExtractGuard.invalidate();
     final current = _selectedImage;
     if (current != null) {
@@ -452,20 +455,17 @@ class CanvasGalleryController extends ChangeNotifier
     if (!isAlive) return;
     if (_host.config.accentMode != AppAccentMode.adaptive) return;
     if (_appliedAccentImageId == image.id) {
-      _accentDebounceTimer?.cancel();
-      _accentDebounceTimer = null;
+      _accentDebounce.cancel();
       _inFlightAccentImageId = null;
       _accentExtractGuard.invalidate();
       return;
     }
     if (_inFlightAccentImageId == image.id) return;
-    _accentDebounceTimer?.cancel();
+    _accentDebounce.cancel();
     final token = _accentExtractGuard.next();
     _inFlightAccentImageId = image.id;
-    _accentDebounceTimer = Timer(const Duration(milliseconds: 350), () {
-      _accentDebounceTimer = null;
-      if (!isAlive ||
-          !_accentExtractGuard.isCurrent(token) ||
+    _accentDebounce.schedule(() {
+      if (!_accentExtractGuard.isCurrent(token) ||
           _host.config.accentMode != AppAccentMode.adaptive ||
           _selectedImage?.id != image.id) {
         if (_accentExtractGuard.isCurrent(token)) {
@@ -822,8 +822,7 @@ class CanvasGalleryController extends ChangeNotifier
   void dispose() {
     markDisposed();
     _accentExtractGuard.invalidate();
-    _accentDebounceTimer?.cancel();
-    _accentDebounceTimer = null;
+    _accentDebounce.dispose();
     _inFlightAccentImageId = null;
     _canvasMode.removeListener(_onCanvasModeChanged);
     if (_ownsCanvasMode) {

@@ -183,7 +183,10 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   ThinkingEffort _currentThinkingEffort = ThinkingEffort.high;
 
   /// 全局配置防抖保存计时器
-  Timer? _configSaveDebounceTimer;
+  late final DebouncedAction _configSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+  );
 
   /// 配置保存按调用顺序串行，旧快照不可晚到覆盖新值。
   Future<void> _lastConfigSave = Future<void>.value();
@@ -413,12 +416,10 @@ mixin _StudioCore on SafeChangeNotifierMixin {
 
   void _scheduleParameterSave() => workbench.scheduleParameterSave();
 
-  Future<void> flushPendingParameterSave() async {
-    await workbench.flushPendingParameterSave();
-    final configTimer = _configSaveDebounceTimer;
-    if (_configDirty || (configTimer != null && configTimer.isActive)) {
-      configTimer?.cancel();
-      _configSaveDebounceTimer = null;
+  /// 冲刷挂起的防抖配置写盘；无待写变更时按需等待前序写盘完成。
+  Future<void> _flushPendingConfigSave({bool waitForLastSave = false}) {
+    if (_configDirty || _configSaveDebounce.isActive) {
+      _configSaveDebounce.cancel();
       _configDirty = false;
       final save = _lastConfigSave
           .catchError((Object error, StackTrace stack) {
@@ -439,8 +440,14 @@ mixin _StudioCore on SafeChangeNotifierMixin {
           stackTrace: stack,
         );
       });
-      await save;
+      return save;
     }
+    return waitForLastSave ? _lastConfigSave : Future<void>.value();
+  }
+
+  Future<void> flushPendingParameterSave() async {
+    await workbench.flushPendingParameterSave();
+    await _flushPendingConfigSave();
   }
 
   void updatePrompt(String prompt) => workbench.updatePrompt(prompt);
