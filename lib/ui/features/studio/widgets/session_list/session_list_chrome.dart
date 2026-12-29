@@ -204,29 +204,27 @@ class SessionListLayoutProps {
   });
 }
 
-/// 移动端全出血极简布局（搜索 + 筛选 + 多选收拢为单行）
-class SessionListCompactLayout extends StatelessWidget {
-  static final ValueNotifier<bool> _neverSuspendBlur = ValueNotifier<bool>(
-    false,
-  );
-
+/// 移动端与桌面端共享的会话列表顶栏、搜索筛选工具栏与批量操作条
+class _SessionListHeaderAndToolbar extends StatelessWidget {
   final SessionListLayoutProps props;
+  final double titleFontSize;
+  final double checkboxSize;
+  final double progressBarRadius;
 
-  const SessionListCompactLayout({super.key, required this.props});
+  const _SessionListHeaderAndToolbar({
+    required this.props,
+    required this.titleFontSize,
+    required this.checkboxSize,
+    this.progressBarRadius = AppRadius.pill,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final mediaPadding = MediaQuery.paddingOf(context);
     final hasFilters = props.filterOptions.isNotEmpty;
-    final targetTopReserve =
-        mediaPadding.top +
-        104.0 +
-        (props.selecting ? 48.0 : 0.0) +
-        (props.showBusyVisual ? 6.0 : 0.0);
 
-    final headerColumn = Column(
+    return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -238,6 +236,7 @@ class SessionListCompactLayout extends StatelessWidget {
             0,
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               AppIconButton(
                 icon: Icons.arrow_back_rounded,
@@ -256,7 +255,7 @@ class SessionListCompactLayout extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: titleFontSize,
                     fontWeight: FontWeight.w700,
                     color: colors.textPrimary,
                   ),
@@ -349,7 +348,7 @@ class SessionListCompactLayout extends StatelessWidget {
               child: SessionBatchControlsRow(
                 filtered: props.filtered,
                 selectedIds: props.selectedIds,
-                checkboxSize: 18,
+                checkboxSize: checkboxSize,
                 busy: props.busy,
                 onToggleSelectAll: props.onToggleSelectAll,
                 onInvertSelection: props.onInvertSelection,
@@ -360,11 +359,43 @@ class SessionListCompactLayout extends StatelessWidget {
         ),
 
         if (props.showBusyVisual)
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xs),
-            child: AppProgressBar(value: null, height: 2),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: AppProgressBar(
+              value: null,
+              height: 2,
+              radius: progressBarRadius,
+            ),
           ),
       ],
+    );
+  }
+}
+
+/// 移动端全出血极简布局（搜索 + 筛选 + 多选收拢为单行）
+class SessionListCompactLayout extends StatelessWidget {
+  static final ValueNotifier<bool> _neverSuspendBlur = ValueNotifier<bool>(
+    false,
+  );
+
+  final SessionListLayoutProps props;
+
+  const SessionListCompactLayout({super.key, required this.props});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final targetTopReserve =
+        mediaPadding.top +
+        104.0 +
+        (props.selecting ? 48.0 : 0.0) +
+        (props.showBusyVisual ? 6.0 : 0.0);
+
+    final headerColumn = _SessionListHeaderAndToolbar(
+      props: props,
+      titleFontSize: 15,
+      checkboxSize: 18,
     );
 
     return AppFloatingDockBlurScope(
@@ -444,154 +475,16 @@ class SessionListDesktopLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final l10n = context.l10n;
-    final hasFilters = props.filterOptions.isNotEmpty;
     final targetTopReserve =
         100.0 +
         (props.selecting ? 46.0 : 0.0) +
         (props.showBusyVisual ? 6.0 : 0.0);
 
-    final headerColumn = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 顶部导航栏（与主对话、历史回溯、移动端统一 36px 正圆无框色阶悬浮按钮）
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              AppIconButton(
-                icon: Icons.arrow_back_rounded,
-                tooltip: l10n.rewindBackAction,
-                size: 36,
-                iconSize: 18,
-                radius: AppRadius.pill,
-                variant: AppIconButtonVariant.floating,
-                backgroundColor: colors.elevatedBackground,
-                onPressed: props.showBusyVisual ? null : props.onBack,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  l10n.sessionTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppActionButton(
-                icon: Icons.add_rounded,
-                label: l10n.sessionNew,
-                variant: AppActionButtonVariant.primary,
-                iconSize: 15,
-                height: 36,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: props.showBusyVisual
-                    ? null
-                    : props.onCreateNewSession,
-              ),
-            ],
-          ),
-        ),
-
-        // 搜索 + 筛选 + 批量管理合一单行工具栏（统一 36px 高度与色阶）
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.sm,
-            AppSpacing.md,
-            0,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: AppSearchField(
-                  controller: props.searchController,
-                  hintText: l10n.sessionSearchHint,
-                  height: 36,
-                  fontSize: 13,
-                  radius: AppRadius.pill,
-                  onChanged: props.onSearchChanged,
-                  onClear: props.onSearchClear,
-                ),
-              ),
-              if (hasFilters) ...[
-                const SizedBox(width: AppSpacing.xs),
-                SessionFilterButton(
-                  options: props.filterOptions,
-                  activeFilter: props.activeFilter,
-                  height: 36,
-                  disabled: props.busy,
-                  onSelectFilter: props.onSelectFilter,
-                ),
-              ],
-              if (props.sessions.isNotEmpty) ...[
-                const SizedBox(width: AppSpacing.xs),
-                SessionManageToggleButton(
-                  selecting: props.selecting,
-                  size: 36,
-                  tooltip: props.selecting ? l10n.cancel : l10n.sessionManage,
-                  onTap: props.showBusyVisual ? null : props.onToggleSelecting,
-                ),
-              ],
-            ],
-          ),
-        ),
-
-        // 批量选择条（仅批量管理模式展开）
-        AppPanelReveal(
-          visible: props.selecting,
-          openDuration: AppMotionDurations.fast,
-          closeDuration: AppMotionDurations.quick,
-          enableBlur: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              0,
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: colors.elevatedBackground,
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                border: Border.all(color: colors.borderSubtle),
-              ),
-              child: SessionBatchControlsRow(
-                filtered: props.filtered,
-                selectedIds: props.selectedIds,
-                checkboxSize: 16,
-                busy: props.busy,
-                onToggleSelectAll: props.onToggleSelectAll,
-                onInvertSelection: props.onInvertSelection,
-                onDeleteSelected: props.onDeleteSelected,
-              ),
-            ),
-          ),
-        ),
-
-        if (props.showBusyVisual)
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xs),
-            child: AppProgressBar(value: null, height: 2, radius: 0),
-          ),
-      ],
+    final headerColumn = _SessionListHeaderAndToolbar(
+      props: props,
+      titleFontSize: 14.5,
+      checkboxSize: 16,
+      progressBarRadius: 0,
     );
 
     return Material(

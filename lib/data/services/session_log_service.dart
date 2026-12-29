@@ -131,9 +131,6 @@ class SessionLogService implements SessionRecorder, SessionCheckpointReader {
 
   bool get isInitialized => _baseDir != null;
 
-  @visibleForTesting
-  int get savedCheckpointCount => _checkpoints.savedCount;
-
   /// 检查点与叶子指针同一次原子落盘，并随原有会话附件同步。
   void saveContextState(Map<String, Object?> state) {
     if (_currentFile == null) return;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -28,6 +29,60 @@ class RewindNodeActionPlan {
   bool get editPromptIsPrimary => !canCheckoutHere && canEditPrompt;
 }
 
+@immutable
+class _ResolvedRewindDockActions {
+  final String? hintText;
+  final String primaryLabel;
+  final VoidCallback? primaryAction;
+  final bool showSecondaryEdit;
+
+  const _ResolvedRewindDockActions({
+    required this.hintText,
+    required this.primaryLabel,
+    required this.primaryAction,
+    required this.showSecondaryEdit,
+  });
+
+  factory _ResolvedRewindDockActions.resolve({
+    required AppLocalizations l10n,
+    required RewindNodeActionPlan? plan,
+    required bool busy,
+    required VoidCallback onCheckoutHere,
+    required VoidCallback onEditPrompt,
+  }) {
+    final String? hintText;
+    if (plan == null) {
+      hintText = l10n.rewindSelectNodeHint;
+    } else if (plan.paramsSnapshotTimeLabel != null) {
+      hintText = l10n.rewindRestoreParamsHint(plan.paramsSnapshotTimeLabel!);
+    } else {
+      hintText = null;
+    }
+
+    final primaryLabel = plan == null
+        ? l10n.rewindContinueHereAction
+        : plan.editPromptIsPrimary
+        ? l10n.rewindEditPromptAction
+        : (plan.node.isOnActivePath
+              ? l10n.rewindContinueHereAction
+              : l10n.rewindSwitchHereAction);
+
+    final VoidCallback? primaryAction = plan == null || busy
+        ? null
+        : (plan.editPromptIsPrimary ? onEditPrompt : onCheckoutHere);
+
+    final showSecondaryEdit =
+        plan != null && plan.canCheckoutHere && plan.canEditPrompt;
+
+    return _ResolvedRewindDockActions(
+      hintText: hintText,
+      primaryLabel: primaryLabel,
+      primaryAction: primaryAction,
+      showSecondaryEdit: showSecondaryEdit,
+    );
+  }
+}
+
 /// 桌面端极简底部操作栏：零多余解释芯片，仅保留必要动态提示与 1~2 颗清晰动作按钮。
 class RewindDesktopActionBar extends StatelessWidget {
   final RewindNodeActionPlan? plan;
@@ -49,35 +104,13 @@ class RewindDesktopActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final activePlan = plan;
-
-    final String? hintText;
-    if (activePlan == null) {
-      hintText = l10n.rewindSelectNodeHint;
-    } else if (activePlan.paramsSnapshotTimeLabel != null) {
-      hintText = l10n.rewindRestoreParamsHint(
-        activePlan.paramsSnapshotTimeLabel!,
-      );
-    } else {
-      hintText = null;
-    }
-
-    final primaryLabel = activePlan == null
-        ? l10n.rewindContinueHereAction
-        : activePlan.editPromptIsPrimary
-        ? l10n.rewindEditPromptAction
-        : (activePlan.node.isOnActivePath
-              ? l10n.rewindContinueHereAction
-              : l10n.rewindSwitchHereAction);
-
-    final VoidCallback? primaryAction = activePlan == null || busy
-        ? null
-        : (activePlan.editPromptIsPrimary ? onEditPrompt : onCheckoutHere);
-
-    final showSecondaryEdit =
-        activePlan != null &&
-        activePlan.canCheckoutHere &&
-        activePlan.canEditPrompt;
+    final actions = _ResolvedRewindDockActions.resolve(
+      l10n: l10n,
+      plan: plan,
+      busy: busy,
+      onCheckoutHere: onCheckoutHere,
+      onEditPrompt: onEditPrompt,
+    );
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -85,9 +118,9 @@ class RewindDesktopActionBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (hintText != null) ...[
+          if (actions.hintText != null) ...[
             Text(
-              hintText,
+              actions.hintText!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11.5, color: colors.textMuted),
@@ -105,7 +138,7 @@ class RewindDesktopActionBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 onPressed: busy ? null : onCancel,
               ),
-              if (showSecondaryEdit) ...[
+              if (actions.showSecondaryEdit) ...[
                 const SizedBox(width: AppSpacing.sm),
                 AppActionButton(
                   key: const ValueKey('rewind_edit_prompt_button'),
@@ -122,13 +155,13 @@ class RewindDesktopActionBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               AppActionButton(
                 key: const ValueKey('rewind_confirm_button'),
-                label: primaryLabel,
+                label: actions.primaryLabel,
                 variant: AppActionButtonVariant.primary,
                 height: 32,
                 radius: AppRadius.pill,
                 isLoading: busy,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                onPressed: primaryAction,
+                onPressed: actions.primaryAction,
               ),
             ],
           ),
@@ -159,35 +192,13 @@ class RewindCompactFloatingDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final activePlan = plan;
-
-    final String? hintText;
-    if (activePlan == null) {
-      hintText = l10n.rewindSelectNodeHint;
-    } else if (activePlan.paramsSnapshotTimeLabel != null) {
-      hintText = l10n.rewindRestoreParamsHint(
-        activePlan.paramsSnapshotTimeLabel!,
-      );
-    } else {
-      hintText = null;
-    }
-
-    final primaryLabel = activePlan == null
-        ? l10n.rewindContinueHereAction
-        : activePlan.editPromptIsPrimary
-        ? l10n.rewindEditPromptAction
-        : (activePlan.node.isOnActivePath
-              ? l10n.rewindContinueHereAction
-              : l10n.rewindSwitchHereAction);
-
-    final VoidCallback? primaryAction = activePlan == null || busy
-        ? null
-        : (activePlan.editPromptIsPrimary ? onEditPrompt : onCheckoutHere);
-
-    final showSecondaryEdit =
-        activePlan != null &&
-        activePlan.canCheckoutHere &&
-        activePlan.canEditPrompt;
+    final actions = _ResolvedRewindDockActions.resolve(
+      l10n: l10n,
+      plan: plan,
+      busy: busy,
+      onCheckoutHere: onCheckoutHere,
+      onEditPrompt: onEditPrompt,
+    );
 
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
@@ -197,9 +208,9 @@ class RewindCompactFloatingDock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (hintText != null) ...[
+          if (actions.hintText != null) ...[
             Text(
-              hintText,
+              actions.hintText!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, color: colors.textMuted),
@@ -209,7 +220,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
           Row(
             children: [
               AppActionButton(
-                label: showSecondaryEdit
+                label: actions.showSecondaryEdit
                     ? l10n.rewindEditPromptAction
                     : l10n.cancel,
                 variant: AppActionButtonVariant.outlined,
@@ -218,13 +229,13 @@ class RewindCompactFloatingDock extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 onPressed: busy
                     ? null
-                    : (showSecondaryEdit ? onEditPrompt : onCancel),
+                    : (actions.showSecondaryEdit ? onEditPrompt : onCancel),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: AppActionButton(
                   key: const ValueKey('rewind_confirm_button'),
-                  label: primaryLabel,
+                  label: actions.primaryLabel,
                   variant: AppActionButtonVariant.primary,
                   height: 38,
                   radius: AppRadius.pill,
@@ -232,7 +243,7 @@ class RewindCompactFloatingDock extends StatelessWidget {
                     horizontal: AppSpacing.md,
                   ),
                   isLoading: busy,
-                  onPressed: primaryAction,
+                  onPressed: actions.primaryAction,
                 ),
               ),
             ],

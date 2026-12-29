@@ -83,6 +83,88 @@ extension _AgentChatCardViews on AgentChatCardState {
     );
   }
 
+  /// 移动端与桌面端共享的顶部悬浮控制栏骨架：
+  /// 左：正圆会话抽屉按钮；中：可选内容区或占位弹力间距；右：回溯 + 新建会话胶囊。
+  Widget _buildChatHeaderRow({
+    required Key key,
+    required String rewindTooltip,
+    Widget? center,
+  }) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          AppIconButton(
+            key: const ValueKey('chat_sessions_button'),
+            icon: Icons.menu_rounded,
+            size: 36,
+            iconSize: 18,
+            radius: AppRadius.pill,
+            tooltip: l10n.sessionTitle,
+            variant: AppIconButtonVariant.floating,
+            backgroundColor: colors.elevatedBackground,
+            onPressed: () => _switchView(_AgentCardView.sessions),
+          ),
+          if (center != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: center),
+            const SizedBox(width: AppSpacing.sm),
+          ] else
+            const Spacer(),
+          AppFloatingDock(
+            surface: AppFloatingDockSurface.tonalPill,
+            backgroundColor: colors.elevatedBackground,
+            radius: AppRadius.pill,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: SizedBox(
+              height: 36,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppIconButton(
+                    key: const ValueKey('chat_rewind_button'),
+                    icon: Icons.history_rounded,
+                    size: 32,
+                    iconSize: 17,
+                    radius: AppRadius.pill,
+                    tooltip: rewindTooltip,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: openRewindView,
+                  ),
+                  AppIconButton(
+                    key: const ValueKey('chat_new_session_button'),
+                    icon: Icons.maps_ugc_rounded,
+                    size: 32,
+                    iconSize: 16,
+                    radius: AppRadius.pill,
+                    tooltip: l10n.sessionNew,
+                    variant: AppIconButtonVariant.ghost,
+                    onPressed: widget.viewModel.chat.isChatStreaming
+                        ? null
+                        : () async {
+                            await widget.viewModel.chat.createNewSession();
+                            if (mounted) _scrollToBottom(animate: false);
+                          },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 移动端 Stage B 顶部无背景悬浮控制条：
   /// 左：正圆会话菜单键 + 一体化大按钮 (双行同时显示预设名与模型/思考档位，点开一站式切换)；
   /// 右：回溯 + 新建会话毛玻璃胶囊。
@@ -96,169 +178,100 @@ extension _AgentChatCardViews on AgentChatCardState {
     final showThinking =
         activeModel.supportsThinking && currentEffort != ThinkingEffort.none;
 
-    return Padding(
+    return _buildChatHeaderRow(
       key: const ValueKey('mobile_chat_floating_header'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // 正圆形会话抽屉按钮 (新款无框色阶悬浮圆钮，36px)
-          AppIconButton(
-            key: const ValueKey('chat_sessions_button'),
-            icon: Icons.menu_rounded,
-            size: 36,
-            iconSize: 18,
-            radius: AppRadius.pill,
-            tooltip: l10n.sessionTitle,
-            variant: AppIconButtonVariant.floating,
-            backgroundColor: colors.elevatedBackground,
-            onPressed: () => _switchView(_AgentCardView.sessions),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-
-          // 中间一体化无底色大按钮：双行清晰展示预设 + 模型/思考，整块点击一站式切换
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Builder(
-                builder: (triggerContext) => AppTactileSurface(
-                  key: const ValueKey('chat_model_selector'),
-                  tier: AppTactileTier.button,
-                  onTap: () => showChatModelThinkingPicker(
-                    triggerContext,
-                    widget.viewModel,
-                    preferAbove: false,
-                    showPresets: true,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  semanticLabel: '${currentPreset.name} ${activeModel.name}',
-                  semanticButton: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              currentPreset.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                height: 1.2,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xxs),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: colors.textMuted,
-                          ),
-                        ],
+      rewindTooltip: l10n.rewindTitle,
+      center: Align(
+        alignment: Alignment.centerLeft,
+        child: Builder(
+          builder: (triggerContext) => AppTactileSurface(
+            key: const ValueKey('chat_model_selector'),
+            tier: AppTactileTier.button,
+            onTap: () => showChatModelThinkingPicker(
+              triggerContext,
+              widget.viewModel,
+              preferAbove: false,
+              showPresets: true,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            semanticLabel: '${currentPreset.name} ${activeModel.name}',
+            semanticButton: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        currentPreset.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          color: colors.textPrimary,
+                        ),
                       ),
-                      const SizedBox(height: 1.5),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              activeModel.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w500,
-                                height: 1.2,
-                                color: colors.textSecondary,
-                              ),
-                            ),
-                          ),
-                          if (showThinking) ...[
-                            Text(
-                              ' · ',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                height: 1.2,
-                                color: colors.textMuted,
-                              ),
-                            ),
-                            Text(
-                              localizedThinkingEffortLabel(l10n, currentEffort),
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                height: 1.2,
-                                color: colors.primary,
-                              ),
-                            ),
-                          ],
-                        ],
+                    ),
+                    const SizedBox(width: AppSpacing.xxs),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: colors.textMuted,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 1.5),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        activeModel.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if (showThinking) ...[
+                      Text(
+                        ' · ',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.2,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                      Text(
+                        localizedThinkingEffortLabel(l10n, currentEffort),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          color: colors.primary,
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-
-          // 右侧：回溯 + 新建会话无框色阶悬浮胶囊 (36px，与左圆钮及底栏静息色阶同源)
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.tonalPill,
-            backgroundColor: colors.elevatedBackground,
-            radius: AppRadius.pill,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xs,
-              vertical: AppSpacing.xxs,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AppIconButton(
-                  key: const ValueKey('chat_rewind_button'),
-                  icon: Icons.history_rounded,
-                  size: 32,
-                  iconSize: 17,
-                  radius: AppRadius.pill,
-                  tooltip: l10n.rewindTitle,
-                  variant: AppIconButtonVariant.ghost,
-                  onPressed: openRewindView,
-                ),
-                AppIconButton(
-                  key: const ValueKey('chat_new_session_button'),
-                  icon: Icons.maps_ugc_rounded,
-                  size: 32,
-                  iconSize: 16,
-                  radius: AppRadius.pill,
-                  tooltip: l10n.sessionNew,
-                  variant: AppIconButtonVariant.ghost,
-                  onPressed: widget.viewModel.chat.isChatStreaming
-                      ? null
-                      : () async {
-                          await widget.viewModel.chat.createNewSession();
-                          if (mounted) _scrollToBottom(animate: false);
-                        },
+                  ],
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -363,76 +376,14 @@ extension _AgentChatCardViews on AgentChatCardState {
   /// 桌面端顶部悬浮操作栏（与窄屏、会话管理、历史回溯统一无框色阶悬浮按钮语言）：
   /// 左：正圆会话管理浮钮；右：回溯 + 新建会话一体化色阶悬浮胶囊。
   Widget _buildDesktopTopHeader() {
-    final colors = context.colors;
     final l10n = context.l10n;
     final isDesktop = context.isDesktopPlatform;
 
-    return Padding(
+    return _buildChatHeaderRow(
       key: const ValueKey('desktop_chat_top_header'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.md,
-        0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          AppIconButton(
-            key: const ValueKey('chat_sessions_button'),
-            icon: Icons.menu_rounded,
-            size: 36,
-            iconSize: 18,
-            radius: AppRadius.pill,
-            tooltip: l10n.sessionTitle,
-            variant: AppIconButtonVariant.floating,
-            backgroundColor: colors.elevatedBackground,
-            onPressed: () => _switchView(_AgentCardView.sessions),
-          ),
-          const Spacer(),
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.tonalPill,
-            backgroundColor: colors.elevatedBackground,
-            radius: AppRadius.pill,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-            child: SizedBox(
-              height: 36,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIconButton(
-                    key: const ValueKey('chat_rewind_button'),
-                    icon: Icons.history_rounded,
-                    size: 32,
-                    iconSize: 17,
-                    radius: AppRadius.pill,
-                    tooltip: isDesktop
-                        ? l10n.rewindTitleWithShortcut
-                        : l10n.rewindTitle,
-                    variant: AppIconButtonVariant.ghost,
-                    onPressed: openRewindView,
-                  ),
-                  AppIconButton(
-                    key: const ValueKey('chat_new_session_button'),
-                    icon: Icons.maps_ugc_rounded,
-                    size: 32,
-                    iconSize: 16,
-                    radius: AppRadius.pill,
-                    tooltip: l10n.sessionNew,
-                    variant: AppIconButtonVariant.ghost,
-                    onPressed: widget.viewModel.chat.isChatStreaming
-                        ? null
-                        : () async {
-                            await widget.viewModel.chat.createNewSession();
-                            if (mounted) _scrollToBottom(animate: false);
-                          },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      rewindTooltip: isDesktop
+          ? l10n.rewindTitleWithShortcut
+          : l10n.rewindTitle,
     );
   }
 
