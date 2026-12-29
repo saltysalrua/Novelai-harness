@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
 import 'package:novelai_harness/data/services/llm_model_fetcher.dart';
@@ -30,6 +34,7 @@ class SettingsController {
     TagDictionaryService? tagDictionaryService,
     TagDictionaryUpdateService? tagDictionaryUpdateService,
     LocalFilePickerService? filePickerService,
+    AppDiagnosticsService? diagnosticsService,
   }) : _danbooruVectorIndexService =
            danbooruVectorIndexService ?? DanbooruVectorIndexService.instance,
        _embeddingService = embeddingService ?? EmbeddingService.instance,
@@ -45,7 +50,9 @@ class SettingsController {
        _tagDictionaryUpdateService =
            tagDictionaryUpdateService ?? TagDictionaryUpdateService.instance,
        _filePickerService =
-           filePickerService ?? LocalFilePickerService.instance;
+           filePickerService ?? LocalFilePickerService.instance,
+       _diagnosticsService =
+           diagnosticsService ?? AppDiagnosticsService.instance;
 
   final DanbooruVectorIndexService _danbooruVectorIndexService;
   final EmbeddingService _embeddingService;
@@ -59,6 +66,7 @@ class SettingsController {
   final TagDictionaryService _tagDictionaryService;
   final TagDictionaryUpdateService _tagDictionaryUpdateService;
   final LocalFilePickerService _filePickerService;
+  final AppDiagnosticsService _diagnosticsService;
 
   // ---------------------------------------------------------------------------
   // Danbooru 向量底包
@@ -200,6 +208,68 @@ class SettingsController {
 
   Future<String?> readLocalFileString(String path) =>
       _filePickerService.readFileString(path);
+
+  // ---------------------------------------------------------------------------
+  // 脱敏诊断快照与日志导出
+  // ---------------------------------------------------------------------------
+
+  Future<AppDiagnosticsSnapshot> loadDiagnosticsSnapshot({
+    String configuredImageDir = '',
+  }) => _diagnosticsService.captureSnapshot(
+    configuredImageDir: configuredImageDir,
+  );
+
+  String formatDiagnosticsText({
+    required Map<String, String> runtimeMetadata,
+    required AppDiagnosticsSnapshot? snapshot,
+    List<DiagnosticLogEntry>? logs,
+  }) => _diagnosticsService.formatPlainText(
+    runtimeMetadata: runtimeMetadata,
+    snapshot: snapshot,
+    logs: logs ?? DiagnosticLogger.entries,
+  );
+
+  String formatDiagnosticsJson({
+    required Map<String, String> runtimeMetadata,
+    required AppDiagnosticsSnapshot? snapshot,
+    List<DiagnosticLogEntry>? logs,
+  }) => _diagnosticsService.formatJson(
+    runtimeMetadata: runtimeMetadata,
+    snapshot: snapshot,
+    logs: logs ?? DiagnosticLogger.entries,
+  );
+
+  Future<String?> exportDiagnosticsFile({
+    required DiagnosticExportFormat format,
+    required Map<String, String> runtimeMetadata,
+    required AppDiagnosticsSnapshot? snapshot,
+    List<DiagnosticLogEntry>? logs,
+    String? dialogTitle,
+  }) {
+    final timestamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+    final ext = format == DiagnosticExportFormat.json ? 'json' : 'txt';
+    final content = format == DiagnosticExportFormat.json
+        ? formatDiagnosticsJson(
+            runtimeMetadata: runtimeMetadata,
+            snapshot: snapshot,
+            logs: logs,
+          )
+        : formatDiagnosticsText(
+            runtimeMetadata: runtimeMetadata,
+            snapshot: snapshot,
+            logs: logs,
+          );
+    return saveLocalFileBytes(
+      fileName: 'novelai-harness-diagnostics-$timestamp.$ext',
+      bytes: Uint8List.fromList(utf8.encode(content)),
+      allowedExtensions: [ext],
+      dialogTitle: dialogTitle,
+    );
+  }
 
   void dispose() {
     if (_ownsModelFetcher) {

@@ -6364,7 +6364,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aboutDeveloperTapRemaining(int count) {
-    return '$count more taps to open Developer Board';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more taps to open Developer Board',
+      one: '1 more tap to open Developer Board',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6375,6 +6381,131 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutDeveloperBoardOpen => 'Open Board';
+
+  @override
+  String get aboutDesignTokenInspectorTitle => 'Design Token Inspector';
+
+  @override
+  String get aboutDesignTokenInspectorOpen => 'Inspect';
+
+  @override
+  String get aboutRuntimeDebugSectionTitle => 'Runtime Debug';
+
+  @override
+  String get aboutRuntimePerfOverlay => 'Performance Overlay';
+
+  @override
+  String get aboutRuntimeViewportHud => 'Viewport & Render HUD';
+
+  @override
+  String get aboutRuntimeRepaintRainbow => 'Repaint Rainbow (Debug)';
+
+  @override
+  String get aboutRuntimePaintSize => 'Layout Bounds (Debug)';
+
+  @override
+  String get aboutRuntimeReduceMotionOverride => 'Reduced Motion Override';
+
+  @override
+  String get aboutRuntimeShadowScaleOverride => 'Shadow Scale Override';
+
+  @override
+  String get aboutRuntimeUiZoomPresets => 'UI Zoom Presets';
+
+  @override
+  String get aboutRuntimeResetAll => 'Reset All Debug Overrides';
+
+  @override
+  String get aboutDebugOn => 'On';
+
+  @override
+  String get hudNarrow => 'Narrow';
+
+  @override
+  String get hudWide => 'Wide';
+
+  @override
+  String get hudAuto => 'Auto';
+
+  @override
+  String get hudTitle => 'Viewport HUD';
+
+  @override
+  String get hudLogical => 'Logical';
+
+  @override
+  String get hudPhysical => 'Physical';
+
+  @override
+  String get hudTier => 'Layout';
+
+  @override
+  String get hudFps => 'FPS cap / Display';
+
+  @override
+  String get hudImages => 'Image cache';
+
+  @override
+  String get hudClearImages => 'Clear image cache';
+
+  @override
+  String get aboutRuntimeFollowApp => 'Follow App';
+
+  @override
+  String aboutTokenCopied(String value) {
+    return 'Copied $value';
+  }
+
+  @override
+  String get aboutOpenDiagnosticViewer => 'Diagnostic Logs & Storage';
+
+  @override
+  String get aboutDiagnosticsCopyFailed => 'Failed to copy diagnostics';
+
+  @override
+  String get diagnosticsViewerTitle => 'Sanitized Diagnostics & Storage';
+
+  @override
+  String get diagnosticsFilterAll => 'All';
+
+  @override
+  String get diagnosticsFilterError => 'Error';
+
+  @override
+  String get diagnosticsFilterInfo => 'Info';
+
+  @override
+  String get diagnosticsSearchHint => 'Search scope or message…';
+
+  @override
+  String get diagnosticsClearLogs => 'Clear Logs';
+
+  @override
+  String get diagnosticsExportTxt => 'Export .txt';
+
+  @override
+  String get diagnosticsExportJson => 'Export .json';
+
+  @override
+  String get diagnosticsExported => 'Diagnostics exported';
+
+  @override
+  String get diagnosticsExportFailed => 'Failed to export diagnostics';
+
+  @override
+  String get diagnosticsStorageSection => 'Storage & Secret Store';
+
+  @override
+  String get diagnosticsSecretStoreHealth => 'Secret Store';
+
+  @override
+  String get diagnosticsSecretStoreHealthy => 'Healthy';
+
+  @override
+  String get diagnosticsSecretStoreWarning => 'Warning';
+
+  @override
+  String get diagnosticsLogsEmpty => 'No sanitized diagnostic logs';
 
   @override
   String get devBoardPointerTool => 'Interact';
@@ -6393,6 +6524,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devBoardExit => 'Exit Board';
+
+  @override
+  String get devBoardZoomOut => 'Zoom Out';
+
+  @override
+  String get devBoardZoomIn => 'Zoom In';
+
+  @override
+  String get devBoardReduceMotionPreview => 'Reduce Motion';
 
   @override
   String get devBoardGroupButtons => 'Buttons & Tactile';
@@ -6419,6 +6559,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devBoardGroupOverlays => 'Overlays & Tokens';
 
   @override
+  String get devBoardGroupLayoutChrome => 'Layout & Split Chrome';
+
+  @override
+  String get devBoardGroupMediaDialogs => 'Media, Surfaces & Dialogs';
+
+  @override
+  String get devBoardGroupMotionCurves => 'Motion Curves & Timing';
+
+  @override
+  String get devBoardGroupBusinessShared => 'Business · Shared Sync';
+
+  @override
+  String get devBoardGroupBusinessSettings => 'Business · Settings';
+
+  @override
+  String get devBoardGroupBusinessStudio => 'Business · Studio Mirror';
+
+  @override
   String get devBoardActionReplay => 'Replay';
 
   @override
@@ -6438,16 +6596,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String licensesPackageCount(int count) {
-    return '$count packages';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count packages',
+      one: '1 package',
+    );
+    return '$_temp0';
   }
 
   @override
   String licensesEntryCount(int count) {
-    return '$count licenses';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count licenses',
+      one: '1 license',
+    );
+    return '$_temp0';
   }
 
   @override
   String get licensesEmptySearch => 'No matching packages';
+
+  @override
+  String get licensesEmptyList => 'No open-source licenses found';
+
+  @override
+  String get licensesLoadError => 'Failed to load open-source licenses';
+
+  @override
+  String get licensesRetry => 'Retry';
+
+  @override
+  String get licensesClearSearch => 'Clear Search';
 
   @override
   String get licensesCopyAll => 'Copy License';

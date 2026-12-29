@@ -245,7 +245,6 @@ const Map<String, int> kRawOpacityBaseline = {
   'lib/ui/core/widgets/app_toast.dart': 2,
   'lib/ui/features/settings/views/settings_dialog_layout.dart': 1,
   'lib/ui/features/settings/widgets/models_settings_tab.dart': 1,
-  'lib/ui/features/settings/widgets/open_source_licenses_page.dart': 1,
   'lib/ui/features/studio/views/studio_view_mobile_chrome.dart': 2,
   'lib/ui/features/studio/widgets/agent_chat_blocks.dart': 2,
   'lib/ui/features/studio/widgets/board_image_card.dart': 1,

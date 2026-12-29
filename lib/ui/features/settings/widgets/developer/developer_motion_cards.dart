@@ -672,7 +672,7 @@ class _DeveloperOverlaysTokensShowcaseState
   void didUpdateWidget(covariant DeveloperOverlaysTokensShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      _pushDemoBanner();
+      _pushDemoBanner(stableId: 'dev_board_replay_banner');
     }
   }
 
@@ -682,11 +682,12 @@ class _DeveloperOverlaysTokensShowcaseState
     super.dispose();
   }
 
-  void _pushDemoBanner() {
+  void _pushDemoBanner({String? stableId}) {
     _bannerSeq++;
     const tones = AppToastTone.values;
     final tone = tones[(_bannerSeq - 1) % tones.length];
     _bannerController.push(
+      id: stableId,
       title: 'Banner #$_bannerSeq',
       message: '32-banner-stacking · 悬停可展开队列',
       tone: tone,

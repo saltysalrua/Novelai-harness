@@ -11026,6 +11026,252 @@ abstract class AppLocalizations {
   /// **'打开画板'**
   String get aboutDeveloperBoardOpen;
 
+  /// No description provided for @aboutDesignTokenInspectorTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'设计令牌检查器'**
+  String get aboutDesignTokenInspectorTitle;
+
+  /// No description provided for @aboutDesignTokenInspectorOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'检查'**
+  String get aboutDesignTokenInspectorOpen;
+
+  /// No description provided for @aboutRuntimeDebugSectionTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行时调试'**
+  String get aboutRuntimeDebugSectionTitle;
+
+  /// No description provided for @aboutRuntimePerfOverlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'性能监控叠层'**
+  String get aboutRuntimePerfOverlay;
+
+  /// No description provided for @aboutRuntimeViewportHud.
+  ///
+  /// In zh, this message translates to:
+  /// **'视口与渲染 HUD'**
+  String get aboutRuntimeViewportHud;
+
+  /// No description provided for @aboutRuntimeRepaintRainbow.
+  ///
+  /// In zh, this message translates to:
+  /// **'重绘彩虹 (Debug)'**
+  String get aboutRuntimeRepaintRainbow;
+
+  /// No description provided for @aboutRuntimePaintSize.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局边界 (Debug)'**
+  String get aboutRuntimePaintSize;
+
+  /// No description provided for @aboutRuntimeReduceMotionOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'减弱动效临时覆盖'**
+  String get aboutRuntimeReduceMotionOverride;
+
+  /// No description provided for @aboutRuntimeShadowScaleOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影强度临时覆盖'**
+  String get aboutRuntimeShadowScaleOverride;
+
+  /// No description provided for @aboutRuntimeUiZoomPresets.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面缩放快捷档'**
+  String get aboutRuntimeUiZoomPresets;
+
+  /// No description provided for @aboutRuntimeResetAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置全部调试覆盖'**
+  String get aboutRuntimeResetAll;
+
+  /// No description provided for @aboutDebugOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get aboutDebugOn;
+
+  /// No description provided for @hudNarrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'窄屏'**
+  String get hudNarrow;
+
+  /// No description provided for @hudWide.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽屏'**
+  String get hudWide;
+
+  /// No description provided for @hudAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get hudAuto;
+
+  /// No description provided for @hudTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'视口 HUD'**
+  String get hudTitle;
+
+  /// No description provided for @hudLogical.
+  ///
+  /// In zh, this message translates to:
+  /// **'逻辑尺寸'**
+  String get hudLogical;
+
+  /// No description provided for @hudPhysical.
+  ///
+  /// In zh, this message translates to:
+  /// **'物理尺寸'**
+  String get hudPhysical;
+
+  /// No description provided for @hudTier.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局'**
+  String get hudTier;
+
+  /// No description provided for @hudFps.
+  ///
+  /// In zh, this message translates to:
+  /// **'帧率限制 / 屏幕'**
+  String get hudFps;
+
+  /// No description provided for @hudImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片缓存'**
+  String get hudImages;
+
+  /// No description provided for @hudClearImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空图片缓存'**
+  String get hudClearImages;
+
+  /// No description provided for @aboutRuntimeFollowApp.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随应用'**
+  String get aboutRuntimeFollowApp;
+
+  /// No description provided for @aboutTokenCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制 {value}'**
+  String aboutTokenCopied(String value);
+
+  /// No description provided for @aboutOpenDiagnosticViewer.
+  ///
+  /// In zh, this message translates to:
+  /// **'诊断日志与存储目录'**
+  String get aboutOpenDiagnosticViewer;
+
+  /// No description provided for @aboutDiagnosticsCopyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制诊断信息失败'**
+  String get aboutDiagnosticsCopyFailed;
+
+  /// No description provided for @diagnosticsViewerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'脱敏诊断日志与存储检查'**
+  String get diagnosticsViewerTitle;
+
+  /// No description provided for @diagnosticsFilterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get diagnosticsFilterAll;
+
+  /// No description provided for @diagnosticsFilterError.
+  ///
+  /// In zh, this message translates to:
+  /// **'错误'**
+  String get diagnosticsFilterError;
+
+  /// No description provided for @diagnosticsFilterInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'信息'**
+  String get diagnosticsFilterInfo;
+
+  /// No description provided for @diagnosticsSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索模块或日志内容…'**
+  String get diagnosticsSearchHint;
+
+  /// No description provided for @diagnosticsClearLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空日志'**
+  String get diagnosticsClearLogs;
+
+  /// No description provided for @diagnosticsExportTxt.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出 .txt'**
+  String get diagnosticsExportTxt;
+
+  /// No description provided for @diagnosticsExportJson.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出 .json'**
+  String get diagnosticsExportJson;
+
+  /// No description provided for @diagnosticsExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'诊断文件已导出'**
+  String get diagnosticsExported;
+
+  /// No description provided for @diagnosticsExportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出诊断文件失败'**
+  String get diagnosticsExportFailed;
+
+  /// No description provided for @diagnosticsStorageSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'存储目录与安全存储'**
+  String get diagnosticsStorageSection;
+
+  /// No description provided for @diagnosticsSecretStoreHealth.
+  ///
+  /// In zh, this message translates to:
+  /// **'安全存储状态'**
+  String get diagnosticsSecretStoreHealth;
+
+  /// No description provided for @diagnosticsSecretStoreHealthy.
+  ///
+  /// In zh, this message translates to:
+  /// **'正常'**
+  String get diagnosticsSecretStoreHealthy;
+
+  /// No description provided for @diagnosticsSecretStoreWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'告警'**
+  String get diagnosticsSecretStoreWarning;
+
+  /// No description provided for @diagnosticsLogsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无脱敏诊断日志'**
+  String get diagnosticsLogsEmpty;
+
   /// No description provided for @devBoardPointerTool.
   ///
   /// In zh, this message translates to:
@@ -11061,6 +11307,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'退出画板'**
   String get devBoardExit;
+
+  /// No description provided for @devBoardZoomOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'缩小'**
+  String get devBoardZoomOut;
+
+  /// No description provided for @devBoardZoomIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大'**
+  String get devBoardZoomIn;
+
+  /// No description provided for @devBoardReduceMotionPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'减弱动效'**
+  String get devBoardReduceMotionPreview;
 
   /// No description provided for @devBoardGroupButtons.
   ///
@@ -11109,6 +11373,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'浮层与令牌'**
   String get devBoardGroupOverlays;
+
+  /// No description provided for @devBoardGroupLayoutChrome.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局与分栏装饰'**
+  String get devBoardGroupLayoutChrome;
+
+  /// No description provided for @devBoardGroupMediaDialogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'媒体、表面与弹窗'**
+  String get devBoardGroupMediaDialogs;
+
+  /// No description provided for @devBoardGroupMotionCurves.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效曲线与时序'**
+  String get devBoardGroupMotionCurves;
+
+  /// No description provided for @devBoardGroupBusinessShared.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 共享同步'**
+  String get devBoardGroupBusinessShared;
+
+  /// No description provided for @devBoardGroupBusinessSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 设置域'**
+  String get devBoardGroupBusinessSettings;
+
+  /// No description provided for @devBoardGroupBusinessStudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 工作台'**
+  String get devBoardGroupBusinessStudio;
 
   /// No description provided for @devBoardActionReplay.
   ///
@@ -11163,6 +11463,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未找到匹配的依赖包'**
   String get licensesEmptySearch;
+
+  /// No description provided for @licensesEmptyList.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无开源许可记录'**
+  String get licensesEmptyList;
+
+  /// No description provided for @licensesLoadError.
+  ///
+  /// In zh, this message translates to:
+  /// **'加载开源许可失败'**
+  String get licensesLoadError;
+
+  /// No description provided for @licensesRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get licensesRetry;
+
+  /// No description provided for @licensesClearSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空搜索'**
+  String get licensesClearSearch;
 
   /// No description provided for @licensesCopyAll.
   ///

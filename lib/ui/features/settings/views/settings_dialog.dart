@@ -508,7 +508,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
         segmentNotifier: _cloudSyncSegmentNotifier,
         showSegmentBar: false,
       ),
-      () => AboutSettingsTab(onCloseWindow: widget.viewModel.closeWindow),
+      () => AboutSettingsTab(
+        configuredImageDir: widget.viewModel.config.saveDirectory,
+        onCloseWindow: widget.viewModel.closeWindow,
+        controller: _settingsController,
+      ),
     ];
   }
 

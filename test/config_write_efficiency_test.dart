@@ -5,8 +5,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
 import 'package:novelai_harness/data/services/config/config_storage_keys.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
@@ -213,6 +215,52 @@ void main() {
   });
 
   group('SecretStore 安全存储与旧明文迁移', () {
+    test('损坏的 MCP 密钥映射不能通过异常原文进入日志和诊断导出', () {
+      DiagnosticLogger.clearEntries();
+      addTearDown(DiagnosticLogger.clearEntries);
+      const marker = 'PRIVATE_CANARY_VALUE';
+      ConfigSecretCoordinator.parseSecretStringMap(
+        '{"CUSTOM_HEADER":"$marker"',
+      );
+      final entries = DiagnosticLogger.entries;
+      expect(entries.single.operation, 'parseSecretStringMap');
+      final service = AppDiagnosticsService.instance;
+      for (final output in [
+        entries.single.formattedLine,
+        service.formatPlainText(
+          runtimeMetadata: const {},
+          snapshot: null,
+          logs: entries,
+        ),
+        service.formatJson(
+          runtimeMetadata: const {},
+          snapshot: null,
+          logs: entries,
+        ),
+      ]) {
+        expect(output, isNot(contains(marker)));
+      }
+    });
+
+    test('配置文件访问异常的日志和堆栈不含带空格的用户目录名', () {
+      DiagnosticLogger.clearEntries();
+      addTearDown(DiagnosticLogger.clearEntries);
+      DiagnosticLogger.logError(
+        scope: 'ConfigService',
+        operation: 'loadLocalPiNovelAiJson',
+        error: const FileSystemException(
+          'denied',
+          r'C:\Users\Demo Person\.pi\agent\novelai.json',
+        ),
+        stackTrace: StackTrace.fromString(
+          'at file:///Users/Demo Person/src/app.dart',
+        ),
+      );
+      final entry = DiagnosticLogger.entries.single;
+      expect(entry.formattedLine, contains(r'~\.pi\agent\novelai.json'));
+      expect(entry.stackTracePreview, isNot(contains('Person')));
+    });
+
     AppConfig buildCanaryConfig() {
       return AppConfig(
         novelAiKey: 'CANARY_NAI_KEY',

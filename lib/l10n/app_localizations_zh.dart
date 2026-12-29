@@ -6037,6 +6037,131 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutDeveloperBoardOpen => '打开画板';
 
   @override
+  String get aboutDesignTokenInspectorTitle => '设计令牌检查器';
+
+  @override
+  String get aboutDesignTokenInspectorOpen => '检查';
+
+  @override
+  String get aboutRuntimeDebugSectionTitle => '运行时调试';
+
+  @override
+  String get aboutRuntimePerfOverlay => '性能监控叠层';
+
+  @override
+  String get aboutRuntimeViewportHud => '视口与渲染 HUD';
+
+  @override
+  String get aboutRuntimeRepaintRainbow => '重绘彩虹 (Debug)';
+
+  @override
+  String get aboutRuntimePaintSize => '布局边界 (Debug)';
+
+  @override
+  String get aboutRuntimeReduceMotionOverride => '减弱动效临时覆盖';
+
+  @override
+  String get aboutRuntimeShadowScaleOverride => '阴影强度临时覆盖';
+
+  @override
+  String get aboutRuntimeUiZoomPresets => '界面缩放快捷档';
+
+  @override
+  String get aboutRuntimeResetAll => '重置全部调试覆盖';
+
+  @override
+  String get aboutDebugOn => '开启';
+
+  @override
+  String get hudNarrow => '窄屏';
+
+  @override
+  String get hudWide => '宽屏';
+
+  @override
+  String get hudAuto => '自动';
+
+  @override
+  String get hudTitle => '视口 HUD';
+
+  @override
+  String get hudLogical => '逻辑尺寸';
+
+  @override
+  String get hudPhysical => '物理尺寸';
+
+  @override
+  String get hudTier => '布局';
+
+  @override
+  String get hudFps => '帧率限制 / 屏幕';
+
+  @override
+  String get hudImages => '图片缓存';
+
+  @override
+  String get hudClearImages => '清空图片缓存';
+
+  @override
+  String get aboutRuntimeFollowApp => '跟随应用';
+
+  @override
+  String aboutTokenCopied(String value) {
+    return '已复制 $value';
+  }
+
+  @override
+  String get aboutOpenDiagnosticViewer => '诊断日志与存储目录';
+
+  @override
+  String get aboutDiagnosticsCopyFailed => '复制诊断信息失败';
+
+  @override
+  String get diagnosticsViewerTitle => '脱敏诊断日志与存储检查';
+
+  @override
+  String get diagnosticsFilterAll => '全部';
+
+  @override
+  String get diagnosticsFilterError => '错误';
+
+  @override
+  String get diagnosticsFilterInfo => '信息';
+
+  @override
+  String get diagnosticsSearchHint => '搜索模块或日志内容…';
+
+  @override
+  String get diagnosticsClearLogs => '清空日志';
+
+  @override
+  String get diagnosticsExportTxt => '导出 .txt';
+
+  @override
+  String get diagnosticsExportJson => '导出 .json';
+
+  @override
+  String get diagnosticsExported => '诊断文件已导出';
+
+  @override
+  String get diagnosticsExportFailed => '导出诊断文件失败';
+
+  @override
+  String get diagnosticsStorageSection => '存储目录与安全存储';
+
+  @override
+  String get diagnosticsSecretStoreHealth => '安全存储状态';
+
+  @override
+  String get diagnosticsSecretStoreHealthy => '正常';
+
+  @override
+  String get diagnosticsSecretStoreWarning => '告警';
+
+  @override
+  String get diagnosticsLogsEmpty => '暂无脱敏诊断日志';
+
+  @override
   String get devBoardPointerTool => '交互';
 
   @override
@@ -6053,6 +6178,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardExit => '退出画板';
+
+  @override
+  String get devBoardZoomOut => '缩小';
+
+  @override
+  String get devBoardZoomIn => '放大';
+
+  @override
+  String get devBoardReduceMotionPreview => '减弱动效';
 
   @override
   String get devBoardGroupButtons => '按钮与触感';
@@ -6077,6 +6211,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardGroupOverlays => '浮层与令牌';
+
+  @override
+  String get devBoardGroupLayoutChrome => '布局与分栏装饰';
+
+  @override
+  String get devBoardGroupMediaDialogs => '媒体、表面与弹窗';
+
+  @override
+  String get devBoardGroupMotionCurves => '动效曲线与时序';
+
+  @override
+  String get devBoardGroupBusinessShared => '业务镜像 · 共享同步';
+
+  @override
+  String get devBoardGroupBusinessSettings => '业务镜像 · 设置域';
+
+  @override
+  String get devBoardGroupBusinessStudio => '业务镜像 · 工作台';
 
   @override
   String get devBoardActionReplay => '重播';
@@ -6108,6 +6260,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get licensesEmptySearch => '未找到匹配的依赖包';
+
+  @override
+  String get licensesEmptyList => '暂无开源许可记录';
+
+  @override
+  String get licensesLoadError => '加载开源许可失败';
+
+  @override
+  String get licensesRetry => '重试';
+
+  @override
+  String get licensesClearSearch => '清空搜索';
 
   @override
   String get licensesCopyAll => '复制许可';

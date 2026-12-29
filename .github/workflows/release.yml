@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      build_number: ${{ steps.ver.outputs.build_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -100,6 +101,7 @@ jobs:
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
+              out.write(f'build_number={build_number}\n')
           print(f'校验通过，准备构建正式版 v{version}+{build_number}。')
           PY
 
@@ -120,6 +122,7 @@ jobs:
     uses: ./.github/workflows/_build-artifacts.yml
     with:
       version: ${{ needs.check.outputs.version }}
+      build_number: ${{ needs.check.outputs.build_number }}
       include_macos: ${{ inputs.include_macos }}
       require_android_signing: true
     secrets:

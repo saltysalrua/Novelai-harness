@@ -1273,6 +1273,87 @@ final b = Theme.of(context).brightness;
     }
   }
 
+  // 21. About version sync gate self-check (matching, mismatched, missing fromEnvironment).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_about_version_self_check_',
+    );
+    try {
+      final aboutDir = Directory(
+        '${tempDir.path}/lib/ui/features/settings/widgets',
+      )..createSync(recursive: true);
+      File(
+        '${tempDir.path}/pubspec.yaml',
+      ).writeAsStringSync('name: demo\nversion: 1.2.3+45\n');
+      File('${aboutDir.path}/about_settings_tab.dart').writeAsStringSync('''
+class AboutSettingsTab {
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.2.3',
+  );
+  static const String buildNumber = String.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: '45',
+  );
+}
+''');
+      expect(
+        runAboutVersionSyncGate(
+          'self-check-about-version-clean',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'about-version-sync-gate-clean-passes',
+        'expected matching pubspec.yaml and about_settings_tab.dart to pass',
+      );
+
+      // Mismatched build number should fail.
+      File('${aboutDir.path}/about_settings_tab.dart').writeAsStringSync('''
+class AboutSettingsTab {
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.2.3',
+  );
+  static const String buildNumber = String.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: '44',
+  );
+}
+''');
+      expect(
+        !runAboutVersionSyncGate(
+          'self-check-about-version-mismatch',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'about-version-sync-gate-mismatch-fails',
+        'expected mismatched build number to fail',
+      );
+
+      // Missing String.fromEnvironment declaration should fail.
+      File('${aboutDir.path}/about_settings_tab.dart').writeAsStringSync('''
+class AboutSettingsTab {
+  static const String appVersion = '1.2.3';
+  static const String buildNumber = '45';
+}
+''');
+      expect(
+        !runAboutVersionSyncGate(
+          'self-check-about-version-missing-env',
+          scriptStart,
+          rootDir: tempDir.path,
+          emitOutput: false,
+        ),
+        'about-version-sync-gate-missing-env-fails',
+        'expected missing String.fromEnvironment declaration to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

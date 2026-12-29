@@ -1930,3 +1930,75 @@ bool runAppOpacityTokenGate(
   );
   return reporter.pass();
 }
+
+/// 静态版本同步门禁：
+/// 校验 `lib/ui/features/settings/widgets/about_settings_tab.dart` 中的
+/// `APP_VERSION` / `APP_BUILD_NUMBER` 兜底常量与 `pubspec.yaml` 的 `version: x.y.z+N` 一致。
+bool runAboutVersionSyncGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final pubspecPath = normalizedRoot == '.'
+      ? 'pubspec.yaml'
+      : '$normalizedRoot/pubspec.yaml';
+  final aboutPath = normalizedRoot == '.'
+      ? 'lib/ui/features/settings/widgets/about_settings_tab.dart'
+      : '$normalizedRoot/lib/ui/features/settings/widgets/about_settings_tab.dart';
+
+  final pubspecFile = File(pubspecPath);
+  final aboutFile = File(aboutPath);
+  if (!pubspecFile.existsSync() || !aboutFile.existsSync()) {
+    reporter.error(
+      '[gates] 缺少 pubspec.yaml 或 about_settings_tab.dart，无法执行版本同步检查。',
+    );
+    return reporter.fail();
+  }
+
+  final pubspecSource = pubspecFile.readAsStringSync();
+  final pubspecMatch = RegExp(
+    r'''^version:\s*['"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\+([0-9]+)['"]?\s*(?:#.*)?$''',
+    multiLine: true,
+  ).firstMatch(pubspecSource);
+  if (pubspecMatch == null) {
+    reporter.error('[gates] 无法从 pubspec.yaml 解析 version: x.y.z+N。');
+    return reporter.fail();
+  }
+  final expectedVersion = pubspecMatch.group(1)!;
+  final expectedBuild = pubspecMatch.group(2)!;
+
+  final aboutSource = aboutFile.readAsStringSync();
+  final appVersionMatch = RegExp(
+    r'''String\.fromEnvironment\(\s*'APP_VERSION'\s*,\s*defaultValue:\s*'([^']+)'\s*,?\s*\)''',
+  ).firstMatch(aboutSource);
+  final buildNumberMatch = RegExp(
+    r'''String\.fromEnvironment\(\s*'APP_BUILD_NUMBER'\s*,\s*defaultValue:\s*'([^']+)'\s*,?\s*\)''',
+  ).firstMatch(aboutSource);
+
+  if (appVersionMatch == null || buildNumberMatch == null) {
+    reporter.error(
+      '[gates] about_settings_tab.dart 未按规范通过 String.fromEnvironment(\'APP_VERSION\' / \'APP_BUILD_NUMBER\') 声明兜底版本号。',
+    );
+    return reporter.fail();
+  }
+
+  final actualVersion = appVersionMatch.group(1)!;
+  final actualBuild = buildNumberMatch.group(1)!;
+  if (actualVersion != expectedVersion || actualBuild != expectedBuild) {
+    reporter.error(
+      '[gates] About 版本号兜底常量与 pubspec.yaml 不一致：pubspec=$expectedVersion+$expectedBuild，about=$actualVersion+$actualBuild。',
+    );
+    return reporter.fail();
+  }
+
+  reporter.info(
+    '[gates] About 版本号兜底常量与 pubspec.yaml 一致 ($expectedVersion+$expectedBuild)。',
+  );
+  return reporter.pass();
+}

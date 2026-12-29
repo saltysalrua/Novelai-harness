@@ -18,24 +18,24 @@ extension _StudioViewShortcuts on _StudioViewState {
     // 长按 KeyRepeatEvent 连续步进 (与方向键循环同理)。
     if (isControlOrCmd) {
       final key = event.logicalKey;
-      final bool isZoomKey;
-      if (key == LogicalKeyboardKey.equal ||
-          key == LogicalKeyboardKey.numpadAdd ||
-          key == LogicalKeyboardKey.minus ||
-          key == LogicalKeyboardKey.numpadSubtract) {
-        isZoomKey = true;
-      } else if (key == LogicalKeyboardKey.digit0 ||
-          key == LogicalKeyboardKey.numpad0) {
-        isZoomKey = true;
-      } else {
-        isZoomKey = false;
-      }
-      if (isZoomKey && !isEditingTextFocus()) {
-        if (key == LogicalKeyboardKey.equal ||
-            key == LogicalKeyboardKey.numpadAdd) {
+      final delta = switch (key) {
+        LogicalKeyboardKey.equal ||
+        LogicalKeyboardKey.numpadAdd => AppUiZoomController.step,
+        LogicalKeyboardKey.minus ||
+        LogicalKeyboardKey.numpadSubtract => -AppUiZoomController.step,
+        LogicalKeyboardKey.digit0 || LogicalKeyboardKey.numpad0 => 0.0,
+        _ => null,
+      };
+      if (delta != null && !isEditingTextFocus()) {
+        final debug = AppDeveloperDebugController.instance;
+        if (debug.boardHandlesZoom) return false;
+        if (debug.uiZoomOverride.value case final zoom?) {
+          debug.uiZoomOverride.value = delta == 0
+              ? 1.0
+              : AppUiZoomController.resolveAdjusted(zoom, delta);
+        } else if (delta > 0) {
           _viewModel.layout.zoomInUi();
-        } else if (key == LogicalKeyboardKey.minus ||
-            key == LogicalKeyboardKey.numpadSubtract) {
+        } else if (delta < 0) {
           _viewModel.layout.zoomOutUi();
         } else {
           _viewModel.layout.resetUiZoom();

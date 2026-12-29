@@ -7,6 +7,10 @@ on:
         description: "Application semantic version (without leading v)"
         type: string
         required: true
+      build_number:
+        description: "Application build number from pubspec.yaml"
+        type: string
+        required: true
       include_macos:
         description: "Whether to build macOS (arm64) release archive"
         type: boolean
@@ -50,11 +54,16 @@ jobs:
 
       - name: Build Windows release
         shell: bash
+        env:
+          APP_VERSION: ${{ inputs.version }}
+          APP_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           set -euo pipefail
           flutter config --no-analytics
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release \
+            --dart-define="APP_VERSION=${APP_VERSION}" \
+            --dart-define="APP_BUILD_NUMBER=${APP_BUILD_NUMBER}"
 
       - name: Package Windows build
         shell: pwsh
@@ -94,10 +103,15 @@ jobs:
           cache: true
 
       - name: Build Linux release
+        env:
+          APP_VERSION: ${{ inputs.version }}
+          APP_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           flutter config --no-analytics --enable-linux-desktop
           flutter pub get
-          flutter build linux --release
+          flutter build linux --release \
+            --dart-define="APP_VERSION=${APP_VERSION}" \
+            --dart-define="APP_BUILD_NUMBER=${APP_BUILD_NUMBER}"
 
       - name: Package Linux build
         env:
@@ -177,11 +191,15 @@ jobs:
       - name: Build Android APK (split per ABI, stripped symbols)
         env:
           ORG_GRADLE_PROJECT_requireReleaseSigning: ${{ inputs.require_android_signing && 'true' || 'false' }}
+          APP_VERSION: ${{ inputs.version }}
+          APP_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           flutter config --no-analytics
           flutter pub get
           flutter build apk --release --split-per-abi \
-            --split-debug-info=build/app/outputs/symbols
+            --split-debug-info=build/app/outputs/symbols \
+            --dart-define="APP_VERSION=${APP_VERSION}" \
+            --dart-define="APP_BUILD_NUMBER=${APP_BUILD_NUMBER}"
 
       - name: Rename APKs
         env:
@@ -263,9 +281,14 @@ jobs:
           flutter config --no-analytics
 
       - name: Build macOS release
+        env:
+          APP_VERSION: ${{ inputs.version }}
+          APP_BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           flutter pub get
-          flutter build macos --release
+          flutter build macos --release \
+            --dart-define="APP_VERSION=${APP_VERSION}" \
+            --dart-define="APP_BUILD_NUMBER=${APP_BUILD_NUMBER}"
 
       - name: Verify signed app and package
         shell: bash

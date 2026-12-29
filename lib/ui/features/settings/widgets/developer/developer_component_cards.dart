@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copyable_box.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
@@ -553,6 +554,9 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
   final TextEditingController _searchController = TextEditingController(
     text: 'click clear icon',
   );
+  final TextEditingController _actionRowController = TextEditingController(
+    text: 'https://api.example.com/v1',
+  );
   String _dropdownValue = 'k_euler_ancestral';
   int _intSliderValue = 28;
   double _floatSliderValue = 5.5;
@@ -560,6 +564,7 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
   bool _switchB = false;
   bool _checkA = true;
   bool _checkB = false;
+  int _contextMenuCount = 0;
 
   @override
   void didUpdateWidget(covariant DeveloperFormsShowcase oldWidget) {
@@ -579,6 +584,7 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
     _textController.dispose();
     _keyController.dispose();
     _searchController.dispose();
+    _actionRowController.dispose();
     super.dispose();
   }
 
@@ -588,9 +594,20 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const DeveloperSectionLabel(title: 'AppTextField & AppKeyField'),
+        const AppFieldLabel(label: 'AppFieldLabel · Prompt'),
+        const SizedBox(height: AppSpacing.xs),
         AppTextField(controller: _textController, hintText: 'AppTextField'),
         const SizedBox(height: AppSpacing.sm),
         AppKeyField(controller: _keyController, hintText: 'AppKeyField'),
+        const SizedBox(height: AppSpacing.sm),
+        AppInputActionRow(
+          controller: _actionRowController,
+          hintText: 'AppInputActionRow',
+          monospace: true,
+          actionLabel: 'Ping',
+          actionIcon: Icons.bolt_rounded,
+          onActionPressed: () {},
+        ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(
           title: 'AppSearchField (13-clear-dissolve)',
@@ -659,6 +676,41 @@ class _DeveloperFormsShowcaseState extends State<DeveloperFormsShowcase> {
             ),
           ],
         ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(title: 'AppContextMenuRegion'),
+        AppContextMenuRegion(
+          onShow: (_) => setState(() => _contextMenuCount++),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: context.colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: context.colors.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.mouse_outlined,
+                  size: 15,
+                  color: context.colors.textSecondary,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Right-click / long-press (${_contextMenuCount}x)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -682,6 +734,8 @@ class _DeveloperNavigationShowcaseState
   int _pillUnderline = 0;
   int _cardSeg = 0;
   int _formSeg = 1;
+  int _optionCard = 0;
+  int _slidingIndex = 0;
   int _stackIndex = 0;
 
   @override
@@ -694,6 +748,8 @@ class _DeveloperNavigationShowcaseState
         _pillUnderline = (_pillUnderline + 1) % 3;
         _cardSeg = (_cardSeg + 1) % 3;
         _formSeg = (_formSeg + 1) % 3;
+        _optionCard = (_optionCard + 1) % 2;
+        _slidingIndex = (_slidingIndex + 1) % 3;
         _stackIndex = (_stackIndex + 1) % 3;
       });
     }
@@ -759,6 +815,78 @@ class _DeveloperNavigationShowcaseState
             AppSegmentedItem(value: 2, label: '深色'),
           ],
           onValueChanged: (v) => setState(() => _formSeg = v),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppOptionCard & AppSlidingSelectionBar',
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: AppOptionCard<int>(
+                value: 0,
+                isSelected: _optionCard == 0,
+                title: 'Standard',
+                subtitle: 'Balanced speed',
+                icon: Icons.bolt_outlined,
+                onSelected: (v) => setState(() => _optionCard = v),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: AppOptionCard<int>(
+                value: 1,
+                isSelected: _optionCard == 1,
+                title: 'Quality',
+                subtitle: 'Higher detail',
+                icon: Icons.auto_awesome_outlined,
+                onSelected: (v) => setState(() => _optionCard = v),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.xxs),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          child: AppSlidingSelectionBar(
+            selectedIndex: _slidingIndex,
+            expand: true,
+            indicatorDecorationBuilder: (ctx, _) => BoxDecoration(
+              color: ctx.colors.primaryTint,
+              borderRadius: BorderRadius.circular(AppRadius.smMd),
+            ),
+            children: [
+              for (var i = 0; i < 3; i++)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _slidingIndex = i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.xsSm,
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Tab ${i + 1}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: _slidingIndex == i
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: _slidingIndex == i
+                              ? colors.primary
+                              : colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         DeveloperSectionLabel(
@@ -857,6 +985,8 @@ class _DeveloperContainersShowcaseState
     extends State<DeveloperContainersShowcase> {
   bool _selectedCard = true;
   bool _expanded = true;
+  bool _settingSwitch = true;
+  bool _selectableItem = true;
 
   @override
   void didUpdateWidget(covariant DeveloperContainersShowcase oldWidget) {
@@ -865,6 +995,8 @@ class _DeveloperContainersShowcaseState
       setState(() {
         _selectedCard = !_selectedCard;
         _expanded = !_expanded;
+        _settingSwitch = !_settingSwitch;
+        _selectableItem = !_selectableItem;
       });
     }
   }
@@ -958,7 +1090,7 @@ class _DeveloperContainersShowcaseState
         ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(
-          title: 'AppSettingGroup & AppGroupedRowTile',
+          title: 'AppSettingGroup, AppSettingTile & AppNestedGroup',
         ),
         AppSettingGroup(
           padding: const EdgeInsets.all(AppSpacing.xs),
@@ -966,6 +1098,7 @@ class _DeveloperContainersShowcaseState
             AppGroupedRowTile(
               title: '分组设置行',
               leadingIcon: Icons.tune_rounded,
+              showChevron: false,
               trailing: const AppBadge(
                 label: 'v2',
                 variant: AppBadgeVariant.neutral,
@@ -974,7 +1107,33 @@ class _DeveloperContainersShowcaseState
               ),
               onTap: () {},
             ),
+            AppNestedGroup(
+              child: AppSettingTile.switchTile(
+                title: 'AppSettingTile',
+                subtitle: 'Grouped switch tile',
+                value: _settingSwitch,
+                onChanged: (v) => setState(() => _settingSwitch = v),
+              ),
+            ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppResponsiveGrid & AppSelectableItemCard',
+        ),
+        AppResponsiveGrid(
+          itemCount: 2,
+          minCardWidth: 160,
+          maxColumns: 2,
+          spacing: AppSpacing.sm,
+          itemBuilder: (index, cardWidth) => AppSelectableItemCard(
+            width: cardWidth,
+            title: index == 0 ? 'Selectable A' : 'Selectable B',
+            subtitle: index == 0 ? 'preset.core' : 'preset.extra',
+            description: 'Compact selectable item card.',
+            isSelected: index == 0 ? _selectableItem : !_selectableItem,
+            onTap: () => setState(() => _selectableItem = !_selectableItem),
+          ),
         ),
         const SizedBox(height: AppSpacing.md),
         const DeveloperSectionLabel(title: 'AppCopyableBox'),
