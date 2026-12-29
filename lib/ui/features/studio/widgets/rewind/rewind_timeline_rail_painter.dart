@@ -7,17 +7,20 @@ import 'package:novelai_harness/data/models/session_models.dart';
 /// - HEAD 下方的历史延续用柔和虚线延续；
 /// - HEAD 节点采用双环高亮圆点，节点层铺底遮罩防穿线。
 class RewindGitGraphPainter extends CustomPainter {
+  static const int maxVisibleLanes = 6;
   static const double laneWidth = 15.0;
   static const double railPaddingLeft = 4.0;
   static const double railPaddingRight = 4.0;
 
   static double graphWidthFor(int laneCount) {
-    final clamped = laneCount.clamp(1, 6);
+    final clamped = laneCount.clamp(1, maxVisibleLanes);
     return railPaddingLeft + clamped * laneWidth + railPaddingRight;
   }
 
-  static double xForLane(int lane) =>
-      railPaddingLeft + lane * laneWidth + laneWidth / 2;
+  static double xForLane(int lane) {
+    final clamped = lane.clamp(0, maxVisibleLanes - 1);
+    return railPaddingLeft + clamped * laneWidth + laneWidth / 2;
+  }
 
   final SessionGraphRow row;
   final bool isSelected;
@@ -95,6 +98,16 @@ class RewindGitGraphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    try {
+      _paintGraph(canvas, size);
+    } finally {
+      canvas.restore();
+    }
+  }
+
+  void _paintGraph(Canvas canvas, Size size) {
     final cy = nodeCenterY.clamp(8.0, size.height - 8.0).toDouble();
     final cx = xForLane(row.lane);
 
@@ -225,6 +238,29 @@ class RewindGitGraphPainter extends CustomPainter {
     );
   }
 
+  static bool _passThroughLanesChanged(
+    List<SessionGraphLanePass> a,
+    List<SessionGraphLanePass> b,
+  ) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].lane != b[i].lane ||
+          a[i].isActive != b[i].isActive ||
+          a[i].isDashed != b[i].isDashed) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _colorsChanged(List<Color> a, List<Color> b) {
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return true;
+    }
+    return false;
+  }
+
   @override
   bool shouldRepaint(covariant RewindGitGraphPainter oldDelegate) =>
       row.rowIndex != oldDelegate.row.rowIndex ||
@@ -235,12 +271,18 @@ class RewindGitGraphPainter extends CustomPainter {
       row.hasBottomEdge != oldDelegate.row.hasBottomEdge ||
       row.bottomEdgeActive != oldDelegate.row.bottomEdgeActive ||
       row.bottomEdgeDashed != oldDelegate.row.bottomEdgeDashed ||
-      row.passThroughLanes.length != oldDelegate.row.passThroughLanes.length ||
+      _passThroughLanesChanged(
+        row.passThroughLanes,
+        oldDelegate.row.passThroughLanes,
+      ) ||
       row.node.isHead != oldDelegate.row.node.isHead ||
       row.node.isOnActivePath != oldDelegate.row.node.isOnActivePath ||
+      row.node.isReplyBranch != oldDelegate.row.node.isReplyBranch ||
+      row.node.isHeadContinuation != oldDelegate.row.node.isHeadContinuation ||
       isSelected != oldDelegate.isSelected ||
       nodeCenterY != oldDelegate.nodeCenterY ||
       primaryColor != oldDelegate.primaryColor ||
       cardBackground != oldDelegate.cardBackground ||
-      mutedRailColor != oldDelegate.mutedRailColor;
+      mutedRailColor != oldDelegate.mutedRailColor ||
+      _colorsChanged(branchLaneColors, oldDelegate.branchLaneColors);
 }

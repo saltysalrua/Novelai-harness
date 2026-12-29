@@ -5628,6 +5628,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatToolExpandValue => '展开';
+
+  @override
+  String get chatToolCollapseValue => '收起';
+
+  @override
   String get organizerLogFallbackToolCall => '调用工具';
 
   @override
