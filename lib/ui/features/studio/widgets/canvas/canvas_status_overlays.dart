@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -18,26 +17,6 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
-
-/// 画板浮层通用白底徽章装饰 (兼容外部调用；桌面悬浮件优先使用毛玻璃药丸)
-BoxDecoration canvasBadgeDecoration([BuildContext? context]) {
-  final bg = context != null
-      ? context.colors.cardBackground
-      : AppColorsExtension.light.cardBackground;
-  final border = context != null
-      ? context.colors.borderDefault
-      : AppColorsExtension.light.borderDefault;
-  final shadows = context != null
-      ? context.shadowSubtle
-      : AppShadows.subtle(AppChromeColors.black, brightness: Brightness.light);
-
-  return BoxDecoration(
-    color: bg,
-    borderRadius: BorderRadius.circular(AppRadius.pill),
-    border: Border.all(color: border),
-    boxShadow: shadows,
-  );
-}
 
 /// 左下角悬浮参数徽章：尺寸 + 种子 (种子点击复制) + 批注按钮 (L1 轻质毛玻璃胶囊)
 class CanvasParamBadges extends StatelessWidget {

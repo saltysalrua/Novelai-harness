@@ -481,30 +481,15 @@ class _InpaintRepairCanvasState extends State<InpaintRepairCanvas> {
   }
 
   bool _handleGlobalKey(KeyEvent event) {
-    if (!_isCanvasActiveForKeys()) {
-      if (_isSpacePressedNotifier.value) {
-        _isSpacePressedNotifier.value = false;
-      }
-      return false;
+    final isActive = _isCanvasActiveForKeys();
+    if (handleSpacePanKeyEvent(
+      event: event,
+      isActive: isActive,
+      isSpacePressedNotifier: _isSpacePressedNotifier,
+    )) {
+      return true;
     }
-
-    if (event.logicalKey == LogicalKeyboardKey.space) {
-      if (event is KeyUpEvent) {
-        if (_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = false;
-          return true;
-        }
-        return false;
-      }
-      if (isEditingTextFocus()) return false;
-      if (event is KeyDownEvent || event is KeyRepeatEvent) {
-        if (!_isSpacePressedNotifier.value) {
-          _isSpacePressedNotifier.value = true;
-        }
-        return true;
-      }
-      return false;
-    }
+    if (!isActive) return false;
 
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
     if (isEditingTextFocus()) return false;

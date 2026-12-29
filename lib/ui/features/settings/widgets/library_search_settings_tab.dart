@@ -15,7 +15,6 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
-import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -183,92 +182,59 @@ class _LibrarySearchSettingsTabState extends State<LibrarySearchSettingsTab>
     final presetOptions =
         widget.getPresetOptions?.call() ?? const <SettingsPresetOption>[];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hPad = SettingsPageMetrics.horizontalPadding(
-          constraints.maxWidth,
-        );
-        final topPad = SettingsPageMetrics.topPadding(
-          showSegmentBar: widget.showSegmentBar,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.showSegmentBar)
-              Padding(
+    return SettingsSegmentedTabScaffold<LibrarySearchSettingsSegment>(
+      showSegmentBar: widget.showSegmentBar,
+      items: LibrarySearchSettingsTab.buildSegmentItems(l10n),
+      selectedValue: activeSegment,
+      onValueChanged: selectSegment,
+      itemCount: LibrarySearchSettingsSegment.values.length,
+      itemBuilder: (context, index, hPad, topPad) =>
+          switch (LibrarySearchSettingsSegment.values[index]) {
+            LibrarySearchSettingsSegment.tagsAndSemantic =>
+              SingleChildScrollView(
+                controller: _tagsScrollController,
                 padding: EdgeInsets.fromLTRB(
                   hPad,
-                  AppSpacing.md,
+                  topPad,
                   hPad,
-                  AppSpacing.mdLg,
+                  SettingsPageMetrics.bottomScrollPadding,
                 ),
-                child: AppSegmentedCardBar<LibrarySearchSettingsSegment>(
-                  highlightSelectedIcon: true,
-                  scrollable: true,
-                  items: LibrarySearchSettingsTab.buildSegmentItems(l10n),
-                  selectedValue: activeSegment,
-                  onValueChanged: selectSegment,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SettingsResponsiveTwoColumn(
+                      left: _TagAutocompleteSection(draft: widget.draft),
+                      right: _TagDictionarySection(
+                        draft: widget.draft,
+                        controller: _controller,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    SemanticSearchSettingsSection(
+                      draft: widget.draft.semanticSearch,
+                      controller: _controller,
+                      loadVectorStats: widget.loadLibraryVectorStats,
+                      syncLibraryVectors: widget.syncLibraryVectors,
+                    ),
+                  ],
                 ),
               ),
-            Expanded(
-              child: AppPageStack(
-                index: activeSegment.index,
-                itemCount: LibrarySearchSettingsSegment.values.length,
-                itemBuilder: (context, index) =>
-                    switch (LibrarySearchSettingsSegment.values[index]) {
-                      LibrarySearchSettingsSegment.tagsAndSemantic =>
-                        SingleChildScrollView(
-                          controller: _tagsScrollController,
-                          padding: EdgeInsets.fromLTRB(
-                            hPad,
-                            topPad,
-                            hPad,
-                            SettingsPageMetrics.bottomScrollPadding,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SettingsResponsiveTwoColumn(
-                                left: _TagAutocompleteSection(
-                                  draft: widget.draft,
-                                ),
-                                right: _TagDictionarySection(
-                                  draft: widget.draft,
-                                  controller: _controller,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-                              SemanticSearchSettingsSection(
-                                draft: widget.draft.semanticSearch,
-                                controller: _controller,
-                                loadVectorStats: widget.loadLibraryVectorStats,
-                                syncLibraryVectors: widget.syncLibraryVectors,
-                              ),
-                            ],
-                          ),
-                        ),
-                      LibrarySearchSettingsSegment.organizer =>
-                        SingleChildScrollView(
-                          controller: _organizerScrollController,
-                          padding: EdgeInsets.fromLTRB(
-                            hPad,
-                            topPad,
-                            hPad,
-                            SettingsPageMetrics.bottomScrollPadding,
-                          ),
-                          child: _InboxOrganizerSection(
-                            draft: widget.draft,
-                            providers: providers,
-                            presets: presetOptions,
-                            getActiveProviderId: widget.getActiveProviderId,
-                          ),
-                        ),
-                    },
+            LibrarySearchSettingsSegment.organizer => SingleChildScrollView(
+              controller: _organizerScrollController,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                topPad,
+                hPad,
+                SettingsPageMetrics.bottomScrollPadding,
+              ),
+              child: _InboxOrganizerSection(
+                draft: widget.draft,
+                providers: providers,
+                presets: presetOptions,
+                getActiveProviderId: widget.getActiveProviderId,
               ),
             ),
-          ],
-        );
-      },
+          },
     );
   }
 }

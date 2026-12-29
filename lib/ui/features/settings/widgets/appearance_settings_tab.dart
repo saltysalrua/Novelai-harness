@@ -11,7 +11,6 @@ import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -130,83 +129,51 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final draft = widget.draft;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hPad = SettingsPageMetrics.horizontalPadding(
-          constraints.maxWidth,
-        );
-        final topPad = SettingsPageMetrics.topPadding(
-          showSegmentBar: widget.showSegmentBar,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.showSegmentBar)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  hPad,
-                  AppSpacing.md,
-                  hPad,
-                  AppSpacing.md,
-                ),
-                child: AppSegmentedCardBar<AppearanceSettingsSegment>(
-                  highlightSelectedIcon: true,
-                  scrollable: true,
-                  items: AppearanceSettingsTab.buildSegmentItems(l10n),
-                  selectedValue: activeSegment,
-                  onValueChanged: selectSegment,
-                ),
+    return SettingsSegmentedTabScaffold<AppearanceSettingsSegment>(
+      showSegmentBar: widget.showSegmentBar,
+      items: AppearanceSettingsTab.buildSegmentItems(l10n),
+      selectedValue: activeSegment,
+      onValueChanged: selectSegment,
+      itemCount: AppearanceSettingsSegment.values.length,
+      itemBuilder: (context, index, hPad, topPad) =>
+          switch (AppearanceSettingsSegment.values[index]) {
+            AppearanceSettingsSegment.general => SingleChildScrollView(
+              controller: _generalScrollController,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                topPad,
+                hPad,
+                SettingsPageMetrics.bottomScrollPadding,
               ),
-            Expanded(
-              child: AppPageStack(
-                index: activeSegment.index,
-                itemCount: AppearanceSettingsSegment.values.length,
-                itemBuilder: (context, index) =>
-                    switch (AppearanceSettingsSegment.values[index]) {
-                      AppearanceSettingsSegment.general =>
-                        SingleChildScrollView(
-                          controller: _generalScrollController,
-                          padding: EdgeInsets.fromLTRB(
-                            hPad,
-                            topPad,
-                            hPad,
-                            SettingsPageMetrics.bottomScrollPadding,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SettingsResponsiveTwoColumn(
-                                left: _ThemeAndSurfaceSection(draft: draft),
-                                right: _DisplayAndLanguageSection(draft: draft),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-                              _ColorAndBackgroundSection(draft: draft),
-                            ],
-                          ),
-                        ),
-                      AppearanceSettingsSegment.mobileDock =>
-                        SingleChildScrollView(
-                          controller: _dockScrollController,
-                          padding: EdgeInsets.fromLTRB(
-                            hPad,
-                            topPad,
-                            hPad,
-                            SettingsPageMetrics.bottomScrollPadding,
-                          ),
-                          child: MobileDockSettingsSection(
-                            config: draft.mobileDockConfig,
-                            onChanged: (next) {
-                              setState(() => draft.mobileDockConfig = next);
-                              draft.notifyChanged();
-                            },
-                          ),
-                        ),
-                    },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SettingsResponsiveTwoColumn(
+                    left: _ThemeAndSurfaceSection(draft: draft),
+                    right: _DisplayAndLanguageSection(draft: draft),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _ColorAndBackgroundSection(draft: draft),
+                ],
               ),
             ),
-          ],
-        );
-      },
+            AppearanceSettingsSegment.mobileDock => SingleChildScrollView(
+              controller: _dockScrollController,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                topPad,
+                hPad,
+                SettingsPageMetrics.bottomScrollPadding,
+              ),
+              child: MobileDockSettingsSection(
+                config: draft.mobileDockConfig,
+                onChanged: (next) {
+                  setState(() => draft.mobileDockConfig = next);
+                  draft.notifyChanged();
+                },
+              ),
+            ),
+          },
     );
   }
 }

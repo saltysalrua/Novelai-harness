@@ -21,7 +21,6 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
-import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
@@ -420,86 +419,53 @@ class _DrawingSettingsTabState extends State<DrawingSettingsTab>
     final isWindows =
         !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hPad = SettingsPageMetrics.horizontalPadding(
-          constraints.maxWidth,
-        );
-        final topPad = SettingsPageMetrics.topPadding(
-          showSegmentBar: widget.showSegmentBar,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.showSegmentBar)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  hPad,
-                  AppSpacing.md,
-                  hPad,
-                  AppSpacing.mdLg,
-                ),
-                child: AppSegmentedCardBar<DrawingSettingsSegment>(
-                  highlightSelectedIcon: true,
-                  scrollable: true,
-                  items: DrawingSettingsTab.buildSegmentItems(l10n),
-                  selectedValue: activeSegment,
-                  onValueChanged: selectSegment,
-                ),
+    return SettingsSegmentedTabScaffold<DrawingSettingsSegment>(
+      showSegmentBar: widget.showSegmentBar,
+      items: DrawingSettingsTab.buildSegmentItems(l10n),
+      selectedValue: activeSegment,
+      onValueChanged: selectSegment,
+      itemCount: DrawingSettingsSegment.values.length,
+      itemBuilder: (context, index, hPad, topPad) =>
+          switch (DrawingSettingsSegment.values[index]) {
+            DrawingSettingsSegment.engine => SingleChildScrollView(
+              controller: _engineScrollController,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                topPad,
+                hPad,
+                SettingsPageMetrics.bottomScrollPadding,
               ),
-            Expanded(
-              child: AppPageStack(
-                index: activeSegment.index,
-                itemCount: DrawingSettingsSegment.values.length,
-                itemBuilder: (context, index) =>
-                    switch (DrawingSettingsSegment.values[index]) {
-                      DrawingSettingsSegment.engine => SingleChildScrollView(
-                        controller: _engineScrollController,
-                        padding: EdgeInsets.fromLTRB(
-                          hPad,
-                          topPad,
-                          hPad,
-                          SettingsPageMetrics.bottomScrollPadding,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _NovelAiSection(
-                              draft: draft,
-                              controller: _controller,
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            SettingsResponsiveTwoColumn(
-                              left: _ProtectionAndModeSection(
-                                draft: draft,
-                                showRtxUpscale: isWindows,
-                              ),
-                              right: _ModelAndSamplerSection(draft: draft),
-                            ),
-                            const SizedBox(height: AppSpacing.lg),
-                            _DefaultStepsAndScaleSection(draft: draft),
-                          ],
-                        ),
-                      ),
-                      DrawingSettingsSegment.storage => SingleChildScrollView(
-                        controller: _storageScrollController,
-                        padding: EdgeInsets.fromLTRB(
-                          hPad,
-                          topPad,
-                          hPad,
-                          SettingsPageMetrics.bottomScrollPadding,
-                        ),
-                        child: _ImageStorageSection(
-                          draft: draft,
-                          controller: _controller,
-                        ),
-                      ),
-                    },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _NovelAiSection(draft: draft, controller: _controller),
+                  const SizedBox(height: AppSpacing.lg),
+                  SettingsResponsiveTwoColumn(
+                    left: _ProtectionAndModeSection(
+                      draft: draft,
+                      showRtxUpscale: isWindows,
+                    ),
+                    right: _ModelAndSamplerSection(draft: draft),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _DefaultStepsAndScaleSection(draft: draft),
+                ],
               ),
             ),
-          ],
-        );
-      },
+            DrawingSettingsSegment.storage => SingleChildScrollView(
+              controller: _storageScrollController,
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                topPad,
+                hPad,
+                SettingsPageMetrics.bottomScrollPadding,
+              ),
+              child: _ImageStorageSection(
+                draft: draft,
+                controller: _controller,
+              ),
+            ),
+          },
     );
   }
 }
