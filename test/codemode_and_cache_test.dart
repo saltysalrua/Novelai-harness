@@ -190,6 +190,46 @@ void main() {
       expect(result.imageBase64, 'base64_img_data');
     });
 
+    test('pipeline accepts JSON-encoded string vars and step args', () async {
+      final searchTool = _DummyTagSearchTool();
+      final updateTool = _DummyCaptureTool(
+        name: 'update_studio_parameters',
+        label: '修改参数',
+      );
+      final registry = ToolRegistry()..registerAll([searchTool, updateTool]);
+      final pipeline = RunPipelineTool(registry: registry);
+
+      final result = await pipeline.execute('json_str_call', {
+        'vars': '{"subject":"1girl"}',
+        'steps': [
+          {
+            'id': 'search',
+            'tool': 'danbooru_search_tags',
+            'args': '{"query":"silver hair"}',
+          },
+          {
+            'id': 'apply',
+            'tool': 'update_studio_parameters',
+            'args': '{"prompt":{"join":[", ","@vars.subject","@search.tags"]}}',
+          },
+        ],
+      });
+
+      expect(result.isError, isFalse);
+      expect(
+        updateTool.lastArgs?['prompt'],
+        '1girl, silver_hair, moonlit_night, extra_noise',
+      );
+
+      final invalid = await pipeline.execute('bad_json_call', {
+        'steps': [
+          {'id': 'bad', 'tool': 'danbooru_search_tags', 'args': '{invalid'},
+        ],
+      });
+      expect(invalid.isError, isTrue);
+      expect(invalid.content, contains('JSON 对象字符串'));
+    });
+
     test('describe_tools returns only allowed tool schemas', () async {
       final registry = ToolRegistry()
         ..registerAll([

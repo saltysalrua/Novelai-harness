@@ -43,7 +43,11 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
         }
       }
 
-      yield* _finalizeParsedStream(ctx, normalizedMessages: normalizedMessages);
+      yield* _finalizeParsedStream(
+        ctx,
+        normalizedMessages: normalizedMessages,
+        tools: tools,
+      );
     } on FormatException catch (e) {
       yield ErrorEvent('工具调用格式错误: ${e.message}');
     } catch (e) {
@@ -443,6 +447,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
   Stream<HarnessEvent> _finalizeParsedStream(
     _InteractionsParseContext ctx, {
     required List<AgentMessage> normalizedMessages,
+    required List<AgentTool> tools,
   }) async* {
     // 冲刷未收到 step.stop 但已缓冲完成的 function_call 步骤
     _flushBufferedFunctionCalls(ctx);
@@ -455,9 +460,26 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       }
     }
 
+    final toolSchemas = GoogleInteractionsSchemaAdapter.collectToolSchemas(
+      tools: tools,
+      messages: normalizedMessages,
+    );
+    final decodedNativeCalls = <ToolCall>[
+      for (final call in ctx.rawToolCalls)
+        ToolCall(
+          id: call.id,
+          name: call.name,
+          arguments: GoogleInteractionsSchemaAdapter.decodeArguments(
+            call.arguments,
+            toolSchemas[call.name],
+          ),
+          thoughtSignature: call.thoughtSignature,
+        ),
+    ];
+
     final completedCalls = <ToolCall>[
       ...?promptParser?.calls,
-      ...ctx.rawToolCalls,
+      ...decodedNativeCalls,
     ];
     if (completedCalls.isNotEmpty) {
       final normalized = ProviderHttpTransport.normalizePendingToolCalls(

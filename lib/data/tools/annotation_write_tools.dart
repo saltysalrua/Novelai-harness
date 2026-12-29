@@ -546,13 +546,41 @@ class ImageAnnotationsTool extends AgentTool {
              'color': {'type': 'string', 'description': '批注颜色十六进制'},
              'annotations': {
                'type': 'array',
-               'items': {'type': 'object'},
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'type': {
+                     'type': 'string',
+                     'enum': ['rect', 'point', 'global'],
+                   },
+                   'x': {'type': 'number'},
+                   'y': {'type': 'number'},
+                   'w': {'type': 'number'},
+                   'h': {'type': 'number'},
+                   'note': {'type': 'string'},
+                   'color_index': {'type': 'integer'},
+                 },
+                 'required': ['type'],
+               },
                'description': '批量新增的批注数组 (add)',
              },
              'updates': {
                'type': 'array',
-               'items': {'type': 'object'},
-               'description': '批量修改的批注数组，每项需含 id (update)',
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'annotation': {'type': 'integer'},
+                   'annotation_id': {'type': 'string'},
+                   'note': {'type': 'string'},
+                   'x': {'type': 'number'},
+                   'y': {'type': 'number'},
+                   'w': {'type': 'number'},
+                   'h': {'type': 'number'},
+                   'color_index': {'type': 'integer'},
+                 },
+               },
+               'description':
+                   '批量修改的批注数组，每项需含 annotation 或 annotation_id (update)',
              },
            },
            'required': ['action'],

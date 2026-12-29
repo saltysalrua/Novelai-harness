@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/harness/providers/google_interactions_provi
 import 'package:novelai_harness/core/harness/providers/openai_provider.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 
@@ -1618,6 +1619,191 @@ void main() {
       expect(err.error, contains('Cloudflare 524'));
       expect(err.error, contains('524: A timeout occurred'));
       expect(err.error, isNot(contains('<html')));
+    });
+  });
+
+  group('Google Interactions 自由字典 Object Schema 双向适配', () {
+    test('将 run_pipeline 等工具中无 properties 的裸 object 改写为 JSON 字符串并保留固定子对象', () {
+      final pipeline = RunPipelineTool(registry: ToolRegistry());
+      const addedDynamic = MidConversationToolSpec(
+        name: 'anysearch',
+        description: 'Search',
+        parameters: {
+          'type': 'object',
+          'properties': {
+            'action': {'type': 'string'},
+            'params': {'type': 'object', 'description': '垂直域附加参数'},
+          },
+          'required': ['action'],
+        },
+      );
+
+      final body = GoogleInteractionsProvider.buildRequestBody(
+        modelId: 'gemini-4-argon',
+        reasoning: true,
+        thinkingEffort: 'medium',
+        promptToolUse: false,
+        tools: [pipeline],
+        messages: [
+          AgentMessage(id: 'u1', role: AgentRole.user, content: '开始'),
+          AgentMessage(
+            id: 'a1',
+            role: AgentRole.assistant,
+            toolCalls: const [
+              ToolCall(
+                id: 'call_1',
+                name: 'run_pipeline',
+                arguments: {
+                  'vars': {'tag': 'white_thighhighs'},
+                  'steps': [
+                    {
+                      'id': 'check',
+                      'tool': 'danbooru_tags',
+                      'args': {'action': 'local', 'query': '白丝'},
+                      'filter': {'max_lines': 5},
+                    },
+                  ],
+                },
+              ),
+            ],
+          ),
+          AgentMessage(
+            id: 't1',
+            role: AgentRole.tool,
+            toolCallId: 'call_1',
+            toolName: 'run_pipeline',
+            content: '[check] ok',
+          ),
+          AgentMessage(id: 'a2', role: AgentRole.assistant, content: '已查完'),
+          AgentMessage(
+            id: 'sys_mount',
+            role: AgentRole.system,
+            content: '',
+            addedTools: const [addedDynamic],
+          ),
+          AgentMessage(id: 'u2', role: AgentRole.user, content: '再搜一下'),
+        ],
+      );
+
+      final topTool =
+          (body['tools'] as List<dynamic>).single as Map<String, dynamic>;
+      final topParams = topTool['parameters'] as Map<String, dynamic>;
+      expect(topParams['type'], 'object');
+      final props = topParams['properties'] as Map<String, dynamic>;
+      final varsSchema = props['vars'] as Map<String, dynamic>;
+      expect(varsSchema['type'], 'string');
+      expect(varsSchema['description'] as String, contains('JSON 对象字符串'));
+
+      final stepProps =
+          ((props['steps'] as Map<String, dynamic>)['items']
+                  as Map<String, dynamic>)['properties']
+              as Map<String, dynamic>;
+      final argsSchema = stepProps['args'] as Map<String, dynamic>;
+      expect(argsSchema['type'], 'string');
+      expect(argsSchema['description'] as String, contains('JSON 对象字符串'));
+      // 有显式 properties 的子对象保持 object 不变
+      final filterSchema = stepProps['filter'] as Map<String, dynamic>;
+      expect(filterSchema['type'], 'object');
+      expect((filterSchema['properties'] as Map).isNotEmpty, isTrue);
+
+      // 历史 function_call 回放时，自由字典字段重新编码为 JSON 字符串以匹配声明类型
+      final input = body['input'] as List<dynamic>;
+      final replayedCall = input.whereType<Map<String, dynamic>>().firstWhere(
+        (s) => s['type'] == 'function_call',
+      );
+      final replayedArgs = replayedCall['arguments'] as Map<String, dynamic>;
+      expect(replayedArgs['vars'], '{"tag":"white_thighhighs"}');
+      final replayedStep =
+          (replayedArgs['steps'] as List<dynamic>).single
+              as Map<String, dynamic>;
+      expect(replayedStep['args'], '{"action":"local","query":"白丝"}');
+      expect(replayedStep['filter'], {'max_lines': 5});
+
+      // 中段 system_input.added_tools 同样走 Schema 适配
+      final sysStep = input.whereType<Map<String, dynamic>>().firstWhere(
+        (s) => s['type'] == 'system_input',
+      );
+      final addedTool =
+          (sysStep['added_tools'] as List<dynamic>).single
+              as Map<String, dynamic>;
+      final addedProps =
+          (addedTool['parameters'] as Map<String, dynamic>)['properties']
+              as Map<String, dynamic>;
+      expect((addedProps['params'] as Map<String, dynamic>)['type'], 'string');
+    });
+
+    test('流式响应返回的 JSON 字符串参数自动解码还原为标准 Map 对象', () async {
+      final pipeline = RunPipelineTool(registry: ToolRegistry());
+      final ssePayload = [
+        'event: step.start',
+        'data: ${jsonEncode({
+          'event_type': 'step.start',
+          'index': 0,
+          'step': {'type': 'function_call', 'id': 'fc_pipe_1', 'name': 'run_pipeline'},
+        })}',
+        '',
+        'event: step.delta',
+        'data: ${jsonEncode({
+          'event_type': 'step.delta',
+          'index': 0,
+          'delta': {
+            'type': 'function_call',
+            'id': 'fc_pipe_1',
+            'name': 'run_pipeline',
+            'arguments': {
+              'vars': '{"subject":"1girl"}',
+              'steps': [
+                {'id': 'lib', 'tool': 'prompt_library', 'args': '{"action":"search","category":"角色"}'},
+                {'id': 'tags', 'tool': 'danbooru_tags', 'args': '{"action":"local","query":"白丝"}'},
+              ],
+            },
+          },
+        })}',
+        '',
+        'event: step.stop',
+        'data: ${jsonEncode({'event_type': 'step.stop', 'index': 0})}',
+        '',
+        'event: interaction.completed',
+        'data: ${jsonEncode({
+          'event_type': 'interaction.completed',
+          'interaction': {'status': 'completed'},
+        })}',
+        '',
+      ].join('\n');
+
+      final provider = GoogleInteractionsProvider(
+        apiKey: 'test-key',
+        modelId: 'gemini-4-argon',
+        client: MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(ssePayload)),
+            200,
+            headers: const {'content-type': 'text/event-stream'},
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(
+            messages: [
+              AgentMessage(id: 'u1', role: AgentRole.user, content: '查词库'),
+            ],
+            tools: [pipeline],
+          )
+          .toList();
+
+      final call = events.whereType<ToolCallEvent>().single.toolCall;
+      expect(call.name, 'run_pipeline');
+      expect(call.arguments['vars'], {'subject': '1girl'});
+      final steps = call.arguments['steps'] as List<dynamic>;
+      expect((steps[0] as Map<String, dynamic>)['args'], {
+        'action': 'search',
+        'category': '角色',
+      });
+      expect((steps[1] as Map<String, dynamic>)['args'], {
+        'action': 'local',
+        'query': '白丝',
+      });
     });
   });
 }

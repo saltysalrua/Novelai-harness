@@ -99,7 +99,14 @@ class RunPipelineTool extends AgentTool {
       );
     }
 
-    final env = _initializeEnv(args['vars']);
+    final envResult = _initializeEnv(args['vars']);
+    if (envResult.error != null) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: envResult.error!,
+      );
+    }
+    final env = envResult.env;
     final orderedRecords = <_PipelineStepRecord>[];
     String? latestImageBase64;
     String latestImageMimeType = 'image/png';
@@ -152,11 +159,16 @@ class RunPipelineTool extends AgentTool {
     );
   }
 
-  Map<String, Object?> _initializeEnv(Object? rawVars) {
+  ({Map<String, Object?> env, String? error}) _initializeEnv(Object? rawVars) {
     final env = <String, Object?>{};
-    if (rawVars is Map) {
+    final parsed = _coerceObjectMap(rawVars, fieldLabel: 'vars');
+    if (parsed.error != null) {
+      return (env: env, error: parsed.error);
+    }
+    final varsMap = parsed.map;
+    if (varsMap != null) {
       final varsScope = <String, Object?>{};
-      for (final entry in rawVars.entries) {
+      for (final entry in varsMap.entries) {
         final key = '${entry.key}';
         final resolved = _resolveValue(entry.value, env);
         env[key] = resolved;
@@ -164,7 +176,28 @@ class RunPipelineTool extends AgentTool {
       }
       env['vars'] = varsScope;
     }
-    return env;
+    return (env: env, error: null);
+  }
+
+  static ({Map<Object?, Object?>? map, String? error}) _coerceObjectMap(
+    Object? raw, {
+    required String fieldLabel,
+  }) {
+    if (raw == null) return (map: null, error: null);
+    if (raw is Map<Object?, Object?>) return (map: raw, error: null);
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return (map: const <String, Object?>{}, error: null);
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map<Object?, Object?>) {
+          return (map: decoded, error: null);
+        }
+      } on FormatException {
+        return (map: null, error: '错误：$fieldLabel 必须是对象或合法的 JSON 对象字符串。');
+      }
+    }
+    return (map: null, error: '错误：$fieldLabel 必须是对象或合法的 JSON 对象字符串。');
   }
 
   ({AgentTool? tool, String? legacyAction, ToolResult? error})
@@ -305,8 +338,11 @@ class RunPipelineTool extends AgentTool {
       );
     }
 
-    final rawArgs = step['args'];
-    if (rawArgs != null && rawArgs is! Map) {
+    final parsedArgs = _coerceObjectMap(
+      step['args'],
+      fieldLabel: '步骤 [$stepId] 的 args',
+    );
+    if (parsedArgs.error != null) {
       return (
         record: null,
         continueOnError: false,
@@ -314,11 +350,12 @@ class RunPipelineTool extends AgentTool {
         imageMimeType: null,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
-          content: '错误：步骤 [$stepId] 的 args 必须是对象。',
+          content: parsedArgs.error!,
         ),
       );
     }
-    final resolvedArgs = switch (rawArgs is Map<Object?, Object?>
+    final rawArgs = parsedArgs.map;
+    final resolvedArgs = switch (rawArgs != null
         ? _resolveValue(rawArgs, env)
         : null) {
       final Map<Object?, Object?> resolved => Map<String, dynamic>.from(

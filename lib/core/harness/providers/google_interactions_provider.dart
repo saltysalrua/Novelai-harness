@@ -19,6 +19,7 @@ import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 
 part 'google_interactions_parser.dart';
+part 'google_interactions_schema.dart';
 
 /// Google Gemini Interactions API 提供商 (`/v1beta/interactions` / `/v1/interactions`)。
 ///
@@ -283,14 +284,17 @@ class GoogleInteractionsProvider
     );
     final systemSegments = <String>[];
     final inputSteps = <Map<String, dynamic>>[];
+    final toolSchemas = GoogleInteractionsSchemaAdapter.collectToolSchemas(
+      tools: tools,
+      messages: normalizedMessages,
+    );
     final effectiveTopTools = <String, Map<String, dynamic>>{
       for (final t in tools)
-        t.name: <String, dynamic>{
-          'type': 'function',
-          'name': t.name,
-          'description': t.description,
-          'parameters': t.parameters,
-        },
+        t.name: GoogleInteractionsSchemaAdapter.buildFunctionDeclaration(
+          name: t.name,
+          description: t.description,
+          parameters: t.parameters,
+        ),
     };
 
     if (promptToolUse) {
@@ -310,6 +314,7 @@ class GoogleInteractionsProvider
         systemSegments: systemSegments,
         inputSteps: inputSteps,
         effectiveTopTools: effectiveTopTools,
+        toolSchemas: toolSchemas,
       );
     }
 
@@ -454,6 +459,7 @@ class GoogleInteractionsProvider
     required List<String> systemSegments,
     required List<Map<String, dynamic>> inputSteps,
     required Map<String, Map<String, dynamic>> effectiveTopTools,
+    required Map<String, Map<String, dynamic>> toolSchemas,
   }) {
     final toolNameByCallId = <String, String>{};
     final pendingCallIds = <String>[];
@@ -521,6 +527,7 @@ class GoogleInteractionsProvider
             inputSteps: inputSteps,
             toolNameByCallId: toolNameByCallId,
             pendingCallIds: pendingCallIds,
+            toolSchemas: toolSchemas,
           );
 
         case AgentRole.tool:
@@ -558,7 +565,12 @@ class GoogleInteractionsProvider
       }
     }
     for (final spec in msg.addedTools) {
-      pendingAddedTools[spec.name] = spec.toInteractionsJson();
+      pendingAddedTools[spec.name] =
+          GoogleInteractionsSchemaAdapter.buildFunctionDeclaration(
+            name: spec.name,
+            description: spec.description,
+            parameters: spec.parameters,
+          );
     }
   }
 
@@ -679,6 +691,7 @@ class GoogleInteractionsProvider
     required List<Map<String, dynamic>> inputSteps,
     required Map<String, String> toolNameByCallId,
     required List<String> pendingCallIds,
+    required Map<String, Map<String, dynamic>> toolSchemas,
   }) {
     final signature = _resolveAssistantThoughtSignature(msg);
     final hasToolCalls = msg.toolCalls?.isNotEmpty ?? false;
@@ -715,11 +728,15 @@ class GoogleInteractionsProvider
       for (final tc in msg.toolCalls!) {
         toolNameByCallId[tc.id] = tc.name;
         pendingCallIds.add(tc.id);
+        final encodedArgs = GoogleInteractionsSchemaAdapter.encodeArguments(
+          tc.arguments,
+          toolSchemas[tc.name],
+        );
         inputSteps.add({
           'type': 'function_call',
           'id': tc.id,
           'name': tc.name,
-          'arguments': tc.arguments,
+          'arguments': encodedArgs,
         });
       }
     }

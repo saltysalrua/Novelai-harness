@@ -190,7 +190,15 @@ class PromptLibraryTool extends AgentTool {
              },
              'character_prompts': {
                'type': 'array',
-               'items': {'type': 'object'},
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'name': {'type': 'string'},
+                   'prompt': {'type': 'string'},
+                   'negative_prompt': {'type': 'string'},
+                 },
+                 'required': ['prompt'],
+               },
                'description':
                    '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
              },
@@ -249,12 +257,91 @@ class PromptLibraryTool extends AgentTool {
              },
              'entries': {
                'type': 'array',
-               'items': {'type': 'object'},
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'title': {'type': 'string'},
+                   'prompt': {'type': 'string'},
+                   'category': {'type': 'string'},
+                   'series': {'type': 'string'},
+                   'prefix_prompt': {'type': 'string'},
+                   'suffix_prompt': {'type': 'string'},
+                   'negative_prompt': {'type': 'string'},
+                   'character_prompts': {
+                     'type': 'array',
+                     'items': {
+                       'type': 'object',
+                       'properties': {
+                         'name': {'type': 'string'},
+                         'prompt': {'type': 'string'},
+                         'negative_prompt': {'type': 'string'},
+                       },
+                       'required': ['prompt'],
+                     },
+                   },
+                   'linked_entry_ids': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'linked_entry_titles': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'tags': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'favorite': {'type': 'boolean'},
+                   'allow_duplicate': {'type': 'boolean'},
+                   'attach_workspace_references': {'type': 'boolean'},
+                   'attach_workspace_vibes': {'type': 'boolean'},
+                   'preview_inbox_id': {'type': 'string'},
+                 },
+                 'required': ['title'],
+               },
                'description': '批量新增的条目数组，每项可含 preview_inbox_id (add)',
              },
              'updates': {
                'type': 'array',
-               'items': {'type': 'object'},
+               'items': {
+                 'type': 'object',
+                 'properties': {
+                   'id': {'type': 'string'},
+                   'title': {'type': 'string'},
+                   'prompt': {'type': 'string'},
+                   'category': {'type': 'string'},
+                   'series': {'type': 'string'},
+                   'prefix_prompt': {'type': 'string'},
+                   'suffix_prompt': {'type': 'string'},
+                   'negative_prompt': {'type': 'string'},
+                   'character_prompts': {
+                     'type': 'array',
+                     'items': {
+                       'type': 'object',
+                       'properties': {
+                         'name': {'type': 'string'},
+                         'prompt': {'type': 'string'},
+                         'negative_prompt': {'type': 'string'},
+                       },
+                       'required': ['prompt'],
+                     },
+                   },
+                   'linked_entry_ids': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'linked_entry_titles': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'tags': {
+                     'type': 'array',
+                     'items': {'type': 'string'},
+                   },
+                   'favorite': {'type': 'boolean'},
+                 },
+                 'required': ['id'],
+               },
                'description': '批量修改的条目数组，每项需含 id (update)',
              },
              'image_index': {
