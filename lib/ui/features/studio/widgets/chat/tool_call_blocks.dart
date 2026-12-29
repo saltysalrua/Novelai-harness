@@ -157,7 +157,7 @@ ToolDisplayMeta describeToolStep(
 IconData toolSemanticIcon(String toolName) {
   final lower = toolName.toLowerCase();
   if (lower.contains('generate') || lower.contains('upscale')) {
-    return Icons.auto_awesome_outlined;
+    return Icons.image_outlined;
   }
   if (lower.contains('inpaint') || lower.contains('edit')) {
     return Icons.auto_fix_high_outlined;

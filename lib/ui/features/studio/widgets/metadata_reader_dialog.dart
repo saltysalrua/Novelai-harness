@@ -770,34 +770,35 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
   }
 
   Widget _buildImageActions(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
+    const actionPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.smMd,
+      vertical: AppSpacing.xs,
+    );
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 6,
-      runSpacing: 6,
+      spacing: AppSpacing.xsSm,
+      runSpacing: AppSpacing.xsSm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (_blindExtracting)
-          AppMatrixDotLoader(
-            dotSize: 2.2,
-            gap: 1.8,
-            variant: AppMatrixDotVariant.pulse,
-            activeColor: colors.primary,
-          ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.visibility_off_outlined,
           label: l10n.metadataExtractBlindWatermark,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: _blindExtracting ? null : _extractBlindWatermark,
+          variant: AppActionButtonVariant.outlined,
+          isLoading: _blindExtracting,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: _blindExtracting ? null : _extractBlindWatermark,
         ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.add_photo_alternate_outlined,
           label: l10n.pasteActionImportToCanvas,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: () async {
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: () async {
             final nav = Navigator.of(context);
             final imported = await widget.viewModel.canvas.importImageToCanvas(
               widget.imageBytes!,
@@ -814,12 +815,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             }
           },
         ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.transform_outlined,
           label: l10n.canvasActionSendToImg2Img,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: () async {
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: () async {
             final nav = Navigator.of(context);
             final ok = await widget.viewModel.workbench
                 .setImg2ImgReferenceFromBytes(
@@ -838,12 +841,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             }
           },
         ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.auto_fix_high_outlined,
           label: l10n.pasteActionInpaint,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: () async {
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: () async {
             final nav = Navigator.of(context);
             final ok = await widget.viewModel.inpaint.sendBytes(
               widget.imageBytes!,
@@ -860,12 +865,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             }
           },
         ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.photo_library_outlined,
           label: l10n.metadataImportAsReference,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: () {
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: () {
             unawaited(
               widget.viewModel.board.importReferenceImageFromBytes(
                 widget.imageBytes!,
@@ -903,7 +910,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
             onPressed: () => Navigator.of(context).pop(),
           ),
           AppActionButton(
-            icon: Icons.auto_fix_high_rounded,
+            icon: Icons.download_done_rounded,
             label: l10n.metadataApplyToWorkbench,
             variant: AppActionButtonVariant.primary,
             onPressed: _selectedFields.isEmpty

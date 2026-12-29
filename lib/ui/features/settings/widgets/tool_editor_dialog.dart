@@ -304,7 +304,7 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
                 children: [
                   AppInlineLink(
                     label: l10n.toolFormatSchema,
-                    icon: Icons.auto_fix_high_rounded,
+                    icon: Icons.data_object_rounded,
                     onTap: _formatSchemaJson,
                   ),
                   _buildCopySchemaAction(context),

@@ -152,38 +152,47 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
   }
 
   Widget _buildPreviewActions(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final rawPath = _previewImagePath?.trim();
     final hasImage =
         _previewBytes != null || (rawPath != null && rawPath.isNotEmpty);
+    const actionPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.smMd,
+      vertical: AppSpacing.xs,
+    );
 
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 6,
-      runSpacing: 6,
+      spacing: AppSpacing.xsSm,
+      runSpacing: AppSpacing.xsSm,
       children: [
-        AppToolChip(
+        AppActionButton(
           icon: Icons.file_upload_outlined,
           label: l10n.libraryEditPickLocalImage,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: _pickLocalImage,
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: _pickLocalImage,
         ),
-        AppToolChip(
+        AppActionButton(
           icon: Icons.image_outlined,
           label: l10n.libraryEditUseCanvasImage,
-          variant: AppToolChipVariant.tinted,
-          unselectedBackgroundColor: colors.elevatedBackground,
-          onTap: _useCurrentCanvasImage,
+          variant: AppActionButtonVariant.outlined,
+          iconSize: 14,
+          height: 30,
+          padding: actionPadding,
+          onPressed: _useCurrentCanvasImage,
         ),
         if (hasImage)
-          AppToolChip(
+          AppActionButton(
             icon: Icons.delete_outline,
             label: l10n.libraryEditRemovePreviewImage,
-            variant: AppToolChipVariant.tinted,
-            unselectedBackgroundColor: colors.errorSurface,
-            onTap: _clearPreviewImage,
+            variant: AppActionButtonVariant.danger,
+            iconSize: 14,
+            height: 30,
+            padding: actionPadding,
+            onPressed: _clearPreviewImage,
           ),
       ],
     );

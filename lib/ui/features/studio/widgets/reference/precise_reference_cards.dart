@@ -121,7 +121,7 @@ class _PreciseReferenceCard extends StatelessWidget {
   IconData _typeIcon(NaiPreciseRefType type) {
     return switch (type) {
       NaiPreciseRefType.character => Icons.person_outline_rounded,
-      NaiPreciseRefType.characterAndStyle => Icons.auto_awesome_outlined,
+      NaiPreciseRefType.characterAndStyle => Icons.style_outlined,
       NaiPreciseRefType.style => Icons.brush_outlined,
       NaiPreciseRefType.outfit => Icons.checkroom_outlined,
     };

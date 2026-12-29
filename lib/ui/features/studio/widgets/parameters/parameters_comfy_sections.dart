@@ -171,7 +171,7 @@ class ParametersComfySamplingSection extends StatelessWidget {
                 value: viewModel.comfyUi.sampler,
                 items: ['', ...catalog.samplers],
                 labelOf: (v) => v.isEmpty ? l10n.comfyFollowWorkflow : v,
-                iconOf: (_) => Icons.auto_awesome_outlined,
+                iconOf: (_) => Icons.tune_rounded,
                 onChanged: viewModel.comfyUi.setSampler,
               ),
             ],

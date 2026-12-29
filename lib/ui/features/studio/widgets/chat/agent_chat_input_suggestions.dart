@@ -28,11 +28,7 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 12,
-                      color: colors.textMuted,
-                    ),
+                    Icon(Icons.link_rounded, size: 12, color: colors.textMuted),
                     const SizedBox(width: AppSpacing.xs),
                     Text(
                       l10n.chatLibraryAutoLinkedLabel,

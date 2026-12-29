@@ -598,7 +598,7 @@ List<ContextMenuAction> buildImageContextMenuActions(
     ),
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
       ContextMenuItem(
-        icon: Icons.auto_awesome_outlined,
+        icon: Icons.hd_outlined,
         label: l10n.canvasActionRtxUpscale,
         onTap: isGenerating || !viewModel.supportsRtxUpscale
             ? null

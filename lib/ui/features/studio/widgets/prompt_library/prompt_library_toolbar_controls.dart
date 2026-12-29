@@ -48,7 +48,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                   else
                     AppActionButton(
                       key: const Key('library_inbox_organize_all_button'),
-                      icon: Icons.auto_awesome_outlined,
+                      icon: Icons.category_outlined,
                       iconSize: 15,
                       label: l10n.libraryInboxAskAgentAll,
                       variant: AppActionButtonVariant.primary,
@@ -388,7 +388,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
       '服装' || 'attire' || 'clothing' => Icons.checkroom_outlined,
       '构图' || 'composition' => Icons.crop_free_outlined,
       '环境' || 'environment' || 'background' => Icons.landscape_outlined,
-      '特效' || 'effect' || 'effects' => Icons.auto_awesome_outlined,
+      '特效' || 'effect' || 'effects' => Icons.blur_on_rounded,
       _ => Icons.label_outline,
     };
   }

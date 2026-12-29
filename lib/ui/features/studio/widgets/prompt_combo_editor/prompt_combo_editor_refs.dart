@@ -156,6 +156,10 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
   Widget _buildReferenceGuidesSection(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    const actionPadding = EdgeInsets.symmetric(
+      horizontal: AppSpacing.smMd,
+      vertical: AppSpacing.xs,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -164,56 +168,49 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
             _FieldLabel(text: l10n.libraryEditFieldReferenceGuides),
             if (_preciseRefs.isNotEmpty || _vibeRefs.isNotEmpty) ...[
               const SizedBox(width: AppSpacing.xsSm),
-              AppBadge.pill(
-                label: '${_preciseRefs.length + _vibeRefs.length}',
-                variant: AppBadgeVariant.neutral,
-                fontSize: 10,
+              Text(
+                '${_preciseRefs.length + _vibeRefs.length}',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: colors.textMuted,
+                ),
               ),
             ],
           ],
         ),
         const SizedBox(height: AppSpacing.xsSm),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: AppSpacing.xsSm,
+          runSpacing: AppSpacing.xsSm,
           children: [
-            AppToolChip(
+            AppActionButton(
               icon: Icons.input_rounded,
               label: l10n.libraryEditImportWorkspaceRefs,
-              variant: AppToolChipVariant.tinted,
-              fontSize: 11.5,
-              iconSize: 13,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              onTap: _importRefsFromCurrentWorkspace,
+              variant: AppActionButtonVariant.tonal,
+              iconSize: 13.5,
+              height: 30,
+              padding: actionPadding,
+              onPressed: _importRefsFromCurrentWorkspace,
             ),
-            AppToolChip(
+            AppActionButton(
               icon: Icons.style_outlined,
               label: l10n.libraryEditAddPreciseRef,
-              variant: AppToolChipVariant.tinted,
-              unselectedBackgroundColor: colors.elevatedBackground,
-              fontSize: 11.5,
-              iconSize: 13,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              onTap: _pickPreciseRefFiles,
+              variant: AppActionButtonVariant.outlined,
+              iconSize: 13.5,
+              height: 30,
+              padding: actionPadding,
+              onPressed: _pickPreciseRefFiles,
             ),
-            AppToolChip(
+            AppActionButton(
               icon: Icons.auto_awesome_motion_outlined,
               label: l10n.libraryEditAddVibeRef,
-              variant: AppToolChipVariant.tinted,
-              unselectedBackgroundColor: colors.elevatedBackground,
-              fontSize: 11.5,
-              iconSize: 13,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm,
-                vertical: AppSpacing.xs,
-              ),
-              onTap: _pickVibeRefFiles,
+              variant: AppActionButtonVariant.outlined,
+              iconSize: 13.5,
+              height: 30,
+              padding: actionPadding,
+              onPressed: _pickVibeRefFiles,
             ),
           ],
         ),
@@ -612,7 +609,7 @@ extension _PromptComboEditorRefs on _PromptComboEditDialogState {
       PromptComboCategories.attire => Icons.checkroom_outlined,
       PromptComboCategories.composition => Icons.crop_free_outlined,
       PromptComboCategories.environment => Icons.landscape_outlined,
-      PromptComboCategories.effect => Icons.auto_awesome_outlined,
+      PromptComboCategories.effect => Icons.blur_on_rounded,
       _PromptComboEditDialogState._customCategorySentinel =>
         Icons.edit_outlined,
       _ => Icons.label_outline,

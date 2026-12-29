@@ -626,9 +626,7 @@ AppTactileIconSemantic resolveTactileIconSemantic(IconData? icon) {
       icon == Icons.star_border ||
       icon == Icons.star_rounded ||
       icon == Icons.star_outline ||
-      icon == Icons.star_outline_rounded ||
-      icon == Icons.auto_awesome ||
-      icon == Icons.auto_awesome_outlined) {
+      icon == Icons.star_outline_rounded) {
     return AppTactileIconSemantic.star;
   }
   if (icon == Icons.chevron_right ||

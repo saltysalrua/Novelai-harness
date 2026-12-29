@@ -1090,7 +1090,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
     ModelSortMode.maxTokensDesc => Icons.notes_rounded,
     ModelSortMode.thinkingFirst => Icons.psychology_outlined,
     ModelSortMode.multimodalFirst => Icons.visibility_outlined,
-    ModelSortMode.imageOutputFirst => Icons.auto_awesome,
+    ModelSortMode.imageOutputFirst => Icons.image_outlined,
     ModelSortMode.defaultOrder => Icons.format_list_bulleted_rounded,
   };
 
@@ -1129,7 +1129,7 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       onChanged: (val) => setState(() => _sortMode = val),
     );
     final imageOnlyChip = AppToolChip(
-      icon: Icons.auto_awesome,
+      icon: Icons.image_outlined,
       iconSize: 13,
       fontSize: 12,
       height: AppFormMetrics.toolbarHeight,

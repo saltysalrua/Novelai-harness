@@ -428,7 +428,7 @@ class _CompactInpaintSheetActionBarState
           child: AppActionButton(
             key: const Key('mobile_inpaint_sheet_start_button'),
             icon: isAiEdit
-                ? Icons.auto_awesome
+                ? Icons.edit_outlined
                 : (vm.inpaint.hasResults
                       ? Icons.refresh_rounded
                       : Icons.auto_fix_high_outlined),

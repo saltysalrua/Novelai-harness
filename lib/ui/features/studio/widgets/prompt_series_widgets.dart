@@ -7,7 +7,6 @@ import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -114,11 +113,7 @@ class PromptSeriesCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (previews.isNotEmpty)
-            _SeriesCollageHeader(
-              imagePaths: previews,
-              countBadge: l10n.librarySeriesCountBadge(group.count),
-              loadImage: loadImage,
-            ),
+            _SeriesCollageHeader(imagePaths: previews, loadImage: loadImage),
           Padding(
             padding: compact
                 ? const EdgeInsets.fromLTRB(AppSpacing.sm, 7, AppSpacing.sm, 7)
@@ -153,10 +148,14 @@ class PromptSeriesCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xsSm),
-                    AppBadge.pill(
-                      label: l10n.librarySeriesCountBadge(group.count),
-                      variant: AppBadgeVariant.primary,
-                      fontSize: compact ? 9.5 : 10,
+                    Text(
+                      l10n.librarySeriesCountBadge(group.count),
+                      style: TextStyle(
+                        fontSize: compact ? 10.5 : 11,
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -232,12 +231,10 @@ class PromptSeriesCard extends StatelessWidget {
 
 class _SeriesCollageHeader extends StatelessWidget {
   final List<String> imagePaths;
-  final String countBadge;
   final bool loadImage;
 
   const _SeriesCollageHeader({
     required this.imagePaths,
-    required this.countBadge,
     required this.loadImage,
   });
 
@@ -804,13 +801,18 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
                                           constraints: const BoxConstraints(
                                             maxWidth: 104,
                                           ),
-                                          child: AppBadge.pill(
-                                            label: entry.series.trim(),
-                                            variant: AppBadgeVariant.neutral,
-                                            fontSize: 9.5,
+                                          child: Text(
+                                            entry.series.trim(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w500,
+                                              color: colors.primary,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(width: AppSpacing.xs),
+                                        const SizedBox(width: AppSpacing.xsSm),
                                       ],
                                       Text(
                                         comboCategoryLabelOf(

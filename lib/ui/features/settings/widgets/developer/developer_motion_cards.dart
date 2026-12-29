@@ -44,7 +44,7 @@ class _DeveloperMotionStatesShowcaseState
     Icons.play_arrow_rounded,
     Icons.pause_rounded,
     Icons.check_rounded,
-    Icons.auto_awesome_rounded,
+    Icons.tune_rounded,
   ];
   static const List<String> _swapTexts = ['待命', '排队中…', '渲染完成', '已保存到本地'];
   static const List<String> _thinkingStages = [
@@ -813,7 +813,7 @@ class _DeveloperOverlaysTokensShowcaseState
           onTap: () => _showBoardToast('触发复制'),
         ),
         ContextMenuItem(
-          icon: Icons.auto_awesome_rounded,
+          icon: Icons.play_arrow_rounded,
           label: '执行操作',
           onTap: () => _showBoardToast('操作已完成', tone: AppToastTone.success),
         ),

@@ -8587,12 +8587,6 @@ abstract class AppLocalizations {
   /// **'取消常驻前缀'**
   String get skillTooltipUnpinPrefix;
 
-  /// No description provided for @skillBadgePinned.
-  ///
-  /// In zh, this message translates to:
-  /// **'常驻'**
-  String get skillBadgePinned;
-
   /// No description provided for @chatSessionCacheActiveHitRate.
   ///
   /// In zh, this message translates to:

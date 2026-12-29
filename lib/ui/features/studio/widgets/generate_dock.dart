@@ -166,11 +166,11 @@ class _GenerateDockState extends State<GenerateDock> {
                     child: Icon(
                       isInpaintTab
                           ? (isAiEditMode
-                                ? Icons.auto_awesome
+                                ? Icons.edit_outlined
                                 : Icons.auto_fix_high_outlined)
                           : (viewModel.isGenerating
                                 ? Icons.stop_circle_outlined
-                                : Icons.auto_awesome),
+                                : Icons.play_arrow_rounded),
                       size: 16,
                       color: effectiveFg,
                     ),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 
 /// 预设配置与技能管理中的单个 Skill 卡片 (复用于 [AppSelectableItemCard])
 class SkillCard extends StatelessWidget {
@@ -46,34 +47,39 @@ class SkillCard extends StatelessWidget {
         : () => onEdit(skill);
     final showSubtitle = skill.name.trim() != skill.id.trim();
 
-    final badges = <Widget>[
+    final metaItems = <Widget>[
       if (skill.isBuiltin)
-        AppBadge(
-          label: isOverridden
-              ? l10n.skillBadgeModified
-              : l10n.settingsBadgeBuiltin,
-          variant: isOverridden
-              ? AppBadgeVariant.primary
-              : AppBadgeVariant.neutral,
-          fontSize: 10.5,
-          animate: false,
-        ),
-      if (showToggleCheckbox && isEnabled && isPinned)
-        AppBadge(
-          label: l10n.skillBadgePinned,
-          variant: AppBadgeVariant.primary,
-          fontSize: 10.5,
-          animate: false,
+        Text(
+          isOverridden ? l10n.skillBadgeModified : l10n.settingsBadgeBuiltin,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isOverridden ? FontWeight.w600 : FontWeight.w500,
+            color: isOverridden ? colors.primary : colors.textMuted,
+          ),
         ),
       if (skill.resourcePaths.isNotEmpty)
-        AppBadge(
-          icon: Icons.folder_zip_outlined,
+        AppIconLabel(
+          leading: Icon(
+            Icons.folder_zip_outlined,
+            size: 12,
+            color: colors.textMuted,
+          ),
           label: l10n.skillPackageFiles(skill.resourcePaths.length),
-          variant: AppBadgeVariant.neutral,
-          fontSize: 10.5,
-          iconSize: 11.5,
-          animate: false,
+          gap: AppSpacing.xxs,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: colors.textMuted,
+          ),
         ),
+    ];
+
+    final badges = <Widget>[
+      for (var i = 0; i < metaItems.length; i++) ...[
+        if (i > 0)
+          Text('·', style: TextStyle(fontSize: 11, color: colors.textMuted)),
+        metaItems[i],
+      ],
     ];
 
     final actions = <Widget>[

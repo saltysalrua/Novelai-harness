@@ -2866,7 +2866,6 @@
   "settingsAgentRetainedImageCountTitle": "近期保留图片上限",
   "skillTooltipPinPrefix": "常驻系统前缀（跨会话共享缓存）",
   "skillTooltipUnpinPrefix": "取消常驻前缀",
-  "skillBadgePinned": "常驻",
   "chatSessionCacheActiveHitRate": "连续命中 {rate}%",
   "@chatSessionCacheActiveHitRate": {
     "placeholders": {

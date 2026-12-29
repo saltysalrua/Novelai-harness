@@ -4667,9 +4667,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillTooltipUnpinPrefix => '取消常驻前缀';
 
   @override
-  String get skillBadgePinned => '常驻';
-
-  @override
   String chatSessionCacheActiveHitRate(String rate) {
     return '连续命中 $rate%';
   }

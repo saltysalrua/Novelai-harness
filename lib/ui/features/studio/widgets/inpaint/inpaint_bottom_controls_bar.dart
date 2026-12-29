@@ -434,7 +434,7 @@ class InpaintBottomActionCard extends StatelessWidget {
               AppActionButton(
                 key: const Key('inpaint_canvas_start_button'),
                 icon: isAiEdit
-                    ? Icons.auto_awesome
+                    ? Icons.edit_outlined
                     : (hasResults
                           ? Icons.refresh_rounded
                           : Icons.auto_fix_high_outlined),

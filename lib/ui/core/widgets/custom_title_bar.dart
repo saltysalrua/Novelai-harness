@@ -73,11 +73,7 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 16,
-                      color: colors.primary,
-                    ),
+                    Icon(Icons.draw_rounded, size: 16, color: colors.primary),
                     const SizedBox(width: AppSpacing.sm),
                     Text(
                       'NovelAI Harness',

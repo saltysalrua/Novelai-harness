@@ -337,7 +337,7 @@ class _DockLivePreview extends StatelessWidget {
                       child: Center(
                         child: AppIconLabel(
                           leading: Icon(
-                            Icons.auto_awesome_rounded,
+                            Icons.play_arrow_rounded,
                             size: 15,
                             color: colors.onPrimary,
                           ),

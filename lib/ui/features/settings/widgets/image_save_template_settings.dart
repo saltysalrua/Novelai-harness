@@ -79,7 +79,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                 items: [
                   AppDropdownItem(
                     value: '',
-                    icon: Icons.auto_fix_high_outlined,
+                    icon: Icons.bookmark_outline_rounded,
                     label: l10n.settingsImageSavePreset,
                   ),
                   AppDropdownItem(

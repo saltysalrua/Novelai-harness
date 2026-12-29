@@ -36,7 +36,7 @@ class TagInspirationGroup {
 }
 
 const List<TagInspirationGroup> kTagInspirationPresets = [
-  TagInspirationGroup('画质与美学', Icons.auto_awesome, [
+  TagInspirationGroup('画质与美学', Icons.palette_outlined, [
     ('masterpiece', '杰作'),
     ('best quality', '顶级画质'),
     ('very aesthetic', '极富美感'),
@@ -127,7 +127,7 @@ const List<TagInspirationGroup> kTagInspirationPresets = [
 /// 官方专属标签分组图标 (数据层保持 Flutter 无关，图标在 UI 层映射)
 const Map<NaiSpecialTagGroup, IconData> _kNaiGroupIcons = {
   NaiSpecialTagGroup.quality: Icons.workspace_premium_outlined,
-  NaiSpecialTagGroup.aesthetic: Icons.auto_awesome_outlined,
+  NaiSpecialTagGroup.aesthetic: Icons.palette_outlined,
   NaiSpecialTagGroup.complexity: Icons.layers_outlined,
   NaiSpecialTagGroup.year: Icons.calendar_month_outlined,
   NaiSpecialTagGroup.dataset: Icons.dataset_outlined,
@@ -144,7 +144,7 @@ final List<TagInspirationGroup> kTagInspirationGroups = [
   for (final group in NaiSpecialTagGroup.values)
     TagInspirationGroup(
       'NAI·${group.label}',
-      _kNaiGroupIcons[group] ?? Icons.auto_awesome_outlined,
+      _kNaiGroupIcons[group] ?? Icons.label_outline_rounded,
       [
         for (final t
             in kNaiSpecialTagsByGroup[group] ?? const <NaiSpecialTag>[])

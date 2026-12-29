@@ -224,7 +224,7 @@ class PromptEditorCard extends StatelessWidget {
                       const SizedBox(width: AppSpacing.xs),
                       _QuickActionButton(
                         tooltip: l10n.promptsFormatTooltip,
-                        icon: Icons.auto_fix_high_outlined,
+                        icon: Icons.format_align_left_rounded,
                         onTap: () => PromptEditActions.formatPrompt(
                           controller,
                           onChanged,

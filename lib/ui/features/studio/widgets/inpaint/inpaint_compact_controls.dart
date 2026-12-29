@@ -641,7 +641,7 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                   else
                                     Icon(
                                       isAiEdit
-                                          ? Icons.auto_awesome
+                                          ? Icons.edit_outlined
                                           : (hasResults
                                                 ? Icons.refresh_rounded
                                                 : Icons.auto_fix_high_outlined),

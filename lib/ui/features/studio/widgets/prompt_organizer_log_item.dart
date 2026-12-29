@@ -68,7 +68,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
     final name = title?.trim() ?? '';
     return switch (name) {
       'prompt_library' => Icons.auto_stories_outlined,
-      'generate_library_preview' => Icons.auto_awesome_outlined,
+      'generate_library_preview' => Icons.image_outlined,
       _ => Icons.build_outlined,
     };
   }
@@ -409,7 +409,7 @@ class PromptOrganizerLogItem extends StatelessWidget {
                 Expanded(
                   child: AppIconLabel(
                     leading: Icon(
-                      Icons.auto_awesome_outlined,
+                      Icons.summarize_outlined,
                       size: 13.5,
                       color: colors.primary,
                     ),

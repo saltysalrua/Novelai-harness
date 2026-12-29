@@ -4976,9 +4976,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillTooltipUnpinPrefix => 'Unpin from system prefix';
 
   @override
-  String get skillBadgePinned => 'Pinned';
-
-  @override
   String chatSessionCacheActiveHitRate(String rate) {
     return 'Active hit $rate%';
   }

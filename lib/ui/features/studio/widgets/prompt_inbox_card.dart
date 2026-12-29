@@ -57,7 +57,7 @@ class PromptInboxCard extends StatelessWidget {
       position: position,
       actions: [
         ContextMenuItem(
-          icon: Icons.auto_awesome_outlined,
+          icon: Icons.category_outlined,
           label: l10n.libraryInboxAskAgentOne,
           onTap: onOrganizeWithAgent,
         ),
@@ -147,24 +147,14 @@ class PromptInboxCard extends StatelessWidget {
                     ),
                     if (item.hasCharacters) ...[
                       const SizedBox(width: AppSpacing.xsSm),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xsSm,
-                          vertical: AppSpacing.xxs,
+                      Text(
+                        l10n.libraryInboxCharacterCount(
+                          item.characterPrompts.length,
                         ),
-                        decoration: BoxDecoration(
-                          color: colors.errorSurface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: Text(
-                          l10n.libraryInboxCharacterCount(
-                            item.characterPrompts.length,
-                          ),
-                          style: TextStyle(
-                            fontSize: compact ? 9.5 : 10,
-                            fontWeight: FontWeight.w600,
-                            color: colors.error,
-                          ),
+                        style: TextStyle(
+                          fontSize: compact ? 10 : 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
                         ),
                       ),
                     ],
@@ -244,7 +234,7 @@ class PromptInboxCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: PromptSoftActionPill(
-                        icon: Icons.auto_awesome_outlined,
+                        icon: Icons.category_outlined,
                         label: l10n.libraryInboxAskAgentOne,
                         backgroundColor: colors.primaryTint,
                         foregroundColor: colors.primary,

@@ -12,12 +12,13 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 
-/// 左下角悬浮参数徽章：尺寸 + 种子 (种子点击复制) + 批注按钮 (L1 轻质毛玻璃胶囊)
+/// 左下角一体化悬浮参数状态条：尺寸 | 种子 (点击复制) | 批注入口 (L1 轻质毛玻璃条)
 class CanvasParamBadges extends StatelessWidget {
   final NaiGeneratedImage image;
   final StudioViewModel? viewModel;
@@ -28,69 +29,78 @@ class CanvasParamBadges extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final hasSeed = !image.isImportedReference;
+    final hasAnnotate = viewModel != null;
+
+    Widget segmentDivider() => Container(
+      width: 1,
+      height: 14,
+      color: colors.borderDefault.withValues(alpha: AppOpacity.borderActive),
+    );
+
     return AppCardResize(
       duration: AppMotionDurations.fast,
       curve: AppMotionCurves.smoothOut,
       alignment: Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppFloatingDock(
-            surface: AppFloatingDockSurface.glassPill,
-            radius: AppRadius.pill,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.mdLg,
-              vertical: 0,
-            ),
-            child: SizedBox(
-              height: 36,
-              child: Center(
+      child: AppFloatingDock(
+        surface: AppFloatingDockSurface.glassPill,
+        radius: AppRadius.pill,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+        child: SizedBox(
+          height: 36,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                ),
                 child: Text(
-                  '${image.params.width}  ×  ${image.params.height}',
+                  '${image.params.width} × ${image.params.height}',
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontFamily: AppTheme.monoFontFamily,
                     fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          if (!image.isImportedReference) ...[
-            _SeedCopyBadge(seed: image.seed, compact: false),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          if (viewModel != null)
-            AppTooltip(
-              triggerMode: TooltipTriggerMode.longPress,
-              message: l10n.canvasEnterAnnotationTooltip,
-              child: AppTactilePressable(
-                tier: AppTactileTier.button,
-                hapticTier: AppHapticTier.light,
-                focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-                onTap: () => viewModel!.board.setAnnotatingImage(
-                  true,
-                  targetImageId: image.id,
-                ),
-                child: AppFloatingDock(
-                  surface: AppFloatingDockSurface.glassPill,
-                  radius: AppRadius.pill,
-                  padding: EdgeInsets.zero,
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 13),
+              if (hasSeed) ...[
+                segmentDivider(),
+                _SeedCopySegment(seed: image.seed),
+              ],
+              if (hasAnnotate) ...[
+                segmentDivider(),
+                AppTooltip(
+                  triggerMode: TooltipTriggerMode.longPress,
+                  message: l10n.canvasEnterAnnotationTooltip,
+                  child: AppTactileSurface(
+                    tier: AppTactileTier.micro,
+                    hapticTier: AppHapticTier.light,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    hoverColor: colors.mutedBackground.withValues(
+                      alpha: AppOpacity.mutedHover,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.xsSm,
+                    ),
+                    semanticButton: true,
+                    onTap: () => viewModel!.board.setAnnotatingImage(
+                      true,
+                      targetImageId: image.id,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
                           Icons.edit_note_rounded,
-                          size: 16.5,
+                          size: 16,
                           color: colors.primary,
                         ),
-                        const SizedBox(width: 5),
+                        const SizedBox(width: AppSpacing.xs),
                         AppTextSwap(
                           text: image.annotations.isEmpty
                               ? l10n.canvasAnnotate
@@ -98,7 +108,7 @@ class CanvasParamBadges extends StatelessWidget {
                                   image.annotations.length,
                                 ),
                           style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: colors.textPrimary,
                           ),
@@ -107,27 +117,27 @@ class CanvasParamBadges extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// 可复用种子复制徽章：点击复制后图标平滑切换为绿色勾 (`09` + `10`)
-class _SeedCopyBadge extends StatefulWidget {
+/// 一体化状态条内嵌种子复制段：点击复制后图标平滑切换为绿色勾 (`09` + `10`)
+class _SeedCopySegment extends StatefulWidget {
   final int seed;
-  final bool compact;
 
-  const _SeedCopyBadge({required this.seed, required this.compact});
+  const _SeedCopySegment({required this.seed});
 
   @override
-  State<_SeedCopyBadge> createState() => _SeedCopyBadgeState();
+  State<_SeedCopySegment> createState() => _SeedCopySegmentState();
 }
 
-class _SeedCopyBadgeState extends State<_SeedCopyBadge>
-    with AppCopyFeedbackMixin<_SeedCopyBadge> {
+class _SeedCopySegmentState extends State<_SeedCopySegment>
+    with AppCopyFeedbackMixin<_SeedCopySegment> {
   void _handleCopy() {
     copyTextWithSnackBar(
       context,
@@ -141,78 +151,55 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge>
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final iconSize = widget.compact ? 12.0 : 15.5;
-
-    final innerRow = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppIconSwap(
-          swapKey: isCopied,
-          child: isCopied
-              ? AppSuccessCheck(
-                  key: const ValueKey<String>('seed-copied'),
-                  size: iconSize,
-                  color: colors.success,
-                )
-              : Icon(
-                  Icons.eco_rounded,
-                  key: const ValueKey<String>('seed-icon'),
-                  size: iconSize,
-                  color: colors.primary,
-                ),
-        ),
-        SizedBox(width: widget.compact ? 4 : 6),
-        Text(
-          '${widget.seed}',
-          style: TextStyle(
-            fontSize: widget.compact ? 11 : 12.5,
-            fontFamily: AppTheme.monoFontFamily,
-            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-            fontWeight: FontWeight.w600,
-            color: widget.compact ? colors.textSecondary : colors.textPrimary,
-          ),
-        ),
-      ],
-    );
-
-    if (widget.compact) {
-      return AppTooltip(
-        triggerMode: TooltipTriggerMode.longPress,
-        message: l10n.canvasCopySeedTooltip,
-        child: AppTactilePressable(
-          tier: AppTactileTier.button,
-          hapticTier: AppHapticTier.light,
-          focusBorderRadius: BorderRadius.circular(AppRadius.pill),
-          onTap: _handleCopy,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-            decoration: BoxDecoration(
-              color: colors.mutedBackground,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-            child: innerRow,
-          ),
-        ),
-      );
-    }
+    const iconSize = 14.5;
 
     return AppTooltip(
       triggerMode: TooltipTriggerMode.longPress,
       message: l10n.canvasCopySeedTooltip,
-      child: AppTactilePressable(
-        tier: AppTactileTier.button,
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
         hapticTier: AppHapticTier.light,
-        focusBorderRadius: BorderRadius.circular(AppRadius.pill),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: AppSpacing.xsSm,
+        ),
+        semanticButton: true,
         onTap: _handleCopy,
-        child: AppFloatingDock(
-          surface: AppFloatingDockSurface.glassPill,
-          radius: AppRadius.pill,
-          padding: EdgeInsets.zero,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            child: innerRow,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppIconSwap(
+              swapKey: isCopied,
+              child: isCopied
+                  ? AppSuccessCheck(
+                      key: const ValueKey<String>('seed-copied'),
+                      size: iconSize,
+                      color: colors.success,
+                    )
+                  : Icon(
+                      Icons.eco_rounded,
+                      key: const ValueKey<String>('seed-icon'),
+                      size: iconSize,
+                      color: colors.primary,
+                    ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              '${widget.seed}',
+              style: TextStyle(
+                fontSize: 12,
+                fontFamily: AppTheme.monoFontFamily,
+                fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
         ),
       ),
     );

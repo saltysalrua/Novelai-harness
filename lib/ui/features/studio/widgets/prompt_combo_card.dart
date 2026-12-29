@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -354,83 +355,95 @@ class PromptComboCard extends StatelessWidget {
   Widget _buildReferenceBadges(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final metaSize = compact ? 10.0 : 10.5;
+    final iconSize = compact ? 11.0 : 11.5;
+
+    Widget metaItem({
+      required IconData icon,
+      required String label,
+      required Color color,
+      VoidCallback? onTap,
+    }) {
+      final content = AppIconLabel(
+        leading: Icon(icon, size: iconSize, color: color),
+        label: label,
+        gap: AppSpacing.xxs,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: metaSize,
+          fontWeight: onTap != null ? FontWeight.w600 : FontWeight.w500,
+          color: color,
+        ),
+      );
+      if (onTap == null) return content;
+      return AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
+        semanticButton: true,
+        child: content,
+      );
+    }
+
     return Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (combo.hasSeries)
-          AppTactileSurface(
-            tier: AppTactileTier.button,
-            enabled: onTapSeries != null,
+          metaItem(
+            icon: Icons.layers_outlined,
+            label: combo.series.trim(),
+            color: colors.primary,
             onTap: onTapSeries,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            hoverColor: Colors.transparent,
-            semanticButton: onTapSeries != null,
-            child: PromptQuietBadge(
-              icon: Icons.layers_outlined,
-              label: combo.series.trim(),
-              backgroundColor: colors.primaryTint,
-              foregroundColor: colors.primary,
-              compact: compact,
-            ),
           ),
         if (combo.hasCharacterPrompts)
-          PromptQuietBadge(
+          metaItem(
             icon: Icons.people_outline_rounded,
             label: l10n.libraryCardCharacterPromptBadge(
               combo.characterPrompts.length,
             ),
-            backgroundColor: colors.errorSurface,
-            foregroundColor: colors.error,
-            compact: compact,
+            color: colors.textSecondary,
           ),
         if (combo.hasPreciseReferences)
-          PromptQuietBadge(
+          metaItem(
             icon: Icons.style_outlined,
             label: l10n.libraryCardPreciseRefBadge(
               combo.preciseReferences.length,
             ),
-            backgroundColor: colors.primaryTint.withValues(alpha: 0.7),
-            foregroundColor: colors.primary,
-            compact: compact,
+            color: colors.textSecondary,
           ),
         if (combo.hasVibeReferences)
-          PromptQuietBadge(
+          metaItem(
             icon: Icons.auto_awesome_motion_outlined,
             label: l10n.libraryCardVibeBadge(combo.vibeReferences.length),
-            backgroundColor: colors.mutedBackground,
-            foregroundColor: colors.textSecondary,
-            compact: compact,
+            color: colors.textMuted,
           ),
         for (final linked in linkedEntries.take(3))
-          AppTactileSurface(
-            tier: AppTactileTier.button,
-            enabled: onTapLinkedEntry != null,
+          metaItem(
+            icon: Icons.link_rounded,
+            label: linked.title,
+            color: linked.isCharacter ? colors.primary : colors.textSecondary,
             onTap: onTapLinkedEntry != null
                 ? () => onTapLinkedEntry!(linked)
                 : null,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            hoverColor: Colors.transparent,
-            semanticButton: onTapLinkedEntry != null,
-            child: PromptQuietBadge(
-              icon: Icons.link_rounded,
-              label: linked.title,
-              backgroundColor: linked.isCharacter
-                  ? colors.errorSurface.withValues(alpha: 0.75)
-                  : colors.mutedBackground,
-              foregroundColor: linked.isCharacter
-                  ? colors.error
-                  : colors.textSecondary,
-              compact: compact,
-            ),
           ),
         if (linkedEntries.length > 3)
-          PromptQuietBadge(
-            icon: Icons.more_horiz_rounded,
-            label: '+${linkedEntries.length - 3}',
-            backgroundColor: colors.mutedBackground,
-            foregroundColor: colors.textMuted,
-            compact: compact,
+          Text(
+            '+${linkedEntries.length - 3}',
+            style: TextStyle(
+              fontSize: metaSize,
+              fontWeight: FontWeight.w500,
+              color: colors.textMuted,
+            ),
           ),
       ],
     );

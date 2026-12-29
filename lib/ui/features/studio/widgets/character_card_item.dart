@@ -8,14 +8,13 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -207,23 +206,21 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 第一行：序号圆徽标 + 可编辑角色名 + 折叠/保存到词库/删除
+              // 第一行：轻量等宽序号 + 可编辑角色名 + 折叠/保存到词库/删除
               Row(
                 children: [
-                  AppBadge(
-                    label: '${widget.index + 1}',
-                    shape: AppBadgeShape.pill,
-                    fontSize: 11,
-                    variant: isSelectedInCanvas
-                        ? AppBadgeVariant.primary
-                        : AppBadgeVariant.neutral,
-                    customBackgroundColor: isSelectedInCanvas
-                        ? colors.primary
-                        : colors.primaryTint,
-                    customForegroundColor: isSelectedInCanvas
-                        ? colors.onPrimary
-                        : colors.primary,
-                    customBorderColor: Colors.transparent,
+                  Text(
+                    '#${widget.index + 1}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isSelectedInCanvas
+                          ? colors.primary
+                          : colors.textMuted,
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -312,24 +309,32 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
               ),
               if (_isExpanded) ...[
                 const SizedBox(height: AppSpacing.sm),
-                // 第二行：启停胶囊 + 右侧坐标定位胶囊
+                // 第二行：启停开关 + 右侧坐标定位入口
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    AppToolChip(
-                      isSelected: character.enabled,
-                      icon: character.enabled
-                          ? Icons.visibility_rounded
-                          : Icons.visibility_off_rounded,
-                      label: character.enabled
-                          ? l10n.charPromptEnable
-                          : l10n.charPromptDisable,
-                      radius: AppRadius.pill,
-                      unselectedBackgroundColor: colors.cardBackground,
-                      borderColor: Colors.transparent,
-                      onTap: () => _update(
-                        character.copyWith(enabled: !character.enabled),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppSwitch(
+                          value: character.enabled,
+                          onChanged: (v) =>
+                              _update(character.copyWith(enabled: v)),
+                        ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        Text(
+                          character.enabled
+                              ? l10n.charPromptEnable
+                              : l10n.charPromptDisable,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: character.enabled
+                                ? colors.textSecondary
+                                : colors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                     _PositionPill(
                       label: _positionLabel,

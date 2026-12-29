@@ -19,7 +19,7 @@ IconData libraryCategoryIcon(String? category, {bool isSeries = false}) {
     '服装' || 'attire' || 'clothing' => Icons.checkroom_outlined,
     '构图' || 'composition' => Icons.crop_free_outlined,
     '环境' || 'environment' || 'background' => Icons.landscape_outlined,
-    '特效' || 'effect' || 'effects' => Icons.auto_awesome_outlined,
+    '特效' || 'effect' || 'effects' => Icons.blur_on_rounded,
     _ => Icons.bookmark_outline_rounded,
   };
 }

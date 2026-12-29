@@ -146,7 +146,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                         child: Icon(
                           isGenerating
                               ? Icons.stop_circle_outlined
-                              : Icons.auto_awesome,
+                              : Icons.play_arrow_rounded,
                           key: ValueKey<bool>(isGenerating),
                           size: 18,
                           color: fgColor,
@@ -161,7 +161,7 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                             child: Icon(
                               isGenerating
                                   ? Icons.stop_circle_outlined
-                                  : Icons.auto_awesome,
+                                  : Icons.play_arrow_rounded,
                               key: ValueKey<bool>(isGenerating),
                               size: 15.5,
                               color: fgColor,

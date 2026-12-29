@@ -5,15 +5,15 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 模型列表中的单个模型小卡片
 ///
 /// 点击卡片切换为当前模型；右上角设置按钮进入模型参数编辑；
-/// 能力胶囊 (思考 / 多模态 / 上下文) 直观展示模型档案。
+/// 底部轻量元信息行展示模型上下文与能力档案。
 class ModelCard extends StatelessWidget {
   final LlmModelConfig model;
   final bool isSelected;
@@ -132,42 +132,44 @@ class ModelCard extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          const SizedBox(height: 7),
+          const SizedBox(height: AppSpacing.xsSm),
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: Wrap(
-              spacing: 4,
-              runSpacing: 4,
+              spacing: AppSpacing.smMd,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (model.supportsThinking)
-                  AppBadge(
-                    icon: Icons.psychology_outlined,
-                    label: l10n.settingsModelBadgeThinking,
-                    variant: AppBadgeVariant.primary,
-                    fontSize: 10,
-                  ),
-                if (model.isMultimodal)
-                  AppBadge(
-                    icon: Icons.visibility_outlined,
-                    label: l10n.settingsModelBadgeMultimodal,
-                    variant: AppBadgeVariant.success,
-                    fontSize: 10,
-                  ),
-                if (model.imageOutput)
-                  AppBadge(
-                    icon: Icons.auto_awesome,
-                    label: l10n.settingsModelBadgeImageOutput,
-                    variant: AppBadgeVariant.warning,
-                    fontSize: 10,
-                  ),
-                AppBadge(
-                  icon: Icons.straighten_outlined,
-                  label: l10n.settingsModelBadgeContext(
+                Text(
+                  l10n.settingsModelBadgeContext(
                     _formatTokens(model.contextWindow),
                   ),
-                  variant: AppBadgeVariant.neutral,
-                  fontSize: 10,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.textMuted,
+                  ),
                 ),
+                if (model.supportsThinking)
+                  _ModelMetaTag(
+                    icon: Icons.psychology_outlined,
+                    label: l10n.settingsModelBadgeThinking,
+                    color: colors.primary,
+                  ),
+                if (model.isMultimodal)
+                  _ModelMetaTag(
+                    icon: Icons.visibility_outlined,
+                    label: l10n.settingsModelBadgeMultimodal,
+                    color: colors.textSecondary,
+                  ),
+                if (model.imageOutput)
+                  _ModelMetaTag(
+                    icon: Icons.image_outlined,
+                    label: l10n.settingsModelBadgeImageOutput,
+                    color: colors.textSecondary,
+                  ),
               ],
             ),
           ),
@@ -185,5 +187,27 @@ class ModelCard extends StatelessWidget {
     }
     if (tokens >= 1000) return '${(tokens / 1000).round()}K';
     return '$tokens';
+  }
+}
+
+class _ModelMetaTag extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _ModelMetaTag({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppIconLabel(
+      leading: Icon(icon, size: 12, color: color),
+      label: label,
+      gap: AppSpacing.xxs,
+      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: color),
+    );
   }
 }

@@ -310,9 +310,6 @@ class _ContextWindowCard extends StatelessWidget {
     final barColor = isDanger
         ? colors.error
         : (isWarning ? colors.warning : colors.primary);
-    final badgeVariant = isDanger
-        ? AppBadgeVariant.error
-        : (isWarning ? AppBadgeVariant.warning : AppBadgeVariant.primary);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -343,10 +340,16 @@ class _ContextWindowCard extends StatelessWidget {
                   ),
                 ),
               ),
-              AppBadge.pill(
-                label: '$percent%',
-                variant: badgeVariant,
-                fontSize: 10.5,
+              Text(
+                '$percent%',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: barColor,
+                ),
               ),
             ],
           ),
@@ -389,14 +392,23 @@ class _ContextWindowCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
-            spacing: AppSpacing.xs,
+            spacing: AppSpacing.smMd,
             runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppBadge.pill(
+              AppIconLabel(
+                leading: Icon(
+                  Icons.sticky_note_2_outlined,
+                  size: 12,
+                  color: colors.textMuted,
+                ),
                 label: l10n.chatContextNotes(usage.noteCount),
-                icon: Icons.sticky_note_2_outlined,
-                variant: AppBadgeVariant.neutral,
-                fontSize: 10.5,
+                gap: AppSpacing.xs,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textMuted,
+                ),
               ),
               if (usage.compacting)
                 AppBadge.pill(
@@ -490,11 +502,16 @@ class _SessionUsageCard extends StatelessWidget {
                 ),
               ),
               if (grandTotal > 0)
-                AppBadge.pill(
-                  label:
-                      '${l10n.chatUsageTotalLabel} ${formatTokenCount(grandTotal)}',
-                  variant: AppBadgeVariant.neutral,
-                  fontSize: 10.5,
+                Text(
+                  '${l10n.chatUsageTotalLabel} ${formatTokenCount(grandTotal)}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.textSecondary,
+                  ),
                 ),
             ],
           ),
@@ -675,9 +692,9 @@ class _CacheHealthCard extends StatelessWidget {
     final l10n = context.l10n;
     final hitRate = health.activeHitRate!;
     final hitPct = (hitRate * 100).toStringAsFixed(1);
-    final variant = hitRate >= 0.6
-        ? AppBadgeVariant.success
-        : (hitRate >= 0.25 ? AppBadgeVariant.primary : AppBadgeVariant.warning);
+    final hitColor = hitRate >= 0.6
+        ? colors.success
+        : (hitRate >= 0.25 ? colors.primary : colors.warning);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -708,34 +725,45 @@ class _CacheHealthCard extends StatelessWidget {
                   ),
                 ),
               ),
-              AppBadge.pill(
-                label: '$hitPct%',
-                variant: variant,
-                fontSize: 10.5,
+              Text(
+                '$hitPct%',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: hitColor,
+                ),
               ),
             ],
           ),
           if (health.midSessionResets > 0 ||
               (health.missCount > 0 && health.lastMissReason != null)) ...[
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.xsSm),
             Wrap(
-              spacing: AppSpacing.xs,
+              spacing: AppSpacing.smMd,
               runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (health.midSessionResets > 0)
-                  AppBadge.pill(
-                    label: l10n.chatSessionCacheDriftCount(
-                      health.midSessionResets,
+                  Text(
+                    l10n.chatSessionCacheDriftCount(health.midSessionResets),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: colors.warning,
                     ),
-                    variant: AppBadgeVariant.warning,
-                    fontSize: 10.5,
                   ),
                 if (health.missCount > 0 && health.lastMissReason != null)
-                  AppBadge.pill(
-                    label:
-                        '${formatTokenCount(health.missedTokens)} · ${health.lastMissReason}',
-                    variant: AppBadgeVariant.neutral,
-                    fontSize: 10.5,
+                  Text(
+                    '${formatTokenCount(health.missedTokens)} · ${health.lastMissReason}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFamily: AppTheme.monoFontFamily,
+                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                      color: colors.textMuted,
+                    ),
                   ),
               ],
             ),

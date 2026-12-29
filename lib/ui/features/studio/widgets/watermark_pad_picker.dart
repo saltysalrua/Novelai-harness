@@ -132,7 +132,7 @@ class WatermarkPadPicker extends StatelessWidget {
               ),
               const SizedBox(width: AppSpacing.xsSm),
               AppIconButton(
-                icon: Icons.auto_awesome,
+                icon: Icons.center_focus_strong_outlined,
                 tooltip: l10n.watermarkSmartPositionTooltip,
                 variant: AppIconButtonVariant.ghost,
                 size: 24,

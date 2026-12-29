@@ -420,7 +420,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                   },
           ),
           AppActionButton(
-            icon: Icons.auto_awesome_outlined,
+            icon: Icons.category_outlined,
             label: l10n.libraryInboxAskAgentOne,
             variant: AppActionButtonVariant.outlined,
             onPressed: _saving ? null : _organizeWithAgent,

@@ -25,21 +25,25 @@ class _McpServerCard extends StatelessWidget {
     final hasError =
         state.errorMessage != null && state.errorMessage!.isNotEmpty;
 
-    final (statusLabel, statusVariant) = switch (state.status) {
+    final (statusLabel, statusColor) = switch (state.status) {
       McpConnectionStatus.connected => (
         '${l10n.commonConnected} · ${l10n.mcpToolsCount(state.tools.length)}',
-        AppBadgeVariant.success,
+        colors.success,
       ),
       McpConnectionStatus.connecting => (
         l10n.mcpStatusConnecting,
-        AppBadgeVariant.primary,
+        colors.primary,
       ),
-      McpConnectionStatus.error => (l10n.mcpStatusError, AppBadgeVariant.error),
+      McpConnectionStatus.error => (l10n.mcpStatusError, colors.error),
       McpConnectionStatus.disconnected => (
         l10n.mcpStatusDisconnected,
-        AppBadgeVariant.neutral,
+        colors.textMuted,
       ),
     };
+    final transportPrefix = server.transport == McpTransportType.http
+        ? 'HTTP'
+        : 'Stdio';
+    final endpointLine = '$transportPrefix · ${server.endpointSummary}';
 
     return AppCard(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -49,22 +53,25 @@ class _McpServerCard extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 480;
-          final badges = Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          final statusIndicator = Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              AppBadge(
-                label: server.transport == McpTransportType.http
-                    ? 'HTTP'
-                    : 'Stdio',
-                variant: AppBadgeVariant.neutral,
-                fontSize: 10,
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
+                ),
               ),
-              AppBadge(
-                label: statusLabel,
-                variant: statusVariant,
-                fontSize: 10,
+              const SizedBox(width: AppSpacing.xsSm),
+              Text(
+                statusLabel,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: statusColor,
+                ),
               ),
             ],
           );
@@ -125,13 +132,13 @@ class _McpServerCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.xsSm),
-                badges,
+                statusIndicator,
                 const SizedBox(height: AppSpacing.xsSm),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
-                        server.endpointSummary,
+                        endpointLine,
                         style: TextStyle(
                           fontSize: 11,
                           fontFamily: AppTheme.monoFontFamily,
@@ -167,13 +174,13 @@ class _McpServerCard extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const SizedBox(width: AppSpacing.sm),
-                              badges,
+                              const SizedBox(width: AppSpacing.smMd),
+                              statusIndicator,
                             ],
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: AppSpacing.xxs),
                           Text(
-                            server.endpointSummary,
+                            endpointLine,
                             style: TextStyle(
                               fontSize: 11,
                               fontFamily: AppTheme.monoFontFamily,
@@ -400,12 +407,14 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
                                       fontSize: 10,
                                     )
                                   else if (skill.resourcePaths.isNotEmpty)
-                                    AppBadge(
-                                      label: l10n.skillPackageFiles(
+                                    Text(
+                                      l10n.skillPackageFiles(
                                         skill.resourcePaths.length,
                                       ),
-                                      variant: AppBadgeVariant.neutral,
-                                      fontSize: 10,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: colors.textMuted,
+                                      ),
                                     ),
                                 ],
                               ),

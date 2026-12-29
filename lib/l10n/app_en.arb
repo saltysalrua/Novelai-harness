@@ -2866,7 +2866,6 @@
   "settingsAgentRetainedImageCountTitle": "Recent image limit",
   "skillTooltipPinPrefix": "Pin to system prefix (shared cache)",
   "skillTooltipUnpinPrefix": "Unpin from system prefix",
-  "skillBadgePinned": "Pinned",
   "chatSessionCacheActiveHitRate": "Active hit {rate}%",
   "@chatSessionCacheActiveHitRate": {
     "placeholders": {

@@ -118,7 +118,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
           children: [
             AppActionButton(
               label: 'Primary',
-              icon: Icons.auto_awesome_rounded,
+              icon: Icons.play_arrow_rounded,
               variant: AppActionButtonVariant.primary,
               onPressed: () {},
             ),
@@ -448,7 +448,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
             const AppBadge(label: 'Dark', variant: AppBadgeVariant.dark),
             AppBadge.pill(
               label: 'Pill #$_badgeCount',
-              icon: Icons.auto_awesome_rounded,
+              icon: Icons.label_outline_rounded,
               variant: AppBadgeVariant.primary,
             ),
           ],
@@ -469,7 +469,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
                 ),
                 child: AppIconLabel(
                   leading: Icon(
-                    Icons.auto_awesome_rounded,
+                    Icons.layers_outlined,
                     size: 15,
                     color: colors.primary,
                   ),
@@ -757,11 +757,7 @@ class _DeveloperNavigationShowcaseState
 
   static const List<AppSegmentedItem<int>> _demoItems = [
     AppSegmentedItem(value: 0, label: 'Alpha', icon: Icons.layers_outlined),
-    AppSegmentedItem(
-      value: 1,
-      label: 'Beta',
-      icon: Icons.auto_awesome_outlined,
-    ),
+    AppSegmentedItem(value: 1, label: 'Beta', icon: Icons.palette_outlined),
     AppSegmentedItem(value: 2, label: 'Gamma', icon: Icons.tune_rounded),
   ];
 
@@ -839,7 +835,7 @@ class _DeveloperNavigationShowcaseState
                 isSelected: _optionCard == 1,
                 title: 'Quality',
                 subtitle: 'Higher detail',
-                icon: Icons.auto_awesome_outlined,
+                icon: Icons.high_quality_outlined,
                 onSelected: (v) => setState(() => _optionCard = v),
               ),
             ),

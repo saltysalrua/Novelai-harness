@@ -70,7 +70,11 @@ class InpaintToolDock extends StatelessWidget {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: AppIconLabel(
-            leading: Icon(Icons.auto_awesome, size: 13, color: colors.primary),
+            leading: Icon(
+              Icons.image_outlined,
+              size: 13,
+              color: colors.primary,
+            ),
             label: l10n.inpaintOverlayAiEditHint,
             gap: 5,
             style: TextStyle(

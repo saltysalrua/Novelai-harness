@@ -10,12 +10,12 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
@@ -312,75 +312,67 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
             ],
             AppSettingTile(
               title: l10n.aboutRuntimeReduceMotionOverride,
-              control: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  AppToolChip(
-                    label: l10n.aboutRuntimeFollowApp,
-                    isSelected: reduceOverride == null,
-                    onTap: () => debug.reduceMotionOverride.value = null,
-                  ),
-                  AppToolChip(
-                    label: l10n.commonOff,
-                    isSelected: reduceOverride == false,
-                    onTap: () => debug.reduceMotionOverride.value = false,
-                  ),
-                  AppToolChip(
-                    label: l10n.aboutDebugOn,
-                    isSelected: reduceOverride == true,
-                    onTap: () => debug.reduceMotionOverride.value = true,
-                  ),
+              control: AppSegmentedCardBar<int>(
+                selectedValue: switch (reduceOverride) {
+                  null => 0,
+                  false => 1,
+                  true => 2,
+                },
+                items: [
+                  AppSegmentedItem(value: 0, label: l10n.aboutRuntimeFollowApp),
+                  AppSegmentedItem(value: 1, label: l10n.commonOff),
+                  AppSegmentedItem(value: 2, label: l10n.aboutDebugOn),
                 ],
+                onValueChanged: (v) {
+                  debug.reduceMotionOverride.value = switch (v) {
+                    1 => false,
+                    2 => true,
+                    _ => null,
+                  };
+                },
               ),
             ),
             AppSettingTile(
               title: l10n.aboutRuntimeShadowScaleOverride,
-              control: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  AppToolChip(
+              control: AppDropdown<double>(
+                value: shadowOverride ?? -1.0,
+                variant: AppDropdownVariant.compact,
+                width: 136,
+                items: [
+                  AppDropdownItem(
+                    value: -1.0,
                     label: l10n.aboutRuntimeFollowApp,
-                    isSelected: shadowOverride == null,
-                    onTap: () => debug.shadowScaleOverride.value = null,
                   ),
-                  for (final (scale, label) in const [
-                    (0.0, '0.0×'),
-                    (1.0, '1.0×'),
-                    (1.75, '1.75×'),
-                  ])
-                    AppToolChip(
-                      label: label,
-                      isSelected: shadowOverride == scale,
-                      onTap: () => debug.shadowScaleOverride.value = scale,
-                    ),
+                  const AppDropdownItem(value: 0.0, label: '0.0×'),
+                  const AppDropdownItem(value: 1.0, label: '1.0×'),
+                  const AppDropdownItem(value: 1.75, label: '1.75×'),
                 ],
+                onChanged: (v) {
+                  debug.shadowScaleOverride.value = v < 0 ? null : v;
+                },
               ),
             ),
             AppSettingTile(
               title: l10n.aboutRuntimeUiZoomPresets,
-              control: Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  AppToolChip(
+              control: AppDropdown<double>(
+                value: currentZoom ?? 0.0,
+                variant: AppDropdownVariant.compact,
+                width: 136,
+                items: [
+                  AppDropdownItem(
+                    value: 0.0,
                     label: l10n.aboutRuntimeFollowApp,
-                    isSelected: currentZoom == null,
-                    onTap: () => debug.uiZoomOverride.value = null,
                   ),
                   for (final preset in _uiZoomPresets)
-                    AppToolChip(
+                    AppDropdownItem(
+                      value: preset,
                       label: '${(preset * 100).round()}%',
-                      isSelected:
-                          currentZoom != null &&
-                          (currentZoom - preset).abs() < 0.01,
-                      onTap: () {
-                        AppHaptics.selection();
-                        debug.uiZoomOverride.value = preset;
-                      },
                     ),
                 ],
+                onChanged: (v) {
+                  AppHaptics.selection();
+                  debug.uiZoomOverride.value = v <= 0 ? null : v;
+                },
               ),
             ),
             Padding(
@@ -457,7 +449,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                             semantic: AppTactileIconSemantic.star,
                             triggerCount: _logoMotionTrigger,
                             child: Icon(
-                              Icons.auto_awesome_rounded,
+                              Icons.draw_rounded,
                               size: 28,
                               color: colors.primary,
                             ),
@@ -479,25 +471,16 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                               letterSpacing: -0.3,
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.xsSm),
-                          Wrap(
-                            spacing: AppSpacing.sm,
-                            runSpacing: AppSpacing.xs,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              const AppBadge(
-                                label: 'v${AboutSettingsTab.appVersion}',
-                                variant: AppBadgeVariant.primary,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
-                              ),
-                              AppBadge(
-                                label: _platformLabel,
-                                variant: AppBadgeVariant.neutral,
-                                shape: AppBadgeShape.pill,
-                                animate: false,
-                              ),
-                            ],
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'v$_versionText · $_platformLabel',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: colors.textSecondary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ],
                       ),

@@ -11,6 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -229,20 +230,19 @@ class _DeveloperSettingsBusinessShowcaseState
               isSelected: _skillEnabled,
               onTap: () => setState(() => _skillEnabled = !_skillEnabled),
               footerLeading: [
-                if (_skillEnabled && _skillPinned)
-                  const AppBadge(
-                    label: '常驻',
-                    variant: AppBadgeVariant.primary,
-                    fontSize: 10.5,
-                    animate: false,
+                AppIconLabel(
+                  leading: Icon(
+                    Icons.folder_zip_outlined,
+                    size: 12,
+                    color: colors.textMuted,
                   ),
-                const AppBadge(
-                  icon: Icons.folder_zip_outlined,
                   label: '4 个文件',
-                  variant: AppBadgeVariant.neutral,
-                  fontSize: 10.5,
-                  iconSize: 11.5,
-                  animate: false,
+                  gap: AppSpacing.xxs,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textMuted,
+                  ),
                 ),
               ],
               footerTrailing: [

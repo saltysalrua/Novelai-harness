@@ -131,10 +131,9 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/settings/widgets/danbooru_vector_pack_dialog.dart': 1,
   'lib/ui/features/settings/widgets/drawing/drawing_settings_sections.dart': 1,
   'lib/ui/features/settings/widgets/extensions/extensions_cards_and_dialogs.dart':
-      4,
+      3,
   'lib/ui/features/settings/widgets/mcp_server_editor_dialog.dart': 3,
   'lib/ui/features/settings/widgets/mobile_dock_settings_section.dart': 6,
-  'lib/ui/features/settings/widgets/model_card.dart': 1,
   'lib/ui/features/settings/widgets/model_profile_dialog.dart': 4,
   'lib/ui/features/settings/widgets/models/models_settings_sections.dart': 1,
   'lib/ui/features/settings/widgets/presets/presets_profile_section.dart': 1,
@@ -149,7 +148,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/studio/widgets/board_annotation_toolbar.dart': 1,
   'lib/ui/features/studio/widgets/board_image_card.dart': 1,
   'lib/ui/features/studio/widgets/canvas/canvas_quick_docks.dart': 3,
-  'lib/ui/features/studio/widgets/canvas/canvas_status_overlays.dart': 5,
+  'lib/ui/features/studio/widgets/canvas/canvas_status_overlays.dart': 1,
   'lib/ui/features/studio/widgets/canvas/image_stream_cards.dart': 2,
   'lib/ui/features/studio/widgets/canvas/mobile_studio_floating_dock.dart': 2,
   'lib/ui/features/studio/widgets/canvas_history_sidebar.dart': 1,
@@ -268,7 +267,7 @@ const Map<String, int> kRawOpacityBaseline = {
   'lib/ui/features/studio/widgets/parameters/parameters_seed_and_sampler_row.dart':
       1,
   'lib/ui/features/studio/widgets/precise_reference_page.dart': 3,
-  'lib/ui/features/studio/widgets/prompt_combo_card.dart': 3,
+  'lib/ui/features/studio/widgets/prompt_combo_card.dart': 1,
   'lib/ui/features/studio/widgets/prompt_combo_editor/prompt_combo_editor_sections.dart':
       2,
   'lib/ui/features/studio/widgets/prompt_extension_deck.dart': 1,

@@ -52,7 +52,7 @@ class InpaintAiEditModelCard extends StatelessWidget {
       ),
       headerWidget: Row(
         children: [
-          Icon(Icons.auto_awesome, size: 14, color: colors.textSecondary),
+          Icon(Icons.image_outlined, size: 14, color: colors.textSecondary),
           const SizedBox(width: AppSpacing.xsSm),
           Expanded(
             child: Text(

@@ -11,7 +11,6 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -530,12 +529,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                 ),
               ),
               if (!_isLoading && !_hasLoadError)
-                AppBadge(
-                  label: l10n.licensesPackageCount(_displayedPackageCount),
-                  variant: AppBadgeVariant.neutral,
-                  shape: AppBadgeShape.pill,
-                  fontSize: 10.5,
-                  animate: false,
+                Text(
+                  l10n.licensesPackageCount(_displayedPackageCount),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
             ],
           ),
@@ -601,11 +601,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                 ),
               ),
               if (!_isLoading && !_hasLoadError)
-                AppBadge(
-                  label: l10n.licensesPackageCount(_displayedPackageCount),
-                  variant: AppBadgeVariant.neutral,
-                  shape: AppBadgeShape.pill,
-                  animate: false,
+                Text(
+                  l10n.licensesPackageCount(_displayedPackageCount),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
             ],
           ),
@@ -836,12 +838,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                   ),
                   if (group != null) ...[
                     const SizedBox(height: AppSpacing.xxs),
-                    AppBadge(
-                      label: l10n.licensesEntryCount(group.entryCount),
-                      variant: AppBadgeVariant.primary,
-                      shape: AppBadgeShape.pill,
-                      fontSize: 10.5,
-                      animate: false,
+                    Text(
+                      l10n.licensesEntryCount(group.entryCount),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ],
@@ -893,11 +896,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                 ),
                 if (group != null) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  AppBadge(
-                    label: l10n.licensesEntryCount(group.entryCount),
-                    variant: AppBadgeVariant.primary,
-                    shape: AppBadgeShape.pill,
-                    animate: false,
+                  Text(
+                    l10n.licensesEntryCount(group.entryCount),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: colors.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ],
@@ -1019,12 +1024,16 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
           child: totalEntries > 1
               ? Row(
                   children: [
-                    AppBadge(
-                      label: '#$entryIndex',
-                      variant: AppBadgeVariant.neutral,
-                      shape: AppBadgeShape.pill,
-                      fontSize: 10.5,
-                      animate: false,
+                    Text(
+                      '#$entryIndex',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.textMuted,
+                      ),
                     ),
                   ],
                 )

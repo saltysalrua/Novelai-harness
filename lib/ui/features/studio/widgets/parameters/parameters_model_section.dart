@@ -4,7 +4,6 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
-import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
@@ -34,9 +33,17 @@ class ParametersModelSection extends StatelessWidget {
           value: params.model,
           items: NaiModel.values,
           labelOf: (m) => m.label,
-          iconOf: (m) => Icons.auto_awesome_outlined,
-          trailingOf: (m, _) =>
-              m.isV5 ? AppBadge.pill(label: 'V5', fontSize: 10) : null,
+          iconOf: (m) => Icons.layers_outlined,
+          trailingOf: (m, _) => m.isV5
+              ? Text(
+                  'V5',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.colors.primary,
+                  ),
+                )
+              : null,
           onChanged: viewModel.selectModel,
         ),
         if (params.supportsEffort) ...[
