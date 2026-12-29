@@ -498,11 +498,13 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                               const BorderRadius.only(
                                                                 topLeft:
                                                                     Radius.circular(
-                                                                      3,
+                                                                      AppRadius
+                                                                          .xs,
                                                                     ),
                                                                 bottomRight:
                                                                     Radius.circular(
-                                                                      3,
+                                                                      AppRadius
+                                                                          .xs,
                                                                     ),
                                                               ),
                                                         ),
