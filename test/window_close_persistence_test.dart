@@ -19,7 +19,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     events = [];
-    config = ConfigService();
+    config = ConfigService.forTesting();
     service = WindowStateService.forTesting(configService: config);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -99,7 +99,7 @@ void main() {
     service.beforeClose = vm.flushPendingParameterSave;
     vm.updateParams(vm.params.copyWith(width: 1536, height: 1024, scale: 8.4));
     await service.closeWindow();
-    final restored = await ConfigService().loadStudioBootPrefs(
+    final restored = await ConfigService.forTesting().loadStudioBootPrefs(
       const AppConfig(),
     );
     expect(restored.generation.width, 1536);

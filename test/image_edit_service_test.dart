@@ -108,7 +108,7 @@ void main() {
       final png = fakePngBytes();
       http.Request? captured;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           final body = chatBody(
             message: {
@@ -161,7 +161,7 @@ void main() {
       final png = fakePngBytes();
       http.Request? captured;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           final body = chatBody(
             message: {
@@ -246,7 +246,7 @@ void main() {
       final png = fakePngBytes();
       final dataUrl = 'data:image/png;base64,${base64Encode(png)}';
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           final body = chatBody(
             message: {'content': '修改好了\n![image]($dataUrl)\n请查收'},
           );
@@ -270,7 +270,7 @@ void main() {
     test('解析 content 内容块数组中的 image_url 块', () async {
       final png = fakePngBytes();
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           final body = chatBody(
             message: {
               'content': [
@@ -305,7 +305,7 @@ void main() {
       Map<String, String>? cdnHeaders;
       final service = ImageEditService(
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'GET') {
             expect(
               request.url.toString(),
@@ -339,7 +339,7 @@ void main() {
 
     test('无图片返回时抛出带模型文字回复的错误', () async {
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           final body = chatBody(message: {'content': '我无法处理这张图片'});
           return http.Response.bytes(utf8.encode(jsonEncode(body)), 200);
         }),
@@ -368,7 +368,7 @@ void main() {
       var callCount = 0;
       final service = ImageEditService(
         retryDelay: const Duration(milliseconds: 1),
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           callCount++;
           if (callCount == 1) {
             return http.Response.bytes(utf8.encode('rate limited'), 429);
@@ -403,7 +403,7 @@ void main() {
 
     test('服务端错误信息透传到异常文本', () async {
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           return http.Response(
             jsonEncode({
               'error': {'message': 'model not found: nano-banana'},
@@ -533,7 +533,7 @@ void main() {
         final png = fakePngBytes();
         http.Request? captured;
         final service = ImageEditService(
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             captured = request;
             return http.Response.bytes(
               utf8.encode(
@@ -617,7 +617,7 @@ void main() {
         final png = fakePngBytes();
         http.Request? captured;
         final service = ImageEditService(
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             captured = request;
             return http.Response.bytes(
               utf8.encode(
@@ -669,7 +669,7 @@ void main() {
         final png = fakePngBytes();
         http.Request? captured;
         final service = ImageEditService(
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             captured = request;
             return http.Response.bytes(
               utf8.encode(
@@ -722,7 +722,7 @@ void main() {
       final layer2 = Uint8List.fromList([...fakePngBytes(), 0xBB]);
       http.Request? captured;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           return http.Response.bytes(
             utf8.encode(
@@ -790,7 +790,7 @@ void main() {
           '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><text>Hi</text></svg>';
       http.Request? captured;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           return http.Response.bytes(
             utf8.encode(
@@ -851,7 +851,7 @@ void main() {
           '<svg xmlns="http://www.w3.org/2000/svg"><g id="title"><text>NB3</text></g></svg>';
       http.Request? captured;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           final body = chatBody(
             message: {
@@ -956,7 +956,7 @@ void main() {
 
       final service = ImageEditService(
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'POST') {
             postReq = request;
             return http.Response.bytes(
@@ -1043,7 +1043,7 @@ void main() {
       http.Request? captured;
 
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = request;
           return http.Response.bytes(
             utf8.encode(
@@ -1107,7 +1107,7 @@ void main() {
     test('/images/generations 协议拒绝分层 SVG 任务且不发起请求', () async {
       var called = false;
       final service = ImageEditService(
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           called = true;
           return http.Response('{}', 200);
         }),
@@ -1184,7 +1184,7 @@ void main() {
 
       final service = ImageEditService(
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'POST') {
             return http.Response(
               jsonEncode({
@@ -1415,7 +1415,7 @@ void main() {
 
       final service = ImageEditService(
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'POST') {
             return http.Response.bytes(
               utf8.encode(
@@ -1483,7 +1483,7 @@ void main() {
       var hopCount = 0;
       final loopService = ImageEditService(
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'POST') {
             return http.Response.bytes(
               utf8.encode(
@@ -1538,7 +1538,7 @@ void main() {
           hostLookup: (host) async => host == 'private-dns.example.org'
               ? [InternetAddress('10.1.2.3')]
               : [InternetAddress('93.184.216.34')],
-          client: MockClient((request) async {
+          httpClient: MockClient((request) async {
             if (request.method == 'GET') {
               getCalled = true;
               return http.Response.bytes(fakePngBytes(), 200);
@@ -1575,7 +1575,7 @@ void main() {
       final declaredService = ImageEditService(
         maxMediaDownloadBytes: 128,
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           if (request.method == 'GET') {
             return http.Response.bytes(
               oversizedPng,
@@ -1612,7 +1612,7 @@ void main() {
       final streamedService = ImageEditService(
         maxMediaDownloadBytes: 128,
         hostLookup: (_) async => [InternetAddress('93.184.216.34')],
-        client: MockClient.streaming((request, bodyStream) async {
+        httpClient: MockClient.streaming((request, bodyStream) async {
           if (request.method == 'GET') {
             final chunks = Stream<List<int>>.fromIterable(<List<int>>[
               oversizedPng.sublist(0, 64),

@@ -18,7 +18,7 @@ void main() {
 
   test('上下文配置默认主模型并可持久化独立选择与开关', () async {
     SharedPreferences.setMockInitialValues({});
-    final service = ConfigService();
+    final service = ConfigService.forTesting();
     final defaults = await service.loadConfig();
     expect(defaults.compactionProviderId, isEmpty);
     expect(defaults.agentBackgroundCompaction, isTrue);

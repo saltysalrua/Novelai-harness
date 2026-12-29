@@ -124,7 +124,7 @@ void main() {
         isAndroid: true,
         documentsDirectory: () async => throw StateError('docs unavailable'),
       );
-      final degraded = await ConfigService(
+      final degraded = await ConfigService.forTesting(
         imageStorageDirectoryService: unavailable,
       ).loadConfigTolerant();
       expect(degraded.saveDirectory, '');
@@ -142,12 +142,12 @@ void main() {
     test('ConfigService 修正旧配置并持久化，新实例读到同一个目录', () async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('novelai_save_dir', 'content://storage/tree/old');
-      final config = await ConfigService(
+      final config = await ConfigService.forTesting(
         imageStorageDirectoryService: directories,
       ).loadConfig();
       expect(config.saveDirectory, defaultPath);
       expect(prefs.getString('novelai_save_dir'), defaultPath);
-      final reloaded = await ConfigService(
+      final reloaded = await ConfigService.forTesting(
         imageStorageDirectoryService: directories,
       ).loadConfig();
       expect(reloaded.saveDirectory, defaultPath);

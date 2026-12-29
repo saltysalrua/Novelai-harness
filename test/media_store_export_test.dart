@@ -26,7 +26,7 @@ void main() {
         );
   });
 
-  MediaStoreService mobileService() => MediaStoreService(
+  MediaStoreService mobileService() => MediaStoreService.forTesting(
     isAndroid: true,
     channel: const MethodChannel(MediaStoreService.channelName),
   );
@@ -219,7 +219,7 @@ void main() {
         throwsA(isA<MediaStoreException>()),
       );
 
-      final desktop = MediaStoreService(isAndroid: false);
+      final desktop = MediaStoreService.forTesting(isAndroid: false);
       expect(desktop.isSupported, isFalse);
       await expectLater(
         desktop.saveImage(_testPngBytes, 'demo.png'),
@@ -317,7 +317,7 @@ void main() {
 
   group('Android 存储权限通道', () {
     test('非 Android 平台默认已授权且不打开设置', () async {
-      final nonAndroid = MediaStoreService(isAndroid: false);
+      final nonAndroid = MediaStoreService.forTesting(isAndroid: false);
       expect(await nonAndroid.hasStoragePermission(), isTrue);
       expect(await nonAndroid.requestStoragePermission(), isTrue);
       expect(await nonAndroid.openAppSettings(), isFalse);
@@ -337,7 +337,7 @@ void main() {
             };
           });
 
-      final androidService = MediaStoreService(
+      final androidService = MediaStoreService.forTesting(
         isAndroid: true,
         channel: channel,
       );

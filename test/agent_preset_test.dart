@@ -56,7 +56,7 @@ void main() {
           ]),
         });
 
-        final config = await ConfigService().loadConfig();
+        final config = await ConfigService.forTesting().loadConfig();
 
         // 内置预设按 id 被当前出厂定义覆盖，新工具白名单自动升级
         final restored = config.presets.firstWhere(
@@ -595,7 +595,7 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
         bool confirmationRequested = false;
         int recordedCost = 0;
 
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         await configService.saveConfig(
           (await configService.loadConfig()).copyWith(novelAiKey: 'test-token'),
         );

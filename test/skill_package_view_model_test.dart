@@ -65,7 +65,7 @@ void main() {
       );
       final installed = await vm.importSkillPackage(_package(), _skill);
       expect(vm.availableSkills.any((s) => s.id == 'bundle'), isTrue);
-      final config = await ConfigService().loadConfig();
+      final config = await ConfigService.forTesting().loadConfig();
       expect(config.customSkills.single.packageId, installed.packageId);
       expect(config.customSkills.single.extraFrontmatter, {'license': 'MIT'});
       expect(

@@ -24,7 +24,7 @@ void main() {
     setUp(() {
       SharedPreferences.setMockInitialValues({});
       viewModel = StudioViewModel(
-        configService: ConfigService(),
+        configService: ConfigService.forTesting(),
         repository: NovelAiRepository(),
       );
 

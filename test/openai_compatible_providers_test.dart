@@ -423,7 +423,7 @@ void main() {
           'novelai_compaction_provider_id': 'anthropic',
           'novelai_compaction_model_id': 'claude-3-7-sonnet-20250219',
         });
-        final service = ConfigService();
+        final service = ConfigService.forTesting();
 
         final first = await service.loadConfig();
         await service.saveConfig(first);
@@ -453,7 +453,7 @@ void main() {
         'novelai_compaction_model_id': 'claude-3-7-sonnet-20250219',
       });
 
-      final config = await ConfigService().loadConfig();
+      final config = await ConfigService.forTesting().loadConfig();
 
       expect(config.imageEditModelId, 'claude-3-5-haiku-20241022');
       expect(config.compactionModelId, 'claude-3-7-sonnet-20250219');
@@ -464,11 +464,13 @@ void main() {
     test(
       'Refresh keeps model-specific thinking-off and exact context metadata',
       () async {
-        final failingCatalog = ModelsDevCatalog(
-          client: MockClient((request) async => http.Response('offline', 500)),
+        final failingCatalog = ModelsDevCatalog.forTesting(
+          httpClient: MockClient(
+            (request) async => http.Response('offline', 500),
+          ),
         );
         final fetcher = LlmModelFetcher(
-          client: MockClient(
+          httpClient: MockClient(
             (request) async => http.Response(
               jsonEncode({
                 'data': [
@@ -516,7 +518,7 @@ void main() {
       required LlmProtocol protocol,
     }) async {
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -526,8 +528,10 @@ void main() {
             200,
           ),
         ),
-        modelsDevCatalog: ModelsDevCatalog(
-          client: MockClient((request) async => http.Response('offline', 500)),
+        modelsDevCatalog: ModelsDevCatalog.forTesting(
+          httpClient: MockClient(
+            (request) async => http.Response('offline', 500),
+          ),
         ),
       );
 

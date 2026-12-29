@@ -15,7 +15,7 @@ void main() {
 
   group('ConfigService Layout Persistence Tests', () {
     test('split widths default and save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
@@ -29,7 +29,7 @@ void main() {
     });
 
     test('sidebar active tab save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
@@ -41,7 +41,7 @@ void main() {
     });
 
     test('prompt tabbed mode and active tab save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
@@ -57,7 +57,7 @@ void main() {
     });
 
     test('deck active tab and canvas history open save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('prompt field heights default and save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
@@ -118,7 +118,7 @@ void main() {
     });
 
     test('chat draft default and save/load', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final defaults = await configService.loadStudioBootPrefs(
         const AppConfig(),
       );
