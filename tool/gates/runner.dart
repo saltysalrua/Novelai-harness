@@ -19,25 +19,6 @@ String _cloudflareNodeBinPath(String baseDir, String binName) =>
 String get _cloudflareBiomeBinPath =>
     _cloudflareNodeBinPath(kCloudflareDir, 'biome');
 
-enum MissingBinaryDecision { fail, skip }
-
-/// 决定本地缺少 `gitleaks` 时的策略：
-/// - 默认 fail-closed 阻断提交/推送；
-/// - `GATES_REQUIRE_GITLEAKS=1` 始终优先级最高并阻断；
-/// - 仅在未设置 `GATES_REQUIRE_GITLEAKS=1` 且显式设置
-///   `GATES_ALLOW_MISSING_GITLEAKS=1` 时允许跳过并输出 SKIP。
-MissingBinaryDecision resolveMissingGitleaksPolicy(
-  Map<String, String> environment,
-) {
-  if (environment['GATES_REQUIRE_GITLEAKS'] == '1') {
-    return MissingBinaryDecision.fail;
-  }
-  if (environment['GATES_ALLOW_MISSING_GITLEAKS'] == '1') {
-    return MissingBinaryDecision.skip;
-  }
-  return MissingBinaryDecision.fail;
-}
-
 DateTime scriptStart = DateTime.now();
 Process? activeProcess;
 Directory? _activeSnapshotDir;
@@ -350,13 +331,7 @@ String? _resolvePythonExecutable() {
   return null;
 }
 
-Future<bool> runWorkflowLintGate({int? stepIndex, int? totalGates}) async {
-  final title = switch ((stepIndex, totalGates)) {
-    (final int idx, final int total) =>
-      '门禁 $idx/$total · workflow & shell lint',
-    _ => '门禁 · workflow & shell lint',
-  };
-
+List<String> _findMissingWorkflowLintTools() {
   final missingTools = <String>[];
   if (!_isExecutableOnPath('actionlint')) {
     missingTools.add('actionlint');
@@ -364,10 +339,28 @@ Future<bool> runWorkflowLintGate({int? stepIndex, int? totalGates}) async {
   if (!_isExecutableOnPath('shellcheck')) {
     missingTools.add('shellcheck');
   }
-  final pythonExe = _resolvePythonExecutable();
-  if (pythonExe == null) {
+  if (_resolvePythonExecutable() == null) {
     missingTools.add('python3');
   }
+  return missingTools;
+}
+
+Future<bool> runWorkflowLintGate({
+  int? stepIndex,
+  int? totalGates,
+  String? workingDirectory,
+  String? titleOverride,
+}) async {
+  final title =
+      titleOverride ??
+      switch ((stepIndex, totalGates)) {
+        (final int idx, final int total) =>
+          '门禁 $idx/$total · workflow & shell lint',
+        _ => '门禁 · workflow & shell lint',
+      };
+
+  final missingTools = _findMissingWorkflowLintTools();
+  final pythonExe = _resolvePythonExecutable();
 
   if (missingTools.isNotEmpty) {
     final reporter = GateReporter(title, scriptStart);
@@ -391,25 +384,146 @@ Future<bool> runWorkflowLintGate({int? stepIndex, int? totalGates}) async {
     return reporter.skip('缺少本地工具: $missingList');
   }
 
-  final okActionlint = await runGate(
-    '$title · actionlint',
-    'actionlint',
-    const [],
-    runInShell: false,
-  );
-  if (!okActionlint) return false;
+  final baseDir = workingDirectory ?? '.';
+  if (Directory('$baseDir/.github/workflows').existsSync()) {
+    final okActionlint = await runGate(
+      '$title · actionlint',
+      'actionlint',
+      const [],
+      workingDirectory: workingDirectory,
+      runInShell: false,
+    );
+    if (!okActionlint) return false;
+  }
 
-  final okHooks = await runGate(
-    '$title · shellcheck (.githooks)',
-    'shellcheck',
-    kTrackedHookFiles,
-    runInShell: false,
-  );
-  if (!okHooks) return false;
+  final existingHookFiles = kTrackedHookFiles
+      .where((relPath) => File('$baseDir/$relPath').existsSync())
+      .toList();
+  if (existingHookFiles.isNotEmpty) {
+    final okHooks = await runGate(
+      '$title · shellcheck (.githooks)',
+      'shellcheck',
+      existingHookFiles,
+      workingDirectory: workingDirectory,
+      runInShell: false,
+    );
+    if (!okHooks) return false;
+  }
 
-  return runGate('$title · composite actions', pythonExe!, const [
+  if (File('$baseDir/$kWorkflowLintScriptPath').existsSync()) {
+    return runGate(
+      '$title · composite actions',
+      pythonExe!,
+      const [kWorkflowLintScriptPath],
+      workingDirectory: workingDirectory,
+      runInShell: false,
+    );
+  }
+  if (Directory('$baseDir/.github/actions').existsSync()) {
+    final reporter = GateReporter('$title · composite actions', scriptStart);
+    reporter.error(
+      '[gates] 未找到 $kWorkflowLintScriptPath，无法检查 .github/actions/ 下的 composite actions。',
+    );
+    return reporter.fail('缺少 $kWorkflowLintScriptPath');
+  }
+
+  return true;
+}
+
+Future<bool> runWorkflowLintGateForCommit(
+  String title,
+  String commitSha,
+) async {
+  if (_findMissingWorkflowLintTools().isNotEmpty) {
+    return runWorkflowLintGate(titleOverride: title);
+  }
+
+  final shortSha = _shortSha(commitSha);
+  final lsResult = _runGitSync([
+    'ls-tree',
+    '-r',
+    '--name-only',
+    commitSha,
+    '--',
+    '.github',
+    '.githooks',
     kWorkflowLintScriptPath,
-  ], runInShell: false);
+  ]);
+  if (lsResult.exitCode != 0) {
+    final reporter = GateReporter(title, scriptStart);
+    reporter.error('[gates] 无法枚举提交 $shortSha 中的工作流与钩子文件，已阻止推送以避免误报通过。');
+    final err = lsResult.stderr.toString().trim();
+    if (err.isNotEmpty) reporter.error(err);
+    return reporter.fail('git ls-tree 失败');
+  }
+
+  final files = const LineSplitter()
+      .convert(lsResult.stdout.toString())
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+  if (files.isEmpty) {
+    final reporter = GateReporter(title, scriptStart);
+    reporter.info(
+      '[gates] 提交 $shortSha 中不包含 .github/.githooks/workflow_lint.py 文件，已跳过。',
+    );
+    return reporter.pass();
+  }
+
+  final tmpDir = Directory.systemTemp.createTempSync('novelai_gates_wf_');
+  try {
+    final indexFile = '${tmpDir.path}${Platform.pathSeparator}index';
+    final snapshotDir = '${tmpDir.path}${Platform.pathSeparator}snapshot';
+    Directory(snapshotDir).createSync(recursive: true);
+    final env = <String, String>{
+      ...Platform.environment,
+      'GIT_INDEX_FILE': indexFile,
+    };
+
+    final readTreeResult = _runGitSync([
+      'read-tree',
+      commitSha,
+    ], environment: env);
+    if (readTreeResult.exitCode != 0) {
+      final reporter = GateReporter(title, scriptStart);
+      reporter.error('[gates] 无法读取提交 $shortSha 的工作流树对象，已阻止推送以避免误报通过。');
+      final err = readTreeResult.stderr.toString().trim();
+      if (err.isNotEmpty) reporter.error(err);
+      return reporter.fail('git read-tree 失败');
+    }
+
+    final prefix = '${snapshotDir.replaceAll('\\', '/')}/';
+    final checkoutResult = _runGitSync([
+      'checkout-index',
+      '-f',
+      '--prefix=$prefix',
+      '--',
+      ...files,
+    ], environment: env);
+    if (checkoutResult.exitCode != 0) {
+      final reporter = GateReporter(title, scriptStart);
+      reporter.error('[gates] 无法导出提交 $shortSha 的工作流快照，已阻止推送以避免误报通过。');
+      final err = checkoutResult.stderr.toString().trim();
+      if (err.isNotEmpty) reporter.error(err);
+      return reporter.fail('git checkout-index 失败');
+    }
+
+    // 为 actionlint 提供仓库根目录锚点，避免向上搜索到宿主目录或其他仓库。
+    Directory('$snapshotDir${Platform.pathSeparator}.git').createSync();
+
+    return await runWorkflowLintGate(
+      titleOverride: title,
+      workingDirectory: snapshotDir,
+    );
+  } finally {
+    try {
+      if (tmpDir.existsSync()) {
+        tmpDir.deleteSync(recursive: true);
+      }
+    } on FileSystemException catch (e) {
+      stderr.writeln('[gates] 警告：清理临时目录 ${tmpDir.path} 失败: $e');
+    }
+  }
 }
 
 const List<String> kTrackedHookFiles = [
@@ -692,11 +806,33 @@ Future<bool> runPreCommitGate() async {
       }
     }
 
-    Directory.current = tmpDir.path;
-    final okFormat = await runFormatGate(stepIndex: 1, totalGates: 3);
+    final snapshotEntry = File(
+      '${tmpDir.path}${Platform.pathSeparator}tool${Platform.pathSeparator}gates.dart',
+    );
+    if (!snapshotEntry.existsSync()) {
+      final reporter = GateReporter('门禁 · pre-commit 校验暂存区门禁入口', scriptStart);
+      reporter.error('[gates] 暂存区快照缺少 tool/gates.dart，无法执行暂存版门禁检查。');
+      return reporter.fail('缺少暂存版 tool/gates.dart');
+    }
+
+    // 在独立 Dart 子进程中加载暂存区快照内的 tool/gates.dart format / analyze，
+    // 确保暂存版的 runner/self_check/static_gates/baselines 全部生效且不会递归触发 pre-commit。
+    final okFormat = await runGate(
+      '门禁 1/3 · staged format (snapshot)',
+      Platform.resolvedExecutable,
+      const ['run', 'tool/gates.dart', 'format'],
+      workingDirectory: tmpDir.path,
+      runInShell: false,
+    );
     if (!okFormat) return false;
 
-    final okAnalyze = await runAnalyzeGate(stepIndex: 2, totalGates: 3);
+    final okAnalyze = await runGate(
+      '门禁 2/3 · staged analyze (snapshot)',
+      Platform.resolvedExecutable,
+      const ['run', 'tool/gates.dart', 'analyze'],
+      workingDirectory: tmpDir.path,
+      runInShell: false,
+    );
     if (!okAnalyze) return false;
   } finally {
     cleanupActiveSnapshot();
@@ -916,7 +1052,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
   const cfPrefix = '$kCloudflareDir/';
   final remoteExclude = _resolveRemoteExclusionArg(remoteName);
   final cloudflareTargets = <String, List<String>>{};
-  var touchesWorkflowOrHooks = false;
+  final workflowLintTargets = <String, List<String>>{};
   final secretScanRanges = <String>[];
 
   for (final update in activeUpdates) {
@@ -1043,21 +1179,25 @@ Future<bool> runPrePushGate({String? remoteName}) async {
           .add(update.localRef);
     }
 
-    if (changedFiles.any((line) {
+    final touchesWorkflowOrHooks = changedFiles.any((line) {
       final trimmed = line.trim();
       return trimmed == '.github' ||
           trimmed.startsWith('.github/') ||
           trimmed == '.githooks' ||
-          trimmed.startsWith('.githooks/');
-    })) {
-      touchesWorkflowOrHooks = true;
+          trimmed.startsWith('.githooks/') ||
+          trimmed == kWorkflowLintScriptPath;
+    });
+    if (touchesWorkflowOrHooks) {
+      workflowLintTargets
+          .putIfAbsent(localCommit, () => <String>[])
+          .add(update.localRef);
     }
   }
 
   final hasSecretRanges = secretScanRanges.isNotEmpty;
   final totalGates =
       cloudflareTargets.length +
-      (touchesWorkflowOrHooks ? 1 : 0) +
+      workflowLintTargets.length +
       (hasSecretRanges ? 1 : 0);
   if (totalGates == 0) {
     final reporter = GateReporter('门禁 · pre-push', scriptStart);
@@ -1077,10 +1217,12 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     stepIndex++;
   }
 
-  if (touchesWorkflowOrHooks) {
-    final okWorkflowLint = await runWorkflowLintGate(
-      stepIndex: stepIndex,
-      totalGates: totalGates,
+  for (final entry in workflowLintTargets.entries) {
+    final commitSha = entry.key;
+    final refLabel = entry.value.join(', ');
+    final okWorkflowLint = await runWorkflowLintGateForCommit(
+      '门禁 $stepIndex/$totalGates · workflow & shell lint ($refLabel@${_shortSha(commitSha)})',
+      commitSha,
     );
     if (!okWorkflowLint) return false;
     stepIndex++;

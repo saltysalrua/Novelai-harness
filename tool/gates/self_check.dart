@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'gate_utils.dart';
-import 'runner.dart';
 import 'static_gates.dart';
 
 void main() {

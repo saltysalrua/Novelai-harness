@@ -227,8 +227,24 @@ jobs:
             echo "::error::No release binary artifacts found in dist/."
             exit 1
           fi
-          if [ ! -f dist/SHA256SUMS.txt ]; then
-            echo "::error::dist/SHA256SUMS.txt not found."
+          for file in "${BINARIES[@]}"; do
+            if [ -L "$file" ] || [ ! -f "$file" ] || [ ! -s "$file" ]; then
+              echo "::error::Release binary artifact is missing, not a regular file, or empty: $file"
+              exit 1
+            fi
+          done
+          if [ -L dist/SHA256SUMS.txt ] || [ ! -f dist/SHA256SUMS.txt ] || [ ! -s dist/SHA256SUMS.txt ]; then
+            echo "::error::dist/SHA256SUMS.txt is missing, not a regular file, or empty."
+            exit 1
+          fi
+          (
+            cd dist
+            sha256sum -c --strict SHA256SUMS.txt
+          )
+          MANIFEST_FILES=$(sed -E 's/^[0-9a-fA-F]{64} [ *]//' dist/SHA256SUMS.txt | LC_ALL=C sort)
+          EXPECTED_FILES=$(printf '%s\n' "${BINARIES[@]#dist/}" | LC_ALL=C sort)
+          if [ "$MANIFEST_FILES" != "$EXPECTED_FILES" ]; then
+            echo "::error::dist/SHA256SUMS.txt manifest does not match binary artifacts in dist/."
             exit 1
           fi
 
