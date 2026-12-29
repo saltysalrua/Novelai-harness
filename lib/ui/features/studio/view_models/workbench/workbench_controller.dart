@@ -202,6 +202,12 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
     }
   }
 
+  /// 外部配置更新（如云同步拉取收藏/近期分辨率或 Opus 保护开关）后通知参数面板刷新。
+  void notifyConfigChanged() {
+    if (!isAlive) return;
+    notifyListeners();
+  }
+
   /// 启动恢复持久化工作台参数（不触发二次写盘）。
   void restoreParams(NaiGenerationParams restored) {
     _params = restored;

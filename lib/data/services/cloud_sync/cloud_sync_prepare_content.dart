@@ -320,8 +320,12 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     );
   }
 
+  static final Map<String, dynamic> _defaultPreferencesSchema =
+      CloudSyncCodecs.extractSyncablePreferences(const AppConfig());
+
   Future<_PreparedPreferencesScope> _preparePreferencesScope({
     required PromptLibrarySyncMode mode,
+    required bool usedCursor,
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
     required AppConfig localConfig,
@@ -392,7 +396,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
 
     var outcome = _classifyThreeWay(
       mode: mode,
-      usedCursor: prevCursor != null && prevCursor > 0,
+      usedCursor: usedCursor,
       hasLocal: true,
       localDigest: localDigest,
       isLocalFactoryDefault: snapshotBuilder.factoryDefaultKeys.contains(
@@ -412,10 +416,11 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         remoteDoc != null &&
         !remoteDoc.isDeleted) {
       final basePayload = state.baseDocPayloads[scopeId]?['main'];
-      final mergeRes = CloudSyncMergeEngine.mergeMapThreeWay(
+      final mergeRes = CloudSyncMergeEngine.mergePreferences(
         base: basePayload,
         local: localPayload,
         remote: remoteDoc.payload,
+        schemaDefaults: _defaultPreferencesSchema,
         localUpdatedAt: localUpdatedAt,
         remoteUpdatedAt: remoteDoc.updatedAt,
         hasReliableLocalTimestamp: localSnap.isReliable,

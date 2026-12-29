@@ -45,6 +45,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       remoteDocs: remoteDocs,
       providerNamesById: localSnap.providerNamesById,
       mcpNamesById: localSnap.mcpNamesById,
+      novelAiKeyNamesById: localSnap.novelAiKeyNamesById,
     );
     final baseTombs = _buildProviderTombstones(
       scopeId: scopeId,
@@ -89,6 +90,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       remoteSecretsDoc: remoteResolved.remoteSecretsDoc,
       providerNamesById: localSnap.providerNamesById,
       mcpNamesById: localSnap.mcpNamesById,
+      novelAiKeyNamesById: localSnap.novelAiKeyNamesById,
       warnings: warnings,
     );
 
@@ -103,6 +105,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       passiveRemoteTombstones: classified.passiveRemoteTombstones,
       profileItems: classified.items,
       e2eeEnabled: config.canSyncSecretsE2ee,
+      secretsDecryptFailed: secrets.decryptFailed,
       remoteSecretsDoc: remoteResolved.remoteSecretsDoc,
       localSecretSlots: secrets.localSlots,
       remoteSecretSlots: secrets.remoteSlots,
@@ -116,6 +119,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     _LocalDocSnapshotBuilder builder,
     Map<String, String> providerNamesById,
     Map<String, String> mcpNamesById,
+    Map<String, String> novelAiKeyNamesById,
   })
   _buildLocalProviderSnapshots({
     required String scopeId,
@@ -134,6 +138,10 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     );
     final providerNamesById = <String, String>{};
     final mcpNamesById = <String, String>{};
+    final novelAiKeyNamesById = <String, String>{
+      for (final key in localConfig.novelAiKeys)
+        if (key.name.trim().isNotEmpty) key.id: key.name.trim(),
+    };
 
     for (final provider in localConfig.llmProviders) {
       providerNamesById[provider.id] = provider.name;
@@ -177,6 +185,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       builder: builder,
       providerNamesById: providerNamesById,
       mcpNamesById: mcpNamesById,
+      novelAiKeyNamesById: novelAiKeyNamesById,
     );
   }
 
@@ -189,6 +198,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     required List<CloudSyncDocumentRecord> remoteDocs,
     required Map<String, String> providerNamesById,
     required Map<String, String> mcpNamesById,
+    required Map<String, String> novelAiKeyNamesById,
   }) {
     final remoteSecretsDoc = remoteDocs
         .where((d) => d.docKey == CloudSyncCodecs.secretsE2eeDocKey)
@@ -228,6 +238,18 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
         final id = d.docKey.substring(CloudSyncCodecs.mcpHttpDocPrefix.length);
         final name = (d.payload['name'] as String?)?.trim() ?? '';
         if (name.isNotEmpty) mcpNamesById.putIfAbsent(id, () => name);
+      } else if (d.docKey == CloudSyncCodecs.providerSelectionDocKey) {
+        final rawNaiKeys = d.payload['novelAiKeys'];
+        if (rawNaiKeys is List) {
+          for (final item in rawNaiKeys) {
+            if (item is! Map) continue;
+            final id = (item['id'] as String?)?.trim() ?? '';
+            final name = (item['name'] as String?)?.trim() ?? '';
+            if (id.isNotEmpty && name.isNotEmpty) {
+              novelAiKeyNamesById.putIfAbsent(id, () => name);
+            }
+          }
+        }
       }
     }
 
@@ -364,6 +386,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       Map<String, String> localOrigins,
       Map<String, String> remoteOrigins,
       List<_PreparedSecretSlotItem> items,
+      bool decryptFailed,
     })
   >
   _prepareProviderSecretSlots({
@@ -375,6 +398,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     required CloudSyncDocumentRecord? remoteSecretsDoc,
     required Map<String, String> providerNamesById,
     required Map<String, String> mcpNamesById,
+    required Map<String, String> novelAiKeyNamesById,
     required List<String> warnings,
   }) async {
     if (!config.canSyncSecretsE2ee) {
@@ -384,6 +408,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
         localOrigins: const <String, String>{},
         remoteOrigins: const <String, String>{},
         items: const <_PreparedSecretSlotItem>[],
+        decryptFailed: false,
       );
     }
 
@@ -410,6 +435,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
           localOrigins: localOrigins,
           remoteOrigins: remoteOrigins,
           items: const <_PreparedSecretSlotItem>[],
+          decryptFailed: true,
         );
       }
     }
@@ -418,6 +444,16 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
         usedCursor &&
         remoteSecretsDoc == null &&
         mode == PromptLibrarySyncMode.merge;
+    if (remoteSecretsOmittedByCursor) {
+      return (
+        localSlots: localSlots,
+        remoteSlots: remoteSlots,
+        localOrigins: localOrigins,
+        remoteOrigins: remoteOrigins,
+        items: const <_PreparedSecretSlotItem>[],
+        decryptFailed: false,
+      );
+    }
     final allSlots = <String>{...localSlots.keys, ...remoteSlots.keys}.toList()
       ..sort();
     final secretItems = <_PreparedSecretSlotItem>[];
@@ -433,12 +469,6 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       final rDigest = rv != null ? CloudSyncCodecs.stableJsonDigest(rv) : null;
       final prevSlotDigest = prevDigests['secret_slot:$slot'];
       final prevSlotOrigin = prevDigests['secret_slot_origin:$slot'];
-      if (remoteSecretsOmittedByCursor &&
-          lv != null &&
-          prevSlotDigest == lDigest &&
-          prevSlotOrigin == lo) {
-        continue;
-      }
 
       final classified = _classifySecretSlot(
         mode: mode,
@@ -462,7 +492,12 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
             id: _diffItemId(CloudSyncScope.providerProfiles, 'secret:$slot'),
             scope: CloudSyncScope.providerProfiles,
             itemKey: 'secret:$slot',
-            title: _secretSlotTitle(slot, providerNamesById, mcpNamesById),
+            title: _secretSlotTitle(
+              slot,
+              providerNamesById,
+              mcpNamesById,
+              novelAiKeyNamesById,
+            ),
             subtitle: 'API 密钥 (E2EE 加密)',
             action: _outcomeToDiffAction(classified.outcome),
             localSummary: maskedLocal ?? '(本地未配置)',
@@ -494,6 +529,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
       localOrigins: localOrigins,
       remoteOrigins: remoteOrigins,
       items: secretItems,
+      decryptFailed: false,
     );
   }
 

@@ -169,12 +169,21 @@ String _diffItemId(CloudSyncScope scope, String itemKey) =>
 String _secretSlotTitle(
   String slotKey,
   Map<String, String> providerNamesById,
-  Map<String, String> mcpNamesById,
-) {
-  if (slotKey == 'novelAiKey') return 'NovelAI API Key';
+  Map<String, String> mcpNamesById, [
+  Map<String, String> novelAiKeyNamesById = const {},
+]) {
+  if (slotKey == 'novelAiKey') {
+    final name = novelAiKeyNamesById[NovelAiApiKeyProfile.defaultId];
+    return name != null && name.isNotEmpty
+        ? 'NovelAI API Key · $name'
+        : 'NovelAI API Key';
+  }
   if (slotKey.startsWith('nai:')) {
     final id = slotKey.substring(4);
-    return 'NovelAI API Key · $id';
+    final name = novelAiKeyNamesById[id];
+    return name != null && name.isNotEmpty
+        ? 'NovelAI API Key · $name'
+        : 'NovelAI API Key · $id';
   }
   if (slotKey == 'anySearchApiKey') return 'AnySearch API Key';
   if (slotKey == 'semanticEmbeddingApiKey') return '语义检索 Embedding Key';
@@ -536,6 +545,7 @@ class _PreparedProviderProfilesScope {
 
   // E2EE 逐槽位密钥状态
   final bool e2eeEnabled;
+  final bool secretsDecryptFailed;
   final CloudSyncDocumentRecord? remoteSecretsDoc;
   final Map<String, String> localSecretSlots;
   final Map<String, String> remoteSecretSlots;
@@ -554,6 +564,7 @@ class _PreparedProviderProfilesScope {
     required this.passiveRemoteTombstones,
     required this.profileItems,
     required this.e2eeEnabled,
+    this.secretsDecryptFailed = false,
     this.remoteSecretsDoc,
     required this.localSecretSlots,
     required this.remoteSecretSlots,

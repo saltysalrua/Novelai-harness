@@ -207,10 +207,42 @@ abstract final class _CloudSyncDiffCodecs {
     'activePresetId': '当前激活预设',
   };
 
+  static String _formatResolutionsSummary(Object? raw) {
+    if (raw is! List || raw.isEmpty) return '(空)';
+    final labels = <String>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final w = (item['width'] as num?)?.toInt();
+      final h = (item['height'] as num?)?.toInt();
+      if (w == null || h == null) continue;
+      final name = (item['label'] as String?)?.trim() ?? '';
+      labels.add(name.isNotEmpty ? '$w×$h ($name)' : '$w×$h');
+    }
+    if (labels.isEmpty) return '(空)';
+    if (labels.length <= 4) return labels.join(', ');
+    return '${labels.take(4).join(', ')} … 共 ${labels.length} 项';
+  }
+
+  static String _formatNovelAiKeysSummary(Object? raw) {
+    if (raw is! List || raw.isEmpty) return '(空)';
+    final labels = <String>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final name = (item['name'] as String?)?.trim() ?? '';
+      final id = (item['id'] as String?)?.trim() ?? '';
+      final label = name.isNotEmpty ? name : id;
+      if (label.isNotEmpty) labels.add(label);
+    }
+    if (labels.isEmpty) return '${raw.length} 个账号';
+    if (labels.length <= 4) return '${labels.length} 个 (${labels.join(', ')})';
+    return '${labels.length} 个 (${labels.take(4).join(', ')} …)';
+  }
+
   static List<CloudSyncFieldDiff> diffGenericMap(
     Map<String, dynamic>? local,
     Map<String, dynamic>? remote, {
     Map<String, String> labels = const {},
+    Map<String, String Function(Object?)> formatters = const {},
   }) {
     final keys = <String>{
       if (local != null) ...local.keys,
@@ -224,7 +256,9 @@ abstract final class _CloudSyncDiffCodecs {
           CloudSyncCodecs.stableJsonDigest(rv)) {
         continue;
       }
+      final customFmt = formatters[k];
       String fmt(Object? v) {
+        if (customFmt != null) return customFmt(v);
         if (v == null) return '(空)';
         if (v is String) return _clipText(v);
         if (v is List) return _formatListSummary(v);
@@ -246,7 +280,15 @@ abstract final class _CloudSyncDiffCodecs {
   static List<CloudSyncFieldDiff> diffPreferences(
     Map<String, dynamic>? local,
     Map<String, dynamic>? remote,
-  ) => diffGenericMap(local, remote, labels: _prefLabels);
+  ) => diffGenericMap(
+    local,
+    remote,
+    labels: _prefLabels,
+    formatters: const {
+      'favoriteResolutions': _formatResolutionsSummary,
+      'recentResolutions': _formatResolutionsSummary,
+    },
+  );
 
   static List<CloudSyncFieldDiff> diffProviderSelection(
     Map<String, dynamic>? local,
@@ -258,7 +300,10 @@ abstract final class _CloudSyncDiffCodecs {
       'activeLlmProviderId': '当前 LLM 供应商',
       'imageEditProviderId': 'AI 整图编辑供应商',
       'imageEditModelId': 'AI 整图编辑模型',
+      'novelAiKeys': 'NovelAI API 账号列表',
+      'activeNovelAiKeyId': '当前 NovelAI 账号',
     },
+    formatters: const {'novelAiKeys': _formatNovelAiKeysSummary},
   );
 
   static List<CloudSyncFieldDiff> diffPromptEntry(

@@ -695,6 +695,14 @@ class StudioViewModel extends ChangeNotifier
       }
     }
     _applyChangedGenerationDefaults(oldConfig, newConfig);
+    if (!listEquals(
+          oldConfig.favoriteResolutions,
+          newConfig.favoriteResolutions,
+        ) ||
+        !listEquals(oldConfig.recentResolutions, newConfig.recentResolutions) ||
+        oldConfig.opusFreeMode != newConfig.opusFreeMode) {
+      workbench.notifyConfigChanged();
+    }
     notifyListeners();
     _configSaveDebounceTimer?.cancel();
     _configSaveDebounceTimer = null;

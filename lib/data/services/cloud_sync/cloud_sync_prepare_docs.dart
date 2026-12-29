@@ -560,8 +560,21 @@ extension _CloudSyncPrepareDocsExt on CloudSyncService {
           final isLlmProvider =
               scope == CloudSyncScope.providerProfiles &&
               key.startsWith(CloudSyncCodecs.llmProviderDocPrefix);
+          final isProviderSelection =
+              scope == CloudSyncScope.providerProfiles &&
+              key == CloudSyncCodecs.providerSelectionDocKey;
           final mergeRes = isLlmProvider
               ? CloudSyncMergeEngine.mergeLlmProvider(
+                  base: baseDocPayloads[key],
+                  local: local.payload,
+                  remote: remote.payload,
+                  localUpdatedAt: local.updatedAt,
+                  remoteUpdatedAt: remote.effectiveTimestamp,
+                  hasReliableLocalTimestamp: isReliable,
+                  clockOffsetMs: clockOffsetMs,
+                )
+              : isProviderSelection
+              ? CloudSyncMergeEngine.mergeProviderSelection(
                   base: baseDocPayloads[key],
                   local: local.payload,
                   remote: remote.payload,

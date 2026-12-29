@@ -95,6 +95,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
             case CloudSyncScope.preferences:
               final prepared = await _preparePreferencesScope(
                 mode: mode,
+                usedCursor: cursors.containsKey(scope.id),
                 prevCursor: initialState.scopeRevisions[scope.id],
                 remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
                 localConfig: localConfig,

@@ -26,7 +26,9 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
     final deletedLocalCount =
         profileOutcome.deletedLocalCount + secretOutcome.deletedLocalCount;
     final hadSkippedRemote =
-        profileOutcome.hadSkippedRemote || secretOutcome.hadSkippedRemote;
+        profileOutcome.hadSkippedRemote ||
+        secretOutcome.hadSkippedRemote ||
+        pp.secretsDecryptFailed;
 
     _scheduleProviderProfilesLocalApply(
       pulledProviders: profileOutcome.pulledProviders,
@@ -38,6 +40,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
       localSecretsChanged: secretOutcome.localSecretsChanged,
       finalLocalSlots: secretOutcome.finalLocalSlots,
       finalLocalSlotOrigins: secretOutcome.finalLocalSlotOrigins,
+      clearedSecretSlots: secretOutcome.clearedSecretSlots,
     );
 
     if (profileOutcome.docsToPush.isNotEmpty ||
@@ -274,6 +277,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
     ({
       Map<String, String> finalLocalSlots,
       Map<String, String> finalLocalSlotOrigins,
+      Set<String> clearedSecretSlots,
       bool localSecretsChanged,
       int pushedCount,
       int pulledCount,
@@ -296,6 +300,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
     final mergedRemoteSlotOrigins = Map<String, String>.from(
       pp.remoteSecretSlotOrigins,
     );
+    final clearedSecretSlots = <String>{};
     var localSecretsChanged = false;
     var remoteSecretsChanged = false;
     var pushedCount = 0;
@@ -303,7 +308,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
     var deletedLocalCount = 0;
     var hadSkippedRemote = false;
 
-    if (pp.e2eeEnabled) {
+    if (pp.e2eeEnabled && !pp.secretsDecryptFailed) {
       for (final sItem in pp.secretItems) {
         final res = resolveFor(sItem.diffItem);
         scopeRecorded.add(sItem.diffItem.copyWith(appliedResolution: res));
@@ -353,6 +358,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
           } else {
             finalLocalSlots.remove(sItem.slotKey);
             finalLocalSlotOrigins.remove(sItem.slotKey);
+            clearedSecretSlots.add(sItem.slotKey);
             nextScopeDigests.remove('secret_slot:${sItem.slotKey}');
             nextScopeDigests.remove('secret_slot_origin:${sItem.slotKey}');
             localSecretsChanged = true;
@@ -409,12 +415,20 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             CloudSyncCodecs.stableJsonDigest(bundleToPush);
         nextUpdatedAt['$scopeId:${CloudSyncCodecs.secretsE2eeDocKey}'] = pushTs
             .toIso8601String();
+      } else if (!hadSkippedRemote && pp.remoteSecretsDoc != null) {
+        final syncedBundle = CloudSyncCodecs.buildSecretsBundleFromSlots(
+          finalLocalSlots,
+          slotOrigins: finalLocalSlotOrigins,
+        );
+        nextScopeDigests[CloudSyncCodecs.secretsE2eeDocKey] =
+            CloudSyncCodecs.stableJsonDigest(syncedBundle);
       }
     }
 
     return (
       finalLocalSlots: finalLocalSlots,
       finalLocalSlotOrigins: finalLocalSlotOrigins,
+      clearedSecretSlots: clearedSecretSlots,
       localSecretsChanged: localSecretsChanged,
       pushedCount: pushedCount,
       pulledCount: pulledCount,
@@ -433,6 +447,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
     required bool localSecretsChanged,
     required Map<String, String> finalLocalSlots,
     required Map<String, String> finalLocalSlotOrigins,
+    required Set<String> clearedSecretSlots,
   }) {
     final hasProfileChanges =
         pulledProviders.isNotEmpty ||
@@ -465,6 +480,7 @@ extension _ApplyPlanProviderSessionScopesExt on _ApplyPlanRunner {
             finalLocalSlots,
             slotOrigins: finalLocalSlotOrigins,
           ),
+          clearedSlots: clearedSecretSlots,
           originMismatchWarnings: warnings,
         );
       }

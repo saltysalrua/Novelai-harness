@@ -959,15 +959,19 @@ abstract final class _CloudSyncProviderCodecs {
     return buildSecretsBundleFromSlots(slots, slotOrigins: origins);
   }
 
-  /// 将解密后的密钥包安全合并进本地配置（校验端点源绑定；非空同源密钥覆盖，空字符串不擦除本机已有密钥）
+  /// 将解密后的密钥包安全合并进本地配置（校验端点源绑定；非空同源密钥覆盖，空字符串不擦除本机已有密钥，
+  /// 仅当槽位显式列于 [clearedSlots] 时才清空对应本地密钥）
   static AppConfig applySecretsBundle(
     AppConfig base,
     Map<String, dynamic> secrets, {
+    Set<String> clearedSlots = const {},
     List<String>? originMismatchWarnings,
   }) {
-    String pickNonEmpty(String? incoming, String fallback) {
+    String pickNonEmpty(String? incoming, String fallback, {String? slotKey}) {
       final clean = incoming?.trim() ?? '';
-      return clean.isNotEmpty ? clean : fallback;
+      if (clean.isNotEmpty) return clean;
+      if (slotKey != null && clearedSlots.contains(slotKey)) return '';
+      return fallback;
     }
 
     final rawSecretOrigins = secrets['secretOrigins'];
@@ -1015,10 +1019,13 @@ abstract final class _CloudSyncProviderCodecs {
     final nextProviders = [
       for (final p in base.llmProviders)
         () {
+          final slotKey = 'llm:${p.id}';
           final incoming = keyMap[p.id] ?? '';
-          if (incoming.isEmpty) return p;
+          if (incoming.isEmpty) {
+            return clearedSlots.contains(slotKey) ? p.copyWith(apiKey: '') : p;
+          }
           final label = 'LLM 供应商「${p.name.isNotEmpty ? p.name : p.id}」';
-          if (!allowsSecretForOrigin('llm:${p.id}', p.baseUrl, label)) {
+          if (!allowsSecretForOrigin(slotKey, p.baseUrl, label)) {
             return p;
           }
           return p.copyWith(apiKey: incoming);
@@ -1041,25 +1048,35 @@ abstract final class _CloudSyncProviderCodecs {
     final nextMcp = [
       for (final s in base.mcpServers)
         if (s.transport == McpTransportType.http &&
-            mcpHeaderMap.containsKey(s.id))
+            (mcpHeaderMap.containsKey(s.id) ||
+                clearedSlots.any((slot) => slot.startsWith('mcp:${s.id}:'))))
           () {
             final merged = Map<String, String>.from(s.headers);
+            final prefix = 'mcp:${s.id}:';
+            for (final slot in clearedSlots) {
+              if (slot.startsWith(prefix)) {
+                merged.remove(slot.substring(prefix.length));
+              }
+            }
             final label = 'HTTP MCP 服务「${s.name.isNotEmpty ? s.name : s.id}」';
             var warnedForServer = false;
-            for (final h in mcpHeaderMap[s.id]!.entries) {
-              if (h.value.trim().isEmpty) continue;
-              final allowed = allowsSecretForOrigin(
-                'mcp:${s.id}:${h.key}',
-                s.url,
-                label,
-                fallbackSlotKey: 'mcp:${s.id}',
-              );
-              if (allowed) {
-                merged[h.key] = h.value;
-              } else if (warnedForServer && originMismatchWarnings != null) {
-                originMismatchWarnings.removeLast();
-              } else {
-                warnedForServer = true;
+            final incomingHeaders = mcpHeaderMap[s.id];
+            if (incomingHeaders != null) {
+              for (final h in incomingHeaders.entries) {
+                if (h.value.trim().isEmpty) continue;
+                final allowed = allowsSecretForOrigin(
+                  'mcp:${s.id}:${h.key}',
+                  s.url,
+                  label,
+                  fallbackSlotKey: 'mcp:${s.id}',
+                );
+                if (allowed) {
+                  merged[h.key] = h.value;
+                } else if (warnedForServer && originMismatchWarnings != null) {
+                  originMismatchWarnings.removeLast();
+                } else {
+                  warnedForServer = true;
+                }
               }
             }
             return s.copyWith(headers: merged);
@@ -1078,7 +1095,9 @@ abstract final class _CloudSyncProviderCodecs {
               '语义检索 Embedding',
             )
         ? incomingEmbedKey
-        : base.semanticSearch.embeddingApiKey;
+        : (clearedSlots.contains('semanticEmbeddingApiKey')
+              ? ''
+              : base.semanticSearch.embeddingApiKey);
 
     final incomingRerankKey =
         (secrets['semanticRerankApiKey'] as String?)?.trim() ?? '';
@@ -1090,7 +1109,9 @@ abstract final class _CloudSyncProviderCodecs {
               '语义重排 Rerank',
             )
         ? incomingRerankKey
-        : base.semanticSearch.rerankApiKey;
+        : (clearedSlots.contains('semanticRerankApiKey')
+              ? ''
+              : base.semanticSearch.rerankApiKey);
 
     final nextSemantic = base.semanticSearch.copyWith(
       embeddingApiKey: nextEmbedKey,
@@ -1116,11 +1137,15 @@ abstract final class _CloudSyncProviderCodecs {
       final seenIds = <String>{};
       for (final p in sourceProfiles) {
         seenIds.add(p.id);
-        final incoming = p.id == NovelAiApiKeyProfile.defaultId
+        final isDefault = p.id == NovelAiApiKeyProfile.defaultId;
+        final incoming = isDefault
             ? incomingDefaultNaiKey
             : extraNaiKeyMap[p.id];
+        final slotKey = isDefault ? 'novelAiKey' : 'nai:${p.id}';
         updatedProfiles.add(
-          p.copyWith(apiKey: pickNonEmpty(incoming, p.apiKey)),
+          p.copyWith(
+            apiKey: pickNonEmpty(incoming, p.apiKey, slotKey: slotKey),
+          ),
         );
       }
       if ((incomingDefaultNaiKey?.isNotEmpty ?? false) &&
@@ -1138,14 +1163,19 @@ abstract final class _CloudSyncProviderCodecs {
           updatedProfiles.add(NovelAiApiKeyProfile(id: e.key, apiKey: e.value));
         }
       }
+      final preferredActiveId = base.effectiveActiveNovelAiKeyId;
+      final resolvedActiveId =
+          preferredActiveId.isNotEmpty &&
+              updatedProfiles.any((k) => k.id == preferredActiveId)
+          ? preferredActiveId
+          : (updatedProfiles.isNotEmpty ? updatedProfiles.first.id : '');
       return base.copyWith(
         novelAiKeys: updatedProfiles,
-        activeNovelAiKeyId: base.effectiveActiveNovelAiKeyId.isNotEmpty
-            ? base.effectiveActiveNovelAiKeyId
-            : (updatedProfiles.isNotEmpty ? updatedProfiles.first.id : ''),
+        activeNovelAiKeyId: resolvedActiveId,
         anySearchApiKey: pickNonEmpty(
           secrets['anySearchApiKey'] as String?,
           base.anySearchApiKey,
+          slotKey: 'anySearchApiKey',
         ),
         llmProviders: nextProviders,
         mcpServers: nextMcp,
@@ -1154,10 +1184,15 @@ abstract final class _CloudSyncProviderCodecs {
     }
 
     return base.copyWith(
-      novelAiKey: pickNonEmpty(incomingDefaultNaiKey, base.novelAiKey),
+      novelAiKey: pickNonEmpty(
+        incomingDefaultNaiKey,
+        base.novelAiKey,
+        slotKey: 'novelAiKey',
+      ),
       anySearchApiKey: pickNonEmpty(
         secrets['anySearchApiKey'] as String?,
         base.anySearchApiKey,
+        slotKey: 'anySearchApiKey',
       ),
       llmProviders: nextProviders,
       mcpServers: nextMcp,

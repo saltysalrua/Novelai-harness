@@ -619,10 +619,12 @@ class CloudSyncCodecs {
   static AppConfig applySecretsBundle(
     AppConfig base,
     Map<String, dynamic> bundle, {
+    Set<String> clearedSlots = const {},
     List<String>? originMismatchWarnings,
   }) => _CloudSyncProviderCodecs.applySecretsBundle(
     base,
     bundle,
+    clearedSlots: clearedSlots,
     originMismatchWarnings: originMismatchWarnings,
   );
 

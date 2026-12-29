@@ -6170,5 +6170,361 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         expect(lib.cachedEntries.single.series, equals('NEW'));
       },
     );
+
+    test(
+      'favoriteResolutions syncs cleanly after schema upgrade without old-base conflict skipping or wiping favorites',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-fav-upg');
+        final rootA = await Directory.systemTemp.createTemp('cs_fav_upg_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_fav_upg_b_');
+        addTearDown(() async {
+          if (rootA.existsSync()) rootA.deleteSync(recursive: true);
+          if (rootB.existsSync()) rootB.deleteSync(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootB.path);
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-fav-upg',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.preferences},
+        );
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: server.client,
+        );
+
+        // Device A establishes rev 1 on the server first.
+        final adapterA = _TestCloudSyncAdapter(
+          config: const AppConfig(defaultSteps: 30),
+        );
+        await svcA.sync(cfg, adapter: adapterA);
+
+        // Simulate legacy synced baseline at rev 1 on Device B before favoriteResolutions existed.
+        final legacyPrefsPayload =
+            CloudSyncCodecs.extractSyncablePreferences(
+                const AppConfig(defaultSteps: 30),
+              )
+              ..remove('favoriteResolutions')
+              ..remove('recentResolutions');
+        final legacyDigest = CloudSyncCodecs.stableJsonDigest(
+          legacyPrefsPayload,
+        );
+        await libB.saveCloudSyncState(
+          CloudSyncState(
+            lastSyncAt: DateTime.utc(2026, 12, 20),
+            lastWorkerProtocolVersion: 2,
+            scopeRevisions: const {'preferences': 1},
+            pushedDocDigests: {
+              'preferences': {'main': legacyDigest},
+            },
+            baseDocPayloads: {
+              'preferences': {'main': legacyPrefsPayload},
+            },
+          ),
+        );
+
+        // Device A adds a favorite resolution and pushes rev 2.
+        const favA = ResolutionEntry(
+          width: 1024,
+          height: 1536,
+          label: '竖屏海报',
+          isFavorite: true,
+          useCount: 2,
+          lastUsedAtMs: 1735000100000,
+        );
+        adapterA.config = adapterA.config.copyWith(
+          favoriteResolutions: const [favA],
+          recentResolutions: const [favA],
+        );
+        await svcA.sync(cfg, adapter: adapterA);
+
+        // Device B auto-syncs (skipConflicts policy): must pull Device A's favorite cleanly.
+        final adapterB = _TestCloudSyncAdapter(
+          config: const AppConfig(defaultSteps: 30),
+        );
+        final resB = await svcB.sync(cfg, adapter: adapterB, isAuto: true);
+        expect(resB.skippedConflicts, 0);
+        expect(adapterB.config.favoriteResolutions.length, 1);
+        expect(adapterB.config.favoriteResolutions.single.key, '1024x1536');
+        expect(adapterB.config.favoriteResolutions.single.label, '竖屏海报');
+      },
+    );
+
+    test(
+      'favoriteResolutions 3-way keyed merge combines distinct additions and ignores recent usage bump conflicts',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-fav-merge');
+        final rootA = await Directory.systemTemp.createTemp('cs_fav_m_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_fav_m_b_');
+        addTearDown(() async {
+          if (rootA.existsSync()) rootA.deleteSync(recursive: true);
+          if (rootB.existsSync()) rootB.deleteSync(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootB.path);
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-fav-merge',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.preferences},
+        );
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: server.client,
+        );
+
+        const sharedFav = ResolutionEntry(
+          width: 832,
+          height: 1216,
+          label: '常用竖图',
+          isFavorite: true,
+          useCount: 1,
+          lastUsedAtMs: 1735000000000,
+        );
+        final adapterA = _TestCloudSyncAdapter(
+          config: const AppConfig(favoriteResolutions: [sharedFav]),
+        );
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+
+        // Establish common baseline on both devices.
+        await svcA.sync(cfg, adapter: adapterA);
+        await svcB.sync(cfg, adapter: adapterB);
+        expect(adapterB.config.favoriteResolutions.map((e) => e.key), [
+          '832x1216',
+        ]);
+
+        // Device A adds a new favorite and pushes.
+        const addedByA = ResolutionEntry(
+          width: 1024,
+          height: 1024,
+          label: '方图',
+          isFavorite: true,
+          useCount: 1,
+          lastUsedAtMs: 1735000100000,
+        );
+        adapterA.config = adapterA.config.copyWith(
+          favoriteResolutions: [addedByA, sharedFav],
+        );
+        await svcA.sync(cfg, adapter: adapterA);
+
+        // Device B concurrently adds another favorite AND bumps useCount on sharedFav.
+        const addedByB = ResolutionEntry(
+          width: 1216,
+          height: 832,
+          label: '横图',
+          isFavorite: true,
+          useCount: 1,
+          lastUsedAtMs: 1735000200000,
+        );
+        final bumpedShared = sharedFav.copyWith(
+          useCount: 5,
+          lastUsedAtMs: 1735000250000,
+        );
+        adapterB.config = adapterB.config.copyWith(
+          favoriteResolutions: [addedByB, bumpedShared],
+          recentResolutions: [bumpedShared],
+        );
+
+        final resB = await svcB.sync(cfg, adapter: adapterB, isAuto: true);
+        expect(resB.skippedConflicts, 0);
+        expect(adapterB.config.favoriteResolutions.map((e) => e.key).toSet(), {
+          '832x1216',
+          '1024x1024',
+          '1216x832',
+        });
+        final mergedShared = adapterB.config.favoriteResolutions.firstWhere(
+          (e) => e.key == '832x1216',
+        );
+        expect(mergedShared.useCount, 5);
+
+        // Device A pulls the merged favorites.
+        final resA = await svcA.sync(cfg, adapter: adapterA, isAuto: true);
+        expect(resA.skippedConflicts, 0);
+        expect(adapterA.config.favoriteResolutions.map((e) => e.key).toSet(), {
+          '832x1216',
+          '1024x1024',
+          '1216x832',
+        });
+      },
+    );
+
+    test(
+      'enabling E2EE after syncing redacted NovelAI key names pulls secrets_e2ee instead of skipping via cursor',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-nai-e2ee');
+        final rootA = await Directory.systemTemp.createTemp('cs_nai_e2ee_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_nai_e2ee_b_');
+        addTearDown(() async {
+          if (rootA.existsSync()) rootA.deleteSync(recursive: true);
+          if (rootB.existsSync()) rootB.deleteSync(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootB.path);
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: server.client,
+        );
+
+        const cfgWithE2ee = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-nai-e2ee',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'shared-pass-2026',
+        );
+        const cfgWithoutE2ee = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-nai-e2ee',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: false,
+        );
+
+        // Device A has 2 named NovelAI keys and pushes with E2EE enabled.
+        final adapterA = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            novelAiKey: 'pst-main-key-1111',
+            novelAiKeys: [
+              NovelAiApiKeyProfile(
+                id: NovelAiApiKeyProfile.defaultId,
+                name: '主账号',
+                apiKey: 'pst-main-key-1111',
+              ),
+              NovelAiApiKeyProfile(
+                id: 'nai_alt_1',
+                name: '备用小号',
+                apiKey: 'pst-alt-key-2222',
+              ),
+            ],
+            activeNovelAiKeyId: NovelAiApiKeyProfile.defaultId,
+          ),
+        );
+        await svcA.sync(cfgWithE2ee, adapter: adapterA);
+
+        // Device B first syncs WITHOUT E2EE -> only receives names, keys are empty.
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+        await svcB.sync(cfgWithoutE2ee, adapter: adapterB);
+        expect(adapterB.config.novelAiKeys.map((k) => k.name).toList(), [
+          '主账号',
+          '备用小号',
+        ]);
+        expect(adapterB.config.novelAiKeys[0].apiKey, isEmpty);
+        expect(adapterB.config.novelAiKeys[1].apiKey, isEmpty);
+
+        // Device B now enables E2EE with the passphrase and runs normal merge sync.
+        final resB = await svcB.sync(cfgWithE2ee, adapter: adapterB);
+        expect(resB.warnings, isEmpty);
+        expect(adapterB.config.novelAiKeys.length, 2);
+        expect(adapterB.config.novelAiKeys[0].name, '主账号');
+        expect(adapterB.config.novelAiKeys[0].apiKey, 'pst-main-key-1111');
+        expect(adapterB.config.novelAiKeys[1].name, '备用小号');
+        expect(adapterB.config.novelAiKeys[1].apiKey, 'pst-alt-key-2222');
+        expect(adapterB.config.novelAiKey, 'pst-main-key-1111');
+      },
+    );
+
+    test(
+      'wrong E2EE passphrase does not advance provider_profiles cursor past secrets_e2ee',
+      () async {
+        final server = _FakeV2CloudSyncServer(expectedToken: 'tok-nai-pass');
+        final rootA = await Directory.systemTemp.createTemp('cs_nai_pass_a_');
+        final rootB = await Directory.systemTemp.createTemp('cs_nai_pass_b_');
+        addTearDown(() async {
+          if (rootA.existsSync()) rootA.deleteSync(recursive: true);
+          if (rootB.existsSync()) rootB.deleteSync(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(rootB.path);
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: server.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: server.client,
+        );
+
+        const cfgGood = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-nai-pass',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'correct-pass',
+        );
+        const cfgWrong = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-nai-pass',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.providerProfiles},
+          syncSecretsE2ee: true,
+          e2eePassphrase: 'wrong-pass',
+        );
+
+        final adapterA = _TestCloudSyncAdapter(
+          config: const AppConfig(
+            novelAiKey: 'pst-pass-main-1111',
+            novelAiKeys: [
+              NovelAiApiKeyProfile(
+                id: NovelAiApiKeyProfile.defaultId,
+                name: '主力号',
+                apiKey: 'pst-pass-main-1111',
+              ),
+              NovelAiApiKeyProfile(
+                id: 'nai_extra_9',
+                name: '副号',
+                apiKey: 'pst-pass-alt-9999',
+              ),
+            ],
+            activeNovelAiKeyId: 'nai_extra_9',
+          ),
+        );
+        await svcA.sync(cfgGood, adapter: adapterA);
+
+        // Device B attempts sync with wrong passphrase first.
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+        final failedRes = await svcB.sync(cfgWrong, adapter: adapterB);
+        expect(failedRes.warnings, isNotEmpty);
+        expect(adapterB.config.novelAiKeys.map((k) => k.name).toList(), [
+          '主力号',
+          '副号',
+        ]);
+        expect(adapterB.config.novelAiKey, isEmpty);
+
+        // Device B fixes passphrase and syncs again: must pull both keys cleanly.
+        final fixedRes = await svcB.sync(cfgGood, adapter: adapterB);
+        expect(fixedRes.warnings, isEmpty);
+        expect(adapterB.config.novelAiKeys[0].apiKey, 'pst-pass-main-1111');
+        expect(adapterB.config.novelAiKeys[1].apiKey, 'pst-pass-alt-9999');
+        expect(adapterB.config.activeNovelAiKeyId, 'nai_extra_9');
+        expect(adapterB.config.novelAiKey, 'pst-pass-alt-9999');
+      },
+    );
   });
 }

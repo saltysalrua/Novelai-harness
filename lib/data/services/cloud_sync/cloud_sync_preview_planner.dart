@@ -100,17 +100,30 @@ class CloudSyncPreviewPlanner {
               false) &&
           !(scopeDigests?.keys.any(CloudSyncCodecs.isGranularProviderDocKey) ??
               false);
-      // 若开启了 E2EE 且本机密钥相对上次同步发生变动，拉取完整 provider_profiles 以便与远端 secrets_e2ee 逐槽位无损合并
-      final localSecretsChangedForE2ee =
+      final effectiveScopeDigests = scopeDigests ?? const <String, String>{};
+      final hasSyncedE2eeSecretsBaseline =
+          effectiveScopeDigests.containsKey(
+            CloudSyncCodecs.secretsE2eeDocKey,
+          ) ||
+          effectiveScopeDigests.keys.any((k) => k.startsWith('secret_slot:'));
+      final hasHydrationPendingNovelAiKey =
+          localConfig.novelAiKeys.any((k) => k.apiKey.trim().isEmpty) &&
+          !effectiveScopeDigests.containsKey(CloudSyncCodecs.secretsE2eeDocKey);
+      // 若开启了 E2EE 且尚未建立密钥同步基线（例如先未开 E2EE 同步了账号名称，后开启 E2EE），
+      // 或存在仅同步了名称但缺密钥的 NovelAI 槽位，或本机密钥相对上次同步发生变动，
+      // 均拉取完整 provider_profiles 以便与远端 secrets_e2ee 逐槽位无损合并。
+      final needsE2eeSecretsFullPull =
           scope == CloudSyncScope.providerProfiles &&
           config.canSyncSecretsE2ee &&
-          hasLocalSecretSlotChanges(localConfig, scopeDigests ?? const {});
+          (!hasSyncedE2eeSecretsBaseline ||
+              hasHydrationPendingNovelAiKey ||
+              hasLocalSecretSlotChanges(localConfig, effectiveScopeDigests));
       if (mode == PromptLibrarySyncMode.forcePull ||
           mode == PromptLibrarySyncMode.forcePush ||
           rev == null ||
           rev <= 0 ||
           needsProviderGranularMigration ||
-          localSecretsChangedForE2ee) {
+          needsE2eeSecretsFullPull) {
         fullScopes.add(scope.id);
       } else {
         cursors[scope.id] = rev;
@@ -124,23 +137,38 @@ class CloudSyncPreviewPlanner {
     );
   }
 
-  /// 判断本机 E2EE 密钥槽位相对上次同步记录是否发生变更。
+  /// 判断本机 E2EE 密钥槽位或其绑定端点源相对上次同步记录是否发生变更。
   bool hasLocalSecretSlotChanges(
     AppConfig localConfig,
     Map<String, String> prevDigests,
   ) {
     final currentSlots = CloudSyncCodecs.extractSecretSlots(localConfig);
+    final currentOrigins = CloudSyncCodecs.extractSecretSlotOrigins(
+      localConfig,
+    );
     final prevSlotKeys = prevDigests.keys
         .where((k) => k.startsWith('secret_slot:'))
         .map((k) => k.substring('secret_slot:'.length))
         .toSet();
-    final allKeys = {...currentSlots.keys, ...prevSlotKeys};
+    final prevOriginKeys = prevDigests.keys
+        .where((k) => k.startsWith('secret_slot_origin:'))
+        .map((k) => k.substring('secret_slot_origin:'.length))
+        .toSet();
+    final allKeys = {
+      ...currentSlots.keys,
+      ...prevSlotKeys,
+      ...currentOrigins.keys,
+      ...prevOriginKeys,
+    };
     for (final slot in allKeys) {
       final val = currentSlots[slot];
       final curDigest = val != null
           ? CloudSyncCodecs.stableJsonDigest(val)
           : null;
       if (prevDigests['secret_slot:$slot'] != curDigest) {
+        return true;
+      }
+      if (prevDigests['secret_slot_origin:$slot'] != currentOrigins[slot]) {
         return true;
       }
     }
