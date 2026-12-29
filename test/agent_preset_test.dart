@@ -241,7 +241,7 @@ void main() {
 
       expect(result.isError, isFalse);
       expect(result.content, contains('<skill name="v5-architect">'));
-      expect(result.content, contains('V5 自然语言与空间视觉架构师'));
+      expect(result.content, contains('NovelAI 提示词与排版'));
       expect(
         result.content,
         contains(BuiltinSkills.v5PromptArchitect.systemPrompt),
@@ -262,7 +262,7 @@ void main() {
         inpaintResult.content,
         contains('<skill name="inpaint-specialist">'),
       );
-      expect(inpaintResult.content, contains('NovelAI 局部修复与图像重绘专家'));
+      expect(inpaintResult.content, contains('局部修复与图像编辑'));
       expect(
         inpaintResult.content,
         contains(BuiltinSkills.inpaintSpecialist.systemPrompt),
@@ -370,7 +370,7 @@ void main() {
       });
 
       expect(result.isError, isFalse);
-      expect(result.content, contains('已成功同步修改工作台 UI 生图参数'));
+      expect(result.content, contains('已更新：'));
       expect(updatedParams, isNotNull);
       expect(
         updatedParams!.prompt,

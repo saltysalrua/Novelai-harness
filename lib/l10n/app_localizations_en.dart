@@ -684,14 +684,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get presetDisplayName => 'Preset Display Name';
 
   @override
-  String get presetDisplayNameHint => 'e.g. V5 Natural Language Architect';
+  String get presetDisplayNameHint => 'e.g. NovelAI Drawing Assistant';
 
   @override
   String get presetDescription => 'Preset Description';
 
   @override
   String get presetDescriptionHint =>
-      'e.g. Specialized in V5 natural language prompts...';
+      'e.g. Natural language and tag prompts, parameter tuning...';
 
   @override
   String get presetSystemPrompt => 'System Prompt';
@@ -764,7 +764,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skillFieldIdHint => 'e.g. v5-architect';
 
   @override
-  String get skillFieldNameHint => 'e.g. V5 Natural Language Architect';
+  String get skillFieldNameHint => 'e.g. NovelAI Prompts & Layout';
 
   @override
   String get skillFieldDescription => 'Skill Description';

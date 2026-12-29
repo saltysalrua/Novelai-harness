@@ -90,13 +90,11 @@ void main() {
 
         expect(result.isError, isFalse);
         expect(result.content, contains('原始正向提示词: 1girl'));
-        expect(result.content, contains('最终正向提示词: 1girl'));
         expect(result.content, contains('原始负向提示词: lowres'));
-        expect(result.content, contains('最终负向提示词: lowres'));
         expect(result.content, contains('UC 预设: None'));
-        expect(result.content, contains('质量开关: 关闭'));
+        expect(result.content, contains('质量标签: Off'));
         expect(result.content, contains('角色位置模式: 自定义定位'));
-        expect(result.content, contains('当前没有角色提示词'));
+        expect(result.content, isNot(contains('角色提示词：')));
       },
     );
 
@@ -216,8 +214,8 @@ void main() {
       final result = await tool.execute('list-empty', {});
 
       expect(result.isError, isFalse);
-      expect(result.content, contains('当前没有角色提示词'));
-      expect(result.content, contains('位置模式: 自定义定位'));
+      expect(result.content, contains('无角色提示词'));
+      expect(result.content, contains('定位: 自定义定位'));
     });
   });
 

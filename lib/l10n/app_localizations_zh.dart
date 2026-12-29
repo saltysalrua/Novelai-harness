@@ -640,13 +640,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get presetDisplayName => '预设显示名称';
 
   @override
-  String get presetDisplayNameHint => '如 V5 自然语言架构师';
+  String get presetDisplayNameHint => '如 NovelAI 绘图助手';
 
   @override
   String get presetDescription => '预设描述';
 
   @override
-  String get presetDescriptionHint => '如：擅长 V5 自然语言提示词...';
+  String get presetDescriptionHint => '如：支持自然语言与标签构词、参数调节...';
 
   @override
   String get presetSystemPrompt => '系统提示词';
@@ -717,7 +717,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get skillFieldIdHint => '如 v5-architect';
 
   @override
-  String get skillFieldNameHint => '如 V5 自然语言架构师';
+  String get skillFieldNameHint => '如 NovelAI 提示词与排版';
 
   @override
   String get skillFieldDescription => '技能描述';

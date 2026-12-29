@@ -1277,7 +1277,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetDisplayNameHint.
   ///
   /// In zh, this message translates to:
-  /// **'如 V5 自然语言架构师'**
+  /// **'如 NovelAI 绘图助手'**
   String get presetDisplayNameHint;
 
   /// No description provided for @presetDescription.
@@ -1289,7 +1289,7 @@ abstract class AppLocalizations {
   /// No description provided for @presetDescriptionHint.
   ///
   /// In zh, this message translates to:
-  /// **'如：擅长 V5 自然语言提示词...'**
+  /// **'如：支持自然语言与标签构词、参数调节...'**
   String get presetDescriptionHint;
 
   /// No description provided for @presetSystemPrompt.
@@ -1427,7 +1427,7 @@ abstract class AppLocalizations {
   /// No description provided for @skillFieldNameHint.
   ///
   /// In zh, this message translates to:
-  /// **'如 V5 自然语言架构师'**
+  /// **'如 NovelAI 提示词与排版'**
   String get skillFieldNameHint;
 
   /// No description provided for @skillFieldDescription.
