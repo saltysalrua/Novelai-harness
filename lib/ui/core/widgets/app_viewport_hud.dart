@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
@@ -16,7 +16,13 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 /// `MaterialApp.builder` when [AppDeveloperDebugController.showViewportHud] is
 /// enabled.
 class AppViewportHud extends StatefulWidget {
-  const AppViewportHud({super.key});
+  final double zoom;
+  final double wideLayoutMinWidth;
+  const AppViewportHud({
+    super.key,
+    required this.zoom,
+    required this.wideLayoutMinWidth,
+  });
 
   @override
   State<AppViewportHud> createState() => _AppViewportHudState();
@@ -55,10 +61,13 @@ class _AppViewportHudState extends State<AppViewportHud> {
     final dpr = mq.devicePixelRatio;
     final physW = (logical.width * dpr).round();
     final physH = (logical.height * dpr).round();
-    final tier = logical.width < 768 ? 'Narrow (<768)' : 'Desktop (>=768)';
-    final zoomPct = (AppUiZoomController.instance.zoom.value * 100).round();
+    final l10n = context.l10n;
+    final tier = logical.width < widget.wideLayoutMinWidth
+        ? l10n.hudNarrow
+        : l10n.hudWide;
+    final zoomPct = (widget.zoom * 100).round();
     final maxFps = AppFrameRateController.instance.maxFps.value;
-    final fpsCapLabel = maxFps <= 0 ? 'Auto' : '$maxFps FPS';
+    final fpsCapLabel = maxFps <= 0 ? l10n.hudAuto : '$maxFps FPS';
     final displayHz =
         WidgetsBinding
             .instance
@@ -109,7 +118,7 @@ class _AppViewportHudState extends State<AppViewportHud> {
                         const SizedBox(width: AppSpacing.xsSm),
                         Expanded(
                           child: Text(
-                            'Viewport HUD',
+                            l10n.hudTitle,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -119,6 +128,7 @@ class _AppViewportHudState extends State<AppViewportHud> {
                         ),
                         AppIconButton(
                           icon: Icons.close_rounded,
+                          semanticsLabel: l10n.close,
                           size: 22,
                           iconSize: 14,
                           variant: AppIconButtonVariant.ghost,
@@ -134,38 +144,38 @@ class _AppViewportHudState extends State<AppViewportHud> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     _HudRow(
-                      label: 'Logical',
+                      label: l10n.hudLogical,
                       value:
                           '${logical.width.toStringAsFixed(0)} × ${logical.height.toStringAsFixed(0)} dp',
                       labelStyle: labelStyle,
                       valueStyle: mono,
                     ),
                     _HudRow(
-                      label: 'Physical',
+                      label: l10n.hudPhysical,
                       value: '$physW × $physH px (${dpr.toStringAsFixed(2)}x)',
                       labelStyle: labelStyle,
                       valueStyle: mono,
                     ),
                     _HudRow(
-                      label: 'Tier',
+                      label: l10n.hudTier,
                       value: tier,
                       labelStyle: labelStyle,
                       valueStyle: mono,
                     ),
                     _HudRow(
-                      label: 'UI Zoom',
+                      label: l10n.settingsUiZoom,
                       value: '$zoomPct%',
                       labelStyle: labelStyle,
                       valueStyle: mono,
                     ),
                     _HudRow(
-                      label: 'FPS / Display',
+                      label: l10n.hudFps,
                       value: '$fpsCapLabel · $refreshLabel',
                       labelStyle: labelStyle,
                       valueStyle: mono,
                     ),
                     _HudRow(
-                      label: 'ImageCache',
+                      label: l10n.hudImages,
                       value:
                           '$cacheCount/$cacheMaxCount · ${cacheMb}MB/${cacheMaxMb}MB',
                       labelStyle: labelStyle,
@@ -173,7 +183,7 @@ class _AppViewportHudState extends State<AppViewportHud> {
                     ),
                     const SizedBox(height: AppSpacing.xsSm),
                     AppActionButton(
-                      label: 'Clear ImageCache',
+                      label: l10n.hudClearImages,
                       icon: Icons.cleaning_services_outlined,
                       variant: AppActionButtonVariant.tonal,
                       onPressed: _clearImageCache,

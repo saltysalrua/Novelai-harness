@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 
 /// Ephemeral runtime developer debug controller (never persisted to AppConfig).
 ///
@@ -29,6 +30,17 @@ class AppDeveloperDebugController {
     null,
   );
 
+  // 调试缩放不写全局缩放通知器，避免设置草稿跟随预览落盘。
+  final ValueNotifier<double?> uiZoomOverride = ValueNotifier<double?>(null);
+  double get effectiveUiZoom =>
+      uiZoomOverride.value ?? AppUiZoomController.instance.zoom.value;
+
+  // HardwareKeyboard 会调用所有处理器，画板打开时由画板独占缩放键。
+  int _activeBoards = 0;
+  bool get boardHandlesZoom => _activeBoards > 0;
+  void enterBoard() => _activeBoards++;
+  void leaveBoard() => _activeBoards--;
+
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
     showViewportHud,
@@ -36,6 +48,7 @@ class AppDeveloperDebugController {
     debugPaintSize,
     reduceMotionOverride,
     shadowScaleOverride,
+    uiZoomOverride,
   ]);
 
   bool get hasAnyOverride =>
@@ -44,7 +57,8 @@ class AppDeveloperDebugController {
       debugRepaintRainbow.value ||
       debugPaintSize.value ||
       reduceMotionOverride.value != null ||
-      shadowScaleOverride.value != null;
+      shadowScaleOverride.value != null ||
+      uiZoomOverride.value != null;
 
   void _syncRenderingDebugFlags() {
     if (!kDebugMode) return;
@@ -60,6 +74,7 @@ class AppDeveloperDebugController {
     debugPaintSize.value = false;
     reduceMotionOverride.value = null;
     shadowScaleOverride.value = null;
+    uiZoomOverride.value = null;
     _syncRenderingDebugFlags();
   }
 }

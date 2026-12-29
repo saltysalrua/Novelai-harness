@@ -38,43 +38,10 @@ class AppDiagnosticsService {
   final Future<String> Function() _sessionLogsResolver;
   final String? Function() _secretStoreWarningProvider;
 
-  static final RegExp _unixHomePrefixPattern = RegExp(
-    r'^/(?:Users|home)/[^/]+(?=/|$)',
-  );
-  static final RegExp _windowsHomePrefixPattern = RegExp(
-    r'^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)',
-    caseSensitive: false,
-  );
-  static final RegExp _embeddedUnixHomePattern = RegExp(
-    r'/(?:Users|home)/[^/\s:,;"\x27]+',
-  );
-  static final RegExp _embeddedWindowsHomePattern = RegExp(
-    r'[A-Za-z]:\\Users\\[^\\\s:,;"\x27]+',
-    caseSensitive: false,
-  );
+  static String redactPath(String rawPath) =>
+      DiagnosticLogger.sanitize(rawPath.trim());
 
-  /// Redacts OS user home directory prefixes to `~` so exported bundles and
-  /// clipboard summaries do not leak local OS usernames.
-  static String redactPath(String rawPath) {
-    final trimmed = rawPath.trim();
-    if (trimmed.isEmpty) return trimmed;
-    var redacted = trimmed
-        .replaceFirst(_unixHomePrefixPattern, '~')
-        .replaceFirst(_windowsHomePrefixPattern, '~');
-    redacted = redacted
-        .replaceAll(_embeddedUnixHomePattern, '~')
-        .replaceAll(_embeddedWindowsHomePattern, '~');
-    return DiagnosticLogger.sanitize(redacted);
-  }
-
-  /// Redacts embedded OS home directory prefixes and secrets from free-form text.
-  static String redactText(String input) {
-    if (input.isEmpty) return input;
-    final redacted = input
-        .replaceAll(_embeddedUnixHomePattern, '~')
-        .replaceAll(_embeddedWindowsHomePattern, '~');
-    return DiagnosticLogger.sanitize(redacted);
-  }
+  static String redactText(String input) => DiagnosticLogger.sanitize(input);
 
   /// Captures a redacted storage & secret-store health snapshot.
   Future<AppDiagnosticsSnapshot> captureSnapshot({
@@ -207,8 +174,8 @@ class AppDiagnosticsService {
           {
             'timestamp': entry.timestamp.toIso8601String(),
             'level': entry.level.name,
-            'scope': entry.scope,
-            'operation': entry.operation,
+            'scope': redactText(entry.scope),
+            'operation': redactText(entry.operation),
             'message': redactText(entry.message),
             if (entry.stackTracePreview != null)
               'stackTracePreview': redactText(entry.stackTracePreview!),

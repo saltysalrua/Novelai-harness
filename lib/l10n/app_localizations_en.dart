@@ -6416,6 +6416,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutRuntimeResetAll => 'Reset All Debug Overrides';
 
   @override
+  String get aboutDebugOn => 'On';
+
+  @override
+  String get hudNarrow => 'Narrow';
+
+  @override
+  String get hudWide => 'Wide';
+
+  @override
+  String get hudAuto => 'Auto';
+
+  @override
+  String get hudTitle => 'Viewport HUD';
+
+  @override
+  String get hudLogical => 'Logical';
+
+  @override
+  String get hudPhysical => 'Physical';
+
+  @override
+  String get hudTier => 'Layout';
+
+  @override
+  String get hudFps => 'FPS cap / Display';
+
+  @override
+  String get hudImages => 'Image cache';
+
+  @override
+  String get hudClearImages => 'Clear image cache';
+
+  @override
   String get aboutRuntimeFollowApp => 'Follow App';
 
   @override

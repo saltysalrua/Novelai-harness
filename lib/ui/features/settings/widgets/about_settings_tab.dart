@@ -8,7 +8,6 @@ import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
-import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
@@ -46,8 +45,14 @@ class AboutSettingsTab extends StatefulWidget {
 
   final Future<void> Function()? onCloseWindow;
   final SettingsController? controller;
+  final String configuredImageDir;
 
-  const AboutSettingsTab({super.key, this.onCloseWindow, this.controller});
+  const AboutSettingsTab({
+    super.key,
+    this.onCloseWindow,
+    this.controller,
+    this.configuredImageDir = '',
+  });
 
   @override
   State<AboutSettingsTab> createState() => _AboutSettingsTabState();
@@ -173,7 +178,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
   }
 
   Map<String, String> _buildRuntimeMetadata(BuildContext context) {
-    final zoomPercent = (AppUiZoomController.instance.zoom.value * 100).round();
+    final zoomPercent =
+        (AppDeveloperDebugController.instance.effectiveUiZoom * 100).round();
     final themeLabel = context.isDarkMode ? 'Dark' : 'Light';
     final mediaQuery = MediaQuery.of(context);
     final viewport =
@@ -193,6 +199,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     return DiagnosticLogViewerPage.show(
       context,
       controller: widget.controller,
+      configuredImageDir: widget.configuredImageDir,
       runtimeMetadata: _buildRuntimeMetadata(context),
       onCloseWindow: widget.onCloseWindow,
     );
@@ -205,7 +212,9 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
       String payload;
       final controller = widget.controller;
       if (controller != null) {
-        final snapshot = await controller.loadDiagnosticsSnapshot();
+        final snapshot = await controller.loadDiagnosticsSnapshot(
+          configuredImageDir: widget.configuredImageDir,
+        );
         payload = controller.formatDiagnosticsText(
           runtimeMetadata: runtimeMetadata,
           snapshot: snapshot,
@@ -269,12 +278,9 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     final debug = AppDeveloperDebugController.instance;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        debug.listenable,
-        AppUiZoomController.instance.zoom,
-      ]),
+      listenable: debug.listenable,
       builder: (context, _) {
-        final currentZoom = AppUiZoomController.instance.zoom.value;
+        final currentZoom = debug.uiZoomOverride.value;
         final reduceOverride = debug.reduceMotionOverride.value;
         final shadowOverride = debug.shadowScaleOverride.value;
 
@@ -316,12 +322,12 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     onTap: () => debug.reduceMotionOverride.value = null,
                   ),
                   AppToolChip(
-                    label: 'Off',
+                    label: l10n.commonOff,
                     isSelected: reduceOverride == false,
                     onTap: () => debug.reduceMotionOverride.value = false,
                   ),
                   AppToolChip(
-                    label: 'On',
+                    label: l10n.aboutDebugOn,
                     isSelected: reduceOverride == true,
                     onTap: () => debug.reduceMotionOverride.value = true,
                   ),
@@ -358,13 +364,20 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                 spacing: AppSpacing.xs,
                 runSpacing: AppSpacing.xs,
                 children: [
+                  AppToolChip(
+                    label: l10n.aboutRuntimeFollowApp,
+                    isSelected: currentZoom == null,
+                    onTap: () => debug.uiZoomOverride.value = null,
+                  ),
                   for (final preset in _uiZoomPresets)
                     AppToolChip(
                       label: '${(preset * 100).round()}%',
-                      isSelected: (currentZoom - preset).abs() < 0.01,
+                      isSelected:
+                          currentZoom != null &&
+                          (currentZoom - preset).abs() < 0.01,
                       onTap: () {
                         AppHaptics.selection();
-                        AppUiZoomController.instance.zoom.value = preset;
+                        debug.uiZoomOverride.value = preset;
                       },
                     ),
                 ],

@@ -11092,6 +11092,72 @@ abstract class AppLocalizations {
   /// **'重置全部调试覆盖'**
   String get aboutRuntimeResetAll;
 
+  /// No description provided for @aboutDebugOn.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get aboutDebugOn;
+
+  /// No description provided for @hudNarrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'窄屏'**
+  String get hudNarrow;
+
+  /// No description provided for @hudWide.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽屏'**
+  String get hudWide;
+
+  /// No description provided for @hudAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动'**
+  String get hudAuto;
+
+  /// No description provided for @hudTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'视口 HUD'**
+  String get hudTitle;
+
+  /// No description provided for @hudLogical.
+  ///
+  /// In zh, this message translates to:
+  /// **'逻辑尺寸'**
+  String get hudLogical;
+
+  /// No description provided for @hudPhysical.
+  ///
+  /// In zh, this message translates to:
+  /// **'物理尺寸'**
+  String get hudPhysical;
+
+  /// No description provided for @hudTier.
+  ///
+  /// In zh, this message translates to:
+  /// **'布局'**
+  String get hudTier;
+
+  /// No description provided for @hudFps.
+  ///
+  /// In zh, this message translates to:
+  /// **'帧率限制 / 屏幕'**
+  String get hudFps;
+
+  /// No description provided for @hudImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'图片缓存'**
+  String get hudImages;
+
+  /// No description provided for @hudClearImages.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空图片缓存'**
+  String get hudClearImages;
+
   /// No description provided for @aboutRuntimeFollowApp.
   ///
   /// In zh, this message translates to:

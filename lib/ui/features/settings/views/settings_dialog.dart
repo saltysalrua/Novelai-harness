@@ -509,6 +509,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         showSegmentBar: false,
       ),
       () => AboutSettingsTab(
+        configuredImageDir: widget.viewModel.config.saveDirectory,
         onCloseWindow: widget.viewModel.closeWindow,
         controller: _settingsController,
       ),

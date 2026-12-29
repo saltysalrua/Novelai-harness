@@ -434,10 +434,27 @@ class NovelAiHarnessApp extends StatelessWidget {
                             Widget content = ValueListenableBuilder<double>(
                               valueListenable:
                                   AppUiZoomController.instance.zoom,
-                              builder: (context, zoom, _) => AppUiZoomScope(
-                                zoom: zoom,
-                                child: navigatorChild,
-                              ),
+                              builder: (context, zoom, _) {
+                                final effectiveZoom =
+                                    debugController.uiZoomOverride.value ??
+                                    zoom;
+                                return AppUiZoomScope(
+                                  zoom: effectiveZoom,
+                                  child: debugController.showViewportHud.value
+                                      ? Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            navigatorChild,
+                                            AppViewportHud(
+                                              zoom: effectiveZoom,
+                                              wideLayoutMinWidth:
+                                                  StudioView.wideLayoutMinWidth,
+                                            ),
+                                          ],
+                                        )
+                                      : navigatorChild,
+                                );
+                              },
                             );
                             if (!kIsWeb &&
                                 defaultTargetPlatform == TargetPlatform.macOS) {
@@ -462,12 +479,6 @@ class NovelAiHarnessApp extends StatelessWidget {
                                   ),
                                   Expanded(child: content),
                                 ],
-                              );
-                            }
-                            if (debugController.showViewportHud.value) {
-                              content = Stack(
-                                fit: StackFit.expand,
-                                children: [content, const AppViewportHud()],
                               );
                             }
                             final mq = MediaQuery.of(context);

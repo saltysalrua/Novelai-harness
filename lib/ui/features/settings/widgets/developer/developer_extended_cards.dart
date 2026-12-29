@@ -179,22 +179,17 @@ class _DeveloperLayoutChromeShowcaseState
               AppFloatingHeaderScrimShell(
                 scrimHeight: 38,
                 fit: StackFit.expand,
-                header: AppFloatingHeaderScrim(
-                  scrimHeight: 38,
-                  useSafeArea: false,
-                  smooth: true,
-                  header: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.smMd,
-                      vertical: AppSpacing.xsSm,
-                    ),
-                    child: Text(
-                      'Floating Header Scrim',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
+                header: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.smMd,
+                    vertical: AppSpacing.xsSm,
+                  ),
+                  child: Text(
+                    'Floating Header Scrim',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
                     ),
                   ),
                 ),
@@ -225,10 +220,7 @@ class _DeveloperLayoutChromeShowcaseState
                   ),
                 ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
+              Positioned.fill(
                 child: AppFloatingFooterScrim(
                   scrimHeight: 34,
                   useSafeArea: false,

@@ -80,6 +80,13 @@ abstract final class DiagnosticLogger {
       ListQueue<DiagnosticLogEntry>(maxBufferedEntries);
   static final List<void Function()> _listeners = <void Function()>[];
 
+  // 必须在日志入队前处理，包括异常中的嵌入路径和 file: URI。
+  // 用户目录可能含空格，按下一层目录分隔符取完整用户名。
+  static final RegExp _homeDirectoryPattern = RegExp(
+    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\][^/\\\r\n"]+''',
+    caseSensitive: false,
+  );
+
   static final RegExp _bearerPattern = RegExp(
     r'\bBearer\s+[A-Za-z0-9._~+/=-]{6,}',
     caseSensitive: false,
@@ -182,6 +189,7 @@ abstract final class DiagnosticLogger {
   /// and truncates oversized payloads before emitting diagnostic output.
   static String sanitize(String input) {
     var sanitized = input
+        .replaceAll(_homeDirectoryPattern, '~')
         .replaceAllMapped(_authHeaderPattern, (m) => '${m.group(1)}[REDACTED]')
         .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
         .replaceAllMapped(
@@ -210,8 +218,8 @@ abstract final class DiagnosticLogger {
       DiagnosticLogEntry(
         timestamp: DateTime.now().toUtc(),
         level: DiagnosticLogLevel.info,
-        scope: scope,
-        operation: operation,
+        scope: sanitize(scope),
+        operation: sanitize(operation),
         message: safeDetail,
       ),
     );
@@ -247,14 +255,20 @@ abstract final class DiagnosticLogger {
     required Object error,
     StackTrace? stackTrace,
   }) {
-    final safeError = sanitize('$error');
+    // JSON 解码失败时 FormatException.toString() 会附带原文片段，
+    // 其中可能包含任意名称的 MCP 自定义请求头和环境变量。
+    final safeError = switch (error) {
+      FormatException(:final source, :final offset) when source != null =>
+        offset == null ? 'FormatException' : 'FormatException (offset $offset)',
+      _ => sanitize('$error'),
+    };
     final safeStackPreview = _sanitizeStackTracePreview(stackTrace);
     _recordEntry(
       DiagnosticLogEntry(
         timestamp: DateTime.now().toUtc(),
         level: DiagnosticLogLevel.error,
-        scope: scope,
-        operation: operation,
+        scope: sanitize(scope),
+        operation: sanitize(operation),
         message: safeError,
         stackTracePreview: safeStackPreview,
       ),

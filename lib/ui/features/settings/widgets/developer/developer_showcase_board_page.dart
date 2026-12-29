@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/focus_utils.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -45,7 +46,7 @@ class _DevBoardNodeMeta {
 ///
 /// - 空白区域拖拽、中键/右键、按住空格或切换漫游模式均可平滑平移；
 /// - 滚轮/双指以光标或质心为不动点精准缩放；
-/// - 全部 8 张组件与动效展示板均可按住顶栏自由拖拽排布，支持顶部飞镜跳转与一键触发全部动画。
+/// - 全部组件与动效展示板均可按住顶栏自由拖拽排布，支持顶部飞镜跳转与一键触发全部动画。
 class DeveloperShowcaseBoardPage extends StatefulWidget {
   final Future<void> Function()? onCloseWindow;
 
@@ -295,6 +296,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   @override
   void initState() {
     super.initState();
+    AppDeveloperDebugController.instance.enterBoard();
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
     _transformController.addListener(_onTransformChanged);
     _cameraAnimController.addListener(_onCameraTick);
@@ -302,6 +304,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   @override
   void dispose() {
+    AppDeveloperDebugController.instance.leaveBoard();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _transformController.removeListener(_onTransformChanged);
     _cameraAnimController.removeListener(_onCameraTick);

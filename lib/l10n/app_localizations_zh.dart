@@ -6070,6 +6070,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutRuntimeResetAll => '重置全部调试覆盖';
 
   @override
+  String get aboutDebugOn => '开启';
+
+  @override
+  String get hudNarrow => '窄屏';
+
+  @override
+  String get hudWide => '宽屏';
+
+  @override
+  String get hudAuto => '自动';
+
+  @override
+  String get hudTitle => '视口 HUD';
+
+  @override
+  String get hudLogical => '逻辑尺寸';
+
+  @override
+  String get hudPhysical => '物理尺寸';
+
+  @override
+  String get hudTier => '布局';
+
+  @override
+  String get hudFps => '帧率限制 / 屏幕';
+
+  @override
+  String get hudImages => '图片缓存';
+
+  @override
+  String get hudClearImages => '清空图片缓存';
+
+  @override
   String get aboutRuntimeFollowApp => '跟随应用';
 
   @override
