@@ -9,7 +9,7 @@ on:
         required: false
         default: false
       include_build_smoke:
-        description: "Run Linux desktop release build smoke check"
+        description: "Run Linux desktop and Android APK release build smoke checks"
         type: boolean
         required: false
         default: true
@@ -124,48 +124,7 @@ jobs:
           rm -f "$ARCHIVE"
           /tmp/actionlint
           shellcheck .githooks/pre-commit .githooks/pre-push
-          python3 - <<'PY'
-          import pathlib
-          import subprocess
-          import sys
-
-          failed = False
-          for action_file in sorted(pathlib.Path('.github/actions').glob('*/action.yml')):
-              lines = action_file.read_text(encoding='utf-8').splitlines()
-              i = 0
-              block_idx = 0
-              while i < len(lines):
-                  line = lines[i]
-                  stripped = line.lstrip(' ')
-                  if stripped.startswith('run: |'):
-                      block_idx += 1
-                      run_indent = len(line) - len(stripped)
-                      i += 1
-                      block_lines = []
-                      while i < len(lines):
-                          cur = lines[i]
-                          if cur.strip() == '':
-                              block_lines.append('')
-                              i += 1
-                              continue
-                          cur_indent = len(cur) - len(cur.lstrip(' '))
-                          if cur_indent <= run_indent:
-                              break
-                          block_lines.append(cur)
-                          i += 1
-                      non_empty = [l for l in block_lines if l.strip()]
-                      if non_empty:
-                          min_indent = min(len(l) - len(l.lstrip(' ')) for l in non_empty)
-                          script = '\n'.join(l[min_indent:] if len(l) >= min_indent else '' for l in block_lines) + '\n'
-                          res = subprocess.run(['shellcheck', '-s', 'bash', '-'], input=script, text=True)
-                          if res.returncode != 0:
-                              print(f'::error file={action_file}::shellcheck failed for composite action run block #{block_idx}', file=sys.stderr)
-                              failed = True
-                      continue
-                  i += 1
-          if failed:
-              raise SystemExit(1)
-          PY
+          python3 tool/workflow_lint.py
 
   static-checks:
     name: Format & Analyze
@@ -255,10 +214,40 @@ jobs:
           flutter pub get
           flutter build linux --release
 
+  build-android-smoke:
+    name: Android Build Smoke
+    needs: [changes]
+    if: inputs.include_build_smoke && needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Build Android release APK (arm64 smoke)
+        env:
+          ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64
+
   analyze-and-test:
     name: Analyze & Test
-    needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke]
-    if: always()
+    needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke, build-android-smoke, cloudflare-worker, secret-scan]
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -271,6 +260,9 @@ jobs:
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           FLUTTER_TEST_RESULT: ${{ needs.flutter-test.result }}
           BUILD_LINUX_SMOKE_RESULT: ${{ needs.build-linux-smoke.result }}
+          BUILD_ANDROID_SMOKE_RESULT: ${{ needs.build-android-smoke.result }}
+          CLOUDFLARE_WORKER_RESULT: ${{ needs.cloudflare-worker.result }}
+          SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
         run: |
           set -euo pipefail
           echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY})"
@@ -278,36 +270,67 @@ jobs:
           echo "static-checks: ${STATIC_CHECKS_RESULT}"
           echo "flutter-test: ${FLUTTER_TEST_RESULT}"
           echo "build-linux-smoke: ${BUILD_LINUX_SMOKE_RESULT} (enabled=${INCLUDE_BUILD_SMOKE})"
+          echo "build-android-smoke: ${BUILD_ANDROID_SMOKE_RESULT} (enabled=${INCLUDE_BUILD_SMOKE})"
+          echo "cloudflare-worker: ${CLOUDFLARE_WORKER_RESULT}"
+          echo "secret-scan: ${SECRET_SCAN_RESULT}"
 
-          if [ "${CHANGES_RESULT}" != "success" ] || [ "${WORKFLOW_LINT_RESULT}" != "success" ]; then
-            echo "::error::Analyze & Test failed because path detection or workflow-lint did not succeed."
+          if [ "${CHANGES_RESULT}" != "success" ]; then
+            echo "::error::Analyze & Test failed because changes reported ${CHANGES_RESULT}."
+            exit 1
+          fi
+          if [ "${WORKFLOW_LINT_RESULT}" != "success" ]; then
+            echo "::error::Analyze & Test failed because workflow-lint reported ${WORKFLOW_LINT_RESULT}."
+            exit 1
+          fi
+          if [ "${SECRET_SCAN_RESULT}" != "success" ]; then
+            echo "::error::Analyze & Test failed because secret-scan reported ${SECRET_SCAN_RESULT}."
             exit 1
           fi
 
           if [ "${DOCS_ONLY}" = "true" ]; then
-            for status in "${STATIC_CHECKS_RESULT}" "${FLUTTER_TEST_RESULT}" "${BUILD_LINUX_SMOKE_RESULT}"; do
+            for pair in \
+              "static-checks:${STATIC_CHECKS_RESULT}" \
+              "flutter-test:${FLUTTER_TEST_RESULT}" \
+              "build-linux-smoke:${BUILD_LINUX_SMOKE_RESULT}" \
+              "build-android-smoke:${BUILD_ANDROID_SMOKE_RESULT}" \
+              "cloudflare-worker:${CLOUDFLARE_WORKER_RESULT}"; do
+              job="${pair%%:*}"
+              status="${pair#*:}"
               if [ "${status}" != "skipped" ] && [ "${status}" != "success" ]; then
-                echo "::error::Analyze & Test failed because a skipped-eligible job reported ${status}."
+                echo "::error::Analyze & Test failed because skip-eligible job ${job} reported ${status}."
                 exit 1
               fi
             done
             exit 0
           fi
 
-          if [ "${STATIC_CHECKS_RESULT}" != "success" ] || [ "${FLUTTER_TEST_RESULT}" != "success" ]; then
-            echo "::error::Analyze & Test failed because one or more required verification jobs did not succeed."
-            exit 1
-          fi
-
-          if [ "${INCLUDE_BUILD_SMOKE}" = "true" ]; then
-            if [ "${BUILD_LINUX_SMOKE_RESULT}" != "success" ]; then
-              echo "::error::Analyze & Test failed because build-linux-smoke did not succeed."
+          for pair in \
+            "static-checks:${STATIC_CHECKS_RESULT}" \
+            "flutter-test:${FLUTTER_TEST_RESULT}" \
+            "cloudflare-worker:${CLOUDFLARE_WORKER_RESULT}"; do
+            job="${pair%%:*}"
+            status="${pair#*:}"
+            if [ "${status}" != "success" ]; then
+              echo "::error::Analyze & Test failed because required job ${job} reported ${status}."
               exit 1
             fi
-          elif [ "${BUILD_LINUX_SMOKE_RESULT}" != "skipped" ] && [ "${BUILD_LINUX_SMOKE_RESULT}" != "success" ]; then
-            echo "::error::Analyze & Test failed because build-linux-smoke reported ${BUILD_LINUX_SMOKE_RESULT}."
-            exit 1
-          fi
+          done
+
+          for pair in \
+            "build-linux-smoke:${BUILD_LINUX_SMOKE_RESULT}" \
+            "build-android-smoke:${BUILD_ANDROID_SMOKE_RESULT}"; do
+            job="${pair%%:*}"
+            status="${pair#*:}"
+            if [ "${INCLUDE_BUILD_SMOKE}" = "true" ]; then
+              if [ "${status}" != "success" ]; then
+                echo "::error::Analyze & Test failed because ${job} reported ${status}."
+                exit 1
+              fi
+            elif [ "${status}" != "skipped" ] && [ "${status}" != "success" ]; then
+              echo "::error::Analyze & Test failed because ${job} reported ${status}."
+              exit 1
+            fi
+          done
 
   cloudflare-worker:
     name: Cloudflare Worker Tests

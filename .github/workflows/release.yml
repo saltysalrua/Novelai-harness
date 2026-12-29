@@ -84,6 +84,20 @@ jobs:
           if check_release.returncode == 0:
               raise SystemExit(f'正式版 Release v{version} 已存在，请先更新 pubspec.yaml 版本号。')
 
+          check_tag = subprocess.run(
+              ['git', 'ls-remote', '--exit-code', '--tags', 'origin', f'refs/tags/v{version}'],
+              capture_output=True,
+              text=True,
+              check=False,
+          )
+          if check_tag.returncode == 0:
+              raise SystemExit(
+                  f'远程 Git 标签 refs/tags/v{version} 已存在，请先更新 pubspec.yaml 版本号或清理孤立标签。'
+              )
+          if check_tag.returncode != 2:
+              detail = check_tag.stderr.strip() or f'exit code {check_tag.returncode}'
+              raise SystemExit(f'检查远程标签 refs/tags/v{version} 失败: {detail}')
+
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
           print(f'校验通过，准备构建正式版 v{version}+{build_number}。')
@@ -108,7 +122,11 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       include_macos: ${{ inputs.include_macos }}
       require_android_signing: true
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   release:
     name: Create GitHub Release
@@ -126,6 +144,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Prepare release artifacts
         uses: ./.github/actions/prepare-release-artifacts
@@ -201,13 +221,37 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          FILES=(dist/*.zip dist/*.tar.gz dist/*.apk dist/SHA256SUMS.txt)
-          gh release create "v${VERSION}" \
+
+          BINARIES=(dist/*.zip dist/*.tar.gz dist/*.apk)
+          if [ "${#BINARIES[@]}" -eq 0 ]; then
+            echo "::error::No release binary artifacts found in dist/."
+            exit 1
+          fi
+          if [ ! -f dist/SHA256SUMS.txt ]; then
+            echo "::error::dist/SHA256SUMS.txt not found."
+            exit 1
+          fi
+
+          TAG="v${VERSION}"
+          TITLE="NovelAI Harness ${TAG}"
+
+          gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "NovelAI Harness v${VERSION}" \
-            --notes-file release_notes.md \
-            "${FILES[@]}"
+            --draft \
+            --title "$TITLE" \
+            --notes-file release_notes.md
+          gh release upload "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber \
+            "${BINARIES[@]}"
+          gh release upload "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber \
+            dist/SHA256SUMS.txt
+          gh release edit "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false
 
       - name: Cleanup workflow run artifacts
         if: always()

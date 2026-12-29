@@ -8,14 +8,64 @@ import 'static_gates.dart';
 
 const String kCloudflareDir = 'cloudflare/prompt-library-sync';
 const String kCloudflarePackageJsonRelPath = 'package.json';
+const String kCloudflarePackageLockRelPath = 'package-lock.json';
 const String kCloudflareTestDirRelPath = 'test';
+const String kWorkflowLintScriptPath = 'tool/workflow_lint.py';
 const List<String> kDartFormatTargets = ['lib', 'test', 'tool'];
 
+String _cloudflareNodeBinPath(String baseDir, String binName) =>
+    '$baseDir/node_modules/.bin/${Platform.isWindows ? '$binName.cmd' : binName}';
+
 String get _cloudflareBiomeBinPath =>
-    '$kCloudflareDir/node_modules/.bin/${Platform.isWindows ? 'biome.cmd' : 'biome'}';
+    _cloudflareNodeBinPath(kCloudflareDir, 'biome');
+
+enum MissingBinaryDecision { fail, skip }
+
+/// 决定本地缺少 `gitleaks` 时的策略：
+/// - 默认 fail-closed 阻断提交/推送；
+/// - `GATES_REQUIRE_GITLEAKS=1` 始终优先级最高并阻断；
+/// - 仅在未设置 `GATES_REQUIRE_GITLEAKS=1` 且显式设置
+///   `GATES_ALLOW_MISSING_GITLEAKS=1` 时允许跳过并输出 SKIP。
+MissingBinaryDecision resolveMissingGitleaksPolicy(
+  Map<String, String> environment,
+) {
+  if (environment['GATES_REQUIRE_GITLEAKS'] == '1') {
+    return MissingBinaryDecision.fail;
+  }
+  if (environment['GATES_ALLOW_MISSING_GITLEAKS'] == '1') {
+    return MissingBinaryDecision.skip;
+  }
+  return MissingBinaryDecision.fail;
+}
 
 DateTime scriptStart = DateTime.now();
 Process? activeProcess;
+Directory? _activeSnapshotDir;
+String? _activeOriginalCwd;
+
+/// 在正常结束或收到中断信号时恢复工作目录并删除临时快照目录。
+void cleanupActiveSnapshot() {
+  final originalCwd = _activeOriginalCwd;
+  _activeOriginalCwd = null;
+  if (originalCwd != null) {
+    try {
+      Directory.current = originalCwd;
+    } on FileSystemException catch (e) {
+      stderr.writeln('[gates] 警告：恢复工作目录 $originalCwd 失败: $e');
+    }
+  }
+  final snapshotDir = _activeSnapshotDir;
+  _activeSnapshotDir = null;
+  if (snapshotDir != null) {
+    try {
+      if (snapshotDir.existsSync()) {
+        snapshotDir.deleteSync(recursive: true);
+      }
+    } on FileSystemException catch (e) {
+      stderr.writeln('[gates] 警告：清理临时快照目录 ${snapshotDir.path} 失败: $e');
+    }
+  }
+}
 
 Future<bool> runFormatGate({int? stepIndex, int? totalGates}) async {
   final hasCloudflarePkg = File(
@@ -258,6 +308,23 @@ Future<bool> runCloudflareGate(
   String title, {
   String workingDirectory = kCloudflareDir,
 }) async {
+  final wranglerBin = File(
+    _cloudflareNodeBinPath(workingDirectory, 'wrangler'),
+  );
+  if (!wranglerBin.existsSync()) {
+    final reporter = GateReporter('$title · bundle:check', scriptStart);
+    reporter.error('[gates] 未检测到本地 Wrangler 可执行文件 (${wranglerBin.path})。');
+    reporter.error('[gates] 请先在 $kCloudflareDir 目录安装依赖后再运行 Cloudflare 门禁：');
+    reporter.error('        cd $kCloudflareDir && npm ci');
+    return reporter.fail('缺少本地 Wrangler 依赖');
+  }
+
+  final okBundle = await runGate('$title · bundle:check', 'npm', const [
+    'run',
+    'bundle:check',
+  ], workingDirectory: workingDirectory);
+  if (!okBundle) return false;
+
   final testFiles = discoverCloudflareTestFiles(baseDir: workingDirectory);
   if (testFiles.isEmpty) {
     stdout.writeln(
@@ -265,10 +332,84 @@ Future<bool> runCloudflareGate(
     );
     return false;
   }
-  return runGate(title, 'node', [
+  return runGate('$title · node --test', 'node', [
     '--test',
     ...testFiles,
   ], workingDirectory: workingDirectory);
+}
+
+String? _resolvePythonExecutable() {
+  for (final candidate
+      in Platform.isWindows
+          ? const ['python', 'python3']
+          : const ['python3', 'python']) {
+    if (_isExecutableOnPath(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+Future<bool> runWorkflowLintGate({int? stepIndex, int? totalGates}) async {
+  final title = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 $idx/$total · workflow & shell lint',
+    _ => '门禁 · workflow & shell lint',
+  };
+
+  final missingTools = <String>[];
+  if (!_isExecutableOnPath('actionlint')) {
+    missingTools.add('actionlint');
+  }
+  if (!_isExecutableOnPath('shellcheck')) {
+    missingTools.add('shellcheck');
+  }
+  final pythonExe = _resolvePythonExecutable();
+  if (pythonExe == null) {
+    missingTools.add('python3');
+  }
+
+  if (missingTools.isNotEmpty) {
+    final reporter = GateReporter(title, scriptStart);
+    final missingList = missingTools.join(', ');
+    if (Platform.environment['GATES_REQUIRE_WORKFLOW_LINT'] == '1') {
+      reporter.error('[gates] 缺少工作流检查工具: $missingList。');
+      reporter.error(
+        '[gates] 安装指南: actionlint (https://github.com/rhysd/actionlint) / '
+        'shellcheck (https://www.shellcheck.net/) / python3',
+      );
+      return reporter.fail(
+        '缺少 $missingList 且已设置 GATES_REQUIRE_WORKFLOW_LINT=1',
+      );
+    }
+    reporter.info('[gates] 未在 PATH 中检测到 $missingList，已跳过本地 workflow-lint。');
+    reporter.info(
+      '[gates] 安装指南: actionlint (https://github.com/rhysd/actionlint) / '
+      'shellcheck (https://www.shellcheck.net/) / python3',
+    );
+    reporter.info('[gates] 如需在缺少工具时阻断，请设置环境变量 GATES_REQUIRE_WORKFLOW_LINT=1。');
+    return reporter.skip('缺少本地工具: $missingList');
+  }
+
+  final okActionlint = await runGate(
+    '$title · actionlint',
+    'actionlint',
+    const [],
+    runInShell: false,
+  );
+  if (!okActionlint) return false;
+
+  final okHooks = await runGate(
+    '$title · shellcheck (.githooks)',
+    'shellcheck',
+    kTrackedHookFiles,
+    runInShell: false,
+  );
+  if (!okHooks) return false;
+
+  return runGate('$title · composite actions', pythonExe!, const [
+    kWorkflowLintScriptPath,
+  ], runInShell: false);
 }
 
 const List<String> kTrackedHookFiles = [
@@ -315,9 +456,11 @@ Future<bool> runInstallHooks() async {
 
   reporter.info('[gates] 已配置 core.hooksPath = .githooks');
   reporter.info(
-    '[gates] pre-commit: 自动执行 format + analyze + staged gitleaks (受 .dart_tool/gates.lock 保护)',
+    '[gates] pre-commit: 在隔离暂存区快照中执行 format + analyze，并执行 staged gitleaks (受 .dart_tool/gates.lock 保护)',
   );
-  reporter.info('[gates] pre-push: 按需执行 cloudflare worker 测试 + gitleaks 提交扫描');
+  reporter.info(
+    '[gates] pre-push: 按需执行 cloudflare worker (check + bundle:check + test)、workflow-lint 与 gitleaks 提交扫描',
+  );
   return reporter.pass();
 }
 
@@ -419,6 +562,149 @@ String _resolveRemoteExclusionArg(String? remoteName) {
   return '--remotes';
 }
 
+bool _filesHaveIdenticalBytes(File a, File b) {
+  if (!a.existsSync() || !b.existsSync()) return false;
+  final bytesA = a.readAsBytesSync();
+  final bytesB = b.readAsBytesSync();
+  if (bytesA.length != bytesB.length) return false;
+  for (var i = 0; i < bytesA.length; i++) {
+    if (bytesA[i] != bytesB[i]) return false;
+  }
+  return true;
+}
+
+bool _linkDirectorySync(Directory source, String targetPath) {
+  final absoluteSource = source.absolute.path;
+  if (Platform.isWindows) {
+    final res = Process.runSync('cmd', [
+      '/c',
+      'mklink',
+      '/J',
+      targetPath,
+      absoluteSource,
+    ], runInShell: false);
+    if (res.exitCode == 0) return true;
+  }
+  Link(targetPath).createSync(absoluteSource);
+  return true;
+}
+
+bool _bridgePackageConfigSync({
+  required String repoRoot,
+  required String snapshotRoot,
+  required GateReporter reporter,
+}) {
+  final srcConfig = File('$repoRoot/.dart_tool/package_config.json');
+  if (!srcConfig.existsSync()) {
+    reporter.error(
+      '[gates] 未找到 ${srcConfig.path}，无法在隔离快照中执行 dart analyze。请先运行 flutter pub get。',
+    );
+    return false;
+  }
+
+  final rawJson = srcConfig.readAsStringSync();
+  final decoded = jsonDecode(rawJson);
+  if (decoded is! Map<String, dynamic>) {
+    reporter.error('[gates] 无法解析 .dart_tool/package_config.json。');
+    return false;
+  }
+
+  final srcDartToolUri = Directory('$repoRoot/.dart_tool').absolute.uri;
+  final packages = decoded['packages'];
+  if (packages is List<dynamic>) {
+    for (final entry in packages) {
+      if (entry is! Map<String, dynamic>) continue;
+      final rootUri = entry['rootUri'];
+      if (rootUri is! String) continue;
+      if (rootUri == '../' || rootUri == '..') continue;
+      final parsed = Uri.tryParse(rootUri);
+      if (parsed != null && !parsed.hasScheme) {
+        entry['rootUri'] = srcDartToolUri.resolveUri(parsed).toString();
+      }
+    }
+  }
+
+  final dstDartTool = Directory('$snapshotRoot/.dart_tool');
+  dstDartTool.createSync(recursive: true);
+  File(
+    '${dstDartTool.path}${Platform.pathSeparator}package_config.json',
+  ).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(decoded));
+  return true;
+}
+
+Future<bool> runPreCommitGate() async {
+  final repoRoot = Directory.current.absolute.path;
+  final tmpDir = Directory.systemTemp.createTempSync('novelai_gates_staged_');
+  _activeSnapshotDir = tmpDir;
+  _activeOriginalCwd = repoRoot;
+
+  try {
+    final prefix = '${tmpDir.path.replaceAll('\\', '/')}/';
+    final checkoutResult = _runGitSync([
+      'checkout-index',
+      '-a',
+      '-f',
+      '--prefix=$prefix',
+    ], environment: Platform.environment);
+    if (checkoutResult.exitCode != 0) {
+      final reporter = GateReporter('门禁 · pre-commit 导出暂存区快照', scriptStart);
+      reporter.error('[gates] 无法导出当前 Git 暂存区快照，已阻止提交以避免误报通过。');
+      final err = checkoutResult.stderr.toString().trim();
+      if (err.isNotEmpty) reporter.error(err);
+      return reporter.fail('git checkout-index 失败');
+    }
+
+    final bridgeReporter = GateReporter(
+      '门禁 · pre-commit 桥接本地依赖',
+      scriptStart,
+      emitOutput: false,
+    );
+    if (!_bridgePackageConfigSync(
+      repoRoot: repoRoot,
+      snapshotRoot: tmpDir.path,
+      reporter: bridgeReporter,
+    )) {
+      final reporter = GateReporter('门禁 · pre-commit 桥接本地依赖', scriptStart);
+      reporter.error(
+        '[gates] 无法桥接 .dart_tool/package_config.json，请先运行 flutter pub get。',
+      );
+      return reporter.fail('依赖元数据桥接失败');
+    }
+
+    final snapshotCfPkg = File(
+      '${tmpDir.path}/$kCloudflareDir/$kCloudflarePackageJsonRelPath',
+    );
+    if (snapshotCfPkg.existsSync()) {
+      final localNodeModules = Directory(
+        '$repoRoot/$kCloudflareDir/node_modules',
+      );
+      final snapshotNodeModulesPath =
+          '${tmpDir.path}${Platform.pathSeparator}$kCloudflareDir${Platform.pathSeparator}node_modules'
+              .replaceAll('/', Platform.pathSeparator);
+      if (localNodeModules.existsSync()) {
+        try {
+          _linkDirectorySync(localNodeModules, snapshotNodeModulesPath);
+        } on FileSystemException catch (e) {
+          final reporter = GateReporter('门禁 · pre-commit 桥接本地依赖', scriptStart);
+          reporter.error('[gates] 无法桥接 $kCloudflareDir/node_modules: $e');
+          return reporter.fail('Cloudflare node_modules 桥接失败');
+        }
+      }
+    }
+
+    Directory.current = tmpDir.path;
+    final okFormat = await runFormatGate(stepIndex: 1, totalGates: 3);
+    if (!okFormat) return false;
+
+    final okAnalyze = await runAnalyzeGate(stepIndex: 2, totalGates: 3);
+    if (!okAnalyze) return false;
+  } finally {
+    cleanupActiveSnapshot();
+  }
+
+  return runSecretScanGate(stagedOnly: true, stepIndex: 3, totalGates: 3);
+}
+
 Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
   final shortSha = _shortSha(commitSha);
   final treeCheck = _runGitSync([
@@ -476,6 +762,41 @@ Future<bool> runCloudflareGateForCommit(String title, String commitSha) async {
       return reporter.fail('git checkout-index 失败');
     }
 
+    final localLock = File('$kCloudflareDir/$kCloudflarePackageLockRelPath');
+    final snapshotLock = File('$workerDir/$kCloudflarePackageLockRelPath');
+    final localNodeModules = Directory('$kCloudflareDir/node_modules');
+    if (localNodeModules.existsSync() &&
+        _filesHaveIdenticalBytes(localLock, snapshotLock)) {
+      try {
+        _linkDirectorySync(
+          localNodeModules,
+          '$workerDir${Platform.pathSeparator}node_modules',
+        );
+      } on FileSystemException catch (e) {
+        final reporter = GateReporter(title, scriptStart);
+        reporter.error('[gates] 无法复用本地 $kCloudflareDir/node_modules: $e');
+        return reporter.fail('Cloudflare node_modules 桥接失败');
+      }
+    }
+
+    final biomeBin = File(_cloudflareNodeBinPath(workerDir, 'biome'));
+    if (!biomeBin.existsSync()) {
+      final reporter = GateReporter('$title · check', scriptStart);
+      reporter.error(
+        '[gates] 待推送快照缺少可用的本地 Biome 依赖 (${biomeBin.path})，'
+        '可能是本地未安装依赖或 package-lock.json 与待推送提交不一致。',
+      );
+      reporter.error('[gates] 请先在 $kCloudflareDir 目录同步依赖后再推送：');
+      reporter.error('        cd $kCloudflareDir && npm ci');
+      return reporter.fail('缺少匹配的本地 Worker 依赖');
+    }
+
+    final okCheck = await runGate('$title · npm run check', 'npm', const [
+      'run',
+      'check',
+    ], workingDirectory: workerDir);
+    if (!okCheck) return false;
+
     return await runCloudflareGate(title, workingDirectory: workerDir);
   } finally {
     try {
@@ -505,18 +826,23 @@ Future<bool> runSecretScanGate({
 
   if (!_isExecutableOnPath('gitleaks')) {
     final reporter = GateReporter(title, scriptStart);
-    reporter.info('[gates] 未在 PATH 中检测到 gitleaks，已跳过本地密钥扫描。');
-    reporter.info(
+    final policy = resolveMissingGitleaksPolicy(Platform.environment);
+    if (policy == MissingBinaryDecision.skip) {
+      reporter.info(
+        '[gates] 未在 PATH 中检测到 gitleaks，已按 GATES_ALLOW_MISSING_GITLEAKS=1 跳过本地密钥扫描。',
+      );
+      return reporter.skip('未安装 gitleaks (GATES_ALLOW_MISSING_GITLEAKS=1)');
+    }
+    reporter.error('[gates] 未在 PATH 中检测到 gitleaks，已阻断本次操作（fail-closed）。');
+    reporter.error(
       '[gates] 安装指南: https://github.com/gitleaks/gitleaks#installing '
       '(macOS: brew install gitleaks / Windows: winget install Gitleaks.Gitleaks)',
     );
-    reporter.info(
-      '[gates] 如需在缺少 gitleaks 时阻断提交，请设置环境变量 GATES_REQUIRE_GITLEAKS=1。',
+    reporter.error(
+      '[gates] 如确需在无 gitleaks 的本地环境临时跳过，请显式设置 GATES_ALLOW_MISSING_GITLEAKS=1 '
+      '(若同时设置 GATES_REQUIRE_GITLEAKS=1 仍将强制阻断)。',
     );
-    if (Platform.environment['GATES_REQUIRE_GITLEAKS'] == '1') {
-      return reporter.fail('未安装 gitleaks 且已设置 GATES_REQUIRE_GITLEAKS=1');
-    }
-    return reporter.pass();
+    return reporter.fail('未安装 gitleaks');
   }
 
   if (stagedOnly) {
@@ -590,6 +916,7 @@ Future<bool> runPrePushGate({String? remoteName}) async {
   const cfPrefix = '$kCloudflareDir/';
   final remoteExclude = _resolveRemoteExclusionArg(remoteName);
   final cloudflareTargets = <String, List<String>>{};
+  var touchesWorkflowOrHooks = false;
   final secretScanRanges = <String>[];
 
   for (final update in activeUpdates) {
@@ -715,10 +1042,23 @@ Future<bool> runPrePushGate({String? remoteName}) async {
           .putIfAbsent(localCommit, () => <String>[])
           .add(update.localRef);
     }
+
+    if (changedFiles.any((line) {
+      final trimmed = line.trim();
+      return trimmed == '.github' ||
+          trimmed.startsWith('.github/') ||
+          trimmed == '.githooks' ||
+          trimmed.startsWith('.githooks/');
+    })) {
+      touchesWorkflowOrHooks = true;
+    }
   }
 
   final hasSecretRanges = secretScanRanges.isNotEmpty;
-  final totalGates = cloudflareTargets.length + (hasSecretRanges ? 1 : 0);
+  final totalGates =
+      cloudflareTargets.length +
+      (touchesWorkflowOrHooks ? 1 : 0) +
+      (hasSecretRanges ? 1 : 0);
   if (totalGates == 0) {
     final reporter = GateReporter('门禁 · pre-push', scriptStart);
     reporter.info('[gates] 待推送引用未包含新的提交，已跳过测试与密钥扫描。');
@@ -730,10 +1070,19 @@ Future<bool> runPrePushGate({String? remoteName}) async {
     final commitSha = entry.key;
     final refLabel = entry.value.join(', ');
     final okCf = await runCloudflareGateForCommit(
-      '门禁 $stepIndex/$totalGates · cloudflare worker test ($refLabel@${_shortSha(commitSha)})',
+      '门禁 $stepIndex/$totalGates · cloudflare worker ($refLabel@${_shortSha(commitSha)})',
       commitSha,
     );
     if (!okCf) return false;
+    stepIndex++;
+  }
+
+  if (touchesWorkflowOrHooks) {
+    final okWorkflowLint = await runWorkflowLintGate(
+      stepIndex: stepIndex,
+      totalGates: totalGates,
+    );
+    if (!okWorkflowLint) return false;
     stepIndex++;
   }
 

@@ -4,6 +4,10 @@ import 'dart:io';
 
 const String kLockFilePath = '.dart_tool/gates.lock';
 
+String? _resolvedLockFilePath;
+
+File _activeLockFile() => File(_resolvedLockFilePath ?? kLockFilePath);
+
 /// 锁持有超过该时长且无进展时视为陈旧锁 (进程崩溃残留)，自动抢占清除
 const Duration kStaleLockThreshold = Duration(minutes: 20);
 
@@ -16,7 +20,7 @@ const Duration kLockHeartbeatInterval = Duration(seconds: 30);
 Timer startLockHeartbeat() {
   return Timer.periodic(kLockHeartbeatInterval, (_) {
     try {
-      final lockFile = File(kLockFilePath);
+      final lockFile = _activeLockFile();
       if (lockFile.existsSync()) {
         lockFile.setLastModifiedSync(DateTime.now());
       }
@@ -30,13 +34,14 @@ Timer startLockHeartbeat() {
 /// CREATE_NEW) 做原子独占创建；注意 Directory.createSync 对已存在目录
 /// 静默成功，无独占语义，不可用作锁。
 Future<void> acquireLock() async {
-  final lockFile = File(kLockFilePath);
+  final lockFile = File(kLockFilePath).absolute;
+  _resolvedLockFilePath = lockFile.path;
   final stopwatch = Stopwatch()..start();
   DateTime lastNotice = DateTime.now();
 
   while (true) {
     try {
-      Directory('.dart_tool').createSync(recursive: true);
+      lockFile.parent.createSync(recursive: true);
       // 原子独占：文件已存在时抛 FileSystemException
       lockFile.createSync(exclusive: true);
       lockFile.writeAsStringSync(
@@ -75,7 +80,7 @@ Future<void> acquireLock() async {
 }
 
 void releaseLock() {
-  _tryDelete(File(kLockFilePath));
+  _tryDelete(_activeLockFile());
 }
 
 /// 锁文件超过阈值未更新则视为陈旧 (持有方崩溃残留)
@@ -91,7 +96,7 @@ bool _isStaleLock(File lockFile) {
 
 Map<String, dynamic>? _readLockOwner() {
   try {
-    return jsonDecode(File(kLockFilePath).readAsStringSync())
+    return jsonDecode(_activeLockFile().readAsStringSync())
         as Map<String, dynamic>;
   } catch (_) {
     return null;

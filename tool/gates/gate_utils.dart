@@ -116,6 +116,15 @@ class GateReporter {
     return true;
   }
 
+  bool skip(String reason) {
+    if (emitOutput) {
+      stdout.writeln(
+        '⏭️ SKIP · $title · ${elapsedSeconds}s · $reason · 总耗时 ${totalElapsedSeconds}s',
+      );
+    }
+    return true;
+  }
+
   bool fail([String? detail]) {
     if (emitOutput) {
       if (detail == null || detail.isEmpty) {

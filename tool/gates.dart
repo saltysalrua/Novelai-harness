@@ -7,16 +7,17 @@
 // 即使两个 Agent 同时调用，后者也会自动排队等待，而非互相破坏。
 //
 // 用法：
-//   dart run tool/gates.dart               # 全量门禁：format + dart analyze + flutter test + cloudflare
+//   dart run tool/gates.dart               # 全量门禁：format + dart analyze + flutter test + cloudflare + workflow-lint
 //   dart run tool/gates.dart format        # 仅格式与 lint 检查 (dart format + cloudflare worker check)
 //   dart run tool/gates.dart analyze       # 仅静态检查
 //   dart run tool/gates.dart self-check    # 仅运行门禁词法器与规则自检
 //   dart run tool/gates.dart test          # 仅全量测试
 //   dart run tool/gates.dart test test/app_card_test.dart ...  # 指定测试文件
-//   dart run tool/gates.dart cloudflare    # 仅运行 Cloudflare Worker 同步服务测试
+//   dart run tool/gates.dart cloudflare    # 仅运行 Cloudflare Worker bundle:check 与单测
+//   dart run tool/gates.dart workflow-lint # 仅运行 GitHub Actions / Git hooks / composite actions 静态检查
 //   dart run tool/gates.dart install-hooks # 一次性配置本地 Git hooks (core.hooksPath = .githooks)
-//   dart run tool/gates.dart pre-commit    # Git pre-commit 门禁 (format + analyze + staged gitleaks)
-//   dart run tool/gates.dart pre-push      # Git pre-push 门禁 (按需 cloudflare + gitleaks)
+//   dart run tool/gates.dart pre-commit    # Git pre-commit 门禁 (隔离暂存区快照 format + analyze + staged gitleaks)
+//   dart run tool/gates.dart pre-push      # Git pre-push 门禁 (按需 cloudflare + workflow-lint + gitleaks)
 //
 // 退出码：0 = 全绿；1 = 门禁未通过；2 = 等锁超时；130 = 收到中断信号退出。
 import 'dart:async';
@@ -47,6 +48,7 @@ Future<void> main(List<String> args) async {
     for (final sub in signalSubs) {
       await sub.cancel();
     }
+    cleanupActiveSnapshot();
     releaseLock();
   }
 
@@ -56,6 +58,7 @@ Future<void> main(List<String> args) async {
       activeProcess?.kill();
     } catch (_) {}
     heartbeat.cancel();
+    cleanupActiveSnapshot();
     releaseLock();
     exit(130);
   }
@@ -70,7 +73,7 @@ Future<void> main(List<String> args) async {
     switch (mode) {
       case 'all':
         final hasCloudflare = discoverCloudflareTestFiles().isNotEmpty;
-        final totalGates = hasCloudflare ? 4 : 3;
+        final totalGates = hasCloudflare ? 5 : 4;
         final okFormat = await runFormatGate(
           stepIndex: 1,
           totalGates: totalGates,
@@ -96,14 +99,22 @@ Future<void> main(List<String> args) async {
           exitCode = 1;
           break;
         }
+        var nextStep = 4;
         if (hasCloudflare) {
           final okCf = await runCloudflareGate(
-            '门禁 4/$totalGates · cloudflare worker test',
+            '门禁 $nextStep/$totalGates · cloudflare worker',
           );
-          exitCode = okCf ? 0 : 1;
-        } else {
-          exitCode = 0;
+          if (!okCf) {
+            exitCode = 1;
+            break;
+          }
+          nextStep++;
         }
+        final okWorkflowLint = await runWorkflowLintGate(
+          stepIndex: nextStep,
+          totalGates: totalGates,
+        );
+        exitCode = okWorkflowLint ? 0 : 1;
       case 'format':
         exitCode = await runFormatGate() ? 0 : 1;
       case 'analyze':
@@ -122,26 +133,11 @@ Future<void> main(List<String> args) async {
             ? 0
             : 1;
       case 'cloudflare':
-        exitCode = await runCloudflareGate('门禁 · cloudflare worker test')
-            ? 0
-            : 1;
+        exitCode = await runCloudflareGate('门禁 · cloudflare worker') ? 0 : 1;
+      case 'workflow-lint':
+        exitCode = await runWorkflowLintGate() ? 0 : 1;
       case 'pre-commit':
-        final okFormat = await runFormatGate(stepIndex: 1, totalGates: 3);
-        if (!okFormat) {
-          exitCode = 1;
-          break;
-        }
-        final okAnalyze = await runAnalyzeGate(stepIndex: 2, totalGates: 3);
-        if (!okAnalyze) {
-          exitCode = 1;
-          break;
-        }
-        final okSecrets = await runSecretScanGate(
-          stagedOnly: true,
-          stepIndex: 3,
-          totalGates: 3,
-        );
-        exitCode = okSecrets ? 0 : 1;
+        exitCode = await runPreCommitGate() ? 0 : 1;
       case 'pre-push':
         final remoteName = args.length > 1 ? args[1] : null;
         final okPrePush = await runPrePushGate(remoteName: remoteName);
@@ -149,7 +145,7 @@ Future<void> main(List<String> args) async {
       default:
         stderr.writeln('未知模式: $mode');
         stderr.writeln(
-          '用法: dart run tool/gates.dart [all|format|analyze|self-check|test [路径...]|cloudflare|install-hooks|pre-commit|pre-push]',
+          '用法: dart run tool/gates.dart [all|format|analyze|self-check|test [路径...]|cloudflare|workflow-lint|install-hooks|pre-commit|pre-push]',
         );
         exitCode = 1;
     }
