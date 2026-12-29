@@ -212,7 +212,7 @@ void main() {
         final harness = AgentHarness(tools: tools);
         final prompt = harness.buildSystemPrompt(BuiltinPresets.v5Architect);
 
-        expect(prompt, startsWith('你是由 NovelAI Harness 驱动'));
+        expect(prompt, startsWith('你是 NovelAI 绘图助手'));
         expect(prompt, contains('<available_skills>'));
         expect(prompt, contains('<name>v5-architect</name>'));
         expect(prompt, contains('load_skill'));

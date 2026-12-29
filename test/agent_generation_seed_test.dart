@@ -67,7 +67,7 @@ void main() {
             expect(result.isError, isFalse, reason: result.content);
             expect(
               result.content,
-              contains('随机种子: ${repository.generationRequests.last.seed}'),
+              contains('seed ${repository.generationRequests.last.seed}'),
             );
           }
           final seeds = repository.generationRequests
