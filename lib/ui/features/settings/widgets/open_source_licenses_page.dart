@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -14,7 +15,6 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
@@ -29,23 +29,44 @@ import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.d
 
 class _PackageLicenseGroup {
   final String packageName;
-  final List<List<LicenseParagraph>> entries;
+  final List<LicenseEntry> rawEntries;
 
   const _PackageLicenseGroup({
     required this.packageName,
-    required this.entries,
+    required this.rawEntries,
   });
 
-  String toPlainText() {
-    final buffer = StringBuffer();
-    for (var i = 0; i < entries.length; i++) {
-      if (i > 0) buffer.writeln('\n---\n');
-      for (final p in entries[i]) {
-        buffer.writeln(p.text);
-      }
-    }
-    return buffer.toString().trim();
-  }
+  int get entryCount => rawEntries.length;
+}
+
+sealed class _LicenseDetailRow {
+  const _LicenseDetailRow();
+}
+
+final class _LicenseCardTopRow extends _LicenseDetailRow {
+  final int entryIndex;
+  final int totalEntries;
+
+  const _LicenseCardTopRow({
+    required this.entryIndex,
+    required this.totalEntries,
+  });
+}
+
+final class _LicenseParagraphRow extends _LicenseDetailRow {
+  final LicenseParagraph paragraph;
+  final bool isFirstInCard;
+
+  const _LicenseParagraphRow({
+    required this.paragraph,
+    required this.isFirstInCard,
+  });
+}
+
+final class _LicenseCardBottomRow extends _LicenseDetailRow {
+  final bool hasSpacingBelow;
+
+  const _LicenseCardBottomRow({required this.hasSpacingBelow});
 }
 
 /// 自研开源许可整页视图（完全沿用设置页的 Notion 极简圆润双栏 / 窄屏目录设计语言）
@@ -129,12 +150,17 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   late final SmoothWheelScrollController _detailScrollController =
       SmoothWheelScrollController();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'licenses_search');
 
   List<_PackageLicenseGroup> _allGroups = const [];
   List<_PackageLicenseGroup> _filteredGroups = const [];
+  final Map<String, List<List<LicenseParagraph>>> _materializedCache = {};
+  final Map<String, List<_LicenseDetailRow>> _flattenedRowCache = {};
+
   String? _selectedPackage;
   String _query = '';
   bool _isLoading = true;
+  bool _hasLoadError = false;
   bool _narrowShowingDetail = false;
 
   @override
@@ -148,30 +174,106 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     _listScrollController.dispose();
     _detailScrollController.dispose();
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
   Future<void> _loadLicenses() async {
-    final grouped = <String, List<List<LicenseParagraph>>>{};
-    await for (final entry in LicenseRegistry.licenses) {
-      final paragraphs = entry.paragraphs.toList(growable: false);
-      for (final pkg in entry.packages) {
-        grouped.putIfAbsent(pkg, () => []).add(paragraphs);
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _hasLoadError = false;
+      });
+    }
+    try {
+      final grouped = <String, List<LicenseEntry>>{};
+      await for (final entry in LicenseRegistry.licenses) {
+        for (final pkg in entry.packages) {
+          grouped.putIfAbsent(pkg, () => <LicenseEntry>[]).add(entry);
+        }
+      }
+      final sortedNames = grouped.keys.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      final groups = [
+        for (final name in sortedNames)
+          _PackageLicenseGroup(packageName: name, rawEntries: grouped[name]!),
+      ];
+      if (!mounted) return;
+      _materializedCache.clear();
+      _flattenedRowCache.clear();
+      final filtered = _query.isEmpty
+          ? groups
+          : groups
+                .where((g) => g.packageName.toLowerCase().contains(_query))
+                .toList(growable: false);
+      setState(() {
+        _allGroups = groups;
+        _filteredGroups = filtered;
+        _selectedPackage = filtered.isNotEmpty
+            ? filtered.first.packageName
+            : null;
+        _isLoading = false;
+        _hasLoadError = false;
+      });
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'OpenSourceLicensesPage',
+        operation: 'loadLicenses',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _hasLoadError = true;
+      });
+    }
+  }
+
+  List<List<LicenseParagraph>> _materializeGroup(_PackageLicenseGroup group) {
+    return _materializedCache.putIfAbsent(group.packageName, () {
+      return [
+        for (final entry in group.rawEntries)
+          entry.paragraphs.toList(growable: false),
+      ];
+    });
+  }
+
+  List<_LicenseDetailRow> _flattenedRowsFor(_PackageLicenseGroup group) {
+    return _flattenedRowCache.putIfAbsent(group.packageName, () {
+      final entries = _materializeGroup(group);
+      final rows = <_LicenseDetailRow>[];
+      for (var i = 0; i < entries.length; i++) {
+        rows.add(
+          _LicenseCardTopRow(entryIndex: i + 1, totalEntries: entries.length),
+        );
+        final paragraphs = entries[i];
+        for (var p = 0; p < paragraphs.length; p++) {
+          rows.add(
+            _LicenseParagraphRow(
+              paragraph: paragraphs[p],
+              isFirstInCard: p == 0,
+            ),
+          );
+        }
+        rows.add(
+          _LicenseCardBottomRow(hasSpacingBelow: i < entries.length - 1),
+        );
+      }
+      return rows;
+    });
+  }
+
+  String _plainTextFor(_PackageLicenseGroup group) {
+    final entries = _materializeGroup(group);
+    final buffer = StringBuffer();
+    for (var i = 0; i < entries.length; i++) {
+      if (i > 0) buffer.writeln('\n---\n');
+      for (final p in entries[i]) {
+        buffer.writeln(p.text);
       }
     }
-    final sortedNames = grouped.keys.toList()
-      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    final groups = [
-      for (final name in sortedNames)
-        _PackageLicenseGroup(packageName: name, entries: grouped[name]!),
-    ];
-    if (!mounted) return;
-    setState(() {
-      _allGroups = groups;
-      _filteredGroups = groups;
-      _selectedPackage = groups.isNotEmpty ? groups.first.packageName : null;
-      _isLoading = false;
-    });
+    return buffer.toString().trim();
   }
 
   void _onSearchChanged(String raw) {
@@ -190,6 +292,11 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         _selectedPackage = filtered.first.packageName;
       }
     });
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    _onSearchChanged('');
   }
 
   _PackageLicenseGroup? get _activeGroup {
@@ -213,42 +320,90 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     });
   }
 
-  Future<void> _copyActiveLicense(_PackageLicenseGroup group) async {
-    await Clipboard.setData(ClipboardData(text: group.toPlainText()));
-    if (!mounted) return;
-    AppHaptics.light();
-    showAppToast(
-      context,
-      message: context.l10n.licensesCopied,
-      tone: AppToastTone.success,
-      alignment: _toastAlignment,
-      margin: _toastMargin,
+  void _moveSelectionBy(int delta) {
+    if (_filteredGroups.isEmpty) return;
+    final currentIndex = _filteredGroups.indexWhere(
+      (g) => g.packageName == _selectedPackage,
     );
+    final nextIndex = currentIndex < 0
+        ? 0
+        : (currentIndex + delta).clamp(0, _filteredGroups.length - 1);
+    if (nextIndex == currentIndex) return;
+    _selectGroup(_filteredGroups[nextIndex]);
+  }
+
+  Future<void> _copyActiveLicense(_PackageLicenseGroup group) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: _plainTextFor(group)));
+      if (!mounted) return;
+      AppHaptics.light();
+      showAppToast(
+        context,
+        message: context.l10n.licensesCopied,
+        tone: AppToastTone.success,
+        alignment: _toastAlignment,
+        margin: _toastMargin,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'OpenSourceLicensesPage',
+        operation: 'copyActiveLicense',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event.logicalKey != LogicalKeyboardKey.escape ||
-        (event is! KeyDownEvent && event is! KeyRepeatEvent)) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
+
+    final isControlOrMeta =
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    if (isControlOrMeta && event.logicalKey == LogicalKeyboardKey.keyF) {
+      _searchFocusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+
     final primaryContext = FocusManager.instance.primaryFocus?.context;
     final editingText =
         primaryContext?.findAncestorStateOfType<EditableTextState>() != null;
-    if (editingText) {
-      node.requestFocus();
-      return KeyEventResult.handled;
+
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (editingText) {
+        node.requestFocus();
+        return KeyEventResult.handled;
+      }
+      final isNarrow = MediaQuery.sizeOf(context).width < 768;
+      if (isNarrow && _narrowShowingDetail) {
+        setState(() => _narrowShowingDetail = false);
+        return KeyEventResult.handled;
+      }
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
     }
-    final isNarrow = MediaQuery.sizeOf(context).width < 768;
-    if (isNarrow && _narrowShowingDetail) {
-      setState(() => _narrowShowingDetail = false);
-      return KeyEventResult.handled;
+
+    if (!editingText && MediaQuery.sizeOf(context).width >= 768) {
+      if (event.logicalKey == LogicalKeyboardKey.arrowDown) {
+        _moveSelectionBy(1);
+        return KeyEventResult.handled;
+      }
+      if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+        _moveSelectionBy(-1);
+        return KeyEventResult.handled;
+      }
     }
-    if (ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop();
-      return KeyEventResult.handled;
-    }
+
     return KeyEventResult.ignored;
   }
+
+  int get _displayedPackageCount =>
+      _query.isNotEmpty ? _filteredGroups.length : _allGroups.length;
 
   @override
   Widget build(BuildContext context) {
@@ -277,9 +432,13 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
               if (showCustomTitleBar)
                 CustomTitleBar(onCloseWindow: widget.onCloseWindow),
               Expanded(
-                child: isNarrow
-                    ? _buildNarrowBody(context)
-                    : _buildWideBody(context),
+                child: SafeArea(
+                  top: !showCustomTitleBar,
+                  bottom: isNarrow,
+                  child: isNarrow
+                      ? _buildNarrowBody(context)
+                      : _buildWideBody(context),
+                ),
               ),
             ],
           ),
@@ -370,9 +529,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                   style: TextStyle(fontSize: 11.5, color: colors.textMuted),
                 ),
               ),
-              if (!_isLoading)
+              if (!_isLoading && !_hasLoadError)
                 AppBadge(
-                  label: l10n.licensesPackageCount(_allGroups.length),
+                  label: l10n.licensesPackageCount(_displayedPackageCount),
                   variant: AppBadgeVariant.neutral,
                   shape: AppBadgeShape.pill,
                   fontSize: 10.5,
@@ -390,6 +549,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
           ),
           child: AppSearchField(
             controller: _searchController,
+            focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
             debounceDuration: const Duration(milliseconds: 120),
             onChanged: _onSearchChanged,
@@ -440,9 +600,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                   ),
                 ),
               ),
-              if (!_isLoading)
+              if (!_isLoading && !_hasLoadError)
                 AppBadge(
-                  label: l10n.licensesPackageCount(_allGroups.length),
+                  label: l10n.licensesPackageCount(_displayedPackageCount),
                   variant: AppBadgeVariant.neutral,
                   shape: AppBadgeShape.pill,
                   animate: false,
@@ -459,6 +619,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
           ),
           child: AppSearchField(
             controller: _searchController,
+            focusNode: _searchFocusNode,
             hintText: l10n.licensesSearchHint,
             debounceDuration: const Duration(milliseconds: 120),
             onChanged: _onSearchChanged,
@@ -470,11 +631,53 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
     );
   }
 
+  Widget _buildEmptyOrErrorState(BuildContext context) {
+    final l10n = context.l10n;
+    if (_hasLoadError) {
+      return Center(
+        child: AppEmptyState(
+          icon: Icons.error_outline_rounded,
+          title: l10n.licensesLoadError,
+          isCompact: true,
+          action: AppActionButton(
+            label: l10n.licensesRetry,
+            icon: Icons.refresh_rounded,
+            variant: AppActionButtonVariant.tonal,
+            onPressed: () => unawaited(_loadLicenses()),
+          ),
+        ),
+      );
+    }
+    if (_allGroups.isEmpty) {
+      return Center(
+        child: AppEmptyState(
+          icon: Icons.description_outlined,
+          title: l10n.licensesEmptyList,
+          isCompact: true,
+        ),
+      );
+    }
+    return Center(
+      child: AppEmptyState(
+        icon: Icons.search_off_rounded,
+        title: l10n.licensesEmptySearch,
+        isCompact: true,
+        action: _query.isNotEmpty
+            ? AppActionButton(
+                label: l10n.licensesClearSearch,
+                icon: Icons.close_rounded,
+                variant: AppActionButtonVariant.tonal,
+                onPressed: _clearSearch,
+              )
+            : null,
+      ),
+    );
+  }
+
   Widget _buildPackageList(
     BuildContext context, {
     required bool openDetailOnTap,
   }) {
-    final l10n = context.l10n;
     final colors = context.colors;
 
     if (_isLoading) {
@@ -495,151 +698,233 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
       );
     }
 
-    if (_filteredGroups.isEmpty) {
-      return Center(
-        child: AppEmptyState(
-          icon: Icons.search_off_rounded,
-          title: l10n.licensesEmptySearch,
-          isCompact: true,
+    if (_hasLoadError || _filteredGroups.isEmpty) {
+      return _buildEmptyOrErrorState(context);
+    }
+
+    final activeName = _activeGroup?.packageName;
+    return Stack(
+      children: [
+        ListView.builder(
+          controller: _listScrollController,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.smMd,
+            AppSpacing.xs,
+            AppSpacing.smMd,
+            AppSpacing.lg,
+          ),
+          itemCount: _filteredGroups.length,
+          itemBuilder: (context, index) {
+            final group = _filteredGroups[index];
+            final isSelected =
+                !openDetailOnTap && group.packageName == activeName;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
+              child: AppTactileSurface(
+                tier: AppTactileTier.row,
+                hapticTier: AppHapticTier.none,
+                semanticButton: true,
+                semanticSelected: isSelected,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                backgroundColor: isSelected
+                    ? colors.primaryTint
+                    : Colors.transparent,
+                hoverColor: isSelected
+                    ? colors.primaryTint
+                    : colors.mutedBackground.withValues(
+                        alpha: AppOpacity.mutedHover,
+                      ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                onTap: () => _selectGroup(group, openDetail: openDetailOnTap),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        group.packageName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? colors.primary
+                              : colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xsSm),
+                    Text(
+                      '${group.entryCount}',
+                      style: AppTheme.monoStyle(
+                        fontSize: 11,
+                        color: isSelected ? colors.primary : colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: AppEdgeScrim.smooth(
+            side: AppEdgeScrimSide.top,
+            height: AppEdgeScrim.heightXs,
+            scrimColor: openDetailOnTap
+                ? colors.cardBackground
+                : colors.canvasBackground,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDetailHeader(
+    BuildContext context, {
+    required bool isNarrow,
+    required _PackageLicenseGroup? group,
+  }) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+
+    if (isNarrow) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            AppIconButton(
+              icon: Icons.arrow_back_rounded,
+              size: 32,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.tonal,
+              tooltip: l10n.aboutOpenLicenses,
+              onPressed: () => setState(() => _narrowShowingDetail = false),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppTextSwap(
+                    text: group?.packageName ?? l10n.aboutOpenLicenses,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    distance: AppMotionDistances.micro,
+                    enableBlur: false,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  if (group != null) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    AppBadge(
+                      label: l10n.licensesEntryCount(group.entryCount),
+                      variant: AppBadgeVariant.primary,
+                      shape: AppBadgeShape.pill,
+                      fontSize: 10.5,
+                      animate: false,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (group != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              AppIconButton(
+                icon: Icons.content_copy_rounded,
+                size: 32,
+                iconSize: 16,
+                radius: AppRadius.pill,
+                variant: AppIconButtonVariant.tonal,
+                tooltip: l10n.licensesCopyAll,
+                onPressed: () => unawaited(_copyActiveLicense(group)),
+              ),
+            ],
+          ],
         ),
       );
     }
 
-    final activeName = _activeGroup?.packageName;
-    return ListView.builder(
-      controller: _listScrollController,
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.smMd,
-        AppSpacing.xs,
-        AppSpacing.smMd,
+        AppSpacing.xxl,
         AppSpacing.lg,
+        AppSpacing.xxl,
+        AppSpacing.sm,
       ),
-      itemCount: _filteredGroups.length,
-      itemBuilder: (context, index) {
-        final group = _filteredGroups[index];
-        final isSelected = !openDetailOnTap && group.packageName == activeName;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-          child: AppTactileSurface(
-            tier: AppTactileTier.row,
-            hapticTier: AppHapticTier.none,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            backgroundColor: isSelected
-                ? colors.primaryTint
-                : Colors.transparent,
-            hoverColor: isSelected
-                ? colors.primaryTint
-                : colors.mutedBackground.withValues(
-                    alpha: AppOpacity.mutedHover,
-                  ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            onTap: () => _selectGroup(group, openDetail: openDetailOnTap),
+      child: Row(
+        children: [
+          Expanded(
             child: Row(
               children: [
-                Expanded(
-                  child: Text(
-                    group.packageName,
+                Flexible(
+                  child: AppTextSwap(
+                    text: group?.packageName ?? l10n.aboutOpenLicenses,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    distance: AppMotionDistances.micro,
+                    enableBlur: false,
                     style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: isSelected ? colors.primary : colors.textPrimary,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xsSm),
-                Text(
-                  '${group.entries.length}',
-                  style: AppTheme.monoStyle(
-                    fontSize: 11,
-                    color: isSelected ? colors.primary : colors.textMuted,
+                if (group != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  AppBadge(
+                    label: l10n.licensesEntryCount(group.entryCount),
+                    variant: AppBadgeVariant.primary,
+                    shape: AppBadgeShape.pill,
+                    animate: false,
                   ),
-                ),
+                ],
               ],
             ),
           ),
-        );
-      },
+          if (group != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            AppActionButton(
+              label: l10n.licensesCopyAll,
+              icon: Icons.content_copy_rounded,
+              variant: AppActionButtonVariant.tonal,
+              onPressed: () => unawaited(_copyActiveLicense(group)),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
   Widget _buildDetailPanel(BuildContext context, {required bool isNarrow}) {
-    final l10n = context.l10n;
-    final colors = context.colors;
     final group = _activeGroup;
+    final rows = group != null ? _flattenedRowsFor(group) : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            isNarrow ? AppSpacing.lg : AppSpacing.xxl,
-            AppSpacing.lg,
-            isNarrow ? AppSpacing.lg : AppSpacing.xxl,
-            AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              if (isNarrow) ...[
-                AppIconButton(
-                  icon: Icons.arrow_back_rounded,
-                  size: 32,
-                  iconSize: 18,
-                  radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.tonal,
-                  tooltip: l10n.aboutOpenLicenses,
-                  onPressed: () => setState(() => _narrowShowingDetail = false),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: AppTextSwap(
-                        text: group?.packageName ?? l10n.aboutOpenLicenses,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        distance: AppMotionDistances.micro,
-                        enableBlur: false,
-                        style: TextStyle(
-                          fontSize: isNarrow ? 17 : 20,
-                          fontWeight: FontWeight.w700,
-                          color: colors.textPrimary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ),
-                    if (group != null) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      AppBadge(
-                        label: l10n.licensesEntryCount(group.entries.length),
-                        variant: AppBadgeVariant.primary,
-                        shape: AppBadgeShape.pill,
-                        animate: false,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (group != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                AppActionButton(
-                  label: l10n.licensesCopyAll,
-                  icon: Icons.content_copy_rounded,
-                  variant: AppActionButtonVariant.tonal,
-                  onPressed: () => unawaited(_copyActiveLicense(group)),
-                ),
-              ],
-            ],
-          ),
-        ),
+        _buildDetailHeader(context, isNarrow: isNarrow, group: group),
         Expanded(
           child: Stack(
             children: [
@@ -662,17 +947,11 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                     ],
                   ),
                 )
-              else if (group == null)
-                Center(
-                  child: AppEmptyState(
-                    icon: Icons.description_outlined,
-                    title: l10n.licensesEmptySearch,
-                    isCompact: true,
-                  ),
-                )
+              else if (_hasLoadError || group == null || rows == null)
+                _buildEmptyOrErrorState(context)
               else
                 SelectionArea(
-                  child: ListView.separated(
+                  child: ListView.builder(
                     controller: _detailScrollController,
                     padding: EdgeInsets.fromLTRB(
                       isNarrow ? AppSpacing.lg : AppSpacing.xxl,
@@ -680,14 +959,9 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
                       isNarrow ? AppSpacing.lg : AppSpacing.xxl,
                       AppSpacing.xxl,
                     ),
-                    itemCount: group.entries.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: AppSpacing.md),
-                    itemBuilder: (context, index) => _LicenseEntryCard(
-                      index: index + 1,
-                      total: group.entries.length,
-                      paragraphs: group.entries[index],
-                    ),
+                    itemCount: rows.length,
+                    itemBuilder: (context, index) =>
+                        _VirtualizedLicenseDetailItem(row: rows[index]),
                   ),
                 ),
               const Positioned(
@@ -707,55 +981,86 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   }
 }
 
-class _LicenseEntryCard extends StatelessWidget {
-  final int index;
-  final int total;
-  final List<LicenseParagraph> paragraphs;
+class _VirtualizedLicenseDetailItem extends StatelessWidget {
+  final _LicenseDetailRow row;
 
-  const _LicenseEntryCard({
-    required this.index,
-    required this.total,
-    required this.paragraphs,
-  });
+  const _VirtualizedLicenseDetailItem({required this.row});
+
+  BorderSide _cardBorderSide(BuildContext context) {
+    final color =
+        context.flatFallbackBorderColor ?? context.colors.borderSubtle;
+    return BorderSide(color: color, width: 1);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final side = _cardBorderSide(context);
 
-    return AppSoftContainer(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      radius: AppRadius.lg,
-      backgroundColor: colors.elevatedBackground,
-      elevation: AppSurfaceElevation.none,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (total > 1)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.smMd),
-              child: Row(
-                children: [
-                  AppBadge(
-                    label: '#$index',
-                    variant: AppBadgeVariant.neutral,
-                    shape: AppBadgeShape.pill,
-                    fontSize: 10.5,
-                    animate: false,
-                  ),
-                ],
-              ),
+    return switch (row) {
+      _LicenseCardTopRow(
+        entryIndex: final entryIndex,
+        totalEntries: final totalEntries,
+      ) =>
+        Container(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            totalEntries > 1 ? AppSpacing.smMd : 0,
+          ),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadius.lg),
             ),
-          for (var i = 0; i < paragraphs.length; i++)
-            _buildParagraph(context, paragraphs[i], isFirst: i == 0),
-        ],
+            border: Border(top: side, left: side, right: side),
+          ),
+          child: totalEntries > 1
+              ? Row(
+                  children: [
+                    AppBadge(
+                      label: '#$entryIndex',
+                      variant: AppBadgeVariant.neutral,
+                      shape: AppBadgeShape.pill,
+                      fontSize: 10.5,
+                      animate: false,
+                    ),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+      _LicenseParagraphRow(
+        paragraph: final paragraph,
+        isFirstInCard: final isFirstInCard,
+      ) =>
+        _buildParagraphRow(
+          context,
+          paragraph,
+          isFirstInCard: isFirstInCard,
+          side: side,
+        ),
+      _LicenseCardBottomRow(hasSpacingBelow: final hasSpacingBelow) => Padding(
+        padding: EdgeInsets.only(bottom: hasSpacingBelow ? AppSpacing.md : 0),
+        child: Container(
+          height: AppSpacing.lg,
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(AppRadius.lg),
+            ),
+            border: Border(bottom: side, left: side, right: side),
+          ),
+        ),
       ),
-    );
+    };
   }
 
-  Widget _buildParagraph(
+  Widget _buildParagraphRow(
     BuildContext context,
     LicenseParagraph paragraph, {
-    required bool isFirst,
+    required bool isFirstInCard,
+    required BorderSide side,
   }) {
     final colors = context.colors;
     final isCentered = paragraph.indent == LicenseParagraph.centeredIndent;
@@ -763,10 +1068,16 @@ class _LicenseEntryCard extends StatelessWidget {
         ? paragraph.indent.clamp(0, 4)
         : 0;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        top: isFirst ? 0 : AppSpacing.sm,
-        left: indentFactor * AppSpacing.md,
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg + indentFactor * AppSpacing.md,
+        isFirstInCard ? 0 : AppSpacing.sm,
+        AppSpacing.lg,
+        0,
+      ),
+      decoration: BoxDecoration(
+        color: colors.elevatedBackground,
+        border: Border(left: side, right: side),
       ),
       child: Text(
         paragraph.text,
@@ -798,65 +1109,70 @@ class _LicensesBackBar extends StatefulWidget {
 }
 
 class _LicensesBackBarState extends State<_LicensesBackBar> {
-  bool _isHovered = false;
+  bool _hovered = false;
+  int _hoverTrigger = 0;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-
-    return Semantics(
-      container: true,
-      button: true,
-      label: widget.tooltip,
-      child: AppTooltip(
-        message: widget.tooltip,
-        excludeFromSemantics: true,
-        child: Material(
-          color: Colors.transparent,
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _isHovered = true),
-            onExit: (_) => setState(() => _isHovered = false),
-            child: AppTactilePressable(
-              tier: AppTactileTier.button,
-              hapticTier: AppHapticTier.light,
-              focusBorderRadius: BorderRadius.circular(AppRadius.lg),
-              onTap: widget.onTap,
-              child: AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: _isHovered
-                      ? colors.mutedBackground.withValues(alpha: 0.7)
-                      : colors.mutedBackground.withValues(alpha: 0),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                ),
-                child: AppIconLabel(
-                  leading: Icon(
+    return AppTooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() {
+          _hovered = true;
+          _hoverTrigger++;
+        }),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AppTactilePressable(
+          tier: AppTactileTier.row,
+          hapticTier: AppHapticTier.light,
+          focusBorderRadius: BorderRadius.circular(AppRadius.lg),
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: AppMotion.resolveDuration(
+              context,
+              AppMotionDurations.quick,
+            ),
+            curve: AppMotionCurves.smoothOut,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.smMd,
+              vertical: AppSpacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: _hovered
+                  ? colors.mutedBackground.withValues(
+                      alpha: AppOpacity.mutedHover,
+                    )
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppTactileIconMotion(
+                  semantic: AppTactileIconSemantic.none,
+                  triggerCount: _hoverTrigger,
+                  child: Icon(
                     Icons.arrow_back_rounded,
-                    size: 17,
-                    color: _isHovered
-                        ? colors.textPrimary
-                        : colors.textSecondary,
-                  ),
-                  label: widget.title,
-                  gap: AppSpacing.smMd,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                    letterSpacing: -0.2,
+                    size: 16,
+                    color: _hovered ? colors.primary : colors.textSecondary,
                   ),
                 ),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

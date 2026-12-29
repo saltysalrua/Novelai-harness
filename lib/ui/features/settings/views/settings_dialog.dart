@@ -508,7 +508,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
         segmentNotifier: _cloudSyncSegmentNotifier,
         showSegmentBar: false,
       ),
-      () => AboutSettingsTab(onCloseWindow: widget.viewModel.closeWindow),
+      () => AboutSettingsTab(
+        onCloseWindow: widget.viewModel.closeWindow,
+        controller: _settingsController,
+      ),
     ];
   }
 

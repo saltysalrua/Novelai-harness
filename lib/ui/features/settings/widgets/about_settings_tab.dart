@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -15,23 +16,38 @@ import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/developer/design_token_inspector_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_showcase_board_page.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/diagnostic_log_viewer_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/open_source_licenses_page.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
 
 /// 设置页「关于」标签页：
-/// 展示应用版本、运行环境、诊断复制与开源许可；
-/// 连续点击版本行或顶部徽标 7 次可解锁并直接进入开发者组件与动效自由画板。
+/// 展示应用版本、运行环境、诊断复制、诊断日志与存储巡检以及开源许可；
+/// 连续点击版本行或顶部徽标 7 次可在当前会话内解锁开发者画板、设计令牌巡检器与运行时调试工具。
 class AboutSettingsTab extends StatefulWidget {
   static const String appName = 'NovelAI Harness';
-  static const String appVersion = '0.9.0';
-  static const String buildNumber = '62';
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '0.9.0',
+  );
+  static const String buildNumber = String.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: '62',
+  );
+
+  /// 会话级开发者工具解锁状态（关闭设置弹窗后保持，重启应用重置）。
+  static final ValueNotifier<bool> _sessionDeveloperUnlocked =
+      ValueNotifier<bool>(false);
 
   final Future<void> Function()? onCloseWindow;
+  final SettingsController? controller;
 
-  const AboutSettingsTab({super.key, this.onCloseWindow});
+  const AboutSettingsTab({super.key, this.onCloseWindow, this.controller});
 
   @override
   State<AboutSettingsTab> createState() => _AboutSettingsTabState();
@@ -48,13 +64,19 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     AppSpacing.lg,
     AppSpacing.lg,
   );
+  static const List<double> _uiZoomPresets = <double>[
+    0.85,
+    1.0,
+    1.1,
+    1.25,
+    1.5,
+  ];
 
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
 
   int _tapCount = 0;
   int _logoMotionTrigger = 0;
-  bool _developerUnlocked = false;
   Timer? _resetTimer;
 
   @override
@@ -87,6 +109,12 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
 
   void _handleSecretTap() {
     _resetTimer?.cancel();
+    if (AboutSettingsTab._sessionDeveloperUnlocked.value) {
+      setState(() => _logoMotionTrigger++);
+      AppHaptics.light();
+      return;
+    }
+
     final nextCount = _tapCount + 1;
     setState(() {
       _tapCount = nextCount;
@@ -96,9 +124,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     if (nextCount >= _requiredTaps) {
       _tapCount = 0;
       AppHaptics.medium();
-      if (!_developerUnlocked) {
-        setState(() => _developerUnlocked = true);
-      }
+      AboutSettingsTab._sessionDeveloperUnlocked.value = true;
       showAppToast(
         context,
         message: context.l10n.aboutDeveloperUnlocked,
@@ -138,25 +164,92 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     );
   }
 
-  Future<void> _copyDiagnostics() async {
+  Future<void> _openDesignTokenInspector() {
+    AppHaptics.light();
+    return DesignTokenInspectorPage.show(
+      context,
+      onCloseWindow: widget.onCloseWindow,
+    );
+  }
+
+  Map<String, String> _buildRuntimeMetadata(BuildContext context) {
     final zoomPercent = (AppUiZoomController.instance.zoom.value * 100).round();
     final themeLabel = context.isDarkMode ? 'Dark' : 'Light';
-    final info = [
-      'App: ${AboutSettingsTab.appName} v$_versionText',
-      'Platform: $_platformLabel ($_buildModeLabel)',
-      'Theme: $themeLabel',
-      'UI Zoom: $zoomPercent%',
-    ].join('\n');
-    await Clipboard.setData(ClipboardData(text: info));
-    if (!mounted) return;
+    final mediaQuery = MediaQuery.of(context);
+    final viewport =
+        '${mediaQuery.size.width.round()}x${mediaQuery.size.height.round()} '
+        '@${mediaQuery.devicePixelRatio.toStringAsFixed(2)}x';
+    return <String, String>{
+      'App': '${AboutSettingsTab.appName} v$_versionText',
+      'Platform': '$_platformLabel ($_buildModeLabel)',
+      'Theme': themeLabel,
+      'UI Zoom': '$zoomPercent%',
+      'Viewport': viewport,
+    };
+  }
+
+  Future<void> _openDiagnosticViewer() {
     AppHaptics.light();
-    showAppToast(
+    return DiagnosticLogViewerPage.show(
       context,
-      message: context.l10n.aboutDiagnosticsCopied,
-      tone: AppToastTone.success,
-      alignment: _toastAlignment,
-      margin: _toastMargin,
+      controller: widget.controller,
+      runtimeMetadata: _buildRuntimeMetadata(context),
+      onCloseWindow: widget.onCloseWindow,
     );
+  }
+
+  Future<void> _copyDiagnostics() async {
+    try {
+      final runtimeMetadata = _buildRuntimeMetadata(context);
+
+      String payload;
+      final controller = widget.controller;
+      if (controller != null) {
+        final snapshot = await controller.loadDiagnosticsSnapshot();
+        payload = controller.formatDiagnosticsText(
+          runtimeMetadata: runtimeMetadata,
+          snapshot: snapshot,
+        );
+      } else {
+        final recentLogs = DiagnosticLogger.entries;
+        final lines = <String>[
+          for (final entry in runtimeMetadata.entries)
+            '${entry.key}: ${entry.value}',
+          'Buffered Logs: ${recentLogs.length}',
+          for (final entry in recentLogs.take(20))
+            '[${entry.timestamp.toUtc().toIso8601String()}] '
+                '${entry.level.name.toUpperCase()} '
+                '${entry.scope}: ${entry.message}',
+        ];
+        payload = lines.join('\n');
+      }
+
+      await Clipboard.setData(ClipboardData(text: payload));
+      if (!mounted) return;
+      AppHaptics.light();
+      showAppToast(
+        context,
+        message: context.l10n.aboutDiagnosticsCopied,
+        tone: AppToastTone.success,
+        alignment: _toastAlignment,
+        margin: _toastMargin,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AboutSettingsTab',
+        operation: 'copyDiagnostics',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: context.l10n.aboutDiagnosticsCopyFailed,
+        tone: AppToastTone.error,
+        alignment: _toastAlignment,
+        margin: _toastMargin,
+      );
+    }
   }
 
   void _openLicenses() {
@@ -168,6 +261,140 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         applicationVersion: _versionText,
         onCloseWindow: widget.onCloseWindow,
       ),
+    );
+  }
+
+  Widget _buildRuntimeDebugGroup(BuildContext context) {
+    final l10n = context.l10n;
+    final debug = AppDeveloperDebugController.instance;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        debug.listenable,
+        AppUiZoomController.instance.zoom,
+      ]),
+      builder: (context, _) {
+        final currentZoom = AppUiZoomController.instance.zoom.value;
+        final reduceOverride = debug.reduceMotionOverride.value;
+        final shadowOverride = debug.shadowScaleOverride.value;
+
+        return AppSettingGroup(
+          title: l10n.aboutRuntimeDebugSectionTitle,
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          children: [
+            AppSettingTile.switchTile(
+              title: l10n.aboutRuntimePerfOverlay,
+              value: debug.showPerformanceOverlay.value,
+              onChanged: (value) => debug.showPerformanceOverlay.value = value,
+            ),
+            AppSettingTile.switchTile(
+              title: l10n.aboutRuntimeViewportHud,
+              value: debug.showViewportHud.value,
+              onChanged: (value) => debug.showViewportHud.value = value,
+            ),
+            if (kDebugMode) ...[
+              AppSettingTile.switchTile(
+                title: l10n.aboutRuntimeRepaintRainbow,
+                value: debug.debugRepaintRainbow.value,
+                onChanged: (value) => debug.debugRepaintRainbow.value = value,
+              ),
+              AppSettingTile.switchTile(
+                title: l10n.aboutRuntimePaintSize,
+                value: debug.debugPaintSize.value,
+                onChanged: (value) => debug.debugPaintSize.value = value,
+              ),
+            ],
+            AppSettingTile(
+              title: l10n.aboutRuntimeReduceMotionOverride,
+              control: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  AppToolChip(
+                    label: l10n.aboutRuntimeFollowApp,
+                    isSelected: reduceOverride == null,
+                    onTap: () => debug.reduceMotionOverride.value = null,
+                  ),
+                  AppToolChip(
+                    label: 'Off',
+                    isSelected: reduceOverride == false,
+                    onTap: () => debug.reduceMotionOverride.value = false,
+                  ),
+                  AppToolChip(
+                    label: 'On',
+                    isSelected: reduceOverride == true,
+                    onTap: () => debug.reduceMotionOverride.value = true,
+                  ),
+                ],
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeShadowScaleOverride,
+              control: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  AppToolChip(
+                    label: l10n.aboutRuntimeFollowApp,
+                    isSelected: shadowOverride == null,
+                    onTap: () => debug.shadowScaleOverride.value = null,
+                  ),
+                  for (final (scale, label) in const [
+                    (0.0, '0.0×'),
+                    (1.0, '1.0×'),
+                    (1.75, '1.75×'),
+                  ])
+                    AppToolChip(
+                      label: label,
+                      isSelected: shadowOverride == scale,
+                      onTap: () => debug.shadowScaleOverride.value = scale,
+                    ),
+                ],
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeUiZoomPresets,
+              control: Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  for (final preset in _uiZoomPresets)
+                    AppToolChip(
+                      label: '${(preset * 100).round()}%',
+                      isSelected: (currentZoom - preset).abs() < 0.01,
+                      onTap: () {
+                        AppHaptics.selection();
+                        AppUiZoomController.instance.zoom.value = preset;
+                      },
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.sm,
+                AppSpacing.xs,
+                AppSpacing.sm,
+                AppSpacing.xs,
+              ),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: AppActionButton(
+                  label: l10n.aboutRuntimeResetAll,
+                  icon: Icons.restart_alt_rounded,
+                  variant: AppActionButtonVariant.outlined,
+                  onPressed: debug.hasAnyOverride
+                      ? () {
+                          AppHaptics.light();
+                          debug.resetAll();
+                        }
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -276,13 +503,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     key: const ValueKey('about_version_secret_row'),
                     title: l10n.aboutVersionLabel,
                     leadingIcon: Icons.tag_rounded,
-                    trailing: Text(
-                      _versionText,
-                      style: AppTheme.monoStyle(
-                        fontSize: 12.5,
-                        color: colors.textSecondary,
-                      ),
-                    ),
+                    valueText: _versionText,
+                    showChevron: false,
                     onTap: _handleSecretTap,
                   ),
                 ],
@@ -296,35 +518,22 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                   AppGroupedRowTile(
                     title: l10n.aboutPlatformLabel,
                     leadingIcon: Icons.devices_outlined,
-                    trailing: Text(
-                      _platformLabel,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: colors.textSecondary,
-                      ),
-                    ),
+                    valueText: _platformLabel,
+                    valueMonospace: false,
+                    showChevron: false,
                   ),
                   AppGroupedRowTile(
                     title: l10n.aboutBuildModeLabel,
                     leadingIcon: Icons.build_outlined,
-                    trailing: Text(
-                      _buildModeLabel,
-                      style: AppTheme.monoStyle(
-                        fontSize: 12.5,
-                        color: colors.textSecondary,
-                      ),
-                    ),
+                    valueText: _buildModeLabel,
+                    showChevron: false,
                   ),
                   AppGroupedRowTile(
                     title: l10n.aboutFrameworkLabel,
                     leadingIcon: Icons.widgets_outlined,
-                    trailing: Text(
-                      'Flutter · Material 3',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: colors.textSecondary,
-                      ),
-                    ),
+                    valueText: 'Flutter · Material 3',
+                    valueMonospace: false,
+                    showChevron: false,
                   ),
                 ],
               ),
@@ -338,7 +547,14 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                   AppGroupedRowTile(
                     title: l10n.aboutCopyDiagnostics,
                     leadingIcon: Icons.content_copy_rounded,
+                    showChevron: false,
                     onTap: () => unawaited(_copyDiagnostics()),
+                  ),
+                  AppGroupedRowTile(
+                    key: const ValueKey('about_diagnostic_viewer_entry'),
+                    title: l10n.aboutOpenDiagnosticViewer,
+                    leadingIcon: Icons.monitor_heart_outlined,
+                    onTap: () => unawaited(_openDiagnosticViewer()),
                   ),
                   AppGroupedRowTile(
                     title: l10n.aboutOpenLicenses,
@@ -348,30 +564,63 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                 ],
               ),
 
-              // 连点 7 次解锁后浮现的开发者画板快捷入口
-              AppPanelReveal(
-                visible: _developerUnlocked,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.lg),
-                  child: AppSettingGroup(
-                    title: l10n.aboutDeveloperBoardTitle,
-                    padding: const EdgeInsets.all(AppSpacing.xs),
-                    children: [
-                      AppGroupedRowTile(
-                        key: const ValueKey('about_developer_board_entry'),
-                        title: l10n.aboutDeveloperBoardTitle,
-                        leadingIcon: Icons.developer_board_rounded,
-                        trailing: AppActionButton(
-                          label: l10n.aboutDeveloperBoardOpen,
-                          icon: Icons.open_in_new_rounded,
-                          variant: AppActionButtonVariant.tonal,
-                          onPressed: () => unawaited(_openDeveloperBoard()),
-                        ),
-                        onTap: () => unawaited(_openDeveloperBoard()),
+              // 连点 7 次解锁后在当前会话内持久浮现的开发者工具区
+              ValueListenableBuilder<bool>(
+                valueListenable: AboutSettingsTab._sessionDeveloperUnlocked,
+                builder: (context, unlocked, _) {
+                  return AppPanelReveal(
+                    visible: unlocked,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppSettingGroup(
+                            title: l10n.aboutDeveloperBoardTitle,
+                            padding: const EdgeInsets.all(AppSpacing.xs),
+                            children: [
+                              AppGroupedRowTile(
+                                key: const ValueKey(
+                                  'about_developer_board_entry',
+                                ),
+                                title: l10n.aboutDeveloperBoardTitle,
+                                leadingIcon: Icons.developer_board_rounded,
+                                showChevron: false,
+                                trailing: AppActionButton(
+                                  label: l10n.aboutDeveloperBoardOpen,
+                                  icon: Icons.open_in_new_rounded,
+                                  variant: AppActionButtonVariant.tonal,
+                                  onPressed: () =>
+                                      unawaited(_openDeveloperBoard()),
+                                ),
+                                onTap: () => unawaited(_openDeveloperBoard()),
+                              ),
+                              AppGroupedRowTile(
+                                key: const ValueKey(
+                                  'about_design_token_inspector_entry',
+                                ),
+                                title: l10n.aboutDesignTokenInspectorTitle,
+                                leadingIcon: Icons.palette_outlined,
+                                showChevron: false,
+                                trailing: AppActionButton(
+                                  label: l10n.aboutDesignTokenInspectorOpen,
+                                  icon: Icons.open_in_new_rounded,
+                                  variant: AppActionButtonVariant.outlined,
+                                  onPressed: () =>
+                                      unawaited(_openDesignTokenInspector()),
+                                ),
+                                onTap: () =>
+                                    unawaited(_openDesignTokenInspector()),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildRuntimeDebugGroup(context),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

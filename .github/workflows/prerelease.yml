@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      build_number: ${{ steps.ver.outputs.build_number }}
       should_run: ${{ steps.ver.outputs.should_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,6 +101,7 @@ jobs:
 
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
+              out.write(f'build_number={build_number}\n')
               out.write(f'should_run={"true" if should_run else "false"}\n')
           print(f'解析到预发布版本号: {full_version} (should_run={should_run})')
           PY
@@ -130,6 +132,7 @@ jobs:
     uses: ./.github/workflows/_build-artifacts.yml
     with:
       version: ${{ needs.check.outputs.version }}
+      build_number: ${{ needs.check.outputs.build_number }}
       include_macos: false
       require_android_signing: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) }}
     secrets:

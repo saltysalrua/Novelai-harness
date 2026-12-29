@@ -121,19 +121,21 @@ class AppEdgeScrim extends StatelessWidget {
   }
 }
 
-/// 纵向滚动容器自适应上下边缘渐隐：
-/// 仅在上方或下方仍有可滚动内容时平滑显现对应方向的渐隐提示，
-/// 滚动到顶/底端后自动淡出，既避免硬切文字又清晰提示「可继续滑动」。
+/// 滚动容器自适应边缘渐隐（支持纵向与横向）：
+/// 仅在起始或末尾仍有可滚动内容时平滑显现对应方向的渐隐提示，
+/// 滚动到首/尾端后自动淡出，既避免硬切文字又清晰提示「可继续滑动」。
 class AppScrollFadeEdge extends StatefulWidget {
   final Widget child;
   final Color? scrimColor;
   final double height;
+  final Axis axis;
 
   const AppScrollFadeEdge({
     super.key,
     required this.child,
     this.scrimColor,
     this.height = AppEdgeScrim.heightScrollCue,
+    this.axis = Axis.vertical,
   });
 
   @override
@@ -141,10 +143,10 @@ class AppScrollFadeEdge extends StatefulWidget {
 }
 
 class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
-  final ValueNotifier<({bool top, bool bottom})> _edgesNotifier =
-      ValueNotifier<({bool top, bool bottom})>((top: false, bottom: false));
+  final ValueNotifier<({bool start, bool end})> _edgesNotifier =
+      ValueNotifier<({bool start, bool end})>((start: false, end: false));
   bool _postFrameScheduled = false;
-  ({bool top, bool bottom})? _pendingEdges;
+  ({bool start, bool end})? _pendingEdges;
 
   @override
   void dispose() {
@@ -153,10 +155,10 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
   }
 
   void _updateFromMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return;
+    if (metrics.axis != widget.axis) return;
     final next = (
-      top: metrics.extentBefore > 1.0,
-      bottom: metrics.extentAfter > 1.0,
+      start: metrics.extentBefore > 1.0,
+      end: metrics.extentAfter > 1.0,
     );
     if (next == _edgesNotifier.value && _pendingEdges == null) return;
     if (next == _pendingEdges) return;
@@ -183,6 +185,29 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
     });
   }
 
+  Widget _buildHorizontalScrim(BuildContext context, {required bool isStart}) {
+    final baseColor = widget.scrimColor ?? context.colors.cardBackground;
+    final resolvedColors = [
+      for (final alpha in AppEdgeScrim.scrollCueAlphas)
+        alpha >= 1.0 ? baseColor : baseColor.withValues(alpha: alpha),
+    ];
+    return IgnorePointer(
+      child: SizedBox(
+        width: widget.height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: isStart ? Alignment.centerLeft : Alignment.centerRight,
+              end: isStart ? Alignment.centerRight : Alignment.centerLeft,
+              stops: AppEdgeScrim.scrollCueStops,
+              colors: resolvedColors,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final duration = AppMotion.resolveDuration(
@@ -190,6 +215,7 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
       AppMotionDurations.quick,
     );
     final curve = AppMotion.resolveCurve(context, AppMotionCurves.smoothOut);
+    final isVertical = widget.axis == Axis.vertical;
 
     return NotificationListener<ScrollMetricsNotification>(
       onNotification: (notification) {
@@ -208,52 +234,89 @@ class _AppScrollFadeEdgeState extends State<AppScrollFadeEdge> {
         child: Stack(
           children: [
             widget.child,
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: ValueListenableBuilder<({bool top, bool bottom})>(
-                  valueListenable: _edgesNotifier,
-                  builder: (context, edges, child) => AnimatedOpacity(
-                    opacity: edges.top ? 1.0 : 0.0,
-                    duration: duration,
-                    curve: curve,
-                    child: child,
-                  ),
-                  child: AppEdgeScrim(
-                    side: AppEdgeScrimSide.top,
-                    height: widget.height,
-                    stops: AppEdgeScrim.scrollCueStops,
-                    alphas: AppEdgeScrim.scrollCueAlphas,
-                    scrimColor: widget.scrimColor,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: IgnorePointer(
-                child: ValueListenableBuilder<({bool top, bool bottom})>(
-                  valueListenable: _edgesNotifier,
-                  builder: (context, edges, child) => AnimatedOpacity(
-                    opacity: edges.bottom ? 1.0 : 0.0,
-                    duration: duration,
-                    curve: curve,
-                    child: child,
-                  ),
-                  child: AppEdgeScrim(
-                    side: AppEdgeScrimSide.bottom,
-                    height: widget.height,
-                    stops: AppEdgeScrim.scrollCueStops,
-                    alphas: AppEdgeScrim.scrollCueAlphas,
-                    scrimColor: widget.scrimColor,
+            if (isVertical) ...[
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<({bool start, bool end})>(
+                    valueListenable: _edgesNotifier,
+                    builder: (context, edges, child) => AnimatedOpacity(
+                      opacity: edges.start ? 1.0 : 0.0,
+                      duration: duration,
+                      curve: curve,
+                      child: child,
+                    ),
+                    child: AppEdgeScrim(
+                      side: AppEdgeScrimSide.top,
+                      height: widget.height,
+                      stops: AppEdgeScrim.scrollCueStops,
+                      alphas: AppEdgeScrim.scrollCueAlphas,
+                      scrimColor: widget.scrimColor,
+                    ),
                   ),
                 ),
               ),
-            ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<({bool start, bool end})>(
+                    valueListenable: _edgesNotifier,
+                    builder: (context, edges, child) => AnimatedOpacity(
+                      opacity: edges.end ? 1.0 : 0.0,
+                      duration: duration,
+                      curve: curve,
+                      child: child,
+                    ),
+                    child: AppEdgeScrim(
+                      side: AppEdgeScrimSide.bottom,
+                      height: widget.height,
+                      stops: AppEdgeScrim.scrollCueStops,
+                      alphas: AppEdgeScrim.scrollCueAlphas,
+                      scrimColor: widget.scrimColor,
+                    ),
+                  ),
+                ),
+              ),
+            ] else ...[
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<({bool start, bool end})>(
+                    valueListenable: _edgesNotifier,
+                    builder: (context, edges, child) => AnimatedOpacity(
+                      opacity: edges.start ? 1.0 : 0.0,
+                      duration: duration,
+                      curve: curve,
+                      child: child,
+                    ),
+                    child: _buildHorizontalScrim(context, isStart: true),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<({bool start, bool end})>(
+                    valueListenable: _edgesNotifier,
+                    builder: (context, edges, child) => AnimatedOpacity(
+                      opacity: edges.end ? 1.0 : 0.0,
+                      duration: duration,
+                      curve: curve,
+                      child: child,
+                    ),
+                    child: _buildHorizontalScrim(context, isStart: false),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -3820,7 +3820,7 @@
   "aboutCopyDiagnostics": "Copy Diagnostics",
   "aboutDiagnosticsCopied": "Diagnostics copied",
   "aboutOpenLicenses": "Open-Source Licenses",
-  "aboutDeveloperTapRemaining": "{count} more taps to open Developer Board",
+  "aboutDeveloperTapRemaining": "{count, plural, =1{1 more tap to open Developer Board} other{{count} more taps to open Developer Board}}",
   "@aboutDeveloperTapRemaining": {
     "placeholders": {
       "count": {
@@ -3831,12 +3831,52 @@
   "aboutDeveloperUnlocked": "Developer Board unlocked",
   "aboutDeveloperBoardTitle": "Developer Board",
   "aboutDeveloperBoardOpen": "Open Board",
+  "aboutDesignTokenInspectorTitle": "Design Token Inspector",
+  "aboutDesignTokenInspectorOpen": "Inspect",
+  "aboutRuntimeDebugSectionTitle": "Runtime Debug",
+  "aboutRuntimePerfOverlay": "Performance Overlay",
+  "aboutRuntimeViewportHud": "Viewport & Render HUD",
+  "aboutRuntimeRepaintRainbow": "Repaint Rainbow (Debug)",
+  "aboutRuntimePaintSize": "Layout Bounds (Debug)",
+  "aboutRuntimeReduceMotionOverride": "Reduced Motion Override",
+  "aboutRuntimeShadowScaleOverride": "Shadow Scale Override",
+  "aboutRuntimeUiZoomPresets": "UI Zoom Presets",
+  "aboutRuntimeResetAll": "Reset All Debug Overrides",
+  "aboutRuntimeFollowApp": "Follow App",
+  "aboutTokenCopied": "Copied {value}",
+  "@aboutTokenCopied": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutOpenDiagnosticViewer": "Diagnostic Logs & Storage",
+  "aboutDiagnosticsCopyFailed": "Failed to copy diagnostics",
+  "diagnosticsViewerTitle": "Sanitized Diagnostics & Storage",
+  "diagnosticsFilterAll": "All",
+  "diagnosticsFilterError": "Error",
+  "diagnosticsFilterInfo": "Info",
+  "diagnosticsSearchHint": "Search scope or message…",
+  "diagnosticsClearLogs": "Clear Logs",
+  "diagnosticsExportTxt": "Export .txt",
+  "diagnosticsExportJson": "Export .json",
+  "diagnosticsExported": "Diagnostics exported",
+  "diagnosticsExportFailed": "Failed to export diagnostics",
+  "diagnosticsStorageSection": "Storage & Secret Store",
+  "diagnosticsSecretStoreHealth": "Secret Store",
+  "diagnosticsSecretStoreHealthy": "Healthy",
+  "diagnosticsSecretStoreWarning": "Warning",
+  "diagnosticsLogsEmpty": "No sanitized diagnostic logs",
   "devBoardPointerTool": "Interact",
   "devBoardPanTool": "Pan",
   "devBoardResetView": "Center View",
   "devBoardResetLayout": "Reset Layout",
   "devBoardTriggerAll": "Trigger All",
   "devBoardExit": "Exit Board",
+  "devBoardZoomOut": "Zoom Out",
+  "devBoardZoomIn": "Zoom In",
+  "devBoardReduceMotionPreview": "Reduce Motion",
   "devBoardGroupButtons": "Buttons & Tactile",
   "devBoardGroupBadges": "Badges & Status",
   "devBoardGroupForms": "Forms & Inputs",
@@ -3845,13 +3885,19 @@
   "devBoardGroupMotionBasic": "Motion Lab · States",
   "devBoardGroupMotionReveal": "Motion Lab · Reveal",
   "devBoardGroupOverlays": "Overlays & Tokens",
+  "devBoardGroupLayoutChrome": "Layout & Split Chrome",
+  "devBoardGroupMediaDialogs": "Media, Surfaces & Dialogs",
+  "devBoardGroupMotionCurves": "Motion Curves & Timing",
+  "devBoardGroupBusinessShared": "Business · Shared Sync",
+  "devBoardGroupBusinessSettings": "Business · Settings",
+  "devBoardGroupBusinessStudio": "Business · Studio Mirror",
   "devBoardActionReplay": "Replay",
   "devBoardActionTrigger": "Trigger",
   "devBoardActionToggle": "Toggle",
   "devBoardActionPushBanner": "Push Banner",
   "devBoardActionClearBanners": "Clear",
   "licensesSearchHint": "Search packages…",
-  "licensesPackageCount": "{count} packages",
+  "licensesPackageCount": "{count, plural, =1{1 package} other{{count} packages}}",
   "@licensesPackageCount": {
     "placeholders": {
       "count": {
@@ -3859,7 +3905,7 @@
       }
     }
   },
-  "licensesEntryCount": "{count} licenses",
+  "licensesEntryCount": "{count, plural, =1{1 license} other{{count} licenses}}",
   "@licensesEntryCount": {
     "placeholders": {
       "count": {
@@ -3868,6 +3914,10 @@
     }
   },
   "licensesEmptySearch": "No matching packages",
+  "licensesEmptyList": "No open-source licenses found",
+  "licensesLoadError": "Failed to load open-source licenses",
+  "licensesRetry": "Retry",
+  "licensesClearSearch": "Clear Search",
   "licensesCopyAll": "Copy License",
   "licensesCopied": "License text copied"
 }

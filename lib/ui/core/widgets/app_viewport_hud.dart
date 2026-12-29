@@ -1,0 +1,226 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+
+/// Floating developer Viewport & Render Metrics HUD mounted inside
+/// `MaterialApp.builder` when [AppDeveloperDebugController.showViewportHud] is
+/// enabled.
+class AppViewportHud extends StatefulWidget {
+  const AppViewportHud({super.key});
+
+  @override
+  State<AppViewportHud> createState() => _AppViewportHudState();
+}
+
+class _AppViewportHudState extends State<AppViewportHud> {
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  void _clearImageCache() {
+    AppHaptics.light();
+    final cache = PaintingBinding.instance.imageCache;
+    cache.clear();
+    cache.clearLiveImages();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final mq = MediaQuery.of(context);
+    final logical = mq.size;
+    final dpr = mq.devicePixelRatio;
+    final physW = (logical.width * dpr).round();
+    final physH = (logical.height * dpr).round();
+    final tier = logical.width < 768 ? 'Narrow (<768)' : 'Desktop (>=768)';
+    final zoomPct = (AppUiZoomController.instance.zoom.value * 100).round();
+    final maxFps = AppFrameRateController.instance.maxFps.value;
+    final fpsCapLabel = maxFps <= 0 ? 'Auto' : '$maxFps FPS';
+    final displayHz =
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .displays
+            .firstOrNull
+            ?.refreshRate ??
+        0.0;
+    final refreshLabel = displayHz > 0 ? '${displayHz.round()} Hz' : '--';
+    final imageCache = PaintingBinding.instance.imageCache;
+    final cacheCount = imageCache.currentSize;
+    final cacheMaxCount = imageCache.maximumSize;
+    final cacheMb = (imageCache.currentSizeBytes / (1024 * 1024))
+        .toStringAsFixed(1);
+    final cacheMaxMb = (imageCache.maximumSizeBytes / (1024 * 1024))
+        .toStringAsFixed(0);
+
+    final mono = AppTheme.monoStyle(fontSize: 11, color: colors.textPrimary);
+    final labelStyle = TextStyle(
+      fontSize: 10.5,
+      color: colors.textMuted,
+      fontWeight: FontWeight.w500,
+    );
+
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Material(
+            type: MaterialType.transparency,
+            child: AppFloatingDock(
+              surface: AppFloatingDockSurface.glassDock,
+              padding: const EdgeInsets.all(AppSpacing.smMd),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 276),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.monitor_heart_outlined,
+                          size: 14,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        Expanded(
+                          child: Text(
+                            'Viewport HUD',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        AppIconButton(
+                          icon: Icons.close_rounded,
+                          size: 22,
+                          iconSize: 14,
+                          variant: AppIconButtonVariant.ghost,
+                          onPressed: () {
+                            AppDeveloperDebugController
+                                    .instance
+                                    .showViewportHud
+                                    .value =
+                                false;
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    _HudRow(
+                      label: 'Logical',
+                      value:
+                          '${logical.width.toStringAsFixed(0)} × ${logical.height.toStringAsFixed(0)} dp',
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    _HudRow(
+                      label: 'Physical',
+                      value: '$physW × $physH px (${dpr.toStringAsFixed(2)}x)',
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    _HudRow(
+                      label: 'Tier',
+                      value: tier,
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    _HudRow(
+                      label: 'UI Zoom',
+                      value: '$zoomPct%',
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    _HudRow(
+                      label: 'FPS / Display',
+                      value: '$fpsCapLabel · $refreshLabel',
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    _HudRow(
+                      label: 'ImageCache',
+                      value:
+                          '$cacheCount/$cacheMaxCount · ${cacheMb}MB/${cacheMaxMb}MB',
+                      labelStyle: labelStyle,
+                      valueStyle: mono,
+                    ),
+                    const SizedBox(height: AppSpacing.xsSm),
+                    AppActionButton(
+                      label: 'Clear ImageCache',
+                      icon: Icons.cleaning_services_outlined,
+                      variant: AppActionButtonVariant.tonal,
+                      onPressed: _clearImageCache,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HudRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final TextStyle labelStyle;
+  final TextStyle valueStyle;
+
+  const _HudRow({
+    required this.label,
+    required this.value,
+    required this.labelStyle,
+    required this.valueStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+      child: Row(
+        children: [
+          Text(label, style: labelStyle),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: valueStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

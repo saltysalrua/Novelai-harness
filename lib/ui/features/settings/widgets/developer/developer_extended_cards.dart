@@ -1,0 +1,831 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_autocomplete_panel.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
+import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
+import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
+import 'package:novelai_harness/ui/core/widgets/app_resize_divider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/resizable_three_split_view.dart';
+import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
+
+/// 1x1 像素演示用 PNG（纯内存字节，无磁盘或网络依赖）
+final Uint8List _kDemoPngBytes = Uint8List.fromList(const <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG signature
+  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, // IHDR
+  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+  0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, // IDAT
+  0x54, 0x08, 0xD7, 0x63, 0x60, 0x80, 0x98, 0x01,
+  0x00, 0x01, 0x29, 0x00, 0x9D, 0x89, 0x49, 0x2F,
+  0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, // IEND
+  0xAE, 0x42, 0x60, 0x82,
+]);
+
+/// 扩展原子节点 1：布局分栏、边缘渐隐、稳定滚动条与全部 5 种浮动坞表面预设
+class DeveloperLayoutChromeShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperLayoutChromeShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperLayoutChromeShowcase> createState() =>
+      _DeveloperLayoutChromeShowcaseState();
+}
+
+class _DeveloperLayoutChromeShowcaseState
+    extends State<DeveloperLayoutChromeShowcase> {
+  final ScrollController _stableScrollController = ScrollController();
+  bool _leftCollapsed = false;
+  double _resizeTrackWidth = 140;
+
+  @override
+  void didUpdateWidget(covariant DeveloperLayoutChromeShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() => _leftCollapsed = !_leftCollapsed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _stableScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'ResizableThreeSplitView & AppResizeDivider',
+          trailing: AppActionButton(
+            label: _leftCollapsed ? 'Expand L' : 'Collapse L',
+            variant: AppActionButtonVariant.ghost,
+            onPressed: () => setState(() => _leftCollapsed = !_leftCollapsed),
+          ),
+        ),
+        Container(
+          height: 108,
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ResizableThreeSplitView(
+            initialLeftWidth: 96,
+            minLeftWidth: 72,
+            maxLeftWidth: 132,
+            minCenterWidth: 110,
+            initialRightWidth: 96,
+            minRightWidth: 72,
+            maxRightWidth: 132,
+            leftCollapsed: _leftCollapsed,
+            leftChild: _SplitPaneBox(label: 'Left', color: colors.primaryTint),
+            centerChild: _SplitPaneBox(
+              label: 'Center',
+              color: colors.cardBackground,
+            ),
+            rightChild: _SplitPaneBox(
+              label: 'Right',
+              color: colors.mutedBackground,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Container(
+          height: 36,
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: _resizeTrackWidth,
+                child: Center(
+                  child: Text(
+                    '${_resizeTrackWidth.round()}px',
+                    style: AppTheme.monoStyle(
+                      fontSize: 11,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+              AppResizeDivider(
+                axis: Axis.horizontal,
+                tooltip: 'Drag to resize',
+                onDelta: (delta) => setState(() {
+                  _resizeTrackWidth = (_resizeTrackWidth + delta).clamp(
+                    80.0,
+                    260.0,
+                  );
+                }),
+                onReset: () => setState(() => _resizeTrackWidth = 140),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    'AppResizeDivider',
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'Scrims, AppScrollFadeEdge & StableScrollbar',
+        ),
+        Container(
+          height: 136,
+          decoration: BoxDecoration(
+            color: colors.cardBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              AppFloatingHeaderScrimShell(
+                scrimHeight: 38,
+                fit: StackFit.expand,
+                header: AppFloatingHeaderScrim(
+                  scrimHeight: 38,
+                  useSafeArea: false,
+                  smooth: true,
+                  header: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.xsSm,
+                    ),
+                    child: Text(
+                      'Floating Header Scrim',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+                child: AppScrollFadeEdge(
+                  height: AppEdgeScrim.heightXs,
+                  child: StableScrollbar(
+                    controller: _stableScrollController,
+                    child: ListView.builder(
+                      controller: _stableScrollController,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.smMd,
+                        AppSpacing.xxl + AppSpacing.sm,
+                        AppSpacing.smMd,
+                        AppSpacing.xxl + AppSpacing.sm,
+                      ),
+                      itemCount: 8,
+                      itemBuilder: (context, index) => Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                        child: Text(
+                          'Scrollable Row #${index + 1}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: AppFloatingFooterScrim(
+                  scrimHeight: 34,
+                  useSafeArea: false,
+                  footer: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: AppSpacing.xs,
+                    ),
+                    child: Text(
+                      'Floating Footer Scrim',
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppFloatingDockSurface (5 presets)',
+        ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final surface in AppFloatingDockSurface.values)
+              AppFloatingDock(
+                surface: surface,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                  vertical: AppSpacing.xsSm,
+                ),
+                child: Text(
+                  surface.name,
+                  style: AppTheme.monoStyle(
+                    fontSize: 11,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SplitPaneBox extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _SplitPaneBox({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: color,
+      alignment: Alignment.center,
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: context.colors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// 扩展原子节点 2：媒体缩略图、拖拽覆盖层、弹窗外壳、自动补全与基础排版表面
+class DeveloperMediaDialogsShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperMediaDialogsShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperMediaDialogsShowcase> createState() =>
+      _DeveloperMediaDialogsShowcaseState();
+}
+
+class _DeveloperMediaDialogsShowcaseState
+    extends State<DeveloperMediaDialogsShowcase> {
+  bool _isDraggingDrop = false;
+  bool _overlayVisible = true;
+  bool _thumbSelected = true;
+  bool _numericFocused = true;
+  int _autocompleteIndex = 0;
+
+  static const List<String> _suggestions = <String>[
+    'masterpiece, best quality',
+    'cinematic lighting, depth of field',
+    'soft pastel palette, painterly',
+  ];
+
+  @override
+  void didUpdateWidget(covariant DeveloperMediaDialogsShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() {
+        _isDraggingDrop = !_isDraggingDrop;
+        _overlayVisible = !_overlayVisible;
+        _thumbSelected = !_thumbSelected;
+        _autocompleteIndex = (_autocompleteIndex + 1) % _suggestions.length;
+      });
+    }
+  }
+
+  Future<void> _openDialogScaffoldDemo() {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AppDialogScaffold(
+        title: 'AppDialogScaffold',
+        subtitle: 'minimalChrome: true',
+        width: 440,
+        minimalChrome: true,
+        onClose: () => Navigator.of(ctx).pop(),
+        body: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Text(
+            'Unified modal dialog scaffold with two-stage Escape guard and minimal chrome.',
+            style: TextStyle(fontSize: 13, color: ctx.colors.textSecondary),
+          ),
+        ),
+        actions: [
+          AppActionButton(
+            label: 'Close',
+            variant: AppActionButtonVariant.primary,
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openSplitPreviewDemo() {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AppSplitPreviewDialog(
+        width: 680,
+        height: 420,
+        onClose: () => Navigator.of(ctx).pop(),
+        previewPane: Container(
+          color: ctx.colors.elevatedBackground,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image_outlined, size: 40),
+        ),
+        detailPane: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AppSectionHeader(
+                title: 'AppSplitPreviewDialog',
+                subtitle: '9:11 desktop split with <720px narrow fallback',
+              ),
+              const Spacer(),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AppActionButton(
+                  label: 'Close',
+                  variant: AppActionButtonVariant.primary,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        narrowBuilder: (ctx, _) => Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.image_outlined, size: 32),
+              const SizedBox(height: AppSpacing.md),
+              AppActionButton(
+                label: 'Close',
+                variant: AppActionButtonVariant.primary,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AppSectionHeader(
+          title: 'AppSectionHeader & Media',
+          subtitle: 'AppThumbnailCard, AppBoundedImage & AppDropTargetOverlay',
+        ),
+        Row(
+          children: [
+            SizedBox(
+              width: 84,
+              child: AppThumbnailCard(
+                imageBytes: _kDemoPngBytes,
+                isSelected: _thumbSelected,
+                badgeLabel: 'PNG',
+                onTap: () => setState(() => _thumbSelected = !_thumbSelected),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: colors.elevatedBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: colors.borderSubtle),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppBoundedImage(
+                    bytes: _kDemoPngBytes,
+                    cacheWidth: 64,
+                    fit: BoxFit.cover,
+                  ),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: double.infinity,
+                      color: colors.cardBackground.withValues(
+                        alpha: AppOpacity.mutedHoverStrong,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xxs,
+                      ),
+                      child: Text(
+                        'Bounded',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => _isDraggingDrop = !_isDraggingDrop),
+                child: Container(
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: colors.elevatedBackground,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(color: colors.borderSubtle),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Center(
+                        child: Text(
+                          'Tap to toggle DropOverlay',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ),
+                      AppDropTargetOverlay(
+                        isDragging: _isDraggingDrop,
+                        title: 'Drop Image',
+                        subtitle: 'Import metadata',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppDialogScaffold & AppSplitPreviewDialog',
+        ),
+        AppControlFlow(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            AppActionButton(
+              label: 'DialogScaffold',
+              icon: Icons.web_asset_outlined,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: () => unawaited(_openDialogScaffoldDemo()),
+            ),
+            AppActionButton(
+              label: 'SplitPreview',
+              icon: Icons.vertical_split_outlined,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: () => unawaited(_openSplitPreviewDemo()),
+            ),
+            AppActionButton(
+              label: _overlayVisible ? 'Hide Shell' : 'Show Shell',
+              variant: AppActionButtonVariant.tonal,
+              onPressed: () =>
+                  setState(() => _overlayVisible = !_overlayVisible),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppOverlayTransitionShell(
+          visible: _overlayVisible,
+          child: AppAutocompletePanel<String>(
+            items: _suggestions,
+            selectedIndex: _autocompleteIndex,
+            maxHeight: 116,
+            onSelect: (item) {
+              final idx = _suggestions.indexOf(item);
+              if (idx >= 0) setState(() => _autocompleteIndex = idx);
+            },
+            onHover: (idx) => setState(() => _autocompleteIndex = idx),
+            itemBuilder: (ctx, item, idx, selected) => Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smMd,
+                vertical: AppSpacing.xsSm,
+              ),
+              color: selected ? ctx.colors.primaryTint : Colors.transparent,
+              child: Text(
+                item,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: selected ? ctx.colors.primary : ctx.colors.textPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppTactileSurface & AppNumericInputFrame',
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: AppTactileSurface(
+                tier: AppTactileTier.row,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                backgroundColor: colors.elevatedBackground,
+                borderColor: colors.borderSubtle,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.smMd,
+                  vertical: AppSpacing.sm,
+                ),
+                onTap: () => setState(() => _numericFocused = !_numericFocused),
+                child: Text(
+                  'AppTactileSurface (tap)',
+                  style: TextStyle(fontSize: 11.5, color: colors.textPrimary),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            AppNumericInputFrame(
+              width: 92,
+              height: 34,
+              isFocused: _numericFocused,
+              alignment: Alignment.center,
+              child: Text(
+                '1024',
+                style: AppTheme.monoStyle(
+                  fontSize: 12,
+                  color: colors.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 扩展原子节点 3：动效曲线与反向翻转曲线巡检器（仅使用几何位移，避免过冲曲线进入透明/模糊通道）
+class DeveloperMotionCurvesShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperMotionCurvesShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperMotionCurvesShowcase> createState() =>
+      _DeveloperMotionCurvesShowcaseState();
+}
+
+class _DeveloperMotionCurvesShowcaseState
+    extends State<DeveloperMotionCurvesShowcase>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppMotionDurations.verySlow,
+  );
+  bool _atEnd = false;
+
+  static const List<({String name, Curve curve, String tag})> _curves = [
+    (name: 'smoothOut', curve: AppMotionCurves.smoothOut, tag: 'standard'),
+    (name: 'decelerate', curve: AppMotionCurves.decelerate, tag: 'standard'),
+    (
+      name: 'desktopMorph',
+      curve: AppMotionCurves.desktopMorph,
+      tag: 'standard',
+    ),
+    (name: 'bounce', curve: AppMotionCurves.bounce, tag: 'overshoot'),
+    (
+      name: 'tactileBounce',
+      curve: AppMotionCurves.tactileBounce,
+      tag: 'overshoot',
+    ),
+    (name: 'segmentSnap', curve: AppMotionCurves.segmentSnap, tag: 'overshoot'),
+    (
+      name: 'smoothOutReverse',
+      curve: AppMotionCurves.smoothOutReverse,
+      tag: 'flipped',
+    ),
+    (
+      name: 'closeEaseReverse',
+      curve: AppMotionCurves.closeEaseReverse,
+      tag: 'flipped',
+    ),
+    (
+      name: 'morphOutReverse',
+      curve: AppMotionCurves.morphOutReverse,
+      tag: 'flipped',
+    ),
+  ];
+
+  @override
+  void didUpdateWidget(covariant DeveloperMotionCurvesShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      _replay();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _replay() {
+    final duration = AppMotion.resolveDuration(
+      context,
+      AppMotionDurations.verySlow,
+    );
+    _controller.duration = duration;
+    setState(() => _atEnd = !_atEnd);
+    if (duration == Duration.zero) {
+      _controller.value = _atEnd ? 1.0 : 0.0;
+    } else if (_atEnd) {
+      _controller.forward(from: 0.0);
+    } else {
+      _controller.reverse(from: 1.0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'AppMotionCurves · Geometry-Only Tracks',
+          trailing: AppActionButton(
+            label: l10n.devBoardActionReplay,
+            icon: Icons.replay_rounded,
+            variant: AppActionButtonVariant.tonal,
+            onPressed: _replay,
+          ),
+        ),
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final item in _curves)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xsSm),
+                    child: _CurveTrackRow(
+                      name: item.name,
+                      tag: item.tag,
+                      progress: item.curve.transform(_controller.value),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Overshoot curves drive Transform.translate only (never Opacity or blur).',
+          style: TextStyle(fontSize: 11, color: colors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+class _CurveTrackRow extends StatelessWidget {
+  final String name;
+  final String tag;
+  final double progress;
+
+  const _CurveTrackRow({
+    required this.name,
+    required this.tag,
+    required this.progress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final dotColor = switch (tag) {
+      'overshoot' => colors.warning,
+      'flipped' => colors.info,
+      _ => colors.primary,
+    };
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 126,
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.monoStyle(fontSize: 11, color: colors.textPrimary),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const dotSize = 10.0;
+              final travel = (constraints.maxWidth - dotSize - 24).clamp(
+                16.0,
+                double.infinity,
+              );
+              final dx = 12 + progress * travel;
+              return Container(
+                height: 20,
+                decoration: BoxDecoration(
+                  color: colors.elevatedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: colors.borderSubtle),
+                ),
+                alignment: Alignment.centerLeft,
+                child: Transform.translate(
+                  offset: Offset(dx, 0),
+                  child: Container(
+                    width: dotSize,
+                    height: dotSize,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        AppBadge(
+          label: tag,
+          variant: tag == 'overshoot'
+              ? AppBadgeVariant.warning
+              : (tag == 'flipped'
+                    ? AppBadgeVariant.neutral
+                    : AppBadgeVariant.primary),
+          shape: AppBadgeShape.pill,
+          animate: false,
+        ),
+      ],
+    );
+  }
+}

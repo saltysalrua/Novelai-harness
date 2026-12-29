@@ -1,0 +1,580 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
+import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
+
+enum _LogLevelFilter { all, error, info }
+
+/// In-app Sanitized Diagnostic Log & Storage Inspector accessible from About.
+class DiagnosticLogViewerPage extends StatefulWidget {
+  final SettingsController? controller;
+  final Map<String, String> runtimeMetadata;
+  final Future<void> Function()? onCloseWindow;
+
+  const DiagnosticLogViewerPage({
+    super.key,
+    required this.controller,
+    required this.runtimeMetadata,
+    this.onCloseWindow,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required SettingsController? controller,
+    required Map<String, String> runtimeMetadata,
+    Future<void> Function()? onCloseWindow,
+  }) {
+    AppTooltipCoordinator.dismissAll();
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final capturedThemes = InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    );
+    return navigator.push<void>(
+      PageRouteBuilder<void>(
+        transitionDuration: AppMotion.shouldReduceMotion(context)
+            ? Duration.zero
+            : AppMotionDurations.fast,
+        reverseTransitionDuration: AppMotion.shouldReduceMotion(context)
+            ? Duration.zero
+            : AppMotionDurations.quick,
+        pageBuilder: (ctx, _, _) => capturedThemes.wrap(
+          DiagnosticLogViewerPage(
+            controller: controller,
+            runtimeMetadata: runtimeMetadata,
+            onCloseWindow: onCloseWindow,
+          ),
+        ),
+        transitionsBuilder: (ctx, animation, _, child) {
+          if (AppMotion.shouldReduceMotion(ctx)) return child;
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: AppMotionCurves.smoothOut,
+            reverseCurve: AppMotionCurves.closeEaseReverse,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(
+                begin: AppMotionScales.modal,
+                end: 1.0,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  State<DiagnosticLogViewerPage> createState() =>
+      _DiagnosticLogViewerPageState();
+}
+
+class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
+  late final SmoothWheelScrollController _scrollController =
+      SmoothWheelScrollController();
+  final TextEditingController _searchController = TextEditingController();
+
+  _LogLevelFilter _filter = _LogLevelFilter.all;
+  String _query = '';
+  List<DiagnosticLogEntry> _entries = DiagnosticLogger.entries;
+  AppDiagnosticsSnapshot? _snapshot;
+  bool _loadingSnapshot = false;
+
+  @override
+  void initState() {
+    super.initState();
+    DiagnosticLogger.addListener(_onLogsChanged);
+    unawaited(_loadSnapshot());
+  }
+
+  @override
+  void dispose() {
+    DiagnosticLogger.removeListener(_onLogsChanged);
+    _scrollController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onLogsChanged() {
+    if (!mounted) return;
+    setState(() => _entries = DiagnosticLogger.entries);
+  }
+
+  Future<void> _loadSnapshot() async {
+    final controller = widget.controller;
+    if (controller == null) return;
+    setState(() => _loadingSnapshot = true);
+    try {
+      final snapshot = await controller.loadDiagnosticsSnapshot();
+      if (!mounted) return;
+      setState(() {
+        _snapshot = snapshot;
+        _loadingSnapshot = false;
+      });
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'DiagnosticLogViewerPage',
+        operation: 'loadSnapshot',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(() => _loadingSnapshot = false);
+      }
+    }
+  }
+
+  List<DiagnosticLogEntry> get _filteredEntries {
+    final normalized = _query.trim().toLowerCase();
+    return _entries.reversed
+        .where((entry) {
+          final levelOk = switch (_filter) {
+            _LogLevelFilter.all => true,
+            _LogLevelFilter.error => entry.level == DiagnosticLogLevel.error,
+            _LogLevelFilter.info => entry.level == DiagnosticLogLevel.info,
+          };
+          if (!levelOk) return false;
+          if (normalized.isEmpty) return true;
+          return entry.scope.toLowerCase().contains(normalized) ||
+              entry.operation.toLowerCase().contains(normalized) ||
+              entry.message.toLowerCase().contains(normalized);
+        })
+        .toList(growable: false);
+  }
+
+  Future<void> _copyText(String text, String successMessage) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (!mounted) return;
+      AppHaptics.light();
+      showAppToast(
+        context,
+        message: successMessage,
+        tone: AppToastTone.success,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'DiagnosticLogViewerPage',
+        operation: 'copyText',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: context.l10n.aboutDiagnosticsCopyFailed,
+        tone: AppToastTone.error,
+      );
+    }
+  }
+
+  Future<void> _copyAllSummary() async {
+    final controller = widget.controller;
+    final text = controller != null
+        ? controller.formatDiagnosticsText(
+            runtimeMetadata: widget.runtimeMetadata,
+            snapshot: _snapshot,
+            logs: _entries,
+          )
+        : [
+            for (final e in widget.runtimeMetadata.entries)
+              '${e.key}: ${e.value}',
+            for (final log in _entries) log.formattedLine,
+          ].join('\n');
+    await _copyText(text, context.l10n.aboutDiagnosticsCopied);
+  }
+
+  Future<void> _export(DiagnosticExportFormat format) async {
+    final controller = widget.controller;
+    if (controller == null) return;
+    try {
+      final savedPath = await controller.exportDiagnosticsFile(
+        format: format,
+        runtimeMetadata: widget.runtimeMetadata,
+        snapshot: _snapshot,
+        logs: _entries,
+        dialogTitle: context.l10n.diagnosticsViewerTitle,
+      );
+      if (!mounted || savedPath == null) return;
+      AppHaptics.light();
+      showAppToast(
+        context,
+        message: context.l10n.diagnosticsExported,
+        tone: AppToastTone.success,
+      );
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'DiagnosticLogViewerPage',
+        operation: 'exportDiagnostics',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: context.l10n.diagnosticsExportFailed,
+        tone: AppToastTone.error,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final filtered = _filteredEntries;
+    final showCustomTitleBar =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux);
+
+    return Scaffold(
+      backgroundColor: colors.canvasBackground,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showCustomTitleBar)
+            CustomTitleBar(onCloseWindow: widget.onCloseWindow),
+          Expanded(
+            child: SafeArea(
+              top: !showCustomTitleBar,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.md,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppIconButton(
+                          icon: Icons.arrow_back_rounded,
+                          size: 32,
+                          iconSize: 18,
+                          radius: AppRadius.pill,
+                          variant: AppIconButtonVariant.tonal,
+                          tooltip: l10n.close,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                        Text(
+                          l10n.diagnosticsViewerTitle,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        AppActionButton(
+                          label: l10n.aboutCopyDiagnostics,
+                          icon: Icons.content_copy_rounded,
+                          variant: AppActionButtonVariant.tonal,
+                          onPressed: () => unawaited(_copyAllSummary()),
+                        ),
+                        if (widget.controller != null) ...[
+                          AppActionButton(
+                            label: l10n.diagnosticsExportTxt,
+                            icon: Icons.download_rounded,
+                            variant: AppActionButtonVariant.outlined,
+                            onPressed: () =>
+                                unawaited(_export(DiagnosticExportFormat.txt)),
+                          ),
+                          AppActionButton(
+                            label: l10n.diagnosticsExportJson,
+                            icon: Icons.data_object_rounded,
+                            variant: AppActionButtonVariant.outlined,
+                            onPressed: () =>
+                                unawaited(_export(DiagnosticExportFormat.json)),
+                          ),
+                        ],
+                        AppActionButton(
+                          label: l10n.diagnosticsClearLogs,
+                          icon: Icons.delete_sweep_outlined,
+                          variant: AppActionButtonVariant.ghost,
+                          onPressed: () {
+                            AppHaptics.light();
+                            DiagnosticLogger.clearEntries();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_snapshot != null || _loadingSnapshot)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: AppSoftContainer(
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        elevation: AppSurfaceElevation.surface,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.diagnosticsStorageSection,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                if (_snapshot case final snap?)
+                                  AppBadge(
+                                    label:
+                                        '${l10n.diagnosticsSecretStoreHealth}: ${snap.isSecretStoreHealthy ? l10n.diagnosticsSecretStoreHealthy : l10n.diagnosticsSecretStoreWarning}',
+                                    variant: snap.isSecretStoreHealthy
+                                        ? AppBadgeVariant.success
+                                        : AppBadgeVariant.warning,
+                                    shape: AppBadgeShape.pill,
+                                    animate: false,
+                                  ),
+                              ],
+                            ),
+                            if (_snapshot case final snap?) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              for (final dir in snap.directories)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    bottom: AppSpacing.xs,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 96,
+                                        child: Text(
+                                          dir.key,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: colors.textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          dir.available ? dir.path : '--',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTheme.monoStyle(
+                                            fontSize: 11,
+                                            color: colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (snap.secretStoreWarning case final warning?)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.xs,
+                                  ),
+                                  child: Text(
+                                    warning,
+                                    style: AppTheme.monoStyle(
+                                      fontSize: 11,
+                                      color: colors.warning,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppSegmentedPillBar<_LogLevelFilter>(
+                          selectedValue: _filter,
+                          variant: AppPillVariant.soft,
+                          items: [
+                            AppSegmentedItem(
+                              value: _LogLevelFilter.all,
+                              label: l10n.diagnosticsFilterAll,
+                            ),
+                            AppSegmentedItem(
+                              value: _LogLevelFilter.error,
+                              label: l10n.diagnosticsFilterError,
+                            ),
+                            AppSegmentedItem(
+                              value: _LogLevelFilter.info,
+                              label: l10n.diagnosticsFilterInfo,
+                            ),
+                          ],
+                          onValueChanged: (next) =>
+                              setState(() => _filter = next),
+                        ),
+                        SizedBox(
+                          width: 280,
+                          child: AppSearchField(
+                            controller: _searchController,
+                            hintText: l10n.diagnosticsSearchHint,
+                            debounceDuration: const Duration(milliseconds: 100),
+                            onChanged: (v) => setState(() => _query = v),
+                            onClear: () => setState(() => _query = ''),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: filtered.isEmpty
+                        ? Center(
+                            child: AppEmptyState(
+                              icon: Icons.article_outlined,
+                              title: l10n.diagnosticsLogsEmpty,
+                              isCompact: true,
+                            ),
+                          )
+                        : ListView.separated(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
+                              AppSpacing.xs,
+                              AppSpacing.lg,
+                              AppSpacing.xxl,
+                            ),
+                            itemCount: filtered.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: AppSpacing.xsSm),
+                            itemBuilder: (context, index) {
+                              final entry = filtered[index];
+                              final isError =
+                                  entry.level == DiagnosticLogLevel.error;
+                              return AppSoftContainer(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                elevation: AppSurfaceElevation.surface,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        AppBadge(
+                                          label: isError ? 'ERROR' : 'INFO',
+                                          variant: isError
+                                              ? AppBadgeVariant.error
+                                              : AppBadgeVariant.primary,
+                                          shape: AppBadgeShape.pill,
+                                          fontSize: 10,
+                                          animate: false,
+                                        ),
+                                        const SizedBox(width: AppSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            '[${entry.scope}] ${entry.operation}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: colors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          entry.timestamp
+                                              .toIso8601String()
+                                              .split('.')
+                                              .first,
+                                          style: AppTheme.monoStyle(
+                                            fontSize: 10.5,
+                                            color: colors.textMuted,
+                                          ),
+                                        ),
+                                        const SizedBox(width: AppSpacing.xs),
+                                        AppIconButton(
+                                          icon: Icons.content_copy_rounded,
+                                          size: 24,
+                                          iconSize: 13,
+                                          variant: AppIconButtonVariant.ghost,
+                                          tooltip: l10n.aboutCopyDiagnostics,
+                                          onPressed: () => unawaited(
+                                            _copyText(
+                                              entry.stackTracePreview != null
+                                                  ? '${entry.formattedLine}\n${entry.stackTracePreview}'
+                                                  : entry.formattedLine,
+                                              l10n.aboutDiagnosticsCopied,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.xsSm),
+                                    SelectableText(
+                                      entry.message,
+                                      style: AppTheme.monoStyle(
+                                        fontSize: 11.5,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                    if (entry.stackTracePreview
+                                        case final stack?) ...[
+                                      const SizedBox(height: AppSpacing.xs),
+                                      SelectableText(
+                                        stack,
+                                        style: AppTheme.monoStyle(
+                                          fontSize: 10.5,
+                                          color: colors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

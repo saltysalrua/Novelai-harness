@@ -167,9 +167,11 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
                         : colors.borderDefault),
               width: _isDragging ? 1.5 : 1.0,
             ),
-            boxShadow: _isDragging
-                ? context.shadowElevated
-                : context.shadowSurface,
+            boxShadow: context.isFlatShadowMode
+                ? const <BoxShadow>[]
+                : (_isDragging
+                      ? context.shadowElevated
+                      : context.shadowSurface),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(
