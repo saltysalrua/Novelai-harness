@@ -7,10 +7,24 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+
+/// Gemini 风格时间线左侧轨道几何常量：图标中心与竖线精确共轴 (x = 9.0)，文字统一左起 x = 28.0
+const double kChatTimelineTrackWidth = 18.0;
+const double kChatTimelineTrackGap = 10.0;
+const double kChatTimelineContentIndent =
+    kChatTimelineTrackWidth + kChatTimelineTrackGap;
+const double kChatTimelineTrackAxisOffset = 8.5;
+const double kChatTimelineThoughtTextIndent = kChatTimelineContentIndent - 9.5;
+
+/// 工具与状态行左侧图标盒高度与纵向轨道节点中心（headerPadding.top = 2 + 10 = 12.0）
+const double kChatTimelineNodeBoxHeight = 20.0;
+const double kChatTimelineNodeAxisCenterY =
+    AppSpacing.xxs + kChatTimelineNodeBoxHeight / 2;
 
 /// 一轮 Agent 响应内的统一过程步骤模型（跨多条中间助手/工具消息聚合）
 sealed class AgentProcessStep {
@@ -223,13 +237,16 @@ class _CollapsibleTileState extends State<CollapsibleTile>
             mainAxisSize: widget.inlineChevron
                 ? MainAxisSize.min
                 : MainAxisSize.max,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (widget.inlineChevron)
                 Flexible(child: widget.header)
               else
                 Expanded(child: widget.header),
               if (hasBody && widget.showChevron) ...[
-                SizedBox(width: widget.inlineChevron ? 4 : 6),
+                SizedBox(
+                  width: widget.inlineChevron ? AppSpacing.xs : AppSpacing.xsSm,
+                ),
                 _buildChevron(colors.textMuted),
               ],
             ],
@@ -312,12 +329,20 @@ class ThinkingBlock extends StatefulWidget {
   /// 上游是否已执行过 `ReplyMarker.strip`（避免流式刷新重复全量剥离）
   final bool alreadyStripped;
 
+  /// 流式思考折叠态展示的实时尾段预览（由外层在 `isThinking` 时传入，与竖线无缝串联）
+  final Widget? collapsedPreview;
+
+  /// 流式思考进行中底部的共轴状态文案（如「正在思考...」），直接挂在左侧竖线正下方
+  final String? activeStatusLabel;
+
   const ThinkingBlock({
     super.key,
     required this.thoughts,
     this.forceExpanded = false,
     this.isThinking = false,
     this.alreadyStripped = false,
+    this.collapsedPreview,
+    this.activeStatusLabel,
   });
 
   @override
@@ -407,17 +432,21 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
       );
     }
 
-    return Container(
+    final hasActiveFooter =
+        widget.isThinking &&
+        widget.activeStatusLabel != null &&
+        widget.activeStatusLabel!.isNotEmpty;
+    final railColor = colors.borderDefault.withValues(alpha: 0.8);
+
+    final thoughtContent = Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(left: 8.5),
-      padding: const EdgeInsets.only(left: 17.5),
+      margin: const EdgeInsets.only(left: kChatTimelineTrackAxisOffset),
+      padding: EdgeInsets.only(
+        left: kChatTimelineThoughtTextIndent,
+        bottom: hasActiveFooter ? AppSpacing.smMd : 0,
+      ),
       decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(
-            color: colors.borderDefault.withValues(alpha: 0.85),
-            width: 1.0,
-          ),
-        ),
+        border: Border(left: BorderSide(color: railColor, width: 1.0)),
       ),
       child: SelectionArea(
         child: children.length == 1
@@ -428,6 +457,20 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
                 children: children,
               ),
       ),
+    );
+
+    if (!hasActiveFooter) return thoughtContent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        thoughtContent,
+        TimelineRailStatusNode(
+          status: widget.activeStatusLabel!,
+          connectTopRail: true,
+        ),
+      ],
     );
   }
 
@@ -472,14 +515,25 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
             ),
     );
 
-    return CollapsibleTile(
-      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+    final hasCollapsedActiveTrack =
+        !expanded &&
+        widget.isThinking &&
+        ((widget.activeStatusLabel != null &&
+                widget.activeStatusLabel!.isNotEmpty) ||
+            widget.collapsedPreview != null);
+
+    final tile = CollapsibleTile(
+      margin: hasCollapsedActiveTrack
+          ? EdgeInsets.zero
+          : const EdgeInsets.only(bottom: AppSpacing.xs),
       borderRadius: AppRadius.md,
       inlineChevron: true,
       rotateChevronRightToDown: true,
-      headerPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xxs,
-        vertical: AppSpacing.xs,
+      headerPadding: const EdgeInsets.fromLTRB(
+        0,
+        AppSpacing.xs,
+        AppSpacing.xs,
+        AppSpacing.xs,
       ),
       bodyPadding: const EdgeInsets.fromLTRB(
         0,
@@ -497,6 +551,113 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
           ? AppTooltip(message: toggleTooltip, child: headerContent)
           : headerContent,
       bodyBuilder: _buildExpandedBody,
+    );
+
+    if (!hasCollapsedActiveTrack) return tile;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        tile,
+        Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpacing.xs,
+            bottom: AppSpacing.xs,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.collapsedPreview != null) widget.collapsedPreview!,
+              if (widget.activeStatusLabel != null &&
+                  widget.activeStatusLabel!.isNotEmpty)
+                TimelineRailStatusNode(
+                  status: widget.activeStatusLabel!,
+                  connectTopRail: true,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 时间线左侧轨道共轴的运行/处理中状态节点（矩阵点动画中心稳钉在 x = 9.0，文字左起 x = 28.0），
+/// 可无缝承接上方 1px 细竖线，统一「处理中... / 正在思考... / 正在执行...」的视觉锚点。
+class TimelineRailStatusNode extends StatelessWidget {
+  final String status;
+  final bool connectTopRail;
+
+  const TimelineRailStatusNode({
+    super.key,
+    required this.status,
+    this.connectTopRail = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final labelStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w400,
+      color: colors.textMuted,
+      height: 1.48,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+      child: SelectionContainer.disabled(
+        child: AppIconLabel(
+          leading: SizedBox(
+            width: kChatTimelineTrackWidth,
+            height: kChatTimelineNodeBoxHeight,
+            child: Center(
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: Center(
+                  child: AppMatrixDotLoader(
+                    variant: AppMatrixDotVariant.orbit,
+                    rounded: true,
+                    dotSize: 1.9,
+                    gap: 1.4,
+                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    activeColor: colors.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          gap: kChatTimelineTrackGap,
+          label: status,
+          style: labelStyle,
+          labelWidget: AppThinkingStatus(
+            status: status,
+            enableBlur: false,
+            style: labelStyle,
+            baseColor: colors.textMuted,
+            highlightColor: colors.textPrimary,
+          ),
+        ),
+      ),
+    );
+
+    if (!connectTopRail) return row;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: kChatTimelineTrackAxisOffset,
+          top: 0,
+          height: AppSpacing.xxs,
+          width: 1.0,
+          child: ColoredBox(color: colors.borderDefault.withValues(alpha: 0.8)),
+        ),
+        row,
+      ],
     );
   }
 }

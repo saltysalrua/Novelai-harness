@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/local_file_image.dart';
@@ -19,15 +20,18 @@ import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dar
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_argument_summary.dart'
     show summarizeToolArguments;
+import 'package:novelai_harness/ui/features/studio/widgets/chat/tool_display_formatter.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_lightbox_dialog.dart';
 
-/// Gemini 风格时间线左侧轨道几何常量：图标中心与思考竖线精确共轴 (x = 9.0)，文字统一左起 x = 28.0
-const double kChatTimelineTrackWidth = 18.0;
-const double kChatTimelineTrackGap = 10.0;
-const double kChatTimelineContentIndent =
-    kChatTimelineTrackWidth + kChatTimelineTrackGap;
-const double kChatTimelineTrackAxisOffset = 8.5;
-const double kChatTimelineThoughtTextIndent = kChatTimelineContentIndent - 9.5;
+export 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart'
+    show
+        kChatTimelineContentIndent,
+        kChatTimelineNodeAxisCenterY,
+        kChatTimelineNodeBoxHeight,
+        kChatTimelineThoughtTextIndent,
+        kChatTimelineTrackAxisOffset,
+        kChatTimelineTrackGap,
+        kChatTimelineTrackWidth;
 
 typedef ToolDisplayMeta = ({String title, String subtitle});
 
@@ -89,34 +93,28 @@ ToolDisplayMeta describeToolStep(
 ) {
   final isError = result?.isError ?? false;
 
-  // 特殊处理 run_pipeline：按子步骤提取清晰的人类可读动作，不再暴露 "[params] get_studio_parameters:"
+  // 特殊处理 run_pipeline：按子步骤提取清晰的人类可读动作与步内核心摘要
   if (call.name == 'run_pipeline') {
-    final rawSteps = call.arguments['steps'];
-    if (rawSteps is List && rawSteps.isNotEmpty) {
-      final subLabels = <String>[];
-      for (final item in rawSteps) {
-        if (item is Map) {
-          final subTool = item['tool']?.toString().trim() ?? '';
-          if (subTool.isNotEmpty) {
-            subLabels.add(humanizeToolName(subTool, l10n));
-          }
-        }
-      }
-      if (subLabels.length == 1) {
-        return (
-          title: subLabels.first,
-          subtitle: isError ? firstCleanProcessLine(result?.content ?? '') : '',
-        );
-      }
-      if (subLabels.length > 1) {
-        return (
-          title: l10n.chatToolPipelineSteps(subLabels.length),
-          subtitle: isError
-              ? firstCleanProcessLine(result?.content ?? '')
-              : subLabels.take(3).join(' → ') +
-                    (subLabels.length > 3 ? '…' : ''),
-        );
-      }
+    final steps = parsePipelineSteps(call.arguments);
+    if (steps.length == 1) {
+      final only = steps.first;
+      return (
+        title: humanizeToolName(only.toolName, l10n),
+        subtitle: isError
+            ? firstCleanProcessLine(result?.content ?? '')
+            : extractToolStepSubtitle(only.toolName, only.args, l10n),
+      );
+    }
+    if (steps.length > 1) {
+      final subLabels = [
+        for (final step in steps) humanizeToolName(step.toolName, l10n),
+      ];
+      return (
+        title: l10n.chatToolPipelineSteps(steps.length),
+        subtitle: isError
+            ? firstCleanProcessLine(result?.content ?? '')
+            : subLabels.take(3).join(' → ') + (subLabels.length > 3 ? '…' : ''),
+      );
     }
   }
 
@@ -128,24 +126,20 @@ ToolDisplayMeta describeToolStep(
     return (title: title, subtitle: errLine);
   }
 
-  // 搜索 / 技能类工具提取最核心的检索词或技能名，信息密度高且无废话
-  final queryArg =
-      call.arguments['query'] ??
-      call.arguments['keyword'] ??
-      call.arguments['tag'] ??
-      call.arguments['skill_name'] ??
-      call.arguments['name'];
-  if (isKnownTool && queryArg is String && queryArg.trim().isNotEmpty) {
-    return (title: title, subtitle: sanitizeProcessLine(queryArg));
+  final structuredSubtitle = extractToolStepSubtitle(
+    call.name,
+    call.arguments,
+    l10n,
+  );
+  if (isKnownTool && structuredSubtitle.isNotEmpty) {
+    return (title: title, subtitle: structuredSubtitle);
   }
 
-  // 已知内置工具在正常完成时标题已自解释（如“生成图片”、“修改工作台参数”），
-  // 除非有非冗余的短信息，否则不重复拼接冗长模板输出
   if (isKnownTool) {
     return (title: title, subtitle: '');
   }
 
-  // 未知/第三方工具：保留清洗后的结果摘要或参数摘要
+  // 未知/第三方工具：保留清洗后的结果摘要或可读参数摘要
   final resultLine = result != null && result.content.trim().isNotEmpty
       ? firstCleanProcessLine(result.content)
       : '';
@@ -153,7 +147,9 @@ ToolDisplayMeta describeToolStep(
     title: title,
     subtitle: resultLine.isNotEmpty
         ? resultLine
-        : summarizeToolArguments(call.arguments),
+        : (structuredSubtitle.isNotEmpty
+              ? structuredSubtitle
+              : summarizeToolArguments(call.arguments)),
   );
 }
 
@@ -178,7 +174,7 @@ IconData toolSemanticIcon(String toolName) {
     return Icons.collections_bookmark_outlined;
   }
   if (lower.contains('pipeline')) {
-    return Icons.terminal_rounded;
+    return Icons.layers_outlined;
   }
   if (lower.contains('param') ||
       lower.contains('character') ||
@@ -195,7 +191,7 @@ IconData toolSemanticIcon(String toolName) {
 
 /// 时间线工具步骤行：
 /// 未展开时无边框单行展示；点击展开为单层轻底色卡片（零嵌套子盒、零工程标题行），
-/// 默认呈现清爽的紧凑键值列表，右上角极轻 `{}` 图标按需切回原始 JSON。
+/// 默认呈现人类可读的参数与批处理子步骤视图，右上角极轻 `{}` 图标按需切回原始 JSON。
 class ToolCallBlock extends StatefulWidget {
   final ToolCall call;
   final AgentMessage? result;
@@ -231,11 +227,9 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
 
     var effectiveIconTool = widget.call.name;
     if (widget.call.name == 'run_pipeline') {
-      if (widget.call.arguments['steps'] case [
-        final Map<Object?, Object?> firstStep,
-      ]) {
-        final sub = firstStep['tool']?.toString().trim() ?? '';
-        if (sub.isNotEmpty) effectiveIconTool = sub;
+      final parsedSteps = parsePipelineSteps(widget.call.arguments);
+      if (parsedSteps.length == 1) {
+        effectiveIconTool = parsedSteps.first.toolName;
       }
     }
 
@@ -248,7 +242,7 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
 
     final leadingIndicator = SizedBox(
       width: kChatTimelineTrackWidth,
-      height: 20,
+      height: kChatTimelineNodeBoxHeight,
       child: Center(
         child: AppIconSwap(
           swapKey: running
@@ -275,7 +269,7 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
               : Icon(
                   statusIcon,
                   key: ValueKey(pairedResult == null ? 'pending' : isError),
-                  size: 15,
+                  size: 16,
                   color: iconColor,
                 ),
         ),
@@ -287,8 +281,47 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
       fontWeight: FontWeight.w400,
       color: isError
           ? colors.error
-          : colors.textPrimary.withValues(alpha: 0.85),
-      height: 1.4,
+          : colors.textPrimary.withValues(alpha: 0.88),
+      height: 1.48,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final subtitleStyle = TextStyle(
+      fontSize: 12.5,
+      color: isError ? colors.error.withValues(alpha: 0.85) : colors.textMuted,
+      height: 1.48,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final headerLabelWidget = SelectionContainer.disabled(
+      child: running
+          ? AppShimmerText(
+              text: meta.subtitle.isEmpty
+                  ? meta.title
+                  : '${meta.title}  ${meta.subtitle}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              baseColor: colors.textSecondary,
+              highlightColor: colors.textPrimary,
+              style: titleStyle,
+            )
+          : Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: meta.title, style: titleStyle),
+                  if (meta.subtitle.isNotEmpty) ...[
+                    const WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: SizedBox(width: AppSpacing.sm),
+                    ),
+                    TextSpan(text: meta.subtitle, style: subtitleStyle),
+                  ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
     );
 
     return Column(
@@ -300,59 +333,21 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
           showChevron: false,
           headerPadding: const EdgeInsets.symmetric(
             horizontal: 0,
-            vertical: AppSpacing.xs,
+            vertical: AppSpacing.xxs,
           ),
           bodyPadding: const EdgeInsets.fromLTRB(
             kChatTimelineContentIndent,
-            AppSpacing.xs,
-            AppSpacing.xs,
-            AppSpacing.xs,
+            AppSpacing.xsSm,
+            0,
+            AppSpacing.xxs,
           ),
-          header: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              leadingIndicator,
-              const SizedBox(width: kChatTimelineTrackGap),
-              Flexible(
-                child: SelectionContainer.disabled(
-                  child: running
-                      ? AppShimmerText(
-                          text: meta.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          baseColor: colors.textSecondary,
-                          highlightColor: colors.textPrimary,
-                          style: titleStyle,
-                        )
-                      : Text(
-                          meta.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: titleStyle,
-                        ),
-                ),
-              ),
-              if (meta.subtitle.isNotEmpty) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  flex: 2,
-                  child: SelectionContainer.disabled(
-                    child: Text(
-                      meta.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: isError
-                            ? colors.error.withValues(alpha: 0.85)
-                            : colors.textMuted,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+          header: AppIconLabel(
+            leading: leadingIndicator,
+            gap: kChatTimelineTrackGap,
+            label: meta.title,
+            style: titleStyle,
+            mainAxisSize: MainAxisSize.max,
+            labelWidget: headerLabelWidget,
           ),
           bodyBuilder: (context) => _buildExpandedSurface(
             context,
@@ -383,10 +378,31 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
     final hasArgs = args.isNotEmpty;
     final hasResult =
         pairedResult != null && pairedResult.content.trim().isNotEmpty;
+    final pipelineSteps = widget.call.name == 'run_pipeline'
+        ? parsePipelineSteps(args)
+        : const <PipelineStepSpec>[];
+    final usePipelineView = !_showRawJson && pipelineSteps.isNotEmpty;
+
+    final rawJsonButton = SelectionContainer.disabled(
+      child: AppIconButton(
+        key: const ValueKey('tool_raw_json_toggle'),
+        icon: _showRawJson ? Icons.notes_rounded : Icons.data_object_rounded,
+        size: 22,
+        iconSize: 13.5,
+        radius: AppRadius.sm,
+        iconColor: _showRawJson ? colors.primary : colors.textMuted,
+        tooltip: l10n.chatToolToggleJsonTooltip,
+        variant: AppIconButtonVariant.ghost,
+        onPressed: () => setState(() => _showRawJson = !_showRawJson),
+      ),
+    );
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smMd,
+        vertical: AppSpacing.sm,
+      ),
       decoration: BoxDecoration(
         color: colors.elevatedBackground.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -396,198 +412,783 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
               : colors.borderSubtle,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (hasArgs)
-            Stack(
+      child: usePipelineView
+          ? _PipelineBatchBody(
+              steps: pipelineSteps,
+              vars: toSafeStringMap(args['vars']),
+              resultContent: pairedResult?.content,
+              isError: isError,
+              expandedKeys: _expandedKeys,
+              onToggleKey: _toggleExpandedKey,
+              trailingToggle: rawJsonButton,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xxl),
-                  child: _showRawJson
-                      ? SelectableText(
-                          const JsonEncoder.withIndent('  ').convert(args),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontFamily: AppTheme.monoFontFamily,
-                            fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                            color: colors.textSecondary,
-                            height: 1.45,
-                          ),
-                        )
-                      : _ToolCompactKeyValueList(
-                          arguments: args,
-                          expandedKeys: _expandedKeys,
-                          onToggleKey: (key) => setState(() {
-                            if (!_expandedKeys.remove(key)) {
-                              _expandedKeys.add(key);
-                            }
-                          }),
-                        ),
-                ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: SelectionContainer.disabled(
-                    child: AppIconButton(
-                      key: const ValueKey('tool_raw_json_toggle'),
-                      icon: _showRawJson
-                          ? Icons.notes_rounded
-                          : Icons.data_object_rounded,
-                      size: 22,
-                      iconSize: 13.5,
-                      radius: AppRadius.sm,
-                      iconColor: _showRawJson
-                          ? colors.primary
-                          : colors.textMuted,
-                      tooltip: l10n.chatToolToggleJsonTooltip,
-                      variant: AppIconButtonVariant.ghost,
-                      onPressed: () =>
-                          setState(() => _showRawJson = !_showRawJson),
-                    ),
+                if (hasArgs)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _showRawJson
+                            ? _AlignedActionContent(
+                                child: SelectableText(
+                                  const JsonEncoder.withIndent(
+                                    '  ',
+                                  ).convert(args),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontFamily: AppTheme.monoFontFamily,
+                                    fontFamilyFallback:
+                                        AppTheme.monoFontFamilyFallback,
+                                    color: colors.textSecondary,
+                                    height: 1.45,
+                                    leadingDistribution:
+                                        TextLeadingDistribution.even,
+                                  ),
+                                ),
+                              )
+                            : _ToolCompactKeyValueList(
+                                toolName: widget.call.name,
+                                arguments: args,
+                                expandedKeys: _expandedKeys,
+                                onToggleKey: _toggleExpandedKey,
+                                alignFirstRowWithActionButton: true,
+                              ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      rawJsonButton,
+                    ],
                   ),
-                ),
+                if (hasArgs && hasResult)
+                  Divider(height: AppSpacing.mdLg, color: colors.borderSubtle),
+                if (hasResult)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _AlignedActionContent(
+                          child: BoundedSelectableText(
+                            text: pairedResult.content,
+                            maxHeight: 260,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontFamily: AppTheme.monoFontFamily,
+                              fontFamilyFallback:
+                                  AppTheme.monoFontFamilyFallback,
+                              color: isError
+                                  ? colors.error
+                                  : colors.textSecondary,
+                              height: 1.45,
+                              leadingDistribution: TextLeadingDistribution.even,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      SelectionContainer.disabled(
+                        child: MessageCopyButton(
+                          text: pairedResult.content,
+                          size: 22,
+                          iconColor: colors.textMuted,
+                          copyTooltip: l10n.chatCopyMessageTooltip,
+                          copiedTooltip: l10n.commonCopied,
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
-          if (hasArgs && hasResult)
-            Divider(height: AppSpacing.md, color: colors.borderSubtle),
-          if (hasResult)
-            Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.xxl),
+    );
+  }
+
+  void _toggleExpandedKey(String key) {
+    setState(() {
+      if (!_expandedKeys.remove(key)) {
+        _expandedKeys.add(key);
+      }
+    });
+  }
+}
+
+/// 将单行/多行主体内容与右侧 24px 按钮（`AppIconButton` / `MessageCopyButton`）保持中轴对齐
+class _AlignedActionContent extends StatelessWidget {
+  final Widget child;
+
+  const _AlignedActionContent({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 24),
+      child: Align(alignment: Alignment.centerLeft, child: child),
+    );
+  }
+}
+
+/// `run_pipeline` 专属批处理结构化视图：按步骤顺序呈现子工具名、人类可读参数、状态与分段结果
+class _PipelineBatchBody extends StatelessWidget {
+  final List<PipelineStepSpec> steps;
+  final Map<String, dynamic> vars;
+  final String? resultContent;
+  final bool isError;
+  final Set<String> expandedKeys;
+  final ValueChanged<String> onToggleKey;
+  final Widget trailingToggle;
+
+  const _PipelineBatchBody({
+    required this.steps,
+    required this.vars,
+    required this.resultContent,
+    required this.isError,
+    required this.expandedKeys,
+    required this.onToggleKey,
+    required this.trailingToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final outcomes = parsePipelineReport(resultContent);
+    final hasRawResult =
+        resultContent != null && resultContent!.trim().isNotEmpty;
+    final hasUnmatchedResult = hasRawResult && outcomes.isEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (vars.isNotEmpty) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _AlignedActionContent(
+                      child: Text(
+                        l10n.chatToolBatchVarsLabel,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textMuted,
+                          height: 1.4,
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    _ToolCompactKeyValueList(
+                      toolName: 'run_pipeline',
+                      arguments: vars,
+                      expandedKeys: expandedKeys,
+                      onToggleKey: onToggleKey,
+                      keyPrefix: 'vars:',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              trailingToggle,
+            ],
+          ),
+          Divider(height: AppSpacing.mdLg, color: colors.borderSubtle),
+        ],
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) Divider(height: AppSpacing.md, color: colors.borderSubtle),
+          _PipelineStepCard(
+            step: steps[i],
+            outcome: outcomes[steps[i].id],
+            expandedKeys: expandedKeys,
+            onToggleKey: onToggleKey,
+            trailingAction: vars.isEmpty && i == 0 ? trailingToggle : null,
+          ),
+        ],
+        if (hasUnmatchedResult) ...[
+          Divider(height: AppSpacing.mdLg, color: colors.borderSubtle),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _AlignedActionContent(
                   child: BoundedSelectableText(
-                    text: pairedResult.content,
-                    maxHeight: 260,
+                    text: resultContent!,
+                    maxHeight: 220,
                     style: TextStyle(
                       fontSize: 11.5,
                       fontFamily: AppTheme.monoFontFamily,
                       fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                       color: isError ? colors.error : colors.textSecondary,
                       height: 1.45,
+                      leadingDistribution: TextLeadingDistribution.even,
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: SelectionContainer.disabled(
-                    child: MessageCopyButton(
-                      text: pairedResult.content,
-                      size: 22,
-                      iconColor: colors.textMuted,
-                      copyTooltip: l10n.chatCopyMessageTooltip,
-                      copiedTooltip: l10n.commonCopied,
-                    ),
-                  ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              SelectionContainer.disabled(
+                child: MessageCopyButton(
+                  text: resultContent!,
+                  size: 22,
+                  iconColor: colors.textMuted,
+                  copyTooltip: l10n.chatCopyMessageTooltip,
+                  copiedTooltip: l10n.commonCopied,
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _ToolCompactKeyValueList extends StatelessWidget {
-  final Map<String, dynamic> arguments;
+class _PipelineStepCard extends StatelessWidget {
+  final PipelineStepSpec step;
+  final PipelineStepOutcome? outcome;
   final Set<String> expandedKeys;
   final ValueChanged<String> onToggleKey;
+  final Widget? trailingAction;
 
-  const _ToolCompactKeyValueList({
-    required this.arguments,
+  const _PipelineStepCard({
+    required this.step,
+    required this.outcome,
     required this.expandedKeys,
     required this.onToggleKey,
+    this.trailingAction,
   });
 
-  static const int _truncateCharLimit = 160;
-
-  String _formatValue(Object? value) {
-    if (value == null) return 'null';
-    if (value is String) return value;
-    if (value is num || value is bool) return value.toString();
-    try {
-      return const JsonEncoder.withIndent('  ').convert(value);
-    } catch (_) {
-      return value.toString();
-    }
-  }
+  static const int _resultTruncateLimit = 180;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
+    final title = humanizeToolName(step.toolName, l10n);
+    final subtitle = extractToolStepSubtitle(step.toolName, step.args, l10n);
+    final status = outcome?.status ?? PipelineStepStatus.pending;
+    final outputText = outcome?.content ?? '';
+    final showOutput = outputText.isNotEmpty && !outputText.startsWith('完成 (');
+    final resultToggleKey = 'pipeline_out:${step.index}:${step.id}';
+    final isResultExpanded = expandedKeys.contains(resultToggleKey);
+    final resultLineCount = '\n'.allMatches(outputText).length + 1;
+    final canTruncateResult =
+        outputText.length > _resultTruncateLimit || resultLineCount > 3;
+    final displayOutput = canTruncateResult && !isResultExpanded
+        ? (outputText.length > _resultTruncateLimit
+              ? '${outputText.substring(0, _resultTruncateLimit)}…'
+              : '${outputText.split('\n').take(3).join('\n')}…')
+        : outputText;
+
+    final statusColor = switch (status) {
+      PipelineStepStatus.failed => colors.error,
+      PipelineStepStatus.skipped => colors.textMuted,
+      PipelineStepStatus.done => colors.textMuted,
+      PipelineStepStatus.pending => colors.primary,
+    };
+
+    final statusLabel = switch (status) {
+      PipelineStepStatus.failed => l10n.chatToolBatchStepFailed,
+      PipelineStepStatus.skipped => l10n.chatToolBatchStepSkipped,
+      PipelineStepStatus.done => l10n.chatToolBatchStepDone,
+      PipelineStepStatus.pending => '',
+    };
+
+    final stepTitleStyle = TextStyle(
+      fontSize: 12.0,
+      fontWeight: FontWeight.w500,
+      color: status == PipelineStepStatus.failed
+          ? colors.error
+          : colors.textPrimary,
+      height: 1.4,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final headerRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 18,
+          height: 18,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: status == PipelineStepStatus.failed
+                ? colors.error.withValues(alpha: 0.12)
+                : colors.mutedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: Text(
+            '${step.index + 1}',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: status == PipelineStepStatus.failed
+                  ? colors.error
+                  : colors.textSecondary,
+              height: 1.0,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.xsSm),
+        Expanded(
+          child: AppIconLabel(
+            leading: Icon(
+              status == PipelineStepStatus.failed
+                  ? Icons.error_outline_rounded
+                  : toolSemanticIcon(step.toolName),
+              size: 13.5,
+              color: status == PipelineStepStatus.failed
+                  ? colors.error
+                  : colors.textSecondary,
+            ),
+            gap: AppSpacing.xs,
+            label: title,
+            style: stepTitleStyle,
+            mainAxisSize: MainAxisSize.max,
+            labelWidget: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: title, style: stepTitleStyle),
+                  if (subtitle.isNotEmpty) ...[
+                    const WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: SizedBox(width: AppSpacing.xsSm),
+                    ),
+                    TextSpan(
+                      text: subtitle,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textMuted,
+                        height: 1.4,
+                        leadingDistribution: TextLeadingDistribution.even,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        if (statusLabel.isNotEmpty) ...[
+          const SizedBox(width: AppSpacing.xsSm),
+          Text(
+            statusLabel,
+            style: TextStyle(
+              fontSize: 11.0,
+              fontWeight: status == PipelineStepStatus.failed
+                  ? FontWeight.w600
+                  : FontWeight.w400,
+              color: statusColor,
+              height: 1.4,
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (trailingAction != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: _AlignedActionContent(child: headerRow)),
+              const SizedBox(width: AppSpacing.xs),
+              trailingAction!,
+            ],
+          )
+        else
+          _AlignedActionContent(child: headerRow),
+        if (step.args.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.xxl,
+              top: AppSpacing.xs,
+            ),
+            child: _ToolCompactKeyValueList(
+              toolName: step.toolName,
+              arguments: step.args,
+              expandedKeys: expandedKeys,
+              onToggleKey: onToggleKey,
+              keyPrefix: 'step_${step.index}:',
+            ),
+          ),
+        if (showOutput)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.xxl,
+              top: AppSpacing.xsSm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: canTruncateResult
+                        ? () => onToggleKey(resultToggleKey)
+                        : null,
+                    child: _AlignedActionContent(
+                      child: SelectableText(
+                        displayOutput,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                          color: status == PipelineStepStatus.failed
+                              ? colors.error
+                              : colors.textSecondary,
+                          height: 1.45,
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                SelectionContainer.disabled(
+                  child: MessageCopyButton(
+                    text: outputText,
+                    size: 22,
+                    iconColor: colors.textMuted,
+                    copyTooltip: l10n.chatCopyMessageTooltip,
+                    copiedTooltip: l10n.commonCopied,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 人类可读紧凑键值列表：自动汉化/柔化参数名、友好渲染布尔/枚举/数组与批量对象项
+class _ToolCompactKeyValueList extends StatelessWidget {
+  final String toolName;
+  final Map<String, dynamic> arguments;
+  final Set<String> expandedKeys;
+  final ValueChanged<String> onToggleKey;
+  final String keyPrefix;
+  final bool alignFirstRowWithActionButton;
+  final int depth;
+
+  const _ToolCompactKeyValueList({
+    required this.toolName,
+    required this.arguments,
+    required this.expandedKeys,
+    required this.onToggleKey,
+    this.keyPrefix = '',
+    this.alignFirstRowWithActionButton = false,
+    this.depth = 0,
+  });
+
+  static const int _truncateCharLimit = 160;
+  static const int _maxInlineBatchObjects = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final isZh = l10n.localeName.startsWith('zh');
     final entries = arguments.entries.toList();
+
+    final keyStyle = TextStyle(
+      fontSize: 12.0,
+      fontWeight: FontWeight.w500,
+      color: colors.textMuted,
+      height: 1.45,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+
+    final valueStyle = TextStyle(
+      fontSize: 12.0,
+      color: colors.textPrimary,
+      height: 1.45,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < entries.length; i++) ...[
-          if (i > 0) const SizedBox(height: AppSpacing.xs),
-          Builder(
-            builder: (context) {
-              final entry = entries[i];
-              final formatted = _formatValue(entry.value);
-              final lineCount = '\n'.allMatches(formatted).length + 1;
-              final canTruncate =
-                  formatted.length > _truncateCharLimit || lineCount > 3;
-              final isExpanded = expandedKeys.contains(entry.key);
-              final displayValue = canTruncate && !isExpanded
-                  ? (formatted.length > _truncateCharLimit
-                        ? '${formatted.substring(0, _truncateCharLimit)}…'
-                        : '${formatted.split('\n').take(3).join('\n')}…')
-                  : formatted;
+          if (i > 0) const SizedBox(height: AppSpacing.xsSm),
+          _buildEntryRow(
+            context,
+            entry: entries[i],
+            isFirstRow: i == 0,
+            isZh: isZh,
+            keyStyle: keyStyle,
+            valueStyle: valueStyle,
+          ),
+        ],
+      ],
+    );
+  }
 
-              return Row(
+  Widget _buildEntryRow(
+    BuildContext context, {
+    required MapEntry<String, dynamic> entry,
+    required bool isFirstRow,
+    required bool isZh,
+    required TextStyle keyStyle,
+    required TextStyle valueStyle,
+  }) {
+    final displayKey = humanizeToolArgKey(
+      entry.key,
+      isZh: isZh,
+      toolName: toolName,
+    );
+    final value = entry.value;
+    final toggleKey = '$keyPrefix${entry.key}';
+
+    final isScalar =
+        value == null || value is String || value is num || value is bool;
+
+    final Widget row;
+    if (isScalar) {
+      final formatted = humanizeToolScalarValue(entry.key, value, isZh: isZh);
+      final lineCount = '\n'.allMatches(formatted).length + 1;
+      final canTruncate =
+          formatted.length > _truncateCharLimit || lineCount > 3;
+      final isExpanded = expandedKeys.contains(toggleKey);
+      final displayValue = canTruncate && !isExpanded
+          ? (formatted.length > _truncateCharLimit
+                ? '${formatted.substring(0, _truncateCharLimit)}…'
+                : '${formatted.split('\n').take(3).join('\n')}…')
+          : formatted;
+
+      row = Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 56, maxWidth: 108),
+            child: Text(
+              displayKey,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: keyStyle,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.smMd),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: canTruncate ? () => onToggleKey(toggleKey) : null,
+              child: SelectableText(displayValue, style: valueStyle),
+            ),
+          ),
+        ],
+      );
+    } else {
+      row = Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 56, maxWidth: 108),
+            child: Text(
+              displayKey,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: keyStyle,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.smMd),
+          Expanded(
+            child: _buildStructuredValue(
+              context,
+              entryKey: entry.key,
+              toggleKey: toggleKey,
+              value: value,
+              isZh: isZh,
+              valueStyle: valueStyle,
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (isFirstRow && alignFirstRowWithActionButton) {
+      return _AlignedActionContent(child: row);
+    }
+    return row;
+  }
+
+  Widget _buildStructuredValue(
+    BuildContext context, {
+    required String entryKey,
+    required String toggleKey,
+    required Object? value,
+    required bool isZh,
+    required TextStyle valueStyle,
+  }) {
+    final colors = context.colors;
+
+    // 1. 标量列表（如 skill_names / queries / tags / urls / ids）-> 紧凑轻胶囊
+    if (value is List<Object?> && isScalarList(value)) {
+      if (value.isEmpty) {
+        return Text(
+          isZh ? '无' : 'None',
+          style: valueStyle.copyWith(color: colors.textMuted),
+        );
+      }
+      return Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
+        children: [
+          for (final item in value)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xsSm,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: BoxDecoration(
+                color: colors.mutedBackground.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: SelectableText(
+                humanizeToolScalarValue(entryKey, item, isZh: isZh),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: colors.textPrimary,
+                  height: 1.35,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // 2. 对象列表（如 characters / annotations / updates / entries / questions）-> 紧凑编号子项
+    if (value is List<Object?> && isObjectList(value) && depth < 2) {
+      final isExpanded = expandedKeys.contains(toggleKey);
+      final visibleCount = !isExpanded && value.length > _maxInlineBatchObjects
+          ? _maxInlineBatchObjects
+          : value.length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < visibleCount; i++) ...[
+            if (i > 0) const SizedBox(height: AppSpacing.xs),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xsSm,
+              ),
+              decoration: BoxDecoration(
+                color: colors.mutedBackground.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(AppRadius.smMd),
+                border: Border.all(
+                  color: colors.borderSubtle.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minWidth: 64,
-                      maxWidth: 112,
-                    ),
-                    child: Text(
-                      entry.key,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        color: colors.textMuted,
-                        height: 1.45,
-                      ),
+                  Text(
+                    '#${i + 1}',
+                    style: TextStyle(
+                      fontSize: 11.0,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textMuted,
+                      height: 1.45,
+                      leadingDistribution: TextLeadingDistribution.even,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTap: canTruncate ? () => onToggleKey(entry.key) : null,
-                      child: SelectableText(
-                        displayValue,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontFamily: entry.value is String
-                              ? null
-                              : AppTheme.monoFontFamily,
-                          fontFamilyFallback: entry.value is String
-                              ? null
-                              : AppTheme.monoFontFamilyFallback,
-                          color: colors.textPrimary,
-                          height: 1.45,
-                        ),
-                      ),
+                    child: _ToolCompactKeyValueList(
+                      toolName: toolName,
+                      arguments: toSafeStringMap(value[i]),
+                      expandedKeys: expandedKeys,
+                      onToggleKey: onToggleKey,
+                      keyPrefix: '$toggleKey[$i]:',
+                      depth: depth + 1,
                     ),
                   ),
                 ],
-              );
-            },
-          ),
+              ),
+            ),
+          ],
+          if (!isExpanded && value.length > _maxInlineBatchObjects)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => onToggleKey(toggleKey),
+                child: Text(
+                  '+${value.length - _maxInlineBatchObjects} …',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: colors.textMuted,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ),
         ],
-      ],
+      );
+    }
+
+    // 3. 嵌套普通对象（如 favorite_resolution / params / filter）-> 递归人类可读键值
+    if (value is Map<Object?, Object?> && depth < 2) {
+      final safeMap = toSafeStringMap(value);
+      if (safeMap.isEmpty) {
+        return Text(
+          isZh ? '无' : 'None',
+          style: valueStyle.copyWith(color: colors.textMuted),
+        );
+      }
+      return _ToolCompactKeyValueList(
+        toolName: toolName,
+        arguments: safeMap,
+        expandedKeys: expandedKeys,
+        onToggleKey: onToggleKey,
+        keyPrefix: '$toggleKey.',
+        depth: depth + 1,
+      );
+    }
+
+    // 4. 兜底格式化
+    String formatted;
+    try {
+      formatted = const JsonEncoder.withIndent('  ').convert(value);
+    } catch (_) {
+      formatted = value.toString();
+    }
+    final isExpanded = expandedKeys.contains(toggleKey);
+    final canTruncate = formatted.length > _truncateCharLimit;
+    final display = canTruncate && !isExpanded
+        ? '${formatted.substring(0, _truncateCharLimit)}…'
+        : formatted;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: canTruncate ? () => onToggleKey(toggleKey) : null,
+      child: SelectableText(
+        display,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontFamily: AppTheme.monoFontFamily,
+          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+          color: colors.textPrimary,
+          height: 1.45,
+          leadingDistribution: TextLeadingDistribution.even,
+        ),
+      ),
     );
   }
 }
@@ -614,7 +1215,14 @@ class ToolResultBlock extends StatelessWidget {
         : rawName;
     final accent = message.isError
         ? colors.error
-        : colors.textPrimary.withValues(alpha: 0.85);
+        : colors.textPrimary.withValues(alpha: 0.88);
+    final titleStyle = TextStyle(
+      fontSize: 13.5,
+      fontWeight: FontWeight.w400,
+      color: accent,
+      height: 1.48,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -628,63 +1236,72 @@ class ToolResultBlock extends StatelessWidget {
             rotateChevronRightToDown: true,
             headerPadding: const EdgeInsets.symmetric(
               horizontal: 0,
-              vertical: AppSpacing.xs,
+              vertical: AppSpacing.xxs,
             ),
             bodyPadding: const EdgeInsets.fromLTRB(
               kChatTimelineContentIndent,
-              AppSpacing.xs,
-              AppSpacing.xs,
-              AppSpacing.xs,
+              AppSpacing.xsSm,
+              0,
+              AppSpacing.xxs,
             ),
-            header: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
+            header: SelectionContainer.disabled(
+              child: AppIconLabel(
+                leading: SizedBox(
                   width: kChatTimelineTrackWidth,
-                  height: 20,
+                  height: kChatTimelineNodeBoxHeight,
                   child: Center(
                     child: Icon(
                       message.isError
                           ? Icons.error_outline_rounded
                           : toolSemanticIcon(rawName),
-                      size: 15,
+                      size: 16,
                       color: message.isError
                           ? colors.error
                           : colors.textSecondary,
                     ),
                   ),
                 ),
-                const SizedBox(width: kChatTimelineTrackGap),
-                Flexible(
-                  child: Text(
-                    displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w400,
-                      color: accent,
-                    ),
+                gap: kChatTimelineTrackGap,
+                label: displayName,
+                style: titleStyle,
+                labelWidget: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: displayName, style: titleStyle),
+                      if (firstLine.isNotEmpty) ...[
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: SizedBox(width: AppSpacing.sm),
+                        ),
+                        TextSpan(
+                          text:
+                              l10n?.chatToolResultSummary(
+                                lineCount,
+                                firstLine,
+                              ) ??
+                              '$lineCount 行 · $firstLine',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: colors.textMuted,
+                            height: 1.48,
+                            leadingDistribution: TextLeadingDistribution.even,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (firstLine.isNotEmpty) ...[
-                  const SizedBox(width: AppSpacing.sm),
-                  Flexible(
-                    flex: 2,
-                    child: Text(
-                      l10n?.chatToolResultSummary(lineCount, firstLine) ??
-                          '$lineCount 行 · $firstLine',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, color: colors.textMuted),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
             bodyBuilder: (context) => Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smMd,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: colors.elevatedBackground.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -694,35 +1311,35 @@ class ToolResultBlock extends StatelessWidget {
                       : colors.borderSubtle,
                 ),
               ),
-              child: Stack(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: AppSpacing.xxl),
-                    child: BoundedSelectableText(
-                      text: message.content,
-                      maxHeight: 280,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontFamily: AppTheme.monoFontFamily,
-                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                        color: message.isError
-                            ? colors.error
-                            : colors.textSecondary,
-                        height: 1.45,
+                  Expanded(
+                    child: _AlignedActionContent(
+                      child: BoundedSelectableText(
+                        text: message.content,
+                        maxHeight: 280,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFamily: AppTheme.monoFontFamily,
+                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                          color: message.isError
+                              ? colors.error
+                              : colors.textSecondary,
+                          height: 1.45,
+                          leadingDistribution: TextLeadingDistribution.even,
+                        ),
                       ),
                     ),
                   ),
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: SelectionContainer.disabled(
-                      child: MessageCopyButton(
-                        text: message.content,
-                        size: 22,
-                        iconColor: colors.textMuted,
-                        copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
-                        copiedTooltip: l10n?.commonCopied ?? '已复制',
-                      ),
+                  const SizedBox(width: AppSpacing.xs),
+                  SelectionContainer.disabled(
+                    child: MessageCopyButton(
+                      text: message.content,
+                      size: 22,
+                      iconColor: colors.textMuted,
+                      copyTooltip: l10n?.chatCopyMessageTooltip ?? '复制内容',
+                      copiedTooltip: l10n?.commonCopied ?? '已复制',
                     ),
                   ),
                 ],

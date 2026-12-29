@@ -59,8 +59,20 @@ class AgentChatMessageItem extends StatefulWidget {
   /// 是否播放新消息入场动效 (仅实时新入列消息开启，历史与滚动复用保持静止)
   final bool animateEntry;
 
-  /// 当前轮次中的未配对工具调用是否处于实时执行中
+  /// 当前轮次中的未配对工具调用或过程锚点是否处于实时执行/流式处理中
   final bool isActiveTool;
+
+  /// 当前活跃过程锚点尚未落盘的实时流式思考文本（已剥离回复标记）
+  final String liveThoughts;
+
+  /// 当前活跃过程锚点尚未落盘的实时流式正文文本（已剥离回复标记）
+  final String liveContent;
+
+  /// 当前活跃过程锚点的瞬态重试提示
+  final String? liveNotice;
+
+  /// 跳过退避等待并立即重试的回调
+  final VoidCallback? onSkipRetryDelay;
 
   /// 本地词库条目快照（用于用户消息气泡渲染 `@[标题]` / `@[系列:名称]` 的缩略图、分类与悬停摘要）
   final List<PromptComboEntry> libraryEntries;
@@ -82,6 +94,10 @@ class AgentChatMessageItem extends StatefulWidget {
     this.onFork,
     this.animateEntry = false,
     this.isActiveTool = false,
+    this.liveThoughts = '',
+    this.liveContent = '',
+    this.liveNotice,
+    this.onSkipRetryDelay,
     this.libraryEntries = const [],
     this.mentionIndex,
   });
@@ -190,6 +206,10 @@ class _AgentChatMessageItemState extends State<AgentChatMessageItem>
           processSteps: widget.processSteps,
           onRewind: widget.onRewind,
           isActiveTool: widget.isActiveTool,
+          liveThoughts: widget.liveThoughts,
+          liveContent: widget.liveContent,
+          liveNotice: widget.liveNotice,
+          onSkipRetryDelay: widget.onSkipRetryDelay,
           branch: widget.branch,
           onSwitchBranch: widget.onSwitchBranch,
           onFork: widget.onFork,

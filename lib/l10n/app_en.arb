@@ -3485,6 +3485,38 @@
   },
   "chatTimelineShowFullReasoning": "Show full reasoning",
   "chatTimelineFooterRunning": "Running...",
+  "chatTimelineFooterCompleted": "Done",
+  "chatTimelineFooterErrors": "{count} failed",
+  "@chatTimelineFooterErrors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatToolBatchVarsLabel": "Variables",
+  "chatToolBatchStepSkipped": "Skipped",
+  "chatToolBatchStepFailed": "Failed",
+  "chatToolBatchStepDone": "Done",
+  "chatToolBatchMoreCount": "{preview} ({count} items)",
+  "@chatToolBatchMoreCount": {
+    "placeholders": {
+      "preview": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatToolBatchItemCount": "{count} items",
+  "@chatToolBatchItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "organizerLogFallbackToolCall": "Tool call",
   "organizerLogFallbackToolResult": "Tool result",
   "organizerLogFallbackError": "Organization failed",

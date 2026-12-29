@@ -10265,6 +10265,54 @@ abstract class AppLocalizations {
   /// **'正在执行...'**
   String get chatTimelineFooterRunning;
 
+  /// No description provided for @chatTimelineFooterCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get chatTimelineFooterCompleted;
+
+  /// No description provided for @chatTimelineFooterErrors.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 项异常'**
+  String chatTimelineFooterErrors(int count);
+
+  /// No description provided for @chatToolBatchVarsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'预设变量'**
+  String get chatToolBatchVarsLabel;
+
+  /// No description provided for @chatToolBatchStepSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'已跳过'**
+  String get chatToolBatchStepSkipped;
+
+  /// No description provided for @chatToolBatchStepFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败'**
+  String get chatToolBatchStepFailed;
+
+  /// No description provided for @chatToolBatchStepDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get chatToolBatchStepDone;
+
+  /// No description provided for @chatToolBatchMoreCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{preview} 等 {count} 项'**
+  String chatToolBatchMoreCount(String preview, int count);
+
+  /// No description provided for @chatToolBatchItemCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 项'**
+  String chatToolBatchItemCount(int count);
+
   /// No description provided for @organizerLogFallbackToolCall.
   ///
   /// In zh, this message translates to:

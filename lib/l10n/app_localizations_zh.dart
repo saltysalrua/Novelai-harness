@@ -5598,6 +5598,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatTimelineFooterRunning => '正在执行...';
 
   @override
+  String get chatTimelineFooterCompleted => '完成';
+
+  @override
+  String chatTimelineFooterErrors(int count) {
+    return '$count 项异常';
+  }
+
+  @override
+  String get chatToolBatchVarsLabel => '预设变量';
+
+  @override
+  String get chatToolBatchStepSkipped => '已跳过';
+
+  @override
+  String get chatToolBatchStepFailed => '失败';
+
+  @override
+  String get chatToolBatchStepDone => '完成';
+
+  @override
+  String chatToolBatchMoreCount(String preview, int count) {
+    return '$preview 等 $count 项';
+  }
+
+  @override
+  String chatToolBatchItemCount(int count) {
+    return '共 $count 项';
+  }
+
+  @override
   String get organizerLogFallbackToolCall => '调用工具';
 
   @override

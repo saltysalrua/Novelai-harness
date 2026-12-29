@@ -5933,6 +5933,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatTimelineFooterRunning => 'Running...';
 
   @override
+  String get chatTimelineFooterCompleted => 'Done';
+
+  @override
+  String chatTimelineFooterErrors(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String get chatToolBatchVarsLabel => 'Variables';
+
+  @override
+  String get chatToolBatchStepSkipped => 'Skipped';
+
+  @override
+  String get chatToolBatchStepFailed => 'Failed';
+
+  @override
+  String get chatToolBatchStepDone => 'Done';
+
+  @override
+  String chatToolBatchMoreCount(String preview, int count) {
+    return '$preview ($count items)';
+  }
+
+  @override
+  String chatToolBatchItemCount(int count) {
+    return '$count items';
+  }
+
+  @override
   String get organizerLogFallbackToolCall => 'Tool call';
 
   @override

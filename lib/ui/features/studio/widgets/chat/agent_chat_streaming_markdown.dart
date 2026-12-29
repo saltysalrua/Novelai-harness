@@ -85,60 +85,40 @@ class StreamingMessageBubble extends StatelessWidget {
               forceExpanded: thinkingExpanded,
               isThinking: isThinkingActive,
               alreadyStripped: true,
-            ),
-          if (isThinkingActive && !thinkingExpanded)
-            SelectionContainer.disabled(
-              child: _ReasoningStreamPreview(thoughts: visibleThoughts),
+              collapsedPreview: isThinkingActive && !thinkingExpanded
+                  ? SelectionContainer.disabled(
+                      child: _ReasoningStreamPreview(thoughts: visibleThoughts),
+                    )
+                  : null,
+              activeStatusLabel: isThinkingActive
+                  ? (l10n?.chatThinkingProgress ?? '正在思考...')
+                  : null,
             ),
           if (visibleContent.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(
-                top: visibleThoughts.isNotEmpty ? 12 : 0,
+                top: visibleThoughts.isNotEmpty ? AppSpacing.md : 0,
               ),
               child: AgentMarkdownBody(data: visibleContent, isStreaming: true),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: visibleContent.isEmpty && !hasNotice
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppMatrixDotLoader(
-                        variant: AppMatrixDotVariant.scan,
-                        rounded: true,
-                        dotSize: 2.2,
-                        gap: 1.8,
-                        baseColor: colors.primary.withValues(alpha: 0.25),
-                        activeColor: colors.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(
-                        child: SelectionContainer.disabled(
-                          child: AppThinkingStatus(
-                            status: isThinkingActive
-                                ? (l10n?.chatThinkingProgress ?? '正在思考...')
-                                : (l10n?.chatConceiving ?? '构思中...'),
-                            enableBlur: false,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colors.textMuted,
-                            ),
-                            baseColor: colors.textMuted,
-                            highlightColor: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : AppMatrixDotLoader(
-                    variant: AppMatrixDotVariant.scan,
-                    rounded: true,
-                    dotSize: 2.2,
-                    gap: 1.8,
-                    baseColor: colors.primary.withValues(alpha: 0.25),
-                    activeColor: colors.primary,
-                  ),
-          ),
+          if (!isThinkingActive)
+            Padding(
+              padding: EdgeInsets.only(
+                top: visibleContent.isNotEmpty ? AppSpacing.sm : AppSpacing.xxs,
+              ),
+              child: visibleContent.isEmpty && !hasNotice
+                  ? TimelineRailStatusNode(
+                      status: l10n?.chatConceiving ?? '处理中...',
+                    )
+                  : AppMatrixDotLoader(
+                      variant: AppMatrixDotVariant.scan,
+                      rounded: true,
+                      dotSize: 2.2,
+                      gap: 1.8,
+                      baseColor: colors.primary.withValues(alpha: 0.25),
+                      activeColor: colors.primary,
+                    ),
+            ),
         ],
       ),
     );
@@ -306,51 +286,48 @@ class _ReasoningStreamPreviewState extends State<_ReasoningStreamPreview> {
     final prevClean = sanitizeProcessLine(_tail.previousLine);
     final currClean = sanitizeProcessLine(_tail.currentLine);
 
-    return Padding(
+    return Container(
+      margin: const EdgeInsets.only(left: kChatTimelineTrackAxisOffset),
       padding: const EdgeInsets.fromLTRB(
+        kChatTimelineThoughtTextIndent,
         0,
         AppSpacing.xs,
-        AppSpacing.xs,
-        AppSpacing.xsSm,
+        AppSpacing.smMd,
       ),
-      child: Container(
-        margin: const EdgeInsets.only(left: 8.5),
-        padding: const EdgeInsets.only(left: kChatTimelineContentIndent - 9.5),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-              color: colors.borderDefault.withValues(alpha: 0.85),
-              width: 1.0,
-            ),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(
+            color: colors.borderDefault.withValues(alpha: 0.8),
+            width: 1.0,
           ),
         ),
-        child: ClipRect(
-          child: AppTextSwap.custom(
-            swapKey: _switchEpoch,
-            duration: AppMotionDurations.quick,
-            alignment: Alignment.topLeft,
-            distance: AppMotionDistances.small,
-            enableBlur: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (prevClean.isNotEmpty)
-                  Text(
-                    prevClean,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: lineStyle,
-                  ),
-                if (currClean.isNotEmpty)
-                  Text(
-                    currClean,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: lineStyle,
-                  ),
-              ],
-            ),
+      ),
+      child: ClipRect(
+        child: AppTextSwap.custom(
+          swapKey: _switchEpoch,
+          duration: AppMotionDurations.quick,
+          alignment: Alignment.topLeft,
+          distance: AppMotionDistances.small,
+          enableBlur: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (prevClean.isNotEmpty)
+                Text(
+                  prevClean,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+              if (currClean.isNotEmpty)
+                Text(
+                  currClean,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lineStyle,
+                ),
+            ],
           ),
         ),
       ),

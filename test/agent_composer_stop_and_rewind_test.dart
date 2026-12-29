@@ -417,7 +417,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('query'), findsOneWidget);
+    expect(find.text('关键词'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (w) => w is SelectableText && w.data == 'silver_hair',

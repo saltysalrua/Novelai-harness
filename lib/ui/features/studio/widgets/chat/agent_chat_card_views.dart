@@ -674,18 +674,23 @@ extension _AgentChatCardViews on AgentChatCardState {
       }
     }
 
-    // 当最后一条可见助手消息仍有未返回结果的活跃工具调用时，由其过程时间线承载执行状态，
-    // 底部不挂载空流式气泡，避免工具执行期间重复渲染或出现多余的“构思中...”占位。
+    // 当最后一条可见消息是尚未产出正文的活跃助手过程锚点（无论工具仍在执行，还是刚返回结果、
+    // 模型正在处理中/思考下一轮），都将后续流式状态直接合流进同一条 AgentProcessTimeline 竖线，
+    // 彻底消除底部另起脱离竖线的“处理中...”或假“完成”闪烁。
     final lastProcessSteps = lastVisibleIndex >= 0
         ? (turnLayout.processStepsByAnchor[lastVisibleIndex] ??
               const <AgentProcessStep>[])
         : const <AgentProcessStep>[];
-    final hasActiveToolTurn =
+    final lastVisibleMessage = lastVisibleIndex >= 0
+        ? messages[lastVisibleIndex]
+        : null;
+    final hasActiveProcessTurn =
         isStreaming &&
-        lastProcessSteps.any(
-          (step) => step is AgentToolStep && step.result == null,
-        );
-    final showStreamingBubble = isStreaming && !hasActiveToolTurn;
+        lastVisibleMessage != null &&
+        lastVisibleMessage.role == AgentRole.assistant &&
+        lastProcessSteps.isNotEmpty &&
+        ReplyMarker.strip(lastVisibleMessage.content).trim().isEmpty;
+    final showStreamingBubble = isStreaming && !hasActiveProcessTurn;
 
     final streamingSlot = showStreamingBubble ? 1 : 0;
     final promptSlot = activePrompt != null ? 1 : 0;
@@ -783,11 +788,50 @@ extension _AgentChatCardViews on AgentChatCardState {
         final processSteps =
             turnLayout.processStepsByAnchor[index] ??
             const <AgentProcessStep>[];
-        final isActiveTurn = hasActiveToolTurn && index == lastVisibleIndex;
+        final isActiveTurn = hasActiveProcessTurn && index == lastVisibleIndex;
         final libraryEntries = widget.viewModel.library.entries;
         final mentionIndex = widget.viewModel.library.mentionIndex;
         final chat = widget.viewModel.chat;
         final branch = chat.messageBranchAt(index);
+
+        if (isActiveTurn) {
+          return ListenableBuilder(
+            key: ValueKey('active_turn_${message.id}'),
+            listenable: chat.streamingText,
+            builder: (context, _) {
+              final frozenBubble = _frozenStreamingBubble;
+              if (_extentFrozen && frozenBubble != null) {
+                return frozenBubble;
+              }
+              _autoScrollOnStream();
+              final streaming = chat.streamingText;
+              final built = AgentChatMessageItem(
+                key: ValueKey(message.id),
+                message: message,
+                thinkingExpanded: thinkingExpanded,
+                keepAlive: keepAlive,
+                processSteps: processSteps,
+                isMergedToolResult: isHidden,
+                animateEntry: false,
+                isActiveTool: true,
+                liveThoughts: streaming.strippedThoughts,
+                liveContent: streaming.strippedContent,
+                liveNotice: streaming.notice,
+                onSkipRetryDelay: chat.skipRetryDelay,
+                libraryEntries: libraryEntries,
+                mentionIndex: mentionIndex,
+                onRewind: _handleRewindMessage,
+                branch: branch,
+                onSwitchBranch: (entryId) =>
+                    unawaited(chat.switchMessageBranch(index, entryId)),
+                onFork: () =>
+                    unawaited(chat.forkSessionFromMessage(message.id)),
+              );
+              _frozenStreamingBubble = built;
+              return built;
+            },
+          );
+        }
         final cached = _messageWidgetCache[message.id];
         if (cached != null &&
             identical(cached.message, message) &&

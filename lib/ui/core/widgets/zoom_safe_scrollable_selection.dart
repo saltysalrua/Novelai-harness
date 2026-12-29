@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -357,6 +359,119 @@ class _ZoomSafeScrollableSelectionDelegate
     return result;
   }
 
+  /// 安全版边界选词/选段分发：
+  /// 规避 Flutter `MultiSelectableSelectionContainerDelegate._handleSelectBoundary`
+  /// 在遇到非有限 (`NaN`/`Infinity`) 或反向 (`left > right` / `top > bottom`)
+  /// `boundingBoxes` 时直接调用 `clampDouble` 触发 `min <= max` 断言崩溃的问题。
+  SelectionResult _handleSelectBoundarySafe(SelectionEvent event) {
+    final Offset effectiveGlobalPosition = switch (event) {
+      SelectWordSelectionEvent(:final globalPosition) => globalPosition,
+      SelectParagraphSelectionEvent(:final globalPosition) => globalPosition,
+      _ => throw ArgumentError('Unsupported selection event: $event'),
+    };
+    if (!effectiveGlobalPosition.dx.isFinite ||
+        !effectiveGlobalPosition.dy.isFinite) {
+      return SelectionResult.none;
+    }
+
+    SelectionResult? lastSelectionResult;
+    var minDistanceSquared = double.infinity;
+    var nearestIndex = -1;
+
+    for (var index = 0; index < selectables.length; index += 1) {
+      final selectable = selectables[index];
+      if (selectable case final RenderObject ro when !ro.attached) {
+        continue;
+      }
+      if (selectable case final RenderBox rb when !rb.hasSize) {
+        continue;
+      }
+
+      var globalRectsContainPosition = false;
+      final Matrix4 transform = selectable.getTransformTo(null);
+      for (final Rect rect in selectable.boundingBoxes) {
+        final Rect globalRect = MatrixUtils.transformRect(transform, rect);
+        final left = globalRect.left;
+        final right = globalRect.right;
+        final top = globalRect.top;
+        final bottom = globalRect.bottom;
+        if (!left.isFinite ||
+            !right.isFinite ||
+            !top.isFinite ||
+            !bottom.isFinite) {
+          continue;
+        }
+        final minX = math.min(left, right);
+        final maxX = math.max(left, right);
+        final minY = math.min(top, bottom);
+        final maxY = math.max(top, bottom);
+        if (Rect.fromLTRB(
+          minX,
+          minY,
+          maxX,
+          maxY,
+        ).contains(effectiveGlobalPosition)) {
+          globalRectsContainPosition = true;
+          break;
+        }
+        final double dx =
+            effectiveGlobalPosition.dx -
+            clampDouble(effectiveGlobalPosition.dx, minX, maxX);
+        final double dy =
+            effectiveGlobalPosition.dy -
+            clampDouble(effectiveGlobalPosition.dy, minY, maxY);
+        final double distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < minDistanceSquared) {
+          minDistanceSquared = distanceSquared;
+          nearestIndex = index;
+        }
+      }
+
+      if (globalRectsContainPosition) {
+        final SelectionGeometry existingGeometry = selectable.value;
+        lastSelectionResult = dispatchSelectionEventToChild(selectable, event);
+        if (index == selectables.length - 1 &&
+            lastSelectionResult == SelectionResult.next) {
+          return SelectionResult.next;
+        }
+        if (lastSelectionResult == SelectionResult.next) {
+          continue;
+        }
+        if (index == 0 && lastSelectionResult == SelectionResult.previous) {
+          return SelectionResult.previous;
+        }
+        if (selectable.value != existingGeometry) {
+          _clearOtherSelectables(skipIndex: index);
+          currentSelectionStartIndex = currentSelectionEndIndex = index;
+        }
+        return SelectionResult.end;
+      } else if (lastSelectionResult == SelectionResult.next) {
+        currentSelectionStartIndex = currentSelectionEndIndex = index - 1;
+        return SelectionResult.end;
+      }
+    }
+
+    if (nearestIndex >= 0 && nearestIndex < selectables.length) {
+      final nearest = selectables[nearestIndex];
+      final SelectionGeometry existingGeometry = nearest.value;
+      dispatchSelectionEventToChild(nearest, event);
+      if (nearest.value != existingGeometry) {
+        _clearOtherSelectables(skipIndex: nearestIndex);
+        currentSelectionStartIndex = currentSelectionEndIndex = nearestIndex;
+      }
+      return SelectionResult.end;
+    }
+    return SelectionResult.none;
+  }
+
+  void _clearOtherSelectables({required int skipIndex}) {
+    const clearEvent = ClearSelectionEvent();
+    for (var i = 0; i < selectables.length; i += 1) {
+      if (i == skipIndex) continue;
+      dispatchSelectionEventToChild(selectables[i], clearEvent);
+    }
+  }
+
   @override
   SelectionResult handleSelectWord(SelectWordSelectionEvent event) {
     final resolved = _resolveScrollable();
@@ -366,7 +481,7 @@ class _ZoomSafeScrollableSelectionDelegate
         event.globalPosition,
       );
     }
-    final result = super.handleSelectWord(event);
+    final result = _handleSelectBoundarySafe(event);
     _updateDragLocationsFromGeometries();
     return result;
   }
@@ -380,7 +495,7 @@ class _ZoomSafeScrollableSelectionDelegate
         event.globalPosition,
       );
     }
-    final result = super.handleSelectParagraph(event);
+    final result = _handleSelectBoundarySafe(event);
     _updateDragLocationsFromGeometries();
     return result;
   }

@@ -5,6 +5,9 @@ import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/agent_markdown_body.dart'
     show AgentMarkdownBody;
@@ -38,8 +41,20 @@ class AssistantMessageItem extends StatelessWidget {
   /// 从此条消息分叉出独立会话
   final VoidCallback? onFork;
 
-  /// 本轮是否处于实时工具执行中
+  /// 本轮是否处于实时执行/流式处理中（包含工具运行及工具返回后的下一轮等待/思考）
   final bool isActiveTool;
+
+  /// 本轮尚未落盘的实时流式思考内容（已剥离回复标记）
+  final String liveThoughts;
+
+  /// 本轮尚未落盘的实时流式正文内容（已剥离回复标记）
+  final String liveContent;
+
+  /// 本轮瞬态重试提示（退避等待期间展示）
+  final String? liveNotice;
+
+  /// 跳过退避等待并立即重试的回调
+  final VoidCallback? onSkipRetryDelay;
 
   const AssistantMessageItem({
     super.key,
@@ -49,6 +64,10 @@ class AssistantMessageItem extends StatelessWidget {
     this.processSteps = const [],
     this.onRewind,
     this.isActiveTool = false,
+    this.liveThoughts = '',
+    this.liveContent = '',
+    this.liveNotice,
+    this.onSkipRetryDelay,
     this.branch,
     this.onSwitchBranch,
     this.onFork,
@@ -80,13 +99,22 @@ class AssistantMessageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final l10n = context.maybeL10n;
     // 展示层兜底：正文里的 [回复 #N] 标记与残渣一律不上 UI
-    final content = ReplyMarker.strip(message.content).trim();
+    final persistedContent = ReplyMarker.strip(message.content).trim();
+    final streamingBody = persistedContent.isEmpty ? liveContent.trim() : '';
+    final content = persistedContent.isNotEmpty
+        ? persistedContent
+        : streamingBody;
+    final isStreamingBody =
+        persistedContent.isEmpty && streamingBody.isNotEmpty;
+    final hasNotice = liveNotice != null && liveNotice!.isNotEmpty;
     final steps = _resolveEffectiveSteps();
     final hasBody = content.isNotEmpty;
-    final hasProcess = steps.isNotEmpty;
+    final hasProcess = steps.isNotEmpty || liveThoughts.trim().isNotEmpty;
     final isProcessOnly = !hasBody && hasProcess;
+    final timelineActive = isActiveTool && !hasBody && !hasNotice;
 
     // 工具附图不随过程折叠隐藏，始终直出在过程条下方
     final toolImages = <AgentMessage>[
@@ -106,12 +134,51 @@ class AssistantMessageItem extends StatelessWidget {
                 anchorMessageId: message.id,
                 steps: steps,
                 hasBody: hasBody,
-                isActiveTurn: isActiveTool,
+                isActiveTurn: timelineActive,
                 forceExpanded: thinkingExpanded,
+                liveThoughts: liveThoughts,
+              ),
+            if (hasNotice)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: AppSpacing.xsSm,
+                  bottom: AppSpacing.xs,
+                ),
+                child: SelectionContainer.disabled(
+                  child: Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      AppThinkingStatus(
+                        status: liveNotice!,
+                        enableBlur: false,
+                        style: TextStyle(fontSize: 12, color: colors.textMuted),
+                        baseColor: colors.textMuted,
+                        highlightColor: colors.textPrimary,
+                      ),
+                      if (onSkipRetryDelay != null)
+                        AppActionButton(
+                          key: const ValueKey(
+                            'chat_streaming_retry_now_button',
+                          ),
+                          icon: Icons.bolt_rounded,
+                          label: l10n?.chatRetryNowButton ?? '立即重试',
+                          variant: AppActionButtonVariant.outlined,
+                          height: 24,
+                          radius: AppRadius.pill,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
+                          onPressed: onSkipRetryDelay,
+                        ),
+                    ],
+                  ),
+                ),
               ),
             if (toolImages.isNotEmpty)
               Padding(
-                padding: EdgeInsets.only(top: hasProcess ? 8 : 0),
+                padding: EdgeInsets.only(top: hasProcess ? AppSpacing.sm : 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -129,11 +196,29 @@ class AssistantMessageItem extends StatelessWidget {
             if (hasBody)
               Padding(
                 padding: EdgeInsets.only(
-                  top: (hasProcess || toolImages.isNotEmpty) ? 12 : 0,
+                  top: (hasProcess || toolImages.isNotEmpty)
+                      ? AppSpacing.md
+                      : 0,
                 ),
-                child: AgentMarkdownBody(data: content),
+                child: AgentMarkdownBody(
+                  data: content,
+                  isStreaming: isStreamingBody,
+                ),
+              ),
+            if (isStreamingBody)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: AppMatrixDotLoader(
+                  variant: AppMatrixDotVariant.scan,
+                  rounded: true,
+                  dotSize: 2.2,
+                  gap: 1.8,
+                  baseColor: colors.primary.withValues(alpha: 0.25),
+                  activeColor: colors.primary,
+                ),
               ),
             if (!isProcessOnly &&
+                !isStreamingBody &&
                 (hasBody ||
                     onRewind != null ||
                     (branch != null && onSwitchBranch != null) ||

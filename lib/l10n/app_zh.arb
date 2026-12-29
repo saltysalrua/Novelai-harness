@@ -3485,6 +3485,38 @@
   },
   "chatTimelineShowFullReasoning": "展开全部思考",
   "chatTimelineFooterRunning": "正在执行...",
+  "chatTimelineFooterCompleted": "完成",
+  "chatTimelineFooterErrors": "{count} 项异常",
+  "@chatTimelineFooterErrors": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatToolBatchVarsLabel": "预设变量",
+  "chatToolBatchStepSkipped": "已跳过",
+  "chatToolBatchStepFailed": "失败",
+  "chatToolBatchStepDone": "完成",
+  "chatToolBatchMoreCount": "{preview} 等 {count} 项",
+  "@chatToolBatchMoreCount": {
+    "placeholders": {
+      "preview": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatToolBatchItemCount": "共 {count} 项",
+  "@chatToolBatchItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "organizerLogFallbackToolCall": "调用工具",
   "organizerLogFallbackToolResult": "工具结果",
   "organizerLogFallbackError": "整理出错",
