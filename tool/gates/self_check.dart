@@ -691,6 +691,97 @@ const text = "(j['d'] as num).toDouble()";
     }
   }
 
+  // AppOpacity token gate self-check (exact match, off-scale ratchet, 0/1 allowance, masking).
+  {
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_opacity_self_check_',
+    );
+    try {
+      final uiDir = Directory('${tempDir.path}/lib/ui/features/demo')
+        ..createSync(recursive: true);
+      final themeDir = Directory('${tempDir.path}/lib/ui/core/theme')
+        ..createSync(recursive: true);
+      // Theme files are excluded.
+      File('${themeDir.path}/tokens.dart').writeAsStringSync('''
+final c = base.withValues(alpha: 0.5);
+''');
+      // Exact match + multiline exact match should fail with token suggestions.
+      File('${uiDir.path}/sample.dart').writeAsStringSync('''
+final a = c.withValues(alpha: 0.5);
+final b = c.withValues(
+  alpha: 0.12,
+);
+final okZero = c.withValues(alpha: 0.0);
+final okOne = c.withValues(alpha: 1);
+// c.withValues(alpha: 0.25)
+const s = "c.withValues(alpha: 0.35)";
+''');
+      final exactViolations = <String>[];
+      final okExactFail = runAppOpacityTokenGate(
+        'self-check-opacity-exact',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+        exactViolationsOut: exactViolations,
+      );
+      expect(
+        !okExactFail &&
+            exactViolations.length == 2 &&
+            exactViolations[0].contains('AppOpacity.half') &&
+            exactViolations[1].contains('AppOpacity.tintMedium'),
+        'opacity-gate-exact-match',
+        'expected 2 exact violations with suggestions, got ok=$okExactFail violations=$exactViolations',
+      );
+
+      // Off-scale ratchet: passes when baseline matches, fails on regression or stale baseline.
+      File('${uiDir.path}/sample.dart').writeAsStringSync('''
+final off = c.withValues(alpha: 0.77);
+final okZero = c.withValues(alpha: 0);
+final okOne = c.withValues(alpha: 1.0);
+final okToken = c.withValues(alpha: AppOpacity.half);
+''');
+      final okBaselinePass = runAppOpacityTokenGate(
+        'self-check-opacity-baseline-pass',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {'lib/ui/features/demo/sample.dart': 1},
+      );
+      expect(
+        okBaselinePass,
+        'opacity-gate-offscale-baseline-pass',
+        'expected matching off-scale baseline to pass',
+      );
+      final okRegressionFail = runAppOpacityTokenGate(
+        'self-check-opacity-regression',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {},
+      );
+      expect(
+        !okRegressionFail,
+        'opacity-gate-offscale-regression-fail',
+        'expected unbaselined off-scale opacity to fail',
+      );
+      final okStaleFail = runAppOpacityTokenGate(
+        'self-check-opacity-stale',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        baseline: const {'lib/ui/features/demo/sample.dart': 2},
+      );
+      expect(
+        !okStaleFail,
+        'opacity-gate-offscale-stale-fail',
+        'expected stale off-scale baseline to fail',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

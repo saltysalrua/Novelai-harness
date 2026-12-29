@@ -645,10 +645,12 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                         color: isHighlighted
                             ? colors.primaryTint
                             : (_isPressed
-                                  ? colors.textPrimary.withValues(alpha: 0.08)
+                                  ? colors.textPrimary.withValues(
+                                      alpha: AppOpacity.tintSubtle,
+                                    )
                                   : (_isHovered && isEnabled
                                         ? colors.textPrimary.withValues(
-                                            alpha: 0.05,
+                                            alpha: AppOpacity.hoverSubtleDark,
                                           )
                                         : Colors.transparent)),
                         borderRadius: BorderRadius.circular(AppRadius.pill),

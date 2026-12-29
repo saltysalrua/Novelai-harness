@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -8,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -127,31 +126,15 @@ class _SeedCopyBadge extends StatefulWidget {
   State<_SeedCopyBadge> createState() => _SeedCopyBadgeState();
 }
 
-class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
-  bool _copied = false;
-  Timer? _resetTimer;
-
-  @override
-  void dispose() {
-    _resetTimer?.cancel();
-    super.dispose();
-  }
-
+class _SeedCopyBadgeState extends State<_SeedCopyBadge>
+    with AppCopyFeedbackMixin<_SeedCopyBadge> {
   void _handleCopy() {
     copyTextWithSnackBar(
       context,
       '${widget.seed}',
       context.l10n.canvasCopiedSeed,
     );
-    _resetTimer?.cancel();
-    if (!_copied) {
-      setState(() => _copied = true);
-    }
-    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
-      if (mounted) {
-        setState(() => _copied = false);
-      }
-    });
+    triggerCopyFeedback();
   }
 
   @override
@@ -164,8 +147,8 @@ class _SeedCopyBadgeState extends State<_SeedCopyBadge> {
       mainAxisSize: MainAxisSize.min,
       children: [
         AppIconSwap(
-          swapKey: _copied,
-          child: _copied
+          swapKey: isCopied,
+          child: isCopied
               ? AppSuccessCheck(
                   key: const ValueKey<String>('seed-copied'),
                   size: iconSize,
@@ -343,7 +326,7 @@ class UnseenLatestBanner extends StatelessWidget {
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(
-            color: colors.primary.withValues(alpha: 0.5),
+            color: colors.primary.withValues(alpha: AppOpacity.half),
             width: 1.2,
           ),
           boxShadow: context.isDarkMode

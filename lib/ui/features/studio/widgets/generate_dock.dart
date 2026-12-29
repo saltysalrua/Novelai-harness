@@ -261,7 +261,9 @@ class _GenerateDockState extends State<GenerateDock> {
                           color: effectiveBg,
                           borderRadius: BorderRadius.circular(AppRadius.pill),
                           border: Border.all(
-                            color: effectiveFg.withValues(alpha: 0.14),
+                            color: effectiveFg.withValues(
+                              alpha: AppOpacity.selectedHoverTint,
+                            ),
                           ),
                         ),
                         child: Row(

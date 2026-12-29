@@ -132,7 +132,11 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                   borderRadius: BorderRadius.circular(radius),
                   border: pillEmbedded
                       ? null
-                      : Border.all(color: fgColor.withValues(alpha: 0.14)),
+                      : Border.all(
+                          color: fgColor.withValues(
+                            alpha: AppOpacity.selectedHoverTint,
+                          ),
+                        ),
                   boxShadow: pillEmbedded ? null : context.shadowSubtle,
                 ),
                 child: iconOnly

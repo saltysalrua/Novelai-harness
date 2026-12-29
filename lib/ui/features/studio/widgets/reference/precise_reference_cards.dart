@@ -115,16 +115,8 @@ class _PreciseReferenceCard extends StatelessWidget {
     required this.onRemove,
   });
 
-  String _typeLabel(BuildContext context, NaiPreciseRefType type) {
-    final l10n = context.l10n;
-    return switch (type) {
-      NaiPreciseRefType.character => l10n.referenceTypeCharacter,
-      NaiPreciseRefType.characterAndStyle =>
-        l10n.referenceTypeCharacterAndStyle,
-      NaiPreciseRefType.style => l10n.referenceTypeStyle,
-      NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
-    };
-  }
+  String _typeLabel(BuildContext context, NaiPreciseRefType type) =>
+      preciseRefTypeLabelOf(context.l10n, type);
 
   IconData _typeIcon(NaiPreciseRefType type) {
     return switch (type) {
@@ -557,9 +549,11 @@ class _NoticeBanner extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: toneColor.withValues(alpha: 0.08),
+        color: toneColor.withValues(alpha: AppOpacity.tintSubtle),
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: toneColor.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: toneColor.withValues(alpha: AppOpacity.borderSubtle),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

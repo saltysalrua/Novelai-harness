@@ -197,7 +197,7 @@ class MobileDockSettingsSection extends StatelessWidget {
                               borderRadius: BorderRadius.circular(AppRadius.md),
                               elevation: 3,
                               shadowColor: AppChromeColors.black.withValues(
-                                alpha: 0.14,
+                                alpha: AppOpacity.selectedHoverTint,
                               ),
                               child: child,
                             );
@@ -423,7 +423,9 @@ class _ActiveDockItemRow extends StatelessWidget {
         border: index < total - 1
             ? Border(
                 bottom: BorderSide(
-                  color: colors.borderSubtle.withValues(alpha: 0.6),
+                  color: colors.borderSubtle.withValues(
+                    alpha: AppOpacity.mutedHover,
+                  ),
                 ),
               )
             : null,

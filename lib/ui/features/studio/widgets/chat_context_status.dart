@@ -117,7 +117,9 @@ class ChatContextStatus extends StatelessWidget {
         tier: AppTactileTier.micro,
         onTap: () => _showDetails(context),
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.xs,
           vertical: AppSpacing.xs,
@@ -144,7 +146,9 @@ class ChatContextStatus extends StatelessWidget {
                             rounded: true,
                             dotSize: 1.8,
                             gap: 1.2,
-                            baseColor: progressColor.withValues(alpha: 0.25),
+                            baseColor: progressColor.withValues(
+                              alpha: AppOpacity.borderSubtle,
+                            ),
                             activeColor: progressColor,
                           ),
                         )
@@ -415,9 +419,13 @@ class _ContextWindowCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(AppSpacing.sm),
               decoration: BoxDecoration(
-                color: colors.error.withValues(alpha: 0.08),
+                color: colors.error.withValues(alpha: AppOpacity.tintSubtle),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
-                border: Border.all(color: colors.error.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: colors.error.withValues(
+                    alpha: AppOpacity.borderSubtle,
+                  ),
+                ),
               ),
               child: SelectableText(
                 usage.error!,

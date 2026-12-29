@@ -33,7 +33,9 @@ Future<String?> showChatToolsPopover(BuildContext anchorContext) {
           key: key,
           tier: AppTactileTier.row,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          hoverColor: colors.mutedBackground.withValues(alpha: 0.6),
+          hoverColor: colors.mutedBackground.withValues(
+            alpha: AppOpacity.mutedHover,
+          ),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.smMd,
             vertical: 9,

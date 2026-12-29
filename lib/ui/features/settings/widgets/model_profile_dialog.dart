@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -619,14 +620,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     final colors = context.colors;
     final l10n = context.l10n;
     return AppToolChip(
-      label: switch (level) {
-        ThinkingEffort.none => l10n.chatThinkingEffortNone,
-        ThinkingEffort.low => l10n.chatThinkingEffortLow,
-        ThinkingEffort.medium => l10n.chatThinkingEffortMedium,
-        ThinkingEffort.high => l10n.chatThinkingEffortHigh,
-        ThinkingEffort.xhigh => l10n.chatThinkingEffortXHigh,
-        ThinkingEffort.max => l10n.chatThinkingEffortMax,
-      },
+      label: thinkingEffortLabelOf(l10n, level),
       isSelected: selected,
       variant: AppToolChipVariant.tinted,
       unselectedBackgroundColor: colors.cardBackground,

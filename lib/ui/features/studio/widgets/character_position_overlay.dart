@@ -466,7 +466,9 @@ class _GridCellTileState extends State<_GridCellTile> {
                   ? AppChromeColors.white.withValues(alpha: 0.95)
                   : (_isHovered
                         ? AppChromeColors.white.withValues(alpha: 0.34)
-                        : AppChromeColors.white.withValues(alpha: 0.14)),
+                        : AppChromeColors.white.withValues(
+                            alpha: AppOpacity.selectedHoverTint,
+                          )),
               width: isSelected ? 2.0 : 0.8,
             ),
           ),

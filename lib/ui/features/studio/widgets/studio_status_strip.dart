@@ -188,7 +188,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
     final effectiveHovered = _isHovered && !widget.isLoading;
     final refreshColor = effectiveHovered
         ? colors.textPrimary
-        : colors.textMuted.withValues(alpha: 0.72);
+        : colors.textMuted.withValues(alpha: AppOpacity.mutedHoverStrong);
     final baseStyle = DefaultTextStyle.of(context).style.copyWith(
       fontSize: 12,
       height: 1.5,
@@ -263,7 +263,7 @@ class _TitleBarInteractiveChipState extends State<_TitleBarInteractiveChip> {
                                           gap: 1.2,
                                           activeColor: colors.primary,
                                           baseColor: colors.primary.withValues(
-                                            alpha: 0.25,
+                                            alpha: AppOpacity.borderSubtle,
                                           ),
                                         ),
                                       ),
@@ -466,7 +466,7 @@ class _TitleBarDotSeparator extends StatelessWidget {
         width: 3,
         height: 3,
         decoration: BoxDecoration(
-          color: context.colors.textMuted.withValues(alpha: 0.5),
+          color: context.colors.textMuted.withValues(alpha: AppOpacity.half),
           shape: BoxShape.circle,
         ),
       ),
@@ -514,7 +514,9 @@ class _TitleBarAccountChip extends StatelessWidget {
                         vertical: 2.5,
                       ),
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.12),
+                        color: colors.primary.withValues(
+                          alpha: AppOpacity.tintMedium,
+                        ),
                         borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(
@@ -582,7 +584,7 @@ class _TitleBarAccountChip extends StatelessWidget {
                                 strokeWidth: 2.0,
                                 strokeCap: StrokeCap.round,
                                 backgroundColor: colors.borderDefault
-                                    .withValues(alpha: 0.6),
+                                    .withValues(alpha: AppOpacity.mutedHover),
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   staminaColor,
                                 ),
@@ -760,7 +762,7 @@ class _DockStatusContainer extends StatelessWidget {
         vertical: AppSpacing.xsSm,
       ),
       decoration: BoxDecoration(
-        color: colors.mutedBackground.withValues(alpha: 0.55),
+        color: colors.mutedBackground.withValues(alpha: AppOpacity.mutedSoft),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.borderSubtle),
       ),
@@ -923,7 +925,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                         value: percent,
                         color: staminaColor,
                         backgroundColor: colors.borderDefault.withValues(
-                          alpha: 0.6,
+                          alpha: AppOpacity.mutedHover,
                         ),
                         height: 4,
                       ),

@@ -231,7 +231,9 @@ class _CollapsibleTileState extends State<CollapsibleTile>
           tier: AppTactileTier.row,
           onTap: hasBody ? _handleToggle : null,
           borderRadius: BorderRadius.circular(widget.borderRadius),
-          hoverColor: colors.textPrimary.withValues(alpha: 0.04),
+          hoverColor: colors.textPrimary.withValues(
+            alpha: AppOpacity.hoverLight,
+          ),
           padding: widget.headerPadding,
           child: Row(
             mainAxisSize: widget.inlineChevron
@@ -624,7 +626,9 @@ class TimelineRailStatusNode extends StatelessWidget {
                     rounded: true,
                     dotSize: 1.9,
                     gap: 1.4,
-                    baseColor: colors.primary.withValues(alpha: 0.25),
+                    baseColor: colors.primary.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                     activeColor: colors.primary,
                   ),
                 ),

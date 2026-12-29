@@ -103,7 +103,7 @@ class AppToastCard extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
+                color: accentColor.withValues(alpha: AppOpacity.tintMedium),
                 borderRadius: BorderRadius.circular(AppRadius.sm + 2),
               ),
               child: Icon(icon ?? defaultIcon, size: 15, color: accentColor),
@@ -149,7 +149,9 @@ class AppToastCard extends StatelessWidget {
               tier: AppTactileTier.button,
               hapticTier: AppHapticTier.light,
               borderRadius: BorderRadius.circular(AppRadius.sm),
-              hoverColor: colors.primary.withValues(alpha: 0.12),
+              hoverColor: colors.primary.withValues(
+                alpha: AppOpacity.tintMedium,
+              ),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.xs,

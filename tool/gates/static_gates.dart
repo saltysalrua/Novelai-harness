@@ -1718,3 +1718,158 @@ bool runAppSpacingTokenGate(
   );
   return reporter.pass();
 }
+
+final RegExp _rawWithValuesCallPattern = RegExp(r'\.withValues\s*\(');
+
+final Map<double, String> _exactOpacityScaleTokens = {
+  0.03: 'AppOpacity.hoverSubtleLight',
+  0.04: 'AppOpacity.hoverLight',
+  0.05: 'AppOpacity.hoverSubtleDark',
+  0.06: 'AppOpacity.hoverDark',
+  0.07: 'AppOpacity.groupedRowHoverDark',
+  0.08: 'AppOpacity.tintSubtle',
+  0.09: 'AppOpacity.selectedTint',
+  0.12: 'AppOpacity.tintMedium',
+  0.14: 'AppOpacity.selectedHoverTint',
+  0.18: 'AppOpacity.tintStrong',
+  0.25: 'AppOpacity.borderSubtle',
+  0.35: 'AppOpacity.borderActive',
+  0.45: 'AppOpacity.disabled',
+  0.5: 'AppOpacity.half',
+  0.55: 'AppOpacity.mutedSoft',
+  0.6: 'AppOpacity.mutedHover',
+  0.65: 'AppOpacity.mutedFill',
+  0.72: 'AppOpacity.mutedHoverStrong',
+};
+
+/// 静态透明度 Token 门禁：
+/// 1. 零容忍阻断 `lib/ui/` 下（`lib/ui/core/theme/` 之外）命中 `AppOpacity` 18 个语义令牌
+///    的裸数字 `.withValues(alpha: <literal>)` 调用，并输出建议令牌名；
+/// 2. 允许 `alpha: 0` / `0.0` / `1` / `1.0`；
+/// 3. 对非标尺存量裸数字透明度调用执行对称精确棘轮 (`kRawOpacityBaseline`)，
+///    禁止新增并在清理存量时要求同步收紧基线。
+bool runAppOpacityTokenGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  Map<String, int> baseline = kRawOpacityBaseline,
+  List<String>? exactViolationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final uiPath = normalizedRoot == '.' ? 'lib/ui' : '$normalizedRoot/lib/ui';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final uiDir = Directory(uiPath);
+  if (!uiDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/ui/ 目录，无法执行 AppOpacity 令牌检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(uiDir);
+  final exactMatchViolations = <String>[];
+  final actualOffScaleCounts = <String, int>{};
+  var scannedFiles = 0;
+  var totalOffScaleCalls = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (relPath.startsWith('lib/ui/core/theme/') ||
+        isGeneratedDartFile(relPath)) {
+      continue;
+    }
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+
+    var offScaleInFile = 0;
+
+    for (final match in _rawWithValuesCallPattern.allMatches(maskedSource)) {
+      final openIdx = match.end - 1;
+      final endIdx = _findBalancedParenEnd(maskedSource, openIdx);
+      if (endIdx == -1) continue;
+      final inner = maskedSource.substring(openIdx + 1, endIdx - 1);
+      final args = _splitTopLevelArgs(inner);
+      for (final arg in args) {
+        if (arg.isEmpty) continue;
+        final colonIdx = arg.indexOf(':');
+        if (colonIdx == -1) continue;
+        final key = arg.substring(0, colonIdx).trim();
+        if (key != 'alpha') continue;
+        final val = arg.substring(colonIdx + 1).trim();
+        if (!_numericLiteralArgPattern.hasMatch(val)) continue;
+        final numVal = double.tryParse(val);
+        if (numVal == null || numVal == 0.0 || numVal == 1.0) continue;
+        final token = _exactOpacityScaleTokens[numVal];
+        if (token != null) {
+          final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+          final displayLine = lineIdx < rawLines.length
+              ? rawLines[lineIdx].trim()
+              : '';
+          exactMatchViolations.add(
+            '$relPath:${lineIdx + 1}: $displayLine (建议改用 $token)',
+          );
+        } else {
+          offScaleInFile++;
+        }
+      }
+    }
+
+    if (offScaleInFile > 0) {
+      actualOffScaleCounts[relPath] = offScaleInFile;
+      totalOffScaleCalls += offScaleInFile;
+    }
+  }
+
+  exactViolationsOut?.addAll(exactMatchViolations);
+
+  final ratchet = evaluateSymmetricRatchet(
+    actualCounts: actualOffScaleCounts,
+    baseline: baseline,
+    formatRegression: (path, actual, allowed) =>
+        '$path: 裸透明度调用超出基线 (actual=$actual, baseline=$allowed)',
+    formatStale: (path, actual, allowed) =>
+        '$path: 裸透明度基线陈旧，请同步收紧 kRawOpacityBaseline (actual=$actual, baseline=$allowed)',
+  );
+
+  if (exactMatchViolations.isNotEmpty || ratchet.hasFailures) {
+    if (exactMatchViolations.isNotEmpty) {
+      reporter.error(
+        '[gates] 检测到 ${exactMatchViolations.length} 处命中 AppOpacity 语义令牌的裸数字透明度调用（请改用 AppOpacity.*）：',
+      );
+      for (final v in exactMatchViolations) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.regressions.isNotEmpty) {
+      reporter.error('[gates] 检测到新增非标尺裸透明度调用（请优先使用 AppOpacity 语义令牌）：');
+      for (final v in ratchet.regressions) {
+        reporter.error('  - $v');
+      }
+    }
+    if (ratchet.staleEntries.isNotEmpty) {
+      reporter.error('[gates] 检测到陈旧的 kRawOpacityBaseline 基线条目（棘轮要求同步收紧或删除）：');
+      for (final v in ratchet.staleEntries) {
+        reporter.error('  - $v');
+      }
+    }
+    final totalFailures =
+        exactMatchViolations.length +
+        ratchet.regressions.length +
+        ratchet.staleEntries.length;
+    return reporter.fail('$totalFailures 处违规');
+  }
+
+  reporter.info(
+    '[gates] 已扫描 $scannedFiles 个非主题源码文件，0 处标尺裸透明度违规，共 $totalOffScaleCalls 处基线内非标尺透明度调用，0 处新增回归，0 处陈旧基线。',
+  );
+  return reporter.pass();
+}

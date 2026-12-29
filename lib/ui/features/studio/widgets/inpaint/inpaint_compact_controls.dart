@@ -613,7 +613,9 @@ class InpaintCompactBottomStack extends StatelessWidget {
                                   AppRadius.pill,
                                 ),
                                 border: Border.all(
-                                  color: ctaFg.withValues(alpha: 0.14),
+                                  color: ctaFg.withValues(
+                                    alpha: AppOpacity.selectedHoverTint,
+                                  ),
                                 ),
                               ),
                               child: Row(

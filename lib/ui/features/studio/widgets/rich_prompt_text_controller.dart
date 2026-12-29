@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/prompt_ast_engine.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/workbench/tag_search_controller.dart';
 
@@ -181,9 +182,9 @@ class RichPromptTextController extends TextEditingController {
 
     Color regionBg(_WeightRegion region) {
       if (region.multiplier > 1.001) {
-        return colors.primary.withValues(alpha: 0.08);
+        return colors.primary.withValues(alpha: AppOpacity.tintSubtle);
       } else if (region.multiplier < 0.999) {
-        return colors.warning.withValues(alpha: 0.08);
+        return colors.warning.withValues(alpha: AppOpacity.tintSubtle);
       }
       return colors.textMuted.withValues(alpha: 0.0);
     }
@@ -228,7 +229,7 @@ class RichPromptTextController extends TextEditingController {
           TextSpan(
             text: separatorText,
             style: baseStyle.copyWith(
-              color: colors.textMuted.withValues(alpha: 0.55),
+              color: colors.textMuted.withValues(alpha: AppOpacity.mutedSoft),
               backgroundColor: separatorBg,
             ),
           ),
@@ -246,7 +247,7 @@ class RichPromptTextController extends TextEditingController {
       // 基础文本颜色 (分类着色 vs 默认正文色)
       Color textColor = colors.textPrimary;
       if (disabled) {
-        textColor = colors.textMuted.withValues(alpha: 0.45);
+        textColor = colors.textMuted.withValues(alpha: AppOpacity.disabled);
       } else if (showCategoryColors && tok.category != null) {
         textColor = context.tagCategoryColor(tok.category!);
       } else if (isUp) {
@@ -257,25 +258,29 @@ class RichPromptTextController extends TextEditingController {
 
       // 语法记号淡显颜色
       final markerColor = disabled
-          ? colors.textMuted.withValues(alpha: 0.35)
+          ? colors.textMuted.withValues(alpha: AppOpacity.borderActive)
           : (isUp
-                ? colors.primary.withValues(alpha: 0.45)
+                ? colors.primary.withValues(alpha: AppOpacity.disabled)
                 : (isDown
-                      ? colors.warning.withValues(alpha: 0.45)
+                      ? colors.warning.withValues(alpha: AppOpacity.disabled)
                       : colors.textMuted.withValues(alpha: 0.40)));
 
       // 权重区间柔和背景微色
       final Color? bgColor = disabled
           ? null
           : (isUp
-                ? colors.primary.withValues(alpha: 0.08)
-                : (isDown ? colors.warning.withValues(alpha: 0.08) : null));
+                ? colors.primary.withValues(alpha: AppOpacity.tintSubtle)
+                : (isDown
+                      ? colors.warning.withValues(alpha: AppOpacity.tintSubtle)
+                      : null));
 
       final tokenStyle = baseStyle.copyWith(
         color: textColor,
         backgroundColor: bgColor,
         decoration: disabled ? TextDecoration.lineThrough : null,
-        decorationColor: colors.textMuted.withValues(alpha: 0.6),
+        decorationColor: colors.textMuted.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
         decorationThickness: disabled ? 1.5 : null,
       );
 
@@ -342,7 +347,7 @@ class RichPromptTextController extends TextEditingController {
         TextSpan(
           text: rawText.substring(lastIndex),
           style: baseStyle.copyWith(
-            color: colors.textMuted.withValues(alpha: 0.55),
+            color: colors.textMuted.withValues(alpha: AppOpacity.mutedSoft),
             backgroundColor: tailBg,
           ),
         ),

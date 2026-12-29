@@ -56,7 +56,9 @@ MarkdownStyleSheet buildAgentMarkdownStyleSheet(BuildContext context) {
       fontSize: 13,
       fontFamily: AppTheme.monoFontFamily,
       fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-      backgroundColor: colors.mutedBackground.withValues(alpha: 0.72),
+      backgroundColor: colors.mutedBackground.withValues(
+        alpha: AppOpacity.mutedHoverStrong,
+      ),
       color: colors.textPrimary,
     ),
     codeblockDecoration: BoxDecoration(

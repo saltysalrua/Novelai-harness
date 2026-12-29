@@ -585,7 +585,9 @@ class _ImageStreamViewState extends State<ImageStreamView> {
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: context.colors.textMuted.withValues(alpha: 0.25),
+                        color: context.colors.textMuted.withValues(
+                          alpha: AppOpacity.borderSubtle,
+                        ),
                       ),
                     ),
                   ),

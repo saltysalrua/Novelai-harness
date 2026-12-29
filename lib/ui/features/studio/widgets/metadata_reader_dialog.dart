@@ -720,7 +720,11 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           : colors.elevatedBackground,
       border: hasWatermark
           ? (context.isFlatShadowMode
-                ? Border.all(color: colors.primary.withValues(alpha: 0.35))
+                ? Border.all(
+                    color: colors.primary.withValues(
+                      alpha: AppOpacity.borderActive,
+                    ),
+                  )
                 : null)
           : context.flatFallbackBorder,
       child: Column(
@@ -949,7 +953,7 @@ class _InlineTextLink extends StatelessWidget {
       tier: AppTactileTier.micro,
       onTap: onTap,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      hoverColor: colors.primaryTint.withValues(alpha: 0.6),
+      hoverColor: colors.primaryTint.withValues(alpha: AppOpacity.mutedHover),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: AppSpacing.xxs,

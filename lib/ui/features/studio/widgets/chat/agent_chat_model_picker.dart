@@ -88,12 +88,6 @@ Future<void> showChatModelThinkingPicker(
   );
 }
 
-/// 公开：思考等级档位本地化展示名
-String localizedThinkingEffortLabel(
-  AppLocalizations l10n,
-  ThinkingEffort effort,
-) => _localizedEffortLabel(l10n, effort);
-
 /// 公开：当前会话用量摘要文案 (供桌面端底栏与移动端顶栏上下文详情共用)
 String buildChatSessionUsageTooltip(
   StudioViewModel viewModel,
@@ -418,7 +412,7 @@ extension _AgentChatModelPickerExt on _AgentChatInputBarState {
     final showThinking =
         activeModel.supportsThinking && currentEffort != ThinkingEffort.none;
     final effortLabel = showThinking
-        ? _localizedEffortLabel(l10n, currentEffort)
+        ? thinkingEffortLabelOf(l10n, currentEffort)
         : '';
 
     final presetStyle = TextStyle(

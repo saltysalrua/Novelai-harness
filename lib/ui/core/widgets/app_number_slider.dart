@@ -270,7 +270,9 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                       formatValue: _format,
                       activeColor: colors.primary,
                       inactiveColor: colors.mutedBackground,
-                      overlayColor: colors.primary.withValues(alpha: 0.12),
+                      overlayColor: colors.primary.withValues(
+                        alpha: AppOpacity.tintMedium,
+                      ),
                       focusColor: colors.borderFocus,
                       onChanged: (v) {
                         final snapped = _snapToStep(v);
@@ -304,7 +306,9 @@ class _AppNumberSliderState extends State<AppNumberSlider> {
                         activeTrackColor: colors.primary,
                         inactiveTrackColor: colors.mutedBackground,
                         thumbColor: AppChromeColors.white,
-                        overlayColor: colors.primary.withValues(alpha: 0.12),
+                        overlayColor: colors.primary.withValues(
+                          alpha: AppOpacity.tintMedium,
+                        ),
                         trackHeight: 4,
                         thumbShape: const RoundSliderThumbShape(
                           enabledThumbRadius: 8,
@@ -637,7 +641,7 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       ..addOval(Rect.fromCircle(center: thumbCenter, radius: thumbRadius));
     canvas.drawShadow(
       thumbPath,
-      AppChromeColors.black.withValues(alpha: 0.25),
+      AppChromeColors.black.withValues(alpha: AppOpacity.borderSubtle),
       2.0,
       true,
     );
@@ -647,7 +651,7 @@ class _MacOsTrackSliderPainter extends CustomPainter {
       Paint()
         ..color = enabled
             ? AppChromeColors.white
-            : AppChromeColors.white.withValues(alpha: 0.6),
+            : AppChromeColors.white.withValues(alpha: AppOpacity.mutedHover),
     );
     if (focused) {
       canvas.drawCircle(

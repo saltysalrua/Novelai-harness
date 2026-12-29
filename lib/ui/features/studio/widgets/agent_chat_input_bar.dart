@@ -10,6 +10,7 @@ import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -46,17 +47,6 @@ part 'chat/agent_chat_input_suggestions.dart';
 part 'chat/agent_chat_model_picker.dart';
 part 'chat/agent_chat_model_picker_lists.dart';
 part 'chat/agent_chat_model_picker_sheet.dart';
-
-/// 思考等级档位本地化展示名
-String _localizedEffortLabel(AppLocalizations l10n, ThinkingEffort effort) =>
-    switch (effort) {
-      ThinkingEffort.none => l10n.chatThinkingEffortNone,
-      ThinkingEffort.low => l10n.chatThinkingEffortLow,
-      ThinkingEffort.medium => l10n.chatThinkingEffortMedium,
-      ThinkingEffort.high => l10n.chatThinkingEffortHigh,
-      ThinkingEffort.xhigh => l10n.chatThinkingEffortXHigh,
-      ThinkingEffort.max => l10n.chatThinkingEffortMax,
-    };
 
 /// Agent 对话卡底部一体化输入与控制区 (桌面/移动端统一):
 /// 图片附件预览 + 多行文本输入框 + 底部内嵌工具栏 (附件 / 模型与思考选择器 / 上下文 / 发送停止)
@@ -442,11 +432,12 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   Future<void> _openLibraryMentionPicker(BuildContext anchorContext) async {
     if (!mounted) return;
     setState(() => _libraryPickerOpen = true);
-    final media = MediaQuery.of(context);
+    final viewportSize = MediaQuery.sizeOf(context);
+    final viewportPadding = MediaQuery.paddingOf(context);
     final safeCompactWidth =
-        (media.size.width -
-                media.padding.left -
-                media.padding.right -
+        (viewportSize.width -
+                viewportPadding.left -
+                viewportPadding.right -
                 AppSpacing.md * 2)
             .clamp(260.0, 440.0)
             .toDouble();

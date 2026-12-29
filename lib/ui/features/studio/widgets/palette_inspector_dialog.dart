@@ -339,7 +339,7 @@ class _PaletteSwatchTileState extends State<_PaletteSwatchTile> {
                   color: widget.isSelected
                       ? colors.primary
                       : _hovered
-                      ? colors.primary.withValues(alpha: 0.55)
+                      ? colors.primary.withValues(alpha: AppOpacity.mutedSoft)
                       : colors.borderDefault,
                   width: widget.isSelected ? 1.6 : 1.0,
                 ),

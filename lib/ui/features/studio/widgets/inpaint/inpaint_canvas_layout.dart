@@ -469,7 +469,8 @@ extension _InpaintCanvasLayout on _InpaintRepairCanvasState {
                                                             .colors
                                                             .primary
                                                             .withValues(
-                                                              alpha: 0.45,
+                                                              alpha: AppOpacity
+                                                                  .disabled,
                                                             ),
                                                         width: 1.2,
                                                       ),

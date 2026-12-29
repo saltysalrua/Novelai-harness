@@ -250,7 +250,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
             ],
             AppFieldLabel(label: l10n.libraryInboxMainPromptLabel),
             const SizedBox(height: AppSpacing.xsSm),
-            TextField(
+            AppTextField(
               controller: _promptController,
               minLines: 3,
               maxLines: 7,
@@ -259,16 +259,13 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 height: 1.45,
                 color: colors.textPrimary,
               ),
-              decoration: appSoftInputDecoration(
-                context,
-                hintText: l10n.libraryEditFieldPromptHint,
-                contentPadding: const EdgeInsets.all(AppSpacing.smMd),
-              ),
+              hintText: l10n.libraryEditFieldPromptHint,
+              contentPadding: const EdgeInsets.all(AppSpacing.smMd),
             ),
             const SizedBox(height: AppSpacing.md),
             AppFieldLabel(label: l10n.libraryInboxMainNegativeLabel),
             const SizedBox(height: AppSpacing.xsSm),
-            TextField(
+            AppTextField(
               controller: _negativeController,
               minLines: 2,
               maxLines: 4,
@@ -277,11 +274,8 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                 height: 1.45,
                 color: colors.textPrimary,
               ),
-              decoration: appSoftInputDecoration(
-                context,
-                hintText: l10n.libraryEditFieldNegativeHint,
-                contentPadding: const EdgeInsets.all(AppSpacing.smMd),
-              ),
+              hintText: l10n.libraryEditFieldNegativeHint,
+              contentPadding: const EdgeInsets.all(AppSpacing.smMd),
             ),
             const SizedBox(height: AppSpacing.mdLg),
             Row(
@@ -341,21 +335,18 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
-                          child: TextField(
+                          child: AppTextField(
                             controller: _characters[i].nameController,
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: colors.textPrimary,
                             ),
-                            decoration: appSoftInputDecoration(
-                              context,
-                              hintText: l10n.libraryInboxCharacterNameHint,
-                              fillColor: colors.cardBackground,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.smMd,
-                                vertical: AppSpacing.xsSm,
-                              ),
+                            hintText: l10n.libraryInboxCharacterNameHint,
+                            fillColor: colors.cardBackground,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.smMd,
+                              vertical: AppSpacing.xsSm,
                             ),
                           ),
                         ),
@@ -377,7 +368,7 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                       ],
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    TextField(
+                    AppTextField(
                       controller: _characters[i].promptController,
                       minLines: 2,
                       maxLines: 5,
@@ -386,15 +377,12 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         height: 1.4,
                         color: colors.textPrimary,
                       ),
-                      decoration: appSoftInputDecoration(
-                        context,
-                        hintText: l10n.libraryInboxCharacterPromptHint,
-                        fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
-                      ),
+                      hintText: l10n.libraryInboxCharacterPromptHint,
+                      fillColor: colors.cardBackground,
+                      contentPadding: const EdgeInsets.all(AppSpacing.sm),
                     ),
                     const SizedBox(height: AppSpacing.xsSm),
-                    TextField(
+                    AppTextField(
                       controller: _characters[i].negativeController,
                       minLines: 1,
                       maxLines: 3,
@@ -403,12 +391,9 @@ class _PromptInboxDetailDialogState extends State<PromptInboxDetailDialog> {
                         height: 1.4,
                         color: colors.textPrimary,
                       ),
-                      decoration: appSoftInputDecoration(
-                        context,
-                        hintText: l10n.libraryInboxCharacterNegativeHint,
-                        fillColor: colors.cardBackground,
-                        contentPadding: const EdgeInsets.all(AppSpacing.sm),
-                      ),
+                      hintText: l10n.libraryInboxCharacterNegativeHint,
+                      fillColor: colors.cardBackground,
+                      contentPadding: const EdgeInsets.all(AppSpacing.sm),
                     ),
                   ],
                 ),

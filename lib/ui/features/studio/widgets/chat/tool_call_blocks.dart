@@ -261,7 +261,9 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
                       rounded: true,
                       dotSize: 1.9,
                       gap: 1.4,
-                      baseColor: colors.primary.withValues(alpha: 0.25),
+                      baseColor: colors.primary.withValues(
+                        alpha: AppOpacity.borderSubtle,
+                      ),
                       activeColor: colors.primary,
                     ),
                   ),
@@ -404,11 +406,13 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: colors.elevatedBackground.withValues(alpha: 0.72),
+        color: colors.elevatedBackground.withValues(
+          alpha: AppOpacity.mutedHoverStrong,
+        ),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: isError
-              ? colors.error.withValues(alpha: 0.25)
+              ? colors.error.withValues(alpha: AppOpacity.borderSubtle)
               : colors.borderSubtle,
         ),
       ),
@@ -717,7 +721,7 @@ class _PipelineStepCard extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: status == PipelineStepStatus.failed
-                ? colors.error.withValues(alpha: 0.12)
+                ? colors.error.withValues(alpha: AppOpacity.tintMedium)
                 : colors.mutedBackground,
             borderRadius: BorderRadius.circular(AppRadius.sm),
           ),
@@ -1059,7 +1063,9 @@ class _ToolCompactKeyValueList extends StatelessWidget {
                 vertical: AppSpacing.xxs,
               ),
               decoration: BoxDecoration(
-                color: colors.mutedBackground.withValues(alpha: 0.72),
+                color: colors.mutedBackground.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
               ),
               child: SelectableText(
@@ -1094,7 +1100,9 @@ class _ToolCompactKeyValueList extends StatelessWidget {
                 vertical: AppSpacing.xsSm,
               ),
               decoration: BoxDecoration(
-                color: colors.mutedBackground.withValues(alpha: 0.45),
+                color: colors.mutedBackground.withValues(
+                  alpha: AppOpacity.disabled,
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.smMd),
                 border: Border.all(
                   color: colors.borderSubtle.withValues(alpha: 0.7),
@@ -1354,11 +1362,13 @@ class ToolResultBlock extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
               decoration: BoxDecoration(
-                color: colors.elevatedBackground.withValues(alpha: 0.72),
+                color: colors.elevatedBackground.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                ),
                 borderRadius: BorderRadius.circular(AppRadius.md),
                 border: Border.all(
                   color: message.isError
-                      ? colors.error.withValues(alpha: 0.25)
+                      ? colors.error.withValues(alpha: AppOpacity.borderSubtle)
                       : colors.borderSubtle,
                 ),
               ),

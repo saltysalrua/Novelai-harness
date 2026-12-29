@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
@@ -168,9 +169,10 @@ class _SeedInputFieldBox extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
+            child: AppTextField(
               controller: seedController,
               focusNode: seedFocusNode,
+              borderless: true,
               keyboardType: TextInputType.number,
               style: TextStyle(
                 fontSize: 13,
@@ -179,22 +181,11 @@ class _SeedInputFieldBox extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: colors.textPrimary,
               ),
-              decoration: InputDecoration(
-                hintText: l10n.paramsSeedHint,
-                hintStyle: TextStyle(
-                  fontSize: 12,
-                  color: colors.textMuted,
-                  fontWeight: FontWeight.normal,
-                ),
-                contentPadding: EdgeInsets.zero,
-                isDense: true,
-                filled: false,
-                hoverColor: Colors.transparent,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
+              hintText: l10n.paramsSeedHint,
+              hintStyle: TextStyle(
+                fontSize: 12,
+                color: colors.textMuted,
+                fontWeight: FontWeight.normal,
               ),
               onChanged: (val) {
                 final trimmed = val.trim();

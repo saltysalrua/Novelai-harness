@@ -135,7 +135,9 @@ extension _ResolutionPadRatioSectionExt on _ResolutionPadPickerState {
                       vertical: 3,
                     ),
                     backgroundColor: _lockOpusFree
-                        ? colors.success.withValues(alpha: 0.14)
+                        ? colors.success.withValues(
+                            alpha: AppOpacity.selectedHoverTint,
+                          )
                         : colors.mutedBackground,
                     hoverColor: _lockOpusFree
                         ? colors.success.withValues(alpha: 0.2)
@@ -764,10 +766,11 @@ class _CustomRatioInputFieldState extends State<_CustomRatioInputField> {
     required AppColorsExtension colors,
   }) {
     return Expanded(
-      child: TextField(
-        key: fieldKey,
+      child: AppTextField(
+        fieldKey: fieldKey,
         controller: controller,
         focusNode: focusNode,
+        borderless: true,
         maxLines: 1,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: textInputAction,
@@ -777,17 +780,6 @@ class _CustomRatioInputFieldState extends State<_CustomRatioInputField> {
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
           color: colors.textPrimary,
-        ),
-        decoration: const InputDecoration(
-          isDense: true,
-          contentPadding: EdgeInsets.zero,
-          filled: false,
-          hoverColor: Colors.transparent,
-          border: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          errorBorder: InputBorder.none,
-          disabledBorder: InputBorder.none,
         ),
         onSubmitted: onSubmitted,
       ),
@@ -899,7 +891,7 @@ class _ResolutionGridCell extends StatelessWidget {
             color: selected
                 ? colors.primary
                 : (dimmed
-                      ? colors.textMuted.withValues(alpha: 0.55)
+                      ? colors.textMuted.withValues(alpha: AppOpacity.mutedSoft)
                       : colors.textPrimary),
             fontFeatures: const [FontFeature.tabularFigures()],
           ),

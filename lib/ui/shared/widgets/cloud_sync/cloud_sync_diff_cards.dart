@@ -216,14 +216,16 @@ class _DiffItemCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 7),
       decoration: BoxDecoration(
         color: isActiveConflict
-            ? colors.warning.withValues(alpha: 0.08)
+            ? colors.warning.withValues(alpha: AppOpacity.tintSubtle)
             : (isSkipped
-                  ? colors.mutedBackground.withValues(alpha: 0.45)
+                  ? colors.mutedBackground.withValues(
+                      alpha: AppOpacity.disabled,
+                    )
                   : colors.elevatedBackground),
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
           color: isActiveConflict
-              ? colors.warning.withValues(alpha: 0.45)
+              ? colors.warning.withValues(alpha: AppOpacity.disabled)
               : colors.borderSubtle,
         ),
       ),
@@ -234,7 +236,9 @@ class _DiffItemCard extends StatelessWidget {
           AppTactileSurface(
             tier: AppTactileTier.row,
             onTap: hasDetails ? onToggleExpand : null,
-            hoverColor: colors.mutedBackground.withValues(alpha: 0.45),
+            hoverColor: colors.mutedBackground.withValues(
+              alpha: AppOpacity.disabled,
+            ),
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.md,
               vertical: 9,
@@ -574,10 +578,10 @@ class _DiffValueBox extends StatelessWidget {
 
     if (isDestructive) {
       bgColor = colors.errorSurface.withValues(alpha: 0.7);
-      borderColor = colors.error.withValues(alpha: 0.45);
+      borderColor = colors.error.withValues(alpha: AppOpacity.disabled);
       accentColor = colors.error;
     } else if (isSelected) {
-      bgColor = colors.primaryTint.withValues(alpha: 0.65);
+      bgColor = colors.primaryTint.withValues(alpha: AppOpacity.mutedFill);
       borderColor = colors.primary.withValues(alpha: 0.4);
       accentColor = colors.primary;
     } else {

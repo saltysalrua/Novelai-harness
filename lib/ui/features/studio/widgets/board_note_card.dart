@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board/board_annotation_overlays.dart';
@@ -131,7 +132,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(AppRadius.md),
                         border: Border.all(
-                          color: color.withValues(alpha: 0.6),
+                          color: color.withValues(alpha: AppOpacity.mutedHover),
                           width: 1.5,
                         ),
                       ),
@@ -246,27 +247,22 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
                                 AppSpacing.sm,
                                 AppSpacing.sm,
                               ),
-                              child: TextField(
+                              child: AppTextField(
                                 controller: _textController,
                                 focusNode: _focusNode,
+                                borderless: true,
                                 maxLines: null,
                                 minLines: null,
                                 expands: true,
-                                textAlignVertical: TextAlignVertical.top,
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: colors.textPrimary,
                                   height: 1.35,
                                 ),
-                                decoration: InputDecoration(
-                                  hintText: context.l10n.boardNoteHint,
-                                  hintStyle: TextStyle(
-                                    fontSize: 12,
-                                    color: colors.textMuted,
-                                  ),
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  border: InputBorder.none,
+                                hintText: context.l10n.boardNoteHint,
+                                hintStyle: TextStyle(
+                                  fontSize: 12,
+                                  color: colors.textMuted,
                                 ),
                                 onChanged: (val) {
                                   controller.updateNoteNode(

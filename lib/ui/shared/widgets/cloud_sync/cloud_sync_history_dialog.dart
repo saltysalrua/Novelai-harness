@@ -605,12 +605,14 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
             backgroundColor: isSel ? colors.primaryTint : colors.cardBackground,
             hoverColor: isSel
                 ? colors.primaryTint
-                : colors.mutedBackground.withValues(alpha: 0.6),
+                : colors.mutedBackground.withValues(
+                    alpha: AppOpacity.mutedHover,
+                  ),
             borderColor: isSel
-                ? colors.primary.withValues(alpha: 0.35)
+                ? colors.primary.withValues(alpha: AppOpacity.borderActive)
                 : colors.borderSubtle,
             hoverBorderColor: isSel
-                ? colors.primary.withValues(alpha: 0.45)
+                ? colors.primary.withValues(alpha: AppOpacity.disabled)
                 : colors.borderHover,
             borderRadius: BorderRadius.circular(AppRadius.lg),
             semanticSelected: isSel,

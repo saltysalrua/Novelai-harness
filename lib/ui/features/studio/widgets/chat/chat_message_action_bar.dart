@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
@@ -185,30 +184,18 @@ class MessageCopyButton extends StatefulWidget {
   State<MessageCopyButton> createState() => _MessageCopyButtonState();
 }
 
-class _MessageCopyButtonState extends State<MessageCopyButton> {
-  bool _copied = false;
-  Timer? _resetTimer;
-
-  @override
-  void dispose() {
-    _resetTimer?.cancel();
-    super.dispose();
-  }
-
+class _MessageCopyButtonState extends State<MessageCopyButton>
+    with AppCopyFeedbackMixin<MessageCopyButton> {
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: widget.text));
     if (!mounted) return;
-    setState(() => _copied = true);
-    _resetTimer?.cancel();
-    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
-      if (mounted) setState(() => _copied = false);
-    });
+    triggerCopyFeedback();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tooltip = _copied ? widget.copiedTooltip : widget.copyTooltip;
+    final tooltip = isCopied ? widget.copiedTooltip : widget.copyTooltip;
     return AppIconButton(
       icon: Icons.content_copy_outlined,
       size: widget.size,
@@ -219,10 +206,10 @@ class _MessageCopyButtonState extends State<MessageCopyButton> {
       variant: AppIconButtonVariant.ghost,
       onPressed: _copy,
       contentBuilder: (context, fgColor, iconSize) => AppIconSwap(
-        swapKey: _copied,
+        swapKey: isCopied,
         enableBlur: false,
         duration: AppMotionDurations.quick,
-        child: _copied
+        child: isCopied
             ? AppSuccessCheck(
                 key: const ValueKey(true),
                 visible: true,

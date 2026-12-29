@@ -258,7 +258,7 @@ class _PromptInboxOrganizerLogPanelState
                                 dotSize: 1.9,
                                 gap: 1.4,
                                 baseColor: colors.primary.withValues(
-                                  alpha: 0.25,
+                                  alpha: AppOpacity.borderSubtle,
                                 ),
                                 activeColor: colors.primary,
                               )
