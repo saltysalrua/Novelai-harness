@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable, setEquals;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
@@ -74,6 +75,7 @@ enum CloudSyncScope {
 }
 
 /// 全域云同步配置（基于 Cloudflare Workers + D1）
+@immutable
 class CloudSyncConfig {
   /// 允许的自动同步定时间隔（分钟；0 = 仅在变更防抖与启动时同步）
   static const List<int> allowedAutoSyncIntervals = [0, 15, 30, 60];
@@ -182,9 +184,39 @@ class CloudSyncConfig {
       dailyRequestBudget: dailyRequestBudget ?? this.dailyRequestBudget,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CloudSyncConfig &&
+          endpoint == other.endpoint &&
+          token == other.token &&
+          namespace == other.namespace &&
+          autoSyncEnabled == other.autoSyncEnabled &&
+          autoSyncIntervalMinutes == other.autoSyncIntervalMinutes &&
+          setEquals(enabledScopes, other.enabledScopes) &&
+          syncSecretsE2ee == other.syncSecretsE2ee &&
+          e2eePassphrase == other.e2eePassphrase &&
+          includeSessionImages == other.includeSessionImages &&
+          dailyRequestBudget == other.dailyRequestBudget;
+
+  @override
+  int get hashCode => Object.hash(
+    endpoint,
+    token,
+    namespace,
+    autoSyncEnabled,
+    autoSyncIntervalMinutes,
+    Object.hashAllUnordered(enabledScopes),
+    syncSecretsE2ee,
+    e2eePassphrase,
+    includeSessionImages,
+    dailyRequestBudget,
+  );
 }
 
 /// Worker v2 通用文档行记录
+@immutable
 class CloudSyncDocumentRecord {
   final String docKey;
   final Map<String, dynamic> payload;

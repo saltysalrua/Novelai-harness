@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 元数据回填选项；分辨率、质量预设和角色内容按关联字段整体应用。
@@ -21,6 +21,7 @@ enum MetadataImportField {
 }
 
 /// 统一解析后的图像元数据模型 (支持 NovelAI、WebUI、ComfyUI、InvokeAI 等)
+@immutable
 class ImageMetadataResult {
   final String prompt;
   final String negativePrompt;
@@ -153,6 +154,7 @@ class ImageMetadataResult {
 }
 
 /// 水印设置配置模型
+@immutable
 class WatermarkConfig {
   final bool enabled;
   final String? imagePath;
@@ -268,4 +270,39 @@ class WatermarkConfig {
       blindStrength: readJsonInt(json, 'blindStrength', 3),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WatermarkConfig &&
+          enabled == other.enabled &&
+          imagePath == other.imagePath &&
+          identical(imageBytes, other.imageBytes) &&
+          posX == other.posX &&
+          posY == other.posY &&
+          scalePercent == other.scalePercent &&
+          opacity == other.opacity &&
+          marginPercent == other.marginPercent &&
+          autoContrast == other.autoContrast &&
+          autoPosition == other.autoPosition &&
+          blindEnabled == other.blindEnabled &&
+          blindText == other.blindText &&
+          blindStrength == other.blindStrength;
+
+  @override
+  int get hashCode => Object.hash(
+    enabled,
+    imagePath,
+    identityHashCode(imageBytes),
+    posX,
+    posY,
+    scalePercent,
+    opacity,
+    marginPercent,
+    autoContrast,
+    autoPosition,
+    blindEnabled,
+    blindText,
+    blindStrength,
+  );
 }

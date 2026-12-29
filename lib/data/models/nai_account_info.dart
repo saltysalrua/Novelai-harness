@@ -1,9 +1,11 @@
 /// NovelAI 账号、体力池与官方 Tag 联想响应数据模型。
 library;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// NovelAI 账号与体力信息
+@immutable
 class NaiAccountInfo {
   final String tierName;
   final int tier;
@@ -84,6 +86,7 @@ class NaiAccountInfo {
 }
 
 /// 官方 Danbooru Tag 联想数据
+@immutable
 class NaiTagSuggestion {
   final String tag;
   final int count;

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show immutable;
 
 /// 已安装词库的元信息 (持久化在应用数据目录 tagdict/meta.json)
+@immutable
 class TagDictMeta {
   const TagDictMeta({
     required this.entryCount,

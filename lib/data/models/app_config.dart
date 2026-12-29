@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/skills/skills.dart';
@@ -14,6 +15,7 @@ export 'package:novelai_harness/data/models/mobile_dock_config.dart';
 export 'package:novelai_harness/data/models/novelai_api_key_profile.dart';
 
 /// 全局配置数据模型
+@immutable
 class AppConfig {
   // NovelAI 设置
   final String novelAiKey;
@@ -669,4 +671,204 @@ class AppConfig {
         autoSave: autoSaveImages,
         imageSaveTemplate: imageSaveTemplate,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AppConfig &&
+          novelAiKey == other.novelAiKey &&
+          listEquals(novelAiKeys, other.novelAiKeys) &&
+          activeNovelAiKeyId == other.activeNovelAiKeyId &&
+          anySearchApiKey == other.anySearchApiKey &&
+          defaultModel == other.defaultModel &&
+          defaultSampler == other.defaultSampler &&
+          defaultNoiseSchedule == other.defaultNoiseSchedule &&
+          defaultResolution == other.defaultResolution &&
+          customWidth == other.customWidth &&
+          customHeight == other.customHeight &&
+          listEquals(favoriteResolutions, other.favoriteResolutions) &&
+          listEquals(recentResolutions, other.recentResolutions) &&
+          defaultSteps == other.defaultSteps &&
+          defaultScale == other.defaultScale &&
+          defaultCfgRescale == other.defaultCfgRescale &&
+          opusFreeMode == other.opusFreeMode &&
+          themeMode == other.themeMode &&
+          accentMode == other.accentMode &&
+          accentVariant == other.accentVariant &&
+          accentSeedColor == other.accentSeedColor &&
+          backgroundMode == other.backgroundMode &&
+          customLightBackgroundColor == other.customLightBackgroundColor &&
+          customDarkBackgroundColor == other.customDarkBackgroundColor &&
+          shadowIntensity == other.shadowIntensity &&
+          localePreference == other.localePreference &&
+          uiZoom == other.uiZoom &&
+          mobileDockConfig == other.mobileDockConfig &&
+          maxFrameRate == other.maxFrameRate &&
+          reduceMotion == other.reduceMotion &&
+          disableHaptics == other.disableHaptics &&
+          enableStreamPreview == other.enableStreamPreview &&
+          enableTagAutocomplete == other.enableTagAutocomplete &&
+          showTagTranslations == other.showTagTranslations &&
+          showTagCategoryColors == other.showTagCategoryColors &&
+          enableTagDictionaryAutoUpdate ==
+              other.enableTagDictionaryAutoUpdate &&
+          enableImagePersistence == other.enableImagePersistence &&
+          maxPersistentImages == other.maxPersistentImages &&
+          autoSaveImages == other.autoSaveImages &&
+          androidGalleryExport == other.androidGalleryExport &&
+          androidExportTreeUri == other.androidExportTreeUri &&
+          prefixPrompt == other.prefixPrompt &&
+          suffixPrompt == other.suffixPrompt &&
+          negativePrompt == other.negativePrompt &&
+          saveDirectory == other.saveDirectory &&
+          imageSaveTemplate == other.imageSaveTemplate &&
+          stripMetadata == other.stripMetadata &&
+          enableWatermark == other.enableWatermark &&
+          keepOriginalImage == other.keepOriginalImage &&
+          watermarkConfig == other.watermarkConfig &&
+          rtxUpscaleScale == other.rtxUpscaleScale &&
+          comfyUiEnabled == other.comfyUiEnabled &&
+          comfyUiBaseUrl == other.comfyUiBaseUrl &&
+          comfyUiPromptNodeId == other.comfyUiPromptNodeId &&
+          comfyUiResolutionNodeId == other.comfyUiResolutionNodeId &&
+          comfyUiParamsNodeId == other.comfyUiParamsNodeId &&
+          comfyUiSampler == other.comfyUiSampler &&
+          comfyUiScheduler == other.comfyUiScheduler &&
+          promptSyncEndpoint == other.promptSyncEndpoint &&
+          promptSyncToken == other.promptSyncToken &&
+          promptSyncNamespace == other.promptSyncNamespace &&
+          promptSyncAutoEnabled == other.promptSyncAutoEnabled &&
+          promptSyncAutoIntervalMinutes ==
+              other.promptSyncAutoIntervalMinutes &&
+          listEquals(cloudSyncEnabledScopes, other.cloudSyncEnabledScopes) &&
+          cloudSyncSecretsE2ee == other.cloudSyncSecretsE2ee &&
+          cloudSyncE2eePassphrase == other.cloudSyncE2eePassphrase &&
+          cloudSyncIncludeSessionImages ==
+              other.cloudSyncIncludeSessionImages &&
+          cloudSyncDailyRequestBudget == other.cloudSyncDailyRequestBudget &&
+          semanticSearch == other.semanticSearch &&
+          listEquals(llmProviders, other.llmProviders) &&
+          activeLlmProviderId == other.activeLlmProviderId &&
+          imageEditProviderId == other.imageEditProviderId &&
+          imageEditModelId == other.imageEditModelId &&
+          agentMaxTurns == other.agentMaxTurns &&
+          agentMaxRetries == other.agentMaxRetries &&
+          agentCompactionEnabled == other.agentCompactionEnabled &&
+          agentBackgroundCompaction == other.agentBackgroundCompaction &&
+          agentPersistentImages == other.agentPersistentImages &&
+          agentRetainedHistoryImages == other.agentRetainedHistoryImages &&
+          compactionProviderId == other.compactionProviderId &&
+          compactionModelId == other.compactionModelId &&
+          inboxOrganizerProviderId == other.inboxOrganizerProviderId &&
+          inboxOrganizerModelId == other.inboxOrganizerModelId &&
+          inboxOrganizerThinkingEffort == other.inboxOrganizerThinkingEffort &&
+          inboxAutoRerunPreview == other.inboxAutoRerunPreview &&
+          listEquals(
+            inboxOrganizerExcludedCategories,
+            other.inboxOrganizerExcludedCategories,
+          ) &&
+          inboxOrganizerPresetId == other.inboxOrganizerPresetId &&
+          inboxOrganizerCustomInstructions ==
+              other.inboxOrganizerCustomInstructions &&
+          listEquals(presets, other.presets) &&
+          activePresetId == other.activePresetId &&
+          listEquals(customSkills, other.customSkills) &&
+          listEquals(customTools, other.customTools) &&
+          listEquals(mcpServers, other.mcpServers);
+
+  @override
+  int get hashCode => Object.hashAll([
+    novelAiKey,
+    Object.hashAll(novelAiKeys),
+    activeNovelAiKeyId,
+    anySearchApiKey,
+    defaultModel,
+    defaultSampler,
+    defaultNoiseSchedule,
+    defaultResolution,
+    customWidth,
+    customHeight,
+    Object.hashAll(favoriteResolutions),
+    Object.hashAll(recentResolutions),
+    defaultSteps,
+    defaultScale,
+    defaultCfgRescale,
+    opusFreeMode,
+    themeMode,
+    accentMode,
+    accentVariant,
+    accentSeedColor,
+    backgroundMode,
+    customLightBackgroundColor,
+    customDarkBackgroundColor,
+    shadowIntensity,
+    localePreference,
+    uiZoom,
+    mobileDockConfig,
+    maxFrameRate,
+    reduceMotion,
+    disableHaptics,
+    enableStreamPreview,
+    enableTagAutocomplete,
+    showTagTranslations,
+    showTagCategoryColors,
+    enableTagDictionaryAutoUpdate,
+    enableImagePersistence,
+    maxPersistentImages,
+    autoSaveImages,
+    androidGalleryExport,
+    androidExportTreeUri,
+    prefixPrompt,
+    suffixPrompt,
+    negativePrompt,
+    saveDirectory,
+    imageSaveTemplate,
+    stripMetadata,
+    enableWatermark,
+    keepOriginalImage,
+    watermarkConfig,
+    rtxUpscaleScale,
+    comfyUiEnabled,
+    comfyUiBaseUrl,
+    comfyUiPromptNodeId,
+    comfyUiResolutionNodeId,
+    comfyUiParamsNodeId,
+    comfyUiSampler,
+    comfyUiScheduler,
+    promptSyncEndpoint,
+    promptSyncToken,
+    promptSyncNamespace,
+    promptSyncAutoEnabled,
+    promptSyncAutoIntervalMinutes,
+    Object.hashAll(cloudSyncEnabledScopes),
+    cloudSyncSecretsE2ee,
+    cloudSyncE2eePassphrase,
+    cloudSyncIncludeSessionImages,
+    cloudSyncDailyRequestBudget,
+    semanticSearch,
+    Object.hashAll(llmProviders),
+    activeLlmProviderId,
+    imageEditProviderId,
+    imageEditModelId,
+    agentMaxTurns,
+    agentMaxRetries,
+    agentCompactionEnabled,
+    agentBackgroundCompaction,
+    agentPersistentImages,
+    agentRetainedHistoryImages,
+    compactionProviderId,
+    compactionModelId,
+    inboxOrganizerProviderId,
+    inboxOrganizerModelId,
+    inboxOrganizerThinkingEffort,
+    inboxAutoRerunPreview,
+    Object.hashAll(inboxOrganizerExcludedCategories),
+    inboxOrganizerPresetId,
+    inboxOrganizerCustomInstructions,
+    Object.hashAll(presets),
+    activePresetId,
+    Object.hashAll(customSkills),
+    Object.hashAll(customTools),
+    Object.hashAll(mcpServers),
+  ]);
 }

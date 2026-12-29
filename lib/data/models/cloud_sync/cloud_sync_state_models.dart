@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 会话本地文件指纹缓存（避免未变更会话重复读取 JSONL / 附件与 GZIP 压缩）
+@immutable
 class SessionSyncFingerprint {
   final int jsonlSize;
   final int jsonlModifiedMs;
@@ -75,6 +77,7 @@ class SessionSyncFingerprint {
 }
 
 /// 向量模型轻量摘要指纹缓存（避免未变更模型重复导出全量 Int8 向量与 GZIP 压缩）
+@immutable
 class VectorSyncFingerprint {
   final String modelKey;
   final int count;
@@ -134,6 +137,7 @@ class VectorSyncFingerprint {
 }
 
 /// 自定义技能资源文件指纹缓存（避免未变更资源重复读盘哈希）
+@immutable
 class SkillResourceFingerprint {
   final int sizeBytes;
   final int modifiedMs;
@@ -173,6 +177,7 @@ class SkillResourceFingerprint {
 }
 
 /// 本地持久化的全域同步状态（各作用域游标、墓碑、已推指纹、3-Way 基线与每日请求预算计数）
+@immutable
 class CloudSyncState {
   final DateTime? lastSyncAt;
   final int lastWorkerProtocolVersion;

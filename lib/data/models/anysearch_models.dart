@@ -6,6 +6,7 @@
 /// 错误时 code 为 -1，message 携带错误原因，request_id 可选。
 library;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// AnySearch 调用异常
@@ -57,6 +58,7 @@ const List<String> kAnySearchDomains = [
 ];
 
 /// 单条搜索结果
+@immutable
 class AnySearchResult {
   final String title;
   final String url;
@@ -81,6 +83,7 @@ class AnySearchResult {
 }
 
 /// 搜索响应 (data 部分)
+@immutable
 class AnySearchResponse {
   final List<AnySearchResult> results;
 
@@ -137,6 +140,7 @@ class AnySearchSubDomainParam {
 }
 
 /// 垂直子域能力 (如 finance.quote)
+@immutable
 class AnySearchSubDomain {
   /// 路由键，形如 "finance.quote"，搜索时作为 tag 传入
   final String subDomain;
@@ -177,6 +181,7 @@ class AnySearchSubDomain {
 }
 
 /// 单个垂直领域的完整能力目录
+@immutable
 class AnySearchDomainCapabilities {
   final String domain;
   final List<AnySearchSubDomain> subDomains;
@@ -204,6 +209,7 @@ class AnySearchDomainCapabilities {
 }
 
 /// 网页正文提取结果 (Markdown)
+@immutable
 class AnySearchExtractResult {
   final String title;
   final String url;

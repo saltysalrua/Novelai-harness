@@ -1,6 +1,7 @@
 /// LLM 供应商与模型配置 (协议、思考强度、模型元数据与出厂目录)。
 library;
 
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/core/harness/providers/llm_cache_config.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
@@ -81,6 +82,7 @@ enum ThinkingEffort {
 }
 
 /// 单个 LLM 模型元数据与配置项 (对标 pi-ai ModelCatalog 规范)
+@immutable
 class LlmModelConfig {
   final String id;
   final String name;
@@ -247,9 +249,45 @@ class LlmModelConfig {
       pricing: LlmModelPricing.fromJson(json['pricing']),
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LlmModelConfig &&
+          id == other.id &&
+          name == other.name &&
+          reasoning == other.reasoning &&
+          listEquals(input, other.input) &&
+          listEquals(supportedThinkingLevels, other.supportedThinkingLevels) &&
+          preferredThinkingEffort == other.preferredThinkingEffort &&
+          supportsThinkingOff == other.supportsThinkingOff &&
+          contextWindow == other.contextWindow &&
+          maxTokens == other.maxTokens &&
+          temperature == other.temperature &&
+          imageOutput == other.imageOutput &&
+          cacheConfig == other.cacheConfig &&
+          pricing == other.pricing;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    reasoning,
+    Object.hashAll(input),
+    Object.hashAll(supportedThinkingLevels),
+    preferredThinkingEffort,
+    supportsThinkingOff,
+    contextWindow,
+    maxTokens,
+    temperature,
+    imageOutput,
+    cacheConfig,
+    pricing,
+  );
 }
 
 /// LLM 供应商配置模型
+@immutable
 class LlmProviderConfig {
   final String id;
   final String name;
@@ -409,4 +447,35 @@ class LlmProviderConfig {
   /// 内置出厂预设供应商与模型目录。
   static List<LlmProviderConfig> get defaultProviders =>
       buildDefaultLlmProviders();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LlmProviderConfig &&
+          id == other.id &&
+          name == other.name &&
+          baseUrl == other.baseUrl &&
+          protocol == other.protocol &&
+          apiKey == other.apiKey &&
+          listEquals(models, other.models) &&
+          activeModelId == other.activeModelId &&
+          thinkingParamFormat == other.thinkingParamFormat &&
+          promptToolUse == other.promptToolUse &&
+          streaming == other.streaming &&
+          defaultCacheConfig == other.defaultCacheConfig;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    baseUrl,
+    protocol,
+    apiKey,
+    Object.hashAll(models),
+    activeModelId,
+    thinkingParamFormat,
+    promptToolUse,
+    streaming,
+    defaultCacheConfig,
+  );
 }

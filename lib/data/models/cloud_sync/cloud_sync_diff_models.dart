@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
@@ -69,6 +70,7 @@ enum CloudSyncConflictPolicy {
 }
 
 /// 单个字段的前后/两端差异条目（用于 Diff 详情展开展示）
+@immutable
 class CloudSyncFieldDiff {
   final String field;
   final String? localValue;
@@ -96,6 +98,7 @@ class CloudSyncFieldDiff {
 }
 
 /// 单条同步差异与冲突描述
+@immutable
 class CloudSyncDiffItem {
   final String id;
   final CloudSyncScope scope;

@@ -1,4 +1,5 @@
 import 'dart:ui' show Color, Offset;
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/image_annotation.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
@@ -15,6 +16,7 @@ const double kBoardNoteMinHeight = 80.0;
 const double kBoardCardMaxSize = 4096.0;
 
 /// 自由大画布上的图片节点 (包含主图与参考图卡片)
+@immutable
 class CanvasImageNode {
   final String id;
   final NaiGeneratedImage image;
@@ -103,6 +105,7 @@ class CanvasImageNode {
 }
 
 /// 自由大画布上的便利贴节点 (Notion 风格便签卡片)
+@immutable
 class CanvasNoteNode {
   final String id;
   final String text;
@@ -195,6 +198,7 @@ class CanvasNoteNode {
 }
 
 /// 自由大画布上的参考图连线 (参考图卡片 → 目标图片上的选区/锚点，一个批注可挂多条)
+@immutable
 class CanvasImageLink {
   final String sourceImageId;
   final String targetImageId;
@@ -234,6 +238,7 @@ class CanvasImageLink {
 }
 
 /// 自由大画布整体持久化数据
+@immutable
 class CanvasBoardData {
   final List<CanvasImageNode> imageNodes;
   final List<CanvasNoteNode> noteNodes;
