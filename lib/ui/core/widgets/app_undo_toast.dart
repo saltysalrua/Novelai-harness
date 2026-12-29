@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/pending_undo_registry.dart';
-import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 
 export 'package:novelai_harness/ui/core/pending_undo_registry.dart';
@@ -21,8 +20,8 @@ VoidCallback showUndoToast(
   required FutureOr<void> Function() onCommit,
   Duration duration = const Duration(seconds: 5),
   String? actionLabel,
-  Alignment alignment = Alignment.bottomCenter,
-  EdgeInsetsGeometry margin = const EdgeInsets.all(AppSpacing.xxl),
+  Alignment alignment = Alignment.topRight,
+  EdgeInsetsGeometry? margin,
 }) {
   final registry = PendingUndoRegistry.instance;
   final taskId = registry.register(onCommit);

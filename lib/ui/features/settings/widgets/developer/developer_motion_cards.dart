@@ -695,25 +695,11 @@ class _DeveloperOverlaysTokensShowcaseState
     );
   }
 
-  static const Alignment _toastAlignment = Alignment.topRight;
-  static const EdgeInsets _toastMargin = EdgeInsets.fromLTRB(
-    AppSpacing.lg,
-    AppSpacing.xxl + AppSpacing.xxl + AppSpacing.xsSm,
-    AppSpacing.lg,
-    AppSpacing.lg,
-  );
-
   void _showBoardToast(
     String message, {
     AppToastTone tone = AppToastTone.info,
   }) {
-    showAppToast(
-      context,
-      message: message,
-      tone: tone,
-      alignment: _toastAlignment,
-      margin: _toastMargin,
-    );
+    showAppToast(context, message: message, tone: tone);
   }
 
   Future<void> _openConfirmDialog({required bool isDestructive}) async {
@@ -878,8 +864,6 @@ class _DeveloperOverlaysTokensShowcaseState
               onPressed: () => showUndoToast(
                 context,
                 message: '已移除示例项目',
-                alignment: _toastAlignment,
-                margin: _toastMargin,
                 onUndo: () {
                   if (mounted) {
                     _showBoardToast('已撤回删除', tone: AppToastTone.success);

@@ -136,13 +136,6 @@ class OpenSourceLicensesPage extends StatefulWidget {
 
 class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   static const double _sidebarWidth = 264.0;
-  static const Alignment _toastAlignment = Alignment.topRight;
-  static const EdgeInsets _toastMargin = EdgeInsets.fromLTRB(
-    AppSpacing.lg,
-    AppSpacing.xxl + AppSpacing.xxl + AppSpacing.xsSm,
-    AppSpacing.lg,
-    AppSpacing.lg,
-  );
 
   late final SmoothWheelScrollController _listScrollController =
       SmoothWheelScrollController();
@@ -340,8 +333,6 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         context,
         message: context.l10n.licensesCopied,
         tone: AppToastTone.success,
-        alignment: _toastAlignment,
-        margin: _toastMargin,
       );
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(

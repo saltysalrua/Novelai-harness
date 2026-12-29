@@ -295,7 +295,7 @@ class _ToastEntryData {
   bool enableBlur;
   bool isUndo;
   Alignment alignment;
-  EdgeInsetsGeometry margin;
+  EdgeInsetsGeometry? margin;
 
   final Stopwatch stopwatch = Stopwatch();
   Timer? timer;
@@ -393,8 +393,8 @@ class AppToastManager extends ChangeNotifier {
     String? dedupeKey,
     bool showCountdownBar = false,
     bool isUndo = false,
-    Alignment alignment = Alignment.bottomCenter,
-    EdgeInsetsGeometry margin = const EdgeInsets.all(AppSpacing.xxl),
+    Alignment alignment = Alignment.topRight,
+    EdgeInsetsGeometry? margin,
     bool enableBlur = true,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -651,7 +651,7 @@ class AppToastManager extends ChangeNotifier {
   }
 }
 
-/// 弹出非阻塞底部浮层 Toast（支持最多 3 条景深堆叠、悬停展开暂停、去重与倒计时进度条）
+/// 弹出非阻塞右上角浮层 Toast（支持最多 3 条景深堆叠、悬停展开暂停、去重与倒计时进度条）
 ///
 /// 返回手动关闭回调，调用方也可忽略返回值。
 VoidCallback showAppToast(
@@ -668,8 +668,8 @@ VoidCallback showAppToast(
   String? dedupeKey,
   bool showCountdownBar = false,
   bool isUndo = false,
-  Alignment alignment = Alignment.bottomCenter,
-  EdgeInsetsGeometry margin = const EdgeInsets.all(AppSpacing.xxl),
+  Alignment alignment = Alignment.topRight,
+  EdgeInsetsGeometry? margin,
   bool enableBlur = true,
 }) {
   return AppToastManager.instance.show(
@@ -868,15 +868,28 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     final topEntry = visible.isNotEmpty
         ? visible.first
         : _exiting.values.first.entry;
-    final alignment = isNarrow ? Alignment.bottomCenter : topEntry.alignment;
-    final EdgeInsetsGeometry effectiveMargin = isNarrow
-        ? EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-            bottomViewPadding + 72.0,
-          )
-        : topEntry.margin;
+    final alignment = topEntry.alignment;
+    final stackFromTop = alignment.y < 0;
+    final double defaultTopInset = context.isMacPlatform
+        ? 40.0
+        : (context.isDesktopPlatform ? 46.0 : AppSpacing.md);
+    final EdgeInsetsGeometry effectiveMargin =
+        topEntry.margin ??
+        (stackFromTop
+            ? EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                defaultTopInset,
+                AppSpacing.md,
+                AppSpacing.md,
+              )
+            : (isNarrow
+                  ? EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      bottomViewPadding + 72.0,
+                    )
+                  : const EdgeInsets.all(AppSpacing.xxl)));
 
     final animDuration = reduceMotion
         ? Duration.zero
@@ -909,7 +922,6 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     }
     final maxWidth = math.min(420.0, math.max(240.0, screenWidth - 32.0));
 
-    final stackFromTop = alignment.y < 0;
     final horizontalAlign = alignment.x > 0
         ? Alignment.centerRight
         : (alignment.x < 0 ? Alignment.centerLeft : Alignment.center);
@@ -1048,6 +1060,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
             reduceMotion: reduceMotion,
             exiting: isExiting,
             enterFromTop: stackFromTop,
+            cardAlignment: layerAlignment,
             onAction: () => widget.manager.triggerAction(entry.id),
             onDismiss: () =>
                 widget.manager.dismiss(entry.id, invokeExpire: true),
@@ -1091,6 +1104,7 @@ class _ToastAnimatedItem extends StatefulWidget {
   final bool reduceMotion;
   final bool exiting;
   final bool enterFromTop;
+  final Alignment cardAlignment;
   final VoidCallback onAction;
   final VoidCallback onDismiss;
   final VoidCallback onExitCompleted;
@@ -1103,6 +1117,7 @@ class _ToastAnimatedItem extends StatefulWidget {
     required this.reduceMotion,
     required this.exiting,
     this.enterFromTop = false,
+    required this.cardAlignment,
     required this.onAction,
     required this.onDismiss,
     required this.onExitCompleted,
@@ -1222,22 +1237,19 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
 
   Widget _buildCard(BuildContext context, Animation<double>? countdown) {
     final entry = widget.entry;
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: AppToastCard(
-        message: entry.message,
-        title: entry.title,
-        tone: entry.tone,
-        icon: entry.icon,
-        accentColorOverride: entry.usePrimaryAccent
-            ? context.colors.primary
-            : null,
-        actionLabel: entry.actionLabel,
-        onAction: entry.onAction == null ? null : widget.onAction,
-        onDismiss: widget.onDismiss,
-        maxWidth: widget.maxWidth,
-        countdownListenable: countdown,
-      ),
+    return AppToastCard(
+      message: entry.message,
+      title: entry.title,
+      tone: entry.tone,
+      icon: entry.icon,
+      accentColorOverride: entry.usePrimaryAccent
+          ? context.colors.primary
+          : null,
+      actionLabel: entry.actionLabel,
+      onAction: entry.onAction == null ? null : widget.onAction,
+      onDismiss: widget.onDismiss,
+      maxWidth: widget.maxWidth,
+      countdownListenable: countdown,
     );
   }
 
@@ -1270,7 +1282,11 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
             opacity: t,
             child: Transform.translate(
               offset: Offset(0, dy),
-              child: Transform.scale(scale: scale, child: child),
+              child: Transform.scale(
+                scale: scale,
+                alignment: widget.cardAlignment,
+                child: child,
+              ),
             ),
           ),
         );

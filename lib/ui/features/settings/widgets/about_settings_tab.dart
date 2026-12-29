@@ -62,13 +62,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
   static const int _requiredTaps = 7;
   static const int _hintStartTap = 3;
   static const Duration _tapResetWindow = Duration(seconds: 2);
-  static const Alignment _toastAlignment = Alignment.topRight;
-  static const EdgeInsets _toastMargin = EdgeInsets.fromLTRB(
-    AppSpacing.lg,
-    AppSpacing.xxl + AppSpacing.xxl + AppSpacing.xsSm,
-    AppSpacing.lg,
-    AppSpacing.lg,
-  );
   static const List<double> _uiZoomPresets = <double>[
     0.85,
     1.0,
@@ -134,8 +127,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         context,
         message: context.l10n.aboutDeveloperUnlocked,
         tone: AppToastTone.success,
-        alignment: _toastAlignment,
-        margin: _toastMargin,
       );
       unawaited(_openDeveloperBoard());
       return;
@@ -148,8 +139,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         context,
         message: context.l10n.aboutDeveloperTapRemaining(remaining),
         tone: AppToastTone.info,
-        alignment: _toastAlignment,
-        margin: _toastMargin,
       );
     } else {
       AppHaptics.selection();
@@ -240,8 +229,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         context,
         message: context.l10n.aboutDiagnosticsCopied,
         tone: AppToastTone.success,
-        alignment: _toastAlignment,
-        margin: _toastMargin,
       );
     } catch (error, stackTrace) {
       DiagnosticLogger.logError(
@@ -255,8 +242,6 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         context,
         message: context.l10n.aboutDiagnosticsCopyFailed,
         tone: AppToastTone.error,
-        alignment: _toastAlignment,
-        margin: _toastMargin,
       );
     }
   }
