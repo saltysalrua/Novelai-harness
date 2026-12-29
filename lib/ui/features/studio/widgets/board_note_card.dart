@@ -121,7 +121,7 @@ class _BoardNoteCardState extends State<BoardNoteCard> {
               children: [
                 Positioned.fill(
                   child: Material(
-                    elevation: 4,
+                    elevation: context.isFlatShadowMode ? 0 : 4,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     color: colors.cardBackground,
                     shadowColor: context.isDarkMode

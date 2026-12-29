@@ -164,13 +164,19 @@ extension ThemeContextX on BuildContext {
     scale: colors.shadowScale,
   );
 
-  /// 卡片微弱浮起阴影 (亮暗自适应)
-  List<BoxShadow> get shadowSubtle =>
-      AppShadows.subtle(_shadowTint, brightness: themeBrightness);
+  /// 卡片微弱浮起阴影 (亮暗自适应，自动响应外观设置中的「界面阴影」强度)
+  List<BoxShadow> get shadowSubtle => AppShadows.subtle(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
 
-  /// 浮动弹出层阴影 (亮暗自适应)
-  List<BoxShadow> get shadowElevated =>
-      AppShadows.elevated(_shadowTint, brightness: themeBrightness);
+  /// 浮动弹出层阴影 (亮暗自适应，自动响应外观设置中的「界面阴影」强度)
+  List<BoxShadow> get shadowElevated => AppShadows.elevated(
+    _shadowTint,
+    brightness: themeBrightness,
+    scale: colors.shadowScale,
+  );
 
   /// 模态弹窗阴影 (亮暗自适应)
   List<BoxShadow> get shadowDialog =>

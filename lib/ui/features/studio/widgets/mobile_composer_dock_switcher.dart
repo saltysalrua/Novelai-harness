@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -63,6 +65,12 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   final OverlayPortalController _overlayController = OverlayPortalController();
   final GlobalKey _triggerKey = GlobalKey();
   final GlobalKey _popupKey = GlobalKey();
+  final FocusNode _triggerFocusNode = FocusNode(
+    debugLabel: 'mobile_composer_dock_trigger',
+  );
+  final FocusScopeNode _overlayFocusScopeNode = FocusScopeNode(
+    debugLabel: 'mobile_composer_dock_overlay',
+  );
   late List<GlobalKey> _itemKeys;
 
   late final AnimationController _animController;
@@ -71,6 +79,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
   bool _isMenuVisible = false;
   bool _isClosing = false;
   bool _isPressed = false;
+  bool _isHovered = false;
+  bool _showFocusHighlight = false;
   bool _dragSelectionEngaged = false;
   int? _hoveredIndex;
   Offset? _longPressStartGlobal;
@@ -121,6 +131,8 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     if (_overlayController.isShowing) {
       _overlayController.hide();
     }
+    _overlayFocusScopeNode.dispose();
+    _triggerFocusNode.dispose();
     _openCurve.dispose();
     _animController.dispose();
     super.dispose();
@@ -182,6 +194,11 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       _overlayController.show();
     }
     setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isMenuVisible && !_isClosing) {
+        _overlayFocusScopeNode.requestFocus();
+      }
+    });
     if (AppMotion.shouldReduceMotion(context)) {
       _animController.value = 1.0;
     } else {
@@ -189,8 +206,12 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     }
   }
 
-  Future<void> _closeMenu({bool immediate = false}) async {
+  Future<void> _closeMenu({
+    bool immediate = false,
+    bool restoreFocus = false,
+  }) async {
     if (!_isMenuVisible && !_overlayController.isShowing) return;
+    final shouldRestoreFocus = restoreFocus || _overlayFocusScopeNode.hasFocus;
     _isClosing = true;
     _dragSelectionEngaged = false;
     _longPressStartGlobal = null;
@@ -213,6 +234,9 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     _isClosing = false;
     if (_overlayController.isShowing) {
       _overlayController.hide();
+    }
+    if (shouldRestoreFocus && _triggerFocusNode.canRequestFocus) {
+      _triggerFocusNode.requestFocus();
     }
     setState(() {});
   }
@@ -348,89 +372,91 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
 
   Widget _buildOverlay(BuildContext context) {
     final measured = _measureInOverlay();
-    final overlaySize = measured.overlaySize;
     final triggerRect = measured.triggerRect.isEmpty
         ? _triggerRectInOverlay
         : measured.triggerRect;
-    final estimatedWidth = widget.options.length * 80.0 + 10.0;
-    final left = (triggerRect.left - 6.0).clamp(
-      _screenMargin,
-      (overlaySize.width - estimatedWidth - _screenMargin).clamp(
-        _screenMargin,
-        overlaySize.width,
-      ),
-    );
-    final bottom = (overlaySize.height - triggerRect.top + _popupGap).clamp(
-      _screenMargin,
-      (overlaySize.height - _popupHeight - _screenMargin).clamp(
-        _screenMargin,
-        overlaySize.height,
-      ),
-    );
+    final mediaPadding = MediaQuery.paddingOf(context);
     // 拖动中按真实命中索引驱动滑块（拖离感应区为 -1 隐藏滑块）；未拖动时默认停在当前页签
     final activeSliderIndex = _dragSelectionEngaged
         ? (_hoveredIndex ?? -1)
         : _activeOptionIndex;
 
-    return Stack(
-      children: [
-        // 仅在点击浮层外空白处时关闭（不拦截拖拽手势）
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => unawaited(_closeMenu()),
-          ),
-        ),
-        Positioned(
-          left: left,
-          bottom: bottom,
-          child: FadeTransition(
-            opacity: _animController,
-            child: AnimatedBuilder(
-              animation: _openCurve,
-              builder: (context, child) {
-                final curved = _openCurve.value.clamp(0.0, 1.0);
-                final scale = 0.92 + 0.08 * curved;
-                final translateY = AppMotionDistances.base * (1.0 - curved);
-                return Transform.translate(
-                  offset: Offset(0, translateY),
-                  child: Transform.scale(
-                    scale: scale,
-                    alignment: Alignment.bottomLeft,
-                    child: child,
-                  ),
-                );
-              },
-              child: AppFloatingDock(
-                key: _popupKey,
-                surface: AppFloatingDockSurface.tonalDock,
-                radius: AppRadius.pill,
-                padding: const EdgeInsets.all(AppSpacing.xs),
-                child: AppSlidingSelectionBar(
-                  selectedIndex: activeSliderIndex,
-                  spacing: 2,
-                  indicatorDecorationBuilder: (context, _) {
-                    final colors = context.colors;
-                    return BoxDecoration(
-                      color: colors.primaryTint,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    );
-                  },
-                  children: [
-                    for (var i = 0; i < widget.options.length; i++)
-                      _buildPopupOption(
-                        context,
-                        i,
-                        widget.options[i],
-                        isSelected: activeSliderIndex == i,
+    return FocusScope(
+      node: _overlayFocusScopeNode,
+      autofocus: true,
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              unawaited(_closeMenu(restoreFocus: true)),
+        },
+        child: Stack(
+          children: [
+            // 仅在点击浮层外空白处时关闭（不拦截拖拽手势）
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => unawaited(_closeMenu()),
+              ),
+            ),
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: _MobileComposerPopupLayoutDelegate(
+                  triggerRect: triggerRect,
+                  popupGap: _popupGap,
+                  screenMargin: _screenMargin,
+                  mediaPadding: mediaPadding,
+                ),
+                child: FadeTransition(
+                  opacity: _animController,
+                  child: AnimatedBuilder(
+                    animation: _openCurve,
+                    builder: (context, child) {
+                      final curved = _openCurve.value.clamp(0.0, 1.0);
+                      final scale = 0.92 + 0.08 * curved;
+                      final translateY =
+                          AppMotionDistances.base * (1.0 - curved);
+                      return Transform.translate(
+                        offset: Offset(0, translateY),
+                        child: Transform.scale(
+                          scale: scale,
+                          alignment: Alignment.bottomLeft,
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: AppFloatingDock(
+                      key: _popupKey,
+                      surface: AppFloatingDockSurface.tonalDock,
+                      radius: AppRadius.pill,
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      child: AppSlidingSelectionBar(
+                        selectedIndex: activeSliderIndex,
+                        spacing: 2,
+                        indicatorDecorationBuilder: (context, _) {
+                          final colors = context.colors;
+                          return BoxDecoration(
+                            color: colors.primaryTint,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          );
+                        },
+                        children: [
+                          for (var i = 0; i < widget.options.length; i++)
+                            _buildPopupOption(
+                              context,
+                              i,
+                              widget.options[i],
+                              isSelected: activeSliderIndex == i,
+                            ),
+                        ],
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -521,6 +547,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
     final colors = context.colors;
     final active = _activeOption;
     final reduceMotion = AppMotion.shouldReduceMotion(context);
+    final isEnabled = widget.onSelect != null;
     final isHighlighted = _isMenuVisible && !_isClosing;
     final iconColor =
         isHighlighted ||
@@ -532,96 +559,220 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       controller: _overlayController,
       overlayChildBuilder: _buildOverlay,
       child: AppTooltip(
-        triggerMode: TooltipTriggerMode.longPress,
         message: active.label,
-        child: GestureDetector(
-          key: const Key('mobile_open_composer_button'),
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) {
-            if (!_isPressed) setState(() => _isPressed = true);
-          },
-          onTapUp: (_) {
-            if (_isPressed) setState(() => _isPressed = false);
-          },
-          onTapCancel: () {
-            if (_isPressed) setState(() => _isPressed = false);
-          },
-          onTap: _handleShortTap,
-          onLongPressStart: _handleLongPressStart,
-          onLongPressMoveUpdate: _handleLongPressMoveUpdate,
-          onLongPressEnd: _handleLongPressEnd,
-          onLongPressCancel: _handleLongPressCancel,
-          child: AnimatedScale(
-            scale: (!reduceMotion && (_isPressed || isHighlighted))
-                ? 0.92
-                : 1.0,
-            duration: AppMotion.resolveDuration(
-              context,
-              AppMotionDurations.mobileDockPressScale,
-            ),
-            curve: AppMotion.resolveCurve(context, AppMotionCurves.decelerate),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedContainer(
-                  key: _triggerKey,
-                  duration: AppMotion.resolveDuration(
-                    context,
-                    AppMotionDurations.compactState,
-                  ),
-                  curve: AppMotion.resolveCurve(
-                    context,
-                    AppMotionCurves.decelerate,
-                  ),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: isHighlighted
-                        ? colors.primaryTint
-                        : (_isPressed
-                              ? colors.textPrimary.withValues(alpha: 0.08)
-                              : Colors.transparent),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Center(
-                    child: AppIconSwap(
-                      swapKey: active.tab,
-                      enableBlur: false,
-                      child: Icon(
-                        active.showBadge ? active.activeIcon : active.icon,
-                        key: ValueKey(active.tab),
-                        size: 19,
-                        color: iconColor,
-                      ),
+        child: Semantics(
+          button: true,
+          enabled: isEnabled,
+          label: active.label,
+          expanded: isHighlighted,
+          child: FocusableActionDetector(
+            focusNode: _triggerFocusNode,
+            enabled: isEnabled,
+            mouseCursor: isEnabled
+                ? SystemMouseCursors.click
+                : MouseCursor.defer,
+            onShowHoverHighlight: (hovered) {
+              if (_isHovered != hovered) {
+                setState(() => _isHovered = hovered);
+              }
+            },
+            onShowFocusHighlight: (focused) {
+              if (_showFocusHighlight != focused) {
+                setState(() => _showFocusHighlight = focused);
+              }
+            },
+            actions: isEnabled
+                ? <Type, Action<Intent>>{
+                    ActivateIntent: CallbackAction<ActivateIntent>(
+                      onInvoke: (_) {
+                        _handleShortTap();
+                        return null;
+                      },
                     ),
-                  ),
+                    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+                      onInvoke: (_) {
+                        _handleShortTap();
+                        return null;
+                      },
+                    ),
+                  }
+                : null,
+            child: GestureDetector(
+              key: const Key('mobile_open_composer_button'),
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) {
+                if (!_isPressed) setState(() => _isPressed = true);
+              },
+              onTapUp: (_) {
+                if (_isPressed) setState(() => _isPressed = false);
+              },
+              onTapCancel: () {
+                if (_isPressed) setState(() => _isPressed = false);
+              },
+              onTap: _handleShortTap,
+              onLongPressStart: _handleLongPressStart,
+              onLongPressMoveUpdate: _handleLongPressMoveUpdate,
+              onLongPressEnd: _handleLongPressEnd,
+              onLongPressCancel: _handleLongPressCancel,
+              child: AnimatedScale(
+                scale: (!reduceMotion && (_isPressed || isHighlighted))
+                    ? 0.92
+                    : 1.0,
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.mobileDockPressScale,
                 ),
-                if (widget.showBadge)
-                  Positioned(
-                    top: 5,
-                    right: 5,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 6.5,
-                        height: 6.5,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: context.isDarkMode
-                                ? colors.elevatedBackground
-                                : colors.cardBackground,
-                            width: 1,
+                curve: AppMotion.resolveCurve(
+                  context,
+                  AppMotionCurves.decelerate,
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedContainer(
+                      key: _triggerKey,
+                      duration: AppMotion.resolveDuration(
+                        context,
+                        AppMotionDurations.compactState,
+                      ),
+                      curve: AppMotion.resolveCurve(
+                        context,
+                        AppMotionCurves.decelerate,
+                      ),
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: isHighlighted
+                            ? colors.primaryTint
+                            : (_isPressed
+                                  ? colors.textPrimary.withValues(alpha: 0.08)
+                                  : (_isHovered && isEnabled
+                                        ? colors.textPrimary.withValues(
+                                            alpha: 0.05,
+                                          )
+                                        : Colors.transparent)),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                      foregroundDecoration: (_showFocusHighlight && isEnabled)
+                          ? BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
+                              ),
+                              border: Border.all(
+                                color: colors.borderFocus,
+                                width: 2.0,
+                              ),
+                            )
+                          : null,
+                      child: Center(
+                        child: AppIconSwap(
+                          swapKey: active.tab,
+                          enableBlur: false,
+                          child: Icon(
+                            active.showBadge ? active.activeIcon : active.icon,
+                            key: ValueKey(active.tab),
+                            size: 19,
+                            color: iconColor,
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                    if (widget.showBadge)
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 6.5,
+                            height: 6.5,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: context.isDarkMode
+                                    ? colors.elevatedBackground
+                                    : colors.cardBackground,
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _MobileComposerPopupLayoutDelegate extends SingleChildLayoutDelegate {
+  final Rect triggerRect;
+  final double popupGap;
+  final double screenMargin;
+  final EdgeInsets mediaPadding;
+
+  const _MobileComposerPopupLayoutDelegate({
+    required this.triggerRect,
+    required this.popupGap,
+    required this.screenMargin,
+    required this.mediaPadding,
+  });
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final maxWidth = math.max(
+      0.0,
+      constraints.maxWidth -
+          mediaPadding.left -
+          mediaPadding.right -
+          screenMargin * 2,
+    );
+    final maxHeight = math.max(
+      0.0,
+      constraints.maxHeight -
+          mediaPadding.top -
+          mediaPadding.bottom -
+          screenMargin * 2,
+    );
+    return BoxConstraints(
+      minWidth: 0,
+      maxWidth: maxWidth,
+      minHeight: 0,
+      maxHeight: maxHeight,
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final minLeft = mediaPadding.left + screenMargin;
+    final maxLeft = math.max(
+      minLeft,
+      size.width - mediaPadding.right - screenMargin - childSize.width,
+    );
+    final dx = (triggerRect.left - 6.0).clamp(minLeft, maxLeft);
+
+    final minTop = mediaPadding.top + screenMargin;
+    final maxTop = math.max(
+      minTop,
+      size.height - mediaPadding.bottom - screenMargin - childSize.height,
+    );
+    final dy = (triggerRect.top - popupGap - childSize.height).clamp(
+      minTop,
+      maxTop,
+    );
+    return Offset(dx, dy);
+  }
+
+  @override
+  bool shouldRelayout(
+    covariant _MobileComposerPopupLayoutDelegate oldDelegate,
+  ) =>
+      oldDelegate.triggerRect != triggerRect ||
+      oldDelegate.popupGap != popupGap ||
+      oldDelegate.screenMargin != screenMargin ||
+      oldDelegate.mediaPadding != mediaPadding;
 }

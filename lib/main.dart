@@ -398,13 +398,6 @@ class NovelAiHarnessApp extends StatelessWidget {
                           builder: (context, zoom, _) =>
                               AppUiZoomScope(zoom: zoom, child: navigatorChild),
                         );
-                        if (reduceMotion) {
-                          final mq = MediaQuery.of(context);
-                          content = MediaQuery(
-                            data: mq.copyWith(disableAnimations: true),
-                            child: content,
-                          );
-                        }
                         if (!kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.macOS) {
                           // Native traffic lights use macOS logical points, so
@@ -427,6 +420,14 @@ class NovelAiHarnessApp extends StatelessWidget {
                             ],
                           );
                         }
+                        final mq = MediaQuery.of(context);
+                        content = MediaQuery(
+                          data: mq.copyWith(
+                            disableAnimations:
+                                mq.disableAnimations || reduceMotion,
+                          ),
+                          child: content,
+                        );
                         if (!kIsWeb &&
                             defaultTargetPlatform == TargetPlatform.windows) {
                           return ExcludeSemantics(child: content);

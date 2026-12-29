@@ -369,7 +369,10 @@ class UnseenLatestBanner extends StatelessWidget {
           ),
           boxShadow: context.isDarkMode
               ? context.shadowElevated
-              : AppShadows.accentFloating(colors.primary),
+              : AppShadows.accentFloating(
+                  colors.primary,
+                  scale: colors.shadowScale,
+                ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
