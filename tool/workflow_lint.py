@@ -227,10 +227,10 @@ def lint_action_file(action_file: pathlib.Path) -> bool:
             continue
         if not script.endswith('\n'):
             script += '\n'
+        # Send LF-delimited UTF-8 on every host, including Windows.
         res = subprocess.run(
             ['shellcheck', '-s', dialect, '-'],
-            input=script,
-            text=True,
+            input=script.encode('utf-8'),
             check=False,
         )
         if res.returncode != 0:
