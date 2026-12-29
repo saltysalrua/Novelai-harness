@@ -116,6 +116,15 @@ class GateReporter {
     return true;
   }
 
+  bool skip(String reason) {
+    if (emitOutput) {
+      stdout.writeln(
+        '⏭️ SKIP · $title · ${elapsedSeconds}s · $reason · 总耗时 ${totalElapsedSeconds}s',
+      );
+    }
+    return true;
+  }
+
   bool fail([String? detail]) {
     if (emitOutput) {
       if (detail == null || detail.isEmpty) {
@@ -126,6 +135,25 @@ class GateReporter {
     }
     return false;
   }
+}
+
+enum MissingBinaryDecision { fail, skip }
+
+/// 决定本地缺少 `gitleaks` 时的策略：
+/// - 默认 fail-closed 阻断提交/推送；
+/// - `GATES_REQUIRE_GITLEAKS=1` 始终优先级最高并阻断；
+/// - 仅在未设置 `GATES_REQUIRE_GITLEAKS=1` 且显式设置
+///   `GATES_ALLOW_MISSING_GITLEAKS=1` 时允许跳过并输出 SKIP。
+MissingBinaryDecision resolveMissingGitleaksPolicy(
+  Map<String, String> environment,
+) {
+  if (environment['GATES_REQUIRE_GITLEAKS'] == '1') {
+    return MissingBinaryDecision.fail;
+  }
+  if (environment['GATES_ALLOW_MISSING_GITLEAKS'] == '1') {
+    return MissingBinaryDecision.skip;
+  }
+  return MissingBinaryDecision.fail;
 }
 
 const List<String> kAllowlistedFlutterDeprecationSymbols = [

@@ -3,6 +3,10 @@ import 'dart:io';
 import 'gate_utils.dart';
 import 'static_gates.dart';
 
+void main() {
+  exit(runGatesSelfCheck('门禁 · gates self-check', DateTime.now()) ? 0 : 1);
+}
+
 /// 运行 `tool/gates/` 内置自检（无须新建 `*_test.dart`），验证词法扫描器边界、
 /// Flutter 3.47 废弃白名单过滤、裸色值构造正则与裸集合强转正则。
 bool runGatesSelfCheck(String title, DateTime scriptStart) {
@@ -574,6 +578,48 @@ const offScale2 = SizedBox(width: 5);
         tempDir.deleteSync(recursive: true);
       }
     }
+  }
+
+  // 11. Missing-gitleaks fail-closed policy and GateReporter.skip() checks.
+  {
+    expect(
+      resolveMissingGitleaksPolicy(const {}) == MissingBinaryDecision.fail,
+      'gitleaks-missing-default-fail',
+      'expected missing gitleaks to fail closed by default',
+    );
+    expect(
+      resolveMissingGitleaksPolicy(const {
+            'GATES_ALLOW_MISSING_GITLEAKS': '1',
+          }) ==
+          MissingBinaryDecision.skip,
+      'gitleaks-missing-explicit-opt-out-skip',
+      'expected GATES_ALLOW_MISSING_GITLEAKS=1 to allow skip',
+    );
+    expect(
+      resolveMissingGitleaksPolicy(const {'GATES_REQUIRE_GITLEAKS': '1'}) ==
+          MissingBinaryDecision.fail,
+      'gitleaks-missing-require-fail',
+      'expected GATES_REQUIRE_GITLEAKS=1 to fail',
+    );
+    expect(
+      resolveMissingGitleaksPolicy(const {
+            'GATES_REQUIRE_GITLEAKS': '1',
+            'GATES_ALLOW_MISSING_GITLEAKS': '1',
+          }) ==
+          MissingBinaryDecision.fail,
+      'gitleaks-missing-require-precedence',
+      'expected GATES_REQUIRE_GITLEAKS=1 to override GATES_ALLOW_MISSING_GITLEAKS=1',
+    );
+    final silentReporter = GateReporter(
+      'self-check-skip',
+      scriptStart,
+      emitOutput: false,
+    );
+    expect(
+      silentReporter.skip('explicit opt-out'),
+      'gate-reporter-skip-returns-true',
+      'expected GateReporter.skip() to return true',
+    );
   }
 
   if (failures.isNotEmpty) {

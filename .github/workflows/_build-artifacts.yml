@@ -226,7 +226,7 @@ jobs:
             echo "Verifying APK signature: $apk"
             CERT_OUT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
             echo "$CERT_OUT"
-            if printf '%s\n' "$CERT_OUT" | grep -Fq "CN=Android Debug"; then
+            if grep -Fq "CN=Android Debug" <<< "$CERT_OUT"; then
               echo "::error::APK $apk is signed with the Android Debug certificate!"
               exit 1
             fi

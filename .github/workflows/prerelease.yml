@@ -32,28 +32,34 @@ jobs:
     name: Check version
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency:
-      group: prerelease-build
-      cancel-in-progress: true
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      should_run: ${{ steps.ver.outputs.should_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Read and validate version from pubspec.yaml
         id: ver
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           python3 - <<'PY'
           import os
           import re
+          import subprocess
           from pathlib import Path
 
-          text = Path('pubspec.yaml').read_text(encoding='utf-8')
-          match = re.search(
+          VERSION_RE = re.compile(
               r'^version:\s*[\'"]?([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\+([0-9]+)[\'"]?\s*(?:#.*)?$',
-              text,
               re.MULTILINE,
           )
+          ZERO_SHA = '0000000000000000000000000000000000000000'
+
+          text = Path('pubspec.yaml').read_text(encoding='utf-8')
+          match = VERSION_RE.search(text)
           if match is None:
               raise SystemExit('Expected version with build number (x.y.z+N) in pubspec.yaml')
 
@@ -61,17 +67,51 @@ jobs:
           build_number = int(match.group(2))
           if build_number <= 0:
               raise SystemExit('Build number in pubspec.yaml must be a positive integer')
+          full_version = f'{version}+{build_number}'
+
+          event_name = os.environ.get('EVENT_NAME', '')
+          push_before = os.environ.get('PUSH_BEFORE', '').strip()
+          should_run = True
+
+          if event_name == 'push' and push_before and push_before != ZERO_SHA:
+              prev = subprocess.run(
+                  ['git', 'show', f'{push_before}:pubspec.yaml'],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              if prev.returncode == 0:
+                  prev_match = VERSION_RE.search(prev.stdout)
+                  if prev_match is not None:
+                      prev_full_version = f'{prev_match.group(1)}+{int(prev_match.group(2))}'
+                      if prev_full_version == full_version:
+                          should_run = False
+                          print(
+                              f'pubspec.yaml version 未变更 ({full_version})，跳过本次预发布构建。'
+                          )
+                      else:
+                          print(
+                              f'检测到 pubspec.yaml version 变更: {prev_full_version} -> {full_version}'
+                          )
+              else:
+                  print(
+                      f'无法读取 {push_before}:pubspec.yaml，按变更处理并继续预发布流程。'
+                  )
+
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as out:
               out.write(f'version={version}\n')
-          print(f'解析到预发布版本号: {version}+{build_number}')
+              out.write(f'should_run={"true" if should_run else "false"}\n')
+          print(f'解析到预发布版本号: {full_version} (should_run={should_run})')
           PY
 
   verify:
     name: Verify
     needs: check
-    if: "!(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)"
+    if: >-
+      needs.check.outputs.should_run == 'true' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.skip_tests == true)
     concurrency:
-      group: prerelease-build
+      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
       cancel-in-progress: true
     uses: ./.github/workflows/_verify.yml
     with:
@@ -82,22 +122,28 @@ jobs:
     needs: [check, verify]
     if: >-
       !failure() && !cancelled() &&
+      needs.check.outputs.should_run == 'true' &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     concurrency:
-      group: prerelease-build
+      group: ${{ (github.event_name == 'workflow_dispatch' && inputs.build_only == true) && 'prerelease-build-only' || 'prerelease-build' }}
       cancel-in-progress: true
     uses: ./.github/workflows/_build-artifacts.yml
     with:
       version: ${{ needs.check.outputs.version }}
       include_macos: false
       require_android_signing: ${{ !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) }}
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish-prerelease:
     name: Refresh Pre-release
     needs: [check, verify, build]
     if: >-
       !failure() && !cancelled() &&
+      needs.check.outputs.should_run == 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
       needs.build.result == 'success'
