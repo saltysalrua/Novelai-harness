@@ -110,7 +110,7 @@ void main() {
     test(
       'Default config has image persistence enabled and max 50 images',
       () async {
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         final config = await configService.loadConfig();
 
         expect(config.enableImagePersistence, isTrue);
@@ -119,7 +119,7 @@ void main() {
     );
 
     test('saveConfig and loadConfig correctly persist new values', () async {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       var config = await configService.loadConfig();
 
       config = config.copyWith(

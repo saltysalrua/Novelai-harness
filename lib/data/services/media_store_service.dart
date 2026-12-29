@@ -22,7 +22,12 @@ typedef MediaGalleryExportFn =
 /// 仅在 Android 平台真实可用 ([isSupported] 为 false 时调用抛
 /// [UnsupportedError])；构造函数支持注入平台判定与通道，便于测试替身。
 class MediaStoreService {
-  MediaStoreService({bool? isAndroid, MethodChannel? channel})
+  MediaStoreService._()
+    : _isAndroid = !kIsWeb && Platform.isAndroid,
+      _channel = const MethodChannel(channelName);
+
+  @visibleForTesting
+  MediaStoreService.forTesting({bool? isAndroid, MethodChannel? channel})
     : _isAndroid = isAndroid ?? (!kIsWeb && Platform.isAndroid),
       _channel = channel ?? const MethodChannel(channelName);
 
@@ -30,7 +35,7 @@ class MediaStoreService {
   static const String channelName = 'novelai_harness/media_store';
 
   /// 生产环境共享实例：UI 层手动导出与剪贴板复制统一从这里走。
-  static final MediaStoreService instance = MediaStoreService();
+  static final MediaStoreService instance = MediaStoreService._();
 
   final bool _isAndroid;
   final MethodChannel _channel;

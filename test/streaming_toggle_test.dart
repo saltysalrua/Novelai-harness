@@ -64,7 +64,7 @@ void main() {
       draft.streaming = false;
       draft.syncFromForm();
 
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       await service.saveConfig(
         AppConfig(llmProviders: draft.providers, activeLlmProviderId: 'off'),
       );

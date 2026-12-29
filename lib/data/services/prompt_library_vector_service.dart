@@ -43,6 +43,7 @@ class PromptLibraryVectorService {
       _inMemory = false,
       _idleEvictDelay = _defaultIdleEvictDelay;
 
+  @visibleForTesting
   PromptLibraryVectorService.forTesting({
     required this._embeddingService,
     required this._rerankService,

@@ -95,8 +95,8 @@ final Map<String, dynamic> sampleCatalog = {
   },
 };
 
-ModelsDevCatalog buildCatalog() => ModelsDevCatalog(
-  client: MockClient(
+ModelsDevCatalog buildCatalog() => ModelsDevCatalog.forTesting(
+  httpClient: MockClient(
     (request) async => http.Response(jsonEncode(sampleCatalog), 200),
   ),
 );
@@ -196,8 +196,8 @@ void main() {
     });
 
     test('目录加载失败时静默返回 null', () async {
-      final catalog = ModelsDevCatalog(
-        client: MockClient(
+      final catalog = ModelsDevCatalog.forTesting(
+        httpClient: MockClient(
           (request) async => http.Response('server error', 500),
         ),
       );
@@ -208,7 +208,7 @@ void main() {
   group('LlmModelFetcher.fetchRemoteModels', () {
     test('OpenRouter 原生元数据优先，models.dev 补齐，启发式兜底', () async {
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -266,7 +266,7 @@ void main() {
 
     test('合并既有配置：保留用户名称温度，移除渠道已删除的旧模型并去重', () async {
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -316,7 +316,7 @@ void main() {
 
     test('刷新模型保留仍受支持的默认思考档位并清理失效档位', () async {
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -365,11 +365,11 @@ void main() {
     });
 
     test('models.dev 不可用时回退启发式判断', () async {
-      final failingCatalog = ModelsDevCatalog(
-        client: MockClient((request) async => http.Response('oops', 500)),
+      final failingCatalog = ModelsDevCatalog.forTesting(
+        httpClient: MockClient((request) async => http.Response('oops', 500)),
       );
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [
@@ -397,7 +397,7 @@ void main() {
 
     test('Ollama /api/tags 格式解析', () async {
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'models': [
@@ -432,7 +432,7 @@ void main() {
       expect(cachedGpt4o?.pricing?.cacheReadPerMillion, 1.25);
 
       final fetcher = LlmModelFetcher(
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'data': [

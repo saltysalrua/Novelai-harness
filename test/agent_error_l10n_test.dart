@@ -164,7 +164,7 @@ void main() {
         harness: harness,
         sessionLog: SessionLogService(),
         usageLedger: UsageLedgerService(),
-        configService: ConfigService(),
+        configService: ConfigService.forTesting(),
       );
       addTearDown(() {
         controller.dispose();

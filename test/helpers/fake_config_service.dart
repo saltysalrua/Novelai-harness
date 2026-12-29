@@ -11,7 +11,8 @@ class FakeConfigService extends ConfigService {
     this.onSaveConfig,
     this.persistSavedConfigToSuper = true,
     super.imageStorageDirectoryService,
-  }) : _config = initialConfig;
+  }) : _config = initialConfig,
+       super.forTesting();
 
   AppConfig? _config;
   final AppConfig Function(AppConfig loaded)? transformLoadedConfig;

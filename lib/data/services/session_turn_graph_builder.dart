@@ -162,6 +162,56 @@ abstract final class SessionTurnGraphBuilder {
     );
   }
 
+  static ({
+    SessionEntryMeta tail,
+    String assistantPreview,
+    int toolCount,
+    bool isOnActive,
+    bool isHead,
+    bool isHeadContinuation,
+  })
+  _walkTurnChain({
+    required SessionEntryMeta start,
+    required String initialAssistantPreview,
+    required int initialToolCount,
+    required bool inHeadContinuation,
+    required Map<String?, List<SessionEntryMeta>> childrenByParent,
+    required Set<String> activeMessageIds,
+    required String? activeLastMessageId,
+    required Set<String> visitedEntries,
+  }) {
+    var tail = start;
+    var assistantPreview = initialAssistantPreview;
+    var toolCount = initialToolCount;
+    var isOnActive = activeMessageIds.contains(start.id);
+    var isHead = start.id == activeLastMessageId;
+
+    while (!isHead) {
+      final nextList = childrenByParent[tail.id];
+      if (nextList == null || nextList.length != 1) break;
+      final next = nextList.first;
+      if (_isTurnStart(next) || !visitedEntries.add(next.id)) break;
+      tail = next;
+      if (next.role == 'toolResult') {
+        toolCount++;
+      } else if (next.role == 'assistant' && next.preview.isNotEmpty) {
+        final cleaned = _compactPreview(ReplyMarker.strip(next.preview));
+        if (cleaned.isNotEmpty) assistantPreview = cleaned;
+      }
+      if (activeMessageIds.contains(next.id)) isOnActive = true;
+      if (next.id == activeLastMessageId) isHead = true;
+    }
+
+    return (
+      tail: tail,
+      assistantPreview: assistantPreview,
+      toolCount: toolCount,
+      isOnActive: isOnActive,
+      isHead: isHead,
+      isHeadContinuation: inHeadContinuation && !isOnActive,
+    );
+  }
+
   static List<_RawTurnNode> _buildChildren({
     required String? parentEntryId,
     required String? parentNodeId,
@@ -179,126 +229,57 @@ abstract final class SessionTurnGraphBuilder {
     for (final start in entries) {
       if (start.id.isEmpty || !visitedEntries.add(start.id)) continue;
 
-      if (_isTurnStart(start)) {
-        var tail = start;
-        var assistantPreview = '';
-        var toolCount = 0;
-        var isOnActive = activeMessageIds.contains(start.id);
-        var isHead = start.id == activeLastMessageId;
-
-        while (!isHead) {
-          final nextList = childrenByParent[tail.id];
-          if (nextList == null || nextList.length != 1) break;
-          final next = nextList.first;
-          if (_isTurnStart(next) || !visitedEntries.add(next.id)) break;
-          tail = next;
-          if (next.role == 'toolResult') {
-            toolCount++;
-          } else if (next.role == 'assistant' && next.preview.isNotEmpty) {
-            final cleaned = _compactPreview(ReplyMarker.strip(next.preview));
-            if (cleaned.isNotEmpty) assistantPreview = cleaned;
-          }
-          if (activeMessageIds.contains(next.id)) isOnActive = true;
-          if (next.id == activeLastMessageId) isHead = true;
-        }
-
-        final isCont = inHeadContinuation && !isOnActive;
-        final nextDepth = turnDepth + 1;
-        final node = SessionTurnNode(
-          id: start.id,
-          parentNodeId: parentNodeId,
-          userEntryId: start.id,
-          userMessageId: start.messageId,
-          tailEntryId: tail.id,
-          tailMessageId: tail.messageId,
-          turnNumber: nextDepth,
-          userPreview: _compactPreview(start.preview),
-          assistantPreview: assistantPreview,
-          toolCount: toolCount,
-          timestamp: start.timestamp ?? tail.timestamp,
-          isOnActivePath: isOnActive,
-          isHead: isHead,
-          isHeadContinuation: isCont,
-          isReplyBranch: false,
-          hasResponse: tail.id != start.id,
-          isBackedBySessionLog: true,
-        );
-        final raw = _RawTurnNode(node: node);
-        raw.children.addAll(
-          _buildChildren(
-            parentEntryId: tail.id,
-            parentNodeId: node.id,
-            turnDepth: nextDepth,
-            inHeadContinuation: isHead || isCont,
-            childrenByParent: childrenByParent,
-            activeMessageIds: activeMessageIds,
-            activeLastMessageId: activeLastMessageId,
-            visitedEntries: visitedEntries,
-          ),
-        );
-        result.add(raw);
-      } else {
-        // 助手回复或工具结果分叉（例如同一提问的多个回复版本）
-        var tail = start;
-        var assistantPreview = start.role == 'assistant'
+      final isTurnStart = _isTurnStart(start);
+      // 非提问起点的分支代表助手回复或工具结果分叉（例如同一提问的多个回复版本）
+      final walk = _walkTurnChain(
+        start: start,
+        initialAssistantPreview: !isTurnStart && start.role == 'assistant'
             ? _compactPreview(ReplyMarker.strip(start.preview))
-            : '';
-        var toolCount = start.role == 'toolResult' ? 1 : 0;
-        var isOnActive = activeMessageIds.contains(start.id);
-        var isHead = start.id == activeLastMessageId;
+            : '',
+        initialToolCount: !isTurnStart && start.role == 'toolResult' ? 1 : 0,
+        inHeadContinuation: inHeadContinuation,
+        childrenByParent: childrenByParent,
+        activeMessageIds: activeMessageIds,
+        activeLastMessageId: activeLastMessageId,
+        visitedEntries: visitedEntries,
+      );
 
-        while (!isHead) {
-          final nextList = childrenByParent[tail.id];
-          if (nextList == null || nextList.length != 1) break;
-          final next = nextList.first;
-          if (_isTurnStart(next) || !visitedEntries.add(next.id)) break;
-          tail = next;
-          if (next.role == 'toolResult') {
-            toolCount++;
-          } else if (next.role == 'assistant' && next.preview.isNotEmpty) {
-            final cleaned = _compactPreview(ReplyMarker.strip(next.preview));
-            if (cleaned.isNotEmpty) assistantPreview = cleaned;
-          }
-          if (activeMessageIds.contains(next.id)) isOnActive = true;
-          if (next.id == activeLastMessageId) isHead = true;
-        }
-
-        final isCont = inHeadContinuation && !isOnActive;
-        final depth = turnDepth > 0 ? turnDepth : 1;
-        final node = SessionTurnNode(
-          id: start.id,
-          parentNodeId: parentNodeId,
-          userEntryId: null,
-          userMessageId: null,
-          tailEntryId: tail.id,
-          tailMessageId: tail.messageId,
-          turnNumber: depth,
-          userPreview: '',
-          assistantPreview: assistantPreview,
-          toolCount: toolCount,
-          timestamp: start.timestamp ?? tail.timestamp,
-          isOnActivePath: isOnActive,
-          isHead: isHead,
-          isHeadContinuation: isCont,
-          isReplyBranch: true,
-          hasResponse: true,
-          isBackedBySessionLog: true,
-        );
-        final raw = _RawTurnNode(node: node);
-        raw.children.addAll(
-          _buildChildren(
-            parentEntryId: tail.id,
-            parentNodeId: node.id,
-            turnDepth: depth,
-            inHeadContinuation: isHead || isCont,
-            childrenByParent: childrenByParent,
-            activeMessageIds: activeMessageIds,
-            activeLastMessageId: activeLastMessageId,
-            visitedEntries: visitedEntries,
-          ),
-        );
-        result.add(raw);
-      }
+      final nextDepth = isTurnStart
+          ? turnDepth + 1
+          : (turnDepth > 0 ? turnDepth : 1);
+      final node = SessionTurnNode(
+        id: start.id,
+        parentNodeId: parentNodeId,
+        userEntryId: isTurnStart ? start.id : null,
+        userMessageId: isTurnStart ? start.messageId : null,
+        tailEntryId: walk.tail.id,
+        tailMessageId: walk.tail.messageId,
+        turnNumber: nextDepth,
+        userPreview: isTurnStart ? _compactPreview(start.preview) : '',
+        assistantPreview: walk.assistantPreview,
+        toolCount: walk.toolCount,
+        timestamp: start.timestamp ?? walk.tail.timestamp,
+        isOnActivePath: walk.isOnActive,
+        isHead: walk.isHead,
+        isHeadContinuation: walk.isHeadContinuation,
+        isReplyBranch: !isTurnStart,
+        hasResponse: isTurnStart ? walk.tail.id != start.id : true,
+        isBackedBySessionLog: true,
+      );
+      final raw = _RawTurnNode(node: node);
+      raw.children.addAll(
+        _buildChildren(
+          parentEntryId: walk.tail.id,
+          parentNodeId: node.id,
+          turnDepth: nextDepth,
+          inHeadContinuation: walk.isHead || walk.isHeadContinuation,
+          childrenByParent: childrenByParent,
+          activeMessageIds: activeMessageIds,
+          activeLastMessageId: activeLastMessageId,
+          visitedEntries: visitedEntries,
+        ),
+      );
+      result.add(raw);
     }
     return result;
   }

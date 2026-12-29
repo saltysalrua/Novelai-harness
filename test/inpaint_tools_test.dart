@@ -34,7 +34,7 @@ void main() {
         'enable_stream_preview': false,
       });
       repository = NovelAiRepository();
-      configService = ConfigService();
+      configService = ConfigService.forTesting();
 
       // 生成一张测试用图并记录到历史
       final testImg = img.Image(width: 1024, height: 1024);
@@ -526,7 +526,7 @@ void main() {
 
         final isolatedRepo = NovelAiRepository(
           service: NovelAiService(httpClient: mockNaiClient),
-          imageEditService: ImageEditService(client: mockEditClient),
+          imageEditService: ImageEditService(httpClient: mockEditClient),
         );
         final aiEditTool = AiEditImageTool(
           repository: isolatedRepo,

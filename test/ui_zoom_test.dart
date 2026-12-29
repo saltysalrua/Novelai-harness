@@ -25,7 +25,7 @@ void main() {
   group('UI 缩放持久化', () {
     test('saveConfig → loadConfig 往返不丢失', () async {
       SharedPreferences.setMockInitialValues({});
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       await service.saveConfig(const AppConfig(uiZoom: 1.25));
       final loaded = await service.loadConfig();
       expect(loaded.uiZoom, 1.25);
@@ -33,25 +33,25 @@ void main() {
 
     test('旧版本无 novelai_ui_zoom 键时回退 100%', () async {
       SharedPreferences.setMockInitialValues({'novelai_opus_free_mode': false});
-      final loaded = await ConfigService().loadConfig();
+      final loaded = await ConfigService.forTesting().loadConfig();
       expect(loaded.uiZoom, 1.0);
     });
 
     test('损坏值 (超范围/NaN) 加载时钳制或回退', () async {
       SharedPreferences.setMockInitialValues({'novelai_ui_zoom': 9.9});
-      expect((await ConfigService().loadConfig()).uiZoom, 1.75);
+      expect((await ConfigService.forTesting().loadConfig()).uiZoom, 1.75);
 
       SharedPreferences.setMockInitialValues({'novelai_ui_zoom': 0.1});
-      expect((await ConfigService().loadConfig()).uiZoom, 0.8);
+      expect((await ConfigService.forTesting().loadConfig()).uiZoom, 0.8);
 
       SharedPreferences.setMockInitialValues({'novelai_ui_zoom': double.nan});
-      expect((await ConfigService().loadConfig()).uiZoom, 1.0);
+      expect((await ConfigService.forTesting().loadConfig()).uiZoom, 1.0);
     });
 
     test('saveUiZoom 单字段快存生效', () async {
       SharedPreferences.setMockInitialValues({});
-      await ConfigService().saveUiZoom(1.5);
-      final loaded = await ConfigService().loadConfig();
+      await ConfigService.forTesting().saveUiZoom(1.5);
+      final loaded = await ConfigService.forTesting().loadConfig();
       expect(loaded.uiZoom, 1.5);
     });
   });
