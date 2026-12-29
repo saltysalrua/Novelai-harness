@@ -726,6 +726,8 @@ final a = c.withValues(alpha: 0.5);
 final b = c.withValues(
   alpha: 0.12,
 );
+final shorthand = c.withValues(alpha: .5);
+final exponent = c.withValues(alpha: 5e-1);
 final okZero = c.withValues(alpha: 0.0);
 final okOne = c.withValues(alpha: 1);
 // c.withValues(alpha: 0.25)
@@ -742,11 +744,13 @@ const s = "c.withValues(alpha: 0.35)";
       );
       expect(
         !okExactFail &&
-            exactViolations.length == 2 &&
+            exactViolations.length == 4 &&
             exactViolations[0].contains('AppOpacity.half') &&
-            exactViolations[1].contains('AppOpacity.tintMedium'),
+            exactViolations[1].contains('AppOpacity.tintMedium') &&
+            exactViolations[2].contains('AppOpacity.half') &&
+            exactViolations[3].contains('AppOpacity.half'),
         'opacity-gate-exact-match',
-        'expected 2 exact violations with suggestions, got ok=$okExactFail violations=$exactViolations',
+        'expected 4 exact violations with suggestions, got ok=$okExactFail violations=$exactViolations',
       );
 
       // Off-scale ratchet: passes when baseline matches, fails on regression or stale baseline.

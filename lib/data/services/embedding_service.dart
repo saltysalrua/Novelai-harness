@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
-import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
 import 'package:novelai_harness/data/services/vector_quantizer.dart';
@@ -236,10 +235,13 @@ class EmbeddingService {
     for (var i = 0; i < data.length; i++) {
       final item = data[i];
       if (item is! Map<String, dynamic>) continue;
-      final idx = readJsonInt(item, 'index', i);
+      final idx = item['index'] ?? i;
+      if (idx is! num || !idx.isFinite || idx != idx.toInt()) {
+        throw const SemanticSearchException('OpenAI Embedding 响应的 index 不是整数');
+      }
       final rawEmb = item['embedding'];
       if (rawEmb is! List) continue;
-      indexed.add((index: idx, vec: _parseNormalizedVector(rawEmb)));
+      indexed.add((index: idx.toInt(), vec: _parseNormalizedVector(rawEmb)));
     }
     indexed.sort((a, b) => a.index.compareTo(b.index));
     return [for (final item in indexed) item.vec];
@@ -387,7 +389,10 @@ class EmbeddingService {
   Float32List _parseNormalizedVector(List<dynamic> raw) {
     final values = List<double>.generate(
       raw.length,
-      (i) => coerceJsonDouble(raw[i]),
+      (i) => switch (raw[i]) {
+        final num value when value.isFinite => value.toDouble(),
+        _ => throw SemanticSearchException('Embedding 向量第 ${i + 1} 项不是有限数值'),
+      },
       growable: false,
     );
     return VectorQuantizer.l2Normalize(values);

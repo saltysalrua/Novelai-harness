@@ -1772,6 +1772,10 @@ bool runAppSpacingTokenGate(
   return reporter.pass();
 }
 
+final RegExp _opacityLiteralPattern = RegExp(
+  r'^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$',
+);
+
 final RegExp _rawWithValuesCallPattern = RegExp(r'\.withValues\s*\(');
 
 final Map<double, String> _exactOpacityScaleTokens = {
@@ -1857,8 +1861,8 @@ bool runAppOpacityTokenGate(
         if (colonIdx == -1) continue;
         final key = arg.substring(0, colonIdx).trim();
         if (key != 'alpha') continue;
-        final val = arg.substring(colonIdx + 1).trim();
-        if (!_numericLiteralArgPattern.hasMatch(val)) continue;
+        final val = arg.substring(colonIdx + 1).trim().replaceAll('_', '');
+        if (!_opacityLiteralPattern.hasMatch(val)) continue;
         final numVal = double.tryParse(val);
         if (numVal == null || numVal == 0.0 || numVal == 1.0) continue;
         final token = _exactOpacityScaleTokens[numVal];
