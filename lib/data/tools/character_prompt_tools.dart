@@ -26,17 +26,14 @@ String buildCharacterPromptsReport(
   bool aiPosition = true,
   String Function(String text)? sanitizeText,
 }) {
-  final positionMode = aiPosition
-      ? 'AI 自动布局 (官方 AI\'s Choice，不发送位置参数)'
-      : '自定义定位 (发送 use_coords 与各角色 center)';
+  final positionMode = aiPosition ? 'AI 自动布局' : '自定义定位';
   String visible(String text) {
     final shown = sanitizeText?.call(text) ?? text;
     return shown.isEmpty ? '(空)' : shown;
   }
 
   if (characters.isEmpty) {
-    return '当前没有角色提示词 (单角色场景无需配置，主提示词即可)。'
-        '位置模式: $positionMode。';
+    return '无角色提示词（定位: $positionMode）';
   }
   final lines = characters.asMap().entries.map((entry) {
     final index = entry.key;
@@ -47,16 +44,15 @@ String buildCharacterPromptsReport(
               ? '手动 (${(c.positionX * 100).toStringAsFixed(0)}%, ${(c.positionY * 100).toStringAsFixed(0)}%)'
               : '自动布局')
         : 'AI 自动布局';
+    final neg = visible(c.negativePrompt);
     return [
-      '[$index] ${c.name} (id: ${c.id})',
-      '    状态: ${c.enabled ? '启用' : '停用'} | 定位: $position',
-      if (showCoords)
-        '    坐标原值: position_x: ${c.positionX} | position_y: ${c.positionY}',
-      '    正向: ${visible(c.prompt)}',
-      '    负面: ${visible(c.negativePrompt)}',
+      '[$index] ${c.name} (id: ${c.id}) | ${c.enabled ? '启用' : '停用'} | $position'
+          '${showCoords ? ' | position_x: ${c.positionX}, position_y: ${c.positionY}' : ''}',
+      '  正向: ${visible(c.prompt)}',
+      if (neg != '(空)') '  负面: $neg',
     ].join('\n');
   });
-  return '共 ${characters.length} 个角色提示词，位置模式: $positionMode。\n${lines.join('\n')}';
+  return '共 ${characters.length} 个角色（定位: $positionMode）：\n${lines.join('\n')}';
 }
 
 /// 工具参数错误结果
@@ -665,69 +661,50 @@ class CharacterPromptsTool extends AgentTool {
          label: '角色提示词管理',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '统一管理多主体/角色提示词槽位。默认使用 AI 自动布局 (AI\'s Choice)：'
-             '除非用户明确要求固定站位、漫画分镜占格或固定角落文字，否则 add/update 一律不要传 position_x/position_y（传坐标会强制切为自定义定位并限制自然构图）。\n'
-             '通过 action 选择操作（省略 action 且无写参时默认 list）：\n'
-             '- list: 查看当前全部角色槽位与定位模式（可直接空参调用）；\n'
-             '- add: 新增单个或批量角色槽位（支持 name/prompt/negative_prompt 或 characters 数组；坐标仅在确需手动定位时传）；\n'
-             '- update: 按 id 或 updates 数组批量修改角色槽位（支持 use_auto_position: true 恢复自动布局）；\n'
-             '- remove: 按 id 或 ids 数组批量删除角色槽位。',
+             '管理多角色提示词槽位。默认 AI 自动布局，除非要求固定站位/分镜占格，勿传 position_x/y。\n'
+             'action（省略默认 list）：list | add(单条或 characters) | update(id 或 updates，use_auto_position=true 恢复自动布局) | remove(id 或 ids)。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
                'enum': ['list', 'add', 'update', 'remove'],
-               'description': '操作类型：list（默认）/ add / update / remove',
+               'description': '操作类型（默认 list）',
              },
-             'id': {
-               'type': 'string',
-               'description': '目标角色 ID (update / remove)',
-             },
+             'id': {'type': 'string', 'description': '角色 ID (update/remove)'},
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量删除的角色 ID 列表 (remove)',
+               'description': '批量角色 ID (remove)',
              },
-             'name': {
-               'type': 'string',
-               'description': '角色名称/类型 (add / update)',
-             },
-             'prompt': {
-               'type': 'string',
-               'description': '角色正向提示词 (add / update)',
-             },
+             'name': {'type': 'string', 'description': '角色名 (add/update)'},
+             'prompt': {'type': 'string', 'description': '角色正向词 (add/update)'},
              'negative_prompt': {
                'type': 'string',
-               'description': '角色负向提示词 (add / update)',
+               'description': '角色负向词 (add/update)',
              },
-             'enabled': {'type': 'boolean', 'description': '是否启用该槽位'},
+             'enabled': {'type': 'boolean', 'description': '是否启用'},
              'use_auto_position': {
                'type': 'boolean',
-               'description': 'true 时清除手动定位，恢复按启用顺序自动布局 (update)',
+               'description': 'true=恢复自动布局 (update)',
              },
              'position_x': {
                'type': 'number',
-               'description':
-                   '可选：手动水平锚点 0.0~1.0 (0=左, 0.5=中, 1=右)。默认留空不传，交由 AI 自动布局；仅在用户明确要求固定站位/分镜占格时传入',
+               'description': '手动水平锚点 0~1（仅固定站位时传）',
              },
              'position_y': {
                'type': 'number',
-               'description':
-                   '可选：手动垂直锚点 0.0~1.0 (0=上, 0.5=中, 1=下)。默认留空不传，仅在确需手动定位时传入',
+               'description': '手动垂直锚点 0~1（仅固定站位时传）',
              },
              'characters': {
                'type': 'array',
-               'description': '批量新增的角色数组 (add；每项含 prompt，position_x/y 默认留空不传)',
+               'description': '批量新增角色数组 (add)',
                'items': {
                  'type': 'object',
                  'properties': {
-                   'name': {'type': 'string', 'description': '角色名称 (留空自动命名)'},
-                   'prompt': {'type': 'string', 'description': '角色正向提示词'},
-                   'negative_prompt': {
-                     'type': 'string',
-                     'description': '角色负向提示词',
-                   },
+                   'name': {'type': 'string'},
+                   'prompt': {'type': 'string'},
+                   'negative_prompt': {'type': 'string'},
                    'enabled': {'type': 'boolean'},
                    'position_x': {'type': 'number'},
                    'position_y': {'type': 'number'},
@@ -737,11 +714,11 @@ class CharacterPromptsTool extends AgentTool {
              },
              'updates': {
                'type': 'array',
-               'description': '批量修改的角色数组，每项需含 id (update)',
+               'description': '批量修改角色数组 (update)',
                'items': {
                  'type': 'object',
                  'properties': {
-                   'id': {'type': 'string', 'description': '目标角色 ID'},
+                   'id': {'type': 'string'},
                    'name': {'type': 'string'},
                    'prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},

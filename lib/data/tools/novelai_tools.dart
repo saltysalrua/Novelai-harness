@@ -114,8 +114,7 @@ class NovelAiGenerateTool extends AgentTool {
          name: 'novelai_generate',
          label: '图像生成',
          executionMode: ToolExecutionMode.sequential,
-         description:
-             '使用工作台当前参数触发 NovelAI 绘图；如需改词或调参，应先调用 update_studio_parameters（可同轮按序调用）。预计扣点时自动向用户确认。',
+         description: '按工作台当前参数生图（改词调参请先调 update_studio_parameters）。扣点时自动确认。',
          parameters: const {
            'type': 'object',
            'properties': <String, dynamic>{},
@@ -288,27 +287,19 @@ class NovelAiGenerateTool extends AgentTool {
   ) {
     final costText = estimatedCost > 0
         ? '预计 $estimatedCost Anlas'
-        : (estimatedCost == 0 ? '0 Anlas (Opus 免费)' : '消耗点数 (未能获取账号信息)');
-
-    final resultBuffer = StringBuffer();
-    resultBuffer.writeln('生图完成：');
-    if (image.isUnsaved) {
-      resultBuffer.writeln('状态: 未保存 (已进入缓存，可在画板右下角手动保存)');
-    } else if (image.localFilePath != null) {
-      resultBuffer.writeln('保存路径: ${image.localFilePath}');
-    }
-    resultBuffer.writeln('模型: ${params.model.label}');
-    resultBuffer.writeln('尺寸: ${params.width}x${params.height}');
-    resultBuffer.writeln('步数: ${params.effectiveSteps} 步');
-    resultBuffer.writeln(
-      'CFG: ${params.scale} (Rescale: ${params.effectiveCfgRescale})',
-    );
-    if (params.supportsEffort) {
-      resultBuffer.writeln('算力: ${params.isMediumEffort ? '节约' : '通常'}');
-    }
-    resultBuffer.writeln('随机种子: ${image.seed}');
-    resultBuffer.writeln('点数状态: $costText');
-    return resultBuffer.toString().trim();
+        : (estimatedCost == 0 ? '0 Anlas (Opus 免费)' : '需点数');
+    final effortText = params.supportsEffort
+        ? ' | 算力 ${params.isMediumEffort ? '节约' : '通常'}'
+        : '';
+    final pathLine = image.isUnsaved
+        ? '状态: 未保存'
+        : (image.localFilePath != null ? '路径: ${image.localFilePath}' : null);
+    return [
+      '生图完成：${params.width}x${params.height} | ${params.model.label}$effortText | '
+          '${params.effectiveSteps}步 | CFG ${params.scale}/${params.effectiveCfgRescale} | '
+          'seed ${image.seed} | $costText',
+      ?pathLine,
+    ].join('\n');
   }
 }
 
@@ -330,15 +321,13 @@ class NovelAiUpscaleTool extends AgentTool {
          name: 'novelai_upscale',
          label: 'NovelAI 图像超分放大',
          executionMode: ToolExecutionMode.sequential,
-         description:
-             '调用 NovelAI 官方超分算法 (V5 换代新模型，固定倍率输出) 将指定图片无损放大。'
-             '按输入面积分档计费（Opus 用户输入不超 640x640 免费），预计消耗非零时会先向用户确认。',
+         description: 'NovelAI 官方超分放大（Opus ≤640x640 免费，扣点自动确认）。',
          parameters: {
            'type': 'object',
            'properties': {
              'image_path': {
                'type': 'string',
-               'description': '待放大的本地图片路径（留空则默认放大画板中的最新图像）',
+               'description': '本地图片路径（省略则放大画板最新图）',
              },
            },
          },
@@ -396,17 +385,15 @@ class NovelAiUpscaleTool extends AgentTool {
 
       _onUpscaled?.call(upscaled);
 
-      final costSuffix = '\n点数消耗: ${AnlasCalculator.describeCost(upscaleCost)}';
-      final saveSuffix = upscaled.isUnsaved
-          ? '\n状态: 未保存 (已进入缓存，可在画板右下角手动保存)'
-          : '\n保存路径: ${upscaled.localFilePath ?? '内存中'}';
+      final costText = AnlasCalculator.describeCost(upscaleCost);
+      final saveText = upscaled.isUnsaved
+          ? '未保存'
+          : (upscaled.localFilePath ?? '内存中');
 
       return ToolResult(
         toolCallId: toolCallId,
         content:
-            '图像超分放大完成 (${upscaled.params.width}x${upscaled.params.height})'
-            '$saveSuffix'
-            '$costSuffix',
+            '超分完成：${upscaled.params.width}x${upscaled.params.height} | $costText | $saveText',
       );
     } catch (e) {
       return ToolResult.error(toolCallId: toolCallId, content: '图像放大失败: $e');
@@ -611,7 +598,7 @@ class NovelAiAccountInfoTool extends AgentTool {
   }) : super(
          name: 'novelai_account_info',
          label: 'NovelAI 账号与体力查询',
-         description: '查询当前 NovelAI 账号的订阅等级、Anlas 点数余额以及 V5 专属体力池余量。',
+         description: '查询 NovelAI 订阅、Anlas 余额与 V5 体力。',
          parameters: {'type': 'object', 'properties': <String, dynamic>{}},
        );
 
@@ -633,29 +620,18 @@ class NovelAiAccountInfoTool extends AgentTool {
         apiKey: config.novelAiKey,
       );
 
-      final buffer = StringBuffer();
-      buffer.writeln('NovelAI 账号状态：');
-      buffer.writeln('• 订阅等级: ${info.tierName}');
-      buffer.writeln('• 账号状态: ${info.active ? '激活中' : '未激活'}');
-      if (info.expiresAt != null) {
-        buffer.writeln(
-          '• 会员到期时间: ${DateFormat('yyyy-MM-dd HH:mm').format(info.expiresAt!)}',
-        );
-      }
-      buffer.writeln('• V5 专属体力池: ${info.staminaPercent.toStringAsFixed(1)}%');
-      if (info.v5QuotaExhausted) {
-        buffer.writeln('• V5 体力配额已透支，生图将按正常价消耗 Anlas');
-      }
-      if (info.timeUntilNextPercent > 0) {
-        buffer.writeln('• 体力恢复: ${info.timeUntilNextPercent} 秒后 +1%');
-      }
-      buffer.writeln(
-        '• 总可用 Anlas: ${info.totalAnlas} (赠送: ${info.fixedAnlas}, 购买: ${info.purchasedAnlas})',
-      );
-
+      final parts = <String>[
+        '${info.tierName} (${info.active ? '激活' : '未激活'})',
+        if (info.expiresAt != null)
+          '到期 ${DateFormat('yyyy-MM-dd').format(info.expiresAt!)}',
+        'V5体力 ${info.staminaPercent.toStringAsFixed(1)}%'
+            '${info.v5QuotaExhausted ? '(已透支，生图扣点)' : ''}'
+            '${info.timeUntilNextPercent > 0 ? ' (${info.timeUntilNextPercent}s 后+1%)' : ''}',
+        'Anlas ${info.totalAnlas} (赠 ${info.fixedAnlas} / 购 ${info.purchasedAnlas})',
+      ];
       return ToolResult(
         toolCallId: toolCallId,
-        content: buffer.toString().trim(),
+        content: 'NovelAI 账号：${parts.join(' | ')}',
       );
     } catch (e) {
       return ToolResult.error(toolCallId: toolCallId, content: '查询账号失败: $e');

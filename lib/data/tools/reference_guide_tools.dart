@@ -239,13 +239,8 @@ class ReferenceGuidesTool extends AgentTool {
          name: 'reference_guides',
          label: '参考引导管理',
          description:
-             '管理工作台精准参考 (Precise Reference) 与 Vibe Transfer，支持与画板历史图及本地词库联动。\n'
-             '- list: 查看当前挂载的精准参考与 Vibe 状态、参数、兼容提示与点数预估；\n'
-             '- add_from_canvas: 将画板/历史中的图片挂载为精准参考或 Vibe（默认最新图 image_index=0）；\n'
-             '- add_from_library: 将词库条目中保存的精准参考图和/或 Vibe 载入工作台；\n'
-             '- update: 按 id 调整参考类型/prefer_same_outfit/strength/fidelity/information_extracted/enabled，或切换 normalize_vibe_strength；\n'
-             '- remove: 按 id 或 ids 移除指定参考；\n'
-             '- clear: 清空参考（scope: precise / vibe / all）。',
+             '管理工作台精准参考与 Vibe Transfer。action：list | add_from_canvas(image_index/image_id, kind) | '
+             'add_from_library(entry_id/title) | update(id, 权重/开关/normalize_vibe_strength) | remove(id/ids) | clear(scope)。',
          parameters: const {
            'type': 'object',
            'properties': {

@@ -78,16 +78,12 @@ class PromptLibraryTool extends AgentTool {
          label: '本地词库管理',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '统一检索、管理与应用本地词组合预设库（画风/角色/光影/构图/服装/关联精准参考与 Vibe）及词库待整理区。通过 action 选择操作：\n'
-             '- search / get: 按关键词/分类/系列检索正式词库条目，或按 id / ids / title 精确读取完整条目详情（支持多词拆分、下划线/空格兼容、中英文同义及离线词典释义匹配；传 include_prompt_preview: true 可一并查看核心提示词摘要）；\n'
-             '- add: 新增单个或批量词库条目（内置同分类特征重合防重拦截，确认独立新条目可传 allow_duplicate: true；可传 preview_inbox_id 复用待整理区图片作预览图，或传 attach_workspace_references / attach_workspace_vibes 一并保存当前工作台参考图）；\n'
-             '- update: 按 id 或 updates 数组修改正式词库条目；\n'
-             '- delete: 按 id 或 ids 数组删除正式词库条目；\n'
-             '- set_preview: 为词库条目设置/替换预览图（来自画板历史图 image_index、待整理区 inbox_id 或本地路径 image_path）；\n'
-             '- apply: 按 id 选择性应用条目到工作台（可自由控制是否应用提示词、精准参考、Vibe 及追加/替换模式）；\n'
-             '- list_inbox: 列出词库待整理区中的所有暂存条目（含主提示词、角色提示词数量与是否有图）；\n'
-             '- read_inbox: 按 inbox_id 读取单条待整理项的完整主提示词、全部角色提示词及对应图片（多模态模型默认附带 ≤1024px 图片供视觉审查）；\n'
-             '- delete_inbox: 按 inbox_id 或 inbox_ids 批量删除已整理完毕的待整理区条目（复用为正式词库预览图的图片文件会自动保留）。',
+             '本地词组合库与待整理区管理。action：\n'
+             '- search/get: 按 query/category/series 检索或 id/ids/title 读详情（include_prompt_preview 看摘要）；\n'
+             '- add/update/delete: 增删改条目（支持 entries/updates/ids 批量；add 可带 preview_inbox_id 或 attach_workspace_references/vibes，防重拦截可传 allow_duplicate=true）；\n'
+             '- set_preview: 设预览图（image_index/inbox_id/image_path）；\n'
+             '- apply: 按 id 应用到工作台；\n'
+             '- list_inbox/read_inbox/delete_inbox: 管理待整理区。',
          parameters: const {
            'type': 'object',
            'properties': {
@@ -105,88 +101,76 @@ class PromptLibraryTool extends AgentTool {
                  'read_inbox',
                  'delete_inbox',
                ],
-               'description':
-                   '操作类型：search / get / add / update / delete / set_preview / apply / list_inbox / read_inbox / delete_inbox',
+               'description': '操作类型',
              },
-             'query': {
-               'type': 'string',
-               'description': '搜索关键词，支持中英文、多特征词及常见同义词匹配 (search)',
-             },
+             'query': {'type': 'string', 'description': '搜索关键词 (search)'},
              'category': {
                'type': 'string',
-               'description': '条目分类 (search / add / update)',
+               'description': '分类 (search/add/update)',
              },
              'series': {
                'type': 'string',
-               'description':
-                   '所属系列名（默认留空；仅在已有对应系列或同一角色确有多个不同形态需归组时填写，切勿将单张图拆出的跨分类条目硬打包成系列；传空字符串可移出）(search / add / update)',
+               'description': '所属系列名，空串移出 (search/add/update)',
              },
              'include_prompt_preview': {
                'type': 'boolean',
-               'description':
-                   'search 列表是否附带核心提示词简短摘要（适合按分类盘点查重），默认 false (search)',
+               'description': '附核心词摘要 (search)',
              },
              'allow_duplicate': {
                'type': 'boolean',
-               'description':
-                   'add 检测到与已有同分类条目高度相似时默认拦截；确认独立新条目时传 true 放行 (add)',
+               'description': '跳过防重拦截 (add)',
              },
              'offset': {
                'type': 'integer',
-               'description': '分页偏移，默认 0 (search / list_inbox)',
+               'description': '分页偏移 (search/list_inbox)',
              },
              'limit': {
                'type': 'integer',
-               'description': '返回数量上限 (search / list_inbox)',
+               'description': '数量上限 (search/list_inbox)',
              },
              'id': {
                'type': 'string',
                'description':
-                   '条目 ID (search / get / update / delete / set_preview / apply)',
+                   '条目 ID (search/get/update/delete/set_preview/apply)',
              },
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description':
-                   '批量读取或删除的条目 ID 列表 (get / search / delete / delete_inbox)',
+               'description': '批量条目 ID (get/search/delete/delete_inbox)',
              },
              'inbox_id': {
                'type': 'string',
-               'description':
-                   '待整理区条目 ID (read_inbox / delete_inbox / set_preview)',
+               'description': '待整理项 ID (read_inbox/delete_inbox/set_preview)',
              },
              'inbox_ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量删除的待整理区条目 ID 列表 (delete_inbox)',
+               'description': '批量待整理项 ID (delete_inbox)',
              },
              'include_image': {
                'type': 'boolean',
-               'description': '读取待整理项时是否附带图片供视觉查看，多模态模型默认 true (read_inbox)',
+               'description': '附带图片（默认 true，read_inbox）',
              },
              'preview_inbox_id': {
                'type': 'string',
-               'description': '新增条目时复用指定待整理区条目的图片作预览图 (add)',
+               'description': '复用待整理项图片作预览图 (add)',
              },
              'title': {
                'type': 'string',
-               'description': '条目标题 (get / search / add / update)',
+               'description': '标题 (get/search/add/update)',
              },
-             'prompt': {
-               'type': 'string',
-               'description': '正向提示词 (add / update)',
-             },
+             'prompt': {'type': 'string', 'description': '正向词 (add/update)'},
              'prefix_prompt': {
                'type': 'string',
-               'description': '前置词，仅风格分类生效 (add / update)',
+               'description': '前置词，仅风格分类 (add/update)',
              },
              'suffix_prompt': {
                'type': 'string',
-               'description': '后置词，仅风格分类生效 (add / update)',
+               'description': '后置词，仅风格分类 (add/update)',
              },
              'negative_prompt': {
                'type': 'string',
-               'description': '负向提示词 (add / update)',
+               'description': '负向词 (add/update)',
              },
              'character_prompts': {
                'type': 'array',
@@ -446,14 +430,10 @@ class PromptLibraryTool extends AgentTool {
       }
     }
     final next = offset + page.length;
-    buf.writeln(
-      '本页 ${page.length} 条；请用 action: "read_inbox" + inbox_id 查看完整主/角色提示词及图片，'
-      '整理入库时可用 action: "add"（传 preview_inbox_id 复用图片），完成后用 action: "delete_inbox" 清理。',
-    );
     if (next < items.length) {
-      buf.writeln('下一页 offset: $next');
+      buf.writeln('本页 ${page.length} 条；下一页 offset: $next');
     }
-    return ToolResult(toolCallId: toolCallId, content: buf.toString());
+    return ToolResult(toolCallId: toolCallId, content: buf.toString().trim());
   }
 
   Future<ToolResult> _executeReadInbox(

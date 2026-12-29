@@ -30,16 +30,12 @@ class NovelAiUpdateParamsTool extends AgentTool {
          name: 'update_studio_parameters',
          label: '修改参数',
          executionMode: ToolExecutionMode.sequential,
-         description:
-             '增量修改工作台生图参数并实时同步 UI；支持按比例/总像素量求解 64 对齐分辨率及管理收藏分辨率。只需传入要改的字段，未传字段保持不变。',
+         description: '增量修改工作台生图参数（仅传需改字段）；支持按比例/总像素求解 64 对齐尺寸及管理收藏分辨率。',
          parameters: {
            'type': 'object',
            'properties': {
-             'prompt': {'type': 'string', 'description': '正向提示词描述'},
-             'negative_prompt': {
-               'type': 'string',
-               'description': '负向提示词 (排除的内容)',
-             },
+             'prompt': {'type': 'string', 'description': '正向提示词'},
+             'negative_prompt': {'type': 'string', 'description': '负向提示词'},
              'model': {
                'type': 'string',
                'enum': _studioModelIds,
@@ -56,57 +52,42 @@ class NovelAiUpdateParamsTool extends AgentTool {
                  'landscape_large',
                ],
                'description':
-                   '分辨率预设：portrait(832x1216), landscape(1216x832), square(1024x1024), wallpaper(1920x1088)',
+                   'portrait(832x1216)/landscape(1216x832)/square(1024x1024)/wallpaper(1920x1088)',
              },
              'aspect_ratio': {
                'type': 'string',
-               'description':
-                   '目标宽高比，如 "16:9", "3:4", "2:3", "9:16" 或小数；按 megapixels 自动求解最贴近的 64 对齐尺寸',
+               'description': '目标宽高比（如 "16:9"），按 megapixels 自动求解 64 对齐尺寸',
              },
              'megapixels': {
                'type': 'number',
-               'description':
-                   '目标总像素量（单位 MP，如 1.0, 1.5, 2.0）；省略时沿用当前总像素或 Opus 免费上限',
+               'description': '目标总像素 MP（如 1.0/1.5）',
              },
              'keep_opus_free': {
                'type': 'boolean',
-               'description':
-                   '按比例求解分辨率时是否锁定在 Opus 免费像素上限内 (≤ 1.05MP)；省略时跟随全局设置',
+               'description': '按比例求解时锁定 Opus 免费上限(≤1.05MP)',
              },
              'favorite_resolution': {
                'type': 'object',
-               'description': '使用、添加或移除用户收藏分辨率',
+               'description': '切换/添加/移除收藏分辨率',
                'properties': {
                  'action': {
                    'type': 'string',
                    'enum': ['use', 'add', 'remove'],
-                   'description': 'use=切换到匹配收藏；add=收藏指定或当前尺寸；remove=移除匹配收藏',
+                   'description': 'use / add / remove',
                  },
-                 'label': {'type': 'string', 'description': '收藏备注名，如 "手机壁纸"'},
-                 'width': {'type': 'integer', 'description': '可选宽度 (64 对齐)'},
-                 'height': {'type': 'integer', 'description': '可选高度 (64 对齐)'},
+                 'label': {'type': 'string', 'description': '收藏备注名'},
+                 'width': {'type': 'integer', 'description': '宽(64对齐)'},
+                 'height': {'type': 'integer', 'description': '高(64对齐)'},
                },
                'required': ['action'],
              },
-             'width': {
-               'type': 'integer',
-               'description': '自定义宽度 (自动64对齐，如 832, 1024, 1216)',
-             },
-             'height': {
-               'type': 'integer',
-               'description': '自定义高度 (自动64对齐，如 1216, 832, 1024)',
-             },
-             'steps': {
-               'type': 'integer',
-               'description': '采样步数 (1~50，Opus 免费生图上限为 28)',
-             },
-             'scale': {
-               'type': 'number',
-               'description': 'CFG 提示词引导强度 (1.0~20.0，默认5.0)',
-             },
+             'width': {'type': 'integer', 'description': '宽(64对齐)'},
+             'height': {'type': 'integer', 'description': '高(64对齐)'},
+             'steps': {'type': 'integer', 'description': '步数(1~50，Opus免费≤28)'},
+             'scale': {'type': 'number', 'description': 'CFG(1.0~20.0)'},
              'cfg_rescale': {
                'type': 'number',
-               'description': 'CFG Rescale 抗过曝修正 (0.0~1.0)',
+               'description': 'CFG Rescale(0.0~1.0)',
              },
              'sampler': {
                'type': 'string',
@@ -121,17 +102,16 @@ class NovelAiUpdateParamsTool extends AgentTool {
              'noise_schedule': {
                'type': 'string',
                'enum': ['karras', 'exponential', 'polyexponential', 'native'],
-               'description': '噪声调度算法',
+               'description': '噪声调度',
              },
              'quality_preset': {
                'type': 'string',
                'enum': ['Standard', 'Light', 'None', 'Off'],
-               'description': '质量标签预设：选择档位时启用，None 或 Off 关闭追加',
+               'description': 'Standard/Light 启用，None/Off 关闭',
              },
              'character_ai_position': {
                'type': 'boolean',
-               'description':
-                   '全局角色位置模式：默认推荐 true = AI 自动布局 (AI\'s Choice，不发送位置参数，构图更自然)；仅在用户明确要求固定站位、分镜占格或角落文字时才设为 false = 自定义定位',
+               'description': 'true=AI 自动布局(推荐)；false=自定义定位(仅固定站位/分镜时用)',
              },
            },
          },
@@ -682,21 +662,14 @@ class NovelAiUpdateParamsTool extends AgentTool {
     List<String> updatedEntries,
     List<String> blockedEntries,
   ) {
-    final buffer = StringBuffer();
-    buffer.writeln('已成功同步修改工作台 UI 生图参数：');
+    final buffer = StringBuffer('已更新：');
     for (final item in updatedEntries) {
-      buffer.writeln('• $item');
+      buffer.write('\n• $item');
     }
     if (blockedEntries.isNotEmpty) {
-      buffer.writeln('未修改（权限受限）：');
-      for (final item in blockedEntries) {
-        buffer.writeln('• $item');
-      }
+      buffer.write('\n未修改（权限受限）：${blockedEntries.join('、')}');
     }
-    return ToolResult(
-      toolCallId: toolCallId,
-      content: buffer.toString().trim(),
-    );
+    return ToolResult(toolCallId: toolCallId, content: buffer.toString());
   }
 
   @override

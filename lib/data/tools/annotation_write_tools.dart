@@ -504,46 +504,36 @@ class ImageAnnotationsTool extends AgentTool {
          label: '图片批注管理',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '统一查看与管理画板图片上的矩形选区/图钉/全局批注。通过 action 选择操作：\n'
-             '- view: 查看批注清单（可选附带批注叠层图）；\n'
-             '- add: 添加单条或批量批注（annotations 数组）；\n'
-             '- update: 按 id 或 updates 数组批量修改批注；\n'
-             '- remove: 按 id 或 ids 数组批量删除批注；\n'
-             '- clear: 清空目标图片上的全部批注。',
+             '管理画板图片批注。action：view(看清单与叠层图) | add(单条或 annotations) | '
+             'update(annotation/annotation_id 或 updates) | remove(id/ids) | clear。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
                'enum': ['view', 'add', 'update', 'remove', 'clear'],
-               'description': '操作类型：view / add / update / remove / clear',
+               'description': '操作类型',
              },
-             'image_index': {
-               'type': 'integer',
-               'description': '历史图片索引（0 表示最新图，默认 0）',
-             },
+             'image_index': {'type': 'integer', 'description': '历史图索引（默认 0）'},
              'include_image': {
                'type': 'boolean',
-               'description': 'view 时是否附带标注叠层图，默认 true',
+               'description': 'view 附叠层图（默认 true）',
              },
-             'id': {'type': 'string', 'description': '批注 ID (update / remove)'},
+             'id': {'type': 'string', 'description': '批注 ID (update/remove)'},
              'ids': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量删除的批注 ID 列表 (remove)',
+               'description': '批量批注 ID (remove)',
              },
              'type': {
                'type': 'string',
                'enum': ['rect', 'point', 'global'],
-               'description': '批注形状类型 (add / update)',
+               'description': '形状类型 (add/update)',
              },
-             'text': {'type': 'string', 'description': '批注说明文本 (add / update)'},
-             'rect': {
-               'description':
-                   '矩形选区 [ymin, xmin, ymax, xmax] (0~1 归一化或 0~100 百分比)',
-             },
-             'point': {'description': '图钉锚点 [y, x]'},
-             'color': {'type': 'string', 'description': '批注颜色十六进制'},
+             'text': {'type': 'string', 'description': '批注文字 (add/update)'},
+             'rect': {'description': '矩形 [ymin,xmin,ymax,xmax] (0~1 或 0~100)'},
+             'point': {'description': '图钉 [y,x]'},
+             'color': {'type': 'string', 'description': '十六进制颜色'},
              'annotations': {
                'type': 'array',
                'items': {

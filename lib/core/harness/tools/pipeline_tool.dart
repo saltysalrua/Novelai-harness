@@ -24,40 +24,31 @@ class RunPipelineTool extends AgentTool {
         label: '批量编排',
         executionMode: ToolExecutionMode.sequential,
         description:
-            '单轮顺序编排多个工具（含内置二级工具与已连接的 MCP 工具），支持变量组合与中间结果过滤，减少往返与上下文膨胀。\n'
-            '• vars: 可选变量表，支持 {"join": [", ", "@a", [...]]} / {"concat": [...]} 组合字符串；\n'
-            '• steps: 步骤数组 {id?, tool, args?, when?, continue_on_error?, filter?}；\n'
-            '• 引用上步输出: @id / @id.tags / @id.tags_list / @id.lines / @id.first_line / "{{id}}"；\n'
-            '• filter: {extract_tags?, grep?, max_lines?, max_chars?, silent?}；return_steps: 仅返回指定步骤详情（支持 "last"）。',
+            '单轮顺序编排多步工具（含二级/MCP 工具），支持 vars 拼装与 filter 裁剪。\n'
+            'vars: 支持 {"join":[", ","@a",[...]]} / {"concat":[...]}；\n'
+            'steps: [{id?, tool, args?, when?, continue_on_error?, filter?}]；\n'
+            '引用: @id / @id.tags / @id.tags_list / @id.lines / @id.first_line / "{{id}}"；return_steps 支持 "last"。',
         parameters: const {
           'type': 'object',
           'properties': {
-            'vars': {
-              'type': 'object',
-              'description': '可选初始变量映射，可用于分段拼装提示词或复用参数',
-            },
+            'vars': {'type': 'object', 'description': '初始变量表'},
             'steps': {
               'type': 'array',
-              'description': '按顺序执行的工具步骤列表（最多 20 步）',
+              'description': '顺序步骤列表（≤20步）',
               'items': {
                 'type': 'object',
                 'properties': {
-                  'id': {
-                    'type': 'string',
-                    'description': '步骤标识，供后续步骤通过 @id 引用',
-                  },
-                  'tool': {'type': 'string', 'description': '要调用的工具名'},
-                  'args': {'type': 'object', 'description': '传给该工具的参数对象'},
-                  'when': {
-                    'description': '可选条件（布尔值或 @var / !@var），为 false 时跳过此步',
-                  },
+                  'id': {'type': 'string', 'description': '步骤 ID（供 @id 引用）'},
+                  'tool': {'type': 'string', 'description': '工具名'},
+                  'args': {'type': 'object', 'description': '工具参数对象'},
+                  'when': {'description': '执行条件（bool 或 @var / !@var）'},
                   'continue_on_error': {
                     'type': 'boolean',
-                    'description': '单步失败时是否继续后续步骤，默认 false',
+                    'description': '失败后是否继续（默认 false）',
                   },
                   'filter': {
                     'type': 'object',
-                    'description': '对本步输出做过滤/裁剪，减少进入上下文的噪声',
+                    'description': '输出裁剪过滤',
                     'properties': {
                       'extract_tags': {'type': 'boolean'},
                       'grep': {'type': 'string'},
@@ -73,7 +64,7 @@ class RunPipelineTool extends AgentTool {
             'return_steps': {
               'type': 'array',
               'items': {'type': 'string'},
-              'description': '仅详细返回这些步骤 ID 的输出（支持 "last"）',
+              'description': '仅详细返回这些步骤 ID（支持 "last"）',
             },
           },
           'required': ['steps'],

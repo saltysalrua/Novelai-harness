@@ -70,8 +70,7 @@ class AskUserTool extends AgentTool {
         name: 'ask_user',
         label: '向用户提问',
         executionMode: ToolExecutionMode.sequential,
-        description:
-            '在信息不足以继续时向用户发起结构化选择题（最多 4 题，每题 2-4 选项，支持自定义回答）。常规明确需求请直接执行，不要反复打断用户。',
+        description: '信息不足时向用户提选择题（1-4 题，每题 2-4 项，支持自定义输入）。需求明确时直接执行勿打断。',
         parameters: {
           'type': 'object',
           'properties': {
@@ -79,37 +78,28 @@ class AskUserTool extends AgentTool {
               'type': 'array',
               'minItems': 1,
               'maxItems': 4,
-              'description': '要提出的问题列表',
+              'description': '问题列表',
               'items': {
                 'type': 'object',
                 'properties': {
-                  'question': {
-                    'type': 'string',
-                    'description': '完整的问题描述，以问号结尾',
-                  },
-                  'header': {
-                    'type': 'string',
-                    'description': '问题的简短标签，最多 16 个字符',
-                  },
+                  'question': {'type': 'string', 'description': '问题内容（问号结尾）'},
+                  'header': {'type': 'string', 'description': '短标签（≤16 字）'},
                   'multiSelect': {
                     'type': 'boolean',
-                    'description': '是否允许多选，默认 false',
+                    'description': '允许多选（默认 false）',
                   },
                   'options': {
                     'type': 'array',
                     'minItems': 2,
                     'maxItems': 4,
-                    'description': '问题的候选项',
+                    'description': '候选项',
                     'items': {
                       'type': 'object',
                       'properties': {
-                        'label': {
-                          'type': 'string',
-                          'description': '选项名称，简洁明确 (1-5 个词)',
-                        },
+                        'label': {'type': 'string', 'description': '选项名（简短明确）'},
                         'description': {
                           'type': 'string',
-                          'description': '选项的补充说明或取舍提示',
+                          'description': '补充说明',
                         },
                       },
                       'required': ['label'],

@@ -206,27 +206,22 @@ class ViewImageAnnotationsTool extends AgentTool {
     final annotations = targetImage.annotations;
     final params = targetImage.params;
     final isLatest = index == 0;
-    final timeStr = targetImage.createdAt
-        .toIso8601String()
-        .replaceAll('T', ' ')
-        .split('.')
-        .first;
+    final metaParts = <String>[
+      '${width}x$height',
+      if (!targetImage.isImportedReference) params.model.label else '导入图',
+      if (!targetImage.isImportedReference && targetImage.seed >= 0)
+        'seed ${targetImage.seed}',
+      '批注 ${annotations.length} 条',
+      if (hasAttachment)
+        '${overlayApplied ? '叠层图' : '原图'}(${fullResolution ? '原尺寸' : '≤1024px'})',
+    ];
 
     final lines = <String>[
-      '已获取画板图片批注 (索引: $index, ${isLatest ? '当前最新图片' : '从新到旧第 ${index + 1} 张'}，共 $historyCount 张)：',
-      '• 图片尺寸: ${width}x$height px',
-      '• 来源类型: ${targetImage.isImportedReference ? '导入参考图' : 'NovelAI 生成图'}',
-      if (!targetImage.isImportedReference) ...[
-        '• 绘图模型: ${params.model.label}',
-        if (targetImage.seed >= 0) '• 随机种子: ${targetImage.seed}',
-      ],
-      '• 生成时间: $timeStr',
-      '• 批注数量: ${annotations.length} 条',
-      '',
+      '画板批注 (索引: $index, ${isLatest ? '最新' : '第 ${index + 1} 张'}/共 $historyCount 张) | ${metaParts.join(' | ')}',
     ];
 
     if (annotations.isEmpty) {
-      lines.add('（该图片当前暂无用户批注）');
+      lines.add('(无批注)');
     } else {
       for (var i = 0; i < annotations.length; i++) {
         _appendAnnotationDetailLines(
@@ -237,30 +232,6 @@ class ViewImageAnnotationsTool extends AgentTool {
           height,
         );
       }
-    }
-
-    if (hasAttachment) {
-      lines.add(
-        overlayApplied
-            ? '已随结果附带叠加了选区框与编号图钉的批注图像，请结合视觉图像与上述坐标信息进行分析。'
-            : '已随结果附带原始图像。',
-      );
-      lines.add(
-        fullResolution
-            ? '本次附件为原始尺寸图片 (未压缩)。'
-            : '本次附件已压缩到最长边 1024px。若看不清批注细节，请再次调用本工具并传 full_resolution: true 获取原图。',
-      );
-    }
-
-    // 批注 ↔ 修复联动提示：矩形/图钉批注可直接作为修复区域
-    final hasPositionalAnnotation = annotations.any(
-      (a) => a.type == AnnotationType.rect || a.type == AnnotationType.point,
-    );
-    if (hasPositionalAnnotation) {
-      lines.add('');
-      lines.add(
-        '提示：矩形/图钉批注可通过 novelai_inpaint 的 annotation_id 参数直接作为修复区域 (图钉会自动转为以其为中心的小选区)；批注只提供修复区域，批注文字是用户修改意见、不会自动作为提示词——需按批注意见修复时请把意见翻译成绘制描述后显式传 prompt (prompt 留空则用工作台当前提示词)；也可直接复制上面的归一化相对坐标作为 rect 参数 (百分比与像素坐标同样会被自动识别换算)；可先用 get_inpaint_geometry 预演几何与点数消耗。',
-      );
     }
 
     return lines.join('\n').trim();
@@ -274,43 +245,25 @@ class ViewImageAnnotationsTool extends AgentTool {
     int height,
   ) {
     final typeLabel = ann.type.label;
-    final note = ann.note.trim().isEmpty ? '（未填写文字描述）' : ann.note.trim();
+    final note = ann.note.trim().isEmpty ? '(无文字)' : ann.note.trim();
 
-    lines.add('【批注 $number】[$typeLabel]');
-    lines.add('• 批注 ID: ${ann.id}');
-    lines.add('• 批注内容: "$note"');
+    lines.add('【批注 $number】[$typeLabel] id=${ann.id} | "$note"');
 
     if (ann.type == AnnotationType.rect && ann.rect != null) {
-      final r = ann.rect!;
       final bbox = ann.toBBox();
       final pxR = ann.toPixelRect(width, height);
       lines.add(
-        '• 相对坐标 (归一化，可直接作为 novelai_inpaint 的 rect 参数): [${bbox?[0]}, ${bbox?[1]}, ${bbox?[2]}, ${bbox?[3]}] (ymin, xmin, ymax, xmax)',
+        '  相对坐标: [${bbox?[0]}, ${bbox?[1]}, ${bbox?[2]}, ${bbox?[3]}]'
+        '${pxR != null ? ' | 像素位置: (${pxR.left.round()},${pxR.top.round()}) ${pxR.width.round()}x${pxR.height.round()}px' : ''}',
       );
-      lines.add(
-        '• 百分比坐标: x: ${(r.left * 100).toStringAsFixed(1)}%, y: ${(r.top * 100).toStringAsFixed(1)}%, w: ${(r.width * 100).toStringAsFixed(1)}%, h: ${(r.height * 100).toStringAsFixed(1)}%',
-      );
-      if (pxR != null) {
-        lines.add(
-          '• 像素位置: [left: ${pxR.left.round()}px, top: ${pxR.top.round()}px, right: ${pxR.right.round()}px, bottom: ${pxR.bottom.round()}px] (宽: ${pxR.width.round()}px, 高: ${pxR.height.round()}px)',
-        );
-      }
     } else if (ann.type == AnnotationType.point && ann.point != null) {
       final p = ann.point!;
       final pxP = ann.toPixelPoint(width, height);
       lines.add(
-        '• 相对坐标 (归一化): [x: ${p.dx.toStringAsFixed(4)}, y: ${p.dy.toStringAsFixed(4)}]',
+        '  相对坐标: (${p.dx.toStringAsFixed(4)}, ${p.dy.toStringAsFixed(4)})'
+        '${pxP != null ? ' | 像素位置: (${pxP.dx.round()},${pxP.dy.round()})px' : ''}',
       );
-      lines.add(
-        '• 百分比坐标: x: ${(p.dx * 100).toStringAsFixed(1)}%, y: ${(p.dy * 100).toStringAsFixed(1)}%',
-      );
-      if (pxP != null) {
-        lines.add('• 像素位置: (${pxP.dx.round()}px, ${pxP.dy.round()}px)');
-      }
-    } else if (ann.type == AnnotationType.global) {
-      lines.add('• 作用范围: 全局整图修改意见');
     }
-    lines.add('');
   }
 }
 

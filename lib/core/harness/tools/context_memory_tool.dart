@@ -16,12 +16,8 @@ class ContextMemoryTool extends AgentTool {
         label: '上下文与笔记',
         executionMode: ToolExecutionMode.sequential,
         description:
-            '管理本会话记忆。list 列出笔记和回复编号；add_note 保存必要结论；'
-            'delete_note 删除过期笔记；forget_reply 释放旧回复及工具结果的请求上下文'
-            '（不删除历史，不允许释放当前轮或已进入摘要的回复）；'
-            'read_reply 按编号分页读取原文。'
-            '批量操作请直接用 ids / texts 数组一次清理复数条目，不要逐条多次调用。'
-            '笔记最多64条，每条2000字符。',
+            '管理会话记忆（笔记≤64条，单条≤2000字）。action：list | add_note(text/texts) | '
+            'delete_note(id/ids) | forget_reply(id/ids，释放上下文不删历史) | read_reply(id/ids, offset)。批量用数组一次处理。',
         parameters: const {
           'type': 'object',
           'properties': {
@@ -35,29 +31,23 @@ class ContextMemoryTool extends AgentTool {
                 'read_reply',
               ],
             },
-            'text': {'type': 'string', 'description': '单条笔记内容'},
+            'text': {'type': 'string', 'description': '单条笔记'},
             'texts': {
               'type': 'array',
               'items': {'type': 'string'},
-              'description': '批量保存的多条笔记内容（与 text 可并用）',
+              'description': '批量笔记',
             },
             'id': {
               'type': 'integer',
               'minimum': 1,
-              'description': '单个笔记ID或回复编号',
+              'description': '单个笔记 ID 或回复编号',
             },
             'ids': {
               'type': 'array',
               'items': {'type': 'integer', 'minimum': 1},
-              'description':
-                  '批量条目列表：delete_note 为笔记ID，forget_reply / read_reply 为回复编号'
-                  '（与 id 可并用，一次调用处理多条）',
+              'description': '批量笔记 ID 或回复编号',
             },
-            'offset': {
-              'type': 'integer',
-              'minimum': 0,
-              'description': '列表条目/原文字符起点',
-            },
+            'offset': {'type': 'integer', 'minimum': 0, 'description': '分页起点'},
           },
           'required': ['action'],
           'additionalProperties': false,

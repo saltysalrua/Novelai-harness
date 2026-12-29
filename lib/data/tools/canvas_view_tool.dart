@@ -71,24 +71,18 @@ class ViewCanvasImageTool extends AgentTool {
          name: 'view_canvas_image',
          label: '查看画板图片',
          description:
-             '获取画板历史图片供视觉检查（index=0 为最新图；仅在用户要求审查画面时调用）。'
-             '默认附带角色定位覆盖层并压缩至最长边 1024px；可传 with_overlay=false 看原图、full_resolution=true 看未压缩原尺寸。',
+             '获取画板历史图供视觉检查（index=0 为最新图；仅在需看图时调用）。默认叠加角色定位层并压至 ≤1024px。',
          parameters: const {
            'type': 'object',
            'properties': {
-             'index': {
-               'type': 'integer',
-               'description':
-                   '要查看的图片索引（从新到旧排序，0 表示最新生成的一张，1 表示倒数第二张，以此类推。默认 0）。',
-             },
+             'index': {'type': 'integer', 'description': '历史图索引（0=最新，默认 0）'},
              'with_overlay': {
                'type': 'boolean',
-               'description': '是否叠加角色位置覆盖层 (默认 true)。false 时返回原图。',
+               'description': '叠加角色定位层（默认 true）',
              },
              'full_resolution': {
                'type': 'boolean',
-               'description':
-                   '是否返回未压缩的原始尺寸图片 (默认 false，压缩到最长边 1024px)。仅在压缩版看不清细节时使用，原图会消耗更多视觉 Token。',
+               'description': '返回原尺寸无压缩图（默认 false，压至 1024px）',
              },
            },
          },
@@ -175,31 +169,15 @@ class ViewCanvasImageTool extends AgentTool {
     final dims = await AnlasCalculator.decodeImageDimensions(imageBytes);
 
     final isLatest = index == 0;
-    final timeStr = targetImage.createdAt
-        .toIso8601String()
-        .replaceAll('T', ' ')
-        .split('.')
-        .first;
-
+    final resTag = fullResolution ? '原尺寸' : '≤1024px';
     final lines = <String>[
-      '已获取历史图片 (索引: $index, ${isLatest ? '最新生成' : '从新到旧第 ${index + 1} 张'}，共 ${history.length} 张)${overlayApplied ? ' (已叠加角色位置覆盖层)' : ''}：',
-      '• 索引编号: $index (${isLatest ? '最新图片' : '从新到旧第 ${index + 1} 张'})',
-      '• 生成时间: $timeStr',
-      if (targetImage.seed >= 0) '• 随机种子: ${targetImage.seed}',
-      '• 图片尺寸: ${dims?.width ?? params.width}x${dims?.height ?? params.height}',
-      '• 绘图模型: ${params.model.label}',
-      '• 位置模式: ${params.characterAiPosition ? 'AI 自动布局 (AI\'s Choice)' : '自定义定位 (use_coords)'}',
-      if (overlayApplied) ...[
-        '• 启用角色: ${enabledCharacters.length} 个，锚点编号对应启用顺序',
-        '• 锚点配色: 粉色=女性角色, 蓝色=男性角色, 紫色=其他；标签为角色名',
-        if (!params.model.supportsFreeCharacterPositioning)
-          '• V4/V4.5 网格模式: 锚点吸附到 5x5 网格格心',
-      ],
+      '画板图片 (索引: $index, ${isLatest ? '最新生成' : '从新到旧第 ${index + 1} 张'}，共 ${history.length} 张)${overlayApplied ? ' [已叠加角色位置覆盖层]' : ''}：',
+      '• 图片尺寸: ${dims?.width ?? params.width}x${dims?.height ?? params.height} ($resTag) | ${params.model.label}'
+          '${targetImage.seed >= 0 ? ' | seed ${targetImage.seed}' : ''}',
+      if (overlayApplied)
+        '• 启用角色: ${enabledCharacters.length} 个（定位: ${params.characterAiPosition ? 'AI 自动布局' : '自定义定位'}'
+            '${!params.model.supportsFreeCharacterPositioning ? '，5x5 网格' : ''}）',
       if (overlayNote != null) '• $overlayNote',
-      fullResolution
-          ? '• 本次为原始尺寸图片 (未压缩)。'
-          : '• 本次附件已压缩到最长边 1024px。若看不清细节（小字、纹理等），请再次调用本工具并传 full_resolution: true 获取原图。',
-      '图片已作为附件随本条结果返回，请直接查看图片内容进行检查。',
     ];
 
     return ToolResult(

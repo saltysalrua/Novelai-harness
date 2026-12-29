@@ -463,35 +463,29 @@ class WebResearchTool extends AgentTool {
          name: 'web_research',
          label: '网络搜索与网页提取',
          description:
-             '统一执行联网搜索、网页正文提取与垂直搜索域目录查询。通过 action 选择操作：\n'
-             '- search: 全网或指定垂直域搜索（query，可选 limit / sub_domain / params）；\n'
-             '- extract: 提取单个或多个网页 URL 的正文（url 或 urls）；\n'
-             '- domains: 查询垂直搜索域路由键与参数规格（domains 数组）。',
+             '联网搜索与网页提取。action：search(query, limit/sub_domain/params) | extract(url/urls) | domains(domains)。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
                'enum': ['search', 'extract', 'domains'],
-               'description': '操作类型：search / extract / domains',
+               'description': '操作类型',
              },
-             'query': {'type': 'string', 'description': '搜索关键词 (search)'},
-             'limit': {'type': 'integer', 'description': '返回结果数上限 (search)'},
-             'sub_domain': {
-               'type': 'string',
-               'description': '可选垂直领域路由键 (search)',
-             },
-             'params': {'type': 'object', 'description': '垂直域附加参数 (search)'},
-             'url': {'type': 'string', 'description': '单个目标网页 URL (extract)'},
+             'query': {'type': 'string', 'description': '关键词 (search)'},
+             'limit': {'type': 'integer', 'description': '结果上限 (search)'},
+             'sub_domain': {'type': 'string', 'description': '垂直域路由键 (search)'},
+             'params': {'type': 'object', 'description': '垂直域参数 (search)'},
+             'url': {'type': 'string', 'description': '网页 URL (extract)'},
              'urls': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量提取的网页 URL 列表 (extract)',
+               'description': '批量 URL (extract)',
              },
              'domains': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '要查询子域目录的领域列表 (domains)',
+               'description': '查询子域目录 (domains)',
              },
            },
            'required': ['action'],

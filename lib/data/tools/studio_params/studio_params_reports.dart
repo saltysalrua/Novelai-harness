@@ -14,12 +14,16 @@ String _formatFavoriteLabelPrefix(ResolutionEntry entry) =>
 /// 短提示词 (<= 120 字符) 原样双出以兼顾直观阅读；
 /// 长提示词若最终串与原始串一致或仅自动附加了前后缀，则只报告差异，
 /// 避免单次 get_studio_parameters 工具结果把数千字符重复发送两遍。
-String _formatCompactEffectivePromptLine({
+String? _formatCompactEffectivePromptLine({
   required String label,
   required String rawText,
   required String effectiveText,
 }) {
+  if (rawText == '(空)' && effectiveText == '(空)') {
+    return null;
+  }
   if (rawText == '(空)' || rawText.length <= 120) {
+    if (effectiveText == rawText) return null;
     return '• 最终$label: $effectiveText';
   }
   if (effectiveText == rawText) {
@@ -81,29 +85,22 @@ String buildFavoriteResolutionsReport({
 }) {
   final buffer = StringBuffer();
   if (favorites.isEmpty) {
-    buffer.writeln('• 收藏分辨率: (暂无)');
+    buffer.writeln('• 收藏分辨率: (无)');
   } else {
-    buffer.writeln('• 收藏分辨率 (${favorites.length} 项):');
-    for (final entry in favorites) {
+    final items = favorites.map((entry) {
       final name = _formatFavoriteLabelPrefix(entry);
-      final opusText = entry.isOpusFree ? 'Opus 免费' : '需点数';
-      buffer.writeln(
-        '  - $name${entry.width}x${entry.height} '
-        '(${ResolutionMath.formatAspectAndMp(entry.width, entry.height)} · $opusText · 使用 ${entry.useCount} 次)',
-      );
-    }
+      final cost = entry.isOpusFree ? 'Opus 免费' : '需点数';
+      return '$name${entry.width}x${entry.height} (${ResolutionMath.formatAspectAndMp(entry.width, entry.height)} · $cost)';
+    });
+    buffer.writeln('• 收藏分辨率: ${items.join('；')}');
   }
   final favKeys = {for (final f in favorites) f.key};
   final nonFavRecents = recents.where((r) => !favKeys.contains(r.key)).toList();
   if (nonFavRecents.isNotEmpty) {
-    buffer.writeln('• 近期常用分辨率 (${nonFavRecents.length} 项):');
-    for (final entry in nonFavRecents.take(6)) {
-      final opusText = entry.isOpusFree ? 'Opus 免费' : '需点数';
-      buffer.writeln(
-        '  - ${entry.width}x${entry.height} '
-        '(${ResolutionMath.formatAspectAndMp(entry.width, entry.height)} · $opusText · 使用 ${entry.useCount} 次)',
-      );
-    }
+    final items = nonFavRecents
+        .take(5)
+        .map((e) => '${e.width}x${e.height}${e.isOpusFree ? '' : '(需点数)'}');
+    buffer.writeln('• 近期分辨率: ${items.join(', ')}');
   }
   return buffer.toString().trimRight();
 }
@@ -127,20 +124,22 @@ String buildStudioParamsReport(
     params,
     effective.negativePrompt,
   );
+  final effectivePositiveLine = _formatCompactEffectivePromptLine(
+    label: '正向提示词',
+    rawText: rawPositive,
+    effectiveText: effectivePositive,
+  );
+  final effectiveNegativeLine = _formatCompactEffectivePromptLine(
+    label: '负向提示词',
+    rawText: rawNegative,
+    effectiveText: effectiveNegative,
+  );
   final lines = <String>[
     '• 原始正向提示词: $rawPositive',
-    _formatCompactEffectivePromptLine(
-      label: '正向提示词',
-      rawText: rawPositive,
-      effectiveText: effectivePositive,
-    ),
+    ?effectivePositiveLine,
     '• 原始负向提示词: $rawNegative',
-    _formatCompactEffectivePromptLine(
-      label: '负向提示词',
-      rawText: rawNegative,
-      effectiveText: effectiveNegative,
-    ),
-    '• 实际生图后端: ${effective.backend}',
+    ?effectiveNegativeLine,
+    if (effective.backend != 'NovelAI') '• 实际生图后端: ${effective.backend}',
     '• 绘图模型: ${params.model.label} (${params.apiModelId})',
     if (params.supportsEffort) '• 算力: ${params.isMediumEffort ? '节约' : '通常'}',
     '• 画面尺寸: ${params.width}x${params.height} '
@@ -150,33 +149,30 @@ String buildStudioParamsReport(
     '• 采样算法: ${params.effectiveSampler.label} (${params.effectiveSampler.id})',
     '• 噪声调度: ${params.noiseSchedule.label} (${params.noiseSchedule.id})',
     '• 质量标签: ${params.qualityToggle ? params.qualityPreset : 'Off'}',
-    '• 质量开关: ${params.qualityToggle ? '开启' : '关闭'} '
-        '(quality_toggle: ${params.qualityToggle})',
     params.isMediumEffort
         ? '• UC 预设: Heavy（节约档固定）'
         : '• UC 预设: ${params.ucPresetKey}',
-    '• 角色位置模式: '
-        '${params.characterAiPosition ? 'AI 自动布局' : '自定义定位'} '
-        '(character_ai_position: ${params.characterAiPosition})',
+    '• 角色位置模式: ${params.characterAiPosition ? 'AI 自动布局' : '自定义定位'}',
     '• 随机种子: ${params.seed == -1 ? '随机 (-1)' : params.seed}',
     '• 点数预估: $costStatus',
   ];
-  final characterReport = buildCharacterPromptsReport(
-    params.characterPrompts,
-    aiPosition: params.characterAiPosition,
-    sanitizeText: params.textForAgent,
-  );
   var report = '$title\n${lines.join('\n')}';
-  report += '\n\n角色提示词详情：\n$characterReport';
+  if (params.characterPrompts.isNotEmpty) {
+    final characterReport = buildCharacterPromptsReport(
+      params.characterPrompts,
+      aiPosition: params.characterAiPosition,
+      sanitizeText: params.textForAgent,
+    );
+    report += '\n\n角色提示词：\n$characterReport';
+  }
   if (params.preciseReferences.isNotEmpty ||
       params.vibeReferences.isNotEmpty ||
       params.img2imgReference != null) {
-    report += '\n\n参考引导状态：\n${buildReferenceGuidesReport(params)}';
+    report += '\n\n参考引导：\n${buildReferenceGuidesReport(params)}';
   }
   if (favoriteResolutions.isNotEmpty || recentResolutions.isNotEmpty) {
     report +=
-        '\n\n收藏与近期分辨率：\n'
-        '${buildFavoriteResolutionsReport(favorites: favoriteResolutions, recents: recentResolutions)}';
+        '\n${buildFavoriteResolutionsReport(favorites: favoriteResolutions, recents: recentResolutions)}';
   }
   return report;
 }

@@ -25,54 +25,37 @@ class NovelAiInpaintTool extends AgentTool {
          label: '局部修复 / 焦点特写重绘',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '对画板图片或本地图片执行局部修复：focus（默认，自动外延并上采样至 1MP 潜空间，适合五官/手部/细节，须传 rect 或 annotation_id）或 standard（大面积重绘）。\n'
-             '选区二选一：rect（自动识别归一化 [ymin,xmin,ymax,xmax]、百分比 0~100、像素坐标或 {left,top,width,height}）或 annotation_id（来自 image_annotations(action: "view")）。\n'
-             '批注只提供几何选区，批注文字不会自动作为提示词；需按批注意见修改时请将其转为绘制描述传入 prompt，留空则复用工作台提示词。',
+             '局部修复画板或本地图：mode=focus(默认，外延上采样至1MP，须传 rect 或 annotation_id) | standard(大面积重绘)。\n'
+             '批注仅提供选区，文字不作提示词；按批注修改须转绘制词传 prompt（留空复用工作台词）。',
          parameters: {
            'type': 'object',
            'properties': {
              'mode': {
                'type': 'string',
                'enum': ['focus', 'standard'],
-               'description': '修复模式：focus (焦点特写修复，默认) 或 standard (常规局部重绘)',
+               'description': 'focus(默认) 或 standard',
              },
              'rect': {
                'description':
-                   '待修复选区坐标，自动识别三种坐标系：归一化数组 [ymin, xmin, ymax, xmax] (0.0~1.0，推荐)、百分比数组 (0~100)、像素坐标；对象写法支持 left/top/width/height 或 left/top/right/bottom',
+                   '选区：归一化 [ymin,xmin,ymax,xmax]、百分比 0~100、像素或 {left,top,width,height}',
              },
              'annotation_id': {
                'type': 'string',
-               'description':
-                   '画板上既有批注的 ID (矩形批注直用其选区；图钉锚点自动转为以锚点为中心的小选区)。批注只提供修复区域，批注文字不会自动作为提示词；需按批注意见修复时请把意见翻译成绘制描述后显式传 prompt',
+               'description': '批注 ID（矩形直用，图钉转小选区；不含提示词）',
              },
-             'prompt': {
-               'type': 'string',
-               'description': '局部修复的正向提示词 (留空则复用工作台当前提示词)',
-             },
+             'prompt': {'type': 'string', 'description': '正向词（留空复用工作台）'},
              'negative_prompt': {
                'type': 'string',
-               'description': '局部修复的负向提示词 (留空则复用工作台当前负向词)',
+               'description': '负向词（留空复用工作台）',
              },
-             'strength': {
-               'type': 'number',
-               'description': '重绘去噪强度 (0.0 ~ 1.0，默认 0.70)',
-             },
-             'noise': {
-               'type': 'number',
-               'description': '重绘附加噪声 (0.0 ~ 1.0，默认 0.00)',
-             },
+             'strength': {'type': 'number', 'description': '去噪强度 0~1（默认 0.7）'},
+             'noise': {'type': 'number', 'description': '附加噪声 0~1（默认 0）'},
              'context_padding': {
                'type': 'number',
-               'description': '焦点特写模式下的外延上下文内边距像素 (默认 64，范围 16~192)',
+               'description': 'focus 外延像素 16~192（默认 64）',
              },
-             'image_index': {
-               'type': 'integer',
-               'description': '历史图片索引 (0 表示最新图，1 表示次新图，默认 0)',
-             },
-             'image_path': {
-               'type': 'string',
-               'description': '本地图片绝对路径 (若指定则优先使用该图片)',
-             },
+             'image_index': {'type': 'integer', 'description': '历史图索引（默认 0）'},
+             'image_path': {'type': 'string', 'description': '本地图路径（优先）'},
            },
          },
        );
@@ -503,39 +486,28 @@ class NovelAiInpaintTool extends AgentTool {
     required String? rectFormatUsed,
     required String? effectivePrompt,
   }) {
-    final buffer = StringBuffer();
-    buffer.writeln('局部修复完成：');
-    buffer.writeln('• 模式: ${mode.label}');
-    buffer.writeln('• 原图分辨率: ${srcW}x$srcH');
-    if (annotationIdUsed != null) {
-      buffer.writeln('• 修复区域来源: 批注 $annotationIdUsed');
-      if (annotationNote != null) {
-        buffer.writeln(
-          '• 批注文字 (修改意见，仅供参考，未作为提示词): "${annotationNote.length > 40 ? '${annotationNote.substring(0, 40)}...' : annotationNote}"',
-        );
-      }
-      buffer.writeln(
-        '• 提示词来源: ${effectivePrompt != null ? '工具 prompt 参数' : '工作台当前提示词'}',
-      );
-    } else if (rectFormatUsed != null) {
-      buffer.writeln('• rect 坐标体系: $rectFormatUsed (已自动换算为归一化坐标)');
-    }
-    if (mode == InpaintMode.focus) {
-      buffer.writeln(
-        '• 选区区域: (${geometry.focusBounds.left.round()}, ${geometry.focusBounds.top.round()}) ${geometry.focusBounds.width.round()}x${geometry.focusBounds.height.round()} px',
-      );
-      buffer.writeln(
-        '• 外延上下文: (${geometry.contextCrop.left.round()}, ${geometry.contextCrop.top.round()}) ${geometry.contextCrop.width.round()}x${geometry.contextCrop.height.round()} px',
-      );
-      buffer.writeln(
-        '• 请求潜空间: ${geometry.requestWidth}x${geometry.requestHeight} (${geometry.scale.toStringAsFixed(2)}x 超采样)',
-      );
-    }
     final costText = estimatedCost == 0
         ? '0 Anlas (Opus 免费)'
-        : (estimatedCost > 0 ? '预计 $estimatedCost Anlas' : '消耗点数 (未能获取账号信息)');
-    buffer.writeln('• 重绘强度: $strength (附加噪声: $noise)');
-    buffer.writeln('• 点数状态: $costText');
-    return buffer.toString().trim();
+        : (estimatedCost > 0 ? '预计 $estimatedCost Anlas' : '需点数');
+    final parts = <String>[
+      mode.label,
+      '原图 ${srcW}x$srcH',
+      if (mode == InpaintMode.focus)
+        '选区 (${geometry.focusBounds.left.round()},${geometry.focusBounds.top.round()}) '
+            '${geometry.focusBounds.width.round()}x${geometry.focusBounds.height.round()}px -> '
+            '${geometry.requestWidth}x${geometry.requestHeight}',
+      'strength $strength / noise $noise',
+      costText,
+    ];
+    final extra = <String>[
+      if (annotationIdUsed != null)
+        '批注 $annotationIdUsed（提示词: ${effectivePrompt != null ? '自定义' : '复用工作台'}）',
+      if (annotationIdUsed == null && rectFormatUsed != null)
+        '坐标: $rectFormatUsed',
+    ];
+    return [
+      '局部修复完成：${parts.join(' | ')}',
+      if (extra.isNotEmpty) extra.join(' | '),
+    ].join('\n');
   }
 }

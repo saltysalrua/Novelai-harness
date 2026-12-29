@@ -22,20 +22,16 @@ class DescribeToolsTool extends AgentTool {
   }) : super(
          name: 'describe_tools',
          label: '查看工具参数',
-         description:
-             '按需查看未在顶层展开的二级工具与已连接 MCP 工具（mcp_*）的完整参数 Schema。传入 names 数组一次查询多个，或用 query 关键词检索。',
+         description: '查看二级工具或 MCP 工具的参数 Schema（传 names 数组或 query）。',
          parameters: const {
            'type': 'object',
            'properties': {
              'names': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '要查询的工具名称列表',
+               'description': '工具名称列表',
              },
-             'query': {
-               'type': 'string',
-               'description': '按名称或描述关键词过滤（未传 names 时使用）',
-             },
+             'query': {'type': 'string', 'description': '关键词过滤（未传 names 时用）'},
            },
          },
        );

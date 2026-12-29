@@ -15,8 +15,7 @@ class NovelAiGetStudioParamsTool extends AgentTool {
   }) : super(
          name: 'get_studio_parameters',
          label: '读取参数',
-         description:
-             '按需读取工作台当前生效的生图参数（含用户收藏与近期分辨率）。可传入 keys 参数指定要查看的一个或多个参数字段；未指定 keys 或包含 "all" 时返回全部参数。',
+         description: '读取工作台当前生图参数。传 keys 按需查指定字段；省略返回全部。',
          parameters: const {
            'type': 'object',
            'properties': {
@@ -50,8 +49,7 @@ class NovelAiGetStudioParamsTool extends AgentTool {
                    'all',
                  ],
                },
-               'description':
-                   '要查询的参数键名列表（支持多选，如 ["prompt", "steps", "favorite_resolutions"]；留空或包含 "all" 则返回全部）',
+               'description': '要查询的键名（留空或 "all" 返回全部）',
              },
            },
          },
@@ -83,7 +81,6 @@ class NovelAiGetStudioParamsTool extends AgentTool {
           params,
           effectivePrompts: effective,
           favoriteResolutions: getFavoriteResolutions?.call() ?? const [],
-          recentResolutions: getRecentResolutions?.call() ?? const [],
         ),
       );
     }

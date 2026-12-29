@@ -30,44 +30,30 @@ class LoadSkillTool extends AgentTool {
          name: 'load_skill',
          label: '加载专业技能指令',
          description:
-             '按需加载指定 Skill 的完整专业规范、工作流与指令内容。当任务需要深入调用该 Skill 时调用。'
-             '需要多个技能时用 skill_names 数组一次加载，不要逐条多次调用。'
-             '技能包中的相对路径用 skill_name + path 或 paths 按需读取；'
-             'list_resources=true 分页列出资源。文本支持字符分页，图片须单独读取。'
-             '脚本只读不执行，allowed-tools 不授予额外权限。',
+             '加载技能指令（skill_name/skill_names）或读取包内资源（skill_name + path/paths 或 list_resources=true；支持 offset/limit 分页，图片须单路径读取）。',
          parameters: {
            'type': 'object',
            'properties': {
-             'skill_name': {'type': 'string', 'description': '要加载的技能标识或名称'},
+             'skill_name': {'type': 'string', 'description': '技能 ID 或名称'},
              'skill_names': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量加载的技能标识或名称列表 (与 skill_name 可并用)',
+               'description': '批量技能 ID 列表',
              },
-             'path': {
-               'type': 'string',
-               'description': '相对于技能根目录的资源路径，例如 references/guide.md',
-             },
+             'path': {'type': 'string', 'description': '技能包内相对路径'},
              'paths': {
                'type': 'array',
                'items': {'type': 'string'},
                'maxItems': 8,
-               'description': '批量读取同一技能的文本文件',
+               'description': '批量读取同一技能的文本路径',
              },
-             'list_resources': {
-               'type': 'boolean',
-               'description': '仅列出资源清单，不重复加载指令',
-             },
-             'offset': {
-               'type': 'integer',
-               'minimum': 0,
-               'description': '从 0 开始的字符偏移；列资源时为条目偏移',
-             },
+             'list_resources': {'type': 'boolean', 'description': '仅列资源清单'},
+             'offset': {'type': 'integer', 'minimum': 0, 'description': '分页偏移'},
              'limit': {
                'type': 'integer',
                'minimum': 1,
                'maximum': 12000,
-               'description': '文本默认 4000 字符；资源列表默认 60、最多 100 条',
+               'description': '字符/条目上限（文本默认4000，清单默认60）',
              },
            },
          },
@@ -87,11 +73,9 @@ class LoadSkillTool extends AgentTool {
   String _manifest(Skill skill, int offset, int limit) {
     final paths = skill.resourcePaths;
     final end = (offset + limit).clamp(0, paths.length);
-    return '技能包资源（${paths.length} 个，相对于技能根目录）：\n'
-        '${paths.skip(offset).take(limit).join('\n')}\n'
-        '${end < paths.length ? '更多资源：load_skill(skill_name: ${jsonEncode(skill.id)}, list_resources: true, offset: $end)。\n' : ''}'
-        '使用 load_skill 的 skill_name + path/paths 读取所需文件，不能读取包外路径。'
-        '脚本仅可读取，不会执行；元数据 allowed-tools 不覆盖预设权限。';
+    return '技能资源（${paths.length} 个）：\n'
+        '${paths.skip(offset).take(limit).join('\n')}'
+        '${end < paths.length ? '\n下一页: offset=$end' : ''}';
   }
 
   Future<ToolResult> _readFiles(

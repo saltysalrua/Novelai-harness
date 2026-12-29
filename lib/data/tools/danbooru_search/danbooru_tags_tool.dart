@@ -26,54 +26,50 @@ class DanbooruTagsTool extends AgentTool {
          name: 'danbooru_tags',
          label: 'Danbooru 搜词与画师推荐',
          description:
-             '统一执行本地离线词典查词、Danbooru 语义搜词、共现关联推荐、画师推荐与 NovelAI 官方标签联想。通过 action 选择：\n'
-             '- local: 毫秒级查询本地离线 Danbooru + NovelAI 官方标签词典（query / queries，也兼容直接传 tags 数组批量核验，单次最多 $_kMaxLocalBatchQueries 条，支持中英文、别名与 category 过滤，零网络耗时，查常规标签首选）；\n'
-             '- search: 在线中英文语义向量检索标准 Danbooru 标签（query，适合复杂画面描述，耗时约 10~30 秒；在线不可用时自动降级本地离线词典）；\n'
-             '- related: 基于已有标签推荐高频共现标签（tags，支持数组或逗号分隔字符串，中文种子词会自动经本地词典转英文）；\n'
-             '- artists: 基于题材/画风标签推荐擅长画师（tags，支持数组或逗号分隔字符串，可用 min_cooc 调门槛）；\n'
-             '- suggest: NovelAI 官方前缀标签联想（query，不可用时自动回退本地词典）。',
+             'Danbooru/NAI 标签与画师检索。action：\n'
+             '- local: 离线词典秒查（query/queries/tags 批量最多 $_kMaxLocalBatchQueries 条，常规查词首选）；\n'
+             '- search: 在线语义搜词（适合复杂描述，失败自动降级 local）；\n'
+             '- related / artists: 按 tags 推荐共现标签或画师；\n'
+             '- suggest: NAI 官方前缀联想。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
                'enum': ['local', 'search', 'related', 'artists', 'suggest'],
-               'description':
-                   '操作类型：local (离线秒查，推荐) / search / related / artists / suggest',
+               'description': 'local(首选)/search/related/artists/suggest',
              },
              'query': {
                'type': 'string',
-               'description': '检索关键词或前缀，支持逗号分隔多词批量查 (local / search / suggest)',
+               'description': '关键词或逗号分隔多词 (local/search/suggest)',
              },
              'queries': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description': '批量离线查词列表，最多 $_kMaxLocalBatchQueries 条 (local)',
+               'description': '批量查词（≤$_kMaxLocalBatchQueries 条，local）',
              },
              'tags': {
                'type': 'array',
                'items': {'type': 'string'},
-               'description':
-                   '参考种子标签列表，如 ["maid", "twintails"] (related / artists；用于 local 时等价于 queries 批量查词)',
+               'description': '种子标签 (related/artists；local 等价于 queries)',
              },
              'category': {
                'type': 'string',
                'enum': ['General', 'Character', 'Copyright', 'Artist', 'Meta'],
-               'description': '可选标签分类过滤 (local / search / related)',
+               'description': '分类过滤',
              },
              'include_wiki': {
                'type': 'boolean',
-               'description': '是否返回简短中文简介，默认 false (search / related)',
+               'description': '附简短中文释义 (search/related)',
              },
              'use_segmentation': {
                'type': 'boolean',
-               'description':
-                   '语义搜词是否自动拆分长句（查询单一概念时设为 false 更精准），默认 true (search)',
+               'description': '长句自动拆分（默认 true，search）',
              },
-             'limit': {'type': 'integer', 'description': '返回数量上限'},
+             'limit': {'type': 'integer', 'description': '返回上限'},
              'min_cooc': {
                'type': 'integer',
-               'description': '画师推荐的最小共现次数门槛，默认 3 (artists)',
+               'description': '画师最小共现门槛（默认 3，artists）',
              },
            },
            'required': ['action'],
