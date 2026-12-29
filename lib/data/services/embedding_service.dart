@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/core/utils/llm_endpoint_normalizer.dart';
@@ -17,12 +18,15 @@ import 'package:novelai_harness/data/services/vector_quantizer.dart';
 class EmbeddingService {
   static final EmbeddingService instance = EmbeddingService._();
 
-  EmbeddingService._() : _client = http.Client();
+  EmbeddingService._() : _client = http.Client(), _ownsClient = true;
 
-  EmbeddingService.forTesting({http.Client? client})
-    : _client = client ?? http.Client();
+  @visibleForTesting
+  EmbeddingService.forTesting({http.Client? httpClient})
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null;
 
   final http.Client _client;
+  final bool _ownsClient;
 
   static const Duration _timeout = Duration(seconds: 30);
   static const int _queryCacheCapacity = 200;
@@ -410,5 +414,7 @@ class EmbeddingService {
         SemanticSearchException(message, statusCode: statusCode),
   );
 
-  void dispose() => _client.close();
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 }

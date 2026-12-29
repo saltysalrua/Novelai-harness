@@ -54,7 +54,7 @@ void main() {
   group('AppLocalePreference 持久化', () {
     test('saveConfig → loadConfig 往返不丢失', () async {
       SharedPreferences.setMockInitialValues({});
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       await service.saveConfig(
         const AppConfig(localePreference: AppLocalePreference.en),
       );
@@ -65,7 +65,7 @@ void main() {
     test('旧版本无 locale 键时回退跟随系统默认', () async {
       // 模拟老用户磁盘状态：只有其它键，没有 novelai_locale_preference
       SharedPreferences.setMockInitialValues({'novelai_opus_free_mode': false});
-      final loaded = await ConfigService().loadConfig();
+      final loaded = await ConfigService.forTesting().loadConfig();
       expect(loaded.localePreference, AppLocalePreference.system);
     });
   });

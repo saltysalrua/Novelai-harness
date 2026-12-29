@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:path/path.dart' as p;
@@ -14,12 +15,15 @@ import 'package:path_provider/path_provider.dart';
 /// widgets and views remain decoupled from local filesystem APIs and can be
 /// tested by injecting a fake gateway into ViewModels/Controllers.
 class LocalFilePickerService {
-  LocalFilePickerService({
+  LocalFilePickerService._() : _getTemporaryDirectory = getTemporaryDirectory;
+
+  @visibleForTesting
+  LocalFilePickerService.forTesting({
     Future<Directory> Function()? getTemporaryDirectoryOverride,
   }) : _getTemporaryDirectory =
            getTemporaryDirectoryOverride ?? getTemporaryDirectory;
 
-  static final LocalFilePickerService instance = LocalFilePickerService();
+  static final LocalFilePickerService instance = LocalFilePickerService._();
 
   final Future<Directory> Function() _getTemporaryDirectory;
 

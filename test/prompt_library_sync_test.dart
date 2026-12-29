@@ -287,7 +287,7 @@ void main() {
 
     test('ConfigService persists prompt sync settings across reload', () async {
       SharedPreferences.setMockInitialValues({});
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       await service.saveConfig(
         const AppConfig(
           promptSyncEndpoint: 'https://my-worker.workers.dev',
@@ -752,7 +752,7 @@ void main() {
         httpClient: server.client,
       );
       vm = StudioViewModel(
-        configService: ConfigService(),
+        configService: ConfigService.forTesting(),
         promptLibraryService: PromptLibraryService.instance,
         promptLibrarySyncService: syncService,
         sessionLogBaseDir: tempDir.path,
@@ -1074,7 +1074,7 @@ void main() {
         server.revision = 1;
 
         PromptLibraryService.instance.setCustomStorageDirectory(dir.path);
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         final initialCfg = (await configService.loadConfig()).copyWith(
           promptSyncEndpoint: 'https://sync.example.com',
           promptSyncToken: 'auto-tok',
@@ -1251,7 +1251,7 @@ void main() {
         });
 
         PromptLibraryService.instance.setCustomStorageDirectory(dir.path);
-        final configService = ConfigService();
+        final configService = ConfigService.forTesting();
         final initialCfg = (await configService.loadConfig()).copyWith(
           promptSyncEndpoint: 'https://sync.example.com',
           promptSyncToken: 'org-tok',

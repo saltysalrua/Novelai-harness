@@ -154,29 +154,13 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
         final function = call['function'];
         final name = function is Map ? function['name']?.toString() ?? '' : '';
         final argsRaw = function is Map ? function['arguments'] : null;
-        Map<String, dynamic>? arguments;
-        var invalid = false;
-        if (argsRaw is Map) {
-          arguments = Map<String, dynamic>.from(argsRaw);
-        } else if (argsRaw is String && argsRaw.isNotEmpty) {
-          try {
-            final decoded = jsonDecode(argsRaw);
-            if (decoded is Map) {
-              arguments = Map<String, dynamic>.from(decoded);
-            } else {
-              invalid = true;
-            }
-          } catch (_) {
-            invalid = true;
-          }
-        } else {
-          arguments = {};
-        }
+        final decoded = decodeToolCallArguments(argsRaw, trimInput: false);
+        var arguments = decoded.arguments;
         if (name.isEmpty) continue;
         final truncated = finish == 'length';
-        if (invalid || arguments == null) {
+        if (!decoded.isValid) {
           if (truncated) {
-            arguments = {};
+            arguments = <String, dynamic>{};
           } else {
             toolError ??= '工具调用参数不是合法 JSON: $name';
             continue;

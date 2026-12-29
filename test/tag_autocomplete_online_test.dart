@@ -22,7 +22,7 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
   DanbooruSearchService mockService(Map<String, dynamic> searchResponse) {
     return DanbooruSearchService.forTesting(
       baseUrl: 'http://test/api',
-      client: MockClient((request) async {
+      httpClient: MockClient((request) async {
         return http.Response.bytes(
           utf8.encode(jsonEncode(searchResponse)),
           200,
@@ -79,7 +79,7 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
     final controller = TextEditingController();
     final focusNode = FocusNode();
     final service = DanbooruSearchService.forTesting(
-      client: MockClient((request) async {
+      httpClient: MockClient((request) async {
         requests++;
         return http.Response('{"results":[]}', 200);
       }),
@@ -106,7 +106,7 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
     final controller = TextEditingController();
     final focusNode = FocusNode();
     final service = DanbooruSearchService.forTesting(
-      client: MockClient((request) {
+      httpClient: MockClient((request) {
         final response = Completer<http.Response>();
         responses.add(response);
         return response.future;
@@ -225,7 +225,9 @@ blue_eyes\t1762765\t蓝眼\tblueeyes,light_blue_eyes
     final focusNode = FocusNode();
     final service = DanbooruSearchService.forTesting(
       baseUrl: 'http://test/api',
-      client: MockClient((request) async => throw Exception('network down')),
+      httpClient: MockClient(
+        (request) async => throw Exception('network down'),
+      ),
     );
 
     await pumpAnchor(

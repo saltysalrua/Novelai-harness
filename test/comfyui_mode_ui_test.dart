@@ -20,7 +20,7 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    final configService = ConfigService();
+    final configService = ConfigService.forTesting();
     await configService.loadConfig();
     viewModel = StudioViewModel(
       configService: configService,
@@ -69,7 +69,7 @@ void main() {
   });
 
   test('ComfyUI 配置经 SharedPreferences 持久化往返', () async {
-    final configService = ConfigService();
+    final configService = ConfigService.forTesting();
     final config = (await configService.loadConfig()).copyWith(
       comfyUiEnabled: true,
       comfyUiBaseUrl: 'http://192.168.1.50:8188',
@@ -82,7 +82,7 @@ void main() {
     await configService.saveConfig(config);
 
     // 新实例重新加载，验证全部 ComfyUI 字段落盘不丢
-    final reloaded = await ConfigService().loadConfig();
+    final reloaded = await ConfigService.forTesting().loadConfig();
     expect(reloaded.comfyUiEnabled, isTrue);
     expect(reloaded.comfyUiBaseUrl, 'http://192.168.1.50:8188');
     expect(reloaded.comfyUiPromptNodeId, '1');

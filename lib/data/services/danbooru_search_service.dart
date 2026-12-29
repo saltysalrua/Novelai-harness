@@ -1,4 +1,6 @@
 import 'dart:async';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
 import 'package:novelai_harness/data/models/danbooru_search_models.dart';
@@ -21,21 +23,25 @@ class DanbooruSearchService {
 
   DanbooruSearchService._()
     : _client = http.Client(),
+      _ownsClient = true,
       _vectorIndex = DanbooruVectorIndexService.instance,
       _retryDelays = const [Duration(seconds: 1), Duration(seconds: 2)];
 
   /// 测试或自定义部署用构造
+  @visibleForTesting
   DanbooruSearchService.forTesting({
-    http.Client? client,
+    http.Client? httpClient,
     String? baseUrl,
     this._vectorIndex,
     List<Duration>? retryDelays,
-  }) : _client = client ?? http.Client(),
+  }) : _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null,
        _retryDelays = retryDelays ?? const [] {
     if (baseUrl != null) _baseUrl = baseUrl;
   }
 
   final http.Client _client;
+  final bool _ownsClient;
   final DanbooruVectorIndexService? _vectorIndex;
   final List<Duration> _retryDelays;
   SemanticSearchConfig _semanticConfig = const SemanticSearchConfig();
@@ -422,7 +428,9 @@ class DanbooruSearchService {
     }
   }
 
-  void dispose() => _client.close();
+  void close() {
+    if (_ownsClient) _client.close();
+  }
 }
 
 class _CachedTagResult<T> {

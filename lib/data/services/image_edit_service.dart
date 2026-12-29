@@ -46,12 +46,12 @@ class ImageEditService {
   final Duration retryDelay;
 
   ImageEditService({
-    http.Client? client,
+    http.Client? httpClient,
     this.retryDelay = const Duration(milliseconds: 2500),
     Future<List<InternetAddress>> Function(String host)? hostLookup,
     this.maxMediaDownloadBytes = defaultMaxMediaDownloadBytes,
-  }) : _client = client ?? http.Client(),
-       _ownsClient = client == null {
+  }) : _client = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null {
     _mediaDownloader = ImageEditMediaDownloader(
       client: _client,
       hostLookup: hostLookup ?? InternetAddress.lookup,

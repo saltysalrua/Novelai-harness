@@ -8,6 +8,7 @@
 /// - AIImageOutput 节点发布生成图片 (`/pt/ai/image/latest` / `raw`)。
 library;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// ComfyUI Bridge 连接状态 (供生成坞 / 参数页状态卡展示)
@@ -71,6 +72,7 @@ class ComfyUiBridgeState {
 /// 字段名与插件端 `PARAMS_FIELDS` 一一对应，序列化时仅携带非空字段。
 /// [samplerName] / [scheduler] 对应 ComfyUI KSampler 的同名组合 widget，
 /// 可选值实时来自服务器采样器注册表 (见 [ComfyUiOptionCatalog])。
+@immutable
 class ComfyUiParamsPatch {
   final String? negative;
   final int? steps;
@@ -134,6 +136,7 @@ class ComfyUiOptionCatalog {
 }
 
 /// AIImageOutput 发布到 Bridge 的单张图片条目 (newest first 列表的元素)。
+@immutable
 class ComfyUiBridgeImage {
   final String? nodeId;
   final String filename;

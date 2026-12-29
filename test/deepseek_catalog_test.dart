@@ -293,7 +293,7 @@ void main() {
     });
 
     test('Fresh startup loads the current default DeepSeek catalog', () async {
-      final config = await ConfigService().loadConfig();
+      final config = await ConfigService.forTesting().loadConfig();
       final provider = config.llmProviders.first;
 
       expect(provider.models.map((model) => model.id), _currentDeepSeekIds);
@@ -306,7 +306,8 @@ void main() {
       await prefs.setString('llm_model', 'deepseek-reasoner');
       await prefs.setDouble('llm_temperature', 0.35);
 
-      final provider = (await ConfigService().loadConfig()).llmProviders.first;
+      final provider =
+          (await ConfigService.forTesting().loadConfig()).llmProviders.first;
 
       expect(provider.models.map((model) => model.id), _currentDeepSeekIds);
       expect(provider.activeModelId, 'deepseek-flash');
@@ -326,7 +327,7 @@ void main() {
         });
 
         final provider =
-            (await ConfigService().loadConfig()).llmProviders.first;
+            (await ConfigService.forTesting().loadConfig()).llmProviders.first;
 
         expect(provider.baseUrl, 'https://relay.example/v1');
         expect(provider.apiKey, 'synthetic-relay-key');
@@ -376,7 +377,7 @@ void main() {
           'deepseek-reasoner',
         );
 
-        final service = ConfigService();
+        final service = ConfigService.forTesting();
         final first = await service.loadConfig();
         expect(first.imageEditModelId, 'deepseek-flash');
         expect(first.imageEditModel?.id, 'deepseek-flash');
@@ -419,7 +420,7 @@ void main() {
       await prefs.setString('novelai_compaction_provider_id', 'relay');
       await prefs.setString('novelai_compaction_model_id', 'deepseek-chat');
 
-      final config = await ConfigService().loadConfig();
+      final config = await ConfigService.forTesting().loadConfig();
       expect(config.imageEditModelId, 'deepseek-v4-flash-vision-exp');
       expect(config.compactionModelId, 'deepseek-chat');
     });
@@ -449,7 +450,7 @@ void main() {
           ]),
         );
 
-        final service = ConfigService();
+        final service = ConfigService.forTesting();
         final first = await service.loadConfig();
         await service.saveConfig(first);
         final second = await service.loadConfig();

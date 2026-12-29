@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
+import 'package:novelai_harness/core/harness/providers/provider_protocol_helpers.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
@@ -418,19 +419,16 @@ class OpenAiResponses {
     final inputRaw = usage['input_tokens'];
     final outputRaw = usage['output_tokens'];
     if (inputRaw is! num && outputRaw is! num) return null;
-    int asCount(Object? value) =>
-        value is num && value.isFinite && value > 0 ? value.toInt() : 0;
     final details = usage['input_tokens_details'];
     final cachedRaw = details is Map ? details['cached_tokens'] : null;
-    final cacheRead = asCount(cachedRaw);
-    final inputTotal = asCount(inputRaw);
+    final cacheRead = TokenUsage.parseCount(cachedRaw);
+    final inputTotal = TokenUsage.parseCount(inputRaw);
     final uncached = inputTotal - cacheRead;
     return TokenUsage(
       input: uncached < 0 ? 0 : uncached,
-      output: asCount(outputRaw),
+      output: TokenUsage.parseCount(outputRaw),
       cacheRead: cacheRead,
-      cacheReadReported:
-          cachedRaw is num && cachedRaw.isFinite && cachedRaw >= 0,
+      cacheReadReported: TokenUsage.isCacheReadReported(cachedRaw),
     );
   }
 
@@ -568,38 +566,21 @@ class OpenAiResponses {
   }
 
   /// 参数为非空字符串但不是合法 JSON 对象时返回 true（空串/缺失视为 {}）。
-  static bool hasInvalidArguments(Object? raw) {
-    if (raw is Map) return false;
-    if (raw is String && raw.trim().isNotEmpty) {
-      try {
-        return jsonDecode(raw) is! Map;
-      } catch (_) {
-        return true;
-      }
-    }
-    return false;
-  }
+  static bool hasInvalidArguments(Object? raw) =>
+      !decodeToolCallArguments(raw).isValid;
 
   static Map<String, dynamic> decodeArguments(Object? raw) {
-    if (raw is Map) {
-      return raw.map((key, value) => MapEntry(key.toString(), value));
+    final decoded = decodeToolCallArguments(raw);
+    if (decoded.status == ToolCallArgumentsStatus.invalidJson &&
+        decoded.error != null) {
+      DiagnosticLogger.logError(
+        scope: 'OpenAiResponses',
+        operation: 'decodeArguments',
+        error: decoded.error!,
+        stackTrace: decoded.stackTrace,
+      );
     }
-    if (raw is String && raw.trim().isNotEmpty) {
-      try {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map) {
-          return decoded.map((key, value) => MapEntry(key.toString(), value));
-        }
-      } catch (error, stackTrace) {
-        DiagnosticLogger.logError(
-          scope: 'OpenAiResponses',
-          operation: 'decodeArguments',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }
-    }
-    return {};
+    return decoded.arguments;
   }
 
   static String? _errorText(Map<String, dynamic> json) =>

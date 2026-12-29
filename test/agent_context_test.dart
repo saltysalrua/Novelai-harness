@@ -264,6 +264,36 @@ void main() {
     h.dispose();
   });
 
+  test('context_memory 拒绝错误的删除参数，保留整批笔记', () async {
+    final h = _harness();
+    addTearDown(h.dispose);
+    final tool = ContextMemoryTool(h);
+    h.memory.addNote('甲');
+    h.memory.addNote('乙');
+    for (final args in [
+      {'action': 'delete_note', 'id': '1.5'},
+      {
+        'action': 'delete_note',
+        'ids': [1, 2.5],
+      },
+      {
+        'action': ['delete_note'],
+        'id': 1,
+      },
+      {'action': 'delete_note', 'id': 1, 'offset': -0.5},
+    ]) {
+      final result = await tool.execute('delete', args);
+      expect(h.memory.notes, {1: '甲', 2: '乙'}, reason: '$args');
+      expect(result.isError, isTrue, reason: '$args');
+    }
+    final valid = await tool.execute('delete', {
+      'action': 'delete_note',
+      'ids': ['1', 2],
+    });
+    expect(valid.isError, isFalse);
+    expect(h.memory.notes, isEmpty);
+  });
+
   test('批量清理：ids 一次释放复数回复、复数笔记与复数读取', () async {
     final h = _harness();
     h.restoreMessages([

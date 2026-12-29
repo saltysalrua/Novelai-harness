@@ -41,9 +41,9 @@ class LlmModelFetcher {
   final bool _ownsClient;
   final ModelsDevCatalog modelsDevCatalog;
 
-  LlmModelFetcher({http.Client? client, ModelsDevCatalog? modelsDevCatalog})
-    : _client = client ?? http.Client(),
-      _ownsClient = client == null,
+  LlmModelFetcher({http.Client? httpClient, ModelsDevCatalog? modelsDevCatalog})
+    : _client = httpClient ?? http.Client(),
+      _ownsClient = httpClient == null,
       modelsDevCatalog = modelsDevCatalog ?? ModelsDevCatalog.instance;
 
   void close() {

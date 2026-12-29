@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 批注区域类型
@@ -36,6 +37,7 @@ const List<Color> kAnnotationPalette = [
 ];
 
 /// 单条图片批注模型
+@immutable
 class ImageAnnotation {
   final String id;
   final AnnotationType type;

@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/image_metadata_models.dart';
 
 /// 图像落盘、缓存、水印与历史持久化配置参数对象。
+@immutable
 class ImagePersistenceOptions {
   /// 图像保存根目录（空字符串表示不写入磁盘）。
   final String saveDir;

@@ -73,7 +73,7 @@ void main() {
     });
     addTearDown(client.close);
     final repo = NovelAiRepository(
-      imageEditService: ImageEditService(client: client),
+      imageEditService: ImageEditService(httpClient: client),
     );
     late StudioViewModel vm;
     addTearDown(() => vm.dispose());

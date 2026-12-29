@@ -13,7 +13,7 @@ AnySearchService _svc(
 }) {
   return AnySearchService.forTesting(
     baseUrl: 'http://test',
-    client: MockClient((request) async {
+    httpClient: MockClient((request) async {
       onRequest?.call(request);
       final key =
           '${request.method} ${request.url.path}'
@@ -232,7 +232,7 @@ void main() {
     test('非 JSON 响应体抛解析异常', () async {
       final svc = AnySearchService.forTesting(
         baseUrl: 'http://test',
-        client: MockClient(
+        httpClient: MockClient(
           (request) async =>
               http.Response.bytes(utf8.encode('<html>502</html>'), 502),
         ),

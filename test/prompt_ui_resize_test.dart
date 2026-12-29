@@ -213,7 +213,7 @@ void main() {
     late StudioViewModel viewModel;
 
     setUp(() {
-      final configService = ConfigService();
+      final configService = ConfigService.forTesting();
       final novelAiService = NovelAiService();
       final repository = NovelAiRepository(service: novelAiService);
       viewModel = StudioViewModel(

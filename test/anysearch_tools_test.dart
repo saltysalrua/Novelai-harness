@@ -13,7 +13,7 @@ AnySearchService _svc(
 }) {
   return AnySearchService.forTesting(
     baseUrl: 'http://test',
-    client: MockClient((request) async {
+    httpClient: MockClient((request) async {
       onRequest?.call(request);
       final key =
           '${request.method} ${request.url.path}'

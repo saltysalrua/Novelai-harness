@@ -10,6 +10,7 @@
 library;
 
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/nai_catalog.dart';
 
 /// 精准参考类型 (UI 可选项)
@@ -50,6 +51,7 @@ enum NaiPreciseRefType {
 }
 
 /// 单张精准参考图条目
+@immutable
 class NaiPreciseReference {
   final String id;
 
@@ -164,4 +166,31 @@ class NaiPreciseReference {
       enabled: enabled ?? this.enabled,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NaiPreciseReference &&
+          id == other.id &&
+          identical(imageBytes, other.imageBytes) &&
+          fileName == other.fileName &&
+          type == other.type &&
+          preferSameOutfit == other.preferSameOutfit &&
+          strength == other.strength &&
+          fidelity == other.fidelity &&
+          informationExtracted == other.informationExtracted &&
+          enabled == other.enabled;
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    identityHashCode(imageBytes),
+    fileName,
+    type,
+    preferSameOutfit,
+    strength,
+    fidelity,
+    informationExtracted,
+    enabled,
+  );
 }

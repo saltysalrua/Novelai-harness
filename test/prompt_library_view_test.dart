@@ -33,7 +33,7 @@ void main() {
     await service.saveEntries(seedLibraryEntries());
 
     viewModel = StudioViewModel(
-      configService: ConfigService(),
+      configService: ConfigService.forTesting(),
       promptLibraryService: service,
     );
     await viewModel.init();

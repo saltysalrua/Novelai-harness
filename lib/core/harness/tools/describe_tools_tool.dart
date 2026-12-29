@@ -91,13 +91,13 @@ class DescribeToolsTool extends AgentTool {
     }
 
     if (matched.isEmpty) {
-      return ToolResult(
-        toolCallId: toolCallId,
-        content: missing.isNotEmpty
-            ? '未找到或当前预设未启用工具：${missing.join(', ')}'
-            : '未匹配到符合条件的可用工具。',
-        isError: missing.isNotEmpty,
-      );
+      if (missing.isNotEmpty) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content: '未找到或当前预设未启用工具：${missing.join(', ')}',
+        );
+      }
+      return ToolResult(toolCallId: toolCallId, content: '未匹配到符合条件的可用工具。');
     }
 
     onToolsDescribed?.call(matched);

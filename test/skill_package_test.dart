@@ -383,6 +383,17 @@ void main() {
         'offset': -1,
       });
       expect(invalid.isError, isTrue);
+      for (final page in [
+        {'offset': -0.5},
+        {'limit': '1.5'},
+      ]) {
+        final result = await tool.execute('fractional-page', {
+          'skill_name': skill.id,
+          'path': 'references/guide.md',
+          ...page,
+        });
+        expect(result.isError, isTrue, reason: '$page');
+      }
     },
   );
 

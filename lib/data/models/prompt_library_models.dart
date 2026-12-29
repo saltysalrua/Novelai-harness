@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/nai_character_prompt.dart';
 import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
@@ -64,6 +65,7 @@ enum PromptLibrarySortMode {
 }
 
 /// 词库条目内保存的单张精准参考图配置
+@immutable
 class PromptLibraryPreciseRef {
   final String id;
   final String imagePath;
@@ -151,6 +153,7 @@ class PromptLibraryPreciseRef {
 }
 
 /// 词库条目内保存的单条 Vibe Transfer 配置（保留已编码向量，应用时无需重复花 2 Anlas 编码）
+@immutable
 class PromptLibraryVibeRef {
   final String id;
   final String displayName;
@@ -265,6 +268,7 @@ class PromptLibraryVibeRef {
 }
 
 /// 词组合条目模型 (Prompt Combo Entry)
+@immutable
 class PromptComboEntry {
   final String id;
   final String title;
@@ -556,6 +560,7 @@ class PromptComboEntry {
 }
 
 /// 待整理区条目中的单角色提示词快照
+@immutable
 class PromptInboxCharacter {
   final String name;
   final String prompt;
@@ -592,6 +597,7 @@ class PromptInboxCharacter {
 }
 
 /// 词库待整理区条目 (保存图片及主/角色提示词，严格不包含固定词缀，供用户或 Agent 后续整理)
+@immutable
 class PromptInboxItem {
   final String id;
 

@@ -66,7 +66,7 @@ void main() {
     });
 
     test('save and load seed mode and timing', () async {
-      final service = ConfigService();
+      final service = ConfigService.forTesting();
       final defaults = await service.loadStudioBootPrefs(const AppConfig());
       expect(defaults.generation.seedMode, equals(NaiSeedMode.random));
       expect(defaults.generation.seedTiming, equals(NaiSeedTiming.before));

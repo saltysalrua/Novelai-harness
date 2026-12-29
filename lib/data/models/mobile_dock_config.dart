@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// 移动端底部悬浮栏创作入口交互模式：
 /// - [merged]：将「提示词 / 参数 / 参考」合并为一颗按钮，短按进入上次退出页，长按呼出浮层左右拖选或点选；
 /// - [expanded]：将「提示词 / 参数 / 参考」作为独立按钮平铺显示在底部栏上。
@@ -44,6 +46,7 @@ enum MobileDockItem {
 }
 
 /// 移动端 Stage A 底部悬浮栏自定义配置（纯 Dart 不可变模型，支持持久化与云同步）。
+@immutable
 class MobileDockConfig {
   static const List<MobileDockItem> defaultMergedItems = [
     MobileDockItem.composer,

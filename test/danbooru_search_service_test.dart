@@ -93,7 +93,7 @@ const artistsResponse = {
 DanbooruSearchService _service(Map<String, String> routes) {
   return DanbooruSearchService.forTesting(
     baseUrl: 'http://test/api',
-    client: MockClient((request) async {
+    httpClient: MockClient((request) async {
       final body = routes['${request.method} ${request.url.path}'];
       if (body == null) {
         return http.Response.bytes(utf8.encode('not found'), 404);
@@ -121,7 +121,7 @@ void main() {
       var calls = 0;
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           calls++;
           return http.Response.bytes(
             utf8.encode(jsonEncode(searchResponse)),
@@ -154,7 +154,7 @@ void main() {
     test('服务端 error 返回抛异常', () async {
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => http.Response(
             jsonEncode({
               'error': '所有传入的标签均不存在于标签表中',
@@ -198,7 +198,7 @@ void main() {
       var captured = <String, dynamic>{};
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = jsonDecode(request.body) as Map<String, dynamic>;
           return http.Response.bytes(
             utf8.encode(jsonEncode(relatedResponse)),
@@ -215,7 +215,7 @@ void main() {
       var captured = <String, dynamic>{};
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient((request) async {
+        httpClient: MockClient((request) async {
           captured = jsonDecode(request.body) as Map<String, dynamic>;
           return http.Response.bytes(
             utf8.encode(jsonEncode(relatedResponse)),
@@ -255,7 +255,7 @@ void main() {
     test('HTTP 非 200 抛异常并携带状态码', () async {
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient((request) async => http.Response('busy', 429)),
+        httpClient: MockClient((request) async => http.Response('busy', 429)),
       );
       try {
         await svc.searchTags('test');
@@ -269,7 +269,7 @@ void main() {
     test('网络异常包装为 DanbooruSearchException', () async {
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient(
+        httpClient: MockClient(
           (request) async => throw Exception('connection refused'),
         ),
       );
@@ -421,7 +421,7 @@ void main() {
       var calls = 0;
       late Map<String, dynamic> capturedBody;
       final svc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           calls++;
           expect(
             req.url.toString(),
@@ -486,7 +486,7 @@ void main() {
     test('Google Gemini 协议支持单条 embedContent 与批量 batchEmbedContents', () async {
       final urls = <String>[];
       final svc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           urls.add(req.url.toString());
           expect(req.headers['x-goog-api-key'], 'gm-key');
           final body = jsonDecode(req.body) as Map<String, dynamic>;
@@ -546,7 +546,7 @@ void main() {
 
     test('Cohere v2 协议传递 input_type 并解析 embeddings.float', () async {
       final svc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           expect(req.url.toString(), 'https://api.cohere.com/v2/embed');
           expect(req.headers['Authorization'], 'Bearer co-key');
           final body = jsonDecode(req.body) as Map<String, dynamic>;
@@ -582,7 +582,7 @@ void main() {
     test('支持复用 Embedding Key、按 relevance_score 降序并缓存', () async {
       var calls = 0;
       final svc = RerankService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           calls++;
           expect(req.url.toString(), 'https://api.siliconflow.cn/v1/rerank');
           expect(req.headers['Authorization'], 'Bearer shared-key');
@@ -705,7 +705,7 @@ void main() {
         );
 
         final embSvc = EmbeddingService.forTesting(
-          client: MockClient((req) async {
+          httpClient: MockClient((req) async {
             return http.Response.bytes(
               utf8.encode(
                 jsonEncode({
@@ -722,7 +722,7 @@ void main() {
           }),
         );
         final rerankSvc = RerankService.forTesting(
-          client: MockClient((req) async {
+          httpClient: MockClient((req) async {
             rerankCalls++;
             final body = jsonDecode(req.body) as Map<String, dynamic>;
             final docs = (body['documents'] as List<dynamic>).cast<String>();
@@ -748,12 +748,12 @@ void main() {
           rerankService: rerankSvc,
           preloadedBytes: packBytes,
         );
-        addTearDown(localIndex.dispose);
+        addTearDown(localIndex.close);
 
         final svc = DanbooruSearchService.forTesting(
           baseUrl: 'http://remote-hf/api',
           vectorIndex: localIndex,
-          client: MockClient((req) async {
+          httpClient: MockClient((req) async {
             remoteCalls++;
             return http.Response('should not hit remote', 500);
           }),
@@ -822,7 +822,7 @@ void main() {
         model: 'BAAI/bge-m3',
       );
       final embSvc = EmbeddingService.forTesting(
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           return http.Response.bytes(
             utf8.encode(
               jsonEncode({
@@ -843,7 +843,7 @@ void main() {
         rerankService: RerankService.forTesting(),
         preloadedBytes: packBytes,
       );
-      addTearDown(localIndex.dispose);
+      addTearDown(localIndex.close);
 
       await expectLater(
         localIndex.search(
@@ -924,7 +924,7 @@ void main() {
             );
           }),
         );
-        addTearDown(svc.dispose);
+        addTearDown(svc.close);
 
         // 篡改哈希必须拦截
         await expectLater(
@@ -973,7 +973,7 @@ void main() {
         rerankService: RerankService.forTesting(),
         indexPath: indexFile.path,
       );
-      addTearDown(svc.dispose);
+      addTearDown(svc.close);
 
       final removed = await svc.cleanupStaleTempFiles();
       expect(removed, 2);
@@ -1007,7 +1007,7 @@ void main() {
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
         retryDelays: const [Duration.zero, Duration.zero],
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           attempts++;
           if (req.url.path.endsWith('/search')) {
             if (attempts == 1) {
@@ -1042,7 +1042,7 @@ void main() {
       var calls = 0;
       final svc = DanbooruSearchService.forTesting(
         baseUrl: 'http://test/api',
-        client: MockClient((req) async {
+        httpClient: MockClient((req) async {
           calls++;
           return http.Response.bytes(
             utf8.encode(
@@ -1127,7 +1127,7 @@ void main() {
         );
 
         final embSvc = EmbeddingService.forTesting(
-          client: MockClient((req) async {
+          httpClient: MockClient((req) async {
             return http.Response.bytes(
               utf8.encode(
                 jsonEncode({
@@ -1144,7 +1144,9 @@ void main() {
           }),
         );
         final failingRerankSvc = RerankService.forTesting(
-          client: MockClient((req) async => http.Response('rate limit', 429)),
+          httpClient: MockClient(
+            (req) async => http.Response('rate limit', 429),
+          ),
         );
         final localIndex = DanbooruVectorIndexService.forTesting(
           embeddingService: embSvc,
@@ -1154,7 +1156,7 @@ void main() {
           ),
           preloadedBytes: packBytes,
         );
-        addTearDown(localIndex.dispose);
+        addTearDown(localIndex.close);
 
         final packs = await localIndex.fetchAvailablePacks(
           manifestUrl: 'https://example.invalid/manifest.json',
@@ -1256,7 +1258,7 @@ void main() {
             model: 'test-model',
           );
           final emb = EmbeddingService.forTesting(
-            client: MockClient((req) async {
+            httpClient: MockClient((req) async {
               final body = jsonDecode(req.body) as Map<String, dynamic>;
               final inputs = (body['input'] as List<dynamic>).cast<String>();
               return http.Response(
@@ -1282,7 +1284,7 @@ void main() {
             rerankService: RerankService.forTesting(),
             preloadedBytes: bytes,
           );
-          addTearDown(svc.dispose);
+          addTearDown(svc.close);
 
           final single = await svc.search(
             'white hair',
@@ -1355,7 +1357,7 @@ void main() {
         await File(indexPath).writeAsBytes(bytes, flush: true);
 
         final emb = EmbeddingService.forTesting(
-          client: MockClient(
+          httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
                 'data': [
@@ -1407,7 +1409,7 @@ void main() {
         expect(svc.debugIsWorkerRunning, isFalse);
         expect(await svc.hasInstalledIndex(), isFalse);
 
-        svc.dispose();
+        svc.close();
         expect(svc.debugIsWorkerRunning, isFalse);
       },
     );
@@ -1448,7 +1450,7 @@ void main() {
           rerankService: RerankService.forTesting(),
           indexPath: '${tempDir.path}/installed.nhvec',
         );
-        addTearDown(svc.dispose);
+        addTearDown(svc.close);
 
         // 1. Oversized count (0xFFFFFFFF & 0x40000000) and oversized dim
         final craftedCases = <({String name, Uint8List bytes})>[
@@ -1587,7 +1589,7 @@ void main() {
 
         final capturedBatches = <List<String>>[];
         final emb = EmbeddingService.forTesting(
-          client: MockClient((req) async {
+          httpClient: MockClient((req) async {
             final body = jsonDecode(req.body) as Map<String, dynamic>;
             final inputs = (body['input'] as List<dynamic>).cast<String>();
             capturedBatches.add(inputs);
@@ -1616,7 +1618,7 @@ void main() {
           rerankService: RerankService.forTesting(),
           preloadedBytes: bytes,
         );
-        addTearDown(svc.dispose);
+        addTearDown(svc.close);
 
         // 1. Multi-segment query sends all missed segments in a single HTTP request
         final first = await svc.search(
@@ -1664,7 +1666,7 @@ void main() {
 
         // 5. Mismatched vector count from provider throws SemanticSearchException
         final badCountEmb = EmbeddingService.forTesting(
-          client: MockClient(
+          httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
                 'data': [
@@ -1680,7 +1682,7 @@ void main() {
           rerankService: RerankService.forTesting(),
           preloadedBytes: bytes,
         );
-        addTearDown(badCountSvc.dispose);
+        addTearDown(badCountSvc.close);
         await expectLater(
           badCountSvc.search(
             'white hair, blue eyes',
@@ -1693,7 +1695,7 @@ void main() {
 
         // 6. Wrong vector dimension throws SemanticSearchException
         final wrongDimEmb = EmbeddingService.forTesting(
-          client: MockClient(
+          httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
                 'data': [
@@ -1712,7 +1714,7 @@ void main() {
           rerankService: RerankService.forTesting(),
           preloadedBytes: bytes,
         );
-        addTearDown(wrongDimSvc.dispose);
+        addTearDown(wrongDimSvc.close);
         await expectLater(
           wrongDimSvc.search('white hair', config: config, allowRerank: false),
           throwsA(isA<SemanticSearchException>()),
