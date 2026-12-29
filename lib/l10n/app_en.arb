@@ -3517,6 +3517,8 @@
       }
     }
   },
+  "chatToolExpandValue": "Expand",
+  "chatToolCollapseValue": "Collapse",
   "organizerLogFallbackToolCall": "Tool call",
   "organizerLogFallbackToolResult": "Tool result",
   "organizerLogFallbackError": "Organization failed",

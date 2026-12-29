@@ -10313,6 +10313,18 @@ abstract class AppLocalizations {
   /// **'共 {count} 项'**
   String chatToolBatchItemCount(int count);
 
+  /// No description provided for @chatToolExpandValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开'**
+  String get chatToolExpandValue;
+
+  /// No description provided for @chatToolCollapseValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get chatToolCollapseValue;
+
   /// No description provided for @organizerLogFallbackToolCall.
   ///
   /// In zh, this message translates to:
