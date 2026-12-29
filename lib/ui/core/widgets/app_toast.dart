@@ -907,6 +907,12 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     }
     final maxWidth = math.min(420.0, math.max(240.0, screenWidth - 32.0));
 
+    final stackFromTop = alignment.y < 0;
+    final horizontalAlign = alignment.x > 0
+        ? Alignment.centerRight
+        : (alignment.x < 0 ? Alignment.centerLeft : Alignment.center);
+    final stackAlignment = Alignment(horizontalAlign.x, stackFromTop ? -1 : 1);
+
     final Widget stackBody = MouseRegion(
       opaque: false,
       onEnter: visible.isNotEmpty
@@ -925,7 +931,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
           height: stackHeight,
           child: Stack(
             clipBehavior: Clip.none,
-            alignment: Alignment.bottomCenter,
+            alignment: stackAlignment,
             children: [
               for (final ex in exitingList)
                 _buildToastLayer(
@@ -937,6 +943,8 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
                   animDuration: animDuration,
                   reduceMotion: reduceMotion,
                   isExiting: true,
+                  stackFromTop: stackFromTop,
+                  layerAlignment: stackAlignment,
                 ),
               for (var depth = visible.length - 1; depth >= 0; depth--)
                 _buildToastLayer(
@@ -948,6 +956,8 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
                   animDuration: animDuration,
                   reduceMotion: reduceMotion,
                   isExiting: false,
+                  stackFromTop: stackFromTop,
+                  layerAlignment: stackAlignment,
                 ),
             ],
           ),
@@ -1002,8 +1012,10 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
     required Duration animDuration,
     required bool reduceMotion,
     required bool isExiting,
+    required bool stackFromTop,
+    required Alignment layerAlignment,
   }) {
-    final targetBottom = _isSpread
+    final targetOffset = _isSpread
         ? _spreadOffsetForDepth(depth, visible, exitingList)
         : depth * _peekOffset;
     final targetScale = _isSpread
@@ -1024,16 +1036,21 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
             : DismissDirection.none,
         onDismissed: (_) =>
             widget.manager.dismiss(entry.id, invokeExpire: true),
-        child: _ToastAnimatedItem(
-          key: ValueKey('toast_item_${entry.id}'),
-          entry: entry,
-          maxWidth: maxWidth,
-          paused: _isSpread,
-          reduceMotion: reduceMotion,
-          exiting: isExiting,
-          onAction: () => widget.manager.triggerAction(entry.id),
-          onDismiss: () => widget.manager.dismiss(entry.id, invokeExpire: true),
-          onExitCompleted: () => _removeExiting(entry.id),
+        child: Align(
+          alignment: layerAlignment,
+          child: _ToastAnimatedItem(
+            key: ValueKey('toast_item_${entry.id}'),
+            entry: entry,
+            maxWidth: maxWidth,
+            paused: _isSpread,
+            reduceMotion: reduceMotion,
+            exiting: isExiting,
+            enterFromTop: stackFromTop,
+            onAction: () => widget.manager.triggerAction(entry.id),
+            onDismiss: () =>
+                widget.manager.dismiss(entry.id, invokeExpire: true),
+            onExitCompleted: () => _removeExiting(entry.id),
+          ),
         ),
       ),
     );
@@ -1044,7 +1061,8 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
       curve: AppMotionCurves.smoothOut,
       left: 0,
       right: 0,
-      bottom: targetBottom,
+      top: stackFromTop ? targetOffset : null,
+      bottom: stackFromTop ? null : targetOffset,
       child: IgnorePointer(
         ignoring: !interactive,
         child: AnimatedOpacity(
@@ -1055,7 +1073,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
             duration: animDuration,
             curve: AppMotionCurves.smoothOut,
             scale: targetScale,
-            alignment: Alignment.bottomCenter,
+            alignment: layerAlignment,
             child: content,
           ),
         ),
@@ -1070,6 +1088,7 @@ class _ToastAnimatedItem extends StatefulWidget {
   final bool paused;
   final bool reduceMotion;
   final bool exiting;
+  final bool enterFromTop;
   final VoidCallback onAction;
   final VoidCallback onDismiss;
   final VoidCallback onExitCompleted;
@@ -1081,6 +1100,7 @@ class _ToastAnimatedItem extends StatefulWidget {
     required this.paused,
     required this.reduceMotion,
     required this.exiting,
+    this.enterFromTop = false,
     required this.onAction,
     required this.onDismiss,
     required this.onExitCompleted,
@@ -1229,7 +1249,11 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
       animation: _enterCurve,
       builder: (context, child) {
         final t = _enterCurve.value.clamp(0.0, 1.0);
-        final dy = AppMotionDistances.toast * (1.0 - t);
+        final dy =
+            (widget.enterFromTop
+                ? -AppMotionDistances.toast
+                : AppMotionDistances.toast) *
+            (1.0 - t);
         final scale =
             AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t;
         final sigma = AppMotionBlurs.small * (1.0 - t);

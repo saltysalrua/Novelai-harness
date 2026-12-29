@@ -10923,6 +10923,246 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'接口与协议'**
   String get settingsSectionProviderEndpoint;
+
+  /// No description provided for @settingsTabAbout.
+  ///
+  /// In zh, this message translates to:
+  /// **'关于'**
+  String get settingsTabAbout;
+
+  /// No description provided for @aboutSectionAppInfo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用信息'**
+  String get aboutSectionAppInfo;
+
+  /// No description provided for @aboutSectionEnvironment.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行环境'**
+  String get aboutSectionEnvironment;
+
+  /// No description provided for @aboutSectionLegal.
+  ///
+  /// In zh, this message translates to:
+  /// **'许可与诊断'**
+  String get aboutSectionLegal;
+
+  /// No description provided for @aboutVersionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'版本'**
+  String get aboutVersionLabel;
+
+  /// No description provided for @aboutPlatformLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'平台'**
+  String get aboutPlatformLabel;
+
+  /// No description provided for @aboutBuildModeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'构建模式'**
+  String get aboutBuildModeLabel;
+
+  /// No description provided for @aboutFrameworkLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面框架'**
+  String get aboutFrameworkLabel;
+
+  /// No description provided for @aboutCopyDiagnostics.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制诊断信息'**
+  String get aboutCopyDiagnostics;
+
+  /// No description provided for @aboutDiagnosticsCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'诊断信息已复制'**
+  String get aboutDiagnosticsCopied;
+
+  /// No description provided for @aboutOpenLicenses.
+  ///
+  /// In zh, this message translates to:
+  /// **'开源许可'**
+  String get aboutOpenLicenses;
+
+  /// No description provided for @aboutDeveloperTapRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'再点击 {count} 次进入开发者画板'**
+  String aboutDeveloperTapRemaining(int count);
+
+  /// No description provided for @aboutDeveloperUnlocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'开发者画板已解锁'**
+  String get aboutDeveloperUnlocked;
+
+  /// No description provided for @aboutDeveloperBoardTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开发者画板'**
+  String get aboutDeveloperBoardTitle;
+
+  /// No description provided for @aboutDeveloperBoardOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开画板'**
+  String get aboutDeveloperBoardOpen;
+
+  /// No description provided for @devBoardPointerTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'交互'**
+  String get devBoardPointerTool;
+
+  /// No description provided for @devBoardPanTool.
+  ///
+  /// In zh, this message translates to:
+  /// **'漫游'**
+  String get devBoardPanTool;
+
+  /// No description provided for @devBoardResetView.
+  ///
+  /// In zh, this message translates to:
+  /// **'居中视角'**
+  String get devBoardResetView;
+
+  /// No description provided for @devBoardResetLayout.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置布局'**
+  String get devBoardResetLayout;
+
+  /// No description provided for @devBoardTriggerAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发全部动画'**
+  String get devBoardTriggerAll;
+
+  /// No description provided for @devBoardExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出画板'**
+  String get devBoardExit;
+
+  /// No description provided for @devBoardGroupButtons.
+  ///
+  /// In zh, this message translates to:
+  /// **'按钮与触感'**
+  String get devBoardGroupButtons;
+
+  /// No description provided for @devBoardGroupBadges.
+  ///
+  /// In zh, this message translates to:
+  /// **'徽章与状态'**
+  String get devBoardGroupBadges;
+
+  /// No description provided for @devBoardGroupForms.
+  ///
+  /// In zh, this message translates to:
+  /// **'表单与输入'**
+  String get devBoardGroupForms;
+
+  /// No description provided for @devBoardGroupNavigation.
+  ///
+  /// In zh, this message translates to:
+  /// **'分段与切页'**
+  String get devBoardGroupNavigation;
+
+  /// No description provided for @devBoardGroupContainers.
+  ///
+  /// In zh, this message translates to:
+  /// **'容器与数据'**
+  String get devBoardGroupContainers;
+
+  /// No description provided for @devBoardGroupMotionBasic.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效实验室 · 状态'**
+  String get devBoardGroupMotionBasic;
+
+  /// No description provided for @devBoardGroupMotionReveal.
+  ///
+  /// In zh, this message translates to:
+  /// **'动效实验室 · 揭示'**
+  String get devBoardGroupMotionReveal;
+
+  /// No description provided for @devBoardGroupOverlays.
+  ///
+  /// In zh, this message translates to:
+  /// **'浮层与令牌'**
+  String get devBoardGroupOverlays;
+
+  /// No description provided for @devBoardActionReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'重播'**
+  String get devBoardActionReplay;
+
+  /// No description provided for @devBoardActionTrigger.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发'**
+  String get devBoardActionTrigger;
+
+  /// No description provided for @devBoardActionToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换'**
+  String get devBoardActionToggle;
+
+  /// No description provided for @devBoardActionPushBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'推入横幅'**
+  String get devBoardActionPushBanner;
+
+  /// No description provided for @devBoardActionClearBanners.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get devBoardActionClearBanners;
+
+  /// No description provided for @licensesSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索依赖包…'**
+  String get licensesSearchHint;
+
+  /// No description provided for @licensesPackageCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个依赖包'**
+  String licensesPackageCount(int count);
+
+  /// No description provided for @licensesEntryCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 份许可'**
+  String licensesEntryCount(int count);
+
+  /// No description provided for @licensesEmptySearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到匹配的依赖包'**
+  String get licensesEmptySearch;
+
+  /// No description provided for @licensesCopyAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制许可'**
+  String get licensesCopyAll;
+
+  /// No description provided for @licensesCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'许可文本已复制'**
+  String get licensesCopied;
 }
 
 class _AppLocalizationsDelegate

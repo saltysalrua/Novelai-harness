@@ -5982,4 +5982,130 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSectionProviderEndpoint => '接口与协议';
+
+  @override
+  String get settingsTabAbout => '关于';
+
+  @override
+  String get aboutSectionAppInfo => '应用信息';
+
+  @override
+  String get aboutSectionEnvironment => '运行环境';
+
+  @override
+  String get aboutSectionLegal => '许可与诊断';
+
+  @override
+  String get aboutVersionLabel => '版本';
+
+  @override
+  String get aboutPlatformLabel => '平台';
+
+  @override
+  String get aboutBuildModeLabel => '构建模式';
+
+  @override
+  String get aboutFrameworkLabel => '界面框架';
+
+  @override
+  String get aboutCopyDiagnostics => '复制诊断信息';
+
+  @override
+  String get aboutDiagnosticsCopied => '诊断信息已复制';
+
+  @override
+  String get aboutOpenLicenses => '开源许可';
+
+  @override
+  String aboutDeveloperTapRemaining(int count) {
+    return '再点击 $count 次进入开发者画板';
+  }
+
+  @override
+  String get aboutDeveloperUnlocked => '开发者画板已解锁';
+
+  @override
+  String get aboutDeveloperBoardTitle => '开发者画板';
+
+  @override
+  String get aboutDeveloperBoardOpen => '打开画板';
+
+  @override
+  String get devBoardPointerTool => '交互';
+
+  @override
+  String get devBoardPanTool => '漫游';
+
+  @override
+  String get devBoardResetView => '居中视角';
+
+  @override
+  String get devBoardResetLayout => '重置布局';
+
+  @override
+  String get devBoardTriggerAll => '触发全部动画';
+
+  @override
+  String get devBoardExit => '退出画板';
+
+  @override
+  String get devBoardGroupButtons => '按钮与触感';
+
+  @override
+  String get devBoardGroupBadges => '徽章与状态';
+
+  @override
+  String get devBoardGroupForms => '表单与输入';
+
+  @override
+  String get devBoardGroupNavigation => '分段与切页';
+
+  @override
+  String get devBoardGroupContainers => '容器与数据';
+
+  @override
+  String get devBoardGroupMotionBasic => '动效实验室 · 状态';
+
+  @override
+  String get devBoardGroupMotionReveal => '动效实验室 · 揭示';
+
+  @override
+  String get devBoardGroupOverlays => '浮层与令牌';
+
+  @override
+  String get devBoardActionReplay => '重播';
+
+  @override
+  String get devBoardActionTrigger => '触发';
+
+  @override
+  String get devBoardActionToggle => '切换';
+
+  @override
+  String get devBoardActionPushBanner => '推入横幅';
+
+  @override
+  String get devBoardActionClearBanners => '清空';
+
+  @override
+  String get licensesSearchHint => '搜索依赖包…';
+
+  @override
+  String licensesPackageCount(int count) {
+    return '$count 个依赖包';
+  }
+
+  @override
+  String licensesEntryCount(int count) {
+    return '$count 份许可';
+  }
+
+  @override
+  String get licensesEmptySearch => '未找到匹配的依赖包';
+
+  @override
+  String get licensesCopyAll => '复制许可';
+
+  @override
+  String get licensesCopied => '许可文本已复制';
 }

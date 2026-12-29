@@ -6322,4 +6322,130 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSectionProviderEndpoint => 'Endpoint & Protocol';
+
+  @override
+  String get settingsTabAbout => 'About';
+
+  @override
+  String get aboutSectionAppInfo => 'Application';
+
+  @override
+  String get aboutSectionEnvironment => 'Environment';
+
+  @override
+  String get aboutSectionLegal => 'Licenses & Diagnostics';
+
+  @override
+  String get aboutVersionLabel => 'Version';
+
+  @override
+  String get aboutPlatformLabel => 'Platform';
+
+  @override
+  String get aboutBuildModeLabel => 'Build Mode';
+
+  @override
+  String get aboutFrameworkLabel => 'UI Framework';
+
+  @override
+  String get aboutCopyDiagnostics => 'Copy Diagnostics';
+
+  @override
+  String get aboutDiagnosticsCopied => 'Diagnostics copied';
+
+  @override
+  String get aboutOpenLicenses => 'Open-Source Licenses';
+
+  @override
+  String aboutDeveloperTapRemaining(int count) {
+    return '$count more taps to open Developer Board';
+  }
+
+  @override
+  String get aboutDeveloperUnlocked => 'Developer Board unlocked';
+
+  @override
+  String get aboutDeveloperBoardTitle => 'Developer Board';
+
+  @override
+  String get aboutDeveloperBoardOpen => 'Open Board';
+
+  @override
+  String get devBoardPointerTool => 'Interact';
+
+  @override
+  String get devBoardPanTool => 'Pan';
+
+  @override
+  String get devBoardResetView => 'Center View';
+
+  @override
+  String get devBoardResetLayout => 'Reset Layout';
+
+  @override
+  String get devBoardTriggerAll => 'Trigger All';
+
+  @override
+  String get devBoardExit => 'Exit Board';
+
+  @override
+  String get devBoardGroupButtons => 'Buttons & Tactile';
+
+  @override
+  String get devBoardGroupBadges => 'Badges & Status';
+
+  @override
+  String get devBoardGroupForms => 'Forms & Inputs';
+
+  @override
+  String get devBoardGroupNavigation => 'Segments & Stack';
+
+  @override
+  String get devBoardGroupContainers => 'Containers & Data';
+
+  @override
+  String get devBoardGroupMotionBasic => 'Motion Lab · States';
+
+  @override
+  String get devBoardGroupMotionReveal => 'Motion Lab · Reveal';
+
+  @override
+  String get devBoardGroupOverlays => 'Overlays & Tokens';
+
+  @override
+  String get devBoardActionReplay => 'Replay';
+
+  @override
+  String get devBoardActionTrigger => 'Trigger';
+
+  @override
+  String get devBoardActionToggle => 'Toggle';
+
+  @override
+  String get devBoardActionPushBanner => 'Push Banner';
+
+  @override
+  String get devBoardActionClearBanners => 'Clear';
+
+  @override
+  String get licensesSearchHint => 'Search packages…';
+
+  @override
+  String licensesPackageCount(int count) {
+    return '$count packages';
+  }
+
+  @override
+  String licensesEntryCount(int count) {
+    return '$count licenses';
+  }
+
+  @override
+  String get licensesEmptySearch => 'No matching packages';
+
+  @override
+  String get licensesCopyAll => 'Copy License';
+
+  @override
+  String get licensesCopied => 'License text copied';
 }

@@ -33,6 +33,7 @@ import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_dialog_morph_body.dart';
 import 'package:novelai_harness/ui/features/settings/views/settings_morph_page_route.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/about_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/appearance_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/assistant_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill_settings_tab.dart';
@@ -62,6 +63,7 @@ class SettingsDialog extends StatefulWidget {
   static const int appearanceTabIndex = 5;
   static const int billTabIndex = 6;
   static const int cloudSyncTabIndex = 7;
+  static const int aboutTabIndex = 8;
 
   static const double _expandedStudioCardLeftInset = 68.0;
   static const double _collapsedStudioCardLeftInset = 8.0;
@@ -148,9 +150,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Icons.palette_outlined,
     Icons.receipt_long_outlined,
     Icons.cloud_sync_outlined,
+    Icons.info_outline_rounded,
   ];
 
-  /// 桌面侧栏视觉分组 (2 / 3 / 3)，与 [_settingsTabIcons] 顺序严格一致
+  /// 桌面侧栏视觉分组 (2 / 3 / 4)，与 [_settingsTabIcons] 顺序严格一致
   static final List<_SettingsNavGroup> _desktopNavGroups = [
     _SettingsNavGroup(
       labelOf: (l10n) => l10n.settingsGroupCreation,
@@ -173,6 +176,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         SettingsDialog.appearanceTabIndex,
         SettingsDialog.billTabIndex,
         SettingsDialog.cloudSyncTabIndex,
+        SettingsDialog.aboutTabIndex,
       ],
     ),
   ];
@@ -188,6 +192,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         SettingsDialog.appearanceTabIndex => l10n.settingsTabAppearance,
         SettingsDialog.billTabIndex => l10n.settingsTabBill,
         SettingsDialog.cloudSyncTabIndex => l10n.librarySyncButton,
+        SettingsDialog.aboutTabIndex => l10n.settingsTabAbout,
         _ => l10n.settings,
       };
 
@@ -503,6 +508,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         segmentNotifier: _cloudSyncSegmentNotifier,
         showSegmentBar: false,
       ),
+      () => AboutSettingsTab(onCloseWindow: widget.viewModel.closeWindow),
     ];
   }
 

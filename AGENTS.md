@@ -44,6 +44,7 @@ when_to_do:
         配置串行写与密钥边界: ConfigService + SecretStore
     - 高频交互优化: 分割线拖拽、画布漫游、大画布节点拖拽 (BoardLiveOverrides)、修复画笔 (inpaint.previewNotifier) 与微调必须用 ValueNotifier 或图层隔离，不逐帧触发 notifyListeners()
     - 拆分大组件: 提炼为无状态、参数驱动的原子组件放 lib/ui/core/widgets/，不要按行数硬切，不复制代码
+    - 同步开发者画板: 新增原子组件、动效或组件外的独立业务 UI 时，同步在开发者画板 (lib/ui/features/settings/widgets/developer/) 放入一份组装完整、可交互演示实际效果的副本（不要放散开的零碎部件），便于快速复现与排查 UI 问题
     - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
     - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
@@ -65,6 +66,7 @@ how_to_do:
     - 统一样式与交互控件: 按钮、输入框、滑块、分组标题、胶囊选择器一律使用既有原子组件；模态浮窗复用 AppDialogScaffold(minimalChrome: true) + AppActionButton；底部弹层复用 showAppBottomSheet；二维/捏合手势复用 AppPanGestureRegion / AppScaleGestureRegion
     - 图标与文字视觉对齐: 单行「图标 + 文字」优先使用 AppIconLabel (底层通过 TextPainter 实测字体 PlaceholderAlignment.middle 中轴偏移并保留独立 Text 节点)，按字体真实光学中轴原生对齐，严禁用魔法数字 Transform.translate 偏移凑居中
     - 深色模式与切页动效: 深色模式卡片与缩略图禁止叠加彩色外发光或 spreadRadius 扩散阴影；多视图/双模式切换优先使用 AppPageStack 单向入场，避免 AnimatedSwitcher 交叉淡入淡出导致文字叠影残留
+    - 开发者画板镜像演示: 同步到 lib/ui/features/settings/widgets/developer/ 的组件或组件外 UI 须保持真实组装形态与完整可触发交互/动效（并接入全局重播），不得直接破坏 settings <-> studio 分层边界（涉及跨特性业务 UI 时以本地演示状态镜像组装）
 
 ## 测试策略 (Testing)
 testing:

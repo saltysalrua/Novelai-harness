@@ -3806,5 +3806,66 @@
   "cloudSyncScopeGroupContent": "Content & Data",
   "cloudSyncScopeGroupConfig": "Settings & Accounts",
   "settingsSectionProviderBasic": "Profile & Auth",
-  "settingsSectionProviderEndpoint": "Endpoint & Protocol"
+  "settingsSectionProviderEndpoint": "Endpoint & Protocol",
+  "settingsTabAbout": "About",
+  "aboutSectionAppInfo": "Application",
+  "aboutSectionEnvironment": "Environment",
+  "aboutSectionLegal": "Licenses & Diagnostics",
+  "aboutVersionLabel": "Version",
+  "aboutPlatformLabel": "Platform",
+  "aboutBuildModeLabel": "Build Mode",
+  "aboutFrameworkLabel": "UI Framework",
+  "aboutCopyDiagnostics": "Copy Diagnostics",
+  "aboutDiagnosticsCopied": "Diagnostics copied",
+  "aboutOpenLicenses": "Open-Source Licenses",
+  "aboutDeveloperTapRemaining": "{count} more taps to open Developer Board",
+  "@aboutDeveloperTapRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutDeveloperUnlocked": "Developer Board unlocked",
+  "aboutDeveloperBoardTitle": "Developer Board",
+  "aboutDeveloperBoardOpen": "Open Board",
+  "devBoardPointerTool": "Interact",
+  "devBoardPanTool": "Pan",
+  "devBoardResetView": "Center View",
+  "devBoardResetLayout": "Reset Layout",
+  "devBoardTriggerAll": "Trigger All",
+  "devBoardExit": "Exit Board",
+  "devBoardGroupButtons": "Buttons & Tactile",
+  "devBoardGroupBadges": "Badges & Status",
+  "devBoardGroupForms": "Forms & Inputs",
+  "devBoardGroupNavigation": "Segments & Stack",
+  "devBoardGroupContainers": "Containers & Data",
+  "devBoardGroupMotionBasic": "Motion Lab · States",
+  "devBoardGroupMotionReveal": "Motion Lab · Reveal",
+  "devBoardGroupOverlays": "Overlays & Tokens",
+  "devBoardActionReplay": "Replay",
+  "devBoardActionTrigger": "Trigger",
+  "devBoardActionToggle": "Toggle",
+  "devBoardActionPushBanner": "Push Banner",
+  "devBoardActionClearBanners": "Clear",
+  "licensesSearchHint": "Search packages…",
+  "licensesPackageCount": "{count} packages",
+  "@licensesPackageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "licensesEntryCount": "{count} licenses",
+  "@licensesEntryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "licensesEmptySearch": "No matching packages",
+  "licensesCopyAll": "Copy License",
+  "licensesCopied": "License text copied"
 }
