@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -37,41 +39,60 @@ Future<T?> showAppBottomSheet<T>({
     ),
     builder: (sheetContext) {
       final sheetColors = sheetContext.colors;
-      final maxHeight =
-          MediaQuery.sizeOf(sheetContext).height * maxHeightFactor;
-      return SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: AppSpacing.smMd),
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: sheetColors.borderHover,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
+      final screenSize = MediaQuery.sizeOf(sheetContext);
+      final mediaPadding = MediaQuery.paddingOf(sheetContext);
+      final viewInsets = MediaQuery.viewInsetsOf(sheetContext);
+      final safeBottomInset = math.max(mediaPadding.bottom, viewInsets.bottom);
+      final availableHeight = math.max(
+        0.0,
+        screenSize.height - mediaPadding.top - safeBottomInset - AppSpacing.md,
+      );
+      final maxHeight = math.min(
+        screenSize.height * maxHeightFactor,
+        availableHeight,
+      );
+      return AnimatedPadding(
+        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+        duration: AppMotion.resolveDuration(
+          sheetContext,
+          AppMotionDurations.quick,
+        ),
+        curve: AppMotionCurves.smoothOut,
+        child: SafeArea(
+          top: false,
+          bottom: viewInsets.bottom == 0,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: AppSpacing.smMd),
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: sheetColors.borderHover,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
                   ),
                 ),
-              ),
-              if (header != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    18,
-                    AppSpacing.md,
-                    18,
-                    AppSpacing.xsSm,
-                  ),
-                  child: header,
-                )
-              else
-                const SizedBox(height: AppSpacing.sm),
-              Flexible(child: Builder(builder: builder)),
-            ],
+                if (header != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      18,
+                      AppSpacing.md,
+                      18,
+                      AppSpacing.xsSm,
+                    ),
+                    child: header,
+                  )
+                else
+                  const SizedBox(height: AppSpacing.sm),
+                Flexible(child: Builder(builder: builder)),
+              ],
+            ),
           ),
         ),
       );

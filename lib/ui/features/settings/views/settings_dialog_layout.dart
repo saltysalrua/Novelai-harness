@@ -559,6 +559,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   decoration: BoxDecoration(
                     color: colors.cardBackground,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: context.flatFallbackBorder,
                     boxShadow: context.shadowElevated,
                   ),
                   child: Row(

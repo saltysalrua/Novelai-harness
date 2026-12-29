@@ -484,6 +484,7 @@ BoxDecoration _canvasCardDecoration(
       brightness: context.themeBrightness,
       isSelected: isSelected,
       compact: compact,
+      scale: colors.shadowScale,
     ),
   );
 }
