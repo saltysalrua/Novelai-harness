@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/utils/http_protocol_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/anysearch_models.dart';
 
 /// AnySearch 官方 REST 服务 (https://api.anysearch.com)
@@ -57,7 +58,7 @@ class AnySearchService {
 
   /// 校验统一信封；code != 0 或 HTTP >= 400 抛 [AnySearchException]
   void _validateEnvelope(Map<String, dynamic> body, int statusCode) {
-    final code = (body['code'] as num?)?.toInt() ?? 0;
+    final code = readJsonInt(body, 'code');
     if (statusCode >= 400 || code != 0) {
       final requestId = body['request_id'] as String? ?? '';
       var message = body['message'] as String? ?? 'HTTP $statusCode';

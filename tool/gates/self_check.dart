@@ -622,6 +622,75 @@ const offScale2 = SizedBox(width: 5);
     );
   }
 
+  // Data numeric cast gate self-check (positive & negative fixtures).
+  {
+    expect(
+      rawDataNumericCastPattern.hasMatch(
+        'final x = (m["a"] as num?)?.toInt();',
+      ),
+      'data-numeric-cast-nullable-match',
+      'expected nullable as num? to match',
+    );
+    expect(
+      rawDataNumericCastPattern.hasMatch(
+        'final x = (raw[i] as num).toDouble();',
+      ),
+      'data-numeric-cast-nonnull-match',
+      'expected non-nullable as num to match',
+    );
+    expect(
+      !rawDataNumericCastPattern.hasMatch('final x = raw as numValue;'),
+      'data-numeric-cast-identifier-no-match',
+      'expected identifier starting with num not to match',
+    );
+    final tempDir = Directory.systemTemp.createTempSync(
+      'gates_data_num_cast_self_check_',
+    );
+    try {
+      final dataDir = Directory('${tempDir.path}/lib/data/services')
+        ..createSync(recursive: true);
+      File('${dataDir.path}/bad_service.dart').writeAsStringSync('''
+int badA(Map<String, dynamic> j) => (j['a'] as num?)?.toInt() ?? 0;
+double badB(List<dynamic> l) => (l[0] as num).toDouble();
+// comment: (j['c'] as num?)?.toInt()
+const text = "(j['d'] as num).toDouble()";
+''');
+      final violations = <String>[];
+      final okBad = runDataNumericCastGate(
+        'self-check-data-num-bad',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: violations,
+      );
+      expect(
+        !okBad && violations.length == 2,
+        'data-numeric-cast-gate-catches-two',
+        'expected gate to fail with 2 violations, got ok=$okBad violations=$violations',
+      );
+      File('${dataDir.path}/bad_service.dart').writeAsStringSync('''
+int okA(Object? raw) => raw is num ? raw.toInt() : 0;
+// comment: (j['c'] as num?)?.toInt()
+const text = "(j['d'] as num).toDouble()";
+''');
+      final cleanViolations = <String>[];
+      final okClean = runDataNumericCastGate(
+        'self-check-data-num-clean',
+        scriptStart,
+        rootDir: tempDir.path,
+        emitOutput: false,
+        violationsOut: cleanViolations,
+      );
+      expect(
+        okClean && cleanViolations.isEmpty,
+        'data-numeric-cast-gate-clean-passes',
+        'expected clean fixture to pass, got ok=$okClean violations=$cleanViolations',
+      );
+    } finally {
+      tempDir.deleteSync(recursive: true);
+    }
+  }
+
   if (failures.isNotEmpty) {
     reporter.error('[gates] self-check 失败 (${failures.length} 项)：');
     for (final f in failures) {

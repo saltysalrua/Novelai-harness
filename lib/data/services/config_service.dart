@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -359,11 +360,13 @@ abstract class _ConfigServiceCore {
         if (piConfig['defaultNoiseSchedule'] case final String v) {
           scheduleId = v;
         }
-        if (piConfig['defaultScale'] is num) {
-          scale = (piConfig['defaultScale'] as num).toDouble();
+        if (readJsonNullableDouble(piConfig, 'defaultScale')
+            case final double v) {
+          scale = v;
         }
-        if (piConfig['defaultCfgRescale'] is num) {
-          rescale = (piConfig['defaultCfgRescale'] as num).toDouble();
+        if (readJsonNullableDouble(piConfig, 'defaultCfgRescale')
+            case final double v) {
+          rescale = v;
         }
         if (piConfig['opusFreeMode'] case final bool v) opusFree = v;
       }

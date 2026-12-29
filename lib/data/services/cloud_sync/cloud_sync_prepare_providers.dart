@@ -26,7 +26,7 @@ extension _CloudSyncPrepareProvidersExt on CloudSyncService {
     required List<String> warnings,
   }) async {
     final scopeId = CloudSyncScope.providerProfiles.id;
-    final remoteRev = (remoteScope['revision'] as num?)?.toInt() ?? 0;
+    final remoteRev = readJsonInt(remoteScope, 'revision');
     final remoteDocs = CloudSyncService._parseDocs(remoteScope['documents']);
     final prevDigests = Map<String, String>.from(
       state.pushedDocDigests[scopeId] ?? const {},

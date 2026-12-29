@@ -184,9 +184,17 @@ Future<bool> runAnalyzeGate({int? stepIndex, int? totalGates}) async {
   final rawCastTitle = switch ((stepIndex, totalGates)) {
     (final int idx, final int total) =>
       '门禁 ${idx}m/$total · raw collection cast guard',
-    _ => '门禁 13/13 · raw collection cast guard',
+    _ => '门禁 13/14 · raw collection cast guard',
   };
-  return runRawCollectionCastGate(rawCastTitle, scriptStart);
+  final okRawCast = runRawCollectionCastGate(rawCastTitle, scriptStart);
+  if (!okRawCast) return false;
+
+  final dataNumericCastTitle = switch ((stepIndex, totalGates)) {
+    (final int idx, final int total) =>
+      '门禁 ${idx}n/$total · data numeric cast guard',
+    _ => '门禁 14/14 · data numeric cast guard',
+  };
+  return runDataNumericCastGate(dataNumericCastTitle, scriptStart);
 }
 
 /// 运行 `dart analyze --format=machine`，阻断所有 ERROR / WARNING 以及除

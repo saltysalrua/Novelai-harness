@@ -9,7 +9,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// ComfyUI Bridge 连接状态 (供生成坞 / 参数页状态卡展示)
 enum ComfyUiConnectionStatus { disconnected, connecting, connected }

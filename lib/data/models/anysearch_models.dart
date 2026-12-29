@@ -7,7 +7,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show immutable;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// AnySearch 调用异常
 class AnySearchException implements Exception {

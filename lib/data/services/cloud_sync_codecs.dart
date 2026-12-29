@@ -11,6 +11,7 @@ import 'package:novelai_harness/core/harness/skills/skills.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -373,19 +374,17 @@ class CloudSyncCodecs {
       defaultResolution: payload['defaultResolution'] is String
           ? ResolutionPreset.fromKey(payload['defaultResolution'] as String)
           : base.defaultResolution,
-      customWidth:
-          (payload['customWidth'] as num?)?.toInt() ?? base.customWidth,
-      customHeight:
-          (payload['customHeight'] as num?)?.toInt() ?? base.customHeight,
+      customWidth: readJsonInt(payload, 'customWidth', base.customWidth),
+      customHeight: readJsonInt(payload, 'customHeight', base.customHeight),
       favoriteResolutions: nextFavorites,
       recentResolutions: nextRecents,
-      defaultSteps:
-          (payload['defaultSteps'] as num?)?.toInt() ?? base.defaultSteps,
-      defaultScale:
-          (payload['defaultScale'] as num?)?.toDouble() ?? base.defaultScale,
-      defaultCfgRescale:
-          (payload['defaultCfgRescale'] as num?)?.toDouble() ??
-          base.defaultCfgRescale,
+      defaultSteps: readJsonInt(payload, 'defaultSteps', base.defaultSteps),
+      defaultScale: readJsonDouble(payload, 'defaultScale', base.defaultScale),
+      defaultCfgRescale: readJsonDouble(
+        payload,
+        'defaultCfgRescale',
+        base.defaultCfgRescale,
+      ),
       opusFreeMode: payload['opusFreeMode'] is bool
           ? payload['opusFreeMode'] as bool
           : base.opusFreeMode,
@@ -461,13 +460,16 @@ class CloudSyncCodecs {
           ? payload['keepOriginalImage'] as bool
           : base.keepOriginalImage,
       watermarkConfig: nextWatermark,
-      agentMaxTurns:
-          ((payload['agentMaxTurns'] as num?)?.toInt() ?? base.agentMaxTurns)
-              .clamp(1, 100),
-      agentMaxRetries:
-          ((payload['agentMaxRetries'] as num?)?.toInt() ??
-                  base.agentMaxRetries)
-              .clamp(0, 20),
+      agentMaxTurns: readJsonInt(
+        payload,
+        'agentMaxTurns',
+        base.agentMaxTurns,
+      ).clamp(1, 100),
+      agentMaxRetries: readJsonInt(
+        payload,
+        'agentMaxRetries',
+        base.agentMaxRetries,
+      ).clamp(0, 20),
       agentCompactionEnabled: payload['agentCompactionEnabled'] is bool
           ? payload['agentCompactionEnabled'] as bool
           : base.agentCompactionEnabled,
@@ -477,10 +479,11 @@ class CloudSyncCodecs {
       agentPersistentImages: payload['agentPersistentImages'] is bool
           ? payload['agentPersistentImages'] as bool
           : base.agentPersistentImages,
-      agentRetainedHistoryImages:
-          ((payload['agentRetainedHistoryImages'] as num?)?.toInt() ??
-                  base.agentRetainedHistoryImages)
-              .clamp(0, 10),
+      agentRetainedHistoryImages: readJsonInt(
+        payload,
+        'agentRetainedHistoryImages',
+        base.agentRetainedHistoryImages,
+      ).clamp(0, 10),
       compactionProviderId:
           payload['compactionProviderId'] as String? ??
           base.compactionProviderId,

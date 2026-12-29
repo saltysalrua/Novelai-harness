@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/bounded_decompression.dart';
 import 'package:novelai_harness/data/services/export_image_decoder.dart';
@@ -300,23 +301,23 @@ class ImageMetadataService {
       var negativePrompt =
           map['uc'] as String? ?? map['negative_prompt'] as String? ?? '';
       final seed =
-          (map['seed'] as num?)?.toInt() ??
-          (map['noise_seed'] as num?)?.toInt();
+          readJsonNullableInt(map, 'seed') ??
+          readJsonNullableInt(map, 'noise_seed');
       final sampler = map['sampler'] as String?;
-      final steps = (map['steps'] as num?)?.toInt();
+      final steps = readJsonNullableInt(map, 'steps');
       final scale =
-          (map['scale'] as num?)?.toDouble() ??
-          (map['cfg_scale'] as num?)?.toDouble();
-      final cfgRescale = (map['cfg_rescale'] as num?)?.toDouble();
-      final width = (map['width'] as num?)?.toInt();
-      final height = (map['height'] as num?)?.toInt();
+          readJsonNullableDouble(map, 'scale') ??
+          readJsonNullableDouble(map, 'cfg_scale');
+      final cfgRescale = readJsonNullableDouble(map, 'cfg_rescale');
+      final width = readJsonNullableInt(map, 'width');
+      final height = readJsonNullableInt(map, 'height');
       final noiseSchedule = map['noise_schedule'] as String?;
 
       // ---- 结构化预设提示解析 (本程序字段 + 官方 V5 数字提示双兼容) ----
       // tag_hint_qt: 0=关 1=Standard 3=Light；tag_hint_uc_preset: 0=None
       // 2=Heavy 3=Light 4=Human Focus 5=Furry Focus (官网新数字提示)
-      final tagHintQt = (map['tag_hint_qt'] as num?)?.toInt();
-      final tagHintUc = (map['tag_hint_uc_preset'] as num?)?.toInt();
+      final tagHintQt = readJsonNullableInt(map, 'tag_hint_qt');
+      final tagHintUc = readJsonNullableInt(map, 'tag_hint_uc_preset');
       final qualityToggle =
           (map['qualityToggle'] as bool?) ??
           (map['quality_toggle'] as bool?) ??
@@ -338,7 +339,7 @@ class ImageMetadataService {
             3 => 'Light',
             4 => 'Human Focus',
             5 => 'Furry Focus',
-            _ => switch ((map['uc_preset'] as num?)?.toInt()) {
+            _ => switch (readJsonNullableInt(map, 'uc_preset')) {
               0 => 'Heavy',
               1 => 'Light',
               2 => 'Human Focus',
@@ -569,11 +570,11 @@ class ImageMetadataService {
 
         if (classType?.contains('KSampler') == true && inputs != null) {
           sampler = inputs['sampler_name'] as String?;
-          steps = (inputs['steps'] as num?)?.toInt();
-          cfg = (inputs['cfg'] as num?)?.toDouble();
+          steps = readJsonNullableInt(inputs, 'steps');
+          cfg = readJsonNullableDouble(inputs, 'cfg');
           seed =
-              (inputs['seed'] as num?)?.toInt() ??
-              (inputs['noise_seed'] as num?)?.toInt();
+              readJsonNullableInt(inputs, 'seed') ??
+              readJsonNullableInt(inputs, 'noise_seed');
         }
 
         if (classType?.contains('CLIPTextEncode') == true && inputs != null) {
@@ -644,7 +645,7 @@ class ImageMetadataService {
         seed: image['seed'] as int?,
         sampler: image['sampler'] as String?,
         steps: image['steps'] as int?,
-        scale: (image['cfg_scale'] as num?)?.toDouble(),
+        scale: readJsonNullableDouble(image, 'cfg_scale'),
         width: image['width'] as int?,
         height: image['height'] as int?,
         model: image['model'] as String?,

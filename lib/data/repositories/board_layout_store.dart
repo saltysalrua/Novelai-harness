@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/atomic_file_writer.dart';
 import 'package:novelai_harness/data/services/novelai_service.dart'
@@ -128,9 +129,9 @@ class BoardLayoutStore {
         imageNodes: imageNodes,
         noteNodes: noteNodes,
         imageLinks: imageLinks,
-        viewScale: (decoded['viewScale'] as num?)?.toDouble() ?? 1.0,
-        viewTx: (decoded['viewTx'] as num?)?.toDouble() ?? 0.0,
-        viewTy: (decoded['viewTy'] as num?)?.toDouble() ?? 0.0,
+        viewScale: readJsonDouble(decoded, 'viewScale', 1.0),
+        viewTx: readJsonDouble(decoded, 'viewTx'),
+        viewTy: readJsonDouble(decoded, 'viewTy'),
       );
     } catch (_) {
       return null;
@@ -219,13 +220,13 @@ class BoardLayoutStore {
         originalFilePath: raw['imageOriginalFilePath'] as String?,
         params: NaiGenerationParams(
           prompt: meta['prompt'] as String? ?? '参考图',
-          width: (meta['width'] as num?)?.toInt() ?? 1024,
-          height: (meta['height'] as num?)?.toInt() ?? 1024,
+          width: readJsonInt(meta, 'width', 1024),
+          height: readJsonInt(meta, 'height', 1024),
         ),
         createdAt: createdAtStr != null
             ? (DateTime.tryParse(createdAtStr) ?? DateTime.now())
             : DateTime.now(),
-        seed: (meta['seed'] as num?)?.toInt() ?? -1,
+        seed: readJsonInt(meta, 'seed', -1),
         isOpusFree: false,
         isImportedReference: meta['isImportedReference'] as bool? ?? true,
       );

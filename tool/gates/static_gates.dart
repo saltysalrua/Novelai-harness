@@ -1363,6 +1363,78 @@ bool runRawCollectionCastGate(
   return reporter.pass();
 }
 
+/// 匹配 `lib/data/` 中内联的 `as num` 或 `as num?` 强转。
+final RegExp rawDataNumericCastPattern = RegExp(
+  r'\bas\s+num\??(?![A-Za-z0-9_])',
+);
+
+/// 静态数据层数值强转门禁：
+/// 禁止 `lib/data/` 下非生成代码使用内联 `as num` / `as num?` 强转，
+/// 统一改用 `package:novelai_harness/core/utils/json_read_helpers.dart`
+/// (`readJsonInt` / `readJsonDouble` / `readJsonNullableInt` /
+/// `readJsonNullableDouble` / `coerceJsonDouble`) 或 Dart 3 类型模式匹配。
+bool runDataNumericCastGate(
+  String title,
+  DateTime scriptStart, {
+  String rootDir = '.',
+  bool emitOutput = true,
+  List<String>? violationsOut,
+}) {
+  final reporter = GateReporter(title, scriptStart, emitOutput: emitOutput);
+
+  final normalizedRoot = normalizeRelPath(
+    rootDir,
+  ).replaceAll(RegExp(r'/+$'), '');
+  final dataPath = normalizedRoot == '.'
+      ? 'lib/data'
+      : '$normalizedRoot/lib/data';
+  final rootPrefix = normalizedRoot == '.' ? null : '$normalizedRoot/';
+  final dataDir = Directory(dataPath);
+  if (!dataDir.existsSync()) {
+    reporter.error('[gates] 未找到 lib/data/ 目录，无法执行数据层数值强转检查。');
+    return reporter.fail();
+  }
+
+  final dartFiles = listDartFilesSorted(dataDir);
+  final violations = <String>[];
+  var scannedFiles = 0;
+
+  for (final file in dartFiles) {
+    final relPath = normalizeRelPath(file.path, rootPrefix: rootPrefix);
+    if (isGeneratedDartFile(relPath)) continue;
+    scannedFiles++;
+
+    final rawSource = file.readAsStringSync();
+    final rawLines = const LineSplitter().convert(rawSource);
+    final maskedSource = stripDartSourcePreservingLines(
+      rawSource,
+      maskStrings: true,
+    );
+    for (final match in rawDataNumericCastPattern.allMatches(maskedSource)) {
+      final lineIdx = _lineIndexAtOffset(maskedSource, match.start);
+      final displayLine = lineIdx < rawLines.length
+          ? rawLines[lineIdx].trim()
+          : '';
+      violations.add('$relPath:${lineIdx + 1}: $displayLine');
+    }
+  }
+
+  violationsOut?.addAll(violations);
+
+  if (violations.isNotEmpty) {
+    reporter.error(
+      '[gates] 检测到 ${violations.length} 处数据层内联 `as num` 强转（请改用 core/utils/json_read_helpers.dart 或 Dart 3 模式匹配）：',
+    );
+    for (final v in violations) {
+      reporter.error('  - $v');
+    }
+    return reporter.fail('${violations.length} 处违规');
+  }
+
+  reporter.info('[gates] 已扫描 $scannedFiles 个数据层非生成源码文件，0 处内联 as num 强转违规。');
+  return reporter.pass();
+}
+
 /// 静态 UI 阴影与亮度 Token 门禁：
 /// 禁止 `lib/ui/` 下（`lib/ui/core/theme/` 之外）的非生成代码直接写内联 `BoxShadow(...)`
 /// 或直接调用 `Theme.of(context).brightness`，统一使用 `AppShadows` / `ThemeContextX`

@@ -366,7 +366,7 @@ abstract final class _SessionLogCodec {
               }
               final usage = msg['usage'] as Map<String, dynamic>?;
               if (usage != null) {
-                totalTokens += (usage['totalTokens'] as num?)?.toInt() ?? 0;
+                totalTokens += readJsonInt(usage, 'totalTokens');
               }
             }
           }
@@ -570,7 +570,7 @@ abstract final class _SessionLogCodec {
     final fallbackId =
         msg['harnessMessageId'] as String? ??
         'restored_${entryId ?? SessionLogService._hexId(8)}';
-    final epochMs = (msg['timestamp'] as num?)?.toInt();
+    final epochMs = readJsonNullableInt(msg, 'timestamp');
     final createdAt = epochMs != null
         ? DateTime.fromMillisecondsSinceEpoch(epochMs)
         : DateTime.tryParse(entry['timestamp'] as String? ?? '');
