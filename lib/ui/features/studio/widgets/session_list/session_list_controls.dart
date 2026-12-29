@@ -84,10 +84,12 @@ class SessionFilterButton extends StatelessWidget {
           borderRadius: radius,
           focusBorderRadius: radius,
           backgroundColor: isFiltered
-              ? colors.primaryTint.withValues(alpha: 0.55)
+              ? colors.primaryTint.withValues(alpha: AppOpacity.mutedSoft)
               : colors.mutedBackground,
           hoverColor: isFiltered
-              ? colors.primaryTint.withValues(alpha: 0.72)
+              ? colors.primaryTint.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                )
               : colors.borderDefault,
           borderColor: isFiltered
               ? colors.primary.withValues(alpha: 0.42)
@@ -214,11 +216,13 @@ class _SessionFilterOptionTile extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       backgroundColor: selected
-          ? colors.primaryTint.withValues(alpha: 0.45)
+          ? colors.primaryTint.withValues(alpha: AppOpacity.disabled)
           : null,
       hoverColor: selected
-          ? colors.primaryTint.withValues(alpha: 0.55)
-          : colors.mutedBackground.withValues(alpha: 0.72),
+          ? colors.primaryTint.withValues(alpha: AppOpacity.mutedSoft)
+          : colors.mutedBackground.withValues(
+              alpha: AppOpacity.mutedHoverStrong,
+            ),
       semanticButton: true,
       semanticSelected: selected,
       child: Row(
@@ -380,10 +384,10 @@ class SessionManageToggleButton extends StatelessWidget {
         borderRadius: radius,
         focusBorderRadius: radius,
         backgroundColor: selecting
-            ? colors.primaryTint.withValues(alpha: 0.55)
+            ? colors.primaryTint.withValues(alpha: AppOpacity.mutedSoft)
             : colors.mutedBackground,
         hoverColor: selecting
-            ? colors.primaryTint.withValues(alpha: 0.72)
+            ? colors.primaryTint.withValues(alpha: AppOpacity.mutedHoverStrong)
             : colors.borderDefault,
         borderColor: selecting ? colors.primary.withValues(alpha: 0.42) : null,
         alignment: Alignment.center,

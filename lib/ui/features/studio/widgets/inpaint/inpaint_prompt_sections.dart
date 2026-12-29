@@ -252,7 +252,7 @@ class _ReusedPromptPreview extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       decoration: BoxDecoration(
-        color: colors.mutedBackground.withValues(alpha: 0.5),
+        color: colors.mutedBackground.withValues(alpha: AppOpacity.half),
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: colors.borderSubtle),
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -127,16 +128,8 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
       _selectedPreciseIds.isNotEmpty ||
       _selectedVibeIds.isNotEmpty;
 
-  String _refTypeLabel(BuildContext context, NaiPreciseRefType type) {
-    final l10n = context.l10n;
-    return switch (type) {
-      NaiPreciseRefType.character => l10n.referenceTypeCharacter,
-      NaiPreciseRefType.characterAndStyle =>
-        l10n.referenceTypeCharacterAndStyle,
-      NaiPreciseRefType.style => l10n.referenceTypeStyle,
-      NaiPreciseRefType.outfit => l10n.referenceTypeOutfit,
-    };
-  }
+  String _refTypeLabel(BuildContext context, NaiPreciseRefType type) =>
+      preciseRefTypeLabelOf(context.l10n, type);
 
   void _confirm() {
     if (!_hasAnySelection) return;
@@ -493,7 +486,7 @@ class _SectionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: checked
-              ? colors.primary.withValues(alpha: 0.45)
+              ? colors.primary.withValues(alpha: AppOpacity.disabled)
               : colors.borderSubtle,
         ),
       ),
@@ -581,10 +574,10 @@ class _SelectableAssetTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadius.md),
       backgroundColor: colors.elevatedBackground,
       borderColor: checked
-          ? colors.primary.withValues(alpha: 0.45)
+          ? colors.primary.withValues(alpha: AppOpacity.disabled)
           : colors.borderSubtle,
       hoverBorderColor: checked
-          ? colors.primary.withValues(alpha: 0.55)
+          ? colors.primary.withValues(alpha: AppOpacity.mutedSoft)
           : colors.borderHover,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.smMd,

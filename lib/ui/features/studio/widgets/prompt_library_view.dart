@@ -11,7 +11,6 @@ import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/l10n/model_label_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
-import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
@@ -1015,7 +1014,6 @@ class _PromptLibraryImportDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final colors = context.colors;
 
     return AppDialogScaffold(
       title: l10n.libraryImportDialogTitle,
@@ -1032,25 +1030,16 @@ class _PromptLibraryImportDialogState
         ),
         child: AppErrorShake(
           controller: _shakeController,
-          child: TextField(
+          child: AppTextField(
             controller: _controller,
             enabled: !_importing,
             minLines: 5,
             maxLines: 10,
-            style: TextStyle(
-              fontSize: 12,
-              fontFamily: AppTheme.monoFontFamily,
-              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-              height: 1.45,
-              color: colors.textPrimary,
-            ),
-            decoration: appSoftInputDecoration(
-              context,
-              hintText: '[{"title": "...", "prompt": "..."}]',
-              errorText: _errorText,
-              errorMaxLines: 3,
-              contentPadding: const EdgeInsets.all(AppSpacing.md),
-            ),
+            monospace: true,
+            hintText: '[{"title": "...", "prompt": "..."}]',
+            errorText: _errorText,
+            errorMaxLines: 3,
+            contentPadding: const EdgeInsets.all(AppSpacing.md),
             onChanged: (_) {
               if (_errorText != null) setState(() => _errorText = null);
             },

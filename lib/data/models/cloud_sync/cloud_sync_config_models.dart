@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show immutable, setEquals;
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 
 /// 全域云同步支持的数据作用域（用户可在设置 → 云同步中逐项勾选）

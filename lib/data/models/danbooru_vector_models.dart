@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 
 /// 向量压缩量化格式
 enum VectorQuantizationType {

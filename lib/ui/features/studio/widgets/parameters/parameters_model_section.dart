@@ -76,10 +76,14 @@ class ParametersModelSection extends StatelessWidget {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: context.colors.warning.withValues(alpha: 0.08),
+                  color: context.colors.warning.withValues(
+                    alpha: AppOpacity.tintSubtle,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.sm),
                   border: Border.all(
-                    color: context.colors.warning.withValues(alpha: 0.25),
+                    color: context.colors.warning.withValues(
+                      alpha: AppOpacity.borderSubtle,
+                    ),
                   ),
                 ),
                 child: Row(

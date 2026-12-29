@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
+import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 
 /// Git Graph 多轨分支绘制器：
 /// - 活跃主轨（Root → HEAD）用主色实线 + 实心节点；
@@ -205,7 +206,10 @@ class RewindGitGraphPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(cx, cy),
         6.6,
-        Paint()..color = primaryColor.withValues(alpha: 0.14),
+        Paint()
+          ..color = primaryColor.withValues(
+            alpha: AppOpacity.selectedHoverTint,
+          ),
       );
       canvas.drawCircle(Offset(cx, cy), 4.6, Paint()..color = cardBackground);
       canvas.drawCircle(Offset(cx, cy), 3.4, Paint()..color = primaryColor);

@@ -4,7 +4,7 @@
 project:
   type: Flutter 跨平台应用 (Dart 3.12+ / Windows, macOS, Linux, Android)
   architecture: 三层架构 (Core Harness / Data / UI) + MVVM (StudioViewModel 薄协调器 + 10 个 Scoped 领域控制器 + CanvasModeController / SyncChangeBus；设置域收敛于 SettingsController)
-  ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme / AppAccentController) + 统一设计令牌 (AppTokens / AppMotion / AppHaptics) + MiSans 字体 + 宽屏三栏/窄屏双舞台 (< 900px) + 中英多语言 (lib/l10n/ ARB)
+  ui_style: Material 3 + 亮/暗/跟随系统主题 + MD3 动态强调色 (AppTheme / AppAccentController) + 统一设计令牌 (AppTokens / AppOpacity / ThemeContextX / AppMotion / AppHaptics / AppTooltip) + MiSans 字体 + 宽屏三栏/窄屏双舞台 (< 900px) + 中英多语言 (lib/l10n/ ARB)
   extras: Cloudflare Workers + D1 全域云同步 v2 (E2EE)、Windows RTX VSR 本地放大、多协议 LLM (OpenAI Chat/Responses、Anthropic、Gemini Interactions) + CodeMode + MCP (HTTP/Stdio)、本地量化语义向量/Rerank、ComfyUI Bridge、AnySearch
   details: 完整目录与架构见 ARCHITECTURE.md；LLM Prompt Cache 细则见 LLM_CACHING.md
 
@@ -14,7 +14,7 @@ commands:
   l10n: flutter gen-l10n      # 修改 lib/l10n/app_zh.arb 或 app_en.arb 后重新生成 AppLocalizations
   format: dart format lib test tool # 格式化 Dart 代码 (Worker 代码在 cloudflare/prompt-library-sync 执行 npm run format)
   format_check: dart run tool/gates.dart format # 格式与 lint 门禁 (dart format + cloudflare worker npm run check，含 Biome 与 tsc -p jsconfig.json；首次需先在 cloudflare/prompt-library-sync 执行 npm ci)
-  analyze: dart run tool/gates.dart analyze # 13 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转门禁)
+  analyze: dart run tool/gates.dart analyze # 16 合 1 静态门禁 (gates self-check 词法与配置自检 + dart analyze 0 阻断诊断 + empty catch 基线棘轮 + MVVM 分层/零循环依赖门禁 + AppRadius / AppSpacing / AppOpacity / monospace / l10n / debugPrint / 裸 Color / UI shadow & brightness / UI haptics & tooltip / 裸集合强转 / lib/data/ 数值强转 / About 版本号同步门禁)
   self_check: dart run tool/gates.dart self-check # 单独运行 tool/gates/ 词法器、规则与 .gitleaks.toml 配置自检 (已内嵌于 analyze / pre-commit / CI)
   test_target: dart run tool/gates.dart test test/<target_test>.dart # 跑改动相关的单测 (隔绝本机凭据可加 --dart-define=HARNESS_AUTO_IMPORT_CREDENTIALS=false；复现 CI 分片可传 --total-shards=4 --shard-index=0)
   test_all: dart run tool/gates.dart test # 全量 Flutter 测试 (仅核心架构改动或发布前跑；支持 --total-shards=<N> --shard-index=<I>)
@@ -49,20 +49,20 @@ when_to_do:
     - 界面文案与本地化: 一律用官方大白话 (生成图片、开始修复、Opus 免费、需点数)，不加营销修饰后缀；**非必要不加说明性文字** (自解释标题/开关/控件不附加引导副标题或内部机制科普，仅保留必要动态状态、计费提示与破坏性确认)；新增用户可见文案须同步更新 lib/l10n/app_zh.arb 与 app_en.arb、执行 flutter gen-l10n，通过 context.l10n (原子件容错用 context.maybeL10n) 读取
   after_coding:
     - 格式检查: 执行 dart format lib test tool (改了 Worker 同步在 cloudflare/prompt-library-sync 执行 npm run format)，并运行 dart run tool/gates.dart format 确保格式门禁通过
-    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 13 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规)
+    - 静态与架构门禁: 执行 dart run tool/gates.dart analyze，必须 16 项全绿 (0 自检失败、0 阻断诊断、0 空 catch 违规/陈旧基线、0 分层与循环依赖违规、0 裸数字圆角违规、0 AppSpacing 标尺/存量基线违规、0 AppOpacity 标尺/存量基线违规、0 裸 monospace 字面量违规、0 l10n 键对称与未使用违规、0 未受控 debugPrint 违规、0 裸 Color 字面量违规、0 UI 阴影与亮度硬编码违规、0 UI 触感与 Tooltip 违规、0 裸集合强转违规、0 lib/data/ 内联 as num 强转违规、0 About 版本号同步违规)
     - 针对性验证: 若改动涉及既有测试或 Cloudflare Worker，跑对应的门禁确保绿灯即可，不强求每次全量跑
 
 ## 怎么做 (How)
 how_to_do:
   dart_syntax:
     - 严格静态类型: analysis_options.yaml 已启用 strict-casts / strict-inference / strict-raw-types，严禁无理由 dynamic 或隐式强转 (仅外部原始 JSON 边界除外)
-    - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、directives_ordering、prefer_single_quotes、unawaited_futures、cancel_subscriptions、close_sinks、avoid_void_async、unnecessary_await_in_return、unnecessary_lambdas
+    - 遵守项目 Lint: 统一使用 package:novelai_harness/... 导入 (always_use_package_imports，零相对路径 export)，并满足 always_declare_return_types、avoid_dynamic_calls、avoid_void_async、cancel_subscriptions、close_sinks、directives_ordering、discarded_futures、only_throw_errors、prefer_const_declarations、prefer_final_locals、prefer_single_quotes、unawaited_futures、unnecessary_await_in_return、unnecessary_breaks、unnecessary_lambdas、unnecessary_parenthesis、use_colored_box、use_decorated_box、use_super_parameters
     - 条件分流优先使用 Pattern Matching 与 switch 表达式；私有变量与内部方法严格以 _ 开头，命名清晰直接
-    - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录错误、DiagnosticLogger.logInfo(...) 记录结构化运行信息（禁止在 DiagnosticLogger.setSink / setInfoSink 之外直接调用 debugPrint）；若删减了既有存量命中，须同步收紧 tool/gates/baselines.dart 中对应的 7 张对称精确棘轮基线表 (kEmptyCatchBaseline / kEmptyOnClauseBaseline / kEmptyCatchErrorBaseline / kDataToFlutterUiBaseline / kUiToCoreHarnessBaseline / kSettingsStudioCrossFeatureBaseline / kRawSpacingBaseline)
+    - 错误处理与诊断: 禁止新增静默空 catch (...) {}，统一通过 DiagnosticLogger.logError(...) 记录错误、DiagnosticLogger.logInfo(...) 记录结构化运行信息（禁止在 DiagnosticLogger.setSink / setInfoSink 之外直接调用 debugPrint）；若删减了既有存量命中，须同步收紧 tool/gates/baselines.dart 中对应的 8 张对称精确棘轮基线表 (kEmptyCatchBaseline / kEmptyOnClauseBaseline / kEmptyCatchErrorBaseline / kDataToFlutterUiBaseline / kUiToCoreHarnessBaseline / kSettingsStudioCrossFeatureBaseline / kRawSpacingBaseline / kRawOpacityBaseline)
     - 杜绝废弃 API: 统一使用 withValues(alpha: ...) 替代 withOpacity；使用 CardThemeData 替代 CardTheme
   ui_components:
     - 原子组件保持纯粹: 无业务状态，不耦合 StudioViewModel / SettingsController，纯靠参数与事件回调驱动
-    - 统一设计令牌: 圆角强制使用 AppRadius (静态门禁拦截裸数字 BorderRadius.circular(...))；间距用 AppSpacing；阴影与毛玻璃用 AppShadows / AppGlass；语义色彩经 context.colors (AppColorsExtension) 读取
+    - 统一设计令牌: 圆角强制使用 AppRadius (静态门禁拦截裸数字 BorderRadius.circular(...))；间距用 AppSpacing (含半步令牌 xsSm / smMd / mdLg)；透明度用 AppOpacity；阴影与毛玻璃用 AppShadows / AppGlass；语义色彩与亮度/阴影快捷访问经 ThemeContextX (context.colors / context.isDarkMode / context.shadowSubtle 等) 读取；悬浮提示统一使用 AppTooltip
     - 动效与触感规范: 时长/曲线/位移使用 AppMotionDurations / AppMotionCurves / AppMotionDistances，并经 AppMotion.resolveDuration / resolveCurve / scrollTo 适配减弱动态效果；过冲曲线 (bounce / bounceStrong / digitPop / toggleBounce / tactileBounce / segmentSnap) 仅限几何变换，严禁用于透明度、颜色或模糊半径；触感与按压材质复用 AppHaptics、AppTactilePressable / AppTactileSurface
     - 统一样式与交互控件: 按钮、输入框、滑块、分组标题、胶囊选择器一律使用既有原子组件；模态浮窗复用 AppDialogScaffold(minimalChrome: true) + AppActionButton；底部弹层复用 showAppBottomSheet；二维/捏合手势复用 AppPanGestureRegion / AppScaleGestureRegion
     - 图标与文字视觉对齐: 单行「图标 + 文字」优先使用 AppIconLabel (底层通过 TextPainter 实测字体 PlaceholderAlignment.middle 中轴偏移并保留独立 Text 节点)，按字体真实光学中轴原生对齐，严禁用魔法数字 Transform.translate 偏移凑居中

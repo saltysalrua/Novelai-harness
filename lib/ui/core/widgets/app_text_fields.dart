@@ -153,12 +153,17 @@ InputDecoration appSoftInputDecoration(
 /// 彻底统一普通文本、等宽代码、数字与密钥框的视觉尺寸与描边风格。
 class AppTextField extends StatelessWidget {
   final Key? fieldKey;
-  final TextEditingController controller;
+  final TextEditingController? controller;
+  final String? initialValue;
+  final FocusNode? focusNode;
+  final bool autofocus;
   final String? hintText;
   final String? errorText;
   final bool readOnly;
   final bool enabled;
   final bool outlined;
+  final bool borderless;
+  final bool expands;
   final bool obscureText;
   final bool monospace;
   final double? width;
@@ -168,7 +173,13 @@ class AppTextField extends StatelessWidget {
   final Color? fillColor;
   final List<TextInputFormatter>? inputFormatters;
   final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final TextAlign textAlign;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final TextStyle? style;
+  final TextStyle? hintStyle;
+  final EdgeInsetsGeometry? contentPadding;
   final Widget? suffixIcon;
   final BoxConstraints? suffixIconConstraints;
   final int? errorMaxLines;
@@ -176,12 +187,17 @@ class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
     this.fieldKey,
-    required this.controller,
+    this.controller,
+    this.initialValue,
+    this.focusNode,
+    this.autofocus = false,
     this.hintText,
     this.errorText,
     this.readOnly = false,
     this.enabled = true,
     this.outlined = false,
+    this.borderless = false,
+    this.expands = false,
     this.obscureText = false,
     this.monospace = false,
     this.width,
@@ -191,78 +207,154 @@ class AppTextField extends StatelessWidget {
     this.fillColor,
     this.inputFormatters,
     this.keyboardType,
+    this.textInputAction,
+    this.textAlign = TextAlign.start,
     this.onChanged,
+    this.onSubmitted,
+    this.style,
+    this.hintStyle,
+    this.contentPadding,
     this.suffixIcon,
     this.suffixIconConstraints,
     this.errorMaxLines,
-  });
+  }) : assert(
+         controller != null || initialValue != null,
+         'AppTextField requires either controller or initialValue.',
+       ),
+       assert(
+         controller == null || initialValue == null,
+         'AppTextField cannot specify both controller and initialValue.',
+       );
 
   bool get _isSingleLine =>
-      (maxLines == 1) && (minLines == null || minLines == 1);
+      !expands && (maxLines == 1) && (minLines == null || minLines == 1);
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final singleLine = _isSingleLine;
-    Widget field = TextField(
-      key: fieldKey,
-      controller: controller,
-      readOnly: readOnly,
-      enabled: enabled,
-      obscureText: obscureText,
-      minLines: singleLine ? null : minLines,
-      maxLines: maxLines,
-      expands: false,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      onChanged: onChanged,
-      textAlignVertical: singleLine
-          ? TextAlignVertical.center
-          : TextAlignVertical.top,
-      strutStyle: singleLine
-          ? const StrutStyle(
-              fontSize: 12,
-              height: 1.5,
-              leadingDistribution: TextLeadingDistribution.even,
-              forceStrutHeight: true,
-            )
-          : null,
-      style: TextStyle(
-        fontSize: 12,
-        height: singleLine ? 1.5 : 1.45,
-        leadingDistribution: TextLeadingDistribution.even,
-        fontFamily: monospace ? AppTheme.monoFontFamily : null,
-        fontFamilyFallback: monospace ? AppTheme.monoFontFamilyFallback : null,
-        color: enabled ? colors.textPrimary : colors.textMuted,
-      ),
-      decoration: appSoftInputDecoration(
-        context,
-        hintText: hintText,
-        errorText: errorText,
-        readOnly: readOnly,
-        outlined: outlined,
-        singleLine: singleLine,
-        fillColor: fillColor,
-        suffixIcon: suffixIcon,
-        suffixIconConstraints: suffixIconConstraints,
-        errorMaxLines: errorMaxLines,
-        contentPadding: singleLine
-            ? const EdgeInsets.symmetric(
-                horizontal: AppSpacing.smMd,
-                vertical: 9,
-              )
-            : const EdgeInsets.all(AppSpacing.smMd),
-      ),
-    );
+    final effectiveMinLines = expands ? null : (singleLine ? null : minLines);
+    final effectiveMaxLines = expands ? null : maxLines;
+    final effectiveTextAlignVertical = expands
+        ? TextAlignVertical.top
+        : (borderless
+              ? null
+              : (singleLine
+                    ? TextAlignVertical.center
+                    : TextAlignVertical.top));
+    final effectiveStrutStyle = (!borderless && singleLine)
+        ? const StrutStyle(
+            fontSize: 12,
+            height: 1.5,
+            leadingDistribution: TextLeadingDistribution.even,
+            forceStrutHeight: true,
+          )
+        : null;
+    final effectiveStyle =
+        style ??
+        TextStyle(
+          fontSize: 12,
+          height: singleLine ? 1.5 : 1.45,
+          leadingDistribution: TextLeadingDistribution.even,
+          fontFamily: monospace ? AppTheme.monoFontFamily : null,
+          fontFamilyFallback: monospace
+              ? AppTheme.monoFontFamilyFallback
+              : null,
+          color: enabled ? colors.textPrimary : colors.textMuted,
+        );
+    final effectiveDecoration = borderless
+        ? InputDecoration(
+            hintText: hintText,
+            hintStyle: hintStyle,
+            errorText: errorText,
+            errorMaxLines: errorMaxLines,
+            suffixIcon: suffixIcon,
+            suffixIconConstraints: suffixIconConstraints,
+            isDense: true,
+            filled: false,
+            hoverColor: Colors.transparent,
+            contentPadding: contentPadding ?? EdgeInsets.zero,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            errorBorder: InputBorder.none,
+            disabledBorder: InputBorder.none,
+          )
+        : appSoftInputDecoration(
+            context,
+            hintText: hintText,
+            errorText: errorText,
+            readOnly: readOnly,
+            outlined: outlined,
+            singleLine: singleLine,
+            fillColor: fillColor,
+            suffixIcon: suffixIcon,
+            suffixIconConstraints: suffixIconConstraints,
+            errorMaxLines: errorMaxLines,
+            contentPadding:
+                contentPadding ??
+                (singleLine
+                    ? const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.smMd,
+                        vertical: 9,
+                      )
+                    : const EdgeInsets.all(AppSpacing.smMd)),
+          );
 
-    if (singleLine) {
+    Widget field = initialValue != null
+        ? TextFormField(
+            key: fieldKey,
+            initialValue: initialValue,
+            focusNode: focusNode,
+            autofocus: autofocus,
+            readOnly: readOnly,
+            enabled: enabled,
+            obscureText: obscureText,
+            minLines: effectiveMinLines,
+            maxLines: effectiveMaxLines,
+            expands: expands,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            textAlign: textAlign,
+            inputFormatters: inputFormatters,
+            onChanged: onChanged,
+            onFieldSubmitted: onSubmitted,
+            textAlignVertical: effectiveTextAlignVertical,
+            strutStyle: effectiveStrutStyle,
+            style: effectiveStyle,
+            decoration: effectiveDecoration,
+          )
+        : TextField(
+            key: fieldKey,
+            controller: controller,
+            focusNode: focusNode,
+            autofocus: autofocus,
+            readOnly: readOnly,
+            enabled: enabled,
+            obscureText: obscureText,
+            minLines: effectiveMinLines,
+            maxLines: effectiveMaxLines,
+            expands: expands,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            textAlign: textAlign,
+            inputFormatters: inputFormatters,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            textAlignVertical: effectiveTextAlignVertical,
+            strutStyle: effectiveStrutStyle,
+            style: effectiveStyle,
+            decoration: effectiveDecoration,
+          );
+
+    if (!borderless && singleLine) {
       field = Theme(
         data: Theme.of(context).copyWith(visualDensity: VisualDensity.standard),
         child: field,
       );
     }
 
-    if (!outlined && errorText == null) {
+    if (!borderless && !outlined && errorText == null) {
       field = DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.md),

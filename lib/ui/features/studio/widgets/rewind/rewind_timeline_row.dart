@@ -73,12 +73,14 @@ class RewindGraphRowTile extends StatelessWidget {
       focusBorderRadius: radius,
       padding: EdgeInsets.zero,
       backgroundColor: isSelected
-          ? colors.primaryTint.withValues(alpha: 0.50)
+          ? colors.primaryTint.withValues(alpha: AppOpacity.half)
           : null,
       hoverColor: isSelected
           ? colors.primaryTint.withValues(alpha: 0.56)
-          : colors.mutedBackground.withValues(alpha: 0.65),
-      borderColor: isSelected ? colors.primary.withValues(alpha: 0.35) : null,
+          : colors.mutedBackground.withValues(alpha: AppOpacity.mutedFill),
+      borderColor: isSelected
+          ? colors.primary.withValues(alpha: AppOpacity.borderActive)
+          : null,
       semanticButton: true,
       semanticSelected: isSelected,
       child: Stack(
@@ -95,7 +97,9 @@ class RewindGraphRowTile extends StatelessWidget {
                 nodeCenterY: nodeCenterY,
                 primaryColor: colors.primary,
                 cardBackground: colors.cardBackground,
-                mutedRailColor: colors.textMuted.withValues(alpha: 0.45),
+                mutedRailColor: colors.textMuted.withValues(
+                  alpha: AppOpacity.disabled,
+                ),
                 branchLaneColors: branchColors,
               ),
             ),

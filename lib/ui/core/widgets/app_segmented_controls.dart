@@ -257,11 +257,14 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     final accent = selectedItem?.activeColor ?? colors.primary;
     final activeBackground = selectedItem?.activeColor == null
         ? colors.primaryTint
-        : accent.withValues(alpha: 0.12);
+        : accent.withValues(alpha: AppOpacity.tintMedium);
 
     final (Color activeBg, Color activeBorder) = switch (widget.variant) {
       AppPillVariant.solid => (accent, accent),
-      AppPillVariant.soft => (activeBackground, accent.withValues(alpha: 0.35)),
+      AppPillVariant.soft => (
+        activeBackground,
+        accent.withValues(alpha: AppOpacity.borderActive),
+      ),
       AppPillVariant.underline => (Colors.transparent, accent),
     };
 
@@ -420,7 +423,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     final accent = item.activeColor ?? colors.primary;
     final activeBackground = item.activeColor == null
         ? colors.primaryTint
-        : accent.withValues(alpha: 0.12);
+        : accent.withValues(alpha: AppOpacity.tintMedium);
 
     final (Color bg, Color border, Color fg) = switch (widget.variant) {
       AppPillVariant.solid => (
@@ -441,7 +444,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
             ? activeBackground
             : (isHovered ? colors.mutedBackground : colors.cardBackground),
         isSelected
-            ? accent.withValues(alpha: 0.35)
+            ? accent.withValues(alpha: AppOpacity.borderActive)
             : (isHovered ? colors.borderHover : colors.borderDefault),
         isSelected
             ? accent
@@ -553,7 +556,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                       horizontal: 5,
                       vertical: 1,
                     ),
-                    customBackgroundColor: currentFg.withValues(alpha: 0.12),
+                    customBackgroundColor: currentFg.withValues(
+                      alpha: AppOpacity.tintMedium,
+                    ),
                     customForegroundColor: currentFg,
                     customBorderColor: currentFg.withValues(alpha: 0.2),
                   ),

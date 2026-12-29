@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_vector_models.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
@@ -100,8 +101,8 @@ class PromptLibraryVectorSqliteStore {
     for (final row in rows) {
       final id = row['entry_id'] as String?;
       final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final dim = readJsonInt(row, 'dim');
+      final scale = readJsonDouble(row, 'scale');
       final blob = row['vec_int8'];
       if (id == null || hash == null || dim <= 0 || blob is! Uint8List) {
         continue;
@@ -134,10 +135,10 @@ class PromptLibraryVectorSqliteStore {
       final entryId = row['entry_id'] as String?;
       final modelKey = row['model_key'] as String?;
       final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
-      final vecLen = (row['vec_len'] as num?)?.toInt() ?? 0;
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      final dim = readJsonInt(row, 'dim');
+      final scale = readJsonDouble(row, 'scale');
+      final vecLen = readJsonInt(row, 'vec_len');
+      final updatedAt = readJsonInt(row, 'updated_at');
       if (entryId == null ||
           modelKey == null ||
           hash == null ||
@@ -183,10 +184,10 @@ class PromptLibraryVectorSqliteStore {
     for (final row in rows) {
       final entryId = row['entry_id'] as String?;
       final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final dim = readJsonInt(row, 'dim');
+      final scale = readJsonDouble(row, 'scale');
       final blob = row['vec_int8'];
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      final updatedAt = readJsonInt(row, 'updated_at');
       if (entryId == null ||
           hash == null ||
           dim <= 0 ||
@@ -219,10 +220,10 @@ class PromptLibraryVectorSqliteStore {
       final entryId = row['entry_id'] as String?;
       final modelKey = row['model_key'] as String?;
       final hash = row['content_hash'] as String?;
-      final dim = (row['dim'] as num?)?.toInt() ?? 0;
-      final scale = (row['scale'] as num?)?.toDouble() ?? 0.0;
+      final dim = readJsonInt(row, 'dim');
+      final scale = readJsonDouble(row, 'scale');
       final blob = row['vec_int8'];
-      final updatedAt = (row['updated_at'] as num?)?.toInt() ?? 0;
+      final updatedAt = readJsonInt(row, 'updated_at');
       if (entryId == null ||
           modelKey == null ||
           hash == null ||
@@ -259,7 +260,7 @@ class PromptLibraryVectorSqliteStore {
       for (final row in rows) {
         final entryId = row['entry_id'] as String?;
         final h = row['content_hash'] as String?;
-        final ts = (row['updated_at'] as num?)?.toInt() ?? 0;
+        final ts = readJsonInt(row, 'updated_at');
         if (entryId != null && h != null) {
           existingMap[entryId] = (hash: h, updatedAt: ts);
         }
@@ -281,10 +282,10 @@ class PromptLibraryVectorSqliteStore {
         for (final rec in records) {
           final entryId = (rec['entryId'] as String?)?.trim() ?? '';
           final hash = (rec['contentHash'] as String?)?.trim() ?? '';
-          final dim = (rec['dim'] as num?)?.toInt() ?? 0;
-          final scale = (rec['scale'] as num?)?.toDouble() ?? 0.0;
+          final dim = readJsonInt(rec, 'dim');
+          final scale = readJsonDouble(rec, 'scale');
           final vecB64 = rec['vecB64'] as String? ?? '';
-          final updatedAt = (rec['updatedAt'] as num?)?.toInt() ?? 0;
+          final updatedAt = readJsonInt(rec, 'updatedAt');
           if (entryId.isEmpty || hash.isEmpty || dim <= 0 || vecB64.isEmpty) {
             continue;
           }

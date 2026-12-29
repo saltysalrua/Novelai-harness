@@ -44,7 +44,7 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
           onTap: _pickLocalImage,
           borderRadius: BorderRadius.circular(AppRadius.lg),
           backgroundColor: _isDraggingOver
-              ? colors.primaryTint.withValues(alpha: 0.65)
+              ? colors.primaryTint.withValues(alpha: AppOpacity.mutedFill)
               : colors.elevatedBackground,
           semanticButton: true,
           child: Center(
@@ -198,27 +198,21 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
       _FieldLabel(text: '${l10n.libraryEditFieldTitle} *'),
       AppErrorShake(
         trigger: _titleShakeTrigger,
-        child: TextField(
+        child: AppTextField(
           controller: _titleController,
+          borderless: true,
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w700,
             color: colors.textPrimary,
           ),
-          decoration: InputDecoration(
-            hintText: l10n.libraryEditFieldTitleHint,
-            hintStyle: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-              color: colors.textMuted.withValues(alpha: 0.75),
-            ),
-            filled: false,
-            hoverColor: Colors.transparent,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          hintText: l10n.libraryEditFieldTitleHint,
+          hintStyle: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+            color: colors.textMuted.withValues(alpha: 0.75),
           ),
+          contentPadding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
         ),
       ),
       const SizedBox(height: AppSpacing.smMd),

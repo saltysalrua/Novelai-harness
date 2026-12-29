@@ -166,7 +166,9 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
                             Icons.copy_rounded,
                             key: const ValueKey('copy'),
                             size: widget.fontSize - 1,
-                            color: colors.textMuted.withValues(alpha: 0.6),
+                            color: colors.textMuted.withValues(
+                              alpha: AppOpacity.mutedHover,
+                            ),
                           ),
                   ),
                 ],

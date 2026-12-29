@@ -331,7 +331,7 @@ class _ActiveKeyRadioButtonState extends State<_ActiveKeyRadioButton> {
     final borderColor = widget.isActive
         ? colors.primary
         : _hovered
-        ? colors.primary.withValues(alpha: 0.65)
+        ? colors.primary.withValues(alpha: AppOpacity.mutedFill)
         : colors.borderHover;
 
     return AppTooltip(
@@ -432,7 +432,9 @@ class _NovelAiKeyAccountMetaRow extends StatelessWidget {
                 child: AppProgressBar(
                   value: percent,
                   color: staminaColor,
-                  backgroundColor: colors.borderDefault.withValues(alpha: 0.6),
+                  backgroundColor: colors.borderDefault.withValues(
+                    alpha: AppOpacity.mutedHover,
+                  ),
                   height: 4,
                 ),
               ),

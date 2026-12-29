@@ -117,7 +117,7 @@ class _TagAutocompleteCardState extends State<TagAutocompleteCard>
                   vertical: widget.useTapOnSelect ? 9 : 6,
                 ),
                 color: isSelected && !widget.useTapOnSelect
-                    ? colors.primary.withValues(alpha: 0.08)
+                    ? colors.primary.withValues(alpha: AppOpacity.tintSubtle)
                     : colors.primary.withValues(alpha: 0.0),
                 child: Row(
                   children: [

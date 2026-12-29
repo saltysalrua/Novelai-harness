@@ -24,6 +24,7 @@ import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
+import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
@@ -1076,9 +1077,10 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                   widget.onSubmitted(widget.controller.text);
                 }
               },
-              child: TextField(
+              child: AppTextField(
                 controller: widget.controller,
                 focusNode: widget.focusNode,
+                borderless: true,
                 keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.done,
                 textAlign: TextAlign.center,
@@ -1087,15 +1089,6 @@ class _DimensionInputFieldState extends State<_DimensionInputField> {
                   fontWeight: FontWeight.w600,
                   fontFeatures: const [FontFeature.tabularFigures()],
                   color: colors.textPrimary,
-                ),
-                decoration: const InputDecoration(
-                  contentPadding: EdgeInsets.zero,
-                  isDense: true,
-                  filled: false,
-                  hoverColor: Colors.transparent,
-                  border: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  enabledBorder: InputBorder.none,
                 ),
                 onSubmitted: (val) {
                   _submittedOnAction = true;
@@ -1129,7 +1122,7 @@ class _ResolutionPadGridPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     // 1. 批量绘制点阵 (Float32List + drawRawPoints 替代 1,089 次 drawCircle)
     final dotPaint = Paint()
-      ..color = colors.textMuted.withValues(alpha: 0.45)
+      ..color = colors.textMuted.withValues(alpha: AppOpacity.disabled)
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
     final gridStep = (64 / padMax) * side;

@@ -1,7 +1,7 @@
 import 'dart:ui' show Color, Offset;
 import 'package:flutter/foundation.dart' show immutable;
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/image_annotation.dart';
-import 'package:novelai_harness/data/models/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_image_result.dart';
 
 /// 图片卡片拖拽缩放的最小尺寸与全局上限 (UI 手柄与 ViewModel 共用)

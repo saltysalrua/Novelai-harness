@@ -35,6 +35,16 @@ Map<String, dynamic> _ok([Map<String, dynamic>? data]) => {
 
 void main() {
   group('AnySearchService.search', () {
+    test('HTTP 200 的字符串错误码不能被视为空结果', () async {
+      final svc = _svc({
+        'POST /v1/search': '{"code":"401","message":"denied"}',
+      });
+      await expectLater(
+        svc.search('query'),
+        throwsA(isA<AnySearchException>()),
+      );
+    });
+
     test('解析结果与元数据 (content/snippet 兜底)', () async {
       final svc = _svc({
         'POST /v1/search': jsonEncode(

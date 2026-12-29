@@ -513,7 +513,9 @@ class _QuickUseProviderRow extends StatelessWidget {
         horizontal: AppSpacing.smMd,
         vertical: 7,
       ),
-      backgroundColor: colors.primaryTint.withValues(alpha: 0.72),
+      backgroundColor: colors.primaryTint.withValues(
+        alpha: AppOpacity.mutedHoverStrong,
+      ),
       hoverColor: colors.primaryTint,
       semanticButton: true,
       child: Row(
@@ -645,7 +647,7 @@ class _ModelPickerThinkingBar extends StatelessWidget {
               for (final effort in availableLevels)
                 AppSegmentedItem<ThinkingEffort>(
                   value: effort,
-                  label: _localizedEffortLabel(l10n, effort),
+                  label: thinkingEffortLabelOf(l10n, effort),
                 ),
             ],
             selectedValue: currentEffort,

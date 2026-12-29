@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// Supported export formats for redacted diagnostic bundles.
 enum DiagnosticExportFormat { txt, json }
 
 /// Resolved storage directory entry for the diagnostics inspector.
+@immutable
 final class DiagnosticDirectoryEntry {
   final String key;
   final String path;
@@ -21,6 +24,7 @@ final class DiagnosticDirectoryEntry {
 }
 
 /// Sanitized storage and secret-store health snapshot surfaced to Settings UI.
+@immutable
 final class AppDiagnosticsSnapshot {
   final DateTime capturedAt;
   final List<DiagnosticDirectoryEntry> directories;

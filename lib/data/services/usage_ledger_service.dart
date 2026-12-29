@@ -5,6 +5,7 @@ import 'dart:isolate';
 
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
 import 'package:novelai_harness/data/services/coalesced_json_writer.dart';
 import 'package:path/path.dart' as p;
@@ -132,7 +133,7 @@ class UsageLedgerService {
         final archModel = _mapOf(
           archProvider.putIfAbsent(evModel, () => <String, dynamic>{}),
         );
-        final prevRequests = (archModel['requests'] as num?)?.toInt() ?? 0;
+        final prevRequests = readJsonInt(archModel, 'requests');
         final prevUsage = TokenUsage.fromJson(archModel);
         archProvider[evModel] = {
           ...prevUsage.add(evUsage).toJson(),
@@ -164,7 +165,7 @@ class UsageLedgerService {
         final modelsMap = _mapOf(provEntry.value);
         for (final modelEntry in modelsMap.entries) {
           final leaf = _mapOf(modelEntry.value);
-          final reqs = (leaf['requests'] as num?)?.toInt() ?? 0;
+          final reqs = readJsonInt(leaf, 'requests');
           if (reqs <= 0) continue;
           final usage = TokenUsage.fromJson(leaf);
 
@@ -262,7 +263,7 @@ class UsageLedgerService {
         final evDay = evicted['day'] as String? ?? '';
         final evSource = evicted['source'] as String? ?? ImageGenSource.novelai;
         final evModel = evicted['model'] as String? ?? 'unknown';
-        final evCount = (evicted['count'] as num?)?.toInt() ?? 1;
+        final evCount = readJsonInt(evicted, 'count', 1);
         if (evCount <= 0) continue;
         final evOpusFree = evicted['opusFree'] as bool? ?? false;
 
@@ -275,9 +276,9 @@ class UsageLedgerService {
         final archModel = _mapOf(
           archSource.putIfAbsent(evModel, () => <String, dynamic>{}),
         );
-        final prevCount = (archModel['count'] as num?)?.toInt() ?? 0;
-        final prevFree = (archModel['opusFree'] as num?)?.toInt() ?? 0;
-        final prevPaid = (archModel['paid'] as num?)?.toInt() ?? 0;
+        final prevCount = readJsonInt(archModel, 'count');
+        final prevFree = readJsonInt(archModel, 'opusFree');
+        final prevPaid = readJsonInt(archModel, 'paid');
         archSource[evModel] = {
           'count': prevCount + evCount,
           'opusFree': prevFree + (evOpusFree ? evCount : 0),
@@ -334,11 +335,12 @@ class UsageLedgerService {
         final modelsMap = _mapOf(srcEntry.value);
         for (final modelEntry in modelsMap.entries) {
           final leaf = _mapOf(modelEntry.value);
-          final count = (leaf['count'] as num?)?.toInt() ?? 0;
+          final count = readJsonInt(leaf, 'count');
           if (count <= 0) continue;
-          final free = (leaf['opusFree'] as num?)?.toInt() ?? 0;
+          final free = readJsonInt(leaf, 'opusFree');
           final paid =
-              (leaf['paid'] as num?)?.toInt() ?? (count - free).clamp(0, count);
+              readJsonNullableInt(leaf, 'paid') ??
+              (count - free).clamp(0, count);
           accumulate(source, modelEntry.key, count, free, paid);
         }
       }
@@ -351,7 +353,7 @@ class UsageLedgerService {
       if (startDay != null && day.compareTo(startDay) < 0) continue;
       final source = record['source'] as String? ?? ImageGenSource.novelai;
       final model = record['model'] as String? ?? 'unknown';
-      final count = (record['count'] as num?)?.toInt() ?? 1;
+      final count = readJsonInt(record, 'count', 1);
       if (count <= 0) continue;
       final free = (record['opusFree'] as bool? ?? false) ? count : 0;
       final paid = count - free;
@@ -602,7 +604,7 @@ class UsageLedgerService {
           for (final modEntry in rModels.entries) {
             final mod = modEntry.key;
             final rLeaf = _staticMapOf(modEntry.value);
-            final rReqs = (rLeaf['requests'] as num?)?.toInt() ?? 0;
+            final rReqs = readJsonInt(rLeaf, 'requests');
             final rUsage = TokenUsage.fromJson(rLeaf);
             final lLeaf = lProv[mod];
             if (lLeaf is! Map<Object?, Object?>) {
@@ -610,7 +612,7 @@ class UsageLedgerService {
               changes++;
             } else {
               final lMap = Map<String, dynamic>.from(lLeaf);
-              final lReqs = (lMap['requests'] as num?)?.toInt() ?? 0;
+              final lReqs = readJsonInt(lMap, 'requests');
               final lUsage = TokenUsage.fromJson(lMap);
               // 归档数据无单条去重键，取较大值避免重复累加放大账单
               if (rReqs > lReqs || rUsage.total > lUsage.total) {
@@ -651,10 +653,10 @@ class UsageLedgerService {
           for (final modEntry in rModels.entries) {
             final mod = modEntry.key;
             final rLeaf = _staticMapOf(modEntry.value);
-            final rCount = (rLeaf['count'] as num?)?.toInt() ?? 0;
-            final rFree = (rLeaf['opusFree'] as num?)?.toInt() ?? 0;
+            final rCount = readJsonInt(rLeaf, 'count');
+            final rFree = readJsonInt(rLeaf, 'opusFree');
             final rPaid =
-                (rLeaf['paid'] as num?)?.toInt() ??
+                readJsonNullableInt(rLeaf, 'paid') ??
                 (rCount - rFree).clamp(0, rCount);
             final lLeaf = lSrc[mod];
             if (lLeaf is! Map<Object?, Object?>) {
@@ -662,9 +664,9 @@ class UsageLedgerService {
               changes++;
             } else {
               final lMap = Map<String, dynamic>.from(lLeaf);
-              final lCount = (lMap['count'] as num?)?.toInt() ?? 0;
-              final lFree = (lMap['opusFree'] as num?)?.toInt() ?? 0;
-              final lPaid = (lMap['paid'] as num?)?.toInt() ?? 0;
+              final lCount = readJsonInt(lMap, 'count');
+              final lFree = readJsonInt(lMap, 'opusFree');
+              final lPaid = readJsonInt(lMap, 'paid');
               if (rCount > lCount) {
                 lSrc[mod] = {
                   'count': rCount,
@@ -726,7 +728,7 @@ class UsageLedgerService {
     try {
       final decoded = jsonDecode(file.readAsStringSync());
       if (decoded is Map<String, dynamic>) {
-        if ((decoded['version'] as num? ?? 1) < 2) {
+        if (readJsonInt(decoded, 'version', 1) < 2) {
           _migrateLegacyUsage(decoded);
         }
         return {

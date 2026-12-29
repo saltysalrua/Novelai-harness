@@ -319,7 +319,7 @@ class CloudSyncStatusCard extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: emblemColor.withValues(alpha: 0.12),
+                    color: emblemColor.withValues(alpha: AppOpacity.tintMedium),
                     borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                   alignment: Alignment.center,
@@ -532,7 +532,7 @@ class CloudSyncStatusCard extends StatelessWidget {
       icon: Icons.error_outline_rounded,
       accent: colors.error,
       background: colors.errorSurface.withValues(alpha: 0.8),
-      borderColor: colors.error.withValues(alpha: 0.35),
+      borderColor: colors.error.withValues(alpha: AppOpacity.borderActive),
       message: message,
       trailing: AppIconButton(
         icon: Icons.copy_rounded,
@@ -691,7 +691,9 @@ class CloudSyncWarningBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.warning.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: colors.warning.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: colors.warning.withValues(alpha: AppOpacity.borderActive),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -109,7 +109,9 @@ class AppEmptyState extends StatelessWidget {
               child: Icon(
                 icon,
                 size: effectiveIconSize,
-                color: iconColor ?? colors.textMuted.withValues(alpha: 0.5),
+                color:
+                    iconColor ??
+                    colors.textMuted.withValues(alpha: AppOpacity.half),
               ),
             ),
             SizedBox(height: isCompact ? AppSpacing.sm : AppSpacing.md),

@@ -56,7 +56,7 @@ class TagCategoryPill extends StatelessWidget {
       curve: AppMotionCurves.smoothOut,
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: AppOpacity.tintMedium),
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Text(

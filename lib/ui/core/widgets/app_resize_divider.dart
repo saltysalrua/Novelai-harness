@@ -441,7 +441,7 @@ class _AppResizeDividerState extends State<AppResizeDivider> {
     final handleColor = _isDragging || _showFocusHighlight
         ? colors.borderFocus
         : (isActive
-              ? colors.primary.withValues(alpha: 0.65)
+              ? colors.primary.withValues(alpha: AppOpacity.mutedFill)
               : colors.borderHover);
 
     final Widget handle = showHandle

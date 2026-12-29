@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/services/cloud_sync/cloud_sync_transport.dart';
@@ -530,7 +531,7 @@ class PromptLibrarySyncService {
         .get(uri, headers: _authHeaders(config))
         .timeout(_requestTimeout);
     final data = _decodeJsonResponse(resp);
-    final revision = (data['revision'] as num?)?.toInt() ?? 0;
+    final revision = readJsonInt(data, 'revision');
     final rawEntries = data['entries'];
     final entries = <RemotePromptEntryRecord>[];
     if (rawEntries is List) {
@@ -600,7 +601,7 @@ class PromptLibrarySyncService {
           .timeout(const Duration(seconds: 60));
       try {
         final data = _decodeJsonResponse(resp);
-        return (data['revision'] as num?)?.toInt() ?? 0;
+        return readJsonInt(data, 'revision');
       } on PromptLibrarySyncException catch (e) {
         _rethrowPushError(e, records);
       }
@@ -635,7 +636,7 @@ class PromptLibrarySyncService {
             .timeout(const Duration(seconds: 60));
         try {
           final data = _decodeJsonResponse(resp);
-          final rev = (data['revision'] as num?)?.toInt() ?? 0;
+          final rev = readJsonInt(data, 'revision');
           if (rev > latestRevision) latestRevision = rev;
         } on PromptLibrarySyncException catch (e) {
           _rethrowPushError(e, slice);

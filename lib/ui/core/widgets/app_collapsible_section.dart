@@ -238,7 +238,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           decoration: BoxDecoration(
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
             color: _isHeaderHovered
-                ? colors.mutedBackground.withValues(alpha: 0.55)
+                ? colors.mutedBackground.withValues(alpha: AppOpacity.mutedSoft)
                 : colors.mutedBackground.withValues(alpha: 0),
             borderRadius: widget.isCard
                 ? null

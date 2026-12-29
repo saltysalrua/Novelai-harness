@@ -528,14 +528,11 @@ class _PromptSeriesAssignDialogState extends State<PromptSeriesAssignDialog> {
         ),
       ),
       const SizedBox(height: AppSpacing.xsSm),
-      TextField(
+      AppTextField(
         controller: _nameController,
         autofocus: currentName.isEmpty,
         style: TextStyle(fontSize: 13, color: colors.textPrimary),
-        decoration: appSoftInputDecoration(
-          context,
-          hintText: l10n.librarySeriesNameHint,
-        ),
+        hintText: l10n.librarySeriesNameHint,
         onSubmitted: (_) {
           if (widget.singleEntryMode && currentName.isNotEmpty) {
             _submit();

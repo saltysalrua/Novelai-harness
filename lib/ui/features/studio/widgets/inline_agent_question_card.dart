@@ -579,44 +579,33 @@ class _InlineAgentQuestionCardState extends State<InlineAgentQuestionCard>
 
         if (question.allowCustomInput && !isSingleBinaryConfirm) ...[
           const SizedBox(height: AppSpacing.sm),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              boxShadow: context.shadowControl,
+          AppTextField(
+            controller: _customControllers[qIndex],
+            style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
+            textInputAction: isLastPage
+                ? TextInputAction.done
+                : TextInputAction.next,
+            hintText: context.l10n.askCardCustomInputHint,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
             ),
-            child: TextField(
-              controller: _customControllers[qIndex],
-              style: TextStyle(fontSize: 12.5, color: colors.textPrimary),
-              textInputAction: isLastPage
-                  ? TextInputAction.done
-                  : TextInputAction.next,
-              onChanged: (_) {
-                _autoAdvanceTimer?.cancel();
-                setState(() {});
-              },
-              onSubmitted: (_) {
-                if (!isLastPage && _isQuestionAnswered(qIndex)) {
-                  _goToPage(qIndex + 1);
-                } else if (_isAllAnswered) {
-                  _submit();
-                } else {
-                  final nextUnanswered = _findFirstUnansweredIndex(
-                    after: qIndex,
-                  );
-                  if (nextUnanswered != null) {
-                    _goToPage(nextUnanswered);
-                  }
+            onChanged: (_) {
+              _autoAdvanceTimer?.cancel();
+              setState(() {});
+            },
+            onSubmitted: (_) {
+              if (!isLastPage && _isQuestionAnswered(qIndex)) {
+                _goToPage(qIndex + 1);
+              } else if (_isAllAnswered) {
+                _submit();
+              } else {
+                final nextUnanswered = _findFirstUnansweredIndex(after: qIndex);
+                if (nextUnanswered != null) {
+                  _goToPage(nextUnanswered);
                 }
-              },
-              decoration: appSoftInputDecoration(
-                context,
-                hintText: context.l10n.askCardCustomInputHint,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-              ),
-            ),
+              }
+            },
           ),
         ],
       ],
@@ -661,7 +650,7 @@ class _BinaryConfirmTileState extends State<_BinaryConfirmTile> {
     final Color? borderColor = widget.isPrimary
         ? (context.isFlatShadowMode || _hovered
               ? accent.withValues(alpha: _hovered ? 0.6 : 0.42)
-              : accent.withValues(alpha: 0.25))
+              : accent.withValues(alpha: AppOpacity.borderSubtle))
         : (fallbackBorder != null
               ? (_hovered ? colors.borderHover : fallbackBorder)
               : null);
