@@ -196,10 +196,10 @@ class LoadSkillTool extends AgentTool {
     final resourceMode = paths.isNotEmpty || listResources;
     final offset = args['offset'] == null
         ? 0
-        : parseNullableIntArg(args['offset']);
+        : parseExactIntArg(args['offset']);
     final limit = args['limit'] == null
         ? (listResources ? 60 : 4000)
-        : parseNullableIntArg(args['limit']);
+        : parseExactIntArg(args['limit']);
     if (offset == null ||
         offset < 0 ||
         limit == null ||

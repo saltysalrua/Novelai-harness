@@ -26,6 +26,15 @@ String? parseOptionalStringArg(Object? raw) {
   };
 }
 
+/// 编号、分页等不可截断的参数只接受整数值或十进制整数字符串。
+int? parseExactIntArg(Object? raw) => switch (raw) {
+  final int value => value,
+  final double value when value.isFinite && value == value.toInt() =>
+    value.toInt(),
+  final String text => int.tryParse(text.trim(), radix: 10),
+  _ => null,
+};
+
 /// 安全读取可选整型参数（兼容 int / num / 数字字符串；无法解析时返回 `null`）。
 int? parseNullableIntArg(Object? raw) {
   return switch (raw) {

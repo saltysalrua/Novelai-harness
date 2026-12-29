@@ -73,7 +73,7 @@ class ContextMemoryTool extends AgentTool {
     if (args['offset'] == null) {
       offset = 0;
     } else {
-      final parsedOffset = parseNullableIntArg(args['offset']);
+      final parsedOffset = parseExactIntArg(args['offset']);
       if (parsedOffset == null || parsedOffset < 0) {
         return _error(toolCallId, 'offset 必须是非负整数');
       }
@@ -81,7 +81,7 @@ class ContextMemoryTool extends AgentTool {
     }
 
     try {
-      switch (parseTextArg(args['action'])) {
+      switch (args['action']) {
         case 'list':
           final replies = harness.messages
               .where((m) => m.replyNumber != null)
@@ -271,7 +271,7 @@ class ContextMemoryTool extends AgentTool {
   ({List<int> ids, String? error}) _resolveIds(Map<String, dynamic> args) {
     final result = <int>{};
     if (args['id'] != null) {
-      final parsed = parseNullableIntArg(args['id']);
+      final parsed = parseExactIntArg(args['id']);
       if (parsed == null || parsed < 1) {
         return (ids: const [], error: 'id 必须是正整数（或正整数数组）');
       }
@@ -281,7 +281,7 @@ class ContextMemoryTool extends AgentTool {
     if (many != null) {
       if (many is! List) return (ids: const [], error: 'ids 必须是整数数组');
       for (final item in many) {
-        final parsed = parseNullableIntArg(item);
+        final parsed = parseExactIntArg(item);
         if (parsed == null || parsed < 1) {
           return (ids: const [], error: 'ids 必须是正整数（或正整数数组）');
         }
