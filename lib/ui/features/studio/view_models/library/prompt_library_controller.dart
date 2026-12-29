@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -97,12 +98,17 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   DateTime? _lastSyncAt;
   PromptLibrarySyncResult? _lastSyncResult;
   String? _lastSyncError;
-  Timer? _autoSyncDebounceTimer;
+  late final DebouncedAction _autoSyncDebounce = DebouncedAction(
+    delay: const Duration(seconds: 5),
+    isAlive: () => isAlive,
+  );
   Timer? _autoSyncPeriodicTimer;
-  Timer? _vectorSyncDebounceTimer;
+  late final DebouncedAction _vectorSyncDebounce = DebouncedAction(
+    delay: const Duration(seconds: 2),
+    isAlive: () => isAlive,
+  );
   bool _pendingAutoSync = false;
   int _autoSyncSuppressionCount = 0;
-  Duration _autoSyncDebounceDelay = const Duration(seconds: 5);
 
   bool get isAutoSyncSuppressed => _autoSyncSuppressionCount > 0;
 
@@ -237,7 +243,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   }
 
   void setAutoSyncDebounceDelay(Duration delay) {
-    _autoSyncDebounceDelay = delay;
+    _autoSyncDebounce.delay = delay;
   }
 
   /// 切换词库排序模式并持久化
@@ -946,12 +952,10 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   @override
   void dispose() {
     markDisposed();
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = null;
+    _autoSyncDebounce.dispose();
     _autoSyncPeriodicTimer?.cancel();
     _autoSyncPeriodicTimer = null;
-    _vectorSyncDebounceTimer?.cancel();
-    _vectorSyncDebounceTimer = null;
+    _vectorSyncDebounce.dispose();
     _entriesReloadGuard.invalidate();
     _inboxReloadGuard.invalidate();
     _vectorService.releaseMemoryCache();

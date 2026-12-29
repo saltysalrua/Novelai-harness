@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'dart:io' show File;
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/widgets/evicting_image_state_mixin.dart';
 
 /// 带滞回死区的离散 2 的幂缩放 LOD 计算：
 /// - 升档阈值：scale >= currentLod * 1.25（避免 1.0 -> 1.01 首帧即跳档）
@@ -60,13 +61,16 @@ class AppBoundedImage extends StatefulWidget {
   State<AppBoundedImage> createState() => _AppBoundedImageState();
 }
 
-class _AppBoundedImageState extends State<AppBoundedImage> {
-  late ImageProvider _provider;
-  final Set<ImageProvider> _pendingEvictions = <ImageProvider>{};
-  bool _evictionScheduled = false;
-  bool _hasRenderedCurrentSource = false;
+class _AppBoundedImageState extends State<AppBoundedImage>
+    with EvictingImageStateMixin<AppBoundedImage> {
+  @override
+  bool get evictOnDispose => widget.evictOnDispose;
 
-  ImageProvider _createProvider() {
+  @override
+  bool get holdGaplessPlayback => true;
+
+  @override
+  ImageProvider createImageProvider() {
     final path = widget.filePath;
     final ImageProvider base = path != null
         ? FileImage(File(path))
@@ -81,96 +85,24 @@ class _AppBoundedImageState extends State<AppBoundedImage> {
     );
   }
 
-  void _evictPendingNow() {
-    if (_pendingEvictions.isEmpty) return;
-    final toEvict = _pendingEvictions.toList(growable: false);
-    _pendingEvictions.clear();
-    for (final stale in toEvict) {
-      unawaited(stale.evict());
-    }
-  }
-
-  void _scheduleEvictPending() {
-    if (_evictionScheduled || _pendingEvictions.isEmpty) return;
-    _evictionScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _evictionScheduled = false;
-      _evictPendingNow();
-    });
-  }
+  @override
+  bool hasImageSourceChanged(covariant AppBoundedImage oldWidget) =>
+      oldWidget.filePath != widget.filePath ||
+      !identical(oldWidget.bytes, widget.bytes);
 
   @override
-  void initState() {
-    super.initState();
-    _provider = _createProvider();
-  }
-
-  @override
-  void didUpdateWidget(covariant AppBoundedImage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.evictOnDispose) {
-      _pendingEvictions.clear();
-    }
-    final sourceChanged =
-        oldWidget.filePath != widget.filePath ||
-        !identical(oldWidget.bytes, widget.bytes);
-    if (sourceChanged ||
-        oldWidget.cacheWidth != widget.cacheWidth ||
-        oldWidget.cacheHeight != widget.cacheHeight) {
-      if (sourceChanged) {
-        _hasRenderedCurrentSource = false;
-      }
-      final stale = _provider;
-      _provider = _createProvider();
-      if (widget.evictOnDispose) {
-        _pendingEvictions.remove(_provider);
-        if (_provider != stale) {
-          _pendingEvictions.add(stale);
-        }
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    if (widget.evictOnDispose) {
-      _evictPendingNow();
-      unawaited(_provider.evict());
-    } else {
-      _pendingEvictions.clear();
-    }
-    super.dispose();
-  }
+  bool hasImageDecodeSizeChanged(covariant AppBoundedImage oldWidget) =>
+      oldWidget.cacheWidth != widget.cacheWidth ||
+      oldWidget.cacheHeight != widget.cacheHeight;
 
   @override
   Widget build(BuildContext context) {
     return Image(
-      image: _provider,
+      image: imageProvider,
       fit: widget.fit,
       gaplessPlayback: true,
       filterQuality: widget.filterQuality,
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        final hasNewFrame = wasSynchronouslyLoaded || frame != null;
-        if (hasNewFrame) {
-          _hasRenderedCurrentSource = true;
-          if (widget.evictOnDispose && _pendingEvictions.isNotEmpty) {
-            _scheduleEvictPending();
-          }
-        }
-        final externalBuilder = widget.frameBuilder;
-        if (externalBuilder != null) {
-          // 同源图片首帧落地后，gaplessPlayback 已在 child (RawImage) 内无缝保留旧纹理，
-          // 仅因 cacheWidth/cacheHeight 换档或依赖变化导致 frame 瞬时为 null 时不再回退占位，消除闪烁。
-          final holdGaplessFrame = !hasNewFrame && _hasRenderedCurrentSource;
-          return externalBuilder(
-            context,
-            child,
-            holdGaplessFrame ? 0 : frame,
-            wasSynchronouslyLoaded || holdGaplessFrame,
-          );
-        }
-        return child;
-      },
+      frameBuilder: buildEvictingFrameBuilder(widget.frameBuilder),
       errorBuilder: widget.errorBuilder,
     );
   }

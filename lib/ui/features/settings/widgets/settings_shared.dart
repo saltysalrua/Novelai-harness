@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
+import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 
 /// 统一设置页布局度量：与绘画设置页保持一致的居中宽、左右留白、顶底留白与双列断点。
@@ -26,6 +28,84 @@ abstract final class SettingsPageMetrics {
 
   static double topPadding({required bool showSegmentBar}) =>
       showSegmentBar ? 2.0 : AppSpacing.lg;
+}
+
+/// 分段设置页子页面构建器，接收由 [SettingsPageMetrics] 统一计算的水平与顶部留白。
+typedef SettingsSegmentedPageBuilder =
+    Widget Function(
+      BuildContext context,
+      int index,
+      double horizontalPadding,
+      double topPadding,
+    );
+
+/// 统一分段设置页外壳：封装响应式留白、可选子分段条与 [AppPageStack] 切页容器。
+class SettingsSegmentedTabScaffold<T extends Enum> extends StatelessWidget {
+  final bool showSegmentBar;
+  final List<AppSegmentedItem<T>> items;
+  final T selectedValue;
+  final ValueChanged<T> onValueChanged;
+  final int itemCount;
+  final SettingsSegmentedPageBuilder itemBuilder;
+  final double maxContentWidth;
+  final bool scrollableSegmentBar;
+
+  const SettingsSegmentedTabScaffold({
+    super.key,
+    required this.showSegmentBar,
+    required this.items,
+    required this.selectedValue,
+    required this.onValueChanged,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.maxContentWidth = SettingsPageMetrics.formMaxWidth,
+    this.scrollableSegmentBar = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleSegmentBar = showSegmentBar && items.length > 1;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final hPad = SettingsPageMetrics.horizontalPadding(
+          constraints.maxWidth,
+          maxContentWidth: maxContentWidth,
+        );
+        final topPad = SettingsPageMetrics.topPadding(
+          showSegmentBar: visibleSegmentBar,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (visibleSegmentBar)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  hPad,
+                  AppSpacing.md,
+                  hPad,
+                  AppSpacing.mdLg,
+                ),
+                child: AppSegmentedCardBar<T>(
+                  highlightSelectedIcon: true,
+                  scrollable: scrollableSegmentBar,
+                  items: items,
+                  selectedValue: selectedValue,
+                  onValueChanged: onValueChanged,
+                ),
+              ),
+            Expanded(
+              child: AppPageStack(
+                index: selectedValue.index,
+                itemCount: itemCount,
+                itemBuilder: (context, index) =>
+                    itemBuilder(context, index, hPad, topPad),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 /// 统一设置页宽屏双列 / 窄屏单列响应式容器（与绘画页「保护与模式 / 模型与采样器」同款节奏）。

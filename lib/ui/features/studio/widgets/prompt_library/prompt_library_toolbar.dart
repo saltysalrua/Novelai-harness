@@ -68,8 +68,55 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
           onClear: () => _applySearchQuery(''),
         );
 
-        // 移动端紧凑壳层：顶部栏已展示「词库」标题，此处合并为单行搜索+操作条释放纵向空间
+        // 移动端紧凑壳层：顶部栏已展示「词库」标题，宽屏单行合并，窄屏 (< 520px) 拆为双行释放搜索框宽度
         if (widget.compact) {
+          final isCompactNarrow = constraints.maxWidth < 520;
+          if (isCompactNarrow) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.smMd,
+                AppSpacing.sm,
+                AppSpacing.smMd,
+                AppSpacing.xsSm,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (widget.onExpandSidebar != null) ...[
+                        AppIconButton(
+                          key: const Key('library_expand_sidebar_button'),
+                          icon: Icons.keyboard_double_arrow_right_rounded,
+                          size: 30,
+                          iconSize: 17,
+                          variant: AppIconButtonVariant.ghost,
+                          tooltip: l10n.sidebarExpandTooltip,
+                          onPressed: widget.onExpandSidebar,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                      ],
+                      Expanded(child: SizedBox(height: 34, child: searchField)),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xsSm),
+                  Row(
+                    children: [
+                      _buildSortControl(context, compact: true),
+                      _buildGroupSeriesToggleButton(context, compact: true),
+                      _buildOrganizerLogToggleButton(context, compact: true),
+                      _buildSyncButton(context, compact: true),
+                      const Spacer(),
+                      _buildManageMenu(context, compact: true),
+                      const SizedBox(width: AppSpacing.xsSm),
+                      _buildNewComboButton(context, compact: true),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }
+
           return Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.smMd,

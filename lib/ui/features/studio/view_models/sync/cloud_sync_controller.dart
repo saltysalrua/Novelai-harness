@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
@@ -47,9 +48,8 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void _scheduleLocalConfigTimestampRecord() {
     if (!syncConfig.isConfigured) return;
-    _localConfigTrackTimer?.cancel();
-    _localConfigTrackTimer = Timer(const Duration(milliseconds: 400), () {
-      if (!isAlive || _isApplyingRemote) return;
+    _localConfigTrackDebounce.schedule(() {
+      if (_isApplyingRemote) return;
       unawaited(
         _syncService.recordLocalConfigChange(_host.readConfig()).catchError((
           Object error,
@@ -83,9 +83,16 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   final AsyncRequestGuard _remoteConfigApplyGuard = AsyncRequestGuard();
   List<CloudSyncHistoryRecord> _history = const [];
 
-  Timer? _autoSyncDebounceTimer;
+  late final DebouncedAction _autoSyncDebounce = DebouncedAction(
+    delay: _debounceDelay,
+    isAlive: () => isAlive,
+    onFire: () => unawaited(_runAutoSync()),
+  );
   Timer? _autoSyncPeriodicTimer;
-  Timer? _localConfigTrackTimer;
+  late final DebouncedAction _localConfigTrackDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 400),
+    isAlive: () => isAlive,
+  );
   bool _pendingAutoSync = false;
   final Duration _debounceDelay = const Duration(seconds: 8);
   final Duration _minAutoCooldown = const Duration(seconds: 30);
@@ -368,8 +375,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       canRunAutoSync: canRunAutoSync,
       intervalMinutes: syncConfig.normalizedAutoSyncIntervalMinutes,
       onDisabled: () {
-        _autoSyncDebounceTimer?.cancel();
-        _autoSyncDebounceTimer = null;
+        _autoSyncDebounce.cancel();
         _pendingAutoSync = false;
       },
       onPeriodicTrigger: _runAutoSync,
@@ -386,10 +392,7 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
       _pendingAutoSync = true;
       return;
     }
-    _autoSyncDebounceTimer?.cancel();
-    _autoSyncDebounceTimer = Timer(_debounceDelay, () {
-      unawaited(_runAutoSync());
-    });
+    _autoSyncDebounce.schedule();
   }
 
   Future<void> _runAutoSync({bool ignoreCooldown = false}) async {
@@ -433,9 +436,9 @@ class CloudSyncController extends ChangeNotifier with SafeChangeNotifierMixin {
   void dispose() {
     markDisposed();
     _syncChangeBus?.removeListener(_onLocalDirty);
-    _autoSyncDebounceTimer?.cancel();
+    _autoSyncDebounce.dispose();
     _autoSyncPeriodicTimer?.cancel();
-    _localConfigTrackTimer?.cancel();
+    _localConfigTrackDebounce.dispose();
     super.dispose();
   }
 }

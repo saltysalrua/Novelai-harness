@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
@@ -17,6 +15,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_snackbar.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/history_thumbnail_slot.dart';
 
 /// 自由画板的浮动覆层组：拖入高亮指示器、顶部居中工具坞与底部右下角退出/发送操作坞
 class BoardFloatingOverlays extends StatelessWidget {
@@ -215,17 +214,10 @@ Future<void> showMobileBoardHistoryReferenceSheet(
               itemBuilder: (_, index) {
                 final item = gallery[index];
                 final isSelected = item.id == selectedId;
-                return ValueListenableBuilder<Map<String, Uint8List>>(
-                  valueListenable: viewModel.canvas.thumbnailBytesNotifier,
-                  builder: (context, _, _) {
-                    final thumb =
-                        viewModel.canvas.getThumbnailBytes(item) ??
-                        (item.bytes.isNotEmpty ? item.bytes : null);
-                    if (thumb == null &&
-                        item.displayFilePath != null &&
-                        item.displayFilePath!.isNotEmpty) {
-                      unawaited(viewModel.canvas.ensureThumbnailLoaded(item));
-                    }
+                return HistoryThumbnailSlot(
+                  viewModel: viewModel,
+                  item: item,
+                  builder: (context, thumb) {
                     return AppTactileSurface(
                       tier: AppTactileTier.card,
                       onTap: () {

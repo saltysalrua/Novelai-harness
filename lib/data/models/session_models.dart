@@ -228,8 +228,6 @@ class SessionBranchOverview {
   });
 
   int get totalBranches => branches.length;
-  bool get hasMultipleBranches =>
-      branches.length > 1 || continuationBranches.isNotEmpty;
 }
 
 /// `.context.json` 中保留的叶子指针键：记录当前活跃分支的末端条目 ID，

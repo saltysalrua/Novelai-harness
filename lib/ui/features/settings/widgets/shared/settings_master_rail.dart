@@ -133,7 +133,9 @@ class SettingsMasterRailRow extends StatelessWidget {
         vertical: AppSpacing.sm,
       ),
       backgroundColor: isSelected ? colors.primaryTint : Colors.transparent,
-      hoverColor: isSelected ? colors.primaryTint : colors.cardBackground,
+      hoverColor: isSelected
+          ? colors.primaryTint
+          : context.groupedRowHoverColor,
       semanticButton: true,
       semanticSelected: isSelected,
       child: Row(

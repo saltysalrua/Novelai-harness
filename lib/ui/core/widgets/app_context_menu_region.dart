@@ -111,7 +111,9 @@ class _AppContextMenuRoute extends PopupRoute<void> {
 
   bool get _reduceMotion {
     final navContext = navigator?.context;
-    return navContext != null && MediaQuery.disableAnimationsOf(navContext);
+    return navContext != null
+        ? AppMotion.shouldReduceMotion(navContext)
+        : AppMotion.reduceMotionOverride;
   }
 
   @override

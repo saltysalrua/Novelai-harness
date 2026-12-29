@@ -833,28 +833,29 @@ class _PipelineStepCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onTap: canTruncateResult
-                        ? () => onToggleKey(resultToggleKey)
-                        : null,
-                    child: _AlignedActionContent(
-                      child: SelectableText(
-                        displayOutput,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontFamily: AppTheme.monoFontFamily,
-                          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                          color: status == PipelineStepStatus.failed
-                              ? colors.error
-                              : colors.textSecondary,
-                          height: 1.45,
-                          leadingDistribution: TextLeadingDistribution.even,
-                        ),
+                  child: _AlignedActionContent(
+                    child: SelectableText(
+                      displayOutput,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        color: status == PipelineStepStatus.failed
+                            ? colors.error
+                            : colors.textSecondary,
+                        height: 1.45,
+                        leadingDistribution: TextLeadingDistribution.even,
                       ),
                     ),
                   ),
                 ),
+                if (canTruncateResult) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  _ToolExpandToggleButton(
+                    isExpanded: isResultExpanded,
+                    onPressed: () => onToggleKey(resultToggleKey),
+                  ),
+                ],
                 const SizedBox(width: AppSpacing.xs),
                 SelectionContainer.disabled(
                   child: MessageCopyButton(
@@ -970,8 +971,10 @@ class _ToolCompactKeyValueList extends StatelessWidget {
           : formatted;
 
       row = Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+        crossAxisAlignment: canTruncate
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.baseline,
+        textBaseline: canTruncate ? null : TextBaseline.alphabetic,
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 56, maxWidth: 108),
@@ -983,13 +986,14 @@ class _ToolCompactKeyValueList extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.smMd),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: canTruncate ? () => onToggleKey(toggleKey) : null,
-              child: SelectableText(displayValue, style: valueStyle),
+          Expanded(child: SelectableText(displayValue, style: valueStyle)),
+          if (canTruncate) ...[
+            const SizedBox(width: AppSpacing.xs),
+            _ToolExpandToggleButton(
+              isExpanded: isExpanded,
+              onPressed: () => onToggleKey(toggleKey),
             ),
-          ),
+          ],
         ],
       );
     } else {
@@ -1124,20 +1128,26 @@ class _ToolCompactKeyValueList extends StatelessWidget {
               ),
             ),
           ],
-          if (!isExpanded && value.length > _maxInlineBatchObjects)
+          if (value.length > _maxInlineBatchObjects)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () => onToggleKey(toggleKey),
-                child: Text(
-                  '+${value.length - _maxInlineBatchObjects} …',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: colors.textMuted,
-                    height: 1.4,
+              child: Row(
+                children: [
+                  if (!isExpanded)
+                    Text(
+                      '+${value.length - _maxInlineBatchObjects} …',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                  if (!isExpanded) const SizedBox(width: AppSpacing.xs),
+                  _ToolExpandToggleButton(
+                    isExpanded: isExpanded,
+                    onPressed: () => onToggleKey(toggleKey),
                   ),
-                ),
+                ],
               ),
             ),
         ],
@@ -1175,19 +1185,60 @@ class _ToolCompactKeyValueList extends StatelessWidget {
     final display = canTruncate && !isExpanded
         ? '${formatted.substring(0, _truncateCharLimit)}…'
         : formatted;
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onTap: canTruncate ? () => onToggleKey(toggleKey) : null,
-      child: SelectableText(
-        display,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontFamily: AppTheme.monoFontFamily,
-          fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-          color: colors.textPrimary,
-          height: 1.45,
-          leadingDistribution: TextLeadingDistribution.even,
+    final selectable = SelectableText(
+      display,
+      style: TextStyle(
+        fontSize: 11.5,
+        fontFamily: AppTheme.monoFontFamily,
+        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+        color: colors.textPrimary,
+        height: 1.45,
+        leadingDistribution: TextLeadingDistribution.even,
+      ),
+    );
+    if (!canTruncate) return selectable;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: selectable),
+        const SizedBox(width: AppSpacing.xs),
+        _ToolExpandToggleButton(
+          isExpanded: isExpanded,
+          onPressed: () => onToggleKey(toggleKey),
         ),
+      ],
+    );
+  }
+}
+
+class _ToolExpandToggleButton extends StatelessWidget {
+  final bool isExpanded;
+  final VoidCallback onPressed;
+
+  const _ToolExpandToggleButton({
+    required this.isExpanded,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    final tooltip = isExpanded
+        ? (l10n?.chatToolCollapseValue ?? 'Collapse')
+        : (l10n?.chatToolExpandValue ?? 'Expand');
+    return SelectionContainer.disabled(
+      child: AppIconButton(
+        icon: isExpanded
+            ? Icons.expand_less_rounded
+            : Icons.expand_more_rounded,
+        tooltip: tooltip,
+        size: 22,
+        iconSize: 13.5,
+        radius: AppRadius.sm,
+        variant: AppIconButtonVariant.ghost,
+        iconColor: colors.textMuted,
+        onPressed: onPressed,
       ),
     );
   }

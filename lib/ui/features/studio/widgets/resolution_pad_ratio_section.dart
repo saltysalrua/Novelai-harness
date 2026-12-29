@@ -543,6 +543,7 @@ class _SavedResolutionChipState extends State<_SavedResolutionChip> {
               ? colors.primaryTint
               : colors.cardBackground,
           hoverColor: isCurrent ? colors.primaryTint : colors.mutedBackground,
+          borderColor: context.flatFallbackBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,
           semanticSelected: isCurrent,
@@ -884,6 +885,7 @@ class _ResolutionGridCell extends StatelessWidget {
           ? colors.primaryTint
           : (dimmed ? colors.mutedBackground : colors.cardBackground),
       hoverColor: selected ? colors.primaryTint : colors.mutedBackground,
+      borderColor: dimmed ? null : context.flatFallbackBorderColor,
       boxShadow: dimmed ? null : context.shadowControl,
       semanticButton: true,
       semanticSelected: selected,

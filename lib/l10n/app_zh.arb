@@ -3517,6 +3517,8 @@
       }
     }
   },
+  "chatToolExpandValue": "展开",
+  "chatToolCollapseValue": "收起",
   "organizerLogFallbackToolCall": "调用工具",
   "organizerLogFallbackToolResult": "工具结果",
   "organizerLogFallbackError": "整理出错",

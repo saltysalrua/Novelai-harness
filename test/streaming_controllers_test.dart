@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_blocks.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/agent_chat_messages.dart';
@@ -465,6 +468,118 @@ void main() {
       expect(sanitizer.committedBlocks, isNotEmpty);
       expect(sanitizer.totalScannedChars, lessThanOrEqualTo(fullText.length));
       expect(sw.elapsedMilliseconds, lessThan(200));
+    });
+  });
+
+  group('DebouncedAction', () {
+    test('schedule 尾沿防抖取消前序计时并只执行最后一次回调', () async {
+      final fired = <String>[];
+      final done = Completer<void>();
+      final debounced = DebouncedAction(
+        delay: const Duration(milliseconds: 40),
+      );
+
+      debounced.schedule(() => fired.add('first'));
+      expect(debounced.isActive, isTrue);
+      debounced.schedule(() {
+        fired.add('second');
+        done.complete();
+      });
+
+      await done.future.timeout(const Duration(seconds: 2));
+      expect(debounced.isActive, isFalse);
+      expect(fired, ['second']);
+      debounced.dispose();
+    });
+
+    test('coalesce 保持既有窗口不重置且仅触发一次', () async {
+      var count = 0;
+      final done = Completer<void>();
+      final coalesced = DebouncedAction(
+        delay: const Duration(milliseconds: 40),
+        onFire: () {
+          count++;
+          if (!done.isCompleted) {
+            done.complete();
+          }
+        },
+      );
+
+      coalesced.coalesce();
+      expect(coalesced.isActive, isTrue);
+      coalesced.coalesce();
+      coalesced.coalesce();
+
+      await done.future.timeout(const Duration(seconds: 2));
+      expect(coalesced.isActive, isFalse);
+      expect(count, 1);
+      coalesced.dispose();
+    });
+
+    test('isAlive 返回 false 时定时器到期自动跳过执行', () async {
+      var alive = true;
+      var count = 0;
+      final debounced = DebouncedAction(
+        delay: const Duration(milliseconds: 30),
+        isAlive: () => alive,
+        onFire: () => count++,
+      );
+
+      debounced.schedule();
+      alive = false;
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      expect(debounced.isActive, isFalse);
+      expect(count, 0);
+      debounced.dispose();
+    });
+
+    test('flush 立即冲刷挂起任务，cancel 与默认 dispose 仅取消不执行', () async {
+      var count = 0;
+      final debounced = DebouncedAction(
+        delay: const Duration(milliseconds: 200),
+        onFire: () => count++,
+      );
+
+      expect(debounced.flush(), isFalse);
+      debounced.schedule();
+      expect(debounced.flush(), isTrue);
+      expect(debounced.isActive, isFalse);
+      expect(count, 1);
+
+      debounced.schedule();
+      debounced.cancel();
+      expect(debounced.isActive, isFalse);
+      expect(debounced.flush(), isFalse);
+
+      debounced.schedule();
+      debounced.dispose();
+      expect(debounced.isActive, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(count, 1);
+    });
+
+    test('dispose(flushPending: true) 在释放时同步冲刷一次挂起任务', () {
+      var alive = true;
+      var count = 0;
+      final debounced = DebouncedAction(
+        delay: const Duration(milliseconds: 200),
+        isAlive: () => alive,
+        onFire: () => count++,
+      );
+
+      debounced.schedule();
+      // 模拟 BoardController.dispose 先 markDisposed() 再冲刷的顺序
+      alive = false;
+      debounced.dispose(flushPending: true);
+
+      expect(debounced.isActive, isFalse);
+      expect(count, 1);
+
+      // 再次 dispose 或 schedule 均为安全空操作
+      debounced.schedule();
+      debounced.dispose(flushPending: true);
+      expect(count, 1);
     });
   });
 }

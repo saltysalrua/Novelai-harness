@@ -1,6 +1,4 @@
-import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
@@ -22,6 +20,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/history_thumbnail_slot.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_canvas_actions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/image_stream_view.dart';
 
@@ -608,18 +607,10 @@ class _ImageHistoryThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<Map<String, Uint8List>>(
-      valueListenable: viewModel.canvas.thumbnailBytesNotifier,
-      builder: (context, _, _) {
-        final thumb =
-            viewModel.canvas.getThumbnailBytes(item) ??
-            (item.bytes.isNotEmpty ? item.bytes : null);
-        if (thumb == null &&
-            item.displayFilePath != null &&
-            item.displayFilePath!.isNotEmpty) {
-          unawaited(viewModel.canvas.ensureThumbnailLoaded(item));
-        }
-
+    return HistoryThumbnailSlot(
+      viewModel: viewModel,
+      item: item,
+      builder: (context, thumb) {
         return AppThumbnailCard(
           isSelected: isSelected,
           aspectRatio: aspectRatio,

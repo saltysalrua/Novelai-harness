@@ -24,7 +24,6 @@ import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
@@ -427,60 +426,30 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
     final skillCount = widget.viewModel.availableSkills.length;
     final mcpCount = widget.viewModel.mcpServers.length;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hPad = SettingsPageMetrics.horizontalPadding(
-          constraints.maxWidth,
-          maxContentWidth: SettingsPageMetrics.gridMaxWidth,
-        );
-        final topPad = SettingsPageMetrics.topPadding(
-          showSegmentBar: widget.showSegmentBar,
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (widget.showSegmentBar)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  hPad,
-                  AppSpacing.md,
-                  hPad,
-                  AppSpacing.mdLg,
-                ),
-                child: AppSegmentedCardBar<ExtensionsSettingsSegment>(
-                  highlightSelectedIcon: true,
-                  items: ExtensionsSettingsTab.buildSegmentItems(
-                    l10n,
-                    skillCount: skillCount,
-                    mcpCount: mcpCount,
-                  ),
-                  selectedValue: activeSegment,
-                  onValueChanged: selectSegment,
-                ),
-              ),
-            Expanded(
-              child: AppPageStack(
-                index: activeSegment.index,
-                itemCount: 2,
-                itemBuilder: (context, index) => SingleChildScrollView(
-                  controller: index == 0
-                      ? _skillsScrollController
-                      : _mcpScrollController,
-                  padding: EdgeInsets.fromLTRB(
-                    hPad,
-                    topPad,
-                    hPad,
-                    SettingsPageMetrics.bottomScrollPadding,
-                  ),
-                  child: index == 0
-                      ? _buildSkillsSection(context)
-                      : _buildMcpSection(context),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return SettingsSegmentedTabScaffold<ExtensionsSettingsSegment>(
+      showSegmentBar: widget.showSegmentBar,
+      maxContentWidth: SettingsPageMetrics.gridMaxWidth,
+      scrollableSegmentBar: false,
+      items: ExtensionsSettingsTab.buildSegmentItems(
+        l10n,
+        skillCount: skillCount,
+        mcpCount: mcpCount,
+      ),
+      selectedValue: activeSegment,
+      onValueChanged: selectSegment,
+      itemCount: 2,
+      itemBuilder: (context, index, hPad, topPad) => SingleChildScrollView(
+        controller: index == 0 ? _skillsScrollController : _mcpScrollController,
+        padding: EdgeInsets.fromLTRB(
+          hPad,
+          topPad,
+          hPad,
+          SettingsPageMetrics.bottomScrollPadding,
+        ),
+        child: index == 0
+            ? _buildSkillsSection(context)
+            : _buildMcpSection(context),
+      ),
     );
   }
 

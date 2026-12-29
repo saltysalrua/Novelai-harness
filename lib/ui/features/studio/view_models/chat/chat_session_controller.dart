@@ -8,6 +8,7 @@ import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion, AgentQuestionOption, AgentQuestionPrompt;
 import 'package:novelai_harness/core/harness/types.dart';
+import 'package:novelai_harness/core/utils/debounced_action.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
@@ -76,7 +77,7 @@ class ChatSessionController extends ChangeNotifier
     if (chatCompletion != null && !chatCompletion.isCompleted) {
       chatCompletion.complete();
     }
-    _chatDraftSaveTimer?.cancel();
+    _chatDraftSaveDebounce.dispose();
     unawaited(_chatSubscription?.cancel());
     _streamingText.dispose();
     super.dispose();
@@ -121,7 +122,10 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// Agent 对话草稿输入文本
   String _chatDraft = '';
-  Timer? _chatDraftSaveTimer;
+  late final DebouncedAction _chatDraftSaveDebounce = DebouncedAction(
+    delay: const Duration(milliseconds: 300),
+    isAlive: () => isAlive,
+  );
 
   /// 回溯后待放回输入框的草稿。输入栏消费后清空，避免会话切换后重复套用。
   ComposerRestore? _composerRestore;
@@ -358,10 +362,8 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
 
   /// 关闭窗口前冲刷未落盘的对话草稿
   Future<void> flushChatDraftIfDirty() async {
-    final draftTimer = _chatDraftSaveTimer;
-    if (draftTimer != null && draftTimer.isActive) {
-      draftTimer.cancel();
-      _chatDraftSaveTimer = null;
+    if (_chatDraftSaveDebounce.isActive) {
+      _chatDraftSaveDebounce.cancel();
       await _configService.saveChatDraft(_chatDraft);
     }
   }
@@ -424,8 +426,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
   void updateChatDraft(String draft) {
     if (_chatDraft == draft) return;
     _chatDraft = draft;
-    _chatDraftSaveTimer?.cancel();
-    _chatDraftSaveTimer = Timer(const Duration(milliseconds: 300), () {
+    _chatDraftSaveDebounce.schedule(() {
       unawaited(_configService.saveChatDraft(_chatDraft));
     });
   }

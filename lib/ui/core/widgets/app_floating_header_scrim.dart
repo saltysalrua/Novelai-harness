@@ -13,9 +13,6 @@ class AppEdgeScrim extends StatelessWidget {
   /// 14.0 - 紧凑边缘渐隐高度（明细列表顶边、桌面聊天流底边）
   static const double heightXs = 14.0;
 
-  /// 18.0 - 轻柔边缘渐隐高度（会话列表顶边）
-  static const double heightSm = 18.0;
-
   /// 20.0 - 标准边缘渐隐高度（默认渐隐、设置页与修复面板）
   static const double heightMd = 20.0;
 
