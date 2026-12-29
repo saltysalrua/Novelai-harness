@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/data/models/cloud_sync/cloud_sync_config_models.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
 
 /// 单个作用域的健康统计
+@immutable
 class CloudSyncScopeHealth {
   final int revision;
   final int activeCount;
@@ -23,6 +25,7 @@ class CloudSyncScopeHealth {
 }
 
 /// 云端健康检查响应（兼容 v1 与 v2 Worker）
+@immutable
 class CloudSyncHealth {
   final int protocolVersion;
   final String workerVersion;

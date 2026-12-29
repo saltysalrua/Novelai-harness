@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show immutable, listEquals;
 import 'package:novelai_harness/core/utils/isolated_compute.dart';
 import 'package:novelai_harness/data/models/banned_word_sanitizer.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
@@ -17,6 +18,7 @@ part 'nai_generation_params_json.dart';
 part 'nai_generation_params_payload.dart';
 
 /// 图像生成请求参数
+@immutable
 class NaiGenerationParams {
   final String prompt;
   final String negativePrompt;
@@ -513,4 +515,73 @@ class NaiGenerationParams {
   /// (2026-12 对齐官网实测格式: prompt/uc 携带完整生效文本)。
   Map<String, dynamic> toMetadataComment({required int seed}) =>
       _buildMetadataComment(seed: seed);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NaiGenerationParams &&
+          prompt == other.prompt &&
+          negativePrompt == other.negativePrompt &&
+          model == other.model &&
+          effort == other.effort &&
+          width == other.width &&
+          height == other.height &&
+          steps == other.steps &&
+          scale == other.scale &&
+          cfgRescale == other.cfgRescale &&
+          sampler == other.sampler &&
+          noiseSchedule == other.noiseSchedule &&
+          seed == other.seed &&
+          seedMode == other.seedMode &&
+          seedTiming == other.seedTiming &&
+          nSamples == other.nSamples &&
+          qualityToggle == other.qualityToggle &&
+          qualityPreset == other.qualityPreset &&
+          ucPresetKey == other.ucPresetKey &&
+          transparentBg == other.transparentBg &&
+          prefixPrompt == other.prefixPrompt &&
+          suffixPrompt == other.suffixPrompt &&
+          applyFixedPrompts == other.applyFixedPrompts &&
+          stripBannedWords == other.stripBannedWords &&
+          bannedWords == other.bannedWords &&
+          listEquals(characterPrompts, other.characterPrompts) &&
+          characterAiPosition == other.characterAiPosition &&
+          listEquals(preciseReferences, other.preciseReferences) &&
+          listEquals(vibeReferences, other.vibeReferences) &&
+          normalizeVibeStrength == other.normalizeVibeStrength &&
+          img2imgReference == other.img2imgReference;
+
+  @override
+  int get hashCode => Object.hashAll([
+    prompt,
+    negativePrompt,
+    model,
+    effort,
+    width,
+    height,
+    steps,
+    scale,
+    cfgRescale,
+    sampler,
+    noiseSchedule,
+    seed,
+    seedMode,
+    seedTiming,
+    nSamples,
+    qualityToggle,
+    qualityPreset,
+    ucPresetKey,
+    transparentBg,
+    prefixPrompt,
+    suffixPrompt,
+    applyFixedPrompts,
+    stripBannedWords,
+    bannedWords,
+    Object.hashAll(characterPrompts),
+    characterAiPosition,
+    Object.hashAll(preciseReferences),
+    Object.hashAll(vibeReferences),
+    normalizeVibeStrength,
+    img2imgReference,
+  ]);
 }

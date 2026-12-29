@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show immutable;
+
 /// NovelAI API Key 账号配置项。
 ///
 /// 仅将非敏感元数据（`id`、`name`）持久化至 SharedPreferences，
 /// 敏感凭证 `apiKey` 由 `ConfigService` 独立写入 `SecretStore`。
+@immutable
 class NovelAiApiKeyProfile {
   /// 默认单 Key 迁移槽位 ID，对应 `ConfigStorageKeys.novelAiKey`。
   static const String defaultId = 'default';

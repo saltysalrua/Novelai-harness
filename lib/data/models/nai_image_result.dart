@@ -3,6 +3,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/image_annotation.dart';
 import 'package:novelai_harness/data/models/json_read_helpers.dart';
@@ -30,6 +31,7 @@ enum NaiImageProvenance {
 }
 
 /// 生成结果单张图片数据与元信息 (含批注与参考图标记)
+@immutable
 class NaiGeneratedImage {
   final String id;
   final Uint8List bytes;
