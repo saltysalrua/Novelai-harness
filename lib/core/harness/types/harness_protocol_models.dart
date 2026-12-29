@@ -43,8 +43,13 @@ class TokenUsage {
     'inputAccounting': 'exclusive',
   };
 
-  static int _count(Object? value) =>
+  /// 将外部用量字段安全转为正整数计数（非有限值或 <= 0 归一化为 0）。
+  static int parseCount(Object? value) =>
       value is num && value.isFinite && value > 0 ? value.toInt() : 0;
+
+  /// 判断外部缓存读取字段是否显式报告了非负有限数值（零也视为已报告）。
+  static bool isCacheReadReported(Object? value) =>
+      value is num && value.isFinite && value >= 0;
 
   /// API 边界单独解析，不能与落盘 Pi 字段相加。别名按 pi 优先级短路，零也有效。
   factory TokenUsage.fromOpenAiJson(Map<String, dynamic> json) {
@@ -54,15 +59,17 @@ class TokenUsage {
       json['prompt_cache_hit_tokens'],
       json['cached_tokens'],
     ].whereType<num>().firstOrNull;
-    final read = _count(rawRead);
-    final write = _count(details is Map ? details['cache_write_tokens'] : null);
-    final prompt = _count(json['prompt_tokens']);
+    final read = parseCount(rawRead);
+    final write = parseCount(
+      details is Map ? details['cache_write_tokens'] : null,
+    );
+    final prompt = parseCount(json['prompt_tokens']);
     return TokenUsage(
       input: (prompt - read - write).clamp(0, prompt),
-      output: _count(json['completion_tokens']),
+      output: parseCount(json['completion_tokens']),
       cacheRead: read,
       cacheWrite: write,
-      cacheReadReported: rawRead != null && rawRead.isFinite && rawRead >= 0,
+      cacheReadReported: isCacheReadReported(rawRead),
     );
   }
 
@@ -72,12 +79,12 @@ class TokenUsage {
     if (json is Map<String, dynamic> && json.containsKey('prompt_tokens')) {
       return TokenUsage.fromOpenAiJson(json);
     }
-    final read = _count(json['cacheRead']);
+    final read = parseCount(json['cacheRead']);
     return TokenUsage(
-      input: _count(json['input']),
-      output: _count(json['output']),
+      input: parseCount(json['input']),
+      output: parseCount(json['output']),
       cacheRead: read,
-      cacheWrite: _count(json['cacheWrite']),
+      cacheWrite: parseCount(json['cacheWrite']),
       cacheReadReported: json['cacheReadReported'] as bool? ?? (read > 0),
     );
   }

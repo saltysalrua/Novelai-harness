@@ -592,22 +592,20 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
 
   /// 解析 Google Interactions API 的 `Usage` 对象并对齐本应用互斥 `TokenUsage` 口径
   static TokenUsage parseInteractionsUsage(Map<String, dynamic> usage) {
-    int count(Object? v) => v is num && v.isFinite && v > 0 ? v.toInt() : 0;
-
     final rawCached = usage['total_cached_tokens'] ?? usage['cached_tokens'];
-    final cacheRead = count(rawCached);
-    final totalInput = count(
+    final cacheRead = TokenUsage.parseCount(rawCached);
+    final totalInput = TokenUsage.parseCount(
       usage['total_input_tokens'] ??
           usage['input_tokens'] ??
           usage['prompt_tokens'],
     );
-    final toolUseInput = count(usage['total_tool_use_tokens']);
-    final outputTokens = count(
+    final toolUseInput = TokenUsage.parseCount(usage['total_tool_use_tokens']);
+    final outputTokens = TokenUsage.parseCount(
       usage['total_output_tokens'] ??
           usage['output_tokens'] ??
           usage['completion_tokens'],
     );
-    final thoughtTokens = count(
+    final thoughtTokens = TokenUsage.parseCount(
       usage['total_thought_tokens'] ?? usage['thought_tokens'],
     );
 
@@ -616,8 +614,7 @@ extension _GoogleInteractionsParserExt on GoogleInteractionsProvider {
       input: uncachedInput,
       output: outputTokens + thoughtTokens,
       cacheRead: cacheRead,
-      cacheReadReported:
-          rawCached is num && rawCached.isFinite && rawCached >= 0,
+      cacheReadReported: TokenUsage.isCacheReadReported(rawCached),
     );
   }
 }
@@ -760,14 +757,17 @@ class _InteractionStepState {
   ToolCall toToolCall({String? thoughtSignature}) {
     Map<String, dynamic> args = parsedArguments ?? <String, dynamic>{};
     if (args.isEmpty && argumentsBuffer.isNotEmpty) {
-      final raw = argumentsBuffer.toString().trim();
-      if (raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is! Map<String, dynamic>) {
-          throw FormatException('工具 "$name" 参数不是 JSON 对象');
+      final decoded = decodeToolCallArguments(argumentsBuffer.toString());
+      if (decoded.status == ToolCallArgumentsStatus.invalidJson) {
+        if (decoded.error is FormatException) {
+          throw decoded.error! as FormatException;
         }
-        args = decoded;
+        throw FormatException('工具 "$name" 参数不是 JSON 对象');
       }
+      if (decoded.status == ToolCallArgumentsStatus.notJsonObject) {
+        throw FormatException('工具 "$name" 参数不是 JSON 对象');
+      }
+      args = decoded.arguments;
     }
     final effectiveId = id.isNotEmpty ? id : 'call_${index + 1}';
     return ToolCall(

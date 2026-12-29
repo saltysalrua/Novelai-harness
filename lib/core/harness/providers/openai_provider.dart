@@ -10,6 +10,7 @@ import 'package:novelai_harness/core/harness/providers/openai_chat_completions_e
 import 'package:novelai_harness/core/harness/providers/prompt_tool_codec.dart';
 import 'package:novelai_harness/core/harness/providers/protocol_stream_executors.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
+import 'package:novelai_harness/core/harness/providers/provider_protocol_helpers.dart';
 import 'package:novelai_harness/core/harness/providers/think_tag_stream_splitter.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_delta_accumulator.dart';
 import 'package:novelai_harness/core/harness/providers/tool_call_ids.dart';
@@ -257,17 +258,11 @@ class OpenAiCompatibleProvider
   }) {
     final result = <Map<String, dynamic>>[];
     final imageBlocks = <Map<String, dynamic>>[];
-    void flushToolImages() {
-      if (imageBlocks.isEmpty) return;
-      result.add({
-        'role': 'user',
-        'content': [
-          {'type': 'text', 'text': '以下是前面工具结果附带的图片，请直接查看。'},
-          ...imageBlocks,
-        ],
-      });
-      imageBlocks.clear();
-    }
+    void flushToolImages() => flushToolImageAttachments(
+      imageParts: imageBlocks,
+      target: result,
+      buildMessage: (content) => {'role': 'user', 'content': content},
+    );
 
     for (final message in messages) {
       if (message.role != AgentRole.tool) flushToolImages();
@@ -282,7 +277,7 @@ class OpenAiCompatibleProvider
       if (message.role == AgentRole.tool && message.hasVisionImages) {
         final toolImgB64 = preloadedBase64?[message] ?? message.imageBase64;
         json['content'] = message.content.isEmpty
-            ? '图片见随后的附件。'
+            ? kToolImagePlaceholderText
             : message.content;
         if (toolImgB64 != null && toolImgB64.isNotEmpty) {
           imageBlocks.addAll([

@@ -1,5 +1,4 @@
-import 'dart:convert';
-
+import 'package:novelai_harness/core/harness/providers/provider_protocol_helpers.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 /// OpenAI `/chat/completions` SSE `delta.tool_calls` 增量累加器。
@@ -72,21 +71,17 @@ class ToolCallDeltaAccumulator {
       final draft = _drafts[index]!;
       final name = draft.name.toString();
       if (name.isEmpty) continue;
-      final argsStr = draft.arguments.toString().trim();
-      var args = <String, dynamic>{};
-      if (argsStr.isNotEmpty) {
-        try {
-          final decoded = jsonDecode(argsStr);
-          if (decoded is! Map) {
-            if (!truncatedByLength) {
-              throw FormatException('工具 "$name" 参数不是合法 JSON 对象');
-            }
-          } else {
-            args = Map<String, dynamic>.from(decoded);
+      final decoded = decodeToolCallArguments(draft.arguments.toString());
+      var args = decoded.arguments;
+      if (!decoded.isValid) {
+        if (!truncatedByLength) {
+          if (decoded.status == ToolCallArgumentsStatus.invalidJson &&
+              decoded.error is FormatException) {
+            throw decoded.error! as FormatException;
           }
-        } on FormatException {
-          if (!truncatedByLength) rethrow;
+          throw FormatException('工具 "$name" 参数不是合法 JSON 对象');
         }
+        args = <String, dynamic>{};
       }
       completed.add(
         ToolCall(
