@@ -9,7 +9,6 @@ import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/skill_package.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -19,8 +18,9 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
-import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
+import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -31,7 +31,6 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/mcp_server_editor_dialog.dart';
@@ -438,216 +437,222 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
       selectedValue: activeSegment,
       onValueChanged: selectSegment,
       itemCount: 2,
-      itemBuilder: (context, index, hPad, topPad) => SingleChildScrollView(
-        controller: index == 0 ? _skillsScrollController : _mcpScrollController,
-        padding: EdgeInsets.fromLTRB(
-          hPad,
-          topPad,
-          hPad,
-          SettingsPageMetrics.bottomScrollPadding,
+      itemBuilder: (context, index, hPad, topPad) {
+        final scrollView = SingleChildScrollView(
+          controller: index == 0
+              ? _skillsScrollController
+              : _mcpScrollController,
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            topPad,
+            hPad,
+            SettingsPageMetrics.bottomScrollPadding,
+          ),
+          child: index == 0
+              ? _buildSkillsSection(context)
+              : _buildMcpSection(context),
+        );
+        if (index != 0 || !_isDesktop) {
+          return scrollView;
+        }
+        return Builder(
+          builder: (dropContext) {
+            final canAcceptDrop =
+                (ModalRoute.of(dropContext)?.isCurrent ?? true) &&
+                TickerMode.valuesOf(dropContext).enabled;
+            return DropTarget(
+              enable: canAcceptDrop,
+              onDragEntered: (_) {
+                if (!canAcceptDrop) return;
+                _isDraggingFileNotifier.value = true;
+              },
+              onDragExited: (_) => _isDraggingFileNotifier.value = false,
+              onDragDone: (detail) {
+                _isDraggingFileNotifier.value = false;
+                if (!canAcceptDrop) return;
+                unawaited(
+                  _handleDroppedPaths(detail.files.map((f) => f.path).toList()),
+                );
+              },
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  scrollView,
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _isDraggingFileNotifier,
+                    builder: (context, isDragging, _) => AppDropTargetOverlay(
+                      isDragging: isDragging,
+                      icon: Icons.folder_zip_outlined,
+                      title: l10n.skillDropActiveTitle,
+                      subtitle: l10n.skillDropHintTitle,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showImportSkillMenu(BuildContext anchorContext) {
+    final l10n = context.l10n;
+    final box = anchorContext.findRenderObject() as RenderBox?;
+    final position = box != null && box.hasSize
+        ? box.localToGlobal(Offset(0, box.size.height + AppSpacing.xs))
+        : Offset.zero;
+    showAppContextMenu(
+      context,
+      position: position,
+      actions: [
+        ContextMenuItem(
+          icon: Icons.folder_zip_outlined,
+          label: l10n.skillImportArchive,
+          onTap: _importFromArchiveOrFile,
         ),
-        child: index == 0
-            ? _buildSkillsSection(context)
-            : _buildMcpSection(context),
-      ),
+        if (_isDesktop)
+          ContextMenuItem(
+            icon: Icons.folder_open_outlined,
+            label: l10n.skillImportFolder,
+            onTap: _importFromFolder,
+          ),
+        ContextMenuItem(
+          icon: Icons.content_paste_outlined,
+          label: l10n.skillImportPaste,
+          onTap: _importFromPaste,
+        ),
+      ],
     );
   }
 
   Widget _buildSkillsSection(BuildContext context) {
-    final colors = context.colors;
     final l10n = context.l10n;
     final allSkills = widget.viewModel.availableSkills;
-
-    final actionButtons = AppControlFlow(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: [
-        AppActionButton(
-          icon: Icons.folder_zip_outlined,
-          label: l10n.skillImportArchive,
-          variant: AppActionButtonVariant.primary,
-          height: AppFormMetrics.controlHeight,
-          onPressed: _importFromArchiveOrFile,
-        ),
-        if (_isDesktop)
-          AppActionButton(
-            icon: Icons.folder_open_outlined,
-            label: l10n.skillImportFolder,
-            height: AppFormMetrics.controlHeight,
-            onPressed: _importFromFolder,
-          ),
-        AppActionButton(
-          icon: Icons.content_paste_outlined,
-          label: l10n.skillImportPaste,
-          height: AppFormMetrics.controlHeight,
-          onPressed: _importFromPaste,
-        ),
-        AppActionButton(
-          icon: Icons.add_rounded,
-          label: l10n.skillDialogNewTitle,
-          variant: AppActionButtonVariant.tonal,
-          height: AppFormMetrics.controlHeight,
-          onPressed: _openNewSkillDialog,
-        ),
-      ],
-    );
-
-    final dropArea = _isDesktop
-        ? ValueListenableBuilder<bool>(
-            valueListenable: _isDraggingFileNotifier,
-            builder: (context, isDraggingFile, _) {
-              return AnimatedContainer(
-                duration: AppMotion.resolveDuration(
-                  context,
-                  AppMotionDurations.quick,
-                ),
-                curve: AppMotionCurves.smoothOut,
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: isDraggingFile
-                      ? colors.primaryTint
-                      : colors.elevatedBackground,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: isDraggingFile
-                      ? Border.all(color: colors.primary, width: 1.5)
-                      : context.flatFallbackBorder,
-                  boxShadow: context.shadowSurface,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: colors.primaryTint,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Icon(
-                            isDraggingFile
-                                ? Icons.file_download_done_rounded
-                                : Icons.folder_zip_outlined,
-                            size: 18,
-                            color: colors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(
-                            isDraggingFile
-                                ? l10n.skillDropActiveTitle
-                                : l10n.skillDropHintTitle,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: isDraggingFile
-                                  ? colors.primary
-                                  : colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    actionButtons,
-                  ],
-                ),
-              );
-            },
-          )
-        : AppSettingGroup(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            children: [actionButtons],
-          );
+    final filterItems = [
+      AppSegmentedItem(value: _SkillFilterMode.all, label: l10n.commonAll),
+      AppSegmentedItem(
+        value: _SkillFilterMode.builtin,
+        label: l10n.settingsBadgeBuiltin,
+      ),
+      AppSegmentedItem(
+        value: _SkillFilterMode.custom,
+        label: l10n.commonCustom,
+      ),
+      AppSegmentedItem(
+        value: _SkillFilterMode.packaged,
+        label: l10n.skillFilterPackaged,
+      ),
+    ];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_isDesktop)
-          Builder(
-            builder: (dropContext) {
-              final canAcceptDrop =
-                  (ModalRoute.of(dropContext)?.isCurrent ?? true) &&
-                  TickerMode.valuesOf(dropContext).enabled;
-              return DropTarget(
-                enable: canAcceptDrop,
-                onDragEntered: (_) {
-                  if (!canAcceptDrop) return;
-                  _isDraggingFileNotifier.value = true;
-                },
-                onDragExited: (_) => _isDraggingFileNotifier.value = false,
-                onDragDone: (detail) {
-                  _isDraggingFileNotifier.value = false;
-                  if (!canAcceptDrop) return;
-                  unawaited(
-                    _handleDroppedPaths(
-                      detail.files.map((f) => f.path).toList(),
-                    ),
-                  );
-                },
-                child: dropArea,
-              );
-            },
-          )
-        else
-          dropArea,
-        const SizedBox(height: AppSpacing.lg),
         LayoutBuilder(
           builder: (context, constraints) {
-            final filters = Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final entry in [
-                  (_SkillFilterMode.all, l10n.commonAll),
-                  (_SkillFilterMode.builtin, l10n.settingsBadgeBuiltin),
-                  (_SkillFilterMode.custom, l10n.commonCustom),
-                  (_SkillFilterMode.packaged, l10n.skillFilterPackaged),
-                ])
-                  AppToolChip(
-                    label: entry.$2,
-                    isSelected: _skillFilter == entry.$1,
-                    variant: AppToolChipVariant.tinted,
+            final maxW = constraints.maxWidth;
+            final isWide = maxW >= 820;
+            final isCompact = maxW < 540;
+
+            final filterExpand = isCompact && maxW >= 260;
+            final filterScrollable = isCompact && maxW < 260;
+            final filterBar = AppSegmentedCardBar<_SkillFilterMode>(
+              items: filterItems,
+              selectedValue: _skillFilter,
+              minHeight: 28,
+              fontSize: isCompact ? 11.5 : 12,
+              itemPadding: isCompact
+                  ? const EdgeInsets.symmetric(horizontal: AppSpacing.xsSm)
+                  : const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+              expand: filterExpand,
+              scrollable: filterScrollable,
+              onValueChanged: (value) => setState(() => _skillFilter = value),
+            );
+
+            final searchField = AppSearchField(
+              controller: _skillSearchController,
+              hintText: l10n.skillSearchHint,
+              height: AppFormMetrics.toolbarHeight,
+              fontSize: 12,
+              onChanged: (val) => _skillSearchQueryNotifier.value = val,
+              onClear: () => _skillSearchQueryNotifier.value = '',
+            );
+
+            final importButton = Builder(
+              builder: (btnCtx) => isCompact
+                  ? AppIconButton(
+                      icon: Icons.file_upload_outlined,
+                      size: AppFormMetrics.toolbarHeight,
+                      iconSize: 16,
+                      variant: AppIconButtonVariant.tonal,
+                      tooltip: l10n.skillDialogImportTitle,
+                      onPressed: () => _showImportSkillMenu(btnCtx),
+                    )
+                  : AppActionButton(
+                      icon: Icons.file_upload_outlined,
+                      label: l10n.skillDialogImportTitle,
+                      variant: AppActionButtonVariant.outlined,
+                      height: AppFormMetrics.toolbarHeight,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.smMd,
+                      ),
+                      onPressed: () => _showImportSkillMenu(btnCtx),
+                    ),
+            );
+
+            final newButton = isCompact
+                ? AppIconButton(
+                    icon: Icons.add_rounded,
+                    size: AppFormMetrics.toolbarHeight,
+                    iconSize: 17,
+                    variant: AppIconButtonVariant.primary,
+                    tooltip: l10n.skillDialogNewTitle,
+                    onPressed: _openNewSkillDialog,
+                  )
+                : AppActionButton(
+                    icon: Icons.add_rounded,
+                    label: l10n.skillDialogNewTitle,
+                    variant: AppActionButtonVariant.primary,
                     height: AppFormMetrics.toolbarHeight,
-                    radius: AppRadius.md,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.smMd,
                     ),
-                    unselectedBackgroundColor: colors.elevatedBackground,
-                    borderColor: context.flatFallbackBorderColor,
-                    onTap: () => setState(() => _skillFilter = entry.$1),
-                  ),
-              ],
-            );
-            final search = SizedBox(
-              width: constraints.maxWidth >= 560 ? 240 : double.infinity,
-              child: AppSearchField(
-                controller: _skillSearchController,
-                hintText: l10n.skillSearchHint,
-                height: AppFormMetrics.toolbarHeight,
-                fontSize: 12,
-                onChanged: (val) => _skillSearchQueryNotifier.value = val,
-                onClear: () => _skillSearchQueryNotifier.value = '',
-              ),
-            );
-            if (constraints.maxWidth >= 560) {
+                    onPressed: _openNewSkillDialog,
+                  );
+
+            if (isWide) {
               return Row(
                 children: [
-                  Expanded(child: filters),
-                  const SizedBox(width: AppSpacing.md),
-                  search,
+                  filterBar,
+                  const Spacer(),
+                  SizedBox(width: 210, child: searchField),
+                  const SizedBox(width: AppSpacing.sm),
+                  importButton,
+                  const SizedBox(width: AppSpacing.xsSm),
+                  newButton,
                 ],
               );
             }
+
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                search,
-                const SizedBox(height: AppSpacing.sm),
-                filters,
+                Row(
+                  children: [
+                    Expanded(child: searchField),
+                    const SizedBox(width: AppSpacing.xsSm),
+                    importButton,
+                    const SizedBox(width: AppSpacing.xsSm),
+                    newButton,
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.smMd),
+                filterExpand
+                    ? filterBar
+                    : Align(alignment: Alignment.centerLeft, child: filterBar),
               ],
             );
           },
