@@ -19,6 +19,7 @@ import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -160,6 +161,7 @@ class _PresetsSettingsTabState extends State<PresetsSettingsTab>
                 context,
                 currentPreset,
                 isSelectedActive,
+                showDeleteButton: useMasterDetail,
               ),
               const SizedBox(height: AppSpacing.lg),
               _buildSkillsSection(

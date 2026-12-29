@@ -524,7 +524,7 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
   group('SkillRegistry & ToolRegistry Dynamic Tests', () {
     test('SkillRegistry manages builtin and custom skills dynamically', () {
       final registry = SkillRegistry();
-      expect(registry.getAll().length, equals(2));
+      expect(registry.getAll().length, equals(3));
 
       const customSkill = Skill(
         id: 'custom-1',
@@ -546,6 +546,18 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
       final deletedBuiltin = registry.unregister('v5-architect');
       expect(deletedBuiltin, isFalse);
       expect(registry.get('v5-architect'), isNotNull);
+
+      final deletedAesthetic = registry.unregister('v5-architect-aesthetic');
+      expect(deletedAesthetic, isFalse);
+      expect(registry.get('v5-architect-aesthetic'), isNotNull);
+
+      // 美学增强版内置技能默认不在任何内置预设中启用
+      for (final preset in BuiltinPresets.all) {
+        expect(
+          preset.enabledSkillIds,
+          isNot(contains('v5-architect-aesthetic')),
+        );
+      }
 
       final deletedInpaint = registry.unregister('inpaint-specialist');
       expect(deletedInpaint, isFalse);

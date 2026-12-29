@@ -127,130 +127,144 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
     );
   }
 
-  /// 窄屏顶部折叠预设选择器条 (`当前预设 ⌄` + `新建` + 快捷操作行)
+  /// 窄屏弹出预设管理菜单（复制 / 导入 / 导出 / 删除）
+  void _openNarrowPresetActionsMenu(
+    BuildContext buttonContext,
+    AgentPreset currentPreset,
+  ) {
+    final l10n = context.l10n;
+    final renderObj = buttonContext.findRenderObject();
+    if (renderObj is! RenderBox) return;
+    final bottomRight = renderObj.localToGlobal(
+      Offset(renderObj.size.width, renderObj.size.height + AppSpacing.xsSm),
+    );
+    final canDelete = _draft.presets.length > 1 && !currentPreset.isBuiltin;
+    showAppContextMenu(
+      buttonContext,
+      position: bottomRight,
+      actions: [
+        ContextMenuItem(
+          icon: Icons.copy_rounded,
+          label: l10n.copy,
+          onTap: () => _duplicateCurrentPreset(currentPreset),
+        ),
+        ContextMenuItem(
+          icon: Icons.file_open_outlined,
+          label: l10n.presetImportButton,
+          onTap: _importPresets,
+        ),
+        ContextMenuItem(
+          icon: Icons.download_outlined,
+          label: l10n.presetExportButton,
+          onTap: _exportPreset,
+        ),
+        if (canDelete) ...[
+          const ContextMenuDivider(),
+          ContextMenuItem(
+            icon: Icons.delete_outline_rounded,
+            label: l10n.presetDeleteTooltip,
+            isDestructive: true,
+            onTap: () => _confirmDeletePreset(currentPreset),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// 窄屏顶部单行预设控制条 (`当前预设 ⌄` + `+` + `⋯`)
   Widget _buildNarrowPresetSelectorBar(
     BuildContext context,
     AgentPreset currentPreset,
   ) {
     final colors = context.colors;
     final l10n = context.l10n;
-    final isActiveDefault = currentPreset.id == _draft.activePresetId;
 
     Widget buildSelectorCard(String displayName) {
-      return AppTactileSurface(
-        key: const ValueKey('presets_narrow_preset_selector'),
-        tier: AppTactileTier.button,
-        onTap: _openPresetPickerSheet,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        focusBorderRadius: BorderRadius.circular(AppRadius.md),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        backgroundColor: colors.elevatedBackground,
-        hoverColor: colors.mutedBackground,
-        borderColor: context.flatFallbackBorderColor,
-        boxShadow: context.shadowControl,
-        semanticButton: true,
-        child: Row(
-          children: [
-            if (currentPreset.isBuiltin) ...[
-              Icon(
-                Icons.lock_outline_rounded,
-                size: 14,
-                color: colors.textMuted,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Expanded(
-              child: Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
+      return SizedBox(
+        height: 38,
+        child: AppTactileSurface(
+          key: const ValueKey('presets_narrow_preset_selector'),
+          tier: AppTactileTier.button,
+          onTap: _openPresetPickerSheet,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          focusBorderRadius: BorderRadius.circular(AppRadius.md),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+          backgroundColor: colors.elevatedBackground,
+          hoverColor: colors.mutedBackground,
+          borderColor: context.flatFallbackBorderColor,
+          boxShadow: context.shadowControl,
+          semanticButton: true,
+          child: Row(
+            children: [
+              if (currentPreset.isBuiltin) ...[
+                Icon(
+                  Icons.lock_outline_rounded,
+                  size: 14,
+                  color: colors.textMuted,
+                ),
+                const SizedBox(width: AppSpacing.xsSm),
+              ],
+              Expanded(
+                child: Text(
+                  displayName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            if (isActiveDefault) ...[
               const SizedBox(width: AppSpacing.xs),
-              AppBadge(
-                label: l10n.presetBadgeActiveDefault,
-                variant: AppBadgeVariant.primary,
-                fontSize: 10,
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.textSecondary,
               ),
             ],
-            const SizedBox(width: AppSpacing.xs),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 18,
-              color: colors.textSecondary,
-            ),
-          ],
+          ),
         ),
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: currentPreset.isBuiltin
-                  ? buildSelectorCard(currentPreset.name)
-                  : ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _draft.nameController,
-                      builder: (context, value, _) {
-                        final liveName = value.text.trim().isEmpty
-                            ? l10n.presetDefaultCustomName
-                            : value.text.trim();
-                        return buildSelectorCard(liveName);
-                      },
-                    ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            AppActionButton(
-              icon: Icons.add_rounded,
-              label: l10n.commonNew,
-              height: 38,
-              variant: AppActionButtonVariant.tonal,
-              onPressed: _addNewPreset,
-            ),
-          ],
+        Expanded(
+          child: currentPreset.isBuiltin
+              ? buildSelectorCard(currentPreset.name)
+              : ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _draft.nameController,
+                  builder: (context, value, _) {
+                    final liveName = value.text.trim().isEmpty
+                        ? l10n.presetDefaultCustomName
+                        : value.text.trim();
+                    return buildSelectorCard(liveName);
+                  },
+                ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        AppControlFlow(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            AppActionButton(
-              icon: Icons.copy_rounded,
-              label: l10n.copy,
-              iconSize: 14,
-              height: 30,
-              variant: AppActionButtonVariant.tonal,
-              onPressed: () => _duplicateCurrentPreset(currentPreset),
-            ),
-            AppActionButton(
-              icon: Icons.file_open_outlined,
-              label: l10n.presetImportButton,
-              iconSize: 14,
-              height: 30,
-              variant: AppActionButtonVariant.tonal,
-              onPressed: _importPresets,
-            ),
-            AppActionButton(
-              icon: Icons.download_outlined,
-              label: l10n.presetExportButton,
-              iconSize: 14,
-              height: 30,
-              variant: AppActionButtonVariant.tonal,
-              onPressed: _exportPreset,
-            ),
-          ],
+        const SizedBox(width: AppSpacing.xsSm),
+        AppIconButton(
+          icon: Icons.add_rounded,
+          size: 38,
+          iconSize: 18,
+          radius: AppRadius.md,
+          variant: AppIconButtonVariant.tonal,
+          tooltip: l10n.commonNew,
+          onPressed: _addNewPreset,
+        ),
+        const SizedBox(width: AppSpacing.xsSm),
+        Builder(
+          builder: (buttonContext) => AppIconButton(
+            icon: Icons.more_horiz_rounded,
+            size: 38,
+            iconSize: 18,
+            radius: AppRadius.md,
+            variant: AppIconButtonVariant.tonal,
+            tooltip: l10n.sessionMoreActions,
+            onPressed: () =>
+                _openNarrowPresetActionsMenu(buttonContext, currentPreset),
+          ),
         ),
       ],
     );
@@ -259,14 +273,15 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
   Widget _buildPresetProfileSection(
     BuildContext context,
     AgentPreset currentPreset,
-    bool isSelectedActive,
-  ) {
+    bool isSelectedActive, {
+    required bool showDeleteButton,
+  }) {
     final colors = context.colors;
     final l10n = context.l10n;
     return AppSettingGroup(
       title: l10n.settingsSectionPresetProfile,
       trailing: AppControlFlow(
-        spacing: 6,
+        spacing: AppSpacing.xsSm,
         children: [
           if (isSelectedActive)
             AppBadge(
@@ -274,6 +289,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
               label: l10n.presetBadgeActiveDefault,
               variant: AppBadgeVariant.primary,
               fontSize: 11,
+              animate: false,
             )
           else
             AppActionButton(
@@ -285,7 +301,9 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
               onPressed: () =>
                   _mutateState(() => _draft.setActivePreset(currentPreset.id)),
             ),
-          if (_draft.presets.length > 1 && !currentPreset.isBuiltin)
+          if (showDeleteButton &&
+              _draft.presets.length > 1 &&
+              !currentPreset.isBuiltin)
             AppIconButton(
               icon: Icons.delete_outline_rounded,
               iconSize: 17,
@@ -298,88 +316,91 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
         ],
       ),
       padding: const EdgeInsets.all(AppSpacing.lg),
-      spacing: AppSpacing.md,
+      spacing: 0,
       children: [
         AppPanelReveal(
           visible: currentPreset.isBuiltin,
           enableBlur: false,
-          child: AppSoftContainer(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm,
-            ),
-            radius: AppRadius.md,
-            backgroundColor: colors.cardBackground,
-            elevation: AppSurfaceElevation.control,
-            child: LayoutBuilder(
-              builder: (context, boxConstraints) {
-                final actionLink = AppInlineLink(
-                  label: l10n.presetDuplicateToEdit,
-                  icon: Icons.copy_rounded,
-                  onTap: () => _mutateState(
-                    () => _draft.duplicatePreset(
-                      currentPreset,
-                      duplicateName: l10n.presetDuplicateName(
-                        currentPreset.name,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: AppSoftContainer(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
+              ),
+              radius: AppRadius.md,
+              backgroundColor: colors.cardBackground,
+              elevation: AppSurfaceElevation.control,
+              child: LayoutBuilder(
+                builder: (context, boxConstraints) {
+                  final actionLink = AppInlineLink(
+                    label: l10n.presetDuplicateToEdit,
+                    icon: Icons.copy_rounded,
+                    onTap: () => _mutateState(
+                      () => _draft.duplicatePreset(
+                        currentPreset,
+                        duplicateName: l10n.presetDuplicateName(
+                          currentPreset.name,
+                        ),
+                        fallbackName: l10n.presetDefaultCustomName,
                       ),
-                      fallbackName: l10n.presetDefaultCustomName,
                     ),
-                  ),
-                );
-                if (boxConstraints.maxWidth < 420) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.lock_outline_rounded,
-                            size: 15,
-                            color: colors.textMuted,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              l10n.presetBuiltinNotice,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: colors.textSecondary,
+                  );
+                  if (boxConstraints.maxWidth < 420) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 15,
+                              color: colors.textMuted,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                l10n.presetBuiltinNotice,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: colors.textSecondary,
+                                ),
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: actionLink,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Icon(
+                        Icons.lock_outline_rounded,
+                        size: 15,
+                        color: colors.textMuted,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          l10n.presetBuiltinNotice,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: colors.textSecondary,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: actionLink,
-                      ),
-                    ],
-                  );
-                }
-                return Row(
-                  children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 15,
-                      color: colors.textMuted,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        l10n.presetBuiltinNotice,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: colors.textSecondary,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    actionLink,
-                  ],
-                );
-              },
+                      const SizedBox(width: AppSpacing.sm),
+                      actionLink,
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),

@@ -174,6 +174,8 @@ class AppSelectableItemCard extends StatelessWidget {
   final VoidCallback? onTap;
   final List<Widget> headerTrailing;
   final Widget? subtitleTrailing;
+  final List<Widget> footerLeading;
+  final List<Widget> footerTrailing;
   final double? width;
   final bool outlined;
 
@@ -188,6 +190,8 @@ class AppSelectableItemCard extends StatelessWidget {
     this.onTap,
     this.headerTrailing = const [],
     this.subtitleTrailing,
+    this.footerLeading = const [],
+    this.footerTrailing = const [],
     this.width = 270,
     this.outlined = false,
   });
@@ -202,6 +206,8 @@ class AppSelectableItemCard extends StatelessWidget {
         : colors.elevatedBackground;
     final highlighted = showCheckbox && isSelected;
     final isMuted = showCheckbox && onTap == null;
+    final hasSubtitle = subtitle.trim().isNotEmpty || subtitleTrailing != null;
+    final hasFooter = footerLeading.isNotEmpty || footerTrailing.isNotEmpty;
     final baseBg = isMuted
         ? context.adaptiveTintSurface(
             colors.mutedBackground,
@@ -239,11 +245,11 @@ class AppSelectableItemCard extends StatelessWidget {
     final card = AppCard(
       isSelected: highlighted,
       onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.smMd,
-        AppSpacing.sm,
-        AppSpacing.smMd,
+        AppSpacing.md,
+        headerTrailing.isNotEmpty ? AppSpacing.sm : AppSpacing.md,
+        footerTrailing.isNotEmpty ? AppSpacing.sm : AppSpacing.smMd,
       ),
       radius: AppRadius.lg,
       backgroundColor: baseBg,
@@ -264,8 +270,8 @@ class AppSelectableItemCard extends StatelessWidget {
                     AppMotionDurations.quick,
                   ),
                   curve: AppMotionCurves.smoothOut,
-                  width: 15,
-                  height: 15,
+                  width: 16,
+                  height: 16,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                     border: Border.all(color: checkboxBorderColor, width: 1.5),
@@ -278,59 +284,100 @@ class AppSelectableItemCard extends StatelessWidget {
                         ? Icon(
                             Icons.check,
                             key: const ValueKey<bool>(true),
-                            size: 11,
+                            size: 11.5,
                             color: colors.onPrimary,
                           )
                         : const SizedBox.shrink(key: ValueKey<bool>(false)),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xs * 2),
+                const SizedBox(width: AppSpacing.sm),
               ],
               Expanded(
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
+                    height: 1.25,
                     color: titleColor,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              ...headerTrailing,
+              if (headerTrailing.isNotEmpty) ...[
+                const SizedBox(width: AppSpacing.xsSm),
+                ...headerTrailing,
+              ],
             ],
           ),
-          const SizedBox(height: 3),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontFamily: AppTheme.monoFontFamily,
-                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                    color: bodyColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              ?subtitleTrailing,
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
+          if (hasSubtitle) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Row(
+              children: [
+                if (subtitle.trim().isNotEmpty)
+                  Expanded(
+                    child: Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        color: bodyColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                else
+                  const Spacer(),
+                ?subtitleTrailing,
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpacing.xsSm),
           Text(
             description,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 11.5,
               color: bodyColor,
               height: descriptionLineHeight,
             ),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
+          if (hasFooter) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (footerLeading.isNotEmpty)
+                  Expanded(
+                    child: Wrap(
+                      spacing: AppSpacing.xs,
+                      runSpacing: AppSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: footerLeading,
+                    ),
+                  )
+                else
+                  const Spacer(),
+                if (footerTrailing.isNotEmpty) ...[
+                  if (footerLeading.isNotEmpty)
+                    const SizedBox(width: AppSpacing.xsSm),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < footerTrailing.length; i++) ...[
+                        if (i > 0) const SizedBox(width: AppSpacing.xxs),
+                        footerTrailing[i],
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );

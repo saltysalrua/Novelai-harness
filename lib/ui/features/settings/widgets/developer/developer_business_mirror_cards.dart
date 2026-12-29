@@ -149,6 +149,7 @@ class _DeveloperSettingsBusinessShowcaseState
     extends State<DeveloperSettingsBusinessShowcase> {
   String _selectedModelId = 'claude-sonnet-4';
   bool _skillEnabled = true;
+  bool _skillPinned = true;
   bool _toolEnabled = false;
 
   static const List<LlmModelConfig> _demoModels = <LlmModelConfig>[
@@ -195,6 +196,7 @@ class _DeveloperSettingsBusinessShowcaseState
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -215,28 +217,85 @@ class _DeveloperSettingsBusinessShowcaseState
         const DeveloperSectionLabel(
           title: 'Skill & Tool Cards (AppSelectableItemCard)',
         ),
-        Row(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: AppSelectableItemCard(
-                width: null,
-                title: 'Prompt Polish',
-                subtitle: 'skill.builtin',
-                description: 'Refines tag weighting & scene phrasing.',
-                isSelected: _skillEnabled,
-                onTap: () => setState(() => _skillEnabled = !_skillEnabled),
-              ),
+            AppSelectableItemCard(
+              width: null,
+              title: 'nai5-art-direction',
+              subtitle: '',
+              description:
+                  'Use when the user wants emotional or symbolic visual expression.',
+              isSelected: _skillEnabled,
+              onTap: () => setState(() => _skillEnabled = !_skillEnabled),
+              footerLeading: [
+                if (_skillEnabled && _skillPinned)
+                  const AppBadge(
+                    label: '常驻',
+                    variant: AppBadgeVariant.primary,
+                    fontSize: 10.5,
+                    animate: false,
+                  ),
+                const AppBadge(
+                  icon: Icons.folder_zip_outlined,
+                  label: '4 个文件',
+                  variant: AppBadgeVariant.neutral,
+                  fontSize: 10.5,
+                  iconSize: 11.5,
+                  animate: false,
+                ),
+              ],
+              footerTrailing: [
+                if (_skillEnabled)
+                  AppIconButton(
+                    icon: _skillPinned
+                        ? Icons.push_pin_rounded
+                        : Icons.push_pin_outlined,
+                    size: 30,
+                    iconSize: 16,
+                    variant: _skillPinned
+                        ? AppIconButtonVariant.tonal
+                        : AppIconButtonVariant.ghost,
+                    backgroundColor: _skillPinned ? colors.primaryTint : null,
+                    iconColor: _skillPinned ? colors.primary : null,
+                    tooltip: 'Pin skill',
+                    onPressed: () =>
+                        setState(() => _skillPinned = !_skillPinned),
+                  ),
+                AppIconButton(
+                  icon: Icons.download_rounded,
+                  size: 30,
+                  iconSize: 16,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: 'Export skill',
+                  onPressed: () {},
+                ),
+                AppIconButton(
+                  icon: Icons.edit_outlined,
+                  size: 30,
+                  iconSize: 16,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: 'Edit skill',
+                  onPressed: () {},
+                ),
+                AppIconButton(
+                  icon: Icons.delete_outline_rounded,
+                  size: 30,
+                  iconSize: 16,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: 'Delete skill',
+                  onPressed: () {},
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: AppSelectableItemCard(
-                width: null,
-                title: 'Danbooru Lookup',
-                subtitle: 'tool.mcp',
-                description: 'Queries canonical tag aliases offline.',
-                isSelected: _toolEnabled,
-                onTap: () => setState(() => _toolEnabled = !_toolEnabled),
-              ),
+            const SizedBox(height: AppSpacing.sm),
+            AppSelectableItemCard(
+              width: null,
+              title: 'Danbooru Lookup',
+              subtitle: 'tool.mcp',
+              description: 'Queries canonical tag aliases offline.',
+              isSelected: _toolEnabled,
+              onTap: () => setState(() => _toolEnabled = !_toolEnabled),
             ),
           ],
         ),
