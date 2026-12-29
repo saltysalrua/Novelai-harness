@@ -68,78 +68,82 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
           onClear: () => _applySearchQuery(''),
         );
 
-        // 移动端紧凑壳层：顶部栏已展示「词库」标题，宽屏单行合并，窄屏 (< 520px) 拆为双行释放搜索框宽度
+        // 移动端紧凑模式：返回键、药丸搜索框与操作入口融合进单行，紧接分类胶囊栏，彻底释放纵向空间。
         if (widget.compact) {
           final isCompactNarrow = constraints.maxWidth < 520;
+          final compactSearchField = AppSearchField(
+            controller: _searchController,
+            hintText: l10n.librarySearchHint,
+            height: 36,
+            radius: AppRadius.pill,
+            debounceDuration: const Duration(milliseconds: 150),
+            onChanged: _applySearchQuery,
+            onClear: () => _applySearchQuery(''),
+          );
+          final leadingAction = widget.onClose != null
+              ? AppIconButton(
+                  key: const Key('mobile_library_back_button'),
+                  icon: Icons.arrow_back_rounded,
+                  size: 36,
+                  iconSize: 18,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.floating,
+                  tooltip: l10n.close,
+                  onPressed: widget.onClose,
+                )
+              : widget.onExpandSidebar != null
+              ? AppIconButton(
+                  key: const Key('library_expand_sidebar_button'),
+                  icon: Icons.keyboard_double_arrow_right_rounded,
+                  size: 30,
+                  iconSize: 17,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.sidebarExpandTooltip,
+                  onPressed: widget.onExpandSidebar,
+                )
+              : null;
+
           if (isCompactNarrow) {
             return Padding(
+              key: const ValueKey('mobile_library_header'),
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.smMd,
-                AppSpacing.sm,
+                AppSpacing.xsSm,
                 AppSpacing.smMd,
                 AppSpacing.xsSm,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      if (widget.onExpandSidebar != null) ...[
-                        AppIconButton(
-                          key: const Key('library_expand_sidebar_button'),
-                          icon: Icons.keyboard_double_arrow_right_rounded,
-                          size: 30,
-                          iconSize: 17,
-                          variant: AppIconButtonVariant.ghost,
-                          tooltip: l10n.sidebarExpandTooltip,
-                          onPressed: widget.onExpandSidebar,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                      ],
-                      Expanded(child: SizedBox(height: 34, child: searchField)),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xsSm),
-                  Row(
-                    children: [
-                      _buildSortControl(context, compact: true),
-                      _buildGroupSeriesToggleButton(context, compact: true),
-                      _buildOrganizerLogToggleButton(context, compact: true),
-                      _buildSyncButton(context, compact: true),
-                      const Spacer(),
-                      _buildManageMenu(context, compact: true),
-                      const SizedBox(width: AppSpacing.xsSm),
-                      _buildNewComboButton(context, compact: true),
-                    ],
-                  ),
+                  if (leadingAction != null) ...[
+                    leadingAction,
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  Expanded(child: compactSearchField),
+                  const SizedBox(width: AppSpacing.sm),
+                  _buildCompactToolsButton(context),
+                  const SizedBox(width: AppSpacing.xsSm),
+                  _buildNewComboButton(context, compact: true, pill: true),
                 ],
               ),
             );
           }
 
           return Padding(
+            key: const ValueKey('mobile_library_header'),
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.smMd,
-              AppSpacing.sm,
+              AppSpacing.xsSm,
               AppSpacing.smMd,
               AppSpacing.xsSm,
             ),
             child: Row(
               children: [
-                if (widget.onExpandSidebar != null) ...[
-                  AppIconButton(
-                    key: const Key('library_expand_sidebar_button'),
-                    icon: Icons.keyboard_double_arrow_right_rounded,
-                    size: 30,
-                    iconSize: 17,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: l10n.sidebarExpandTooltip,
-                    onPressed: widget.onExpandSidebar,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
+                if (leadingAction != null) ...[
+                  leadingAction,
+                  const SizedBox(width: AppSpacing.sm),
                 ],
-                Expanded(child: SizedBox(height: 34, child: searchField)),
-                const SizedBox(width: AppSpacing.xsSm),
+                Expanded(child: compactSearchField),
+                const SizedBox(width: AppSpacing.sm),
                 _buildSortControl(context, compact: true),
                 _buildGroupSeriesToggleButton(context, compact: true),
                 _buildOrganizerLogToggleButton(context, compact: true),
@@ -147,7 +151,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 const SizedBox(width: AppSpacing.xsSm),
                 _buildManageMenu(context, compact: true),
                 const SizedBox(width: AppSpacing.xsSm),
-                _buildNewComboButton(context, compact: true),
+                _buildNewComboButton(context, compact: true, pill: true),
               ],
             ),
           );

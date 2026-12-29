@@ -18,7 +18,6 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_banner_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
-import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -340,6 +339,11 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
       onEscape: _handleGlobalEsc,
       onChatOverlayViewChanged: _onChatOverlayViewChanged,
       onOpenApiKeySettings: () => SettingsDialog.show(context, _viewModel),
+      onOpenCloudSyncSettings: () => SettingsDialog.show(
+        context,
+        _viewModel,
+        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
+      ),
     );
   }
 
@@ -398,9 +402,11 @@ class _StudioViewState extends State<StudioView> with WidgetsBindingObserver {
         },
         onBack: _closeMobileComposer,
       ),
-      libraryHeader: _MobileLibraryOverlayHeader(
-        onBack: _closeMobileLibrary,
-        onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+      onOpenSettings: () => SettingsDialog.show(context, _viewModel),
+      onOpenCloudSyncSettings: () => SettingsDialog.show(
+        context,
+        _viewModel,
+        initialTabIndex: SettingsDialog.cloudSyncTabIndex,
       ),
       onMobilePageSettled: _onMobilePageSettled,
       onOpenMobileInpaintFromStage: _openMobileInpaintFromStage,

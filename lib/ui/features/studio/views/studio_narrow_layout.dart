@@ -31,7 +31,8 @@ class StudioNarrowLayout extends StatelessWidget {
   final Widget stageATopBar;
   final Widget stageIndicator;
   final Widget composerHeader;
-  final Widget libraryHeader;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenCloudSyncSettings;
   final ValueChanged<int> onMobilePageSettled;
   final VoidCallback onOpenMobileInpaintFromStage;
   final ValueChanged<StudioSidebarTab?> onOpenMobileComposer;
@@ -57,7 +58,8 @@ class StudioNarrowLayout extends StatelessWidget {
     required this.stageATopBar,
     required this.stageIndicator,
     required this.composerHeader,
-    required this.libraryHeader,
+    required this.onOpenSettings,
+    required this.onOpenCloudSyncSettings,
     required this.onMobilePageSettled,
     required this.onOpenMobileInpaintFromStage,
     required this.onOpenMobileComposer,
@@ -300,7 +302,7 @@ class StudioNarrowLayout extends StatelessWidget {
                 ),
               ),
 
-              // 5. 覆盖层 C：全屏词库管理器 (独立返回栏 + 紧凑词库画廊)
+              // 5. 覆盖层 C：全屏词库管理器 (紧凑两行融合顶栏 + 瀑布流画廊)
               IgnorePointer(
                 ignoring: !isLibraryTab,
                 child: AppPanelReveal(
@@ -314,26 +316,13 @@ class StudioNarrowLayout extends StatelessWidget {
                     color: context.colors.canvasBackground,
                     child: SafeArea(
                       bottom: false,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          PromptLibraryView(
-                            compact: true,
-                            topHeaderInset: 54,
-                            viewModel: viewModel,
-                            onSentToChat: onLibrarySentToChat,
-                            onClose: onCloseMobileLibrary,
-                          ),
-                          Positioned.fill(
-                            child: AppFloatingHeaderScrim(
-                              scrimHeight: 66,
-                              scrimColor: context.colors.canvasBackground,
-                              smooth: true,
-                              useSafeArea: false,
-                              header: libraryHeader,
-                            ),
-                          ),
-                        ],
+                      child: PromptLibraryView(
+                        compact: true,
+                        viewModel: viewModel,
+                        onSentToChat: onLibrarySentToChat,
+                        onClose: onCloseMobileLibrary,
+                        onOpenSettings: onOpenSettings,
+                        onOpenCloudSyncSettings: onOpenCloudSyncSettings,
                       ),
                     ),
                   ),

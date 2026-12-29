@@ -14,6 +14,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
@@ -21,9 +22,11 @@ import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_empty_state.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -54,13 +57,15 @@ class PromptLibraryView extends StatefulWidget {
   final StudioViewModel viewModel;
   final VoidCallback? onClose;
   final VoidCallback? onSentToChat;
+  final VoidCallback? onOpenSettings;
+  final VoidCallback? onOpenCloudSyncSettings;
   final bool connectedLeft;
   final VoidCallback? onExpandSidebar;
 
   /// 窄屏移动端紧凑模式：贴边全屏画布、合并顶部工具条并与双列高密度瀑布流协同。
   final bool compact;
 
-  /// 窄屏全屏返回栏预留的顶部内容空间。
+  /// 外部悬浮顶栏预留的顶部内容空间（独立挂载且自带外部顶栏时使用）。
   final double topHeaderInset;
 
   const PromptLibraryView({
@@ -68,6 +73,8 @@ class PromptLibraryView extends StatefulWidget {
     required this.viewModel,
     this.onClose,
     this.onSentToChat,
+    this.onOpenSettings,
+    this.onOpenCloudSyncSettings,
     this.connectedLeft = false,
     this.onExpandSidebar,
     this.compact = false,
@@ -680,10 +687,21 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     }
   }
 
+  void _openCloudSyncSettings() {
+    final openCloudSyncSettings = widget.onOpenCloudSyncSettings;
+    if (openCloudSyncSettings != null) {
+      openCloudSyncSettings();
+      return;
+    }
+    unawaited(
+      PromptLibrarySyncDialog.show(context, viewModel: widget.viewModel),
+    );
+  }
+
   Future<void> _handleSync(PromptLibrarySyncMode mode) async {
     final vm = widget.viewModel;
     if (!vm.library.syncConfig.isConfigured) {
-      await PromptLibrarySyncDialog.show(context, viewModel: vm);
+      _openCloudSyncSettings();
       return;
     }
     if (vm.library.isSyncing) return;
@@ -917,7 +935,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
                                 );
                               }()
                             : _buildMasonryGallery(filtered)),
-                  if (widget.topHeaderInset > 0)
+                  if (widget.compact || widget.topHeaderInset > 0)
                     Positioned(
                       top: 0,
                       left: 0,

@@ -350,15 +350,28 @@ void main() {
     await tester.tap(find.byKey(const Key('mobile_composer_back_button')));
     await tester.pumpAndSettle();
 
-    // 打开全屏词库覆盖层，顶栏保留返回与设置入口
+    // 打开全屏词库覆盖层，顶栏合并为返回 + 搜索 + 工具弹层 + 新建
     await tester.tap(find.byKey(const Key('mobile_nav_library')));
     await tester.pumpAndSettle();
     expect(find.byType(PromptLibraryView), findsOneWidget);
     expect(find.byKey(const Key('mobile_library_back_button')), findsOneWidget);
+    expect(find.byKey(const Key('library_manage_menu_button')), findsOneWidget);
+
+    // 打开底部工具弹层，验证排序、按系列收纳、云同步与设置入口均收纳于此
+    await tester.tap(find.byKey(const Key('library_manage_menu_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('library_sort_dropdown')), findsOneWidget);
+    expect(
+      find.byKey(const Key('library_group_series_toggle_button')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('library_cloud_sync_button')), findsOneWidget);
     expect(
       find.byKey(const Key('mobile_library_settings_button')),
       findsOneWidget,
     );
+    Navigator.of(tester.element(find.byType(PromptLibraryView))).pop();
+    await tester.pumpAndSettle();
 
     // 关闭词库回到 Stage A，再点击底部指示点切往 Stage B (AI 助手)
     await tester.tap(find.byKey(const Key('mobile_library_back_button')));

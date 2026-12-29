@@ -233,6 +233,274 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     );
   }
 
+  /// 移动端窄屏统一工具与排序入口（收纳排序、按系列收纳、云同步、日志与管理至底部弹层）
+  Widget _buildCompactToolsButton(BuildContext context) {
+    final vm = widget.viewModel;
+    return ListenableBuilder(
+      listenable: vm.inboxOrganizerStatusNotifier,
+      builder: (context, _) {
+        final colors = context.colors;
+        final l10n = context.l10n;
+        final syncing = vm.library.isSyncing;
+        final hasSyncErr =
+            vm.library.lastSyncError != null &&
+            vm.library.lastSyncError!.isNotEmpty;
+        final organizing = vm.inboxOrganizer.isOrganizing;
+        final Color? dotColor = hasSyncErr
+            ? colors.error
+            : (syncing || organizing)
+            ? colors.primary
+            : null;
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            AppIconButton(
+              key: const Key('library_manage_menu_button'),
+              icon: syncing ? Icons.sync_rounded : Icons.more_horiz_rounded,
+              size: 36,
+              iconSize: 18,
+              radius: AppRadius.pill,
+              variant: AppIconButtonVariant.floating,
+              tooltip: l10n.libraryDataManagement,
+              onPressed: () => _showCompactToolsSheet(context),
+            ),
+            if (dotColor != null)
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: context.isDarkMode
+                            ? colors.elevatedBackground
+                            : colors.cardBackground,
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showCompactToolsSheet(BuildContext context) {
+    final vm = widget.viewModel;
+    final sheetListenable = Listenable.merge([
+      vm.promptLibraryNotifier,
+      vm.inboxOrganizerStatusNotifier,
+    ]);
+
+    unawaited(
+      showAppBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) {
+          return StatefulBuilder(
+            builder: (sheetContext, setSheetState) {
+              return ListenableBuilder(
+                listenable: sheetListenable,
+                builder: (sheetContext, _) {
+                  final l10n = sheetContext.l10n;
+                  final currentSort = vm.library.sortMode;
+                  final groupSeriesActive =
+                      _groupBySeries && _activeSeriesFilter == null;
+                  final syncing = vm.library.isSyncing;
+                  final stage = vm.library.syncStage;
+                  final syncErr = vm.library.lastSyncError;
+                  final autoOn =
+                      vm.library.isAutoSyncEnabled &&
+                      vm.library.syncConfig.isConfigured;
+                  final syncSubtitle = syncing
+                      ? stage
+                      : (syncErr != null && syncErr.isNotEmpty)
+                      ? syncErr
+                      : autoOn
+                      ? l10n.librarySyncAutoBadge
+                      : null;
+                  final organizing = vm.inboxOrganizer.isOrganizing;
+                  final hasLogs = vm.inboxOrganizer.hasLogs;
+                  final showLogsAction =
+                      organizing || hasLogs || _showOrganizerLogs;
+
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      AppSpacing.xs,
+                      AppSpacing.lg,
+                      AppSpacing.lg,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!_isInboxSelected) ...[
+                          AppSettingGroup(
+                            children: [
+                              AppSettingTile(
+                                title: l10n.librarySortTooltip,
+                                keepInline: true,
+                                control: AppDropdown<PromptLibrarySortMode>(
+                                  key: const Key('library_sort_dropdown'),
+                                  value: currentSort,
+                                  variant: AppDropdownVariant.compact,
+                                  isExpanded: false,
+                                  searchable: false,
+                                  items: [
+                                    for (final mode
+                                        in PromptLibrarySortMode.values)
+                                      AppDropdownItem<PromptLibrarySortMode>(
+                                        value: mode,
+                                        icon: _sortModeIcon(mode),
+                                        label: _sortModeLabel(
+                                          sheetContext,
+                                          mode,
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: _selectSortMode,
+                                ),
+                              ),
+                              AppSettingTile.switchTile(
+                                key: const Key(
+                                  'library_group_series_toggle_button',
+                                ),
+                                title: l10n.libraryGroupBySeriesTooltip,
+                                value: groupSeriesActive,
+                                onChanged: (next) {
+                                  _mutateState(() {
+                                    if (_activeSeriesFilter != null) {
+                                      _activeSeriesFilter = null;
+                                      _groupBySeries = true;
+                                    } else {
+                                      _groupBySeries = next;
+                                    }
+                                  });
+                                  setSheetState(() {});
+                                },
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                        AppSettingGroup(
+                          children: [
+                            AppNavTile(
+                              key: const Key('library_cloud_sync_button'),
+                              icon: syncing
+                                  ? Icons.sync_rounded
+                                  : Icons.cloud_sync_outlined,
+                              title: syncing
+                                  ? l10n.librarySyncingLabel
+                                  : l10n.librarySyncButton,
+                              subtitle: syncSubtitle,
+                              margin: EdgeInsets.zero,
+                              onTap: syncing
+                                  ? null
+                                  : () {
+                                      Navigator.of(sheetContext).pop();
+                                      unawaited(
+                                        _handleSync(
+                                          PromptLibrarySyncMode.merge,
+                                        ),
+                                      );
+                                    },
+                            ),
+                            if (showLogsAction)
+                              AppNavTile(
+                                key: const Key(
+                                  'library_header_toggle_logs_button',
+                                ),
+                                icon: _showOrganizerLogs
+                                    ? Icons.expand_less_rounded
+                                    : Icons.terminal_rounded,
+                                title: _showOrganizerLogs
+                                    ? l10n.libraryInboxHideLogs
+                                    : l10n.libraryInboxViewLogs,
+                                margin: EdgeInsets.zero,
+                                onTap: () {
+                                  Navigator.of(sheetContext).pop();
+                                  _mutateState(
+                                    () => _showOrganizerLogs =
+                                        !_showOrganizerLogs,
+                                  );
+                                },
+                              ),
+                            AppNavTile(
+                              icon: Icons.layers_outlined,
+                              title: l10n.libraryMenuCreateSeries,
+                              margin: EdgeInsets.zero,
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                unawaited(
+                                  _manageSeriesMembers(
+                                    initialSeriesName:
+                                        _activeSeriesFilter ?? '',
+                                  ),
+                                );
+                              },
+                            ),
+                            AppNavTile(
+                              icon: Icons.tune_outlined,
+                              title: l10n.librarySyncSettingsMenu,
+                              margin: EdgeInsets.zero,
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                _openCloudSyncSettings();
+                              },
+                            ),
+                            AppNavTile(
+                              icon: Icons.file_download_outlined,
+                              title: l10n.libraryExportJson,
+                              margin: EdgeInsets.zero,
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                unawaited(_handleExport());
+                              },
+                            ),
+                            AppNavTile(
+                              icon: Icons.file_upload_outlined,
+                              title: l10n.libraryImportJson,
+                              margin: EdgeInsets.zero,
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                unawaited(_handleImport());
+                              },
+                            ),
+                            if (widget.onOpenSettings != null)
+                              AppNavTile(
+                                key: const Key(
+                                  'mobile_library_settings_button',
+                                ),
+                                icon: Icons.settings_outlined,
+                                title: l10n.settings,
+                                margin: EdgeInsets.zero,
+                                onTap: () {
+                                  Navigator.of(sheetContext).pop();
+                                  widget.onOpenSettings!();
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
   /// 统一 Notion 风格管理弹出菜单 (导出 / 导入 / 云同步设置与恢复)
   Widget _buildManageMenu(BuildContext context, {required bool compact}) {
     final l10n = context.l10n;
@@ -258,10 +526,7 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
           ContextMenuItem(
             icon: Icons.tune_outlined,
             label: l10n.librarySyncSettingsMenu,
-            onTap: () => PromptLibrarySyncDialog.show(
-              context,
-              viewModel: widget.viewModel,
-            ),
+            onTap: _openCloudSyncSettings,
           ),
           const ContextMenuDivider(),
           ContextMenuItem(
@@ -274,6 +539,14 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
             label: l10n.libraryImportJson,
             onTap: _handleImport,
           ),
+          if (compact && widget.onOpenSettings != null) ...[
+            const ContextMenuDivider(),
+            ContextMenuItem(
+              icon: Icons.settings_outlined,
+              label: l10n.settings,
+              onTap: widget.onOpenSettings!,
+            ),
+          ],
         ],
       );
     }
@@ -312,7 +585,11 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
   }
 
   /// + 新建词组合
-  Widget _buildNewComboButton(BuildContext context, {required bool compact}) {
+  Widget _buildNewComboButton(
+    BuildContext context, {
+    required bool compact,
+    bool pill = false,
+  }) {
     final l10n = context.l10n;
     void openCreateDialog() => PromptComboEditDialog.show(
       context,
@@ -328,8 +605,9 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
     if (compact) {
       return AppIconButton(
         icon: Icons.add_rounded,
-        size: 34,
+        size: pill ? 36 : 34,
         iconSize: 18,
+        radius: pill ? AppRadius.pill : AppRadius.md,
         variant: AppIconButtonVariant.primary,
         tooltip: l10n.libraryNewCombo,
         onPressed: openCreateDialog,

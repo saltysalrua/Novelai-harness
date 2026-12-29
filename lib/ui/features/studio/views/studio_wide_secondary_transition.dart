@@ -26,6 +26,7 @@ class StudioWideLayout extends StatelessWidget {
   final VoidCallback onEscape;
   final VoidCallback onChatOverlayViewChanged;
   final VoidCallback? onOpenApiKeySettings;
+  final VoidCallback? onOpenCloudSyncSettings;
 
   const StudioWideLayout({
     super.key,
@@ -37,6 +38,7 @@ class StudioWideLayout extends StatelessWidget {
     required this.onEscape,
     required this.onChatOverlayViewChanged,
     this.onOpenApiKeySettings,
+    this.onOpenCloudSyncSettings,
   });
 
   @override
@@ -95,6 +97,7 @@ class StudioWideLayout extends StatelessWidget {
                             : null,
                         onSentToChat: onExitLibrary,
                         onClose: onExitLibrary,
+                        onOpenCloudSyncSettings: onOpenCloudSyncSettings,
                       )
                     : ResizableThreeSplitView(
                         initialLeftWidth: viewModel.layout.splitLeftWidth,
