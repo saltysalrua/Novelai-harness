@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart'
         RenderBox,
         RenderSliverMultiBoxAdaptor,
         SliverMultiBoxAdaptorParentData;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -77,6 +78,7 @@ class StableScrollbarState extends State<StableScrollbar>
   double _effectiveThickness = _defaultThickness;
   Rect? _cachedThumbRect;
   bool _postFrameSyncScheduled = false;
+  bool _reduceMotion = false;
 
   // 滚动/悬停/拖拽状态
   bool _isUserScrolling = false;
@@ -159,6 +161,7 @@ class StableScrollbarState extends State<StableScrollbar>
     _visualProgress = 0.0;
     _cachedThumbRect = null;
     _isScrollable = false;
+    _postFrameSyncFromScrollUpdate = false;
   }
 
   void _onControllerNotification() {
@@ -169,23 +172,29 @@ class StableScrollbarState extends State<StableScrollbar>
   }
 
   bool _postFrameSyncNeeded = false;
+  bool _postFrameSyncFromScrollUpdate = false;
 
-  void _schedulePostFrameSync() {
+  void _schedulePostFrameSync({bool fromScrollUpdate = false}) {
     _postFrameSyncNeeded = true;
+    if (fromScrollUpdate) {
+      _postFrameSyncFromScrollUpdate = true;
+    }
     if (_postFrameSyncScheduled) return;
     _postFrameSyncScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _postFrameSyncScheduled = false;
       if (!_postFrameSyncNeeded) return;
+      final deferredFromScrollUpdate = _postFrameSyncFromScrollUpdate;
       _postFrameSyncNeeded = false;
+      _postFrameSyncFromScrollUpdate = false;
       if (!mounted) return;
-      _syncMetrics(fromScrollUpdate: false);
+      _syncMetrics(fromScrollUpdate: deferredFromScrollUpdate);
     });
   }
 
   void _showScrollbar({bool autoFade = true}) {
     _fadeTimer?.cancel();
-    if (AppMotion.shouldReduceMotion(context)) {
+    if (_reduceMotion) {
       if (_fadeController.value != 1.0) {
         _fadeController.value = 1.0;
       }
@@ -205,7 +214,7 @@ class StableScrollbarState extends State<StableScrollbar>
       if (!mounted || _isDraggingThumb || _hoveringStrip || _isUserScrolling) {
         return;
       }
-      if (AppMotion.shouldReduceMotion(context)) {
+      if (_reduceMotion) {
         _fadeController.value = 0.0;
       } else {
         _fadeController.reverse();
@@ -253,7 +262,17 @@ class StableScrollbarState extends State<StableScrollbar>
   }
 
   void _syncMetrics({required bool fromScrollUpdate}) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      // RenderViewport.performLayout 期间可能因 applyContentDimensions ->
+      // BallisticScrollActivity.applyNewDimensions -> goIdle 同步派发滚动通知；
+      // 此时读取子项 RenderBox.size 会触发 sizeAccessAllowed 断言且禁止 setState，
+      // 延后到当前帧布局完成后的 post-frame 回调统一同步。
+      _schedulePostFrameSync(fromScrollUpdate: fromScrollUpdate);
+      return;
+    }
     _postFrameSyncNeeded = false;
+    _postFrameSyncFromScrollUpdate = false;
     if (!mounted || !widget.controller.hasClients) {
       _clearGeometry();
       return;
@@ -307,7 +326,9 @@ class StableScrollbarState extends State<StableScrollbar>
       RenderBox? node = sliver.firstChild;
       while (node != null) {
         final data = node.parentData;
-        if (data is SliverMultiBoxAdaptorParentData && data.index != null) {
+        if (data is SliverMultiBoxAdaptorParentData &&
+            data.index != null &&
+            node.hasSize) {
           _itemHeights[data.index!] = node.size.height;
         }
         node = sliver.childAfter(node);
@@ -626,6 +647,7 @@ class StableScrollbarState extends State<StableScrollbar>
 
   @override
   Widget build(BuildContext context) {
+    _reduceMotion = AppMotion.shouldReduceMotion(context);
     final theme = ScrollbarTheme.of(context);
     final colors = context.colors;
     final thickness =

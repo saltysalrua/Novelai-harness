@@ -37,6 +37,26 @@ class AppEdgeScrim extends StatelessWidget {
   /// 五段非线性抗马赫带平滑渐隐不透明度序列
   static const List<double> smoothAlphas = [1.0, 0.72, 0.35, 0.10, 0.0];
 
+  /// 悬浮顶栏平滑渐隐停靠点（保留顶栏文字区高不透明度实底，尾部多段非线性柔化消马赫带）
+  static const List<double> floatingHeaderSmoothStops = [
+    0.0,
+    0.54,
+    0.68,
+    0.80,
+    0.90,
+    1.0,
+  ];
+
+  /// 悬浮顶栏平滑渐隐不透明度序列（与 [floatingHeaderSmoothStops] 一一对应）
+  static const List<double> floatingHeaderSmoothAlphas = [
+    1.0,
+    0.98,
+    0.90,
+    0.54,
+    0.16,
+    0.0,
+  ];
+
   /// 滚动提示五段渐隐停靠点（较饱满，清晰提示上下仍有内容可滑动）
   static const List<double> scrollCueStops = [0.0, 0.28, 0.56, 0.82, 1.0];
 
@@ -282,28 +302,55 @@ class AppFloatingHeaderScrim extends StatelessWidget {
     this.smooth = false,
   });
 
+  Widget _buildScrim(BuildContext context) {
+    if (!smooth) {
+      return AppEdgeScrim(
+        side: AppEdgeScrimSide.top,
+        height: scrimHeight,
+        stops: stops,
+        midStopAlpha: midStopAlpha,
+        scrimColor: scrimColor,
+      );
+    }
+
+    final safeTop = useSafeArea ? MediaQuery.paddingOf(context).top : 0.0;
+    if (safeTop <= 0.0 || safeTop >= scrimHeight) {
+      return AppEdgeScrim(
+        side: AppEdgeScrimSide.top,
+        height: scrimHeight,
+        stops: AppEdgeScrim.floatingHeaderSmoothStops,
+        alphas: AppEdgeScrim.floatingHeaderSmoothAlphas,
+        scrimColor: scrimColor,
+      );
+    }
+
+    // 状态栏安全区保持 100% 实底，把平滑渐隐曲线完整映射到安全区下方的悬浮顶栏高度，
+    // 避免状态栏吃掉前半段实底导致无底标题文字与滚动正文撞色。
+    final base = (safeTop / scrimHeight).clamp(0.0, 1.0);
+    final span = 1.0 - base;
+    final resolvedStops = <double>[
+      0.0,
+      for (final stop in AppEdgeScrim.floatingHeaderSmoothStops)
+        stop >= 1.0 ? 1.0 : base + span * stop,
+    ];
+    final resolvedAlphas = <double>[
+      1.0,
+      ...AppEdgeScrim.floatingHeaderSmoothAlphas,
+    ];
+    return AppEdgeScrim(
+      side: AppEdgeScrimSide.top,
+      height: scrimHeight,
+      stops: resolvedStops,
+      alphas: resolvedAlphas,
+      scrimColor: scrimColor,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: smooth
-              ? AppEdgeScrim.smooth(
-                  side: AppEdgeScrimSide.top,
-                  height: scrimHeight,
-                  scrimColor: scrimColor,
-                )
-              : AppEdgeScrim(
-                  side: AppEdgeScrimSide.top,
-                  height: scrimHeight,
-                  stops: stops,
-                  midStopAlpha: midStopAlpha,
-                  scrimColor: scrimColor,
-                ),
-        ),
+        Positioned(top: 0, left: 0, right: 0, child: _buildScrim(context)),
         Positioned(
           top: 0,
           left: 0,

@@ -310,41 +310,144 @@ class _ZoomSafeScrollableSelectionDelegate
     return result;
   }
 
+  SelectionPoint? _findFiniteSelectionPoint({required bool forEnd}) {
+    if (selectables.isEmpty ||
+        currentSelectionStartIndex < 0 ||
+        currentSelectionEndIndex < 0) {
+      return null;
+    }
+    final maxIndex = selectables.length - 1;
+    final startIdx = currentSelectionStartIndex.clamp(0, maxIndex);
+    final endIdx = currentSelectionEndIndex.clamp(0, maxIndex);
+    final forward = endIdx >= startIdx;
+    final int from = forEnd ? endIdx : startIdx;
+    final int to = forEnd ? startIdx : endIdx;
+    final int step = forEnd ? (forward ? -1 : 1) : (forward ? 1 : -1);
+
+    for (var i = from; ; i += step) {
+      final selectable = selectables[i];
+      if (selectable case final RenderObject ro when !ro.attached) {
+        if (i == to) break;
+        continue;
+      }
+      if (selectable case final RenderBox rb when !rb.hasSize) {
+        if (i == to) break;
+        continue;
+      }
+      final geometry = selectable.value;
+      final point = forEnd
+          ? geometry.endSelectionPoint
+          : geometry.startSelectionPoint;
+      if (point != null && point.lineHeight.isFinite) {
+        final transformed = MatrixUtils.transformPoint(
+          getTransformFrom(selectable),
+          point.localPosition,
+        );
+        if (transformed.isFinite) {
+          return SelectionPoint(
+            localPosition: transformed,
+            lineHeight: point.lineHeight,
+            handleType: point.handleType,
+          );
+        }
+      }
+      if (i == to) break;
+    }
+    return null;
+  }
+
+  Offset? _findFiniteLocalEdge(RenderBox box, {required bool forEnd}) {
+    if (selectables.isEmpty ||
+        currentSelectionStartIndex < 0 ||
+        currentSelectionEndIndex < 0) {
+      return null;
+    }
+    final maxIndex = selectables.length - 1;
+    final startIdx = currentSelectionStartIndex.clamp(0, maxIndex);
+    final endIdx = currentSelectionEndIndex.clamp(0, maxIndex);
+    final forward = endIdx >= startIdx;
+    final int from = forEnd ? endIdx : startIdx;
+    final int to = forEnd ? startIdx : endIdx;
+    final int step = forEnd ? (forward ? -1 : 1) : (forward ? 1 : -1);
+
+    for (var i = from; ; i += step) {
+      final selectable = selectables[i];
+      if (selectable case final RenderObject ro when !ro.attached) {
+        if (i == to) break;
+        continue;
+      }
+      if (selectable case final RenderBox rb when !rb.hasSize) {
+        if (i == to) break;
+        continue;
+      }
+      final geometry = selectable.value;
+      final point = forEnd
+          ? geometry.endSelectionPoint
+          : geometry.startSelectionPoint;
+      if (geometry.hasSelection && point != null && point.lineHeight.isFinite) {
+        final localEdge = MatrixUtils.transformPoint(
+          selectable.getTransformTo(box),
+          point.localPosition + Offset(0, -point.lineHeight / 2),
+        );
+        if (localEdge.isFinite) {
+          return localEdge;
+        }
+      }
+      if (i == to) break;
+    }
+    return null;
+  }
+
+  @override
+  SelectionGeometry getSelectionGeometry() {
+    final base = super.getSelectionGeometry();
+    if (!base.hasSelection) return base;
+    if (base.startSelectionPoint != null && base.endSelectionPoint != null) {
+      return base;
+    }
+
+    // 规避 Flutter `MultiSelectableSelectionContainerDelegate.getSelectionGeometry` 缺陷：
+    // 首/尾 Selectable 处于离屏 KeepAlive 或奇异变换导致 `getTransformFrom` 产出非有限坐标时，
+    // 基类不会继续向内寻找首个有限端点，而是返回 `hasSelection == true` 但端点为 `null` 的几何；
+    // 外层 `StaticSelectionContainerDelegate._updateLastSelectionEdgeLocationsFromGeometries`
+    // 在全选/边界选区回调中对其 `!` 强解包会直接抛出空指针异常。
+    final resolvedStart =
+        base.startSelectionPoint ?? _findFiniteSelectionPoint(forEnd: false);
+    final resolvedEnd =
+        base.endSelectionPoint ?? _findFiniteSelectionPoint(forEnd: true);
+    if (resolvedStart == null || resolvedEnd == null) {
+      return SelectionGeometry(
+        status: SelectionStatus.none,
+        hasContent: selectables.isNotEmpty,
+      );
+    }
+    return base.copyWith(
+      startSelectionPoint: resolvedStart,
+      endSelectionPoint: resolvedEnd,
+    );
+  }
+
   void _updateDragLocationsFromGeometries({
     bool forceUpdateStart = true,
     bool forceUpdateEnd = true,
   }) {
     final resolved = _resolveScrollable();
-    if (resolved == null) return;
+    if (resolved == null || selectables.isEmpty) return;
     final (state, box) = resolved;
     final delta = _deltaToScrollOrigin(state);
 
     if (currentSelectionStartIndex != -1 &&
         (_currentDragStartLocalToOrigin == null || forceUpdateStart)) {
-      final geometry = selectables[currentSelectionStartIndex].value;
-      final start = geometry.startSelectionPoint;
-      if (geometry.hasSelection && start != null) {
-        final childTransform = selectables[currentSelectionStartIndex]
-            .getTransformTo(box);
-        final localDragStart = MatrixUtils.transformPoint(
-          childTransform,
-          start.localPosition + Offset(0, -start.lineHeight / 2),
-        );
+      final localDragStart = _findFiniteLocalEdge(box, forEnd: false);
+      if (localDragStart != null) {
         _currentDragStartLocalToOrigin = localDragStart + delta;
       }
     }
 
     if (currentSelectionEndIndex != -1 &&
         (_currentDragEndLocalToOrigin == null || forceUpdateEnd)) {
-      final geometry = selectables[currentSelectionEndIndex].value;
-      final end = geometry.endSelectionPoint;
-      if (geometry.hasSelection && end != null) {
-        final childTransform = selectables[currentSelectionEndIndex]
-            .getTransformTo(box);
-        final localDragEnd = MatrixUtils.transformPoint(
-          childTransform,
-          end.localPosition + Offset(0, -end.lineHeight / 2),
-        );
+      final localDragEnd = _findFiniteLocalEdge(box, forEnd: true);
+      if (localDragEnd != null) {
         _currentDragEndLocalToOrigin = localDragEnd + delta;
       }
     }
@@ -352,6 +455,11 @@ class _ZoomSafeScrollableSelectionDelegate
 
   @override
   SelectionResult handleSelectAll(SelectAllSelectionEvent event) {
+    if (selectables.isEmpty) {
+      currentSelectionStartIndex = -1;
+      currentSelectionEndIndex = -1;
+      return SelectionResult.none;
+    }
     final result = super.handleSelectAll(event);
     if (currentSelectionStartIndex != -1) {
       _updateDragLocationsFromGeometries();
