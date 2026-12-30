@@ -35,6 +35,12 @@ class AppDropTargetOverlay extends StatefulWidget {
   /// 边框粗细，默认 3.0
   final double borderWidth;
 
+  /// 自定义圆角 (可选，默认直角贴合画布边缘；列表/卡片区域可传 AppRadius.lg)
+  final BorderRadius? borderRadius;
+
+  /// 可选外边距
+  final EdgeInsetsGeometry? margin;
+
   /// 是否自动包裹为 [Positioned.fill] (放置在 Stack 顶层时非常方便)，默认 true
   final bool usePositionedFill;
 
@@ -47,6 +53,8 @@ class AppDropTargetOverlay extends StatefulWidget {
     this.backgroundColor,
     this.borderColor,
     this.borderWidth = 3.0,
+    this.borderRadius,
+    this.margin,
     this.usePositionedFill = true,
   });
 
@@ -58,22 +66,35 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
+  late final Animation<double> _scaleAnimation;
   bool _reduceMotion = false;
+  bool _visible = false;
 
   @override
   void initState() {
     super.initState();
+    _visible = widget.isDragging;
     _controller = AnimationController(
       vsync: this,
       duration: AppMotionDurations.fast,
       reverseDuration: AppMotionDurations.quick,
       value: widget.isDragging ? 1.0 : 0.0,
-    );
+    )..addStatusListener(_handleStatusChanged);
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotionCurves.smoothOut,
       reverseCurve: AppMotionCurves.smoothOut.flipped,
     );
+    _scaleAnimation = Tween<double>(
+      begin: AppMotionScales.dropdown,
+      end: 1.0,
+    ).animate(_curved);
+  }
+
+  void _handleStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !widget.isDragging && _visible) {
+      setState(() => _visible = false);
+    }
   }
 
   @override
@@ -82,6 +103,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     _reduceMotion = AppMotion.shouldReduceMotion(context);
     if (_reduceMotion) {
       _controller.value = widget.isDragging ? 1.0 : 0.0;
+      _visible = widget.isDragging;
     }
   }
 
@@ -91,7 +113,9 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
     if (oldWidget.isDragging != widget.isDragging) {
       if (_reduceMotion) {
         _controller.value = widget.isDragging ? 1.0 : 0.0;
+        _visible = widget.isDragging;
       } else if (widget.isDragging) {
+        _visible = true;
         _controller.forward();
       } else {
         _controller.reverse();
@@ -101,6 +125,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_handleStatusChanged);
     _curved.dispose();
     _controller.dispose();
     super.dispose();
@@ -108,86 +133,91 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
 
   @override
   Widget build(BuildContext context) {
+    if (!_visible && !widget.isDragging) {
+      return const SizedBox.shrink();
+    }
+
     final colors = context.colors;
     final effectiveBg =
-        widget.backgroundColor ?? colors.primary.withValues(alpha: 0.10);
+        widget.backgroundColor ??
+        colors.primary.withValues(alpha: AppOpacity.tintSubtle);
     final effectiveBorder = widget.borderColor ?? colors.primary;
 
-    final card = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: context.flatFallbackBorder,
-        boxShadow: context.shadowElevated,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(widget.icon, size: 22, color: effectiveBorder),
-          const SizedBox(width: AppSpacing.sm),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.title ??
-                    context.maybeL10n?.commonDropImage ??
-                    '松开鼠标导入图片',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
-                ),
+    final card = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: colors.cardBackground,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: context.flatFallbackBorder,
+          boxShadow: context.shadowElevated,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(widget.icon, size: 22, color: effectiveBorder),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title ??
+                        context.maybeL10n?.commonDropImage ??
+                        '松开鼠标导入图片',
+                    softWrap: true,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  if (widget.subtitle != null &&
+                      widget.subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      widget.subtitle!,
+                      softWrap: true,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              if (widget.subtitle != null && widget.subtitle!.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  widget.subtitle!,
-                  style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                ),
-              ],
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
 
-    final Widget overlay = IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _curved,
-        builder: (context, child) {
-          if (_controller.isDismissed && !widget.isDragging) {
-            return const SizedBox.shrink();
-          }
-
-          final t = _reduceMotion
-              ? (widget.isDragging ? 1.0 : 0.0)
-              : _curved.value.clamp(0.0, 1.0);
-          final scale =
-              AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t;
-
-          return Opacity(
-            opacity: t,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: effectiveBg,
-                border: Border.all(
-                  color: effectiveBorder,
-                  width: widget.borderWidth,
-                ),
-              ),
-              child: Center(
-                child: Transform.scale(scale: scale, child: child),
-              ),
-            ),
-          );
-        },
-        child: card,
+    Widget surface = DecoratedBox(
+      decoration: BoxDecoration(
+        color: effectiveBg,
+        borderRadius: widget.borderRadius,
+        border: Border.all(color: effectiveBorder, width: widget.borderWidth),
       ),
+      child: Center(
+        child: ScaleTransition(scale: _scaleAnimation, child: card),
+      ),
+    );
+
+    if (widget.margin != null) {
+      surface = Padding(padding: widget.margin!, child: surface);
+    }
+
+    final Widget overlay = IgnorePointer(
+      child: FadeTransition(opacity: _curved, child: surface),
     );
 
     if (widget.usePositionedFill) {

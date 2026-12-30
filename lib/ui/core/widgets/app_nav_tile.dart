@@ -123,8 +123,7 @@ class _AppNavTileState extends State<AppNavTile> {
         widget.activeBorderColor ??
         colors.primary.withValues(alpha: AppOpacity.borderActive);
     final resolvedHoverBg =
-        widget.hoverBackgroundColor ??
-        colors.mutedBackground.withValues(alpha: AppOpacity.mutedHover);
+        widget.hoverBackgroundColor ?? context.ghostHoverColor;
     final resolvedUnselectedLabelColor =
         widget.unselectedLabelColor ??
         (widget.axis == Axis.vertical

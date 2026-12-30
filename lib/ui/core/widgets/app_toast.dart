@@ -870,8 +870,10 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
         : _exiting.values.first.entry;
     final alignment = topEntry.alignment;
     final stackFromTop = alignment.y < 0;
+    // macOS 在 lib/main.dart 将 CustomTitleBar 挂载在根 Overlay 之上，
+    // 根 Overlay 起点已在标题栏下方，因此仅需与 AppBannerStack 对齐的 AppSpacing.md。
     final double defaultTopInset = context.isMacPlatform
-        ? 40.0
+        ? AppSpacing.md
         : (context.isDesktopPlatform ? 46.0 : AppSpacing.md);
     final EdgeInsetsGeometry effectiveMargin =
         topEntry.margin ??
