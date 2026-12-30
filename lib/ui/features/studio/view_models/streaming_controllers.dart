@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:novelai_harness/core/harness/reply_marker.dart';
 import 'package:novelai_harness/core/utils/debounced_action.dart';
@@ -99,6 +101,7 @@ class StreamingTextController extends ChangeNotifier
   final _IncrementalStreamingBuffer _thoughts = _IncrementalStreamingBuffer();
   final _IncrementalStreamingBuffer _content = _IncrementalStreamingBuffer();
   String? _notice;
+  Timer? _noticeCountdownTimer;
 
   /// 增量批量刷新计时器 (40ms 窗口合并连续 token 增量)
   late final DebouncedAction _flushDebounce = DebouncedAction(
@@ -144,12 +147,69 @@ class StreamingTextController extends ChangeNotifier
 
   /// 设置/清除重试提示 (低频但需即时可见，立即刷新局部监听者)
   void setNotice(String? notice) {
+    _cancelNoticeCountdown();
     _notice = notice;
     _notifyNow();
   }
 
+  /// 设置带实时读秒的重试提示：按剩余毫秒向上取整逐秒刷新，归零后切为 `buildNotice(0)`。
+  /// 任何新通知、`reset()` 或 `dispose()` 都会自动取消挂起的倒计时。
+  void setCountdownNotice(
+    Duration delay,
+    String Function(int remainingSeconds) buildNotice,
+  ) {
+    _cancelNoticeCountdown();
+    final totalMs = delay.inMilliseconds;
+    if (totalMs <= 0) {
+      _notice = buildNotice(0);
+      _notifyNow();
+      return;
+    }
+
+    final stopwatch = Stopwatch()..start();
+
+    void scheduleNext(int remainingMs) {
+      final remainder = remainingMs % 1000;
+      final waitMs = remainder == 0 ? 1000 : remainder;
+      _noticeCountdownTimer = Timer(
+        Duration(milliseconds: waitMs < 20 ? 20 : waitMs),
+        () {
+          if (!isAlive) return;
+          final leftMs = totalMs - stopwatch.elapsedMilliseconds;
+          if (leftMs <= 0) {
+            _noticeCountdownTimer = null;
+            final doneText = buildNotice(0);
+            if (_notice != doneText) {
+              _notice = doneText;
+              _notifyNow();
+            }
+            return;
+          }
+          final nextSeconds = (leftMs + 999) ~/ 1000;
+          final nextText = buildNotice(nextSeconds);
+          if (_notice != nextText) {
+            _notice = nextText;
+            _notifyNow();
+          }
+          scheduleNext(leftMs);
+        },
+      );
+    }
+
+    final initialSeconds = (totalMs + 999) ~/ 1000;
+    _notice = buildNotice(initialSeconds);
+    _notifyNow();
+    scheduleNext(totalMs);
+  }
+
+  void _cancelNoticeCountdown() {
+    _noticeCountdownTimer?.cancel();
+    _noticeCountdownTimer = null;
+  }
+
   /// 清空全部流式文本并立即刷新 (新一轮开始 / 流结束 / 强制中止)
   void reset() {
+    _cancelNoticeCountdown();
     _thoughts.clear();
     _content.clear();
     _notice = null;
@@ -176,6 +236,7 @@ class StreamingTextController extends ChangeNotifier
   @override
   void dispose() {
     markDisposed();
+    _cancelNoticeCountdown();
     _flushDebounce.dispose();
     super.dispose();
   }

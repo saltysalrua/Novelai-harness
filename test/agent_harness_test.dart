@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/harness/agent_harness.dart';
+import 'package:novelai_harness/core/harness/harness_retry_policy.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -589,6 +591,103 @@ void main() {
       expect(
         collected.whereType<TurnEndEvent>().single.finalMessage.content,
         '跳过等待成功',
+      );
+    });
+
+    test('持续重试采用低上限指数退避（默认封顶 10s），普通重试仍沿用 maxRetryDelay', () {
+      final unlimitedConfig = HarnessRetryConfig(
+        maxRetryAttempts: 3,
+        retryBaseDelay: const Duration(seconds: 1),
+        maxRetryDelay: const Duration(seconds: 60),
+        random: math.Random(0),
+        compactionEnabled: false,
+        contextWindowTokens: 128000,
+        retryUntilSuccess: true,
+      );
+
+      final transientError = HarnessTurnStreamResult()
+        ..errorMessage = 'HTTP 429 rate_limit'
+        ..errorTransient = true;
+
+      final d1 = HarnessRetryPolicy.evaluate(
+        attempt: 1,
+        config: unlimitedConfig,
+        overflowRecoveryAttempted: false,
+        result: transientError,
+      );
+      final d4 = HarnessRetryPolicy.evaluate(
+        attempt: 4,
+        config: unlimitedConfig,
+        overflowRecoveryAttempted: false,
+        result: transientError,
+      );
+      final d6 = HarnessRetryPolicy.evaluate(
+        attempt: 6,
+        config: unlimitedConfig,
+        overflowRecoveryAttempted: false,
+        result: transientError,
+      );
+      expect(d1, isA<HarnessRetryWithDelay>());
+      expect(d4, isA<HarnessRetryWithDelay>());
+      expect(d6, isA<HarnessRetryWithDelay>());
+      expect(
+        (d1 as HarnessRetryWithDelay).delay,
+        lessThanOrEqualTo(const Duration(seconds: 1)),
+      );
+      expect(
+        (d4 as HarnessRetryWithDelay).delay,
+        lessThanOrEqualTo(const Duration(seconds: 8)),
+      );
+      expect(
+        (d6 as HarnessRetryWithDelay).delay,
+        equals(HarnessRetryConfig.defaultUnlimitedMaxRetryDelay),
+      );
+
+      // 持续重试下服务端过长 retryAfter 与空响应也受低上限约束
+      final longServerWait = HarnessTurnStreamResult()
+        ..errorMessage = 'HTTP 429'
+        ..errorTransient = true
+        ..errorRetryAfter = const Duration(seconds: 45);
+      final serverDecision = HarnessRetryPolicy.evaluate(
+        attempt: 1,
+        config: unlimitedConfig,
+        overflowRecoveryAttempted: false,
+        result: longServerWait,
+      );
+      expect(
+        (serverDecision as HarnessRetryWithDelay).delay,
+        equals(HarnessRetryConfig.defaultUnlimitedMaxRetryDelay),
+      );
+
+      final emptyDecision = HarnessRetryPolicy.evaluate(
+        attempt: 6,
+        config: unlimitedConfig,
+        overflowRecoveryAttempted: false,
+        result: HarnessTurnStreamResult(),
+      );
+      expect(
+        (emptyDecision as HarnessRetryWithDelay).delay,
+        equals(HarnessRetryConfig.defaultUnlimitedMaxRetryDelay),
+      );
+
+      // 普通模式不截断到 10s，仍按 maxRetryDelay 生效
+      final normalConfig = HarnessRetryConfig(
+        maxRetryAttempts: 8,
+        retryBaseDelay: const Duration(seconds: 1),
+        maxRetryDelay: const Duration(seconds: 60),
+        random: math.Random(0),
+        compactionEnabled: false,
+        contextWindowTokens: 128000,
+      );
+      final normalLong = HarnessRetryPolicy.evaluate(
+        attempt: 6,
+        config: normalConfig,
+        overflowRecoveryAttempted: false,
+        result: transientError,
+      );
+      expect(
+        (normalLong as HarnessRetryWithDelay).delay,
+        greaterThan(HarnessRetryConfig.defaultUnlimitedMaxRetryDelay),
       );
     });
 

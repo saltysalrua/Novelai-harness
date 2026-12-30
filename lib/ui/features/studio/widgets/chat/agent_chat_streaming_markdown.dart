@@ -55,10 +55,13 @@ class StreamingMessageBubble extends StatelessWidget {
                   runSpacing: AppSpacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    AppThinkingStatus(
-                      status: notice!,
-                      enableBlur: false,
-                      style: TextStyle(fontSize: 12, color: colors.textMuted),
+                    AppShimmerText(
+                      text: notice!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colors.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                       baseColor: colors.textMuted,
                       highlightColor: colors.textPrimary,
                     ),

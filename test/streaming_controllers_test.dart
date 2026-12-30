@@ -64,6 +64,39 @@ void main() {
       controller.dispose();
     });
 
+    test('setCountdownNotice 按剩余秒数实时递减并在 reset/setNotice 时取消计时', () async {
+      final controller = StreamingTextController();
+      final seen = <String?>[];
+      controller.addListener(() => seen.add(controller.notice));
+
+      controller.setCountdownNotice(
+        const Duration(milliseconds: 1120),
+        (s) => s > 0 ? '$s 秒后重试' : '即将重试',
+      );
+      expect(controller.notice, '2 秒后重试');
+
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      expect(controller.notice, '1 秒后重试');
+
+      await Future<void>.delayed(const Duration(milliseconds: 1050));
+      expect(controller.notice, '即将重试');
+      expect(seen, containsAllInOrder(['2 秒后重试', '1 秒后重试', '即将重试']));
+
+      // 新倒计时在半途被 reset 取消后不再继续触发通知
+      controller.setCountdownNotice(
+        const Duration(seconds: 5),
+        (s) => '$s 秒后重试',
+      );
+      expect(controller.notice, '5 秒后重试');
+      final countBeforeReset = seen.length;
+      controller.reset();
+      expect(controller.notice, isNull);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      expect(seen.length, countBeforeReset + 1);
+
+      controller.dispose();
+    });
+
     test('reset 清空全部文本并立即通知，挂起批次被取消', () async {
       final controller = StreamingTextController();
       var notifyCount = 0;

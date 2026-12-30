@@ -28,10 +28,48 @@
   "chatContextFailed": "压缩失败",
   "chatContextWindowSection": "当前上下文",
   "chatUsageInputLabel": "输入",
+  "chatUsageInputInclCacheLabel": "输入（含缓存）",
   "chatUsageOutputLabel": "输出",
   "chatUsageCacheLabel": "缓存读",
+  "chatUsageCacheReadInclLabel": "其中缓存读",
+  "chatUsageCacheWriteInclLabel": "其中缓存写",
+  "chatUsageCacheShareOfInput": "占输入 {rate}%",
+  "@chatUsageCacheShareOfInput": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUsageCachePartialTooltip": "部分请求未返回缓存读数，暂不统计总占比",
   "chatUsageTotalLabel": "总计",
-  "chatUsageCacheSection": "缓存命中",
+  "chatUsageCacheSection": "连续对话缓存命中",
+  "chatUsageCacheActiveTurns": "{count} 轮连续请求",
+  "@chatUsageCacheActiveTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatUsageCacheActiveTooltip": "仅统计 5 分钟内同模型的连续请求，不含首轮冷启动与超时失效轮次",
+  "chatUsageCacheMissedTokens": "未命中 {tokens}",
+  "@chatUsageCacheMissedTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUsageByModelLabel": "按模型",
+  "chatUsageSourceModel": "统计模型：{model}",
+  "@chatUsageSourceModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "sessionManage": "批量管理",
   "sessionSelectAll": "全选搜索结果",
   "sessionSelectedCount": "已选 {count} 项",

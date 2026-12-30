@@ -28,9 +28,13 @@ class HarnessTurnStreamResult {
 
 /// 单轮流式请求的重试退避与上下文压缩配置
 class HarnessRetryConfig {
+  /// 持续重试模式下的默认最大退避时长（避免长挂机被指数退避拖到 60s）
+  static const Duration defaultUnlimitedMaxRetryDelay = Duration(seconds: 10);
+
   final int maxRetryAttempts;
   final Duration retryBaseDelay;
   final Duration maxRetryDelay;
+  final Duration? unlimitedMaxRetryDelay;
   final math.Random random;
   final bool compactionEnabled;
   final int contextWindowTokens;
@@ -42,11 +46,20 @@ class HarnessRetryConfig {
     required this.maxRetryAttempts,
     required this.retryBaseDelay,
     required this.maxRetryDelay,
+    this.unlimitedMaxRetryDelay = defaultUnlimitedMaxRetryDelay,
     required this.random,
     required this.compactionEnabled,
     required this.contextWindowTokens,
     this.retryUntilSuccess = false,
   });
+
+  /// 当前模式下实际生效的最大退避上限（持续重试时取 [maxRetryDelay] 与 [unlimitedMaxRetryDelay] 的较小值）
+  Duration get effectiveMaxRetryDelay {
+    if (!retryUntilSuccess) return maxRetryDelay;
+    final cap = unlimitedMaxRetryDelay;
+    if (cap == null || cap >= maxRetryDelay) return maxRetryDelay;
+    return cap;
+  }
 }
 
 /// 单轮流式请求结束后的重试/收尾决策
@@ -135,15 +148,16 @@ abstract final class HarnessRetryPolicy {
       }
       final rateLimited = isRateLimitOrOverloadMessage(errorMessage);
       if (config.retryUntilSuccess) {
+        final effectiveMaxDelay = config.effectiveMaxRetryDelay;
         final serverDelay = result.errorRetryAfter;
         final delay = serverDelay != null
-            ? (serverDelay > config.maxRetryDelay
-                  ? config.maxRetryDelay
+            ? (serverDelay > effectiveMaxDelay
+                  ? effectiveMaxDelay
                   : serverDelay)
             : computeBackoffDelay(
                 attempt: attempt,
                 retryBaseDelay: config.retryBaseDelay,
-                maxRetryDelay: config.maxRetryDelay,
+                maxRetryDelay: effectiveMaxDelay,
                 random: config.random,
               );
         return HarnessRetryWithDelay(delay: delay, reason: errorMessage);
@@ -212,7 +226,7 @@ abstract final class HarnessRetryPolicy {
         final delay = computeBackoffDelay(
           attempt: attempt,
           retryBaseDelay: config.retryBaseDelay,
-          maxRetryDelay: config.maxRetryDelay,
+          maxRetryDelay: config.effectiveMaxRetryDelay,
           random: config.random,
         );
         return HarnessRetryWithDelay(delay: delay, reason: '模型返回空响应');

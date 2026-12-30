@@ -164,6 +164,12 @@ abstract class AppLocalizations {
   /// **'输入'**
   String get chatUsageInputLabel;
 
+  /// No description provided for @chatUsageInputInclCacheLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入（含缓存）'**
+  String get chatUsageInputInclCacheLabel;
+
   /// No description provided for @chatUsageOutputLabel.
   ///
   /// In zh, this message translates to:
@@ -176,6 +182,30 @@ abstract class AppLocalizations {
   /// **'缓存读'**
   String get chatUsageCacheLabel;
 
+  /// No description provided for @chatUsageCacheReadInclLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中缓存读'**
+  String get chatUsageCacheReadInclLabel;
+
+  /// No description provided for @chatUsageCacheWriteInclLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'其中缓存写'**
+  String get chatUsageCacheWriteInclLabel;
+
+  /// No description provided for @chatUsageCacheShareOfInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'占输入 {rate}%'**
+  String chatUsageCacheShareOfInput(String rate);
+
+  /// No description provided for @chatUsageCachePartialTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分请求未返回缓存读数，暂不统计总占比'**
+  String get chatUsageCachePartialTooltip;
+
   /// No description provided for @chatUsageTotalLabel.
   ///
   /// In zh, this message translates to:
@@ -185,8 +215,38 @@ abstract class AppLocalizations {
   /// No description provided for @chatUsageCacheSection.
   ///
   /// In zh, this message translates to:
-  /// **'缓存命中'**
+  /// **'连续对话缓存命中'**
   String get chatUsageCacheSection;
+
+  /// No description provided for @chatUsageCacheActiveTurns.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 轮连续请求'**
+  String chatUsageCacheActiveTurns(int count);
+
+  /// No description provided for @chatUsageCacheActiveTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅统计 5 分钟内同模型的连续请求，不含首轮冷启动与超时失效轮次'**
+  String get chatUsageCacheActiveTooltip;
+
+  /// No description provided for @chatUsageCacheMissedTokens.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命中 {tokens}'**
+  String chatUsageCacheMissedTokens(String tokens);
+
+  /// No description provided for @chatUsageByModelLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'按模型'**
+  String get chatUsageByModelLabel;
+
+  /// No description provided for @chatUsageSourceModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'统计模型：{model}'**
+  String chatUsageSourceModel(String model);
 
   /// No description provided for @sessionManage.
   ///

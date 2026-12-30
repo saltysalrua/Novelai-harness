@@ -46,16 +46,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatUsageInputLabel => '输入';
 
   @override
+  String get chatUsageInputInclCacheLabel => '输入（含缓存）';
+
+  @override
   String get chatUsageOutputLabel => '输出';
 
   @override
   String get chatUsageCacheLabel => '缓存读';
 
   @override
+  String get chatUsageCacheReadInclLabel => '其中缓存读';
+
+  @override
+  String get chatUsageCacheWriteInclLabel => '其中缓存写';
+
+  @override
+  String chatUsageCacheShareOfInput(String rate) {
+    return '占输入 $rate%';
+  }
+
+  @override
+  String get chatUsageCachePartialTooltip => '部分请求未返回缓存读数，暂不统计总占比';
+
+  @override
   String get chatUsageTotalLabel => '总计';
 
   @override
-  String get chatUsageCacheSection => '缓存命中';
+  String get chatUsageCacheSection => '连续对话缓存命中';
+
+  @override
+  String chatUsageCacheActiveTurns(int count) {
+    return '$count 轮连续请求';
+  }
+
+  @override
+  String get chatUsageCacheActiveTooltip => '仅统计 5 分钟内同模型的连续请求，不含首轮冷启动与超时失效轮次';
+
+  @override
+  String chatUsageCacheMissedTokens(String tokens) {
+    return '未命中 $tokens';
+  }
+
+  @override
+  String get chatUsageByModelLabel => '按模型';
+
+  @override
+  String chatUsageSourceModel(String model) {
+    return '统计模型：$model';
+  }
 
   @override
   String get sessionManage => '批量管理';

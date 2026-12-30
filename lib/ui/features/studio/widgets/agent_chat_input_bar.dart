@@ -788,6 +788,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final contextStatus = ChatContextStatus(
       usage: widget.viewModel.chat.contextUsageSnapshot,
       modelName: '${activeProvider.name} · ${activeModel.name}',
+      activeModelKey: '${activeProvider.name}/${activeModel.id}',
       sessionModelUsage: widget.viewModel.chat.sessionModelUsage,
       cacheHealthBuilder: widget.viewModel.chat.analyzeSessionCacheHealth,
       showCacheAffinityHint: _shouldShowCacheAffinityHint(

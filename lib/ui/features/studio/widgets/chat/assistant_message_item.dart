@@ -150,10 +150,13 @@ class AssistantMessageItem extends StatelessWidget {
                     runSpacing: AppSpacing.xs,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      AppThinkingStatus(
-                        status: liveNotice!,
-                        enableBlur: false,
-                        style: TextStyle(fontSize: 12, color: colors.textMuted),
+                      AppShimmerText(
+                        text: liveNotice!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textMuted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                         baseColor: colors.textMuted,
                         highlightColor: colors.textPrimary,
                       ),

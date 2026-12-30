@@ -20,11 +20,12 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
-/// 请求上下文与会话用量环形胶囊；悬停查看精简摘要，点按弹出清晰分区的结构化仪表板浮层。
+/// 请求上下文与会话用量环形胶囊；悬停查看精简摘要，点按弹出分层清晰的轻量浮层。
 /// 仅接收只读展示快照，不持有 ViewModel 或操作会话记忆。
 class ChatContextStatus extends StatelessWidget {
   final ChatContextUsageSnapshot usage;
   final String modelName;
+  final String? activeModelKey;
   final Map<String, TokenUsage> sessionModelUsage;
   final SessionCacheHealthSnapshot? Function()? cacheHealthBuilder;
   final bool showCacheAffinityHint;
@@ -37,6 +38,7 @@ class ChatContextStatus extends StatelessWidget {
     super.key,
     required this.usage,
     required this.modelName,
+    this.activeModelKey,
     this.sessionModelUsage = const {},
     this.cacheHealthBuilder,
     this.showCacheAffinityHint = false,
@@ -88,10 +90,11 @@ class ChatContextStatus extends StatelessWidget {
         preferAbove: preferAbove,
         minWidth: desiredMinWidth,
         maxWidth: 368,
-        maxHeight: 460,
+        maxHeight: 480,
         builder: (popoverContext) => _ContextUsagePopoverBody(
           usage: usage,
           modelName: modelName,
+          activeModelKey: activeModelKey,
           sessionModelUsage: sessionModelUsage,
           cacheHealth: cacheHealth,
           showCacheAffinityHint: showCacheAffinityHint,
@@ -204,6 +207,7 @@ class ChatContextStatus extends StatelessWidget {
 class _ContextUsagePopoverBody extends StatelessWidget {
   final ChatContextUsageSnapshot usage;
   final String modelName;
+  final String? activeModelKey;
   final Map<String, TokenUsage> sessionModelUsage;
   final SessionCacheHealthSnapshot? cacheHealth;
   final bool showCacheAffinityHint;
@@ -212,6 +216,7 @@ class _ContextUsagePopoverBody extends StatelessWidget {
   const _ContextUsagePopoverBody({
     required this.usage,
     required this.modelName,
+    required this.activeModelKey,
     required this.sessionModelUsage,
     required this.cacheHealth,
     required this.showCacheAffinityHint,
@@ -223,67 +228,78 @@ class _ContextUsagePopoverBody extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.l10n;
     final health = cacheHealth;
-    final showCacheCard =
+    final showCacheHealth =
         health != null &&
         health.activeTurns > 0 &&
         health.activeHitRate != null;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      l10n.chatContextTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.mdLg,
+              AppSpacing.md,
+              AppSpacing.smMd,
+              AppSpacing.md,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.chatContextTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      modelName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: colors.textMuted),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        modelName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              AppIconButton(
-                icon: Icons.close_rounded,
-                size: 28,
-                iconSize: 16,
-                radius: AppRadius.pill,
-                variant: AppIconButtonVariant.ghost,
-                tooltip: l10n.close,
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                AppIconButton(
+                  icon: Icons.close_rounded,
+                  size: 28,
+                  iconSize: 16,
+                  radius: AppRadius.pill,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: l10n.close,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          _ContextWindowCard(usage: usage),
-          const SizedBox(height: AppSpacing.sm),
-          _SessionUsageCard(
+          Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+          _ContextWindowSection(usage: usage),
+          Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+          _SessionUsageSection(
             sessionModelUsage: sessionModelUsage,
+            activeModelKey: activeModelKey,
             fallbackText: fallbackSessionUsage,
           ),
-          if (showCacheCard) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _CacheHealthCard(
+          if (showCacheHealth) ...[
+            Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+            _CacheHealthSection(
               health: health,
               showAffinityHint: showCacheAffinityHint,
             ),
@@ -294,10 +310,10 @@ class _ContextUsagePopoverBody extends StatelessWidget {
   }
 }
 
-class _ContextWindowCard extends StatelessWidget {
+class _ContextWindowSection extends StatelessWidget {
   final ChatContextUsageSnapshot usage;
 
-  const _ContextWindowCard({required this.usage});
+  const _ContextWindowSection({required this.usage});
 
   @override
   Widget build(BuildContext context) {
@@ -311,12 +327,10 @@ class _ContextWindowCard extends StatelessWidget {
         ? colors.error
         : (isWarning ? colors.warning : colors.primary);
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderSubtle),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.mdLg,
+        vertical: AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -455,12 +469,14 @@ class _ContextWindowCard extends StatelessWidget {
   }
 }
 
-class _SessionUsageCard extends StatelessWidget {
+class _SessionUsageSection extends StatelessWidget {
   final Map<String, TokenUsage> sessionModelUsage;
+  final String? activeModelKey;
   final String? fallbackText;
 
-  const _SessionUsageCard({
+  const _SessionUsageSection({
     required this.sessionModelUsage,
+    required this.activeModelKey,
     required this.fallbackText,
   });
 
@@ -470,14 +486,20 @@ class _SessionUsageCard extends StatelessWidget {
     final l10n = context.l10n;
     final entries = sessionModelUsage.entries.toList()
       ..sort((a, b) => b.value.total.compareTo(a.value.total));
-    final grandTotal = entries.fold<int>(0, (sum, e) => sum + e.value.total);
+    final totalUsage = entries.fold<TokenUsage>(
+      const TokenUsage(),
+      (sum, entry) => sum.add(entry.value),
+    );
+    final hasAnyCache = totalUsage.cacheRead > 0 || totalUsage.cacheWrite > 0;
+    final showSourceModelHint =
+        entries.length == 1 &&
+        activeModelKey != null &&
+        entries.first.key != activeModelKey;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderSubtle),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.mdLg,
+        vertical: AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -501,18 +523,24 @@ class _SessionUsageCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (grandTotal > 0)
+              if (totalUsage.total > 0) ...[
                 Text(
-                  '${l10n.chatUsageTotalLabel} ${formatTokenCount(grandTotal)}',
+                  l10n.chatUsageTotalLabel,
+                  style: TextStyle(fontSize: 11, color: colors.textMuted),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  formatTokenCount(totalUsage.total),
                   style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                     fontFamily: AppTheme.monoFontFamily,
                     fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                     fontFeatures: const [FontFeature.tabularFigures()],
-                    color: colors.textSecondary,
+                    color: colors.textPrimary,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -527,42 +555,230 @@ class _SessionUsageCard extends StatelessWidget {
                 height: 1.45,
               ),
             )
-          else
-            for (var i = 0; i < entries.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpacing.sm),
-              _ModelUsageRow(modelKey: entries[i].key, usage: entries[i].value),
+          else ...[
+            _UsageDetailRow(
+              label: hasAnyCache
+                  ? l10n.chatUsageInputInclCacheLabel
+                  : l10n.chatUsageInputLabel,
+              value: formatTokenCount(totalUsage.totalInput),
+            ),
+            if (totalUsage.totalInput > 0) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _InputCacheSubRows(usage: totalUsage),
             ],
+            const SizedBox(height: AppSpacing.xsSm),
+            _UsageDetailRow(
+              label: l10n.chatUsageOutputLabel,
+              value: formatTokenCount(totalUsage.output),
+            ),
+            if (showSourceModelHint) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                l10n.chatUsageSourceModel(entries.first.key),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: colors.textMuted),
+              ),
+            ],
+            if (entries.length > 1) ...[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                l10n.chatUsageByModelLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textMuted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0)
+                  Divider(height: 1, thickness: 1, color: colors.borderSubtle),
+                _CompactModelUsageRow(
+                  modelKey: entries[i].key,
+                  usage: entries[i].value,
+                ),
+              ],
+            ],
+          ],
         ],
       ),
     );
   }
 }
 
-class _ModelUsageRow extends StatelessWidget {
-  final String modelKey;
+/// 输入 Token 下的缓存明细子行（无底色，左侧细引导线明确表达缓存读/写是输入的子项）。
+class _InputCacheSubRows extends StatelessWidget {
   final TokenUsage usage;
 
-  const _ModelUsageRow({required this.modelKey, required this.usage});
+  const _InputCacheSubRows({required this.usage});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
     final rate = usage.cacheHitRate;
-    final hasCacheData = usage.cacheRead > 0 || usage.cacheReadReported;
-    final cacheValue = hasCacheData
-        ? (rate != null
-              ? '${formatTokenCount(usage.cacheRead)} (${(rate * 100).toStringAsFixed(0)}%)'
-              : formatTokenCount(usage.cacheRead))
-        : '—';
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: colors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: colors.borderSubtle),
+    final Widget cacheReadTrailing;
+    if (usage.cacheReadReported) {
+      cacheReadTrailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatTokenCount(usage.cacheRead),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: usage.cacheRead > 0
+                  ? colors.success
+                  : colors.textSecondary,
+            ),
+          ),
+          if (rate != null) ...[
+            const SizedBox(width: AppSpacing.xsSm),
+            Text(
+              l10n.chatUsageCacheShareOfInput((rate * 100).toStringAsFixed(0)),
+              style: TextStyle(
+                fontSize: 11,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: colors.textMuted,
+              ),
+            ),
+          ],
+        ],
+      );
+    } else if (usage.cacheRead > 0) {
+      cacheReadTrailing = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatTokenCount(usage.cacheRead),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: colors.success,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xsSm),
+          _InlineInfoHint(
+            label: l10n.cacheUsagePartial,
+            tooltip: l10n.chatUsageCachePartialTooltip,
+            color: colors.textMuted,
+          ),
+        ],
+      );
+    } else {
+      cacheReadTrailing = Text(
+        l10n.cacheUsageUnreported,
+        style: TextStyle(fontSize: 11, color: colors.textMuted),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpacing.xs),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: colors.borderDefault, width: 1.5),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.sm,
+            top: AppSpacing.xxs,
+            bottom: AppSpacing.xxs,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.chatUsageCacheReadInclLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  cacheReadTrailing,
+                ],
+              ),
+              if (usage.cacheWrite > 0) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.chatUsageCacheWriteInclLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      formatTokenCount(usage.cacheWrite),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: AppTheme.monoFontFamily,
+                        fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _CompactModelUsageRow extends StatelessWidget {
+  final String modelKey;
+  final TokenUsage usage;
+
+  const _CompactModelUsageRow({required this.modelKey, required this.usage});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final rate = usage.cacheHitRate;
+    final parts = <String>[
+      '${l10n.chatUsageInputLabel} ${formatTokenCount(usage.totalInput)}',
+      '${l10n.chatUsageOutputLabel} ${formatTokenCount(usage.output)}',
+    ];
+    if (usage.cacheReadReported) {
+      final share = rate != null
+          ? ' (${(rate * 100).toStringAsFixed(0)}%)'
+          : '';
+      parts.add(
+        '${l10n.chatUsageCacheLabel} ${formatTokenCount(usage.cacheRead)}$share',
+      );
+    } else if (usage.cacheRead > 0) {
+      parts.add(
+        '${l10n.chatUsageCacheLabel} ${formatTokenCount(usage.cacheRead)} (${l10n.cacheUsagePartial})',
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xsSm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -586,7 +802,7 @@ class _ModelUsageRow extends StatelessWidget {
                 formatTokenCount(usage.total),
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   fontFamily: AppTheme.monoFontFamily,
                   fontFamilyFallback: AppTheme.monoFontFamilyFallback,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -595,81 +811,54 @@ class _ModelUsageRow extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: _UsageMetricCell(
-                  label: l10n.chatUsageInputLabel,
-                  value: formatTokenCount(usage.totalInput),
-                ),
-              ),
-              Expanded(
-                child: _UsageMetricCell(
-                  label: l10n.chatUsageOutputLabel,
-                  value: formatTokenCount(usage.output),
-                ),
-              ),
-              Expanded(
-                child: _UsageMetricCell(
-                  label: l10n.chatUsageCacheLabel,
-                  value: cacheValue,
-                  emphasize: usage.cacheRead > 0,
-                ),
-              ),
-            ],
-          ),
-          if (!usage.cacheReadReported) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              usage.cacheRead > 0
-                  ? l10n.cacheUsagePartial
-                  : l10n.cacheUsageUnreported,
-              style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            parts.join(' · '),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontFamily: AppTheme.monoFontFamily,
+              fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+              fontFeatures: const [FontFeature.tabularFigures()],
+              color: colors.textMuted,
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _UsageMetricCell extends StatelessWidget {
+class _UsageDetailRow extends StatelessWidget {
   final String label;
   final String value;
-  final bool emphasize;
 
-  const _UsageMetricCell({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
+  const _UsageDetailRow({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10.5, color: colors.textMuted),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: colors.textSecondary),
+          ),
         ),
-        const SizedBox(height: AppSpacing.xs),
+        const SizedBox(width: AppSpacing.sm),
         Text(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 12.5,
             fontWeight: FontWeight.w600,
             fontFamily: AppTheme.monoFontFamily,
             fontFamilyFallback: AppTheme.monoFontFamilyFallback,
             fontFeatures: const [FontFeature.tabularFigures()],
-            color: emphasize ? colors.success : colors.textPrimary,
+            color: colors.textPrimary,
           ),
         ),
       ],
@@ -677,11 +866,54 @@ class _UsageMetricCell extends StatelessWidget {
   }
 }
 
-class _CacheHealthCard extends StatelessWidget {
+class _InlineInfoHint extends StatelessWidget {
+  final String? label;
+  final String tooltip;
+  final Color color;
+
+  const _InlineInfoHint({
+    this.label,
+    required this.tooltip,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AppTooltip(
+      message: tooltip,
+      triggerMode: TooltipTriggerMode.tap,
+      waitDuration: AppMotionDurations.tooltipTapDelay,
+      showDuration: const Duration(seconds: 4),
+      preferBelow: false,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (label != null) ...[
+              Text(
+                label!,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+            ],
+            Icon(Icons.info_outline_rounded, size: 12.5, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CacheHealthSection extends StatelessWidget {
   final SessionCacheHealthSnapshot health;
   final bool showAffinityHint;
 
-  const _CacheHealthCard({
+  const _CacheHealthSection({
     required this.health,
     required this.showAffinityHint,
   });
@@ -696,12 +928,10 @@ class _CacheHealthCard extends StatelessWidget {
         ? colors.success
         : (hitRate >= 0.25 ? colors.primary : colors.warning);
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: colors.elevatedBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: colors.borderSubtle),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.mdLg,
+        vertical: AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -710,21 +940,34 @@ class _CacheHealthCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: AppIconLabel(
-                  leading: Icon(
-                    Icons.bolt_rounded,
-                    size: 14,
-                    color: colors.success,
-                  ),
-                  label: l10n.chatUsageCacheSection,
-                  gap: AppSpacing.xs,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: AppIconLabel(
+                        leading: Icon(
+                          Icons.bolt_rounded,
+                          size: 14,
+                          color: colors.success,
+                        ),
+                        label: l10n.chatUsageCacheSection,
+                        gap: AppSpacing.xs,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _InlineInfoHint(
+                      tooltip: l10n.chatUsageCacheActiveTooltip,
+                      color: colors.textMuted,
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm),
               Text(
                 '$hitPct%',
                 style: TextStyle(
@@ -738,36 +981,37 @@ class _CacheHealthCard extends StatelessWidget {
               ),
             ],
           ),
-          if (health.midSessionResets > 0 ||
-              (health.missCount > 0 && health.lastMissReason != null)) ...[
-            const SizedBox(height: AppSpacing.xsSm),
-            Wrap(
-              spacing: AppSpacing.smMd,
-              runSpacing: AppSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (health.midSessionResets > 0)
-                  Text(
-                    l10n.chatSessionCacheDriftCount(health.midSessionResets),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.warning,
-                    ),
+          const SizedBox(height: AppSpacing.xsSm),
+          Wrap(
+            spacing: AppSpacing.smMd,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                l10n.chatUsageCacheActiveTurns(health.activeTurns),
+                style: TextStyle(fontSize: 11, color: colors.textMuted),
+              ),
+              if (health.midSessionResets > 0)
+                Text(
+                  l10n.chatSessionCacheDriftCount(health.midSessionResets),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.warning,
                   ),
-                if (health.missCount > 0 && health.lastMissReason != null)
-                  Text(
-                    '${formatTokenCount(health.missedTokens)} · ${health.lastMissReason}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: AppTheme.monoFontFamily,
-                      fontFamilyFallback: AppTheme.monoFontFamilyFallback,
-                      color: colors.textMuted,
-                    ),
+                ),
+              if (health.missCount > 0 && health.lastMissReason != null)
+                Text(
+                  '${l10n.chatUsageCacheMissedTokens(formatTokenCount(health.missedTokens))} · ${health.lastMissReason}',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontFamily: AppTheme.monoFontFamily,
+                    fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                    color: colors.textMuted,
                   ),
-              ],
-            ),
-          ],
+                ),
+            ],
+          ),
           if (showAffinityHint && health.midSessionResets > 0) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(

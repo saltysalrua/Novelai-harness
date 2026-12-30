@@ -273,11 +273,11 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
         attemptReasons.removeAt(0);
       }
     }
-    final delayText = event.delay.inSeconds > 0
-        ? _host.l10n.vmChatRetryDelayed(event.delay.inSeconds)
-        : _host.l10n.vmChatRetrySoon;
-    _streamingText.setNotice(
-      event.unlimited
+    _streamingText.setCountdownNotice(event.delay, (remainingSeconds) {
+      final delayText = remainingSeconds > 0
+          ? _host.l10n.vmChatRetryDelayed(remainingSeconds)
+          : _host.l10n.vmChatRetrySoon;
+      return event.unlimited
           ? _host.l10n.vmChatRetryUnlimitedNotice(
               event.attempt,
               event.reason,
@@ -288,8 +288,8 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
               event.maxAttempts,
               event.reason,
               delayText,
-            ),
-    );
+            );
+    });
   }
 
   ({String cardMessage, String toastMessage}) _formatHarnessError(

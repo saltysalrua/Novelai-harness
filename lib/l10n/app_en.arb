@@ -28,10 +28,48 @@
   "chatContextFailed": "Compaction failed",
   "chatContextWindowSection": "Context window",
   "chatUsageInputLabel": "Input",
+  "chatUsageInputInclCacheLabel": "Input (incl. cache)",
   "chatUsageOutputLabel": "Output",
-  "chatUsageCacheLabel": "Cache",
+  "chatUsageCacheLabel": "Cache read",
+  "chatUsageCacheReadInclLabel": "Incl. cache read",
+  "chatUsageCacheWriteInclLabel": "Incl. cache write",
+  "chatUsageCacheShareOfInput": "{rate}% of input",
+  "@chatUsageCacheShareOfInput": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUsageCachePartialTooltip": "Some requests did not report cache read, so total share is omitted",
   "chatUsageTotalLabel": "Total",
-  "chatUsageCacheSection": "Prompt cache",
+  "chatUsageCacheSection": "Consecutive cache hit",
+  "chatUsageCacheActiveTurns": "{count} active turns",
+  "@chatUsageCacheActiveTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatUsageCacheActiveTooltip": "Measures consecutive same-model turns within 5 min, excluding cold starts and idle expirations",
+  "chatUsageCacheMissedTokens": "Missed {tokens}",
+  "@chatUsageCacheMissedTokens": {
+    "placeholders": {
+      "tokens": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUsageByModelLabel": "By model",
+  "chatUsageSourceModel": "Recorded for {model}",
+  "@chatUsageSourceModel": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "sessionManage": "Manage sessions",
   "sessionSelectAll": "Select search results",
   "sessionSelectedCount": "{count} selected",

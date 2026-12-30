@@ -45,6 +45,9 @@ class AgentHarness {
 
   /// 服务端 `retry-after` 与指数退避的最大等待上限
   Duration maxRetryDelay;
+
+  /// 「持续重试」模式下的指数退避最大等待上限（低上限避免越等越慢；为空时采用默认 10s，并兼容热重载存量实例）
+  Duration? unlimitedMaxRetryDelay;
   final math.Random _retryRandom;
 
   // ---------------- 上下文压缩配置 ----------------
@@ -158,6 +161,8 @@ class AgentHarness {
     this.maxRetryAttempts = 3,
     this.retryBaseDelay = const Duration(seconds: 1),
     this.maxRetryDelay = const Duration(seconds: 60),
+    this.unlimitedMaxRetryDelay =
+        HarnessRetryConfig.defaultUnlimitedMaxRetryDelay,
     math.Random? retryRandom,
   }) : _currentPreset = initialPreset ?? BuiltinPresets.v5Architect,
        _retryRandom = retryRandom ?? math.Random();
@@ -529,6 +534,9 @@ class AgentHarness {
               maxRetryAttempts: maxRetryAttempts,
               retryBaseDelay: retryBaseDelay,
               maxRetryDelay: maxRetryDelay,
+              unlimitedMaxRetryDelay:
+                  unlimitedMaxRetryDelay ??
+                  HarnessRetryConfig.defaultUnlimitedMaxRetryDelay,
               random: _retryRandom,
               compactionEnabled: compactionEnabled,
               contextWindowTokens: contextWindowTokens,

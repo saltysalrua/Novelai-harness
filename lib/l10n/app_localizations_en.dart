@@ -46,16 +46,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatUsageInputLabel => 'Input';
 
   @override
+  String get chatUsageInputInclCacheLabel => 'Input (incl. cache)';
+
+  @override
   String get chatUsageOutputLabel => 'Output';
 
   @override
-  String get chatUsageCacheLabel => 'Cache';
+  String get chatUsageCacheLabel => 'Cache read';
+
+  @override
+  String get chatUsageCacheReadInclLabel => 'Incl. cache read';
+
+  @override
+  String get chatUsageCacheWriteInclLabel => 'Incl. cache write';
+
+  @override
+  String chatUsageCacheShareOfInput(String rate) {
+    return '$rate% of input';
+  }
+
+  @override
+  String get chatUsageCachePartialTooltip =>
+      'Some requests did not report cache read, so total share is omitted';
 
   @override
   String get chatUsageTotalLabel => 'Total';
 
   @override
-  String get chatUsageCacheSection => 'Prompt cache';
+  String get chatUsageCacheSection => 'Consecutive cache hit';
+
+  @override
+  String chatUsageCacheActiveTurns(int count) {
+    return '$count active turns';
+  }
+
+  @override
+  String get chatUsageCacheActiveTooltip =>
+      'Measures consecutive same-model turns within 5 min, excluding cold starts and idle expirations';
+
+  @override
+  String chatUsageCacheMissedTokens(String tokens) {
+    return 'Missed $tokens';
+  }
+
+  @override
+  String get chatUsageByModelLabel => 'By model';
+
+  @override
+  String chatUsageSourceModel(String model) {
+    return 'Recorded for $model';
+  }
 
   @override
   String get sessionManage => 'Manage sessions';
