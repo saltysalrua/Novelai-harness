@@ -451,6 +451,54 @@ class AgentMessage {
     );
   }
 
+  /// 生成仅保留最近 [keepCount] 张可发送工具视觉图的请求替身：
+  /// - [keepCount] <= 0 时等价于 [withVisionImagesCollapsed]；
+  /// - [keepCount] >= [visionToolImages].length 时原样返回 `this`；
+  /// - 仅用于构建 LLM 请求替身，不改变原消息的 UI 展示与会话持久化原图。
+  AgentMessage withRecentVisionToolImages(
+    int keepCount, {
+    required String collapsedPlaceholder,
+  }) {
+    if (role != AgentRole.tool) return this;
+    final visionImages = visionToolImages;
+    if (visionImages.isEmpty || keepCount >= visionImages.length) {
+      return this;
+    }
+    if (keepCount <= 0) {
+      return withVisionImagesCollapsed(collapsedPlaceholder);
+    }
+    final kept = visionImages.sublist(visionImages.length - keepCount);
+    return AgentMessage(
+      id: id,
+      role: role,
+      content: content.isEmpty
+          ? collapsedPlaceholder
+          : '$content\n\n$collapsedPlaceholder',
+      thoughts: thoughts,
+      thoughtSignature: thoughtSignature,
+      reasoningRecords: reasoningRecords,
+      replyNumber: replyNumber,
+      toolCalls: toolCalls,
+      toolCallId: toolCallId,
+      toolName: toolName,
+      isError: isError,
+      usage: usage,
+      provider: provider,
+      model: model,
+      addedTools: addedTools,
+      removedToolNames: removedToolNames,
+      imageMimeType: imageMimeType,
+      displayInChat: displayInChat,
+      sendImageToLlm: true,
+      images: kept,
+      files: files,
+      llmContext: llmContext,
+      imageEpoch: imageEpoch,
+      isStreaming: isStreaming,
+      createdAt: createdAt,
+    );
+  }
+
   /// 剥离跨模型/跨供应商的思维链推理与加密签名元数据，保留其余全部消息字段与图片状态。
   AgentMessage withoutReasoningMetadata() {
     final cleanedCalls = toolCalls
