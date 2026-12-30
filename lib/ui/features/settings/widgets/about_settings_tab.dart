@@ -190,6 +190,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
       controller: widget.controller,
       configuredImageDir: widget.configuredImageDir,
       runtimeMetadata: _buildRuntimeMetadata(context),
+      runtimeMetadataBuilder: _buildRuntimeMetadata,
       onCloseWindow: widget.onCloseWindow,
     );
   }
@@ -268,6 +269,16 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         final currentZoom = debug.uiZoomOverride.value;
         final reduceOverride = debug.reduceMotionOverride.value;
         final shadowOverride = debug.shadowScaleOverride.value;
+        double? matchedZoomPreset;
+        if (currentZoom != null) {
+          for (final preset in _uiZoomPresets) {
+            if ((preset - currentZoom).abs() < 0.001) {
+              matchedZoomPreset = preset;
+              break;
+            }
+          }
+        }
+        final dropdownZoomValue = matchedZoomPreset ?? currentZoom ?? 0.0;
 
         return AppSettingGroup(
           title: l10n.aboutRuntimeDebugSectionTitle,
@@ -340,7 +351,7 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
             AppSettingTile(
               title: l10n.aboutRuntimeUiZoomPresets,
               control: AppDropdown<double>(
-                value: currentZoom ?? 0.0,
+                value: dropdownZoomValue,
                 variant: AppDropdownVariant.compact,
                 width: 136,
                 items: [
@@ -348,6 +359,11 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                     value: 0.0,
                     label: l10n.aboutRuntimeFollowApp,
                   ),
+                  if (currentZoom != null && matchedZoomPreset == null)
+                    AppDropdownItem(
+                      value: currentZoom,
+                      label: '${(currentZoom * 100).round()}%',
+                    ),
                   for (final preset in _uiZoomPresets)
                     AppDropdownItem(
                       value: preset,

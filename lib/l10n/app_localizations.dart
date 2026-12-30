@@ -11959,6 +11959,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'处理中...'**
   String get settingsWorkspaceWorking;
+
+  /// No description provided for @tokenInspectorColorGroupSurface.
+  ///
+  /// In zh, this message translates to:
+  /// **'表面'**
+  String get tokenInspectorColorGroupSurface;
+
+  /// No description provided for @tokenInspectorColorGroupBorder.
+  ///
+  /// In zh, this message translates to:
+  /// **'边框'**
+  String get tokenInspectorColorGroupBorder;
+
+  /// No description provided for @tokenInspectorColorGroupText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本'**
+  String get tokenInspectorColorGroupText;
+
+  /// No description provided for @tokenInspectorColorGroupAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get tokenInspectorColorGroupAccent;
+
+  /// No description provided for @tokenInspectorColorGroupStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态色'**
+  String get tokenInspectorColorGroupStatus;
+
+  /// No description provided for @tokenInspectorColorGroupDanbooruTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'Danbooru 标签'**
+  String get tokenInspectorColorGroupDanbooruTags;
+
+  /// No description provided for @tokenInspectorSectionWcag.
+  ///
+  /// In zh, this message translates to:
+  /// **'WCAG 2.1 对比度检查'**
+  String get tokenInspectorSectionWcag;
+
+  /// No description provided for @tokenInspectorSectionShadowScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影层级与扁平降级边框'**
+  String get tokenInspectorSectionShadowScale;
+
+  /// No description provided for @tokenInspectorSectionTypography.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体与等宽排版'**
+  String get tokenInspectorSectionTypography;
+
+  /// No description provided for @tokenInspectorSectionSpacing.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppSpacing（{count} 级间距）'**
+  String tokenInspectorSectionSpacing(int count);
+
+  /// No description provided for @tokenInspectorSectionRadius.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppRadius（{count} 级圆角）'**
+  String tokenInspectorSectionRadius(int count);
+
+  /// No description provided for @tokenInspectorSectionOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppOpacity（{count} 级不透明度）'**
+  String tokenInspectorSectionOpacity(int count);
+
+  /// No description provided for @tokenInspectorShadowFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'扁平 (0.0)'**
+  String get tokenInspectorShadowFlat;
+
+  /// No description provided for @tokenInspectorShadowDialogUnscaled.
+  ///
+  /// In zh, this message translates to:
+  /// **'shadowDialog（固定不缩放）'**
+  String get tokenInspectorShadowDialogUnscaled;
+
+  /// No description provided for @aboutLogsStorageDirDocuments.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用数据'**
+  String get aboutLogsStorageDirDocuments;
+
+  /// No description provided for @aboutLogsStorageDirSupport.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用支持'**
+  String get aboutLogsStorageDirSupport;
+
+  /// No description provided for @aboutLogsStorageDirImageOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'出图目录'**
+  String get aboutLogsStorageDirImageOutput;
+
+  /// No description provided for @aboutLogsStorageDirSessionLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话日志'**
+  String get aboutLogsStorageDirSessionLogs;
+
+  /// No description provided for @aboutLogsRefreshStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新存储信息'**
+  String get aboutLogsRefreshStorage;
+
+  /// No description provided for @aboutLogsFilteredEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合当前筛选条件的日志'**
+  String get aboutLogsFilteredEmpty;
+
+  /// No description provided for @aboutLogsResetFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置筛选'**
+  String get aboutLogsResetFilters;
+
+  /// No description provided for @aboutLicensesCopyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制许可证正文失败'**
+  String get aboutLicensesCopyFailed;
+
+  /// No description provided for @devBoardGroupSurfaceDropdowns.
+  ///
+  /// In zh, this message translates to:
+  /// **'表面层级与下拉'**
+  String get devBoardGroupSurfaceDropdowns;
+
+  /// No description provided for @devBoardGroupPanGestures.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖拽手势区域'**
+  String get devBoardGroupPanGestures;
+
+  /// No description provided for @devBoardGroupBusinessStudioControls.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 控件与词库'**
+  String get devBoardGroupBusinessStudioControls;
 }
 
 class _AppLocalizationsDelegate

@@ -6550,4 +6550,85 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsWorkspaceWorking => '处理中...';
+
+  @override
+  String get tokenInspectorColorGroupSurface => '表面';
+
+  @override
+  String get tokenInspectorColorGroupBorder => '边框';
+
+  @override
+  String get tokenInspectorColorGroupText => '文本';
+
+  @override
+  String get tokenInspectorColorGroupAccent => '强调色';
+
+  @override
+  String get tokenInspectorColorGroupStatus => '状态色';
+
+  @override
+  String get tokenInspectorColorGroupDanbooruTags => 'Danbooru 标签';
+
+  @override
+  String get tokenInspectorSectionWcag => 'WCAG 2.1 对比度检查';
+
+  @override
+  String get tokenInspectorSectionShadowScale => '阴影层级与扁平降级边框';
+
+  @override
+  String get tokenInspectorSectionTypography => '字体与等宽排版';
+
+  @override
+  String tokenInspectorSectionSpacing(int count) {
+    return 'AppSpacing（$count 级间距）';
+  }
+
+  @override
+  String tokenInspectorSectionRadius(int count) {
+    return 'AppRadius（$count 级圆角）';
+  }
+
+  @override
+  String tokenInspectorSectionOpacity(int count) {
+    return 'AppOpacity（$count 级不透明度）';
+  }
+
+  @override
+  String get tokenInspectorShadowFlat => '扁平 (0.0)';
+
+  @override
+  String get tokenInspectorShadowDialogUnscaled => 'shadowDialog（固定不缩放）';
+
+  @override
+  String get aboutLogsStorageDirDocuments => '应用数据';
+
+  @override
+  String get aboutLogsStorageDirSupport => '应用支持';
+
+  @override
+  String get aboutLogsStorageDirImageOutput => '出图目录';
+
+  @override
+  String get aboutLogsStorageDirSessionLogs => '会话日志';
+
+  @override
+  String get aboutLogsRefreshStorage => '刷新存储信息';
+
+  @override
+  String get aboutLogsFilteredEmpty => '没有符合当前筛选条件的日志';
+
+  @override
+  String get aboutLogsResetFilters => '重置筛选';
+
+  @override
+  String get aboutLicensesCopyFailed => '复制许可证正文失败';
+
+  @override
+  String get devBoardGroupSurfaceDropdowns => '表面层级与下拉';
+
+  @override
+  String get devBoardGroupPanGestures => '拖拽手势区域';
+
+  @override
+  String get devBoardGroupBusinessStudioControls => '业务镜像 · 控件与词库';
 }

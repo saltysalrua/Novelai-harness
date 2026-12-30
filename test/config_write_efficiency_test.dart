@@ -261,6 +261,46 @@ void main() {
       expect(entry.stackTracePreview, isNot(contains('Person')));
     });
 
+    test('DiagnosticLogger.sanitize 脱敏扩展凭据头、URL 凭据、查询密钥并保留路径定界符', () {
+      const sample =
+          'x-goog-api-key: SECRET_GOOG_123\n'
+          'proxy-authorization: Basic PROXY_SECRET_456\n'
+          'cookie: session=COOKIE_SECRET_789\n'
+          'set-cookie: sid=SET_COOKIE_000\n'
+          'x-auth-token: AUTH_TOK_999\n'
+          'https://alice:SUPER_PASS@proxy.example.com/v1?key=CUSTOM_QKEY_1&foo=bar\n'
+          'normal text key: keep_this_value\n'
+          "PathNotFoundException: 'C:\\Users\\Demo Person\\.pi\\agent\\novelai.json', (file:///Users/Demo Person/cfg.json)";
+
+      final sanitized = DiagnosticLogger.sanitize(sample);
+      expect(sanitized, isNot(contains('SECRET_GOOG_123')));
+      expect(sanitized, isNot(contains('PROXY_SECRET_456')));
+      expect(sanitized, isNot(contains('COOKIE_SECRET_789')));
+      expect(sanitized, isNot(contains('SET_COOKIE_000')));
+      expect(sanitized, isNot(contains('AUTH_TOK_999')));
+      expect(sanitized, isNot(contains('SUPER_PASS')));
+      expect(sanitized, isNot(contains('CUSTOM_QKEY_1')));
+      expect(sanitized, contains('https://[REDACTED]@proxy.example.com/v1'));
+      expect(sanitized, contains('?key=[REDACTED]&foo=bar'));
+      expect(sanitized, contains('normal text key: keep_this_value'));
+      expect(sanitized, contains(r"'~\.pi\agent\novelai.json',"));
+      expect(sanitized, contains('(file://~/cfg.json)'));
+      expect(sanitized, isNot(contains('Demo Person')));
+
+      final jsonSanitized = DiagnosticLogger.sanitize(
+        '{"x-goog-api-key":"G1","proxy-authorization":"P1","cookie":"C1","set-cookie":"S1","x-auth-token":"A1"}',
+      );
+      for (final secret in ['G1', 'P1', 'C1', 'S1', 'A1']) {
+        expect(jsonSanitized, isNot(contains('"$secret"')));
+      }
+
+      final formatErr = DiagnosticLogger.sanitizeError(
+        const FormatException('bad json', '{"x-goog-api-key":"LEAK"}', 12),
+      );
+      expect(formatErr, 'FormatException (offset 12)');
+      expect(formatErr, isNot(contains('LEAK')));
+    });
+
     AppConfig buildCanaryConfig() {
       return AppConfig(
         novelAiKey: 'CANARY_NAI_KEY',

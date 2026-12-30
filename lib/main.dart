@@ -281,7 +281,7 @@ class _BootFailureAppState extends State<_BootFailureApp> {
                             ),
                           ),
                           child: SelectableText(
-                            _error.toString(),
+                            DiagnosticLogger.sanitizeError(_error!),
                             maxLines: 4,
                             style: const TextStyle(
                               fontSize: 11,
@@ -376,9 +376,14 @@ class NovelAiHarnessApp extends StatelessWidget {
                     return ListenableBuilder(
                       listenable: debugController.listenable,
                       builder: (context, _) {
+                        final bool? forcedReduceMotion =
+                            debugController.boardReduceMotionPreview.value
+                            ? true
+                            : debugController.reduceMotionOverride.value;
                         final effectiveReduceMotion =
-                            debugController.reduceMotionOverride.value ??
-                            reduceMotion;
+                            forcedReduceMotion ?? reduceMotion;
+                        AppMotion.debugReduceMotionOverride =
+                            forcedReduceMotion;
                         AppMotion.reduceMotionOverride = effectiveReduceMotion;
                         final shadowScaleOverride =
                             debugController.shadowScaleOverride.value;
@@ -485,8 +490,8 @@ class NovelAiHarnessApp extends StatelessWidget {
                             content = MediaQuery(
                               data: mq.copyWith(
                                 disableAnimations:
-                                    mq.disableAnimations ||
-                                    effectiveReduceMotion,
+                                    forcedReduceMotion ??
+                                    (mq.disableAnimations || reduceMotion),
                               ),
                               child: content,
                             );

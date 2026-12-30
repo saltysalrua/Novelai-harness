@@ -56,6 +56,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
     AppTactileIconSemantic.star: 0,
     AppTactileIconSemantic.chevronRight: 0,
   };
+  Timer? _buttonLoadTimer;
   Timer? _asyncTimer;
   Timer? _successTimer;
 
@@ -64,15 +65,25 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
       _triggerAllIconMotions();
+      _runButtonLoadDemo();
       _runAsyncButtonDemo();
     }
   }
 
   @override
   void dispose() {
+    _buttonLoadTimer?.cancel();
     _asyncTimer?.cancel();
     _successTimer?.cancel();
     super.dispose();
+  }
+
+  void _runButtonLoadDemo() {
+    _buttonLoadTimer?.cancel();
+    setState(() => _buttonLoading = true);
+    _buttonLoadTimer = Timer(const Duration(milliseconds: 1100), () {
+      if (mounted) setState(() => _buttonLoading = false);
+    });
   }
 
   void _triggerAllIconMotions() {
@@ -151,12 +162,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
               icon: Icons.cloud_upload_outlined,
               variant: AppActionButtonVariant.primary,
               isLoading: _buttonLoading,
-              onPressed: () {
-                setState(() => _buttonLoading = true);
-                Future<void>.delayed(const Duration(milliseconds: 1100), () {
-                  if (mounted) setState(() => _buttonLoading = false);
-                });
-              },
+              onPressed: _runButtonLoadDemo,
             ),
           ],
         ),
@@ -400,7 +406,10 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
   void didUpdateWidget(covariant DeveloperBadgesShowcase oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
-      setState(() => _badgeCount++);
+      setState(() {
+        _badgeCount++;
+        _selectedNavIndex = (_selectedNavIndex + 1) % 2;
+      });
     }
   }
 
@@ -980,7 +989,7 @@ class DeveloperContainersShowcase extends StatefulWidget {
 class _DeveloperContainersShowcaseState
     extends State<DeveloperContainersShowcase> {
   bool _selectedCard = true;
-  bool _expanded = true;
+  bool _expanded = false;
   bool _settingSwitch = true;
   bool _selectableItem = true;
 

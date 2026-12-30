@@ -14,13 +14,20 @@ import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
 import 'package:novelai_harness/ui/core/widgets/app_control_flow.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_drop_target_overlay.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_numeric_input_frame.dart';
 import 'package:novelai_harness/ui/core/widgets/app_overlay_transition_shell.dart';
+import 'package:novelai_harness/ui/core/widgets/app_pan_gesture_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_popover_list_view.dart';
 import 'package:novelai_harness/ui/core/widgets/app_resize_divider.dart';
+import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_section_header.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_split_preview_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
@@ -328,6 +335,7 @@ class _DeveloperMediaDialogsShowcaseState
         _isDraggingDrop = !_isDraggingDrop;
         _overlayVisible = !_overlayVisible;
         _thumbSelected = !_thumbSelected;
+        _numericFocused = !_numericFocused;
         _autocompleteIndex = (_autocompleteIndex + 1) % _suggestions.length;
       });
     }
@@ -816,6 +824,451 @@ class _CurveTrackRow extends StatelessWidget {
                     : AppBadgeVariant.primary),
           shape: AppBadgeShape.pill,
           animate: false,
+        ),
+      ],
+    );
+  }
+}
+
+/// 扩展原子节点 4：AppSurfaceToneScope 对比矩阵、全部 6 种 AppDropdownVariant 与 AppPopoverListView
+class DeveloperSurfaceDropdownsShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperSurfaceDropdownsShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperSurfaceDropdownsShowcase> createState() =>
+      _DeveloperSurfaceDropdownsShowcaseState();
+}
+
+class _DeveloperSurfaceDropdownsShowcaseState
+    extends State<DeveloperSurfaceDropdownsShowcase> {
+  final TextEditingController _cardSearch = TextEditingController();
+  final TextEditingController _elevatedSearch = TextEditingController();
+  String _toneCardValue = 'euler';
+  String _toneElevatedValue = 'euler';
+  String _variantValue = 'euler';
+  String _searchableValue = 'k_euler_ancestral';
+  int _popoverMode = 0;
+
+  static const List<AppDropdownItem<String>> _shortItems = [
+    AppDropdownItem(value: 'euler', label: 'Euler'),
+    AppDropdownItem(value: 'dpmpp', label: 'DPM++'),
+    AppDropdownItem(value: 'ddim', label: 'DDIM'),
+  ];
+
+  static const List<AppDropdownItem<String>> _searchableItems = [
+    AppDropdownItem(value: 'k_euler_ancestral', label: 'Euler Ancestral'),
+    AppDropdownItem(value: 'k_euler', label: 'Euler'),
+    AppDropdownItem(value: 'k_dpmpp_2s_ancestral', label: 'DPM++ 2S Ancestral'),
+    AppDropdownItem(value: 'k_dpmpp_2m', label: 'DPM++ 2M'),
+    AppDropdownItem(value: 'k_dpmpp_2m_sde', label: 'DPM++ 2M SDE'),
+    AppDropdownItem(value: 'k_dpmpp_sde', label: 'DPM++ SDE'),
+    AppDropdownItem(value: 'ddim_v3', label: 'DDIM v3'),
+    AppDropdownItem(value: 'uni_pc', label: 'UniPC'),
+    AppDropdownItem(value: 'lcm', label: 'LCM'),
+  ];
+
+  @override
+  void didUpdateWidget(covariant DeveloperSurfaceDropdownsShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() {
+        _variantValue = _variantValue == 'euler'
+            ? 'dpmpp'
+            : (_variantValue == 'dpmpp' ? 'ddim' : 'euler');
+        _popoverMode = (_popoverMode + 1) % 3;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _cardSearch.dispose();
+    _elevatedSearch.dispose();
+    super.dispose();
+  }
+
+  Widget _buildToneColumn({
+    required BuildContext context,
+    required AppSurfaceTone tone,
+    required String title,
+    required TextEditingController searchController,
+    required String dropdownValue,
+    required ValueChanged<String> onDropdownChanged,
+  }) {
+    final colors = context.colors;
+    return Expanded(
+      child: AppSurfaceToneScope(
+        tone: tone,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: tone == AppSurfaceTone.elevated
+                ? colors.elevatedBackground
+                : colors.cardBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: AppTheme.monoStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppActionButton(
+                      label: 'Tonal',
+                      variant: AppActionButtonVariant.tonal,
+                      onPressed: () {},
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  AppIconButton(
+                    icon: Icons.tune_rounded,
+                    size: 30,
+                    variant: AppIconButtonVariant.outlined,
+                    tooltip: title,
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              AppSearchField(controller: searchController, hintText: 'Filter…'),
+              const SizedBox(height: AppSpacing.xs),
+              AppDropdown<String>(
+                value: dropdownValue,
+                variant: AppDropdownVariant.compact,
+                items: _shortItems,
+                onChanged: onDropdownChanged,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final useFixedExtent = _popoverMode == 0;
+    final itemCount = _popoverMode == 1 ? 3 : 8;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const DeveloperSectionLabel(
+          title: 'AppSurfaceToneScope (card vs elevated)',
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildToneColumn(
+              context: context,
+              tone: AppSurfaceTone.card,
+              title: 'tone: card',
+              searchController: _cardSearch,
+              dropdownValue: _toneCardValue,
+              onDropdownChanged: (v) => setState(() => _toneCardValue = v),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            _buildToneColumn(
+              context: context,
+              tone: AppSurfaceTone.elevated,
+              title: 'tone: elevated',
+              searchController: _elevatedSearch,
+              dropdownValue: _toneElevatedValue,
+              onDropdownChanged: (v) => setState(() => _toneElevatedValue = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppDropdownVariant (all 6) & Searchable',
+        ),
+        Wrap(
+          spacing: AppSpacing.xsSm,
+          runSpacing: AppSpacing.xsSm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            for (final variant in AppDropdownVariant.values)
+              AppDropdown<String>(
+                value: _variantValue,
+                variant: variant,
+                width: 118,
+                items: [
+                  for (final item in _shortItems)
+                    AppDropdownItem(
+                      value: item.value,
+                      label: '${variant.name}:${item.label}',
+                    ),
+                ],
+                onChanged: (v) => setState(() => _variantValue = v),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppDropdown<String>(
+          value: _searchableValue,
+          variant: AppDropdownVariant.standard,
+          items: _searchableItems,
+          onChanged: (v) => setState(() => _searchableValue = v),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'AppPopoverListView (fixed vs shrinkWrapThreshold)',
+        ),
+        AppSegmentedPillBar<int>(
+          selectedValue: _popoverMode,
+          variant: AppPillVariant.soft,
+          items: const [
+            AppSegmentedItem(value: 0, label: 'Fixed 32px'),
+            AppSegmentedItem(value: 1, label: 'Var (3≤4)'),
+            AppSegmentedItem(value: 2, label: 'Var (8>4)'),
+          ],
+          onValueChanged: (v) => setState(() => _popoverMode = v),
+        ),
+        const SizedBox(height: AppSpacing.xsSm),
+        Container(
+          constraints: const BoxConstraints(maxHeight: 112),
+          decoration: BoxDecoration(
+            color: colors.elevatedBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: AppPopoverListView(
+            itemCount: itemCount,
+            itemExtent: useFixedExtent ? 32.0 : null,
+            shrinkWrapThreshold: 4,
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+            itemBuilder: (context, index) => Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.smMd,
+                vertical: AppSpacing.xs,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      useFixedExtent
+                          ? 'Fixed Row #${index + 1}'
+                          : 'Variable Row #${index + 1}${index.isOdd ? "\nSecond line preview" : ""}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    useFixedExtent ? '32px' : 'auto',
+                    style: AppTheme.monoStyle(
+                      fontSize: 10,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 扩展原子节点 5：AppPanGestureRegion 二维拖拽手势实验室
+class DeveloperPanGesturesShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperPanGesturesShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperPanGesturesShowcase> createState() =>
+      _DeveloperPanGesturesShowcaseState();
+}
+
+class _DeveloperPanGesturesShowcaseState
+    extends State<DeveloperPanGesturesShowcase> {
+  static const double _padHeight = 148.0;
+
+  final ValueNotifier<({Offset norm, String phase, int events})> _state =
+      ValueNotifier<({Offset norm, String phase, int events})>((
+        norm: const Offset(0.5, 0.5),
+        phase: 'idle',
+        events: 0,
+      ));
+
+  @override
+  void didUpdateWidget(covariant DeveloperPanGesturesShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      final step = widget.triggerAllEpoch % 4;
+      final preset = switch (step) {
+        0 => const Offset(0.5, 0.5),
+        1 => const Offset(0.25, 0.3),
+        2 => const Offset(0.75, 0.35),
+        _ => const Offset(0.65, 0.72),
+      };
+      _state.value = (
+        norm: preset,
+        phase: 'replay',
+        events: _state.value.events + 1,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _state.dispose();
+    super.dispose();
+  }
+
+  void _updateFromLocal(Offset local, double width, String phase) {
+    final safeW = width <= 0 ? 1.0 : width;
+    final nx = (local.dx / safeW).clamp(0.0, 1.0);
+    final ny = (local.dy / _padHeight).clamp(0.0, 1.0);
+    _state.value = (
+      norm: Offset(nx, ny),
+      phase: phase,
+      events: _state.value.events + 1,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ValueListenableBuilder<({Offset norm, String phase, int events})>(
+          valueListenable: _state,
+          builder: (context, s, _) => DeveloperSectionLabel(
+            title: 'AppPanGestureRegion (2D Pad)',
+            trailing: AppBadge(
+              label: s.phase,
+              variant: s.phase == 'cancel'
+                  ? AppBadgeVariant.warning
+                  : (s.phase == 'update' || s.phase == 'start'
+                        ? AppBadgeVariant.primary
+                        : AppBadgeVariant.neutral),
+              shape: AppBadgeShape.pill,
+              animate: false,
+            ),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final padWidth = constraints.maxWidth;
+            return AppPanGestureRegion(
+              onTapUp: (d) =>
+                  _updateFromLocal(d.localPosition, padWidth, 'tapUp'),
+              onPanDown: (d) =>
+                  _updateFromLocal(d.localPosition, padWidth, 'panDown'),
+              onPanStart: (d) =>
+                  _updateFromLocal(d.localPosition, padWidth, 'start'),
+              onPanUpdate: (d) =>
+                  _updateFromLocal(d.localPosition, padWidth, 'update'),
+              onPanEnd: (_) => _state.value = (
+                norm: _state.value.norm,
+                phase: 'end',
+                events: _state.value.events + 1,
+              ),
+              onPanCancel: () => _state.value = (
+                norm: _state.value.norm,
+                phase: 'cancel',
+                events: _state.value.events + 1,
+              ),
+              child: Container(
+                height: _padHeight,
+                decoration: BoxDecoration(
+                  color: colors.elevatedBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: colors.borderDefault),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child:
+                    ValueListenableBuilder<
+                      ({Offset norm, String phase, int events})
+                    >(
+                      valueListenable: _state,
+                      builder: (context, s, _) {
+                        final dotX = s.norm.dx * padWidth;
+                        final dotY = s.norm.dy * _padHeight;
+                        return Stack(
+                          children: [
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: dotY,
+                              child: Container(
+                                height: 1,
+                                color: colors.borderSubtle,
+                              ),
+                            ),
+                            Positioned(
+                              top: 0,
+                              bottom: 0,
+                              left: dotX,
+                              child: Container(
+                                width: 1,
+                                color: colors.borderSubtle,
+                              ),
+                            ),
+                            Positioned(
+                              left: dotX - 8,
+                              top: dotY - 8,
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: colors.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colors.cardBackground,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: AppSpacing.sm,
+                              bottom: AppSpacing.xsSm,
+                              child: Text(
+                                '(${s.norm.dx.toStringAsFixed(2)}, ${s.norm.dy.toStringAsFixed(2)}) · #${s.events}',
+                                style: AppTheme.monoStyle(
+                                  fontSize: 10.5,
+                                  color: colors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Handles onTapUp, onPanDown/Start/Update/End/Cancel with scroll-equal touch slop.',
+          style: TextStyle(fontSize: 11, color: colors.textMuted),
         ),
       ],
     );

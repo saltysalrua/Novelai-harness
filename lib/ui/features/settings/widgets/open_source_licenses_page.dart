@@ -87,45 +87,12 @@ class OpenSourceLicensesPage extends StatefulWidget {
     required String applicationVersion,
     Future<void> Function()? onCloseWindow,
   }) {
-    AppTooltipCoordinator.dismissAll();
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final capturedThemes = InheritedTheme.capture(
-      from: context,
-      to: navigator.context,
-    );
-    return navigator.push<void>(
-      PageRouteBuilder<void>(
-        transitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.fast,
-        reverseTransitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.quick,
-        pageBuilder: (ctx, _, _) => capturedThemes.wrap(
-          OpenSourceLicensesPage(
-            applicationName: applicationName,
-            applicationVersion: applicationVersion,
-            onCloseWindow: onCloseWindow,
-          ),
-        ),
-        transitionsBuilder: (ctx, animation, _, child) {
-          if (AppMotion.shouldReduceMotion(ctx)) return child;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: AppMotionCurves.smoothOut,
-            reverseCurve: AppMotionCurves.closeEaseReverse,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: AppMotionScales.modal,
-                end: 1.0,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
+    return showAppModalPage<void>(
+      context: context,
+      builder: (_) => OpenSourceLicensesPage(
+        applicationName: applicationName,
+        applicationVersion: applicationVersion,
+        onCloseWindow: onCloseWindow,
       ),
     );
   }
@@ -136,6 +103,7 @@ class OpenSourceLicensesPage extends StatefulWidget {
 
 class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
   static const double _sidebarWidth = 264.0;
+  static const double _packageItemExtent = 40.0;
 
   late final SmoothWheelScrollController _listScrollController =
       SmoothWheelScrollController();
@@ -322,6 +290,28 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         : (currentIndex + delta).clamp(0, _filteredGroups.length - 1);
     if (nextIndex == currentIndex) return;
     _selectGroup(_filteredGroups[nextIndex]);
+    if (_listScrollController.hasClients) {
+      final position = _listScrollController.position;
+      final itemTop = AppSpacing.xs + nextIndex * _packageItemExtent;
+      final itemBottom = itemTop + _packageItemExtent;
+      final viewTop = position.pixels;
+      final viewBottom = viewTop + position.viewportDimension;
+      double? targetOffset;
+      if (itemTop < viewTop) {
+        targetOffset = itemTop - AppSpacing.xs;
+      } else if (itemBottom > viewBottom) {
+        targetOffset = itemBottom - position.viewportDimension + AppSpacing.xs;
+      }
+      if (targetOffset != null) {
+        unawaited(
+          AppMotion.scrollTo(
+            _listScrollController,
+            targetOffset.clamp(0.0, position.maxScrollExtent),
+            context: context,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _copyActiveLicense(_PackageLicenseGroup group) async {
@@ -340,6 +330,12 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
         operation: 'copyActiveLicense',
         error: error,
         stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(
+        context,
+        message: context.l10n.aboutLicensesCopyFailed,
+        tone: AppToastTone.error,
       );
     }
   }
@@ -700,6 +696,7 @@ class _OpenSourceLicensesPageState extends State<OpenSourceLicensesPage> {
       children: [
         ListView.builder(
           controller: _listScrollController,
+          itemExtent: _packageItemExtent,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.smMd,
             AppSpacing.xs,

@@ -81,9 +81,18 @@ abstract final class DiagnosticLogger {
   static final List<void Function()> _listeners = <void Function()>[];
 
   // 必须在日志入队前处理，包括异常中的嵌入路径和 file: URI。
-  // 用户目录可能含空格，按下一层目录分隔符取完整用户名。
+  // 用户目录可能含空格，按下一层目录分隔符或外围界定符取完整用户名。
   static final RegExp _homeDirectoryPattern = RegExp(
-    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\][^/\\\r\n"]+''',
+    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\][^/\\\r\n"'\)\]\},;]+''',
+    caseSensitive: false,
+  );
+
+  static final RegExp _urlUserInfoPattern = RegExp(
+    r'([A-Za-z][A-Za-z0-9+.-]*://)([^/\s@:]+:[^/\s@]+@)',
+  );
+
+  static final RegExp _queryKeyPattern = RegExp(
+    r'([?&]key=)([^&\s#]+)',
     caseSensitive: false,
   );
 
@@ -93,17 +102,17 @@ abstract final class DiagnosticLogger {
   );
 
   static final RegExp _authHeaderPattern = RegExp(
-    r'((?:authorization|x-api-key|api-key)\s*[:=]\s*)([^\r\n,;}\]]+)',
+    r'((?:proxy-authorization|authorization|x-goog-api-key|x-api-key|api-key|x-auth-token|set-cookie|cookie)\s*[:=]\s*)([^\r\n,;}\]]+)',
     caseSensitive: false,
   );
 
   static final RegExp _jsonSensitiveFieldPattern = RegExp(
-    r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|authorization|x-api-key)"\s*:\s*")([^"]*)(")',
+    r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
     caseSensitive: false,
   );
 
   static final RegExp _kvSensitivePattern = RegExp(
-    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase)\s*[=:]\s*)([^\s&;,}\]]+)',
+    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|x-goog-api-key|proxy-authorization|x-auth-token|set-cookie|cookie|token|secret|password|passphrase)\s*[=:]\s*)([^\s&;,}\]]+)',
     caseSensitive: false,
   );
 
@@ -190,6 +199,11 @@ abstract final class DiagnosticLogger {
   static String sanitize(String input) {
     var sanitized = input
         .replaceAll(_homeDirectoryPattern, '~')
+        .replaceAllMapped(
+          _urlUserInfoPattern,
+          (m) => '${m.group(1)}[REDACTED]@',
+        )
+        .replaceAllMapped(_queryKeyPattern, (m) => '${m.group(1)}[REDACTED]')
         .replaceAllMapped(_authHeaderPattern, (m) => '${m.group(1)}[REDACTED]')
         .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
         .replaceAllMapped(
@@ -204,6 +218,18 @@ abstract final class DiagnosticLogger {
           '${sanitized.substring(0, _maxSanitizedLength)}...[truncated]';
     }
     return sanitized;
+  }
+
+  /// Sanitizes an error object for safe logging or UI display, suppressing raw
+  /// source excerpts attached to [FormatException].
+  static String sanitizeError(Object error) {
+    // JSON 解码失败时 FormatException.toString() 会附带原文片段，
+    // 其中可能包含任意名称的 MCP 自定义请求头和环境变量。
+    return switch (error) {
+      FormatException(:final source, :final offset) when source != null =>
+        offset == null ? 'FormatException' : 'FormatException (offset $offset)',
+      _ => sanitize('$error'),
+    };
   }
 
   /// Logs an informational diagnostic notice with structured scope, operation,
@@ -255,13 +281,7 @@ abstract final class DiagnosticLogger {
     required Object error,
     StackTrace? stackTrace,
   }) {
-    // JSON 解码失败时 FormatException.toString() 会附带原文片段，
-    // 其中可能包含任意名称的 MCP 自定义请求头和环境变量。
-    final safeError = switch (error) {
-      FormatException(:final source, :final offset) when source != null =>
-        offset == null ? 'FormatException' : 'FormatException (offset $offset)',
-      _ => sanitize('$error'),
-    };
+    final safeError = sanitizeError(error);
     final safeStackPreview = _sanitizeStackTracePreview(stackTrace);
     _recordEntry(
       DiagnosticLogEntry(

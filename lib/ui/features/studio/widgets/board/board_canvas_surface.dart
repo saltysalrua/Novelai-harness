@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
+import 'package:novelai_harness/ui/core/widgets/board_dot_grid_painter.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_annotation_toolbar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/board_image_card.dart';
@@ -108,7 +109,7 @@ class BoardCanvasSurface extends StatelessWidget {
                   child: RepaintBoundary(
                     child: CustomPaint(
                       isComplex: true,
-                      painter: BoardGridPainter(
+                      painter: BoardDotGridPainter(
                         dotColor: colors.borderHover,
                         transformListenable: transformController,
                         canvasSize: canvasSize,

@@ -136,7 +136,6 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/features/settings/widgets/mobile_dock_settings_section.dart': 6,
   'lib/ui/features/settings/widgets/model_profile_dialog.dart': 4,
   'lib/ui/features/settings/widgets/models/models_settings_sections.dart': 1,
-  'lib/ui/features/settings/widgets/presets/presets_profile_section.dart': 1,
   'lib/ui/features/settings/widgets/presets/presets_settings_actions.dart': 1,
   'lib/ui/features/settings/widgets/skill_editor_dialog.dart': 2,
   'lib/ui/features/settings/widgets/tool_editor_dialog.dart': 2,

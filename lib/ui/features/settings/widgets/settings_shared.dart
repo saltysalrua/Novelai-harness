@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// 统一设置页布局度量：与绘画设置页保持一致的居中宽、左右留白、顶底留白与双列断点。
 abstract final class SettingsPageMetrics {
@@ -313,6 +317,66 @@ class SettingsIdentityFormFields extends StatelessWidget {
           hintText: descriptionHint,
         ),
       ],
+    );
+  }
+}
+
+/// 设置表单字段行尾共用的带复制成功动效的内联操作按钮（预设提示词、工具 Schema 等复用）。
+class SettingsInlineCopyAction extends StatelessWidget {
+  final String label;
+  final bool isCopied;
+  final VoidCallback onTap;
+
+  const SettingsInlineCopyAction({
+    super.key,
+    required this.label,
+    required this.isCopied,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppTactileSurface(
+      tier: AppTactileTier.button,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      focusBorderRadius: BorderRadius.circular(AppRadius.sm),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xsSm,
+        vertical: AppSpacing.xxs,
+      ),
+      semanticButton: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppIconSwap(
+            swapKey: isCopied,
+            enableBlur: false,
+            child: isCopied
+                ? AppSuccessCheck(
+                    key: const ValueKey<bool>(true),
+                    size: 13,
+                    color: colors.success,
+                  )
+                : Icon(
+                    Icons.copy_rounded,
+                    key: const ValueKey<bool>(false),
+                    size: 13,
+                    color: colors.primary,
+                  ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              color: isCopied ? colors.success : colors.primary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

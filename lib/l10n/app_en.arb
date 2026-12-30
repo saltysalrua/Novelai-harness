@@ -4154,5 +4154,51 @@
   "settingsWorkspaceStatusUnsupported": "Unsupported on this device",
   "settingsWorkspaceInitAction": "Initialize",
   "settingsWorkspaceResetAction": "Reset",
-  "settingsWorkspaceWorking": "Working..."
+  "settingsWorkspaceWorking": "Working...",
+  "tokenInspectorColorGroupSurface": "Surface",
+  "tokenInspectorColorGroupBorder": "Border",
+  "tokenInspectorColorGroupText": "Text",
+  "tokenInspectorColorGroupAccent": "Accent",
+  "tokenInspectorColorGroupStatus": "Status",
+  "tokenInspectorColorGroupDanbooruTags": "Danbooru Tags",
+  "tokenInspectorSectionWcag": "WCAG 2.1 Contrast Ratios",
+  "tokenInspectorSectionShadowScale": "Shadow Scale & Flat Fallback Border",
+  "tokenInspectorSectionTypography": "Typography & Monospace",
+  "tokenInspectorSectionSpacing": "AppSpacing ({count} steps)",
+  "@tokenInspectorSectionSpacing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionRadius": "AppRadius ({count} steps)",
+  "@tokenInspectorSectionRadius": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionOpacity": "AppOpacity ({count} tokens)",
+  "@tokenInspectorSectionOpacity": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorShadowFlat": "Flat (0.0)",
+  "tokenInspectorShadowDialogUnscaled": "shadowDialog (unscaled)",
+  "aboutLogsStorageDirDocuments": "App Data",
+  "aboutLogsStorageDirSupport": "App Support",
+  "aboutLogsStorageDirImageOutput": "Image Output",
+  "aboutLogsStorageDirSessionLogs": "Session Logs",
+  "aboutLogsRefreshStorage": "Refresh storage",
+  "aboutLogsFilteredEmpty": "No logs match the current filters",
+  "aboutLogsResetFilters": "Reset filters",
+  "aboutLicensesCopyFailed": "Failed to copy license text",
+  "devBoardGroupSurfaceDropdowns": "Surfaces & Dropdowns",
+  "devBoardGroupPanGestures": "Pan Gestures",
+  "devBoardGroupBusinessStudioControls": "Business · Studio Controls"
 }

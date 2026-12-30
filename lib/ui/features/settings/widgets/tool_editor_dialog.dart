@@ -14,8 +14,6 @@ import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -243,7 +241,11 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
         const SizedBox(height: AppSpacing.mdLg),
         AppFieldLabel(
           label: l10n.toolFieldSchema,
-          trailing: _buildCopySchemaAction(context),
+          trailing: SettingsInlineCopyAction(
+            label: l10n.toolCopySchema,
+            isCopied: isCopied,
+            onTap: _copySchema,
+          ),
         ),
         const SizedBox(height: AppSpacing.xsSm),
         AppSoftContainer(
@@ -307,7 +309,11 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
                     icon: Icons.data_object_rounded,
                     onTap: _formatSchemaJson,
                   ),
-                  _buildCopySchemaAction(context),
+                  SettingsInlineCopyAction(
+                    label: l10n.toolCopySchema,
+                    isCopied: isCopied,
+                    onTap: _copySchema,
+                  ),
                 ],
               ),
             ],
@@ -331,51 +337,6 @@ class _ToolEditorDialogState extends State<ToolEditorDialog>
           contentPadding: const EdgeInsets.all(AppSpacing.md),
         ),
       ],
-    );
-  }
-
-  Widget _buildCopySchemaAction(BuildContext context) {
-    final colors = context.colors;
-    final l10n = context.l10n;
-    return AppTactileSurface(
-      tier: AppTactileTier.button,
-      onTap: _copySchema,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xsSm,
-        vertical: AppSpacing.xxs,
-      ),
-      semanticButton: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AppIconSwap(
-            swapKey: isCopied,
-            enableBlur: false,
-            child: isCopied
-                ? AppSuccessCheck(
-                    key: const ValueKey<bool>(true),
-                    size: 13,
-                    color: colors.success,
-                  )
-                : Icon(
-                    Icons.copy_rounded,
-                    key: const ValueKey<bool>(false),
-                    size: 13,
-                    color: colors.primary,
-                  ),
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            l10n.toolCopySchema,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: isCopied ? colors.success : colors.primary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 

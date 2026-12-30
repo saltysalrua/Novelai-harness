@@ -328,6 +328,41 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _reloadSyncedDrafts();
   }
 
+  void _resetSyncedTabDrafts(AppConfig cfg) {
+    _drawingDirty = false;
+    _librarySearchDirty = false;
+    _modelsDirty = false;
+    _presetsDirty = false;
+    _assistantRuntimeDirty = false;
+    _workspaceDirty = false;
+    _appearanceDirty = false;
+    _drawingDraft = DrawingSettingsDraft(
+      cfg,
+      onChanged: _onDrawingDraftChanged,
+    );
+    _librarySearchDraft = LibrarySearchSettingsDraft(
+      cfg,
+      onChanged: _onLibrarySearchDraftChanged,
+    );
+    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
+    _presetsDraft = PresetsSettingsDraft(
+      cfg,
+      onChanged: _onPresetsDraftChanged,
+    );
+    _assistantRuntimeDraft = AssistantRuntimeDraft(
+      cfg,
+      onChanged: _onAssistantRuntimeDraftChanged,
+    );
+    _workspaceDraft = WorkspaceSettingsDraft(
+      cfg,
+      onChanged: _onWorkspaceDraftChanged,
+    );
+    _appearanceDraft = AppearanceSettingsDraft(
+      cfg,
+      onChanged: _onAppearanceDraftChanged,
+    );
+  }
+
   void _reloadSyncedDrafts() {
     if (!mounted) return;
     final cfg = widget.viewModel.config;
@@ -347,38 +382,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       oldAssistantRuntime.dispose();
       oldWorkspace.dispose();
     });
-    _drawingDirty = false;
-    _librarySearchDirty = false;
-    _modelsDirty = false;
-    _presetsDirty = false;
-    _assistantRuntimeDirty = false;
-    _workspaceDirty = false;
-    _appearanceDirty = false;
-    _drawingDraft = DrawingSettingsDraft(
-      cfg,
-      onChanged: _onDrawingDraftChanged,
-    );
-    _librarySearchDraft = LibrarySearchSettingsDraft(
-      cfg,
-      onChanged: _onLibrarySearchDraftChanged,
-    );
-    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
-    _presetsDraft = PresetsSettingsDraft(
-      cfg,
-      onChanged: _onPresetsDraftChanged,
-    );
-    _assistantRuntimeDraft = AssistantRuntimeDraft(
-      cfg,
-      onChanged: _onAssistantRuntimeDraftChanged,
-    );
-    _workspaceDraft = WorkspaceSettingsDraft(
-      cfg,
-      onChanged: _onWorkspaceDraftChanged,
-    );
-    _appearanceDraft = AppearanceSettingsDraft(
-      cfg,
-      onChanged: _onAppearanceDraftChanged,
-    );
+    _resetSyncedTabDrafts(cfg);
     _cloudSyncDirty = _cloudSyncDraft.isDirtyAgainst(cfg);
     _syncUnsavedNotifier();
     _syncedDraftGeneration++;
@@ -388,39 +392,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void _initDrafts() {
     final cfg = widget.viewModel.config;
     _ensureBaseCache(cfg);
-    _drawingDirty = false;
-    _librarySearchDirty = false;
-    _modelsDirty = false;
-    _presetsDirty = false;
-    _assistantRuntimeDirty = false;
-    _workspaceDirty = false;
-    _appearanceDirty = false;
+    _resetSyncedTabDrafts(cfg);
     _cloudSyncDirty = false;
-    _drawingDraft = DrawingSettingsDraft(
-      cfg,
-      onChanged: _onDrawingDraftChanged,
-    );
-    _librarySearchDraft = LibrarySearchSettingsDraft(
-      cfg,
-      onChanged: _onLibrarySearchDraftChanged,
-    );
-    _modelsDraft = ModelsSettingsDraft(cfg, onChanged: _onModelsDraftChanged);
-    _presetsDraft = PresetsSettingsDraft(
-      cfg,
-      onChanged: _onPresetsDraftChanged,
-    );
-    _assistantRuntimeDraft = AssistantRuntimeDraft(
-      cfg,
-      onChanged: _onAssistantRuntimeDraftChanged,
-    );
-    _workspaceDraft = WorkspaceSettingsDraft(
-      cfg,
-      onChanged: _onWorkspaceDraftChanged,
-    );
-    _appearanceDraft = AppearanceSettingsDraft(
-      cfg,
-      onChanged: _onAppearanceDraftChanged,
-    );
     _cloudSyncDraft = CloudSyncSettingsDraft(
       cfg,
       onChanged: _onCloudSyncDraftChanged,

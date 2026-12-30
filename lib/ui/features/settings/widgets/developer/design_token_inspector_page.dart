@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -16,13 +15,14 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 
 /// Live Design Token & Theme Inspector page showing all 27 `AppColorsExtension`
 /// tokens, WCAG 2.1 contrast ratios, live `shadowScale` / `flatFallbackBorder`
-/// previews, typography samples, and visual `AppSpacing` / `AppRadius` rulers.
+/// previews, typography samples, and visual `AppSpacing` / `AppRadius` /
+/// `AppOpacity` rulers.
 class DesignTokenInspectorPage extends StatefulWidget {
   final Future<void> Function()? onCloseWindow;
 
@@ -32,42 +32,9 @@ class DesignTokenInspectorPage extends StatefulWidget {
     BuildContext context, {
     Future<void> Function()? onCloseWindow,
   }) {
-    AppTooltipCoordinator.dismissAll();
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final capturedThemes = InheritedTheme.capture(
-      from: context,
-      to: navigator.context,
-    );
-    return navigator.push<void>(
-      PageRouteBuilder<void>(
-        transitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.fast,
-        reverseTransitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.quick,
-        pageBuilder: (ctx, _, _) => capturedThemes.wrap(
-          DesignTokenInspectorPage(onCloseWindow: onCloseWindow),
-        ),
-        transitionsBuilder: (ctx, animation, _, child) {
-          if (AppMotion.shouldReduceMotion(ctx)) return child;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: AppMotionCurves.smoothOut,
-            reverseCurve: AppMotionCurves.closeEaseReverse,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: AppMotionScales.modal,
-                end: 1.0,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
+    return showAppModalPage<void>(
+      context: context,
+      builder: (_) => DesignTokenInspectorPage(onCloseWindow: onCloseWindow),
     );
   }
 
@@ -81,10 +48,32 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       SmoothWheelScrollController();
 
   @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_handleKeyEvent);
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     _scrollController.dispose();
     super.dispose();
   }
+
+  bool _handleKeyEvent(KeyEvent event) {
+    if (!mounted) return false;
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+      return true;
+    }
+    return false;
+  }
+
+  static String _formatDp(double value) => value == value.roundToDouble()
+      ? '${value.toStringAsFixed(0)}dp'
+      : '${value.toStringAsFixed(1)}dp';
 
   static String _hexOf(Color color) {
     final argb = color
@@ -135,24 +124,24 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
             defaultTargetPlatform == TargetPlatform.linux);
 
     final colorGroups = <String, List<({String name, Color color})>>{
-      'Surface (4)': [
+      '${l10n.tokenInspectorColorGroupSurface} (4)': [
         (name: 'canvasBackground', color: colors.canvasBackground),
         (name: 'cardBackground', color: colors.cardBackground),
         (name: 'elevatedBackground', color: colors.elevatedBackground),
         (name: 'mutedBackground', color: colors.mutedBackground),
       ],
-      'Border (4)': [
+      '${l10n.tokenInspectorColorGroupBorder} (4)': [
         (name: 'borderSubtle', color: colors.borderSubtle),
         (name: 'borderDefault', color: colors.borderDefault),
         (name: 'borderHover', color: colors.borderHover),
         (name: 'borderFocus', color: colors.borderFocus),
       ],
-      'Text (3)': [
+      '${l10n.tokenInspectorColorGroupText} (3)': [
         (name: 'textPrimary', color: colors.textPrimary),
         (name: 'textSecondary', color: colors.textSecondary),
         (name: 'textMuted', color: colors.textMuted),
       ],
-      'Accent (6)': [
+      '${l10n.tokenInspectorColorGroupAccent} (6)': [
         (name: 'primary', color: colors.primary),
         (name: 'onPrimary', color: colors.onPrimary),
         (name: 'primaryLight', color: colors.primaryLight),
@@ -160,7 +149,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
         (name: 'primaryTint', color: colors.primaryTint),
         (name: 'accent', color: colors.accent),
       ],
-      'Status (6)': [
+      '${l10n.tokenInspectorColorGroupStatus} (6)': [
         (name: 'success', color: colors.success),
         (name: 'warning', color: colors.warning),
         (name: 'error', color: colors.error),
@@ -168,7 +157,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
         (name: 'info', color: colors.info),
         (name: 'coral', color: colors.coral),
       ],
-      'Danbooru Tags (4)': [
+      '${l10n.tokenInspectorColorGroupDanbooruTags} (4)': [
         (name: 'tagArtist', color: colors.tagArtist),
         (name: 'tagCharacter', color: colors.tagCharacter),
         (name: 'tagCopyright', color: colors.tagCopyright),
@@ -226,13 +215,36 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
     const radiusSteps = <({String name, double value})>[
       (name: 'xxs', value: AppRadius.xxs),
       (name: 'xs', value: AppRadius.xs),
+      (name: 'xsHalf', value: AppRadius.xsHalf),
       (name: 'sm', value: AppRadius.sm),
       (name: 'smMd', value: AppRadius.smMd),
       (name: 'md', value: AppRadius.md),
       (name: 'mdLg', value: AppRadius.mdLg),
       (name: 'lg', value: AppRadius.lg),
       (name: 'xl', value: AppRadius.xl),
+      (name: 'bubble', value: AppRadius.bubble),
       (name: 'pill', value: AppRadius.pill),
+    ];
+
+    const opacityTokens = <({String name, double value})>[
+      (name: 'hoverSubtleLight', value: AppOpacity.hoverSubtleLight),
+      (name: 'hoverLight', value: AppOpacity.hoverLight),
+      (name: 'hoverSubtleDark', value: AppOpacity.hoverSubtleDark),
+      (name: 'hoverDark', value: AppOpacity.hoverDark),
+      (name: 'groupedRowHoverDark', value: AppOpacity.groupedRowHoverDark),
+      (name: 'tintSubtle', value: AppOpacity.tintSubtle),
+      (name: 'selectedTint', value: AppOpacity.selectedTint),
+      (name: 'tintMedium', value: AppOpacity.tintMedium),
+      (name: 'selectedHoverTint', value: AppOpacity.selectedHoverTint),
+      (name: 'tintStrong', value: AppOpacity.tintStrong),
+      (name: 'borderSubtle', value: AppOpacity.borderSubtle),
+      (name: 'borderActive', value: AppOpacity.borderActive),
+      (name: 'disabled', value: AppOpacity.disabled),
+      (name: 'half', value: AppOpacity.half),
+      (name: 'mutedSoft', value: AppOpacity.mutedSoft),
+      (name: 'mutedHover', value: AppOpacity.mutedHover),
+      (name: 'mutedFill', value: AppOpacity.mutedFill),
+      (name: 'mutedHoverStrong', value: AppOpacity.mutedHoverStrong),
     ];
 
     return Scaffold(
@@ -280,9 +292,10 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                             ),
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.smMd),
                         AppBadge(
                           label:
-                              '${context.isDarkMode ? "Dark" : "Light"} · shadowScale=${colors.shadowScale.toStringAsFixed(2)}',
+                              '${context.isDarkMode ? l10n.themeModeDark : l10n.themeModeLight} · shadowScale=${colors.shadowScale.toStringAsFixed(2)}',
                           variant: AppBadgeVariant.primary,
                           shape: AppBadgeShape.pill,
                           animate: false,
@@ -332,7 +345,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
 
                               // 2. Live WCAG 2.1 Contrast Ratios
                               _InspectorSection(
-                                title: 'WCAG 2.1 Contrast Ratios',
+                                title: l10n.tokenInspectorSectionWcag,
                                 child: Column(
                                   children: [
                                     for (final pair in contrastPairs) ...[
@@ -351,21 +364,23 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
 
                               // 3. Live shadowScale & flatFallbackBorder previews
                               _InspectorSection(
-                                title: 'Shadow Scale & Flat Fallback Border',
+                                title: l10n.tokenInspectorSectionShadowScale,
                                 child: Wrap(
                                   spacing: AppSpacing.md,
                                   runSpacing: AppSpacing.md,
-                                  children: const [
+                                  children: [
                                     _ShadowScalePreviewColumn(
-                                      label: 'Flat (0.0)',
+                                      label: l10n.tokenInspectorShadowFlat,
                                       scale: 0.0,
                                     ),
                                     _ShadowScalePreviewColumn(
-                                      label: 'Subtle (1.0)',
+                                      label:
+                                          '${l10n.shadowIntensitySubtle} (1.0)',
                                       scale: 1.0,
                                     ),
                                     _ShadowScalePreviewColumn(
-                                      label: 'Elevated (1.75)',
+                                      label:
+                                          '${l10n.shadowIntensityElevated} (1.75)',
                                       scale: 1.75,
                                     ),
                                   ],
@@ -375,7 +390,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
 
                               // 4. Typography samples
                               _InspectorSection(
-                                title: 'Typography & Monospace',
+                                title: l10n.tokenInspectorSectionTypography,
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -407,9 +422,11 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                               ),
                               const SizedBox(height: AppSpacing.lg),
 
-                              // 5. AppSpacing (10 steps) & AppRadius (11 steps)
+                              // 5. AppSpacing, AppRadius & AppOpacity
                               _InspectorSection(
-                                title: 'AppSpacing (10 steps)',
+                                title: l10n.tokenInspectorSectionSpacing(
+                                  spacingSteps.length,
+                                ),
                                 child: Column(
                                   children: [
                                     for (final step in spacingSteps)
@@ -459,7 +476,9 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                               const SizedBox(height: AppSpacing.lg),
 
                               _InspectorSection(
-                                title: 'AppRadius (11 steps)',
+                                title: l10n.tokenInspectorSectionRadius(
+                                  radiusSteps.length,
+                                ),
                                 child: Wrap(
                                   spacing: AppSpacing.smMd,
                                   runSpacing: AppSpacing.smMd,
@@ -491,13 +510,36 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                               ),
                                             ),
                                             Text(
-                                              '${step.value.toStringAsFixed(0)}dp',
+                                              _formatDp(step.value),
                                               style: AppTheme.monoStyle(
                                                 fontSize: 10,
                                                 color: colors.textMuted,
                                               ),
                                             ),
                                           ],
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.lg),
+
+                              _InspectorSection(
+                                title: l10n.tokenInspectorSectionOpacity(
+                                  opacityTokens.length,
+                                ),
+                                child: Wrap(
+                                  spacing: AppSpacing.sm,
+                                  runSpacing: AppSpacing.sm,
+                                  children: [
+                                    for (final token in opacityTokens)
+                                      _OpacitySwatchTile(
+                                        name: token.name,
+                                        value: token.value,
+                                        onTap: () => unawaited(
+                                          _copyTokenValue(
+                                            'AppOpacity.${token.name} (${token.value.toStringAsFixed(2)})',
+                                          ),
                                         ),
                                       ),
                                   ],
@@ -716,7 +758,10 @@ class _ShadowScalePreviewColumn extends StatelessWidget {
             (name: 'shadowSurface', shadow: scopedContext.shadowSurface),
             (name: 'shadowPanel', shadow: scopedContext.shadowPanel),
             (name: 'shadowElevated', shadow: scopedContext.shadowElevated),
-            (name: 'shadowDialog', shadow: scopedContext.shadowDialog),
+            (
+              name: scopedContext.l10n.tokenInspectorShadowDialogUnscaled,
+              shadow: scopedContext.shadowDialog,
+            ),
           ];
           return SizedBox(
             width: 268,
@@ -784,6 +829,82 @@ class _TypographySample extends StatelessWidget {
           const SizedBox(height: AppSpacing.xxs),
           Text('NovelAI Harness — 0123456789 AaBbCc', style: style),
         ],
+      ),
+    );
+  }
+}
+
+class _OpacitySwatchTile extends StatelessWidget {
+  final String name;
+  final double value;
+  final VoidCallback onTap;
+
+  const _OpacitySwatchTile({
+    required this.name,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppTactilePressable(
+      tier: AppTactileTier.row,
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: onTap,
+      child: Container(
+        width: 176,
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        decoration: BoxDecoration(
+          color: colors.elevatedBackground,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: colors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+                border: Border.all(color: colors.borderDefault),
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: value),
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    value.toStringAsFixed(2),
+                    style: AppTheme.monoStyle(
+                      fontSize: 10.5,
+                      color: colors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

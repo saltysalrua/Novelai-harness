@@ -177,22 +177,7 @@ class _AgentProcessTimelineState extends State<AgentProcessTimeline> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (shimmerHeader) ...[
-              SizedBox(
-                width: 14,
-                height: 14,
-                child: Center(
-                  child: AppMatrixDotLoader(
-                    variant: AppMatrixDotVariant.orbit,
-                    rounded: true,
-                    dotSize: 1.9,
-                    gap: 1.4,
-                    baseColor: colors.primary.withValues(
-                      alpha: AppOpacity.borderSubtle,
-                    ),
-                    activeColor: colors.primary,
-                  ),
-                ),
-              ),
+              const AppMatrixDotLoader.inlineOrbit(),
               const SizedBox(width: AppSpacing.sm),
             ],
             Flexible(
@@ -494,22 +479,7 @@ class _TimelineFooterNode extends StatelessWidget {
       height: kChatTimelineNodeBoxHeight,
       child: Center(
         child: isRunning
-            ? SizedBox(
-                width: 14,
-                height: 14,
-                child: Center(
-                  child: AppMatrixDotLoader(
-                    variant: AppMatrixDotVariant.orbit,
-                    rounded: true,
-                    dotSize: 1.9,
-                    gap: 1.4,
-                    baseColor: colors.primary.withValues(
-                      alpha: AppOpacity.borderSubtle,
-                    ),
-                    activeColor: colors.primary,
-                  ),
-                ),
-              )
+            ? const AppMatrixDotLoader.inlineOrbit()
             : Icon(
                 hasError
                     ? Icons.error_outline_rounded

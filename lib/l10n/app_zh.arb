@@ -4154,5 +4154,51 @@
   "settingsWorkspaceStatusUnsupported": "当前设备不支持",
   "settingsWorkspaceInitAction": "初始化",
   "settingsWorkspaceResetAction": "重置",
-  "settingsWorkspaceWorking": "处理中..."
+  "settingsWorkspaceWorking": "处理中...",
+  "tokenInspectorColorGroupSurface": "表面",
+  "tokenInspectorColorGroupBorder": "边框",
+  "tokenInspectorColorGroupText": "文本",
+  "tokenInspectorColorGroupAccent": "强调色",
+  "tokenInspectorColorGroupStatus": "状态色",
+  "tokenInspectorColorGroupDanbooruTags": "Danbooru 标签",
+  "tokenInspectorSectionWcag": "WCAG 2.1 对比度检查",
+  "tokenInspectorSectionShadowScale": "阴影层级与扁平降级边框",
+  "tokenInspectorSectionTypography": "字体与等宽排版",
+  "tokenInspectorSectionSpacing": "AppSpacing（{count} 级间距）",
+  "@tokenInspectorSectionSpacing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionRadius": "AppRadius（{count} 级圆角）",
+  "@tokenInspectorSectionRadius": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionOpacity": "AppOpacity（{count} 级不透明度）",
+  "@tokenInspectorSectionOpacity": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorShadowFlat": "扁平 (0.0)",
+  "tokenInspectorShadowDialogUnscaled": "shadowDialog（固定不缩放）",
+  "aboutLogsStorageDirDocuments": "应用数据",
+  "aboutLogsStorageDirSupport": "应用支持",
+  "aboutLogsStorageDirImageOutput": "出图目录",
+  "aboutLogsStorageDirSessionLogs": "会话日志",
+  "aboutLogsRefreshStorage": "刷新存储信息",
+  "aboutLogsFilteredEmpty": "没有符合当前筛选条件的日志",
+  "aboutLogsResetFilters": "重置筛选",
+  "aboutLicensesCopyFailed": "复制许可证正文失败",
+  "devBoardGroupSurfaceDropdowns": "表面层级与下拉",
+  "devBoardGroupPanGestures": "拖拽手势区域",
+  "devBoardGroupBusinessStudioControls": "业务镜像 · 控件与词库"
 }

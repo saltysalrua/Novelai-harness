@@ -113,6 +113,89 @@ typedef PromptLibraryApplyEntryCallback =
       Set<String>? selectedVibeRefIds,
     });
 
+const List<String> _kPromptLibraryCategoryEnum = [
+  '角色',
+  '风格',
+  '服装',
+  '构图',
+  '环境',
+  '特效',
+  '其他',
+];
+
+Map<String, dynamic> _withOptionalDescription(
+  Map<String, dynamic> schema,
+  String? description,
+) => description == null ? schema : {...schema, 'description': description};
+
+/// 构建词库条目共用的 JSON Schema 属性表（供统一工具与新增/修改子工具的顶层与批量数组复用）。
+Map<String, dynamic> _buildPromptLibraryEntryProperties({
+  Map<String, String> descriptions = const {},
+  bool includeCategoryEnum = false,
+  bool includeExtendedFields = true,
+  bool allowUntypedTags = false,
+}) {
+  return {
+    'title': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['title']),
+    'prompt': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['prompt']),
+    'category': _withOptionalDescription({
+      'type': 'string',
+      if (includeCategoryEnum) 'enum': _kPromptLibraryCategoryEnum,
+    }, descriptions['category']),
+    'series': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['series']),
+    'prefix_prompt': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['prefix_prompt']),
+    'suffix_prompt': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['suffix_prompt']),
+    'negative_prompt': _withOptionalDescription({
+      'type': 'string',
+    }, descriptions['negative_prompt']),
+    'style_params': _withOptionalDescription({
+      'type': 'object',
+    }, descriptions['style_params']),
+    if (includeExtendedFields) ...{
+      'character_prompts': _withOptionalDescription({
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'properties': {
+            'name': {'type': 'string'},
+            'prompt': {'type': 'string'},
+            'negative_prompt': {'type': 'string'},
+            'style_params': {'type': 'object'},
+          },
+          'required': ['prompt'],
+        },
+      }, descriptions['character_prompts']),
+      'linked_entry_ids': _withOptionalDescription({
+        'type': 'array',
+        'items': {'type': 'string'},
+      }, descriptions['linked_entry_ids']),
+      'linked_entry_titles': _withOptionalDescription({
+        'type': 'array',
+        'items': {'type': 'string'},
+      }, descriptions['linked_entry_titles']),
+    },
+    'tags': allowUntypedTags
+        ? _withOptionalDescription(<String, dynamic>{}, descriptions['tags'])
+        : _withOptionalDescription({
+            'type': 'array',
+            'items': {'type': 'string'},
+          }, descriptions['tags']),
+    'favorite': _withOptionalDescription({
+      'type': 'boolean',
+    }, descriptions['favorite']),
+  };
+}
+
 /// 校验并规范化批量工具参数（非空对象数组 [listKey]，或单条参数兜底）。
 ({List<Map<String, dynamic>>? specs, ToolResult? error}) _normalizeBatchSpecs(
   String toolCallId,

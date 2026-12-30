@@ -6922,4 +6922,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsWorkspaceWorking => 'Working...';
+
+  @override
+  String get tokenInspectorColorGroupSurface => 'Surface';
+
+  @override
+  String get tokenInspectorColorGroupBorder => 'Border';
+
+  @override
+  String get tokenInspectorColorGroupText => 'Text';
+
+  @override
+  String get tokenInspectorColorGroupAccent => 'Accent';
+
+  @override
+  String get tokenInspectorColorGroupStatus => 'Status';
+
+  @override
+  String get tokenInspectorColorGroupDanbooruTags => 'Danbooru Tags';
+
+  @override
+  String get tokenInspectorSectionWcag => 'WCAG 2.1 Contrast Ratios';
+
+  @override
+  String get tokenInspectorSectionShadowScale =>
+      'Shadow Scale & Flat Fallback Border';
+
+  @override
+  String get tokenInspectorSectionTypography => 'Typography & Monospace';
+
+  @override
+  String tokenInspectorSectionSpacing(int count) {
+    return 'AppSpacing ($count steps)';
+  }
+
+  @override
+  String tokenInspectorSectionRadius(int count) {
+    return 'AppRadius ($count steps)';
+  }
+
+  @override
+  String tokenInspectorSectionOpacity(int count) {
+    return 'AppOpacity ($count tokens)';
+  }
+
+  @override
+  String get tokenInspectorShadowFlat => 'Flat (0.0)';
+
+  @override
+  String get tokenInspectorShadowDialogUnscaled => 'shadowDialog (unscaled)';
+
+  @override
+  String get aboutLogsStorageDirDocuments => 'App Data';
+
+  @override
+  String get aboutLogsStorageDirSupport => 'App Support';
+
+  @override
+  String get aboutLogsStorageDirImageOutput => 'Image Output';
+
+  @override
+  String get aboutLogsStorageDirSessionLogs => 'Session Logs';
+
+  @override
+  String get aboutLogsRefreshStorage => 'Refresh storage';
+
+  @override
+  String get aboutLogsFilteredEmpty => 'No logs match the current filters';
+
+  @override
+  String get aboutLogsResetFilters => 'Reset filters';
+
+  @override
+  String get aboutLicensesCopyFailed => 'Failed to copy license text';
+
+  @override
+  String get devBoardGroupSurfaceDropdowns => 'Surfaces & Dropdowns';
+
+  @override
+  String get devBoardGroupPanGestures => 'Pan Gestures';
+
+  @override
+  String get devBoardGroupBusinessStudioControls =>
+      'Business · Studio Controls';
 }

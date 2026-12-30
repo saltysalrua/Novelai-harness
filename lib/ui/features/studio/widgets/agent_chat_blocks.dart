@@ -616,24 +616,7 @@ class TimelineRailStatusNode extends StatelessWidget {
           leading: SizedBox(
             width: kChatTimelineTrackWidth,
             height: kChatTimelineNodeBoxHeight,
-            child: Center(
-              child: SizedBox(
-                width: 14,
-                height: 14,
-                child: Center(
-                  child: AppMatrixDotLoader(
-                    variant: AppMatrixDotVariant.orbit,
-                    rounded: true,
-                    dotSize: 1.9,
-                    gap: 1.4,
-                    baseColor: colors.primary.withValues(
-                      alpha: AppOpacity.borderSubtle,
-                    ),
-                    activeColor: colors.primary,
-                  ),
-                ),
-              ),
-            ),
+            child: const Center(child: AppMatrixDotLoader.inlineOrbit()),
           ),
           gap: kChatTimelineTrackGap,
           label: status,

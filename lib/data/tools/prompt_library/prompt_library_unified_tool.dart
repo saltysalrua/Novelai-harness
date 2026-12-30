@@ -2,6 +2,161 @@ part of '../prompt_library_tools.dart';
 
 /// 统一本地词组合预设库管理工具（合并 search / add / update / delete / set_preview / apply / 待整理区管理 为单工具）
 class PromptLibraryTool extends AgentTool {
+  static final Map<String, dynamic> _parametersSchema = {
+    'type': 'object',
+    'properties': {
+      'action': {
+        'type': 'string',
+        'enum': [
+          'search',
+          'get',
+          'add',
+          'update',
+          'delete',
+          'set_preview',
+          'apply',
+          'list_inbox',
+          'read_inbox',
+          'delete_inbox',
+        ],
+        'description': '操作类型',
+      },
+      'query': {'type': 'string', 'description': '搜索关键词 (search)'},
+      'include_prompt_preview': {
+        'type': 'boolean',
+        'description': '附核心词摘要 (search)',
+      },
+      'allow_duplicate': {'type': 'boolean', 'description': '跳过防重拦截 (add)'},
+      'offset': {'type': 'integer', 'description': '分页偏移 (search/list_inbox)'},
+      'limit': {'type': 'integer', 'description': '数量上限 (search/list_inbox)'},
+      'id': {
+        'type': 'string',
+        'description': '条目 ID (search/get/update/delete/set_preview/apply)',
+      },
+      'ids': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': '批量条目 ID (get/search/delete/delete_inbox)',
+      },
+      'inbox_id': {
+        'type': 'string',
+        'description': '待整理项 ID (read_inbox/delete_inbox/set_preview)',
+      },
+      'inbox_ids': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'description': '批量待整理项 ID (delete_inbox)',
+      },
+      'include_image': {
+        'type': 'boolean',
+        'description': '附带图片（默认 true，read_inbox）',
+      },
+      'preview_inbox_id': {
+        'type': 'string',
+        'description': '复用待整理项图片作预览图 (add)',
+      },
+      ..._buildPromptLibraryEntryProperties(
+        allowUntypedTags: true,
+        descriptions: const {
+          'category': '分类 (search/add/update)',
+          'series': '所属系列名，空串移出 (search/add/update)',
+          'title': '标题 (get/search/add/update)',
+          'prompt': '正向词 (add/update)',
+          'prefix_prompt': '前置词，仅风格分类 (add/update)',
+          'suffix_prompt': '后置词，仅风格分类 (add/update)',
+          'negative_prompt': '负向词 (add/update)',
+          'style_params':
+              '画风模型参数与官方预设对象，仅风格分类 (add/update；含 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+          'character_prompts':
+              '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
+          'linked_entry_ids':
+              '关联的其他词库条目 ID 列表（默认留空；仅在存在专属强绑定时单向关联，如角色专属服装指向角色，通用服装/环境/构图勿乱关联）(add / update)',
+          'linked_entry_titles':
+              '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
+          'tags': '标签数组或逗号分隔字符串 (add / update)',
+          'favorite': '是否收藏 (add / update)',
+        },
+      ),
+      'attach_workspace_references': {
+        'type': 'boolean',
+        'description': '新增条目时一并保存当前工作台精准参考图 (add)',
+      },
+      'attach_workspace_vibes': {
+        'type': 'boolean',
+        'description': '新增条目时一并保存当前工作台 Vibe Transfer (add)',
+      },
+      'apply_prompt': {
+        'type': 'boolean',
+        'description': '应用条目时是否应用提示词，默认 true (apply)',
+      },
+      'replace_prompt': {
+        'type': 'boolean',
+        'description': '应用提示词时是否替换而非追加，默认 false (apply)',
+      },
+      'as_character': {
+        'type': 'boolean',
+        'description': '角色条目是否作为多角色卡添加，默认 false (apply)',
+      },
+      'as_style': {
+        'type': 'boolean',
+        'description': '风格条目是否应用到固定前后缀，默认风格条目为 true (apply)',
+      },
+      'apply_style_params': {
+        'type': 'boolean',
+        'description': '是否应用风格条目保存的模型参数与官方预设，默认 true (apply)',
+      },
+      'apply_precise_references': {
+        'type': 'boolean',
+        'description': '是否应用条目保存的精准参考图，默认 true (apply)',
+      },
+      'apply_vibe_references': {
+        'type': 'boolean',
+        'description': '是否应用条目保存的 Vibe Transfer，默认 true (apply)',
+      },
+      'replace_references': {
+        'type': 'boolean',
+        'description': '应用参考图/Vibe 时是否先清空同类型已有项，默认 false (apply)',
+      },
+      'entries': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'properties': {
+            ..._buildPromptLibraryEntryProperties(),
+            'allow_duplicate': {'type': 'boolean'},
+            'attach_workspace_references': {'type': 'boolean'},
+            'attach_workspace_vibes': {'type': 'boolean'},
+            'preview_inbox_id': {'type': 'string'},
+          },
+          'required': ['title'],
+        },
+        'description': '批量新增的条目数组，每项可含 preview_inbox_id (add)',
+      },
+      'updates': {
+        'type': 'array',
+        'items': {
+          'type': 'object',
+          'properties': {
+            'id': {'type': 'string'},
+            ..._buildPromptLibraryEntryProperties(),
+          },
+          'required': ['id'],
+        },
+        'description': '批量修改的条目数组，每项需含 id (update)',
+      },
+      'image_index': {
+        'type': 'integer',
+        'description': '画板历史图索引，0 表示最新图 (set_preview)',
+      },
+      'image_path': {'type': 'string', 'description': '本地图片绝对路径 (set_preview)'},
+      'clear_preview': {
+        'type': 'boolean',
+        'description': '是否清除预览图 (set_preview)',
+      },
+    },
+    'required': ['action'],
+  };
+
   final SearchPromptLibraryTool _searchTool;
   final AddPromptLibraryEntryTool _addTool;
   final UpdatePromptLibraryEntryTool _updateTool;
@@ -84,279 +239,7 @@ class PromptLibraryTool extends AgentTool {
              '- set_preview: 设预览图（image_index/inbox_id/image_path）；\n'
              '- apply: 按 id 应用到工作台；\n'
              '- list_inbox/read_inbox/delete_inbox: 管理待整理区。',
-         parameters: const {
-           'type': 'object',
-           'properties': {
-             'action': {
-               'type': 'string',
-               'enum': [
-                 'search',
-                 'get',
-                 'add',
-                 'update',
-                 'delete',
-                 'set_preview',
-                 'apply',
-                 'list_inbox',
-                 'read_inbox',
-                 'delete_inbox',
-               ],
-               'description': '操作类型',
-             },
-             'query': {'type': 'string', 'description': '搜索关键词 (search)'},
-             'category': {
-               'type': 'string',
-               'description': '分类 (search/add/update)',
-             },
-             'series': {
-               'type': 'string',
-               'description': '所属系列名，空串移出 (search/add/update)',
-             },
-             'include_prompt_preview': {
-               'type': 'boolean',
-               'description': '附核心词摘要 (search)',
-             },
-             'allow_duplicate': {
-               'type': 'boolean',
-               'description': '跳过防重拦截 (add)',
-             },
-             'offset': {
-               'type': 'integer',
-               'description': '分页偏移 (search/list_inbox)',
-             },
-             'limit': {
-               'type': 'integer',
-               'description': '数量上限 (search/list_inbox)',
-             },
-             'id': {
-               'type': 'string',
-               'description':
-                   '条目 ID (search/get/update/delete/set_preview/apply)',
-             },
-             'ids': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description': '批量条目 ID (get/search/delete/delete_inbox)',
-             },
-             'inbox_id': {
-               'type': 'string',
-               'description': '待整理项 ID (read_inbox/delete_inbox/set_preview)',
-             },
-             'inbox_ids': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description': '批量待整理项 ID (delete_inbox)',
-             },
-             'include_image': {
-               'type': 'boolean',
-               'description': '附带图片（默认 true，read_inbox）',
-             },
-             'preview_inbox_id': {
-               'type': 'string',
-               'description': '复用待整理项图片作预览图 (add)',
-             },
-             'title': {
-               'type': 'string',
-               'description': '标题 (get/search/add/update)',
-             },
-             'prompt': {'type': 'string', 'description': '正向词 (add/update)'},
-             'prefix_prompt': {
-               'type': 'string',
-               'description': '前置词，仅风格分类 (add/update)',
-             },
-             'suffix_prompt': {
-               'type': 'string',
-               'description': '后置词，仅风格分类 (add/update)',
-             },
-             'negative_prompt': {
-               'type': 'string',
-               'description': '负向词 (add/update)',
-             },
-             'style_params': {
-               'type': 'object',
-               'description':
-                   '画风模型参数与官方预设对象，仅风格分类 (add/update；含 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
-             },
-             'character_prompts': {
-               'type': 'array',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'name': {'type': 'string'},
-                   'prompt': {'type': 'string'},
-                   'negative_prompt': {'type': 'string'},
-                   'style_params': {'type': 'object'},
-                 },
-                 'required': ['prompt'],
-               },
-               'description':
-                   '多角色提示词数组 [{name, prompt, negative_prompt}]，用于同时含主提示词和角色提示词的条目 (add / update)',
-             },
-             'linked_entry_ids': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description':
-                   '关联的其他词库条目 ID 列表（默认留空；仅在存在专属强绑定时单向关联，如角色专属服装指向角色，通用服装/环境/构图勿乱关联）(add / update)',
-             },
-             'linked_entry_titles': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description':
-                   '按标题单向关联词库条目（默认留空；仅限专属强绑定，支持引用同一批 entries 中先创建的角色标题）(add / update)',
-             },
-             'tags': {'description': '标签数组或逗号分隔字符串 (add / update)'},
-             'favorite': {
-               'type': 'boolean',
-               'description': '是否收藏 (add / update)',
-             },
-             'attach_workspace_references': {
-               'type': 'boolean',
-               'description': '新增条目时一并保存当前工作台精准参考图 (add)',
-             },
-             'attach_workspace_vibes': {
-               'type': 'boolean',
-               'description': '新增条目时一并保存当前工作台 Vibe Transfer (add)',
-             },
-             'apply_prompt': {
-               'type': 'boolean',
-               'description': '应用条目时是否应用提示词，默认 true (apply)',
-             },
-             'replace_prompt': {
-               'type': 'boolean',
-               'description': '应用提示词时是否替换而非追加，默认 false (apply)',
-             },
-             'as_character': {
-               'type': 'boolean',
-               'description': '角色条目是否作为多角色卡添加，默认 false (apply)',
-             },
-             'as_style': {
-               'type': 'boolean',
-               'description': '风格条目是否应用到固定前后缀，默认风格条目为 true (apply)',
-             },
-             'apply_style_params': {
-               'type': 'boolean',
-               'description': '是否应用风格条目保存的模型参数与官方预设，默认 true (apply)',
-             },
-             'apply_precise_references': {
-               'type': 'boolean',
-               'description': '是否应用条目保存的精准参考图，默认 true (apply)',
-             },
-             'apply_vibe_references': {
-               'type': 'boolean',
-               'description': '是否应用条目保存的 Vibe Transfer，默认 true (apply)',
-             },
-             'replace_references': {
-               'type': 'boolean',
-               'description': '应用参考图/Vibe 时是否先清空同类型已有项，默认 false (apply)',
-             },
-             'entries': {
-               'type': 'array',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'title': {'type': 'string'},
-                   'prompt': {'type': 'string'},
-                   'category': {'type': 'string'},
-                   'series': {'type': 'string'},
-                   'prefix_prompt': {'type': 'string'},
-                   'suffix_prompt': {'type': 'string'},
-                   'negative_prompt': {'type': 'string'},
-                   'style_params': {'type': 'object'},
-                   'character_prompts': {
-                     'type': 'array',
-                     'items': {
-                       'type': 'object',
-                       'properties': {
-                         'name': {'type': 'string'},
-                         'prompt': {'type': 'string'},
-                         'negative_prompt': {'type': 'string'},
-                         'style_params': {'type': 'object'},
-                       },
-                       'required': ['prompt'],
-                     },
-                   },
-                   'linked_entry_ids': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'linked_entry_titles': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'tags': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'favorite': {'type': 'boolean'},
-                   'allow_duplicate': {'type': 'boolean'},
-                   'attach_workspace_references': {'type': 'boolean'},
-                   'attach_workspace_vibes': {'type': 'boolean'},
-                   'preview_inbox_id': {'type': 'string'},
-                 },
-                 'required': ['title'],
-               },
-               'description': '批量新增的条目数组，每项可含 preview_inbox_id (add)',
-             },
-             'updates': {
-               'type': 'array',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'id': {'type': 'string'},
-                   'title': {'type': 'string'},
-                   'prompt': {'type': 'string'},
-                   'category': {'type': 'string'},
-                   'series': {'type': 'string'},
-                   'prefix_prompt': {'type': 'string'},
-                   'suffix_prompt': {'type': 'string'},
-                   'negative_prompt': {'type': 'string'},
-                   'style_params': {'type': 'object'},
-                   'character_prompts': {
-                     'type': 'array',
-                     'items': {
-                       'type': 'object',
-                       'properties': {
-                         'name': {'type': 'string'},
-                         'prompt': {'type': 'string'},
-                         'negative_prompt': {'type': 'string'},
-                         'style_params': {'type': 'object'},
-                       },
-                       'required': ['prompt'],
-                     },
-                   },
-                   'linked_entry_ids': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'linked_entry_titles': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'tags': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'favorite': {'type': 'boolean'},
-                 },
-                 'required': ['id'],
-               },
-               'description': '批量修改的条目数组，每项需含 id (update)',
-             },
-             'image_index': {
-               'type': 'integer',
-               'description': '画板历史图索引，0 表示最新图 (set_preview)',
-             },
-             'image_path': {
-               'type': 'string',
-               'description': '本地图片绝对路径 (set_preview)',
-             },
-             'clear_preview': {
-               'type': 'boolean',
-               'description': '是否清除预览图 (set_preview)',
-             },
-           },
-           'required': ['action'],
-         },
+         parameters: _parametersSchema,
        );
 
   @override

@@ -25,6 +25,11 @@ class AppDeveloperDebugController {
   /// `null` = follow app/system setting; `true`/`false` = ephemeral override.
   final ValueNotifier<bool?> reduceMotionOverride = ValueNotifier<bool?>(null);
 
+  /// Ephemeral reduced-motion preview toggled from Developer Showcase Board.
+  final ValueNotifier<bool> boardReduceMotionPreview = ValueNotifier<bool>(
+    false,
+  );
+
   /// `null` = follow app setting; `0.0` / `1.0` / `1.75` = ephemeral override.
   final ValueNotifier<double?> shadowScaleOverride = ValueNotifier<double?>(
     null,
@@ -39,7 +44,14 @@ class AppDeveloperDebugController {
   int _activeBoards = 0;
   bool get boardHandlesZoom => _activeBoards > 0;
   void enterBoard() => _activeBoards++;
-  void leaveBoard() => _activeBoards--;
+  void leaveBoard() {
+    if (_activeBoards > 0) {
+      _activeBoards--;
+    }
+    if (_activeBoards == 0 && boardReduceMotionPreview.value) {
+      boardReduceMotionPreview.value = false;
+    }
+  }
 
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
@@ -47,6 +59,7 @@ class AppDeveloperDebugController {
     debugRepaintRainbow,
     debugPaintSize,
     reduceMotionOverride,
+    boardReduceMotionPreview,
     shadowScaleOverride,
     uiZoomOverride,
   ]);
@@ -73,6 +86,7 @@ class AppDeveloperDebugController {
     debugRepaintRainbow.value = false;
     debugPaintSize.value = false;
     reduceMotionOverride.value = null;
+    boardReduceMotionPreview.value = false;
     shadowScaleOverride.value = null;
     uiZoomOverride.value = null;
     _syncRenderingDebugFlags();

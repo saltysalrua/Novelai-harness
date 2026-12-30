@@ -418,19 +418,113 @@ void main() {
       getEntries: () => entries,
       addEntry: addEntry,
     ).toOpenAiFunction();
+    final addProps =
+        add['function']['parameters']['properties'] as Map<String, dynamic>;
+    final addEntryItem =
+        (addProps['entries'] as Map<String, dynamic>)['items']
+            as Map<String, dynamic>;
+    final addEntryProps = addEntryItem['properties'] as Map<String, dynamic>;
     // 顶层 title/prompt 与 entries 数组二选一，故不设 required，由工具侧校验
     expect(
-      add['function']['parameters']['properties'].keys,
-      containsAll(<String>['title', 'prompt', 'entries']),
+      addProps.keys,
+      containsAll(<String>[
+        'title',
+        'prompt',
+        'category',
+        'series',
+        'prefix_prompt',
+        'suffix_prompt',
+        'negative_prompt',
+        'style_params',
+        'tags',
+        'favorite',
+        'entries',
+      ]),
     );
+    expect(
+      (addProps['category'] as Map<String, dynamic>)['enum'],
+      containsAll(<String>['角色', '风格', '其他']),
+    );
+    expect((addProps['tags'] as Map<String, dynamic>)['type'], 'array');
+    expect(addEntryItem['required'], ['title']);
+    expect(
+      addEntryProps.keys,
+      containsAll(<String>['title', 'style_params', 'tags', 'favorite']),
+    );
+    expect(addEntryProps.containsKey('character_prompts'), isFalse);
 
     final update = UpdatePromptLibraryEntryTool(
       getEntries: () => entries,
       updateEntry: updateEntry,
     ).toOpenAiFunction();
+    final updateProps =
+        update['function']['parameters']['properties'] as Map<String, dynamic>;
+    final updateItem =
+        (updateProps['updates'] as Map<String, dynamic>)['items']
+            as Map<String, dynamic>;
+    final updateItemProps = updateItem['properties'] as Map<String, dynamic>;
     expect(
-      update['function']['parameters']['properties'].containsKey('id'),
-      isTrue,
+      updateProps.keys,
+      containsAll(<String>['id', 'title', 'style_params', 'tags', 'updates']),
+    );
+    expect(
+      (updateProps['category'] as Map<String, dynamic>)['enum'],
+      containsAll(<String>['角色', '风格', '其他']),
+    );
+    expect((updateProps['tags'] as Map<String, dynamic>)['type'], 'array');
+    expect(updateItem['required'], ['id']);
+    expect(
+      updateItemProps.keys,
+      containsAll(<String>['id', 'title', 'style_params', 'tags', 'favorite']),
+    );
+
+    final unified = PromptLibraryTool(
+      getEntries: () => entries,
+      addEntry: addEntry,
+      updateEntry: updateEntry,
+      deleteEntry: deleteEntry,
+      getHistory: () => const [],
+      loadImageBytes: (_) async => null,
+    ).toOpenAiFunction();
+    final unifiedParams =
+        unified['function']['parameters'] as Map<String, dynamic>;
+    final unifiedProps = unifiedParams['properties'] as Map<String, dynamic>;
+    expect(unifiedParams['required'], ['action']);
+    expect(
+      unifiedProps.keys,
+      containsAll(<String>[
+        'action',
+        'title',
+        'style_params',
+        'character_prompts',
+        'linked_entry_ids',
+        'linked_entry_titles',
+        'tags',
+        'entries',
+        'updates',
+      ]),
+    );
+    expect(
+      (unifiedProps['tags'] as Map<String, dynamic>).containsKey('type'),
+      isFalse,
+    );
+    final unifiedEntriesItem =
+        (unifiedProps['entries'] as Map<String, dynamic>)['items']
+            as Map<String, dynamic>;
+    final unifiedUpdatesItem =
+        (unifiedProps['updates'] as Map<String, dynamic>)['items']
+            as Map<String, dynamic>;
+    expect(unifiedEntriesItem['required'], ['title']);
+    expect(unifiedUpdatesItem['required'], ['id']);
+    expect(
+      ((unifiedEntriesItem['properties'] as Map<String, dynamic>)['tags']
+          as Map<String, dynamic>)['type'],
+      'array',
+    );
+    expect(
+      ((unifiedUpdatesItem['properties'] as Map<String, dynamic>)['tags']
+          as Map<String, dynamic>)['type'],
+      'array',
     );
 
     final delete = DeletePromptLibraryEntryTool(

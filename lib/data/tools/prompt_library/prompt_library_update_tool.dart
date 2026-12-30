@@ -2,6 +2,41 @@ part of '../prompt_library_tools.dart';
 
 /// 词库条目更新工具
 class UpdatePromptLibraryEntryTool extends AgentTool {
+  static final Map<String, dynamic> _parametersSchema = {
+    'type': 'object',
+    'properties': {
+      'id': {'type': 'string', 'description': '要修改的条目 ID'},
+      ..._buildPromptLibraryEntryProperties(
+        includeCategoryEnum: true,
+        includeExtendedFields: false,
+        descriptions: const {
+          'title': '新标题',
+          'prompt': '新正向提示词',
+          'category': '新分类',
+          'series': '新所属系列名（传入空字符串可移出系列）',
+          'prefix_prompt': '新前置词 (仅风格分类保留，传入空字符串可清除)',
+          'suffix_prompt': '新后置词 (仅风格分类保留，传入空字符串可清除)',
+          'negative_prompt': '新负面提示词 (角色与风格分类保留，传入空字符串可清除)',
+          'style_params': '新画风模型参数与官方预设对象 (仅风格分类保留，传入空对象 {} 或 null 可清除)',
+          'tags': '新标签列表 (整体替换)',
+          'favorite': '是否收藏',
+        },
+      ),
+      'updates': {
+        'type': 'array',
+        'description': '批量修改多个条目：每项含 id 与要修改的字段 (字段名与顶层同名参数一致)，本次调用内一次全部应用',
+        'items': {
+          'type': 'object',
+          'properties': {
+            'id': {'type': 'string'},
+            ..._buildPromptLibraryEntryProperties(includeExtendedFields: false),
+          },
+          'required': ['id'],
+        },
+      },
+    },
+  };
+
   final PromptLibraryEntriesGetter getEntries;
   final PromptLibraryUpdateEntry updateEntry;
   final PromptLibraryUpdateEntries? updateEntries;
@@ -18,67 +53,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
              '按 ID 修改本地词库中的词组合条目。只需传入要修改的字段，未传入的字段保持原值。'
              'ID 可先用 search_prompt_library 查询获取；一次修改复数条目时用 updates 数组，'
              '不要逐条多次调用。',
-         parameters: const {
-           'type': 'object',
-           'properties': {
-             'id': {'type': 'string', 'description': '要修改的条目 ID'},
-             'title': {'type': 'string', 'description': '新标题'},
-             'prompt': {'type': 'string', 'description': '新正向提示词'},
-             'category': {
-               'type': 'string',
-               'enum': ['角色', '风格', '服装', '构图', '环境', '特效', '其他'],
-               'description': '新分类',
-             },
-             'series': {'type': 'string', 'description': '新所属系列名（传入空字符串可移出系列）'},
-             'prefix_prompt': {
-               'type': 'string',
-               'description': '新前置词 (仅风格分类保留，传入空字符串可清除)',
-             },
-             'suffix_prompt': {
-               'type': 'string',
-               'description': '新后置词 (仅风格分类保留，传入空字符串可清除)',
-             },
-             'negative_prompt': {
-               'type': 'string',
-               'description': '新负面提示词 (角色与风格分类保留，传入空字符串可清除)',
-             },
-             'style_params': {
-               'type': 'object',
-               'description': '新画风模型参数与官方预设对象 (仅风格分类保留，传入空对象 {} 或 null 可清除)',
-             },
-             'tags': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description': '新标签列表 (整体替换)',
-             },
-             'favorite': {'type': 'boolean', 'description': '是否收藏'},
-             'updates': {
-               'type': 'array',
-               'description':
-                   '批量修改多个条目：每项含 id 与要修改的字段 (字段名与顶层同名参数一致)，本次调用内一次全部应用',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'id': {'type': 'string'},
-                   'title': {'type': 'string'},
-                   'prompt': {'type': 'string'},
-                   'category': {'type': 'string'},
-                   'series': {'type': 'string'},
-                   'prefix_prompt': {'type': 'string'},
-                   'suffix_prompt': {'type': 'string'},
-                   'negative_prompt': {'type': 'string'},
-                   'style_params': {'type': 'object'},
-                   'tags': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'favorite': {'type': 'boolean'},
-                 },
-                 'required': ['id'],
-               },
-             },
-           },
-         },
+         parameters: _parametersSchema,
        );
 
   @override
