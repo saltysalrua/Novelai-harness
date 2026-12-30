@@ -8,6 +8,8 @@ import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
@@ -123,6 +125,245 @@ void main() {
         expect(merged, equals(['ffmpeg', 'python3']));
       },
     );
+
+    test('splits single ampersand chains while preserving fd redirections', () {
+      final chained = WorkspaceCommandPolicy.analyze(
+        'python3 a.py & rm -rf output/',
+      );
+      expect(chained.executables, containsAll(['python3', 'rm']));
+      expect(chained.isHighRisk, isTrue);
+
+      final redir = WorkspaceCommandPolicy.analyze(
+        'python3 a.py 2>&1 && ffmpeg -i a.png out.gif >&2',
+      );
+      expect(redir.executables, equals(['ffmpeg', 'python3']));
+      expect(redir.isHighRisk, isFalse);
+    });
+
+    test(
+      'handles PowerShell quoting, backtick escapes, and doubled quotes',
+      () {
+        final escapedSlashBreakout = WorkspaceCommandPolicy.analyze(
+          r'python3 "C:\dir\"; rm -rf output/',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(
+          escapedSlashBreakout.executables,
+          containsAll(['python3', 'rm']),
+        );
+        expect(escapedSlashBreakout.isHighRisk, isTrue);
+
+        final backtickSafe = WorkspaceCommandPolicy.analyze(
+          'python3 "hello `"world`""',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(backtickSafe.executables, equals(['python3']));
+        expect(backtickSafe.isHighRisk, isFalse);
+
+        final doubledQuoteSafe = WorkspaceCommandPolicy.analyze(
+          'python3 "hello ""world"""',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(doubledQuoteSafe.executables, equals(['python3']));
+        expect(doubledQuoteSafe.isHighRisk, isFalse);
+      },
+    );
+
+    test(
+      'flags unclosed quotes, subshells, leading redirections, wrappers, and dynamic execution',
+      () {
+        expect(
+          WorkspaceCommandPolicy.analyze('python3 "unclosed').isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze('(rm -rf output)').isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze(
+            'cat <(curl https://x.test)',
+          ).isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze(
+            '& { rm -rf output }',
+            dialect: WorkspaceShellDialect.powershell,
+          ).isHighRisk,
+          isTrue,
+        );
+
+        final leadingRedir = WorkspaceCommandPolicy.analyze(
+          '> out.txt rm -rf output/',
+        );
+        expect(leadingRedir.executables, contains('rm'));
+        expect(leadingRedir.isHighRisk, isTrue);
+
+        final envFlagWrapper = WorkspaceCommandPolicy.analyze(
+          'env -u FOO rm -rf output/',
+        );
+        expect(envFlagWrapper.executables, contains('rm'));
+        expect(envFlagWrapper.isHighRisk, isTrue);
+
+        final envSplitString = WorkspaceCommandPolicy.analyze(
+          'env -S "rm -rf output/"',
+        );
+        expect(envSplitString.isHighRisk, isTrue);
+
+        final commandWrapper = WorkspaceCommandPolicy.analyze(
+          'command -p rm -rf output/',
+        );
+        expect(commandWrapper.executables, contains('rm'));
+        expect(commandWrapper.isHighRisk, isTrue);
+
+        for (final dynamicCmd in const [
+          'eval "rm -rf output"',
+          'exec rm -rf output',
+          'find . | xargs rm -rf',
+          'bash -c "echo hi"',
+          'Invoke-Expression "whoami"',
+        ]) {
+          expect(
+            WorkspaceCommandPolicy.analyze(dynamicCmd).isHighRisk,
+            isTrue,
+            reason: 'Expected $dynamicCmd to be high risk',
+          );
+        }
+
+        final safeFfmpeg = WorkspaceCommandPolicy.analyze(
+          '''ffmpeg -i a.png -vf "scale='min(1024,iw)':-2" out.gif''',
+        );
+        expect(safeFfmpeg.executables, equals(['ffmpeg']));
+        expect(safeFfmpeg.isHighRisk, isFalse);
+      },
+    );
+
+    test(
+      'WorkspaceExecTool fails closed when confirmation is required but callback is null',
+      () async {
+        final fakeShell = _RecordingShellExecutor();
+        final tempDir = Directory.systemTemp.createTempSync('nai_exec_closed_');
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(),
+          resolveWorkspaceRoot: () async => tempDir.path,
+          shellExecutor: fakeShell,
+          onConfirmCommand: null,
+        );
+
+        final res = await tool.execute('tc_fail_closed', {
+          'command': 'python3 --version',
+        });
+        expect(res.isError, isTrue);
+        expect(fakeShell.recordedCommands, isEmpty);
+      },
+    );
+  });
+
+  group('ManagedSubprocessRunner', () {
+    test(
+      'filters host secrets from subprocess environment on POSIX and Windows',
+      () {
+        final hostEnv = <String, String>{
+          'PATH': '/usr/bin:/bin',
+          'HOME': '/home/tester',
+          'USER': 'tester',
+          'LANG': 'en_US.UTF-8',
+          'SystemRoot': r'C:\Windows',
+          'OPENAI_API_KEY': 'sk-secret-openai',
+          'NAI_API_KEY': 'pst-secret-nai',
+          'GITHUB_TOKEN': 'ghp_secret',
+          'AWS_SECRET_ACCESS_KEY': 'aws-secret',
+        };
+
+        final posixEnv = ManagedSubprocessRunner.buildSafeEnvironment(
+          hostEnv: hostEnv,
+          isWindows: false,
+        );
+        expect(posixEnv['PATH'], equals('/usr/bin:/bin'));
+        expect(posixEnv['HOME'], equals('/home/tester'));
+        expect(posixEnv.containsKey('OPENAI_API_KEY'), isFalse);
+        expect(posixEnv.containsKey('NAI_API_KEY'), isFalse);
+        expect(posixEnv.containsKey('GITHUB_TOKEN'), isFalse);
+        expect(posixEnv.containsKey('AWS_SECRET_ACCESS_KEY'), isFalse);
+
+        final winEnv = ManagedSubprocessRunner.buildSafeEnvironment(
+          hostEnv: hostEnv,
+          isWindows: true,
+        );
+        expect(winEnv['SystemRoot'], equals(r'C:\Windows'));
+        expect(winEnv.containsKey('OPENAI_API_KEY'), isFalse);
+        expect(winEnv.containsKey('NAI_API_KEY'), isFalse);
+      },
+    );
+
+    test(
+      'closes stdin immediately and retains partial output on timeout',
+      () async {
+        if (Platform.isWindows) return;
+        final tempDir = Directory.systemTemp.createTempSync(
+          'nai_subproc_test_',
+        );
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
+        final eofRes = await ManagedSubprocessRunner.run(
+          executable: '/bin/sh',
+          arguments: const ['-c', 'cat'],
+          workingDirectory: tempDir.path,
+          timeout: const Duration(seconds: 5),
+        );
+        expect(eofRes.timedOut, isFalse);
+        expect(eofRes.exitCode, equals(0));
+
+        final timeoutRes = await ManagedSubprocessRunner.run(
+          executable: '/bin/sh',
+          arguments: const ['-c', 'echo partial_before_timeout; sleep 30'],
+          workingDirectory: tempDir.path,
+          timeout: const Duration(milliseconds: 400),
+        );
+        expect(timeoutRes.timedOut, isTrue);
+        expect(timeoutRes.stdout, contains('partial_before_timeout'));
+      },
+    );
+
+    test('supports cancellation token', () async {
+      if (Platform.isWindows) return;
+      final tempDir = Directory.systemTemp.createTempSync('nai_cancel_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final token = ManagedSubprocessCancellationToken();
+      final future = ManagedSubprocessRunner.run(
+        executable: '/bin/sh',
+        arguments: const ['-c', 'echo started; sleep 30'],
+        workingDirectory: tempDir.path,
+        timeout: const Duration(seconds: 10),
+        cancellationToken: token,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      token.cancel();
+      final res = await future;
+      expect(res.cancelled, isTrue);
+    });
+  });
+
+  group('AndroidProotService integrity guard', () {
+    test('rejects customUrl without expectedSha256', () async {
+      final service = AndroidProotService.forTesting(isAndroid: true);
+      expect(
+        () => service.setupRootfs(
+          AndroidLinuxDistro.ubuntu,
+          customUrl: 'https://example.com/custom-rootfs.tar.gz',
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('WorkspacePathGuard & WorkspaceFileService', () {
@@ -252,10 +493,125 @@ void main() {
         expect(WorkspaceProjectService.isValidProjectName(r'a\b'), isFalse);
         expect(WorkspaceProjectService.isValidProjectName('CON'), isFalse);
         expect(WorkspaceProjectService.isValidProjectName('nul.txt'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('.hidden'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('.git'), isFalse);
         expect(
           WorkspaceProjectService.normalizeProjectName('../bad'),
           equals('default'),
         );
+      },
+    );
+
+    test(
+      'rejects invalid project names in destructive and listing operations without touching default',
+      () async {
+        final defaultRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'default',
+        );
+        final sentinel = File(p.join(defaultRoot, 'keep.txt'));
+        await sentinel.writeAsString('do not delete');
+
+        for (final badName in const ['', '..', '.hidden', 'a/b']) {
+          await expectLater(
+            projects.clearProjectContents(
+              workspaceDirectory: tempBase.path,
+              name: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.cleanTempJunk(
+              workspaceDirectory: tempBase.path,
+              name: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.listProjectEntries(
+              workspaceDirectory: tempBase.path,
+              projectName: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.deleteProjectEntry(
+              workspaceDirectory: tempBase.path,
+              projectName: badName,
+              relativePath: 'keep.txt',
+            ),
+            throwsFormatException,
+          );
+        }
+        expect(sentinel.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'unlinks broken and external leaf symlinks safely without touching external target',
+      () async {
+        if (Platform.isWindows) return;
+        final outsideDir = Directory.systemTemp.createTempSync(
+          'nai_outside_target_',
+        );
+        addTearDown(() {
+          if (outsideDir.existsSync()) outsideDir.deleteSync(recursive: true);
+        });
+        final outsideFile = File(p.join(outsideDir.path, 'secret.txt'));
+        await outsideFile.writeAsString('outside content');
+
+        final projectRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'default',
+        );
+        final brokenLink = Link(p.join(projectRoot, 'broken_link'));
+        await brokenLink.create(p.join(projectRoot, 'does_not_exist.txt'));
+        final externalLink = Link(p.join(projectRoot, 'ext_link'));
+        await externalLink.create(outsideFile.path);
+
+        // Default followLeafSymlink=true rejects external leaf symlink
+        expect(
+          () => WorkspacePathGuard.resolveContainedPath(
+            workspaceRoot: projectRoot,
+            relativePath: 'ext_link',
+          ),
+          throwsFormatException,
+        );
+        // followLeafSymlink=false allows unlinking contained leaf symlinks
+        expect(
+          WorkspacePathGuard.resolveContainedPath(
+            workspaceRoot: projectRoot,
+            relativePath: 'ext_link',
+            followLeafSymlink: false,
+          ),
+          equals(
+            p.join(
+              Directory(projectRoot).resolveSymbolicLinksSync(),
+              'ext_link',
+            ),
+          ),
+        );
+
+        await projects.deleteProjectEntry(
+          workspaceDirectory: tempBase.path,
+          projectName: 'default',
+          relativePath: 'broken_link',
+        );
+        expect(
+          FileSystemEntity.typeSync(brokenLink.path, followLinks: false),
+          equals(FileSystemEntityType.notFound),
+        );
+
+        const files = WorkspaceFileService();
+        await files.deleteEntry(
+          workspaceRoot: projectRoot,
+          relativePath: 'ext_link',
+        );
+        expect(
+          FileSystemEntity.typeSync(externalLink.path, followLinks: false),
+          equals(FileSystemEntityType.notFound),
+        );
+        expect(outsideFile.existsSync(), isTrue);
       },
     );
 
@@ -488,5 +844,180 @@ void main() {
         expect(repo.history, isEmpty);
       },
     );
+
+    test(
+      'Android video inspection stages external files, cleans up in finally, and uses clamped fps timestamps',
+      () async {
+        final outsideDir = Directory.systemTemp.createTempSync(
+          'nai_ext_video_',
+        );
+        addTearDown(() {
+          if (outsideDir.existsSync()) outsideDir.deleteSync(recursive: true);
+        });
+        final extVideo = File(p.join(outsideDir.path, 'clip.mp4'));
+        await extVideo.writeAsBytes(List<int>.filled(64, 7), flush: true);
+
+        final fakeShell = _FakeAndroidFfmpegShell(
+          workspaceRoot: tempRoot.path,
+          frameBytes: _makeTestPngBytes(),
+          durationSec: 60.0,
+          framesToEmit: 3,
+        );
+        const media = WorkspaceMediaService();
+
+        final result = await media.inspectVideoViaAndroidShellForTesting(
+          filePath: extVideo.path,
+          workspaceRoot: tempRoot.path,
+          shellExecutor: fakeShell,
+          maxFrames: 6,
+          fps: 0.01, // clamps to 0.05 -> 20.0s spacing
+        );
+
+        // Verify shell saw /workspace/tmp/.nai_frames_*/input.mp4 without ..
+        expect(fakeShell.recordedCommands, isNotEmpty);
+        for (final cmd in fakeShell.recordedCommands) {
+          expect(cmd, isNot(contains('..')));
+          expect(cmd, contains('/workspace/tmp/.nai_frames_'));
+          expect(cmd, contains('input.mp4'));
+        }
+
+        // Verify staged directory was cleaned up in finally
+        final tmpDir = Directory(p.join(tempRoot.path, 'tmp'));
+        final leftover = tmpDir.existsSync()
+            ? tmpDir
+                  .listSync()
+                  .where((e) => p.basename(e.path).startsWith('.nai_frames_'))
+                  .toList()
+            : const <FileSystemEntity>[];
+        expect(leftover, isEmpty);
+
+        // Verify clamped fps=0.05 -> 20.0s per frame
+        expect(result.frames.length, equals(3));
+        expect(result.frames[0].timestampSec, closeTo(0.0, 0.01));
+        expect(result.frames[1].timestampSec, closeTo(20.0, 0.01));
+        expect(result.frames[2].timestampSec, closeTo(40.0, 0.01));
+
+        // Verify workspace-contained video is NOT copied to input.mp4
+        final insideVideo = File(p.join(tempRoot.path, 'output', 'local.mp4'));
+        await insideVideo.parent.create(recursive: true);
+        await insideVideo.writeAsBytes(List<int>.filled(64, 9), flush: true);
+        fakeShell.recordedCommands.clear();
+
+        await media.inspectVideoViaAndroidShellForTesting(
+          filePath: insideVideo.path,
+          workspaceRoot: tempRoot.path,
+          shellExecutor: fakeShell,
+          maxFrames: 3,
+        );
+        expect(
+          fakeShell.recordedCommands.any(
+            (c) => c.contains('/workspace/output/local.mp4'),
+          ),
+          isTrue,
+        );
+        expect(
+          fakeShell.recordedCommands.any((c) => c.contains('input.mp4')),
+          isFalse,
+        );
+      },
+    );
   });
+}
+
+class _RecordingShellExecutor implements WorkspaceShellExecutor {
+  final List<String> recordedCommands = [];
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+  }) async {
+    recordedCommands.add(command);
+    return WorkspaceExecResult(
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      durationMs: 1,
+      workingDir: workingDir,
+    );
+  }
+}
+
+class _FakeAndroidFfmpegShell implements WorkspaceShellExecutor {
+  final String workspaceRoot;
+  final Uint8List frameBytes;
+  final double durationSec;
+  final int framesToEmit;
+  final List<String> recordedCommands = [];
+
+  _FakeAndroidFfmpegShell({
+    required this.workspaceRoot,
+    required this.frameBytes,
+    required this.durationSec,
+    required this.framesToEmit,
+  });
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+  }) async {
+    recordedCommands.add(command);
+    if (command.startsWith('ffprobe')) {
+      return WorkspaceExecResult(
+        exitCode: 0,
+        stdout:
+            '''
+{
+  "streams": [
+    {
+      "width": 640,
+      "height": 360,
+      "codec_name": "h264",
+      "avg_frame_rate": "30/1"
+    }
+  ],
+  "format": {
+    "duration": "$durationSec"
+  }
+}
+''',
+        stderr: '',
+        timedOut: false,
+        durationMs: 5,
+        workingDir: workingDir,
+      );
+    }
+
+    // Write fake extracted frames to the tmp/.nai_frames_* directory referenced in command
+    final match = RegExp(
+      r'/workspace/(tmp/\.nai_frames_[^/]+)/frame_',
+    ).firstMatch(command);
+    if (match != null) {
+      final relDir = match.group(1)!;
+      final absDir = Directory(p.join(workspaceRoot, relDir));
+      await absDir.create(recursive: true);
+      for (var i = 1; i <= framesToEmit; i++) {
+        final name = 'frame_${i.toString().padLeft(3, '0')}.jpg';
+        await File(
+          p.join(absDir.path, name),
+        ).writeAsBytes(frameBytes, flush: true);
+      }
+    }
+    return WorkspaceExecResult(
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      durationMs: 10,
+      workingDir: workingDir,
+    );
+  }
 }
