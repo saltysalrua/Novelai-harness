@@ -88,21 +88,12 @@ extension _OpenAiNonStreamingExt on OpenAiCompatibleProvider {
 
   /// 把一条非流式 chat completion 收成正文、思考、工具调用和错误。
   _ChatCompletion _readChatCompletion(Map<String, dynamic> json) {
-    final error = json['error'];
-    if (error != null) {
-      final message = error is Map
-          ? (error['message']?.toString() ?? 'LLM API 请求失败')
-          : error.toString();
-      final type = error is Map ? error['type']?.toString() ?? '' : '';
-      final code = error is Map ? error['code']?.toString() ?? '' : '';
-      final transient =
-          code == '429' ||
-          code == '500' ||
-          code == '503' ||
-          type.contains('overloaded') ||
-          type.contains('rate_limit') ||
-          message.toLowerCase().contains('rate limit');
-      return _ChatCompletion(fatalError: message, transient: transient);
+    final inlineError = OpenAiChatCompletionsExecutor.parseInlineError(json);
+    if (inlineError != null) {
+      return _ChatCompletion(
+        fatalError: inlineError.message,
+        transient: inlineError.transient,
+      );
     }
 
     final choices = json['choices'];

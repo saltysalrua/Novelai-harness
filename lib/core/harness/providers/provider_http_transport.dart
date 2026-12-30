@@ -425,30 +425,6 @@ class ProviderHttpTransport {
         .transform(const LineSplitter());
   }
 
-  /// 从标准 SSE 流中提取 `data:` 负载；遇到 `[DONE]` 时通知 [onDone] 并结束流。
-  static Stream<String> readSseDataPayloads(
-    http.StreamedResponse response, {
-    Duration streamIdleTimeout = ProviderHttpTransport.streamIdleTimeout,
-    void Function()? onDone,
-  }) async* {
-    await for (final line in decodeLineStream(
-      response,
-      streamIdleTimeout: streamIdleTimeout,
-    )) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty || trimmed.startsWith(':')) continue;
-      if (!trimmed.startsWith('data:')) continue;
-      final data = trimmed.substring(5).trim();
-      if (data == '[DONE]') {
-        onDone?.call();
-        break;
-      }
-      if (data.isNotEmpty) {
-        yield data;
-      }
-    }
-  }
-
   /// 读取 `event:` / `data:` SSE JSON 帧流，并在整条响应均非 SSE 时缓冲输出原始非流式正文。
   static Stream<SseOrPreludeFrame> readSseOrPreludeFrames(
     http.StreamedResponse response, {

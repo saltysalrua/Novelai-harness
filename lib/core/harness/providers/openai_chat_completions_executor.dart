@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:novelai_harness/core/harness/providers/google_interactions_provider.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
@@ -54,6 +53,40 @@ class OpenAiChatCompletionsExecutor {
       'blocklist',
       'spii',
     }.contains(lower);
+  }
+
+  /// 解析 OpenAI Chat Completions 响应或 SSE 帧中的内联错误负载，并分类是否瞬态可重试。
+  static ({String message, bool transient})? parseInlineError(
+    Map<String, dynamic> json, {
+    String? eventType,
+  }) {
+    final error = json['error'];
+    final bool isErrorEvent = eventType == 'error';
+    if (error == null && !isErrorEvent) return null;
+
+    final String message;
+    final String type;
+    final String code;
+    if (error != null) {
+      message = error is Map
+          ? (error['message']?.toString() ?? 'LLM API 请求失败')
+          : error.toString();
+      type = error is Map ? error['type']?.toString() ?? '' : '';
+      code = error is Map ? error['code']?.toString() ?? '' : '';
+    } else {
+      message = json['message']?.toString() ?? 'LLM API 请求失败';
+      type = json['type']?.toString() ?? '';
+      code = json['code']?.toString() ?? '';
+    }
+
+    final transient =
+        code == '429' ||
+        code == '500' ||
+        code == '503' ||
+        type.contains('overloaded') ||
+        type.contains('rate_limit') ||
+        message.toLowerCase().contains('rate limit');
+    return (message: message, transient: transient);
   }
 
   Stream<HarnessEvent> execute({
@@ -219,22 +252,42 @@ class OpenAiChatCompletionsExecutor {
     final state = _ChatStreamState(promptParser: promptParser);
 
     try {
-      await for (final data in ProviderHttpTransport.readSseDataPayloads(
+      await for (final frame in ProviderHttpTransport.readSseOrPreludeFrames(
         streamedResponse,
         streamIdleTimeout: config.streamIdleTimeout,
-        onDone: () => state.streamCompleted = true,
       )) {
-        await for (final evt in _processSseDataPayload(data, state)) {
-          yield evt;
+        switch (frame) {
+          case SseDoneFrame():
+            state.streamCompleted = true;
+          case NonSsePreludeFrame(:final rawText):
+            if (rawText.isNotEmpty) {
+              yield* emitNonStreamingChat(
+                rawText,
+                promptParser: promptParser,
+                messages: messages,
+              );
+            }
+            return;
+          case SseJsonFrame(:final json, :final eventType):
+            await for (final evt in _processSseJsonPayload(
+              json,
+              eventType: eventType,
+              state: state,
+            )) {
+              yield evt;
+            }
         }
+        if (state.hasError) break;
       }
 
-      await for (final evt in _finalizeSseStream(
-        state: state,
-        promptParser: promptParser,
-        messages: messages,
-      )) {
-        yield evt;
+      if (!state.hasError) {
+        await for (final evt in _finalizeSseStream(
+          state: state,
+          promptParser: promptParser,
+          messages: messages,
+        )) {
+          yield evt;
+        }
       }
     } on FormatException catch (e) {
       yield ErrorEvent('工具调用格式错误: ${e.message}');
@@ -252,14 +305,22 @@ class OpenAiChatCompletionsExecutor {
     }
   }
 
-  Stream<HarnessEvent> _processSseDataPayload(
-    String data,
-    _ChatStreamState state,
-  ) async* {
-    Map<String, dynamic> json;
-    try {
-      json = jsonDecode(data) as Map<String, dynamic>;
-    } catch (_) {
+  Stream<HarnessEvent> _processSseJsonPayload(
+    Map<String, dynamic> json, {
+    required String? eventType,
+    required _ChatStreamState state,
+  }) async* {
+    final inlineError = parseInlineError(json, eventType: eventType);
+    if (inlineError != null) {
+      final usageJson = json['usage'];
+      if (usageJson is Map<String, dynamic>) {
+        final usage = TokenUsage.fromOpenAiJson(usageJson);
+        if (usage.total > 0) {
+          state.latestUsage = usage;
+        }
+      }
+      state.hasError = true;
+      yield ErrorEvent(inlineError.message, transient: inlineError.transient);
       return;
     }
 
@@ -412,6 +473,7 @@ class _ChatStreamState {
   final ToolCallDeltaAccumulator toolCalls = ToolCallDeltaAccumulator();
   final StringBuffer refusalBuffer = StringBuffer();
   bool streamCompleted = false;
+  bool hasError = false;
   String? finishReason;
   bool emittedContent = false;
   bool emittedThoughts = false;

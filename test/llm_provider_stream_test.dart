@@ -1806,6 +1806,173 @@ void main() {
       });
     });
   });
+
+  group('Chat Completions 非 SSE 回退与内联 SSE 错误帧', () {
+    test('HTTP 200 非 SSE 纯 JSON 错误体发出 ErrorEvent 并保留瞬态标记', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(
+              utf8.encode(
+                jsonEncode({
+                  'error': {
+                    'message': 'Rate limit exceeded for requests',
+                    'type': 'rate_limit_error',
+                    'code': '429',
+                  },
+                }),
+              ),
+            ),
+            200,
+            headers: const {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.error, contains('Rate limit exceeded'));
+      expect(err.transient, isTrue);
+    });
+
+    test('HTTP 200 非 SSE 完整 JSON 响应回退到非流式解析并输出正文与用量', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(
+              utf8.encode(
+                jsonEncode({
+                  'choices': [
+                    {
+                      'message': {'role': 'assistant', 'content': '完整回复'},
+                      'finish_reason': 'stop',
+                    },
+                  ],
+                  'usage': {'prompt_tokens': 12, 'completion_tokens': 5},
+                }),
+              ),
+            ),
+            200,
+            headers: const {'content-type': 'application/json'},
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      expect(events.whereType<ErrorEvent>(), isEmpty);
+      expect(_contents(events), ['完整回复']);
+      expect(events.whereType<UsageEvent>().single.usage.total, 17);
+    });
+
+    test('HTTP 200 完全空响应不发出 ErrorEvent（交由空响应重试策略处理）', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(const Stream.empty(), 200);
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      expect(events, isEmpty);
+    });
+
+    test('首帧 SSE 内联 json error 发出 ErrorEvent 且支持上下文超窗与限流分类', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(
+              utf8.encode(
+                'data: ${jsonEncode({
+                  'error': {'message': 'maximum context length exceeded', 'type': 'invalid_request_error', 'code': 'context_length_exceeded'},
+                })}\n\n',
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.error, contains('maximum context length exceeded'));
+      expect(err.transient, isFalse);
+    });
+
+    test('event: error 顶层 message 帧发出 ErrorEvent 并识别瞬态错误', () async {
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(
+              utf8.encode(
+                'event: error\n'
+                'data: ${jsonEncode({'message': 'upstream overloaded', 'type': 'overloaded_error', 'code': '503'})}\n\n',
+              ),
+            ),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [])
+          .toList();
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.error, 'upstream overloaded');
+      expect(err.transient, isTrue);
+    });
+
+    test('流中段出现内联 SSE error 时中止收尾（不发射半截工具调用）但仍入账已记录 usage', () async {
+      final sseBody = [
+        'data: ${jsonEncode({
+          'choices': [
+            {
+              'delta': {
+                'content': '半截文本',
+                'tool_calls': [
+                  {
+                    'index': 0,
+                    'id': 'call_mid',
+                    'function': {'name': 'echo_protocol', 'arguments': '{"text":"hi"}'},
+                  },
+                ],
+              },
+            },
+          ],
+          'usage': {'prompt_tokens': 30, 'completion_tokens': 10},
+        })}',
+        'data: ${jsonEncode({
+          'error': {'message': 'server overloaded mid-stream', 'type': 'overloaded_error', 'code': '503'},
+        })}',
+        'data: [DONE]',
+      ].join('\n');
+
+      final provider = _provider(
+        MockClient.streaming((req, body) async {
+          return http.StreamedResponse(
+            http.ByteStream.fromBytes(utf8.encode('$sseBody\n')),
+            200,
+          );
+        }),
+      );
+
+      final events = await provider
+          .streamChat(messages: const [], tools: const [_ProtocolEchoTool()])
+          .toList();
+      expect(_contents(events), ['半截文本']);
+      expect(events.whereType<ToolCallEvent>(), isEmpty);
+      final err = events.whereType<ErrorEvent>().single;
+      expect(err.error, 'server overloaded mid-stream');
+      expect(err.transient, isTrue);
+      expect(events.whereType<UsageEvent>().single.usage.total, 40);
+    });
+  });
 }
 
 class _SimpleTestTool extends AgentTool {
