@@ -64,6 +64,7 @@ class AgentHarness {
   void Function()? onMessagesUpdated;
   void Function(TokenUsage usage, String model)? onCompactionUsage;
   Future<CompactionEvent?>? _pendingCompaction;
+  bool _pendingCompactionForced = false;
   _HarnessRun? _compactionRun;
   int _contextRevision = 0;
   int _replySequence = 0;

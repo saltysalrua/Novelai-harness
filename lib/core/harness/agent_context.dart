@@ -58,6 +58,7 @@ extension AgentContext on AgentHarness {
     _compactionRun?.cancel();
     _compactionRun = null;
     _pendingCompaction = null;
+    _pendingCompactionForced = false;
     _lastBackgroundSize = -1;
   }
 
