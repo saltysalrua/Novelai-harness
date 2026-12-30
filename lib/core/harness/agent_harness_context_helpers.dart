@@ -105,6 +105,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
 
     for (var i = _contextStartIndex; i < _messages.length; i++) {
       var m = _messages[i];
+      if (m.isLocalInfoMessage) continue;
       if (m.role == AgentRole.tool && forgottenToolIds.contains(m.toolCallId)) {
         continue;
       }

@@ -119,6 +119,10 @@ void main() {
     expect(h.contextUsage.tokens, 1000);
     h.addInfoMessage('中文' * 100);
     h.memoryChanged();
+    final tokensAfterInfo = h.contextUsage.tokens;
+    expect(tokensAfterInfo, lessThan(200));
+    h.addSystemInstruction('中文' * 100);
+    h.memoryChanged();
     expect(h.contextUsage.tokens, greaterThan(200));
     expect(h.contextUsage.tokens, lessThan(1000));
     h.dispose();

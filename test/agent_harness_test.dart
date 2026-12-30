@@ -2168,6 +2168,41 @@ void main() {
         expect(seenUserMessages[2], ['初始任务', '提升插队消息', '保留顺延消息']);
       },
     );
+
+    test('addInfoMessage 本地斜杠提示保留在历史中但不发送给 LLM 提供商', () async {
+      final capturedRequests = <List<AgentMessage>>[];
+      final provider = MockLlmProvider((messages, _) {
+        capturedRequests.add(List<AgentMessage>.from(messages));
+        return [ContentDeltaEvent('收到')];
+      });
+      final harness = AgentHarness(
+        tools: ToolRegistry(),
+        provider: provider,
+        initialPreset: const AgentPreset(
+          id: 'info_filter',
+          name: 'InfoFilter',
+          description: '',
+          systemPrompt: 'S',
+          enabledToolNames: [],
+        ),
+        retryBaseDelay: Duration.zero,
+      );
+
+      harness.addInfoMessage('/help 输出说明');
+      await harness.send('你好').toList();
+      harness.addInfoMessage('/params 输出参数');
+      await harness.send('继续').toList();
+
+      expect(harness.messages.where((m) => m.isLocalInfoMessage), hasLength(2));
+      for (final req in capturedRequests) {
+        expect(req.where((m) => m.isLocalInfoMessage), isEmpty);
+        expect(
+          req.where((m) => m.content.contains('/help') || m.content.contains('/params')),
+          isEmpty,
+        );
+      }
+      harness.dispose();
+    });
   });
 }
 

@@ -87,6 +87,35 @@ class AnthropicMessages {
       }
     }
 
+    void appendAssistantBlocks(List<Map<String, dynamic>> blocks) {
+      if (blocks.isEmpty) return;
+      if (encoded.isNotEmpty && encoded.last['role'] == 'assistant') {
+        final prev = encoded.last['content'] as List<Map<String, dynamic>>;
+        if (!blocks.any(_isThinkingBlock)) {
+          prev.addAll(blocks);
+        } else {
+          final thinking = <Map<String, dynamic>>[
+            for (final b in prev)
+              if (_isThinkingBlock(b)) b,
+            for (final b in blocks)
+              if (_isThinkingBlock(b)) b,
+          ];
+          final rest = <Map<String, dynamic>>[
+            for (final b in prev)
+              if (!_isThinkingBlock(b)) b,
+            for (final b in blocks)
+              if (!_isThinkingBlock(b)) b,
+          ];
+          prev
+            ..clear()
+            ..addAll(thinking)
+            ..addAll(rest);
+        }
+      } else {
+        encoded.add({'role': 'assistant', 'content': blocks});
+      }
+    }
+
     void flushResults() {
       if (pendingResults.isEmpty) return;
       appendUserBlocks([for (final block in pendingResults) block]);
@@ -108,10 +137,7 @@ class AnthropicMessages {
           appendUserBlocks(content);
         case AgentRole.assistant:
           flushResults();
-          final blocks = assistantBlocks(message);
-          if (blocks.isNotEmpty) {
-            encoded.add({'role': 'assistant', 'content': blocks});
-          }
+          appendAssistantBlocks(assistantBlocks(message));
         case AgentRole.tool:
           pendingResults.add(
             _toolResult(message, preloadedBase64: preloadedBase64),
@@ -119,7 +145,24 @@ class AnthropicMessages {
       }
     }
     flushResults();
+    _ensureLeadingUserTurn(encoded);
     return (system: systemParts.join('\n\n'), messages: encoded);
+  }
+
+  static bool _isThinkingBlock(Map<String, dynamic> block) {
+    final type = block['type'];
+    return type == 'thinking' || type == 'redacted_thinking';
+  }
+
+  static void _ensureLeadingUserTurn(List<Map<String, dynamic>> encoded) {
+    if (encoded.isNotEmpty && encoded.first['role'] == 'assistant') {
+      encoded.insert(0, {
+        'role': 'user',
+        'content': <Map<String, dynamic>>[
+          {'type': 'text', 'text': '(continued)'},
+        ],
+      });
+    }
   }
 
   /// 提示词工具模式：保留文本与多模态图片块，不发送原生 tool_use / tool_result。
@@ -137,16 +180,15 @@ class AnthropicMessages {
       final blocks = _chatContentBlocks(message['content']);
       if (blocks.isEmpty) continue;
       final anthropicRole = role == 'assistant' ? 'assistant' : 'user';
-      // 连续同角色用户消息 (如多个工具结果) 合并，符合 Anthropic 轮次交替要求
-      if (anthropicRole == 'user' &&
-          encoded.isNotEmpty &&
-          encoded.last['role'] == 'user') {
+      // 连续同角色消息合并，严格符合 Anthropic user/assistant 交替要求
+      if (encoded.isNotEmpty && encoded.last['role'] == anthropicRole) {
         final prev = encoded.last['content'] as List<Map<String, dynamic>>;
         prev.addAll(blocks);
       } else {
         encoded.add({'role': anthropicRole, 'content': blocks});
       }
     }
+    _ensureLeadingUserTurn(encoded);
     return (system: systemParts.join('\n\n'), messages: encoded);
   }
 

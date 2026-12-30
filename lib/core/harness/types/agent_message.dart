@@ -281,6 +281,10 @@ class AgentMessage {
   bool get isUserSystemInstruction =>
       role == AgentRole.system && id.startsWith('sys_user_');
 
+  /// 是否为本地斜杠命令生成的提示信息（仅在 UI 与会话历史展示，不发送给模型）
+  bool get isLocalInfoMessage =>
+      role == AgentRole.assistant && id.startsWith('info_');
+
   AgentMessage({
     required this.id,
     required this.role,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/providers/anthropic_messages.dart';
 import 'package:novelai_harness/core/harness/providers/message_transformer.dart';
 import 'package:novelai_harness/core/harness/providers/provider_http_transport.dart';
 import 'package:novelai_harness/core/harness/types.dart';
@@ -223,5 +224,77 @@ void main() {
         expect(dateParsed.retryAfter, const Duration(seconds: 8));
       },
     );
+  });
+
+  group('AnthropicMessages 角色交替与首条 assistant 守卫', () {
+    test('encodeMessages 合并连续 assistant 并将 thinking 块排在非思考块之前且保留签名', () {
+      final msgs = [
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'hello'),
+        AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'part 1'),
+        AgentMessage(
+          id: 'a2',
+          role: AgentRole.assistant,
+          content: 'part 2',
+          thoughts: 'deep reason',
+          thoughtSignature: 'sig_123',
+        ),
+        AgentMessage(id: 'u2', role: AgentRole.user, content: 'next'),
+      ];
+
+      final encoded = AnthropicMessages.encodeMessages(msgs);
+      expect(encoded.messages.map((m) => m['role']).toList(), [
+        'user',
+        'assistant',
+        'user',
+      ]);
+      final assistantContent =
+          encoded.messages[1]['content'] as List<Map<String, dynamic>>;
+      expect(assistantContent.map((b) => b['type']).toList(), [
+        'thinking',
+        'text',
+        'text',
+      ]);
+      expect(assistantContent[0]['signature'], 'sig_123');
+      expect(assistantContent[1]['text'], 'part 1');
+      expect(assistantContent[2]['text'], 'part 2');
+    });
+
+    test('encodeMessages 遇到首条非 system 消息为 assistant 时前置最小 user 轮次', () {
+      final msgs = [
+        AgentMessage(id: 'sys', role: AgentRole.system, content: 'System'),
+        AgentMessage(id: 'a1', role: AgentRole.assistant, content: 'legacy'),
+        AgentMessage(id: 'u1', role: AgentRole.user, content: 'hi'),
+      ];
+
+      final encoded = AnthropicMessages.encodeMessages(msgs);
+      expect(encoded.system, 'System');
+      expect(encoded.messages.map((m) => m['role']).toList(), [
+        'user',
+        'assistant',
+        'user',
+      ]);
+    });
+
+    test('encodeChatMessages 合并连续 assistant 并守卫首条 assistant', () {
+      final encoded = AnthropicMessages.encodeChatMessages([
+        {'role': 'system', 'content': 'Sys'},
+        {'role': 'assistant', 'content': 'first'},
+        {'role': 'assistant', 'content': 'second'},
+        {'role': 'user', 'content': 'question'},
+      ]);
+
+      expect(encoded.system, 'Sys');
+      expect(encoded.messages.map((m) => m['role']).toList(), [
+        'user',
+        'assistant',
+        'user',
+      ]);
+      final assistantBlocks =
+          encoded.messages[1]['content'] as List<Map<String, dynamic>>;
+      expect(assistantBlocks.map((b) => b['text']).toList(), [
+        'first',
+        'second',
+      ]);
+    });
   });
 }
