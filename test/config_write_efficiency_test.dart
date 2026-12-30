@@ -303,6 +303,8 @@ void main() {
 
     test('DiagnosticLogger.sanitize 完整脱敏多字段 Cookie、含单引号用户名且重复脱敏不产生多余方括号', () {
       const sample =
+          'Cookie: mode="day"; sid=QUOTED_TAIL_1\n'
+          'Set-Cookie: sid="QUOTED_VALUE_2"; Path=/\n'
           'Cookie: session=COOKIE_A_111; csrf=COOKIE_B_222; pref=COOKIE_C_333\n'
           'Set-Cookie: sid=SET_A_444; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/; HttpOnly\n'
           'x-goog-api-key: SECRET_GOOG_555\n'
@@ -318,6 +320,8 @@ void main() {
 
       final once = DiagnosticLogger.sanitize(sample);
       for (final secret in [
+        'QUOTED_TAIL_1',
+        'QUOTED_VALUE_2',
         'COOKIE_A_111',
         'COOKIE_B_222',
         'COOKIE_C_333',

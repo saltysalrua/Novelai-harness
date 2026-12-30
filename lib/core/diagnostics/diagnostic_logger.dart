@@ -106,9 +106,9 @@ abstract final class DiagnosticLogger {
     caseSensitive: false,
   );
 
-  // Cookie / Set-Cookie 头常含多组以分号或逗号分隔的字段，需脱敏整段头值直至行尾或对象边界。
+  // Cookie / Set-Cookie 头常含多组以分号或逗号分隔的字段，双引号也可能属于值，整行脱敏且不跨行。
   static final RegExp _cookieHeaderPattern = RegExp(
-    r'(\b(?:set-cookie|cookie)\s*[:=]\s*)([^\r\n"}]+)',
+    r'(\b(?:set-cookie|cookie)[ \t]*[:=][ \t]*)[^\r\n]+',
     caseSensitive: false,
   );
 
