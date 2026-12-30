@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 
 /// 跨平台工作区 Shell 执行抽象（便于单测与桌面/安卓多端实现切换）
@@ -26,7 +26,8 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
   PlatformWorkspaceShellService({AndroidProotService? prootService})
     : _prootService = prootService ?? AndroidProotService.instance;
 
-  static const int maxOutputBytes = 256 * 1024;
+  static const int maxOutputBytes =
+      ManagedSubprocessRunner.defaultMaxOutputBytes;
 
   final AndroidProotService _prootService;
 
@@ -37,6 +38,7 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
     String workingDir = '.',
     Duration timeout = const Duration(seconds: 60),
     AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+    ManagedSubprocessCancellationToken? cancellationToken,
   }) async {
     final resolvedDir = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: workspaceRoot,
@@ -53,19 +55,29 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
         workspaceRoot,
         resolvedDir,
       );
-      return _prootService.exec(
-        distro: androidDistro,
-        command: command,
-        workingDir: rel == '.' ? '' : rel,
-        workspaceDir: workspaceRoot,
-        timeout: timeout,
-      );
+      final execId = 'exec_${DateTime.now().microsecondsSinceEpoch}';
+      final removeCancel = cancellationToken?.addListener(() {
+        unawaited(_prootService.cancelExec(execId));
+      });
+      try {
+        return await _prootService.exec(
+          distro: androidDistro,
+          command: command,
+          workingDir: rel == '.' ? '' : rel,
+          workspaceDir: workspaceRoot,
+          timeout: timeout,
+          execId: execId,
+        );
+      } finally {
+        removeCancel?.call();
+      }
     }
 
     return _executeDesktopShell(
       workingDirectory: resolvedDir,
       command: command,
       timeout: timeout,
+      cancellationToken: cancellationToken,
     );
   }
 
@@ -73,6 +85,7 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
     required String workingDirectory,
     required String command,
     required Duration timeout,
+    ManagedSubprocessCancellationToken? cancellationToken,
   }) async {
     final String executable;
     final List<String> arguments;
@@ -95,67 +108,22 @@ class PlatformWorkspaceShellService implements WorkspaceShellExecutor {
       arguments = ['-c', command];
     }
 
-    final stopwatch = Stopwatch()..start();
-    final process = await Process.start(
-      executable,
-      arguments,
+    final result = await ManagedSubprocessRunner.run(
+      executable: executable,
+      arguments: arguments,
       workingDirectory: workingDirectory,
-      runInShell: false,
+      timeout: timeout,
+      maxOutputBytes: maxOutputBytes,
+      cancellationToken: cancellationToken,
     );
-
-    final stdoutFuture = _readBoundedUtf8(process.stdout, maxOutputBytes);
-    final stderrFuture = _readBoundedUtf8(process.stderr, maxOutputBytes);
-
-    var timedOut = false;
-    int exitCode;
-    try {
-      exitCode = await process.exitCode.timeout(timeout);
-    } on TimeoutException {
-      timedOut = true;
-      process.kill(ProcessSignal.sigkill);
-      exitCode = -1;
-    }
-
-    final stdoutText = await stdoutFuture.timeout(
-      const Duration(seconds: 3),
-      onTimeout: () => '',
-    );
-    final stderrText = await stderrFuture.timeout(
-      const Duration(seconds: 3),
-      onTimeout: () => '',
-    );
-    stopwatch.stop();
 
     return WorkspaceExecResult(
-      exitCode: exitCode,
-      stdout: stdoutText,
-      stderr: stderrText,
-      timedOut: timedOut,
-      durationMs: stopwatch.elapsedMilliseconds,
+      exitCode: result.exitCode,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      timedOut: result.timedOut,
+      durationMs: result.durationMs,
       workingDir: workingDirectory,
     );
-  }
-
-  static Future<String> _readBoundedUtf8(
-    Stream<List<int>> stream,
-    int maxBytes,
-  ) async {
-    final collected = <int>[];
-    var truncated = false;
-    await for (final chunk in stream) {
-      final remaining = maxBytes - collected.length;
-      if (remaining > 0) {
-        if (chunk.length <= remaining) {
-          collected.addAll(chunk);
-        } else {
-          collected.addAll(chunk.sublist(0, remaining));
-          truncated = true;
-        }
-      } else {
-        truncated = true;
-      }
-    }
-    final text = utf8.decode(collected, allowMalformed: true);
-    return truncated ? '$text\n...[输出已截断]...' : text;
   }
 }

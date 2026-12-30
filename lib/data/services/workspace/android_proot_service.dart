@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/workspace_models.dart';
 
 /// 安卓端 PRoot 微型 Linux 沙箱的原生通道客户端。
@@ -42,16 +43,22 @@ class AndroidProotService {
   Future<AndroidLinuxStatus> setupRootfs(
     AndroidLinuxDistro distro, {
     String? customUrl,
+    String? expectedSha256,
   }) async {
     if (!_isAndroid) {
       throw UnsupportedError('仅 Android 平台支持内置 PRoot 微型 Linux 环境。');
+    }
+    final trimmedUrl = customUrl?.trim() ?? '';
+    final trimmedSha256 = expectedSha256?.trim() ?? '';
+    if (trimmedUrl.isNotEmpty && trimmedSha256.isEmpty) {
+      throw ArgumentError('使用自定义 rootfs 下载地址时必须显式提供 expectedSha256 校验值。');
     }
     try {
       final raw = await _channel
           .invokeMethod<Map<Object?, Object?>>('setupRootfs', {
             'distro': distro.id,
-            if (customUrl != null && customUrl.trim().isNotEmpty)
-              'customUrl': customUrl.trim(),
+            if (trimmedUrl.isNotEmpty) 'customUrl': trimmedUrl,
+            if (trimmedSha256.isNotEmpty) 'expectedSha256': trimmedSha256,
           });
       if (raw == null) {
         throw StateError('初始化微型 Linux 环境未返回状态。');
@@ -84,6 +91,7 @@ class AndroidProotService {
     required String workingDir,
     required String workspaceDir,
     required Duration timeout,
+    String? execId,
   }) async {
     if (!_isAndroid) {
       throw UnsupportedError('仅 Android 平台支持内置 PRoot 微型 Linux 环境。');
@@ -95,6 +103,7 @@ class AndroidProotService {
         'workingDir': workingDir,
         'workspaceDir': workspaceDir,
         'timeoutMs': timeout.inMilliseconds,
+        if (execId != null && execId.trim().isNotEmpty) 'execId': execId.trim(),
       });
       if (raw == null) {
         throw StateError('PRoot 执行未返回结果');
@@ -116,6 +125,44 @@ class AndroidProotService {
       );
     } on PlatformException catch (e) {
       throw StateError(e.message ?? 'PRoot 执行失败');
+    }
+  }
+
+  Future<bool> cancelExec(String execId) async {
+    if (!_isAndroid || execId.trim().isEmpty) return false;
+    try {
+      final cancelled = await _channel.invokeMethod<bool>('cancelExec', {
+        'execId': execId.trim(),
+      });
+      return cancelled == true;
+    } on PlatformException catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AndroidProotService',
+        operation: 'cancelExec',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  Future<int> cancelAll() async {
+    if (!_isAndroid) return 0;
+    try {
+      final count = await _channel.invokeMethod<int>('cancelAll');
+      return count ?? 0;
+    } on PlatformException catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'AndroidProotService',
+        operation: 'cancelAll',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return 0;
+    } on MissingPluginException {
+      return 0;
     }
   }
 }
