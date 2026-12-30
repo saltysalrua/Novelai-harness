@@ -100,6 +100,7 @@ class ParametersPage extends StatefulWidget {
 class _ParametersPageState extends State<ParametersPage> {
   static final Listenable _emptyListenable = Listenable.merge(const []);
 
+  bool _listening = false;
   late final TextEditingController _seedController;
   late final ValueNotifier<_ParametersSnapshot> _paramsNotifier;
   late final ValueNotifier<_ResolutionSnapshot> _resolutionNotifier;
@@ -133,12 +134,9 @@ class _ParametersPageState extends State<ParametersPage> {
       defaultOpusFreeLock: vm.config.opusFreeMode,
       isRatioMpMode: vm.layout.resolutionRatioMpMode,
       opusFreeLocked: vm.layout.resolutionOpusFreeLocked,
-      favoriteResolutions: List<ResolutionEntry>.of(
-        vm.workbench.favoriteResolutions,
-      ),
-      recentResolutions: List<ResolutionEntry>.of(
-        vm.workbench.recentResolutions,
-      ),
+      // 收藏与近期记录按写时复制更新，复用配置中的列表，避免每次通知都分配副本。
+      favoriteResolutions: vm.workbench.favoriteResolutions,
+      recentResolutions: vm.workbench.recentResolutions,
     );
   }
 
@@ -152,13 +150,6 @@ class _ParametersPageState extends State<ParametersPage> {
     vm.workbench.removeListener(_onWorkbenchChanged);
     vm.comfyUi.removeListener(_onComfyUiChanged);
     vm.layout.removeListener(_onLayoutChanged);
-  }
-
-  void _syncAllSnapshots() {
-    final vm = widget.viewModel;
-    _paramsNotifier.value = _readParams(vm);
-    _resolutionNotifier.value = _readResolution(vm);
-    _syncSeedFromViewModel();
   }
 
   void _onWorkbenchChanged() {
@@ -188,7 +179,20 @@ class _ParametersPageState extends State<ParametersPage> {
     _resolutionNotifier = ValueNotifier<_ResolutionSnapshot>(
       _readResolution(vm),
     );
-    _attachListeners(vm);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    if (_listening == enabled) return;
+    _listening = enabled;
+    if (enabled) {
+      _attachListeners(widget.viewModel);
+      _onWorkbenchChanged();
+    } else {
+      _detachListeners(widget.viewModel);
+    }
   }
 
   void _syncSeedFromViewModel() {
@@ -205,16 +209,16 @@ class _ParametersPageState extends State<ParametersPage> {
   @override
   void didUpdateWidget(covariant ParametersPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.viewModel != widget.viewModel) {
+    if (_listening && oldWidget.viewModel != widget.viewModel) {
       _detachListeners(oldWidget.viewModel);
       _attachListeners(widget.viewModel);
-      _syncAllSnapshots();
+      _onWorkbenchChanged();
     }
   }
 
   @override
   void dispose() {
-    _detachListeners(widget.viewModel);
+    if (_listening) _detachListeners(widget.viewModel);
     _seedController.dispose();
     _paramsNotifier.dispose();
     _resolutionNotifier.dispose();
@@ -225,10 +229,8 @@ class _ParametersPageState extends State<ParametersPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final viewModel = widget.viewModel;
-    // 隐藏页暂停表单订阅；重新激活时立即读取最新参数。
-    final tickerEnabled = TickerMode.valuesOf(context).enabled;
     Listenable gate(Listenable source) =>
-        tickerEnabled ? source : _emptyListenable;
+        _listening ? source : _emptyListenable;
 
     final resolutionPicker = ListenableBuilder(
       listenable: gate(_resolutionNotifier),
@@ -321,8 +323,7 @@ class _ParametersPageState extends State<ParametersPage> {
               min: 1,
               max: 50,
               enabled: !params.isMediumEffort,
-              onChanged: (v) =>
-                  viewModel.updateParams(params.copyWith(steps: v)),
+              onChanged: viewModel.workbench.setSteps,
             ),
             const SizedBox(height: AppSpacing.lg),
             AppNumberSlider(
@@ -331,8 +332,7 @@ class _ParametersPageState extends State<ParametersPage> {
               min: 1.0,
               max: 15.0,
               fractionDigits: 1,
-              onChanged: (v) =>
-                  viewModel.updateParams(params.copyWith(scale: v)),
+              onChanged: viewModel.workbench.setScale,
             ),
             const SizedBox(height: 18),
             ParametersSeedAndSamplerRow(

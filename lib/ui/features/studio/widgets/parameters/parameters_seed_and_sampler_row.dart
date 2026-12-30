@@ -120,9 +120,7 @@ class _ParametersSeedAndSamplerRowState
                   labelOf: (s) => s.label,
                   iconOf: (s) => Icons.tune_rounded,
                   enabled: !params.isMediumEffort,
-                  onChanged: (s) => widget.viewModel.updateParams(
-                    params.copyWith(sampler: s),
-                  ),
+                  onChanged: widget.viewModel.workbench.setSampler,
                 ),
               ],
             ),
@@ -190,20 +188,14 @@ class _SeedInputFieldBox extends StatelessWidget {
               ),
               onChanged: (val) {
                 final trimmed = val.trim();
-                if (trimmed.isEmpty) {
-                  if (params.seed != -1) {
-                    viewModel.updateParams(params.copyWith(seed: -1));
-                  }
-                } else {
-                  final parsed = int.tryParse(trimmed);
-                  if (parsed != null && parsed != params.seed) {
-                    viewModel.updateParams(params.copyWith(seed: parsed));
-                  }
+                final seed = trimmed.isEmpty ? -1 : int.tryParse(trimmed);
+                if (seed != null && seed != viewModel.params.seed) {
+                  viewModel.workbench.setSeed(seed);
                 }
               },
               onSubmitted: (val) {
                 final parsed = int.tryParse(val.trim());
-                viewModel.updateParams(params.copyWith(seed: parsed ?? -1));
+                viewModel.workbench.setSeed(parsed ?? -1);
               },
             ),
           ),

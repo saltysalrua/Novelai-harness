@@ -137,7 +137,8 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
           AppPanelReveal(
             visible: widget.error == null,
             enableBlur: false,
-            maintainState: false,
+            // 校验失败时立即移除无效预览，恢复有效后仍保留展开动画。
+            closeDuration: Duration.zero,
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Column(
@@ -152,9 +153,7 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
                   ),
                   SelectableText(
                     widget.preview,
-                    key: widget.error == null
-                        ? const ValueKey('image-save-preview')
-                        : null,
+                    key: const ValueKey('image-save-preview'),
                     style: AppTheme.monoStyle(
                       fontSize: 12,
                       color: context.colors.textSecondary,

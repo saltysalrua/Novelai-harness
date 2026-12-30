@@ -43,8 +43,7 @@ class ParametersAdvancedSection extends StatelessWidget {
             max: 1.0,
             fractionDigits: 2,
             enabled: !params.isMediumEffort,
-            onChanged: (v) =>
-                viewModel.updateParams(params.copyWith(cfgRescale: v)),
+            onChanged: viewModel.workbench.setCfgRescale,
           ),
           const SizedBox(height: AppSpacing.md),
           AppSectionHeader(
@@ -57,8 +56,7 @@ class ParametersAdvancedSection extends StatelessWidget {
             items: NoiseSchedule.values,
             labelOf: (n) => n.label,
             iconOf: (n) => Icons.waves_rounded,
-            onChanged: (n) =>
-                viewModel.updateParams(params.copyWith(noiseSchedule: n)),
+            onChanged: viewModel.workbench.setNoiseSchedule,
           ),
           const SizedBox(height: AppSpacing.md),
           ListenableBuilder(
