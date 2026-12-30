@@ -229,6 +229,7 @@ const List<String> _allParams = [
   PresetParamKeys.sampler,
   PresetParamKeys.noiseSchedule,
   PresetParamKeys.qualityPreset,
+  PresetParamKeys.characterAiPosition,
 ];
 
 /// Agent 预设 (Preset) 数据模型
@@ -426,6 +427,7 @@ class BuiltinPresets {
       PresetParamKeys.steps,
       PresetParamKeys.scale,
       PresetParamKeys.sampler,
+      PresetParamKeys.characterAiPosition,
     ],
     isBuiltin: true,
   );
@@ -452,6 +454,7 @@ class BuiltinPresets {
       PresetParamKeys.steps,
       PresetParamKeys.scale,
       PresetParamKeys.cfgRescale,
+      PresetParamKeys.characterAiPosition,
     ],
     isBuiltin: true,
   );

@@ -684,5 +684,66 @@ You are an expert in cinematic lighting, rim light, and ambient color harmony.''
         );
       },
     );
+
+    test(
+      'all built-in presets allow character_ai_position and NovelAiUpdateParamsTool honors preset whitelist',
+      () async {
+        for (final builtin in BuiltinPresets.all) {
+          expect(
+            builtin.isParamModifiable(PresetParamKeys.characterAiPosition),
+            isTrue,
+            reason: '内置预设 ${builtin.id} 应允许修改 character_ai_position',
+          );
+        }
+        expect(
+          BuiltinPresets.v5Architect.allowedModifiableParams.toSet(),
+          equals(PresetParamKeys.all.toSet()),
+        );
+        expect(
+          BuiltinPresets.freeCreator.allowedModifiableParams.toSet(),
+          equals(PresetParamKeys.all.toSet()),
+        );
+
+        // 内置预设下允许将 character_ai_position 从 false 恢复为 true
+        var params = const NaiGenerationParams(
+          prompt: '1girl',
+          characterAiPosition: false,
+        );
+        final builtinTool = NovelAiUpdateParamsTool(
+          getCurrentParams: () => params,
+          onUpdateParams: (updated) => params = updated,
+          permissionChecker: BuiltinPresets.v5Architect.isParamModifiable,
+        );
+        final okRes = await builtinTool.execute('call_ai_pos_ok', {
+          'character_ai_position': true,
+        });
+        expect(okRes.isError, isFalse);
+        expect(params.characterAiPosition, isTrue);
+
+        // 自定义预设未开放 character_ai_position 时仍拦截
+        const restrictedPreset = AgentPreset(
+          id: 'restricted-pos',
+          name: 'Restricted',
+          description: '',
+          systemPrompt: '',
+          enabledToolNames: [PresetToolKeys.updateParams],
+          allowedModifiableParams: [PresetParamKeys.prompt],
+        );
+        var restrictedParams = const NaiGenerationParams(
+          prompt: '1girl',
+          characterAiPosition: false,
+        );
+        final restrictedTool = NovelAiUpdateParamsTool(
+          getCurrentParams: () => restrictedParams,
+          onUpdateParams: (updated) => restrictedParams = updated,
+          permissionChecker: restrictedPreset.isParamModifiable,
+        );
+        final blockedRes = await restrictedTool.execute('call_ai_pos_blocked', {
+          'character_ai_position': true,
+        });
+        expect(blockedRes.isError, isTrue);
+        expect(restrictedParams.characterAiPosition, isFalse);
+      },
+    );
   });
 }
