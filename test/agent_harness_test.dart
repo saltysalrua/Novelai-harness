@@ -8,6 +8,7 @@ import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
 import 'package:novelai_harness/core/harness/providers/cache_stats.dart';
 import 'package:novelai_harness/core/harness/providers/llm_provider.dart';
 import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 
 import 'helpers/fake_agent_harness.dart';
@@ -1453,6 +1454,204 @@ void main() {
         expect(deltaMsg.content, isEmpty);
         expect(deltaMsg.removedToolNames, isEmpty);
         expect(deltaMsg.addedTools.map((t) => t.name), ['secondary_tool']);
+      },
+    );
+
+    test(
+      '同回合 describe_tools 挂载二级工具后在下一轮立即可见且不插入非法 system_input 或重复增量',
+      () async {
+        final registry = ToolRegistry()
+          ..register(
+            _NamedTestTool(
+              name: 'secondary_tool',
+              description: 'Secondary tool',
+            ),
+          );
+        var callCount = 0;
+        final provider = _MidConversationCapableMockProvider(
+          modelId: 'gemini-4-neon',
+          onRequest: (messages, tools, disableToolCalling) {
+            callCount++;
+            if (callCount == 1) {
+              return [
+                ToolCallEvent(
+                  const ToolCall(
+                    id: 'call_desc',
+                    name: 'describe_tools',
+                    arguments: {
+                      'names': ['secondary_tool'],
+                    },
+                  ),
+                ),
+              ];
+            }
+            if (callCount == 2) {
+              return [
+                ToolCallEvent(
+                  const ToolCall(
+                    id: 'call_sec',
+                    name: 'secondary_tool',
+                    arguments: {},
+                  ),
+                ),
+              ];
+            }
+            return [ContentDeltaEvent('all done')];
+          },
+        );
+        final preset = AgentPreset(
+          id: 'compact-mid-loop',
+          name: 'Compact Mid Loop',
+          description: '',
+          systemPrompt: 'Compact prompt',
+          enabledToolNames: const ['describe_tools', 'secondary_tool'],
+        );
+        final harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: preset,
+        )..compactToolSurface = true;
+        registry.register(
+          DescribeToolsTool(
+            registry: registry,
+            isToolAllowed: harness.isToolExecutionAllowed,
+            onToolsDescribed: (described) {
+              harness.mountSecondaryTools(described.map((t) => t.name));
+            },
+          ),
+        );
+
+        await harness.send('请调用二级工具').toList();
+        expect(provider.capturedRequests, hasLength(3));
+        // Round 1 仅含主工具
+        expect(provider.capturedRequests[0].tools.map((t) => t.name), [
+          'describe_tools',
+        ]);
+        // Round 2 同一回合内直接提升至 activeTools，且不在 tool 结果后插入 sys_delta_
+        expect(provider.capturedRequests[1].tools.map((t) => t.name), [
+          'describe_tools',
+          'secondary_tool',
+        ]);
+        expect(
+          provider.capturedRequests[1].messages.where(
+            (m) => m.id.startsWith('sys_delta_'),
+          ),
+          isEmpty,
+        );
+
+        // 下一轮用户消息不应为已提升的 secondary_tool 重复注入 addedTools
+        await harness.send('继续下一轮').toList();
+        expect(provider.capturedRequests, hasLength(4));
+        expect(
+          provider.capturedRequests[3].messages.where(
+            (m) => m.id.startsWith('sys_delta_'),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      '队列中的 steering 与 follow-up 用户消息正确重锚 addedTools 并位于 user 边界',
+      () async {
+        final registry = ToolRegistry()
+          ..register(
+            _NamedTestTool(
+              name: 'secondary_tool',
+              description: 'Secondary tool',
+            ),
+          )
+          ..register(
+            _NamedTestTool(
+              name: 'third_tool',
+              description: 'Third tool',
+            ),
+          );
+        late AgentHarness harness;
+        var callCount = 0;
+        final provider = _MidConversationCapableMockProvider(
+          modelId: 'gemini-4-neon',
+          onRequest: (messages, tools, disableToolCalling) {
+            callCount++;
+            if (callCount == 1) {
+              // 在工具执行期间挂载二级工具并排队一条 steering
+              return [
+                ToolCallEvent(
+                  const ToolCall(
+                    id: 'call_desc_steer',
+                    name: 'describe_tools',
+                    arguments: {
+                      'names': ['secondary_tool'],
+                    },
+                  ),
+                ),
+              ];
+            }
+            if (callCount == 2) {
+              // 本轮回复结束前挂载 third_tool 并排队 follow-up
+              harness.mountSecondaryTools(['third_tool']);
+              harness.enqueueFollowUp('跟进消息');
+              return [ContentDeltaEvent('steer handled')];
+            }
+            return [ContentDeltaEvent('follow-up handled')];
+          },
+        );
+        final preset = AgentPreset(
+          id: 'compact-queue',
+          name: 'Compact Queue',
+          description: '',
+          systemPrompt: 'Compact prompt',
+          enabledToolNames: const [
+            'describe_tools',
+            'secondary_tool',
+            'third_tool',
+          ],
+        );
+        harness = AgentHarness(
+          tools: registry,
+          provider: provider,
+          initialPreset: preset,
+        )..compactToolSurface = true;
+        registry.register(
+          DescribeToolsTool(
+            registry: registry,
+            isToolAllowed: harness.isToolExecutionAllowed,
+            onToolsDescribed: (described) {
+              harness.mountSecondaryTools(described.map((t) => t.name));
+              harness.enqueueSteering('中途插话');
+            },
+          ),
+        );
+
+        await harness.send('首轮请求').toList();
+        expect(provider.capturedRequests, hasLength(3));
+
+        // Round 2 (steering 边界): sys_delta_ 紧贴在 steering user 消息之前，包含 secondary_tool
+        final req2 = provider.capturedRequests[1];
+        expect(req2.tools.map((t) => t.name), ['describe_tools']);
+        final delta2Idx = req2.messages.indexWhere(
+          (m) => m.id.startsWith('sys_delta_'),
+        );
+        expect(delta2Idx, greaterThan(0));
+        expect(req2.messages[delta2Idx].addedTools.map((t) => t.name), [
+          'secondary_tool',
+        ]);
+        expect(req2.messages[delta2Idx + 1].role, AgentRole.user);
+        expect(req2.messages[delta2Idx + 1].content, '中途插话');
+
+        // Round 3 (follow-up 边界): 新的 sys_delta_ 紧贴在 follow-up user 消息之前，包含 third_tool
+        final req3 = provider.capturedRequests[2];
+        final deltas3 = [
+          for (var i = 0; i < req3.messages.length; i++)
+            if (req3.messages[i].id.startsWith('sys_delta_')) i,
+        ];
+        expect(deltas3, hasLength(2));
+        final lastDeltaIdx = deltas3.last;
+        expect(req3.messages[lastDeltaIdx].addedTools.map((t) => t.name), [
+          'third_tool',
+        ]);
+        expect(req3.messages[lastDeltaIdx + 1].role, AgentRole.user);
+        expect(req3.messages[lastDeltaIdx + 1].content, '跟进消息');
       },
     );
 

@@ -460,15 +460,17 @@ class AgentHarness {
     return msgId;
   }
 
-  void _drainSteeringQueue() {
+  String? _drainSteeringQueue() {
+    String? lastMsgId;
     for (final input in _inputQueue.drainSteering()) {
-      _appendUserMessage(
+      lastMsgId = _appendUserMessage(
         input.text,
         images: input.images,
         files: input.files,
         llmContext: input.llmContext,
       );
     }
+    return lastMsgId;
   }
 
   Stream<HarnessEvent> _send(
@@ -540,10 +542,22 @@ class AgentHarness {
         useMidConv: useMidConv,
         providerAnchorKey: _currentProviderAnchorKey,
       );
-      final systemPrompt = anchor.systemPrompt;
-      final activeTools = anchor.activeTools;
+      var systemPrompt = anchor.systemPrompt;
+      var activeTools = anchor.activeTools;
       final allowedToolNames = enabledTools.map((tool) => tool.name).toSet();
       _activeAllowedToolNames = allowedToolNames;
+
+      void reanchorForUserBoundary(String userMsgId) {
+        final refreshed = _anchor.resolveTurnAnchor(
+          userMsgId: userMsgId,
+          liveSystemPrompt: buildSystemPrompt(currentPreset),
+          liveActiveTools: _resolveProviderTools(enabledTools),
+          useMidConv: useMidConv,
+          providerAnchorKey: _currentProviderAnchorKey,
+        );
+        systemPrompt = refreshed.systemPrompt;
+        activeTools = refreshed.activeTools;
+      }
 
       var overflowRecoveryAttempted = false;
       var completedToolTurns = 0;
@@ -623,13 +637,17 @@ class AgentHarness {
           if (toolCalls.isEmpty || wrapUpMode) {
             yield TurnEndEvent(assistantMsg);
             if (_inputQueue.hasSteering) {
-              _drainSteeringQueue();
+              final drainedUserId = _drainSteeringQueue();
+              if (drainedUserId != null) {
+                reanchorForUserBoundary(drainedUserId);
+              }
               onContextChanged?.call();
               continue;
             }
             break;
           }
 
+          final mountedCountBefore = _anchor.mountedSecondaryToolNames.length;
           yield* HarnessToolExecutor.executeBatch(
             toolCalls: toolCalls,
             truncatedReason: truncatedReason,
@@ -648,8 +666,17 @@ class AgentHarness {
 
           completedToolTurns++;
           if (_inputQueue.hasSteering) {
-            _drainSteeringQueue();
+            final drainedUserId = _drainSteeringQueue();
+            if (drainedUserId != null) {
+              reanchorForUserBoundary(drainedUserId);
+            }
             onContextChanged?.call();
+          } else if (_anchor.mountedSecondaryToolNames.length !=
+              mountedCountBefore) {
+            activeTools = _anchor.promoteMidLoopTools(
+              _resolveProviderTools(enabledTools),
+              useMidConv: useMidConv,
+            );
           }
 
           if (completedToolTurns >= maxTurns) {
@@ -670,12 +697,13 @@ class AgentHarness {
         if (run.isCancelled) return;
         final nextFollowUp = _inputQueue.takeNextFollowUp();
         if (nextFollowUp != null) {
-          _appendUserMessage(
+          final followUpMsgId = _appendUserMessage(
             nextFollowUp.text,
             images: nextFollowUp.images,
             files: nextFollowUp.files,
             llmContext: nextFollowUp.llmContext,
           );
+          reanchorForUserBoundary(followUpMsgId);
           completedToolTurns = 0;
           wrapUpMode = false;
           onContextChanged?.call();
