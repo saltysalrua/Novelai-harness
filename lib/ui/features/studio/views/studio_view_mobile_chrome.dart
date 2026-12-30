@@ -244,33 +244,66 @@ class _MobileStatusPill extends StatefulWidget {
 }
 
 class _MobileStatusPillState extends State<_MobileStatusPill> {
+  static final Listenable _emptyListenable = Listenable.merge(const []);
+
+  late final ValueNotifier<({bool isFree, bool isV5})> _workbenchStatusNotifier;
   late Listenable _listenable;
+
+  static ({bool isFree, bool isV5}) _readWorkbenchStatus(
+    StudioViewModel viewModel,
+  ) => (
+    isFree: viewModel.estimatedGenerationCost == 0,
+    isV5: viewModel.params.model.isV5,
+  );
 
   Listenable _buildListenable() => Listenable.merge([
     widget.viewModel,
-    widget.viewModel.workbench,
+    _workbenchStatusNotifier,
     widget.viewModel.comfyUi,
   ]);
+
+  void _syncWorkbenchStatus() {
+    final next = _readWorkbenchStatus(widget.viewModel);
+    if (_workbenchStatusNotifier.value != next) {
+      _workbenchStatusNotifier.value = next;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _workbenchStatusNotifier = ValueNotifier<({bool isFree, bool isV5})>(
+      _readWorkbenchStatus(widget.viewModel),
+    );
     _listenable = _buildListenable();
+    widget.viewModel.workbench.addListener(_syncWorkbenchStatus);
   }
 
   @override
   void didUpdateWidget(covariant _MobileStatusPill oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.viewModel != widget.viewModel) {
+      oldWidget.viewModel.workbench.removeListener(_syncWorkbenchStatus);
+      _syncWorkbenchStatus();
       _listenable = _buildListenable();
+      widget.viewModel.workbench.addListener(_syncWorkbenchStatus);
     }
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.workbench.removeListener(_syncWorkbenchStatus);
+    _workbenchStatusNotifier.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final viewModel = widget.viewModel;
     return ListenableBuilder(
-      listenable: _listenable,
+      listenable: TickerMode.valuesOf(context).enabled
+          ? _listenable
+          : _emptyListenable,
       builder: (context, _) {
         final colors = context.colors;
         final l10n = context.l10n;

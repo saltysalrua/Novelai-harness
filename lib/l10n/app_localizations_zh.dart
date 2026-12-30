@@ -1328,6 +1328,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get charPromptDeleteTooltip => '删除该角色';
 
   @override
+  String get charPromptExpandTooltip => '展开角色';
+
+  @override
+  String get charPromptCollapseTooltip => '收起角色';
+
+  @override
   String get charPromptEnable => '启用';
 
   @override

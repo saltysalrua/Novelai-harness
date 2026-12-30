@@ -2558,6 +2558,18 @@ abstract class AppLocalizations {
   /// **'删除该角色'**
   String get charPromptDeleteTooltip;
 
+  /// No description provided for @charPromptExpandTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开角色'**
+  String get charPromptExpandTooltip;
+
+  /// No description provided for @charPromptCollapseTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起角色'**
+  String get charPromptCollapseTooltip;
+
   /// No description provided for @charPromptEnable.
   ///
   /// In zh, this message translates to:

@@ -102,8 +102,8 @@ class _ParametersSeedAndSamplerRowState
             ],
           ),
         ),
-        const SizedBox(width: AppSpacing.smMd),
-        if (widget.showSampler)
+        if (widget.showSampler) ...[
+          const SizedBox(width: AppSpacing.smMd),
           Expanded(
             flex: 6,
             child: Column(
@@ -127,6 +127,7 @@ class _ParametersSeedAndSamplerRowState
               ],
             ),
           ),
+        ],
       ],
     );
   }

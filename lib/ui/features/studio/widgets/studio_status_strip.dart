@@ -905,11 +905,17 @@ class _DockAccountStatusRow extends StatelessWidget {
                   ),
                 ],
               ),
-              if (showStamina) ...[
-                Container(width: 1, height: 12, color: colors.borderDefault),
-                Row(
+              AppMorphVisibility(
+                visible: showStamina,
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Container(
+                      width: 1,
+                      height: 12,
+                      color: colors.borderDefault,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
                     Text(
                       l10n.v5Stamina,
                       style: TextStyle(
@@ -941,7 +947,7 @@ class _DockAccountStatusRow extends StatelessWidget {
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
         ),

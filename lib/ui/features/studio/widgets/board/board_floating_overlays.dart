@@ -50,6 +50,7 @@ class BoardFloatingOverlays extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final safePadding = MediaQuery.paddingOf(context);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -63,9 +64,9 @@ class BoardFloatingOverlays extends StatelessWidget {
 
         // 顶部居中浮动工具坞
         Positioned(
-          top: 14,
-          left: 12,
-          right: 12,
+          top: 14 + safePadding.top,
+          left: 12 + safePadding.left,
+          right: 12 + safePadding.right,
           child: Center(
             child: BoardAnnotationToolbar(
               toolMode: toolMode,
@@ -83,8 +84,8 @@ class BoardFloatingOverlays extends StatelessWidget {
 
         // 底部右下角操作浮动坞
         Positioned(
-          bottom: 18,
-          right: 18,
+          bottom: 18 + safePadding.bottom,
+          right: 18 + safePadding.right,
           child: AppFloatingDock(
             padding: const EdgeInsets.all(AppSpacing.xs),
             child: Row(

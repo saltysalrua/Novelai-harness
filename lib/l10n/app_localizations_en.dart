@@ -1408,6 +1408,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get charPromptDeleteTooltip => 'Delete character';
 
   @override
+  String get charPromptExpandTooltip => 'Expand character';
+
+  @override
+  String get charPromptCollapseTooltip => 'Collapse character';
+
+  @override
   String get charPromptEnable => 'Enable';
 
   @override

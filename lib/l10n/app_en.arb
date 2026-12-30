@@ -706,6 +706,8 @@
   "charPromptNameHint": "Character name (optional)",
   "charPromptSaveToLibraryTooltip": "Save character to prompt library",
   "charPromptDeleteTooltip": "Delete character",
+  "charPromptExpandTooltip": "Expand character",
+  "charPromptCollapseTooltip": "Collapse character",
   "charPromptEnable": "Enable",
   "charPromptDisable": "Disable",
   "charPromptPromptHint": "Character prompt, e.g.: 1girl, silver hair, twintails, smile...",

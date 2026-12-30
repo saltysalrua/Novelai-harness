@@ -216,26 +216,39 @@ class StudioNarrowLayout extends StatelessWidget {
               ),
 
               // 2. 底部双圆点舞台指示器 (软键盘展开/批注/覆盖层时自动让出)
-              if (!hasAnyFullOverlay && showStageChrome)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Builder(
-                    builder: (dotContext) {
-                      if (MediaQuery.viewInsetsOf(dotContext).bottom > 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                          child: Center(child: stageIndicator),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Builder(
+                  builder: (dotContext) {
+                    final isVisible =
+                        !hasAnyFullOverlay &&
+                        showStageChrome &&
+                        MediaQuery.viewInsetsOf(dotContext).bottom <= 0;
+                    return IgnorePointer(
+                      ignoring: !isVisible,
+                      child: AppPanelReveal(
+                        visible: isVisible,
+                        animateSize: false,
+                        openDuration: AppMotionDurations.fast,
+                        closeDuration: AppMotionDurations.quick,
+                        slideOffset: AppMotionDistances.base,
+                        enableBlur: false,
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.xs,
+                            ),
+                            child: Center(child: stageIndicator),
+                          ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
+              ),
 
               // 3. 覆盖层 A：移动端全屏创作页 (首次打开后永久保活，保留提示词/参数/参考滚动与输入)
               if (hasMountedMobileComposer)

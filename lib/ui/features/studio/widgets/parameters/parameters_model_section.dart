@@ -46,96 +46,109 @@ class ParametersModelSection extends StatelessWidget {
               : null,
           onChanged: viewModel.selectModel,
         ),
-        if (params.supportsEffort) ...[
-          const SizedBox(height: AppSpacing.md),
-          AppSectionHeader(title: l10n.paramsEffort, padding: EdgeInsets.zero),
-          const SizedBox(height: AppSpacing.sm),
-          AppSegmentedCardBar<NaiEffort>(
-            items: [
-              AppSegmentedItem(
-                value: NaiEffort.high,
-                label: l10n.paramsEffortHigh,
+        AppPanelReveal(
+          visible: params.supportsEffort,
+          openDuration: AppMotionDurations.fast,
+          closeDuration: AppMotionDurations.quick,
+          slideOffset: AppMotionDistances.base,
+          enableBlur: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: AppSpacing.md),
+              AppSectionHeader(
+                title: l10n.paramsEffort,
+                padding: EdgeInsets.zero,
               ),
-              AppSegmentedItem(
-                value: NaiEffort.medium,
-                label: l10n.paramsEffortMedium,
+              const SizedBox(height: AppSpacing.sm),
+              AppSegmentedCardBar<NaiEffort>(
+                items: [
+                  AppSegmentedItem(
+                    value: NaiEffort.high,
+                    label: l10n.paramsEffortHigh,
+                  ),
+                  AppSegmentedItem(
+                    value: NaiEffort.medium,
+                    label: l10n.paramsEffortMedium,
+                  ),
+                ],
+                selectedValue: params.effectiveEffort,
+                expand: true,
+                enabled: !params.isEffortForcedByPreciseReference,
+                onValueChanged: params.isEffortForcedByPreciseReference
+                    ? null
+                    : viewModel.setEffort,
               ),
-            ],
-            selectedValue: params.effectiveEffort,
-            expand: true,
-            enabled: !params.isEffortForcedByPreciseReference,
-            onValueChanged: params.isEffortForcedByPreciseReference
-                ? null
-                : viewModel.setEffort,
-          ),
-          AppPanelReveal(
-            visible: params.isEffortForcedByPreciseReference,
-            openDuration: AppMotionDurations.fast,
-            closeDuration: AppMotionDurations.quick,
-            slideOffset: AppMotionDistances.base,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.smMd,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colors.warning.withValues(
-                    alpha: AppOpacity.tintSubtle,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: context.colors.warning.withValues(
-                      alpha: AppOpacity.borderSubtle,
+              AppPanelReveal(
+                visible: params.isEffortForcedByPreciseReference,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.smMd,
+                      vertical: 7,
                     ),
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 14,
-                      color: context.colors.warning,
-                    ),
-                    const SizedBox(width: AppSpacing.xsSm),
-                    Expanded(
-                      child: Text(
-                        l10n.paramsEffortForcedByReferenceHint,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          height: 1.4,
-                          color: context.colors.textPrimary,
+                    decoration: BoxDecoration(
+                      color: context.colors.warning.withValues(
+                        alpha: AppOpacity.tintSubtle,
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      border: Border.all(
+                        color: context.colors.warning.withValues(
+                          alpha: AppOpacity.borderSubtle,
                         ),
                       ),
                     ),
-                  ],
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          size: 14,
+                          color: context.colors.warning,
+                        ),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        Expanded(
+                          child: Text(
+                            l10n.paramsEffortForcedByReferenceHint,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: context.colors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          AppPanelReveal(
-            visible: params.isMediumEffort,
-            openDuration: AppMotionDurations.fast,
-            closeDuration: AppMotionDurations.quick,
-            slideOffset: AppMotionDistances.base,
-            enableBlur: false,
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Text(
-                l10n.paramsEffortMediumHint,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: context.colors.textSecondary,
+              AppPanelReveal(
+                visible: params.isMediumEffort,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    l10n.paramsEffortMediumHint,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
