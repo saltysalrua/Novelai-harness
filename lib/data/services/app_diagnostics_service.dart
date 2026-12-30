@@ -115,7 +115,7 @@ class AppDiagnosticsService {
       buf.writeln('');
       buf.writeln('=== Storage Directories (Redacted) ===');
       for (final dir in snapshot.directories) {
-        final value = dir.available ? dir.path : '(unavailable)';
+        final value = dir.available ? redactPath(dir.path) : '(unavailable)';
         buf.writeln('${dir.key}: $value');
       }
       buf.writeln('');
@@ -123,7 +123,9 @@ class AppDiagnosticsService {
       if (snapshot.isSecretStoreHealthy) {
         buf.writeln('Status: Healthy');
       } else {
-        buf.writeln('Status: Warning (${snapshot.secretStoreWarning})');
+        buf.writeln(
+          'Status: Warning (${redactText(snapshot.secretStoreWarning!)})',
+        );
       }
     }
 
@@ -161,12 +163,17 @@ class AppDiagnosticsService {
           ? null
           : {
               'directories': [
-                for (final dir in snapshot.directories) dir.toJson(),
+                for (final dir in snapshot.directories)
+                  {
+                    'key': dir.key,
+                    'path': redactPath(dir.path),
+                    'available': dir.available,
+                  },
               ],
               'secretStore': {
                 'healthy': snapshot.isSecretStoreHealthy,
                 if (snapshot.secretStoreWarning != null)
-                  'warning': snapshot.secretStoreWarning,
+                  'warning': redactText(snapshot.secretStoreWarning!),
               },
             },
       'logs': [

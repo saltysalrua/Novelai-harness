@@ -7005,4 +7005,81 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get devBoardGroupBusinessStudioControls =>
       'Business · Studio Controls';
+
+  @override
+  String get devBoardMirrorResolutionWatermarkTitle =>
+      'Resolution & Watermark Pads (Mirror)';
+
+  @override
+  String get devBoardMirrorResolutionPadLabel => 'Resolution';
+
+  @override
+  String devBoardMirrorWatermarkPadLabel(int x, int y) {
+    return 'Watermark ($x%, $y%)';
+  }
+
+  @override
+  String get devBoardMirrorWatermarkOpacity => 'Watermark Opacity';
+
+  @override
+  String get devBoardMirrorPromptComboTitle => 'Prompt Combo Card (Mirror)';
+
+  @override
+  String get devBoardMirrorPromptComboSampleName => 'Golden Hour Rim Lighting';
+
+  @override
+  String get devBoardMirrorCategoryAll => 'All Categories';
+
+  @override
+  String get devBoardMirrorCategoryStyle => 'Style';
+
+  @override
+  String get devBoardMirrorCategoryCharacter => 'Character';
+
+  @override
+  String get devBoardMirrorApplied => 'Applied';
+
+  @override
+  String get devBoardMirrorApplyCombo => 'Apply Combo';
+
+  @override
+  String get devBoardMirrorLibraryToolbarTitle =>
+      'Compact Mobile Library Toolbar & Inbox (Mirror)';
+
+  @override
+  String devBoardMirrorInboxCount(int count) {
+    return 'Inbox $count';
+  }
+
+  @override
+  String get devBoardMirrorSearchHint => 'Search presets & tags…';
+
+  @override
+  String get devBoardMirrorOrganizeInbox => 'Organize inbox';
+
+  @override
+  String get devBoardMirrorSortAsc => 'Sort A → Z';
+
+  @override
+  String get devBoardMirrorSortDesc => 'Sort Z → A';
+
+  @override
+  String get devBoardMirrorNewEntry => 'New entry';
+
+  @override
+  String devBoardMirrorEntryCounter(int index) {
+    return 'Custom Preset #$index';
+  }
+
+  @override
+  String get devBoardMirrorSampleEntrySunset => 'Sunset Rooftop';
+
+  @override
+  String get devBoardMirrorSampleEntryPortrait => 'Studio Portrait';
+
+  @override
+  String get devBoardMirrorSampleEntryRimLight => 'Rim Light Study';
+
+  @override
+  String get devBoardMirrorEmptyMatches => 'No matching demo entries';
 }

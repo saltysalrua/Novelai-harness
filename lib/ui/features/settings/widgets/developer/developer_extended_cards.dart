@@ -1033,6 +1033,7 @@ class _DeveloperSurfaceDropdownsShowcaseState
         AppSegmentedPillBar<int>(
           selectedValue: _popoverMode,
           variant: AppPillVariant.soft,
+          scrollable: true,
           items: const [
             AppSegmentedItem(value: 0, label: 'Fixed 32px'),
             AppSegmentedItem(value: 1, label: 'Var (3≤4)'),

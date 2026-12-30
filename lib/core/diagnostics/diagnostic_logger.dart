@@ -81,9 +81,9 @@ abstract final class DiagnosticLogger {
   static final List<void Function()> _listeners = <void Function()>[];
 
   // 必须在日志入队前处理，包括异常中的嵌入路径和 file: URI。
-  // 用户目录可能含空格，按下一层目录分隔符或外围界定符取完整用户名。
+  // 用户目录可能含空格或单引号（如 O'Connor），按下一层目录分隔符或外围界定符取完整用户名。
   static final RegExp _homeDirectoryPattern = RegExp(
-    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\][^/\\\r\n"'\)\]\},;]+''',
+    r'''(?:[A-Za-z]:)?[/\\](?:Users|home)[/\\](?:[^/\\\r\n"'\)\]\},;]|'(?![,\s;)\]}\r\n]|$))+''',
     caseSensitive: false,
   );
 
@@ -101,18 +101,24 @@ abstract final class DiagnosticLogger {
     caseSensitive: false,
   );
 
-  static final RegExp _authHeaderPattern = RegExp(
-    r'((?:proxy-authorization|authorization|x-goog-api-key|x-api-key|api-key|x-auth-token|set-cookie|cookie)\s*[:=]\s*)([^\r\n,;}\]]+)',
-    caseSensitive: false,
-  );
-
   static final RegExp _jsonSensitiveFieldPattern = RegExp(
     r'("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|token|secret|password|passphrase|proxy-authorization|authorization|x-goog-api-key|x-api-key|x-auth-token|set-cookie|cookie)"\s*:\s*")([^"]*)(")',
     caseSensitive: false,
   );
 
+  // Cookie / Set-Cookie 头常含多组以分号或逗号分隔的字段，需脱敏整段头值直至行尾或对象边界。
+  static final RegExp _cookieHeaderPattern = RegExp(
+    r'(\b(?:set-cookie|cookie)\s*[:=]\s*)([^\r\n"}]+)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _authHeaderPattern = RegExp(
+    r'(\b(?:proxy-authorization|authorization|x-goog-api-key|x-api-key|api-key|x-auth-token)\s*[:=]\s*)(?:(?:\[REDACTED\]|[^\r\n,;}\]])+)',
+    caseSensitive: false,
+  );
+
   static final RegExp _kvSensitivePattern = RegExp(
-    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|x-goog-api-key|proxy-authorization|x-auth-token|set-cookie|cookie|token|secret|password|passphrase)\s*[=:]\s*)([^\s&;,}\]]+)',
+    r'(\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|sync[_-]?token|auth[_-]?token|x-goog-api-key|proxy-authorization|x-auth-token|token|secret|password|passphrase)\s*[=:]\s*)(?:(?:\[REDACTED\]|[^\s&;,}\]])+)',
     caseSensitive: false,
   );
 
@@ -204,12 +210,16 @@ abstract final class DiagnosticLogger {
           (m) => '${m.group(1)}[REDACTED]@',
         )
         .replaceAllMapped(_queryKeyPattern, (m) => '${m.group(1)}[REDACTED]')
-        .replaceAllMapped(_authHeaderPattern, (m) => '${m.group(1)}[REDACTED]')
-        .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
         .replaceAllMapped(
           _jsonSensitiveFieldPattern,
           (m) => '${m.group(1)}[REDACTED]${m.group(3)}',
         )
+        .replaceAllMapped(
+          _cookieHeaderPattern,
+          (m) => '${m.group(1)}[REDACTED]',
+        )
+        .replaceAllMapped(_authHeaderPattern, (m) => '${m.group(1)}[REDACTED]')
+        .replaceAll(_bearerPattern, 'Bearer [REDACTED]')
         .replaceAllMapped(_kvSensitivePattern, (m) => '${m.group(1)}[REDACTED]')
         .replaceAll(_knownTokenPrefixPattern, '[REDACTED]');
 

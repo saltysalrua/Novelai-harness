@@ -234,8 +234,10 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
             logs: _entries,
           )
         : [
-            for (final e in runtimeMetadata.entries) '${e.key}: ${e.value}',
-            for (final log in _entries) log.formattedLine,
+            for (final e in runtimeMetadata.entries)
+              '${e.key}: ${DiagnosticLogger.sanitize(e.value)}',
+            for (final log in _entries)
+              DiagnosticLogger.sanitize(log.formattedLine),
           ].join('\n');
     await _copyText(text, context.l10n.aboutDiagnosticsCopied);
   }

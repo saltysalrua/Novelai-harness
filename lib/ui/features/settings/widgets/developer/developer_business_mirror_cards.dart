@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/cloud_sync_models.dart';
 import 'package:novelai_harness/data/models/llm_models.dart';
+import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/prompt_library_sync_models.dart';
 import 'package:novelai_harness/data/models/usage_ledger_models.dart';
+import 'package:novelai_harness/l10n/app_localizations.dart';
+import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
@@ -727,7 +730,12 @@ class _DeveloperStudioMirrorShowcaseState
   ];
   Timer? _streamTimer;
 
-  bool get _isOpusFree => _widthPx * _heightPx <= 1048576 && _steps <= 28;
+  bool get _isOpusFree => NaiGenerationParams(
+    prompt: '',
+    width: _widthPx,
+    height: _heightPx,
+    steps: _steps,
+  ).isOpusFree;
 
   @override
   void didUpdateWidget(covariant DeveloperStudioMirrorShowcase oldWidget) {
@@ -905,6 +913,7 @@ class _DeveloperStudioMirrorShowcaseState
         AppSegmentedPillBar<int>(
           selectedValue: _widthPx == 832 ? 0 : 1,
           variant: AppPillVariant.soft,
+          scrollable: true,
           items: const <AppSegmentedItem<int>>[
             AppSegmentedItem(value: 0, label: '832×1216 (Free)'),
             AppSegmentedItem(value: 1, label: '1216×1600 (Paid)'),
@@ -1108,6 +1117,18 @@ class DeveloperStudioControlsLibraryShowcase extends StatefulWidget {
       _DeveloperStudioControlsLibraryShowcaseState();
 }
 
+class _DemoLibraryMirrorEntry {
+  final String id;
+  final String category;
+  final String Function(AppLocalizations l10n) labelOf;
+
+  const _DemoLibraryMirrorEntry({
+    required this.id,
+    required this.category,
+    required this.labelOf,
+  });
+}
+
 class _DeveloperStudioControlsLibraryShowcaseState
     extends State<DeveloperStudioControlsLibraryShowcase> {
   final TextEditingController _libSearchController = TextEditingController();
@@ -1115,12 +1136,77 @@ class _DeveloperStudioControlsLibraryShowcaseState
   Offset _watermarkNorm = const Offset(0.85, 0.88);
   double _watermarkOpacity = 0.45;
   String _categoryFilter = 'all';
+  String _searchQuery = '';
+  bool _sortAscending = true;
   bool _comboApplied = false;
   int _inboxPending = 3;
+  int _customEntryCounter = 0;
+  late List<_DemoLibraryMirrorEntry> _demoEntries = <_DemoLibraryMirrorEntry>[
+    _DemoLibraryMirrorEntry(
+      id: 'sunset',
+      category: 'style',
+      labelOf: (l10n) => l10n.devBoardMirrorSampleEntrySunset,
+    ),
+    _DemoLibraryMirrorEntry(
+      id: 'portrait',
+      category: 'character',
+      labelOf: (l10n) => l10n.devBoardMirrorSampleEntryPortrait,
+    ),
+    _DemoLibraryMirrorEntry(
+      id: 'rim_light',
+      category: 'style',
+      labelOf: (l10n) => l10n.devBoardMirrorSampleEntryRimLight,
+    ),
+  ];
 
   int get _resWidth => 512 + (_resNorm.dx * 1024).round() ~/ 64 * 64;
   int get _resHeight => 512 + (_resNorm.dy * 1024).round() ~/ 64 * 64;
-  bool get _isOpusFree => _resWidth * _resHeight <= 1048576;
+  bool get _isOpusFree => NaiGenerationParams(
+    prompt: '',
+    width: _resWidth,
+    height: _resHeight,
+  ).isOpusFree;
+
+  void _toggleSortOrder() {
+    setState(() => _sortAscending = !_sortAscending);
+  }
+
+  void _addDemoEntry() {
+    setState(() {
+      _customEntryCounter++;
+      final entryIndex = _customEntryCounter;
+      final category = _categoryFilter == 'character' ? 'character' : 'style';
+      _demoEntries = <_DemoLibraryMirrorEntry>[
+        ..._demoEntries,
+        _DemoLibraryMirrorEntry(
+          id: 'custom_$entryIndex',
+          category: category,
+          labelOf: (l10n) => l10n.devBoardMirrorEntryCounter(entryIndex),
+        ),
+      ];
+    });
+  }
+
+  List<_DemoLibraryMirrorEntry> _visibleDemoEntries(AppLocalizations l10n) {
+    final q = _searchQuery.trim().toLowerCase();
+    final filtered = _demoEntries
+        .where((entry) {
+          if (_categoryFilter != 'all' && entry.category != _categoryFilter) {
+            return false;
+          }
+          if (q.isEmpty) return true;
+          return entry.labelOf(l10n).toLowerCase().contains(q);
+        })
+        .toList(growable: false);
+    filtered.sort((a, b) {
+      final cmp = a
+          .labelOf(l10n)
+          .toLowerCase()
+          .compareTo(b.labelOf(l10n).toLowerCase());
+      return _sortAscending ? cmp : -cmp;
+    });
+    return filtered;
+  }
 
   @override
   void didUpdateWidget(
@@ -1136,6 +1222,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
             ? const Offset(0.15, 0.85)
             : const Offset(0.85, 0.88);
         _comboApplied = !_comboApplied;
+        _sortAscending = !_sortAscending;
       });
     }
   }
@@ -1149,14 +1236,17 @@ class _DeveloperStudioControlsLibraryShowcaseState
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final l10n = context.l10n;
+    final visibleEntries = _visibleDemoEntries(l10n);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DeveloperSectionLabel(
-          title: 'ResolutionPadPicker & WatermarkPadPicker (Mirror)',
+          title: l10n.devBoardMirrorResolutionWatermarkTitle,
           trailing: AppBadge(
-            label: '$_resWidth×$_resHeight',
+            label:
+                '$_resWidth×$_resHeight · ${_isOpusFree ? l10n.opusFree : l10n.inpaintRequiresPoints}',
             variant: _isOpusFree
                 ? AppBadgeVariant.success
                 : AppBadgeVariant.warning,
@@ -1209,7 +1299,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                             left: AppSpacing.xsSm,
                             bottom: AppSpacing.xs,
                             child: Text(
-                              'Resolution',
+                              l10n.devBoardMirrorResolutionPadLabel,
                               style: TextStyle(
                                 fontSize: 10,
                                 color: colors.textMuted,
@@ -1271,7 +1361,10 @@ class _DeveloperStudioControlsLibraryShowcaseState
                             left: AppSpacing.xsSm,
                             bottom: AppSpacing.xs,
                             child: Text(
-                              'Watermark (${(_watermarkNorm.dx * 100).round()}%, ${(_watermarkNorm.dy * 100).round()}%)',
+                              l10n.devBoardMirrorWatermarkPadLabel(
+                                (_watermarkNorm.dx * 100).round(),
+                                (_watermarkNorm.dy * 100).round(),
+                              ),
                               style: AppTheme.monoStyle(
                                 fontSize: 9.5,
                                 color: colors.textMuted,
@@ -1289,7 +1382,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
         ),
         const SizedBox(height: AppSpacing.xsSm),
         AppNumberSlider(
-          title: 'Watermark Opacity',
+          title: l10n.devBoardMirrorWatermarkOpacity,
           value: _watermarkOpacity,
           min: 0.1,
           max: 1.0,
@@ -1298,7 +1391,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
           onChanged: (v) => setState(() => _watermarkOpacity = v),
         ),
         const SizedBox(height: AppSpacing.md),
-        const DeveloperSectionLabel(title: 'PromptComboCard (Mirror)'),
+        DeveloperSectionLabel(title: l10n.devBoardMirrorPromptComboTitle),
         AppSoftContainer(
           padding: const EdgeInsets.all(AppSpacing.smMd),
           child: Column(
@@ -1308,7 +1401,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                 children: [
                   Expanded(
                     child: Text(
-                      'Golden Hour Rim Lighting',
+                      l10n.devBoardMirrorPromptComboSampleName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1318,8 +1411,8 @@ class _DeveloperStudioControlsLibraryShowcaseState
                       ),
                     ),
                   ),
-                  const AppBadge(
-                    label: 'Style',
+                  AppBadge(
+                    label: l10n.devBoardMirrorCategoryStyle,
                     variant: AppBadgeVariant.primary,
                     shape: AppBadgeShape.pill,
                     animate: false,
@@ -1341,7 +1434,9 @@ class _DeveloperStudioControlsLibraryShowcaseState
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   AppActionButton(
-                    label: _comboApplied ? 'Applied' : 'Apply Combo',
+                    label: _comboApplied
+                        ? l10n.devBoardMirrorApplied
+                        : l10n.devBoardMirrorApplyCombo,
                     icon: _comboApplied
                         ? Icons.check_rounded
                         : Icons.auto_awesome_outlined,
@@ -1358,9 +1453,9 @@ class _DeveloperStudioControlsLibraryShowcaseState
         ),
         const SizedBox(height: AppSpacing.md),
         DeveloperSectionLabel(
-          title: 'Compact Mobile Library Toolbar & Inbox (Mirror)',
+          title: l10n.devBoardMirrorLibraryToolbarTitle,
           trailing: AppBadge(
-            label: 'Inbox $_inboxPending',
+            label: l10n.devBoardMirrorInboxCount(_inboxPending),
             variant: _inboxPending > 0
                 ? AppBadgeVariant.warning
                 : AppBadgeVariant.neutral,
@@ -1378,7 +1473,9 @@ class _DeveloperStudioControlsLibraryShowcaseState
                   Expanded(
                     child: AppSearchField(
                       controller: _libSearchController,
-                      hintText: 'Search presets & tags…',
+                      hintText: l10n.devBoardMirrorSearchHint,
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      onClear: () => setState(() => _searchQuery = ''),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
@@ -1386,7 +1483,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                     icon: Icons.inbox_outlined,
                     size: 32,
                     variant: AppIconButtonVariant.tonal,
-                    tooltip: 'Organize inbox',
+                    tooltip: l10n.devBoardMirrorOrganizeInbox,
                     onPressed: () => setState(
                       () => _inboxPending = _inboxPending > 0 ? 0 : 3,
                     ),
@@ -1400,31 +1497,70 @@ class _DeveloperStudioControlsLibraryShowcaseState
                     child: AppDropdown<String>(
                       value: _categoryFilter,
                       variant: AppDropdownVariant.chip,
-                      items: const [
-                        AppDropdownItem(value: 'all', label: 'All Categories'),
-                        AppDropdownItem(value: 'style', label: 'Style'),
-                        AppDropdownItem(value: 'character', label: 'Character'),
+                      items: [
+                        AppDropdownItem(
+                          value: 'all',
+                          label: l10n.devBoardMirrorCategoryAll,
+                        ),
+                        AppDropdownItem(
+                          value: 'style',
+                          label: l10n.devBoardMirrorCategoryStyle,
+                        ),
+                        AppDropdownItem(
+                          value: 'character',
+                          label: l10n.devBoardMirrorCategoryCharacter,
+                        ),
                       ],
                       onChanged: (v) => setState(() => _categoryFilter = v),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   AppIconButton(
-                    icon: Icons.sort_rounded,
+                    icon: _sortAscending
+                        ? Icons.arrow_upward_rounded
+                        : Icons.arrow_downward_rounded,
                     size: 28,
-                    variant: AppIconButtonVariant.ghost,
-                    tooltip: 'Sort',
-                    onPressed: () {},
+                    variant: AppIconButtonVariant.tonal,
+                    tooltip: _sortAscending
+                        ? l10n.devBoardMirrorSortAsc
+                        : l10n.devBoardMirrorSortDesc,
+                    onPressed: _toggleSortOrder,
                   ),
+                  const SizedBox(width: AppSpacing.xxs),
                   AppIconButton(
                     icon: Icons.add_rounded,
                     size: 28,
                     variant: AppIconButtonVariant.primary,
-                    tooltip: 'New entry',
-                    onPressed: () {},
+                    tooltip: l10n.devBoardMirrorNewEntry,
+                    onPressed: _addDemoEntry,
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.xsSm),
+              if (visibleEntries.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                  child: Text(
+                    l10n.devBoardMirrorEmptyMatches,
+                    style: TextStyle(fontSize: 11, color: colors.textMuted),
+                  ),
+                )
+              else
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    for (final entry in visibleEntries)
+                      AppBadge(
+                        label: entry.labelOf(l10n),
+                        variant: entry.category == 'style'
+                            ? AppBadgeVariant.primary
+                            : AppBadgeVariant.neutral,
+                        shape: AppBadgeShape.pill,
+                        animate: false,
+                      ),
+                  ],
+                ),
             ],
           ),
         ),

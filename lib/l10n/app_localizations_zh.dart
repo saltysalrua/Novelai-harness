@@ -6631,4 +6631,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardGroupBusinessStudioControls => '业务镜像 · 控件与词库';
+
+  @override
+  String get devBoardMirrorResolutionWatermarkTitle => '分辨率与水印二维控制板（镜像）';
+
+  @override
+  String get devBoardMirrorResolutionPadLabel => '分辨率';
+
+  @override
+  String devBoardMirrorWatermarkPadLabel(int x, int y) {
+    return '水印 ($x%, $y%)';
+  }
+
+  @override
+  String get devBoardMirrorWatermarkOpacity => '水印不透明度';
+
+  @override
+  String get devBoardMirrorPromptComboTitle => '提示词组合卡片（镜像）';
+
+  @override
+  String get devBoardMirrorPromptComboSampleName => '黄金时刻轮廓光';
+
+  @override
+  String get devBoardMirrorCategoryAll => '全部分类';
+
+  @override
+  String get devBoardMirrorCategoryStyle => '画风';
+
+  @override
+  String get devBoardMirrorCategoryCharacter => '角色';
+
+  @override
+  String get devBoardMirrorApplied => '已应用';
+
+  @override
+  String get devBoardMirrorApplyCombo => '应用组合';
+
+  @override
+  String get devBoardMirrorLibraryToolbarTitle => '移动端词库工具栏与收件箱（镜像）';
+
+  @override
+  String devBoardMirrorInboxCount(int count) {
+    return '收件箱 $count';
+  }
+
+  @override
+  String get devBoardMirrorSearchHint => '搜索预设与标签…';
+
+  @override
+  String get devBoardMirrorOrganizeInbox => '整理收件箱';
+
+  @override
+  String get devBoardMirrorSortAsc => '按名称升序';
+
+  @override
+  String get devBoardMirrorSortDesc => '按名称降序';
+
+  @override
+  String get devBoardMirrorNewEntry => '新增条目';
+
+  @override
+  String devBoardMirrorEntryCounter(int index) {
+    return '自定义预设 #$index';
+  }
+
+  @override
+  String get devBoardMirrorSampleEntrySunset => '日落天台';
+
+  @override
+  String get devBoardMirrorSampleEntryPortrait => '棚拍人像';
+
+  @override
+  String get devBoardMirrorSampleEntryRimLight => '轮廓光练习';
+
+  @override
+  String get devBoardMirrorEmptyMatches => '没有匹配的演示条目';
 }

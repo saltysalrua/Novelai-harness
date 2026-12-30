@@ -12109,6 +12109,144 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'业务镜像 · 控件与词库'**
   String get devBoardGroupBusinessStudioControls;
+
+  /// No description provided for @devBoardMirrorResolutionWatermarkTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率与水印二维控制板（镜像）'**
+  String get devBoardMirrorResolutionWatermarkTitle;
+
+  /// No description provided for @devBoardMirrorResolutionPadLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率'**
+  String get devBoardMirrorResolutionPadLabel;
+
+  /// No description provided for @devBoardMirrorWatermarkPadLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'水印 ({x}%, {y}%)'**
+  String devBoardMirrorWatermarkPadLabel(int x, int y);
+
+  /// No description provided for @devBoardMirrorWatermarkOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'水印不透明度'**
+  String get devBoardMirrorWatermarkOpacity;
+
+  /// No description provided for @devBoardMirrorPromptComboTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示词组合卡片（镜像）'**
+  String get devBoardMirrorPromptComboTitle;
+
+  /// No description provided for @devBoardMirrorPromptComboSampleName.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄金时刻轮廓光'**
+  String get devBoardMirrorPromptComboSampleName;
+
+  /// No description provided for @devBoardMirrorCategoryAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部分类'**
+  String get devBoardMirrorCategoryAll;
+
+  /// No description provided for @devBoardMirrorCategoryStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'画风'**
+  String get devBoardMirrorCategoryStyle;
+
+  /// No description provided for @devBoardMirrorCategoryCharacter.
+  ///
+  /// In zh, this message translates to:
+  /// **'角色'**
+  String get devBoardMirrorCategoryCharacter;
+
+  /// No description provided for @devBoardMirrorApplied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已应用'**
+  String get devBoardMirrorApplied;
+
+  /// No description provided for @devBoardMirrorApplyCombo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用组合'**
+  String get devBoardMirrorApplyCombo;
+
+  /// No description provided for @devBoardMirrorLibraryToolbarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动端词库工具栏与收件箱（镜像）'**
+  String get devBoardMirrorLibraryToolbarTitle;
+
+  /// No description provided for @devBoardMirrorInboxCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'收件箱 {count}'**
+  String devBoardMirrorInboxCount(int count);
+
+  /// No description provided for @devBoardMirrorSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索预设与标签…'**
+  String get devBoardMirrorSearchHint;
+
+  /// No description provided for @devBoardMirrorOrganizeInbox.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理收件箱'**
+  String get devBoardMirrorOrganizeInbox;
+
+  /// No description provided for @devBoardMirrorSortAsc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按名称升序'**
+  String get devBoardMirrorSortAsc;
+
+  /// No description provided for @devBoardMirrorSortDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按名称降序'**
+  String get devBoardMirrorSortDesc;
+
+  /// No description provided for @devBoardMirrorNewEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增条目'**
+  String get devBoardMirrorNewEntry;
+
+  /// No description provided for @devBoardMirrorEntryCounter.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义预设 #{index}'**
+  String devBoardMirrorEntryCounter(int index);
+
+  /// No description provided for @devBoardMirrorSampleEntrySunset.
+  ///
+  /// In zh, this message translates to:
+  /// **'日落天台'**
+  String get devBoardMirrorSampleEntrySunset;
+
+  /// No description provided for @devBoardMirrorSampleEntryPortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'棚拍人像'**
+  String get devBoardMirrorSampleEntryPortrait;
+
+  /// No description provided for @devBoardMirrorSampleEntryRimLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'轮廓光练习'**
+  String get devBoardMirrorSampleEntryRimLight;
+
+  /// No description provided for @devBoardMirrorEmptyMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的演示条目'**
+  String get devBoardMirrorEmptyMatches;
 }
 
 class _AppLocalizationsDelegate

@@ -8,7 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 
 /// 开发者自由画板尺寸与缩放边界（与批注画板保持同一交互手感）
 const double kDevBoardCanvasSize = 6000.0;
-const double kDevBoardOrigin = 2100.0;
+const double kDevBoardOrigin = 1200.0;
 const double kDevBoardMinScale = 0.2;
 const double kDevBoardMaxScale = 2.4;
 

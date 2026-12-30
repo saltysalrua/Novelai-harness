@@ -301,6 +301,106 @@ void main() {
       expect(formatErr, isNot(contains('LEAK')));
     });
 
+    test('DiagnosticLogger.sanitize 完整脱敏多字段 Cookie、含单引号用户名且重复脱敏不产生多余方括号', () {
+      const sample =
+          'Cookie: session=COOKIE_A_111; csrf=COOKIE_B_222; pref=COOKIE_C_333\n'
+          'Set-Cookie: sid=SET_A_444; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/; HttpOnly\n'
+          'x-goog-api-key: SECRET_GOOG_555\n'
+          'proxy-authorization: Basic PROXY_SECRET_666\n'
+          'x-auth-token: AUTH_TOK_777\n'
+          'token=KV_SECRET_888&ok=1\n'
+          r"C:\Users\O'Connor\.pi\agent\novelai.json"
+          '\n'
+          r"PathNotFoundException: 'C:\Users\O'Connor\.pi\agent\novelai.json', 'C:\Users\D'Angelo'"
+          '\n'
+          "file:///Users/D'Angelo/Documents/app.log\n"
+          "/home/jane's-laptop/workspace";
+
+      final once = DiagnosticLogger.sanitize(sample);
+      for (final secret in [
+        'COOKIE_A_111',
+        'COOKIE_B_222',
+        'COOKIE_C_333',
+        'SET_A_444',
+        'SECRET_GOOG_555',
+        'PROXY_SECRET_666',
+        'AUTH_TOK_777',
+        'KV_SECRET_888',
+        "O'Connor",
+        'Connor',
+        "D'Angelo",
+        'Angelo',
+        "jane's-laptop",
+      ]) {
+        expect(once, isNot(contains(secret)));
+      }
+      expect(once, contains('Cookie: [REDACTED]'));
+      expect(once, contains('Set-Cookie: [REDACTED]'));
+      expect(once, contains('x-goog-api-key: [REDACTED]'));
+      expect(once, contains('proxy-authorization: [REDACTED]'));
+      expect(once, contains('x-auth-token: [REDACTED]'));
+      expect(once, contains('token=[REDACTED]&ok=1'));
+      expect(once, isNot(contains('[REDACTED]]')));
+      expect(once, contains(r'~\.pi\agent\novelai.json'));
+      expect(once, contains(r"'~\.pi\agent\novelai.json', '~'"));
+      expect(once, contains('file://~/Documents/app.log'));
+      expect(once, contains('~/workspace'));
+
+      // 重复脱敏必须幂等，不能产生多余的 `]`
+      final twice = DiagnosticLogger.sanitize(once);
+      final thrice = DiagnosticLogger.sanitize(twice);
+      expect(twice, once);
+      expect(thrice, once);
+      expect(thrice, isNot(contains('[REDACTED]]')));
+
+      // 覆盖日志入队 -> 文本复制 (formatPlainText) -> JSON 导出 (formatJson) 全链路
+      DiagnosticLogger.clearEntries();
+      addTearDown(DiagnosticLogger.clearEntries);
+      DiagnosticLogger.logError(
+        scope: 'NetworkClient',
+        operation: 'fetch',
+        error: Exception(
+          "Cookie: s=MULTI_1; extra=MULTI_2 | C:\\Users\\O'Connor\\cfg.json",
+        ),
+        stackTrace: StackTrace.fromString(
+          "at file:///Users/D'Angelo/src/net.dart",
+        ),
+      );
+      final entries = DiagnosticLogger.entries;
+      final diagnosticsService = AppDiagnosticsService.instance;
+      final metadata = <String, String>{
+        'cookieHeader': 'Cookie: metaA=META_1; metaB=META_2',
+        'configPath': r"C:\Users\O'Connor\.pi\agent\novelai.json",
+      };
+      final plainText = diagnosticsService.formatPlainText(
+        runtimeMetadata: metadata,
+        snapshot: null,
+        logs: entries,
+      );
+      final jsonText = diagnosticsService.formatJson(
+        runtimeMetadata: metadata,
+        snapshot: null,
+        logs: entries,
+      );
+      for (final output in [
+        entries.single.formattedLine,
+        plainText,
+        jsonText,
+      ]) {
+        for (final secret in [
+          'MULTI_1',
+          'MULTI_2',
+          'META_1',
+          'META_2',
+          'Connor',
+          'Angelo',
+        ]) {
+          expect(output, isNot(contains(secret)));
+        }
+        expect(output, isNot(contains('[REDACTED]]')));
+      }
+    });
+
     AppConfig buildCanaryConfig() {
       return AppConfig(
         novelAiKey: 'CANARY_NAI_KEY',

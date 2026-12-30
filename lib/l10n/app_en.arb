@@ -4200,5 +4200,52 @@
   "aboutLicensesCopyFailed": "Failed to copy license text",
   "devBoardGroupSurfaceDropdowns": "Surfaces & Dropdowns",
   "devBoardGroupPanGestures": "Pan Gestures",
-  "devBoardGroupBusinessStudioControls": "Business · Studio Controls"
+  "devBoardGroupBusinessStudioControls": "Business · Studio Controls",
+  "devBoardMirrorResolutionWatermarkTitle": "Resolution & Watermark Pads (Mirror)",
+  "devBoardMirrorResolutionPadLabel": "Resolution",
+  "devBoardMirrorWatermarkPadLabel": "Watermark ({x}%, {y}%)",
+  "@devBoardMirrorWatermarkPadLabel": {
+    "placeholders": {
+      "x": {
+        "type": "int"
+      },
+      "y": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorWatermarkOpacity": "Watermark Opacity",
+  "devBoardMirrorPromptComboTitle": "Prompt Combo Card (Mirror)",
+  "devBoardMirrorPromptComboSampleName": "Golden Hour Rim Lighting",
+  "devBoardMirrorCategoryAll": "All Categories",
+  "devBoardMirrorCategoryStyle": "Style",
+  "devBoardMirrorCategoryCharacter": "Character",
+  "devBoardMirrorApplied": "Applied",
+  "devBoardMirrorApplyCombo": "Apply Combo",
+  "devBoardMirrorLibraryToolbarTitle": "Compact Mobile Library Toolbar & Inbox (Mirror)",
+  "devBoardMirrorInboxCount": "Inbox {count}",
+  "@devBoardMirrorInboxCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorSearchHint": "Search presets & tags…",
+  "devBoardMirrorOrganizeInbox": "Organize inbox",
+  "devBoardMirrorSortAsc": "Sort A → Z",
+  "devBoardMirrorSortDesc": "Sort Z → A",
+  "devBoardMirrorNewEntry": "New entry",
+  "devBoardMirrorEntryCounter": "Custom Preset #{index}",
+  "@devBoardMirrorEntryCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorSampleEntrySunset": "Sunset Rooftop",
+  "devBoardMirrorSampleEntryPortrait": "Studio Portrait",
+  "devBoardMirrorSampleEntryRimLight": "Rim Light Study",
+  "devBoardMirrorEmptyMatches": "No matching demo entries"
 }

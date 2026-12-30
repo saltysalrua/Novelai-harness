@@ -73,6 +73,8 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   static const double _colGap = 456.0;
   static const int _columnsPerRow = 4;
   static const double _rowVerticalGap = 56.0;
+  static const double _boardEdgeMargin = 40.0;
+  static const double _boardOuterPadding = 600.0;
   static const double _topChromeSafeInset = 84.0;
   static const double _bottomChromeSafeInset = 88.0;
 
@@ -239,6 +241,10 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     ),
   ];
 
+  static final Map<String, _DevBoardNodeMeta> _metaById = {
+    for (final m in _nodeMetas) m.id: m,
+  };
+
   final TransformationController _transformController =
       TransformationController();
   final AppFloatingDockMotionController _dockMotionController =
@@ -261,14 +267,20 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _isBoardDraggingNotifier,
   ]);
   final Map<String, double> _measuredHeights = <String, double>{};
+  final Set<String> _manuallyMovedNodeIds = <String>{};
   late final ValueNotifier<Map<String, Offset>> _nodeOffsetsNotifier =
       ValueNotifier<Map<String, Offset>>(_buildDefaultOffsets());
+  late final ValueNotifier<double> _boardCanvasExtentNotifier =
+      ValueNotifier<double>(_computeCanvasExtent(_nodeOffsetsNotifier.value));
   late final ValueNotifier<List<String>> _nodeOrderNotifier =
       ValueNotifier<List<String>>([for (final m in _nodeMetas) m.id]);
 
   bool _isPanMode = false;
   int _triggerAllEpoch = 0;
   bool _hasInitialCentered = false;
+  bool _hasInitialMeasuredFit = false;
+  bool _hasUserInteractedWithCamera = false;
+  bool _layoutSyncScheduled = false;
   Size _viewportSize = Size.zero;
 
   final Set<int> _boardPointers = {};
@@ -314,9 +326,103 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _syncPanActive();
   }
 
+  double _computeCanvasExtent(Map<String, Offset> offsets) {
+    var maxRight = 0.0;
+    var maxBottom = 0.0;
+    for (final meta in _nodeMetas) {
+      final pos = offsets[meta.id] ?? meta.initialOffset;
+      final right = pos.dx + meta.width;
+      final bottom = pos.dy + _heightOf(meta);
+      if (right > maxRight) maxRight = right;
+      if (bottom > maxBottom) maxBottom = bottom;
+    }
+    final requiredExtent =
+        (maxRight > maxBottom ? maxRight : maxBottom) + _boardOuterPadding;
+    return requiredExtent > kDevBoardCanvasSize
+        ? requiredExtent
+        : kDevBoardCanvasSize;
+  }
+
+  Offset _clampNodeOffset(
+    Offset pos,
+    _DevBoardNodeMeta meta,
+    double canvasExtent,
+  ) {
+    final maxX = (canvasExtent - meta.width - _boardEdgeMargin).clamp(
+      _boardEdgeMargin,
+      double.infinity,
+    );
+    final maxY = (canvasExtent - _heightOf(meta) - _boardEdgeMargin).clamp(
+      _boardEdgeMargin,
+      double.infinity,
+    );
+    return Offset(
+      pos.dx.clamp(_boardEdgeMargin, maxX),
+      pos.dy.clamp(_boardEdgeMargin, maxY),
+    );
+  }
+
   void _handleNodeSizeChanged(String nodeId, Size size) {
     if (!size.height.isFinite || size.height <= 0) return;
+    final prev = _measuredHeights[nodeId];
+    if (prev != null && (prev - size.height).abs() < 0.5) return;
     _measuredHeights[nodeId] = size.height;
+    _scheduleMeasuredLayoutSync();
+  }
+
+  void _scheduleMeasuredLayoutSync() {
+    if (_layoutSyncScheduled) return;
+    _layoutSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _layoutSyncScheduled = false;
+      if (!mounted) return;
+      _syncMeasuredLayout();
+    });
+  }
+
+  void _syncMeasuredLayout() {
+    final defaults = _buildDefaultOffsets();
+    final current = _nodeOffsetsNotifier.value;
+    final nextOffsets = <String, Offset>{};
+    var offsetsChanged = false;
+
+    for (final meta in _nodeMetas) {
+      final id = meta.id;
+      final existing = current[id];
+      final desired = _manuallyMovedNodeIds.contains(id) && existing != null
+          ? existing
+          : (defaults[id] ?? meta.initialOffset);
+      nextOffsets[id] = desired;
+      if (existing == null || (existing - desired).distance > 0.5) {
+        offsetsChanged = true;
+      }
+    }
+
+    final nextExtent = _computeCanvasExtent(nextOffsets);
+    for (final id in _manuallyMovedNodeIds) {
+      final pos = nextOffsets[id];
+      final meta = _metaById[id];
+      if (pos == null || meta == null) continue;
+      final clamped = _clampNodeOffset(pos, meta, nextExtent);
+      if ((clamped - pos).distance > 0.5) {
+        nextOffsets[id] = clamped;
+        offsetsChanged = true;
+      }
+    }
+
+    if ((_boardCanvasExtentNotifier.value - nextExtent).abs() > 0.5) {
+      _boardCanvasExtentNotifier.value = nextExtent;
+    }
+    if (offsetsChanged) {
+      _nodeOffsetsNotifier.value = nextOffsets;
+    }
+    if (!_hasInitialMeasuredFit &&
+        !_hasUserInteractedWithCamera &&
+        !_viewportSize.isEmpty &&
+        _measuredHeights.length >= _nodeMetas.length) {
+      _hasInitialMeasuredFit = true;
+      _fitAll(animate: false);
+    }
   }
 
   @override
@@ -342,6 +448,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _isPanActiveNotifier.dispose();
     _isBoardDraggingNotifier.dispose();
     _nodeOffsetsNotifier.dispose();
+    _boardCanvasExtentNotifier.dispose();
     _nodeOrderNotifier.dispose();
     _transformController.dispose();
     super.dispose();
@@ -470,6 +577,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       if (!scrollDelta.isFinite || scrollDelta == 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         if (!mounted) return;
+        _hasUserInteractedWithCamera = true;
         _cameraAnimController.stop();
         final zoomFactor = scrollDelta < 0 ? 1.08 : 0.92;
         final currentScale = _transformController.value.storage[0];
@@ -487,6 +595,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       if (!event.scale.isFinite || event.scale <= 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         if (!mounted) return;
+        _hasUserInteractedWithCamera = true;
         _cameraAnimController.stop();
         final currentScale = _transformController.value.storage[0];
         _transformController.value = _scaleAround(
@@ -511,6 +620,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         (event.buttons & kPrimaryMouseButton) != 0 &&
         (_isPanMode || _isSpacePressedNotifier.value);
     if (_boardPointers.length == 1 && (isMidOrRight || isPrimaryPan)) {
+      _hasUserInteractedWithCamera = true;
       _cameraAnimController.stop();
       _isBoardDraggingNotifier.value = true;
     } else if (_boardPointers.length >= 2 && _isBoardDraggingNotifier.value) {
@@ -535,6 +645,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _handleScaleStart(ScaleStartDetails details) {
     if (_isBoardDraggingNotifier.value) return;
+    _hasUserInteractedWithCamera = true;
     _cameraAnimController.stop();
     _lastViewportFocal = _viewportFocalOf(details.focalPoint);
     _lastGestureScale = 1.0;
@@ -622,6 +733,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _focusNode(_DevBoardNodeMeta meta) {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     AppHaptics.selection();
     _bringToFront(meta.id);
     final pos = _nodeOffsetsNotifier.value[meta.id] ?? meta.initialOffset;
@@ -658,6 +770,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _zoomByFactor(double factor) {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     final center = Offset(_viewportSize.width / 2, _viewportSize.height / 2);
     final currentScale = _transformController.value.storage[0];
     final target = _scaleAround(currentScale * factor, center);
@@ -666,6 +779,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _resetZoomToOne() {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     final center = Offset(_viewportSize.width / 2, _viewportSize.height / 2);
     _animateCameraTo(_scaleAround(1.0, center));
   }
@@ -673,10 +787,16 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   void _handleNodeDragDelta(String nodeId, Offset delta) {
     final current = _nodeOffsetsNotifier.value;
     final prev = current[nodeId];
-    if (prev == null) return;
-    final nextX = (prev.dx + delta.dx).clamp(40.0, kDevBoardCanvasSize - 460.0);
-    final nextY = (prev.dy + delta.dy).clamp(40.0, kDevBoardCanvasSize - 200.0);
-    _nodeOffsetsNotifier.value = {...current, nodeId: Offset(nextX, nextY)};
+    final meta = _metaById[nodeId];
+    if (prev == null || meta == null) return;
+    _hasUserInteractedWithCamera = true;
+    _manuallyMovedNodeIds.add(nodeId);
+    final clamped = _clampNodeOffset(
+      prev + delta,
+      meta,
+      _boardCanvasExtentNotifier.value,
+    );
+    _nodeOffsetsNotifier.value = {...current, nodeId: clamped};
   }
 
   void _bringToFront(String nodeId) {
@@ -691,7 +811,10 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _resetLayout() {
     AppHaptics.light();
-    _nodeOffsetsNotifier.value = _buildDefaultOffsets();
+    _manuallyMovedNodeIds.clear();
+    final defaults = _buildDefaultOffsets();
+    _boardCanvasExtentNotifier.value = _computeCanvasExtent(defaults);
+    _nodeOffsetsNotifier.value = defaults;
     _nodeOrderNotifier.value = [for (final m in _nodeMetas) m.id];
     _fitAll();
   }
@@ -784,7 +907,6 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
-    final metaById = {for (final m in _nodeMetas) m.id: m};
 
     return Scaffold(
       backgroundColor: colors.canvasBackground,
@@ -839,14 +961,19 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                                 Positioned.fill(
                                   child: IgnorePointer(
                                     child: RepaintBoundary(
-                                      child: CustomPaint(
-                                        isComplex: true,
-                                        painter: BoardDotGridPainter(
-                                          dotColor: colors.borderHover,
-                                          transformListenable:
-                                              _transformController,
-                                          canvasSize: kDevBoardCanvasSize,
-                                        ),
+                                      child: ValueListenableBuilder<double>(
+                                        valueListenable:
+                                            _boardCanvasExtentNotifier,
+                                        builder: (context, canvasExtent, _) =>
+                                            CustomPaint(
+                                              isComplex: true,
+                                              painter: BoardDotGridPainter(
+                                                dotColor: colors.borderHover,
+                                                transformListenable:
+                                                    _transformController,
+                                                canvasSize: canvasExtent,
+                                              ),
+                                            ),
                                       ),
                                     ),
                                   ),
@@ -867,9 +994,15 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                                     onScaleStart: _handleScaleStart,
                                     onScaleUpdate: _handleScaleUpdate,
                                     onScaleEnd: _handleScaleEnd,
-                                    child: SizedBox(
-                                      width: kDevBoardCanvasSize,
-                                      height: kDevBoardCanvasSize,
+                                    child: ValueListenableBuilder<double>(
+                                      valueListenable:
+                                          _boardCanvasExtentNotifier,
+                                      builder: (context, canvasExtent, child) =>
+                                          SizedBox(
+                                            width: canvasExtent,
+                                            height: canvasExtent,
+                                            child: child,
+                                          ),
                                       child: Stack(
                                         clipBehavior: Clip.none,
                                         children: [
@@ -899,7 +1032,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                                                 clipBehavior: Clip.none,
                                                 children: [
                                                   for (final id in order)
-                                                    if (metaById[id]
+                                                    if (_metaById[id]
                                                         case final meta?)
                                                       Positioned(
                                                         key: ValueKey<String>(
