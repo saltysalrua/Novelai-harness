@@ -10,6 +10,7 @@ abstract final class HarnessPromptBuilder {
     'novelai_generate',
     'novelai_inpaint',
     'view_canvas_image',
+    'send_chat_image',
     'ask_user',
     'load_skill',
     'run_pipeline',
@@ -180,6 +181,14 @@ abstract final class HarnessPromptBuilder {
       buffer.writeln(
         '查询常规 Danbooru / NovelAI 标签时，优先使用 danbooru_tags(action: "local", query: "...") 离线秒查（支持逗号分隔多词、queries 或 tags 数组批量核验，单次最多 24 条）；'
         '复杂自然语言描述用 action: "search"，共现关联/画师推荐用 action: "related" / "artists" 并传 tags（未展开顶层 Schema 时经由 run_pipeline 调用）。',
+      );
+    }
+    if (enabledTools.any(
+      (t) => t.name == 'send_chat_image' || t.name == 'workspace_media_bridge',
+    )) {
+      buffer.writeln(
+        '工作区媒体与聊天发图：需要直接给用户在聊天区展示工作区图片、GIF 动图或 MP4 视频分帧时，直接调用 send_chat_image（无需先导出到画板）；'
+        '需要自己视觉检查工作区内的图片、GIF 或 MP4 等视频分帧时，调用 workspace_media_bridge(action: "inspect_workspace", path: "...")$secondaryHint（支持 mode: "storyboard"|"frames" 与 save_frames_dir 落盘）。',
       );
     }
     return buffer.toString();

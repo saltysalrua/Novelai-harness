@@ -1,12 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
 import 'package:novelai_harness/data/models/prompt_library_models.dart';
 import 'package:novelai_harness/data/models/session_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/chat_message_action_bar.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat/message_branch_switcher.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_image_thumbnail.dart';
@@ -161,6 +168,7 @@ class UserMessageRow extends StatelessWidget {
     final colors = context.colors;
     final l10n = context.maybeL10n;
     final images = message.images;
+    final files = message.files;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.mdLg, left: 36),
@@ -188,14 +196,17 @@ class UserMessageRow extends StatelessWidget {
                 children: [
                   if (images.isNotEmpty)
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
                       children: [
                         for (final img in images)
                           ChatImageThumbnail(
                             filePath: img.filePath,
                             bytes: img.filePath == null ? img.bytes : null,
                             size: 72,
+                            badgeLabel: img.isGif
+                                ? 'GIF'
+                                : (img.isVideoStoryboard ? 'VIDEO' : null),
                             onTap: () {
                               if (img.filePath != null &&
                                   img.filePath!.isNotEmpty) {
@@ -211,7 +222,23 @@ class UserMessageRow extends StatelessWidget {
                           ),
                       ],
                     ),
-                  if (images.isNotEmpty && message.content.isNotEmpty)
+                  if (images.isNotEmpty && files.isNotEmpty)
+                    const SizedBox(height: AppSpacing.xsSm),
+                  if (files.isNotEmpty)
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        for (final file in files)
+                          ChatFileAttachmentChip(
+                            fileName: file.name,
+                            sizeLabel: formatChatAttachmentSize(file.sizeBytes),
+                            onTap: () => _showFilePreviewDialog(context, file),
+                          ),
+                      ],
+                    ),
+                  if ((images.isNotEmpty || files.isNotEmpty) &&
+                      message.content.isNotEmpty)
                     const SizedBox(height: AppSpacing.xsSm),
                   if (message.content.isNotEmpty)
                     _buildUserContent(
@@ -334,5 +361,52 @@ class UserMessageRow extends StatelessWidget {
       spans.add(TextSpan(text: content.substring(cursor)));
     }
     return SelectableText.rich(TextSpan(style: baseStyle, children: spans));
+  }
+
+  void _showFilePreviewDialog(BuildContext context, AgentMessageFile file) {
+    final colors = context.colors;
+    final l10n = context.maybeL10n;
+    unawaited(
+      showAppModalDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        builder: (dialogCtx) => AppDialogScaffold(
+          minimalChrome: true,
+          title: file.name,
+          subtitle:
+              '${file.mimeType} · ${formatChatAttachmentSize(file.sizeBytes)}',
+          width: 560,
+          maxHeight: 520,
+          body: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.elevatedBackground,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                file.content,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontFamily: AppTheme.monoFontFamily,
+                  fontFamilyFallback: AppTheme.monoFontFamilyFallback,
+                  color: colors.textPrimary,
+                  height: 1.5,
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            AppActionButton(
+              label: l10n?.close ?? '关闭',
+              variant: AppActionButtonVariant.outlined,
+              onPressed: () => Navigator.of(dialogCtx).pop(),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

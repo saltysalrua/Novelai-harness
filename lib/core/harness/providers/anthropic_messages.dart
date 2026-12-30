@@ -297,24 +297,25 @@ class AnthropicMessages {
     AgentMessage message, {
     Map<Object, String>? preloadedBase64,
   }) {
-    final imgB64 = message.hasToolImage
-        ? (preloadedBase64?[message] ?? message.imageBase64)
-        : null;
-    final hasImage = imgB64 != null && imgB64.isNotEmpty;
+    final toolPayloads = message.visionToolImagePayloads(
+      preloadedBase64: preloadedBase64,
+    );
+    final hasImage = toolPayloads.isNotEmpty;
     final output = hasImage
         ? [
             {
               'type': 'text',
               'text': message.content.isEmpty ? '工具返回了图片。' : message.content,
             },
-            {
-              'type': 'image',
-              'source': {
-                'type': 'base64',
-                'media_type': message.imageMimeType,
-                'data': imgB64,
+            for (final img in toolPayloads)
+              {
+                'type': 'image',
+                'source': {
+                  'type': 'base64',
+                  'media_type': img.mimeType,
+                  'data': img.base64,
+                },
               },
-            },
           ]
         : message.content;
     return {

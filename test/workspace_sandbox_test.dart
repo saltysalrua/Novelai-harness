@@ -1,13 +1,44 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelai_harness/data/models/workspace_models.dart';
+import 'package:image/image.dart' as img;
+import 'package:novelai_harness/core/harness/tools/media_storyboard_codec.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
+import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/repositories/novelai_repository.dart';
+import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
+import 'package:novelai_harness/data/tools/send_chat_image_tool.dart';
+import 'package:novelai_harness/data/tools/workspace_tools.dart';
 import 'package:path/path.dart' as p;
+
+Uint8List _makeTestAnimatedGifBytes() {
+  final encoder = img.GifEncoder();
+  final colors = [
+    img.ColorRgb8(220, 40, 40),
+    img.ColorRgb8(40, 200, 60),
+    img.ColorRgb8(40, 100, 230),
+    img.ColorRgb8(230, 200, 40),
+  ];
+  for (final color in colors) {
+    final frame = img.Image(width: 64, height: 48);
+    img.fill(frame, color: color);
+    encoder.addFrame(frame, duration: 25); // 250ms per frame
+  }
+  return Uint8List.fromList(encoder.finish()!);
+}
+
+Uint8List _makeTestPngBytes() {
+  final image = img.Image(width: 64, height: 48);
+  img.fill(image, color: img.ColorRgb8(80, 140, 200));
+  return Uint8List.fromList(img.encodePng(image));
+}
 
 void main() {
   group('WorkspaceCommandPolicy', () {
@@ -310,6 +341,151 @@ void main() {
           name: 'gif-lab',
         );
         expect(Directory(gifRoot).existsSync(), isFalse);
+      },
+    );
+  });
+
+  group('WorkspaceMediaService & MediaStoryboardCodec', () {
+    late Directory tempRoot;
+
+    setUp(() {
+      tempRoot = Directory.systemTemp.createTempSync('nai_ws_media_test_');
+    });
+
+    tearDown(() {
+      if (tempRoot.existsSync()) {
+        tempRoot.deleteSync(recursive: true);
+      }
+    });
+
+    test('extracts multi-frame GIF storyboard and individual frames', () async {
+      final gifBytes = _makeTestAnimatedGifBytes();
+      final result = await extractAnimatedImageStoryboard(
+        gifBytes,
+        maxFrames: 4,
+      );
+      expect(result, isNotNull);
+      expect(result!.isAnimated, isTrue);
+      expect(result.width, equals(64));
+      expect(result.height, equals(48));
+      expect(result.totalFrames, equals(4));
+      expect(result.frames.length, equals(4));
+      expect(result.storyboard, isNotNull);
+      expect(result.storyboard!.mimeType, equals('image/jpeg'));
+      expect(parseImageHeaderDimensions(result.storyboard!.bytes), isNotNull);
+    });
+
+    test('parses ffprobe JSON, ffmpeg stderr, and sample timestamps', () {
+      final ffprobe = WorkspaceMediaService.parseFfprobeJson('''
+{
+  "streams": [
+    {
+      "width": 1280,
+      "height": 720,
+      "codec_name": "h264",
+      "avg_frame_rate": "30000/1001"
+    }
+  ],
+  "format": {
+    "duration": "12.500"
+  }
+}
+''');
+      expect(ffprobe, isNotNull);
+      expect(ffprobe!.width, equals(1280));
+      expect(ffprobe.height, equals(720));
+      expect(ffprobe.codec, equals('h264'));
+      expect(ffprobe.durationSec, closeTo(12.5, 0.01));
+      expect(ffprobe.fps, closeTo(29.97, 0.05));
+
+      final fallback = WorkspaceMediaService.parseFfmpegStderrProbe(
+        '  Duration: 00:01:05.50, start: 0.000000, bitrate: 1500 kb/s\n'
+        '    Stream #0:0: Video: h264 (High), yuv420p, 1920x1080 [SAR 1:1], 24 fps, 24 tbr',
+      );
+      expect(fallback.width, equals(1920));
+      expect(fallback.height, equals(1080));
+      expect(fallback.durationSec, closeTo(65.5, 0.01));
+      expect(fallback.fps, closeTo(24.0, 0.01));
+      expect(fallback.codec, equals('h264'));
+
+      final samples = WorkspaceMediaService.computeSampleTimestamps(
+        durationSec: 10.0,
+        maxFrames: 4,
+      );
+      expect(samples.length, equals(4));
+      expect(samples.first, closeTo(0.0, 0.01));
+      expect(samples.last, closeTo(9.95, 0.01));
+    });
+
+    test(
+      'inspect_workspace reads GIF storyboard & saves frames without chat display',
+      () async {
+        final gifFile = File(p.join(tempRoot.path, 'output', 'demo.gif'));
+        await gifFile.parent.create(recursive: true);
+        await gifFile.writeAsBytes(_makeTestAnimatedGifBytes(), flush: true);
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final tool = WorkspaceMediaBridgeTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          getCurrentParams: () => const NaiGenerationParams(prompt: ''),
+          isModelMultimodal: () => true,
+          resolveWorkspaceRoot: () async => tempRoot.path,
+        );
+
+        final res = await tool.execute('tc1', {
+          'action': 'inspect_workspace',
+          'path': 'output/demo.gif',
+          'max_frames': 3,
+          'save_frames_dir': 'tmp/extracted',
+        });
+
+        expect(res.isError, isFalse);
+        expect(res.displayInChat, isFalse);
+        expect(res.sendImageToLlm, isTrue);
+        expect(res.images.length, equals(1));
+        expect(res.content, contains('tmp/extracted/frame_001.jpg'));
+        expect(
+          File(
+            p.join(tempRoot.path, 'tmp', 'extracted', 'frame_001.jpg'),
+          ).existsSync(),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'send_chat_image delivers workspace GIF directly to chat without touching canvas',
+      () async {
+        final gifFile = File(p.join(tempRoot.path, 'output', 'anim.gif'));
+        final pngFile = File(p.join(tempRoot.path, 'output', 'still.png'));
+        await gifFile.parent.create(recursive: true);
+        await gifFile.writeAsBytes(_makeTestAnimatedGifBytes(), flush: true);
+        await pngFile.writeAsBytes(_makeTestPngBytes(), flush: true);
+
+        final repo = NovelAiRepository();
+        addTearDown(repo.dispose);
+        final tool = SendChatImageTool(
+          repository: repo,
+          configService: ConfigService.forTesting(),
+          resolveWorkspaceRoot: () async => tempRoot.path,
+        );
+
+        final res = await tool.execute('tc2', {
+          'paths': ['output/anim.gif', 'output/still.png'],
+          'caption': '工作区成品',
+        });
+
+        expect(res.isError, isFalse);
+        expect(res.displayInChat, isTrue);
+        expect(res.sendImageToLlm, isFalse);
+        expect(res.images.length, equals(2));
+        expect(res.images.first.mimeType, equals('image/gif'));
+        expect(res.images.first.isGif, isTrue);
+        expect(res.images[1].mimeType, equals('image/png'));
+        expect(res.images.first.caption, equals('工作区成品'));
+        expect(repo.history, isEmpty);
       },
     );
   });

@@ -34,6 +34,7 @@ import 'package:novelai_harness/data/tools/novelai_inpaint_tool.dart';
 import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/tools/prompt_library_tools.dart';
 import 'package:novelai_harness/data/tools/reference_guide_tools.dart';
+import 'package:novelai_harness/data/tools/send_chat_image_tool.dart';
 import 'package:novelai_harness/data/tools/studio_params_tool.dart';
 import 'package:novelai_harness/data/tools/workspace_tools.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
@@ -292,6 +293,17 @@ class StudioToolAssembler {
             host.config.activeLlmProvider.activeModel.isMultimodal,
         resolveWorkspaceRoot: resolveWorkspaceRoot,
         onExportedToCanvas: handleAgentGenerated,
+        shellExecutor: host.workspaceShellExecutor,
+        getConfig: () => host.config,
+      ),
+    );
+    registry.register(
+      SendChatImageTool(
+        repository: host.repository,
+        configService: host.configService,
+        resolveWorkspaceRoot: resolveWorkspaceRoot,
+        shellExecutor: host.workspaceShellExecutor,
+        getConfig: () => host.config,
       ),
     );
     registry.register(

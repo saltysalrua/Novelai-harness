@@ -275,11 +275,13 @@ class OpenAiCompatibleProvider
         preloadedBase64: preloadedBase64,
       );
       if (message.role == AgentRole.tool && message.hasVisionImages) {
-        final toolImgB64 = preloadedBase64?[message] ?? message.imageBase64;
+        final toolPayloads = message.visionToolImagePayloads(
+          preloadedBase64: preloadedBase64,
+        );
         json['content'] = message.content.isEmpty
             ? kToolImagePlaceholderText
             : message.content;
-        if (toolImgB64 != null && toolImgB64.isNotEmpty) {
+        if (toolPayloads.isNotEmpty) {
           imageBlocks.addAll([
             {
               'type': 'text',
@@ -288,12 +290,13 @@ class OpenAiCompatibleProvider
                 'tool_call_id': message.toolCallId,
               }),
             },
-            {
-              'type': 'image_url',
-              'image_url': {
-                'url': 'data:${message.imageMimeType};base64,$toolImgB64',
+            for (final img in toolPayloads)
+              {
+                'type': 'image_url',
+                'image_url': {
+                  'url': 'data:${img.mimeType};base64,${img.base64}',
+                },
               },
-            },
           ]);
         }
       }

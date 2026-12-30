@@ -1255,6 +1255,16 @@
     }
   },
   "chatImageParseFailedNotice": "图片解析失败，请换一张图片重试",
+  "chatMaxFileAttachmentsNotice": "一次最多附带 {count} 个文件",
+  "@chatMaxFileAttachmentsNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatAttachmentParseFailedNotice": "附件解析失败，请换一个文件重试",
+  "chatAttachmentUnsupportedNotice": "暂不支持该文件格式或文件超过 2 MB 上限",
   "chatModelNoVisionBeforeSendNotice": "当前模型不支持图片输入，发送前请切换到多模态模型",
   "chatInputHint": "输入消息...",
   "chatSendTooltip": "发送（Enter）",
@@ -1981,6 +1991,14 @@
   "chatQueueRemoveTooltip": "取消排队",
   "chatQueueImageSummary": "图片 ×{count}",
   "@chatQueueImageSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatQueueFileSummary": "文件 ×{count}",
+  "@chatQueueFileSummary": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -3983,6 +4001,7 @@
   "chatToolNameWorkspaceFiles": "工作区文件",
   "chatToolNameWorkspaceExec": "工作区终端",
   "chatToolNameWorkspaceMediaBridge": "工作区画布桥接",
+  "chatToolNameSendChatImage": "发送图片到聊天区",
   "vmWorkspaceExecTitle": "终端命令审批",
   "vmWorkspaceExecQuestion": "助手请求在工作区（{workingDir}）执行以下命令：\n{command}",
   "@vmWorkspaceExecQuestion": {

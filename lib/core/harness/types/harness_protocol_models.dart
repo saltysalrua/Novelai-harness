@@ -310,20 +310,31 @@ class ReasoningRecord {
 
 /// 工具执行结果
 ///
-/// [imageBase64] / [imageMimeType] 为可选的多模态图片附件：
-/// 携带时工具结果消息会以 OpenAI 多模态内容块 (text + image_url)
-/// 回传给 LLM，供具备视觉能力的模型直接查看图片。
+/// [imageBase64] / [imageMimeType] 与 [images] 为可选的图片/动图/视频分帧附件：
+/// - [displayInChat] 为 true 时表示显式向用户聊天区直出该媒体（不随过程时间线折叠）；
+///   默认为 false（如 `view_canvas_image` 等视觉自检图仅收纳于工具步骤展开区）。
+/// - [sendImageToLlm] 为 true（默认）时把图片回传给多模态模型查看；
+///   仅向用户展示的动图或成品可设为 false，节省视觉 Token 并避免不支持 GIF 的模型报错。
 class ToolResult {
   final String toolCallId;
   final String toolName;
   final String content;
   final bool isError;
 
-  /// 附带给 LLM 查看的图片 (PNG/JPEG 等的 base64 编码，不含 data: 前缀)
+  /// 附带的单张图片 (PNG/JPEG 等的 base64 编码，不含 data: 前缀)
   final String? imageBase64;
 
   /// 图片 MIME 类型 (默认 image/png)
   final String imageMimeType;
+
+  /// 可选的多图/带元信息媒体附件列表（支持批量发图或视频多帧返回）
+  final List<AgentMessageImage> images;
+
+  /// 是否在聊天消息区直接向用户展示本工具返回的媒体（默认 false，仅在工具详情内查看）
+  final bool displayInChat;
+
+  /// 是否将本工具返回的媒体作为多模态视觉输入发送给 LLM（默认 true）
+  final bool sendImageToLlm;
 
   const ToolResult({
     required this.toolCallId,
@@ -332,6 +343,9 @@ class ToolResult {
     this.isError = false,
     this.imageBase64,
     this.imageMimeType = 'image/png',
+    this.images = const [],
+    this.displayInChat = false,
+    this.sendImageToLlm = true,
   });
 
   const ToolResult.error({
@@ -340,7 +354,10 @@ class ToolResult {
     required this.content,
   }) : isError = true,
        imageBase64 = null,
-       imageMimeType = 'image/png';
+       imageMimeType = 'image/png',
+       images = const [],
+       displayInChat = false,
+       sendImageToLlm = true;
 }
 
 /// 中段系统指令动态增补的函数工具定义（避免反向依赖 AgentTool）

@@ -438,4 +438,104 @@ void main() {
       );
     });
   });
+
+  group('文本文件附件与聊天直出工具媒体序列化', () {
+    test('processTextFileAttachment 正常解析 UTF-8 文本并拒绝二进制 NUL 载荷', () {
+      final jsonBytes = Uint8List.fromList(utf8.encode('{"a": 1}\n'));
+      final parsed = processTextFileAttachment(
+        fileName: 'workflow.json',
+        rawBytes: jsonBytes,
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.name, equals('workflow.json'));
+      expect(parsed.mimeType, equals('application/json'));
+      expect(parsed.truncated, isFalse);
+      expect(
+        parsed.toLlmBlock(),
+        contains('<attached_file name="workflow.json"'),
+      );
+
+      final binaryBytes = Uint8List.fromList([0x00, 0x01, 0x02, 0x03]);
+      expect(
+        processTextFileAttachment(fileName: 'bin.dat', rawBytes: binaryBytes),
+        isNull,
+      );
+    });
+
+    test(
+      'displayInChat=true 且 sendImageToLlm=false 的工具媒体不发给 LLM 且可往返落盘',
+      () async {
+        final tempDir = await Directory.systemTemp.createTemp(
+          'nai_chat_media_',
+        );
+        final service = SessionLogService();
+        await service.init(baseDir: tempDir.path);
+        try {
+          final userMsg = AgentMessage(
+            id: 'u_file',
+            role: AgentRole.user,
+            content: '帮我看看这个脚本',
+            files: const [
+              AgentMessageFile(
+                name: 'main.py',
+                content: 'print("ok")',
+                sizeBytes: 11,
+                mimeType: 'text/x-python',
+              ),
+            ],
+          );
+          final toolMsg = AgentMessage(
+            id: 't_chat_img',
+            role: AgentRole.tool,
+            toolCallId: 'c_send',
+            toolName: 'send_chat_image',
+            content: '已发送 1 项媒体到聊天区',
+            displayInChat: true,
+            sendImageToLlm: false,
+            images: const [
+              AgentMessageImage(
+                base64: kTinyPngBase64,
+                mimeType: 'image/png',
+                fileName: 'out.png',
+                caption: '成品预览',
+                mediaKind: 'image',
+              ),
+            ],
+          );
+
+          expect(toolMsg.hasChatDisplayImages, isTrue);
+          expect(toolMsg.hasVisionImages, isFalse);
+          expect(toolMsg.visionToolImagePayloads(), isEmpty);
+
+          service.recordMessage(userMsg);
+          service.recordMessage(toolMsg);
+          await service.flush();
+
+          final snapshot = service.loadLatestSession();
+          expect(snapshot, isNotNull);
+          final restoredUser = snapshot!.messages.first;
+          expect(restoredUser.files.length, equals(1));
+          expect(restoredUser.files.first.name, equals('main.py'));
+          expect(restoredUser.files.first.content, equals('print("ok")'));
+
+          final restoredTool = snapshot.messages[1];
+          expect(restoredTool.displayInChat, isTrue);
+          expect(restoredTool.sendImageToLlm, isFalse);
+          expect(restoredTool.hasChatDisplayImages, isTrue);
+          expect(restoredTool.hasVisionImages, isFalse);
+          expect(restoredTool.resolvedToolImages.length, equals(1));
+          expect(
+            restoredTool.resolvedToolImages.first.fileName,
+            equals('out.png'),
+          );
+          expect(restoredTool.resolvedToolImages.first.caption, equals('成品预览'));
+        } finally {
+          await service.flush();
+          if (tempDir.existsSync()) {
+            await tempDir.delete(recursive: true);
+          }
+        }
+      },
+    );
+  });
 }

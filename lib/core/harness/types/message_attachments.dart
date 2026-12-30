@@ -101,7 +101,7 @@ void resetDecodedImageByteCacheForTesting() {
   _decodedImageByteCache.setMaxBytes(_DecodedImageByteLruCache.defaultMaxBytes);
 }
 
-/// 对话消息内嵌图片 (用户上传/粘贴的图片附件，base64 或外置文件路径 + MIME)
+/// 对话消息内嵌图片 (用户上传/粘贴的图片附件，或工具结果携带的图片/动图/视频分帧)
 class AgentMessageImage {
   final String _base64;
 
@@ -110,6 +110,15 @@ class AgentMessageImage {
 
   /// 外置内容寻址附件路径（由 SessionLogService 恢复时注入，UI 直接走 Image.file 零 RAM 驻留）
   final String? filePath;
+
+  /// 可选原始文件名（用于展示标签或工作区来源标识）
+  final String? fileName;
+
+  /// 可选展示说明（如视频分帧信息或发送给用户的附注）
+  final String? caption;
+
+  /// 可选媒体类型标签（`image` / `gif` / `video_storyboard`，用于 UI 角标与动图播放判断）
+  final String? mediaKind;
 
   static final Uint8List _emptyBytes = Uint8List(0);
   static final Expando<Object> _inlineCacheTokens = Expando<Object>(
@@ -124,7 +133,17 @@ class AgentMessageImage {
     required this._base64,
     this.mimeType = 'image/png',
     this.filePath,
+    this.fileName,
+    this.caption,
+    this.mediaKind,
   });
+
+  bool get isGif =>
+      mediaKind == 'gif' ||
+      mimeType.trim().toLowerCase() == 'image/gif' ||
+      (filePath?.toLowerCase().endsWith('.gif') ?? false);
+
+  bool get isVideoStoryboard => mediaKind == 'video_storyboard';
 
   Object get _cacheKey {
     final path = filePath;
@@ -297,11 +316,17 @@ class AgentMessageImage {
     required Uint8List bytes,
     String mimeType = 'image/png',
     String? filePath,
+    String? fileName,
+    String? caption,
+    String? mediaKind,
   }) {
     final image = AgentMessageImage(
       base64: base64Encode(bytes),
       mimeType: mimeType,
       filePath: filePath,
+      fileName: fileName,
+      caption: caption,
+      mediaKind: mediaKind,
     );
     image.attachBytes(bytes);
     return image;
@@ -312,12 +337,18 @@ class AgentMessageImage {
     required Uint8List bytes,
     String mimeType = 'image/png',
     String? filePath,
+    String? fileName,
+    String? caption,
+    String? mediaKind,
   }) async {
     final encoded = await base64EncodeIsolated(bytes);
     final image = AgentMessageImage(
       base64: encoded,
       mimeType: mimeType,
       filePath: filePath,
+      fileName: fileName,
+      caption: caption,
+      mediaKind: mediaKind,
     );
     image.attachBytes(bytes);
     return image;
@@ -330,6 +361,9 @@ class AgentMessageImage {
     'mimeType': mimeType,
     'data': base64,
     if (filePath != null && filePath!.isNotEmpty) 'filePath': filePath,
+    if (fileName != null && fileName!.isNotEmpty) 'fileName': fileName,
+    if (caption != null && caption!.isNotEmpty) 'caption': caption,
+    if (mediaKind != null && mediaKind!.isNotEmpty) 'mediaKind': mediaKind,
   };
 
   factory AgentMessageImage.fromJson(Object? json) {
@@ -339,15 +373,85 @@ class AgentMessageImage {
     final data = json['data'] as String? ?? '';
     final path = json['filePath'] as String?;
     final mime = json['mimeType'] as String? ?? 'image/png';
+    final fileName = json['fileName'] as String?;
+    final caption = json['caption'] as String?;
+    final mediaKind = json['mediaKind'] as String?;
     if (data.isEmpty ||
         data.startsWith('cloud_omitted_image://') ||
         data.startsWith('cloud_blob://') ||
         data.startsWith('cloud_blob_raw://')) {
       if (path != null && path.isNotEmpty) {
-        return AgentMessageImage(base64: '', mimeType: mime, filePath: path);
+        return AgentMessageImage(
+          base64: '',
+          mimeType: mime,
+          filePath: path,
+          fileName: fileName,
+          caption: caption,
+          mediaKind: mediaKind,
+        );
       }
       return const AgentMessageImage(base64: '');
     }
-    return AgentMessageImage(base64: data, mimeType: mime, filePath: path);
+    return AgentMessageImage(
+      base64: data,
+      mimeType: mime,
+      filePath: path,
+      fileName: fileName,
+      caption: caption,
+      mediaKind: mediaKind,
+    );
+  }
+}
+
+/// 用户对话消息携带的文本/代码/配置类文件附件（纯 Dart，支持非视觉模型）
+class AgentMessageFile {
+  final String name;
+  final String content;
+  final int sizeBytes;
+  final String mimeType;
+  final bool truncated;
+
+  const AgentMessageFile({
+    required this.name,
+    required this.content,
+    required this.sizeBytes,
+    this.mimeType = 'text/plain',
+    this.truncated = false,
+  });
+
+  /// 构造注入 LLM 上下文的隔离文件块（清晰标注文件名、MIME 与截断状态）
+  String toLlmBlock() {
+    final truncNote = truncated ? ' truncated="true"' : '';
+    return '<attached_file name="$name" mime="$mimeType" size="$sizeBytes"$truncNote>\n'
+        '$content\n'
+        '</attached_file>';
+  }
+
+  Map<String, dynamic> toJson() => {
+    'type': 'file',
+    'name': name,
+    'mimeType': mimeType,
+    'sizeBytes': sizeBytes,
+    if (truncated) 'truncated': true,
+    'text': content,
+  };
+
+  factory AgentMessageFile.fromJson(Object? json) {
+    if (json is! Map<Object?, Object?>) {
+      return const AgentMessageFile(name: '', content: '', sizeBytes: 0);
+    }
+    final name = json['name'] as String? ?? '';
+    final content = json['text'] as String? ?? json['content'] as String? ?? '';
+    final rawSize = json['sizeBytes'];
+    final sizeBytes = rawSize is num ? rawSize.toInt() : content.length;
+    final mimeType = json['mimeType'] as String? ?? 'text/plain';
+    final truncated = json['truncated'] == true;
+    return AgentMessageFile(
+      name: name,
+      content: content,
+      sizeBytes: sizeBytes,
+      mimeType: mimeType,
+      truncated: truncated,
+    );
   }
 }

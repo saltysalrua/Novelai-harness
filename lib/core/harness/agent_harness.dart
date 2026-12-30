@@ -105,11 +105,13 @@ class AgentHarness {
   void enqueueSteering(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
   }) {
     if (_inputQueue.enqueueSteering(
       text,
       images: images,
+      files: files,
       llmContext: llmContext,
     )) {
       onContextChanged?.call();
@@ -119,11 +121,13 @@ class AgentHarness {
   void enqueueFollowUp(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
   }) {
     if (_inputQueue.enqueueFollowUp(
       text,
       images: images,
+      files: files,
       llmContext: llmContext,
     )) {
       onContextChanged?.call();
@@ -262,11 +266,15 @@ class AgentHarness {
     String userText, {
     double temperature = 0.7,
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
     bool retryUntilSuccess = false,
   }) {
     final hasImages = images != null && images.isNotEmpty;
-    if (userText.trim().isEmpty && !hasImages) return const Stream.empty();
+    final hasFiles = files != null && files.isNotEmpty;
+    if (userText.trim().isEmpty && !hasImages && !hasFiles) {
+      return const Stream.empty();
+    }
     if (_activeRun != null) throw StateError('Agent 已在运行');
     final run = _HarnessRun();
     _activeRun = run;
@@ -274,6 +282,7 @@ class AgentHarness {
       userText,
       temperature: temperature,
       images: images,
+      files: files,
       llmContext: llmContext,
       retryUntilSuccess: retryUntilSuccess,
       run: run,
@@ -306,7 +315,7 @@ class AgentHarness {
     final rec = recorder;
     if (rec == null) return;
     final hasInlineImages =
-        (msg.role == AgentRole.user &&
+        ((msg.role == AgentRole.user || msg.role == AgentRole.tool) &&
             msg.images.any((i) => i.hasInlineBase64)) ||
         (msg.role == AgentRole.tool && msg.hasInlineImageBase64);
     if (!hasInlineImages) {
@@ -363,6 +372,9 @@ class AgentHarness {
           base64: '',
           mimeType: current.mimeType,
           filePath: path,
+          fileName: current.fileName,
+          caption: current.caption,
+          mediaKind: current.mediaKind,
         );
         replaced = true;
       }
@@ -370,17 +382,47 @@ class AgentHarness {
         _messages[idx] = existing.copyWith(images: updatedImages);
       }
     } else if (existing.role == AgentRole.tool) {
+      var updated = existing;
       final toolPath = externalized.toolImagePath;
       if (toolPath != null &&
           toolPath.isNotEmpty &&
-          (existing.hasInlineImageBase64 ||
-              existing.imageFilePath != toolPath)) {
-        existing.evictCachedImageBytes();
-        _messages[idx] = existing.copyWith(
+          (updated.hasInlineImageBase64 || updated.imageFilePath != toolPath)) {
+        updated.evictCachedImageBytes();
+        updated = updated.copyWith(
           clearImageBase64: true,
           imageFilePath: toolPath,
         );
         replaced = true;
+      }
+      if (externalized.userImagePaths.isNotEmpty && updated.images.isNotEmpty) {
+        final updatedImages = List<AgentMessageImage>.of(updated.images);
+        var imagesChanged = false;
+        for (final entry in externalized.userImagePaths.entries) {
+          final imgIdx = entry.key;
+          final path = entry.value;
+          if (imgIdx < 0 || imgIdx >= updatedImages.length || path.isEmpty) {
+            continue;
+          }
+          final current = updatedImages[imgIdx];
+          if (!current.hasInlineBase64 && current.filePath == path) continue;
+          current.evictCachedBytes();
+          updatedImages[imgIdx] = AgentMessageImage(
+            base64: '',
+            mimeType: current.mimeType,
+            filePath: path,
+            fileName: current.fileName,
+            caption: current.caption,
+            mediaKind: current.mediaKind,
+          );
+          imagesChanged = true;
+        }
+        if (imagesChanged) {
+          updated = updated.copyWith(images: updatedImages);
+          replaced = true;
+        }
+      }
+      if (replaced) {
+        _messages[idx] = updated;
       }
     }
 
@@ -392,6 +434,7 @@ class AgentHarness {
   String _appendUserMessage(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
   }) {
     _sendEpoch++;
@@ -402,6 +445,7 @@ class AgentHarness {
       role: AgentRole.user,
       content: text.trim(),
       images: images ?? const [],
+      files: files ?? const [],
       llmContext: trimmedCtx != null && trimmedCtx.isNotEmpty
           ? trimmedCtx
           : null,
@@ -417,6 +461,7 @@ class AgentHarness {
       _appendUserMessage(
         input.text,
         images: input.images,
+        files: input.files,
         llmContext: input.llmContext,
       );
     }
@@ -426,6 +471,7 @@ class AgentHarness {
     String userText, {
     required double temperature,
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
     required bool retryUntilSuccess,
     required _HarnessRun run,
@@ -433,6 +479,7 @@ class AgentHarness {
     final userMsgId = _appendUserMessage(
       userText,
       images: images,
+      files: files,
       llmContext: llmContext,
     );
     yield* _runAssistantLoop(
@@ -622,6 +669,7 @@ class AgentHarness {
           _appendUserMessage(
             nextFollowUp.text,
             images: nextFollowUp.images,
+            files: nextFollowUp.files,
             llmContext: nextFollowUp.llmContext,
           );
           completedToolTurns = 0;

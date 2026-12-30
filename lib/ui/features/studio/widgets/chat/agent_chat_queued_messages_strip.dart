@@ -112,11 +112,14 @@ class _QueuedMessageRow extends StatelessWidget {
     final colors = context.colors;
     final trimmed = item.text.trim().replaceAll(RegExp(r'\s+'), ' ');
     final imageCount = item.imageCount;
+    final fileCount = item.fileCount;
+    final badges = <String>[
+      if (imageCount > 0) l10n.chatQueueImageSummary(imageCount),
+      if (fileCount > 0) l10n.chatQueueFileSummary(fileCount),
+    ];
     final previewText = trimmed.isNotEmpty
-        ? (imageCount > 0
-              ? '$trimmed · ${l10n.chatQueueImageSummary(imageCount)}'
-              : trimmed)
-        : l10n.chatQueueImageSummary(imageCount);
+        ? (badges.isNotEmpty ? '$trimmed · ${badges.join(' · ')}' : trimmed)
+        : badges.join(' · ');
 
     final actionSize = compact ? 28.0 : 22.0;
     final actionIconSize = compact ? 15.0 : 13.0;

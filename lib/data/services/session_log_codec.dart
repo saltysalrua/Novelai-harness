@@ -577,9 +577,10 @@ abstract final class _SessionLogCodec {
 
     switch (msg['role'] as String?) {
       case 'user':
-        // 用户消息: text 块拼接正文，image 块还原图片附件
+        // 用户消息: text 块拼接正文，image 块还原图片附件，file 块还原文本/代码附件
         var userText = '';
         final restoredImages = <AgentMessageImage>[];
+        final restoredFiles = <AgentMessageFile>[];
         final parts = msg['content'];
         if (parts is List) {
           for (final part in parts) {
@@ -598,6 +599,9 @@ abstract final class _SessionLogCodec {
                       base64: '',
                       mimeType: part['mimeType'] as String? ?? 'image/png',
                       filePath: attPath,
+                      fileName: part['fileName'] as String?,
+                      caption: part['caption'] as String?,
+                      mediaKind: part['mediaKind'] as String?,
                     ),
                   );
                 } else {
@@ -605,6 +609,11 @@ abstract final class _SessionLogCodec {
                   if (restored.hasImage) {
                     restoredImages.add(restored);
                   }
+                }
+              case 'file':
+                final restored = AgentMessageFile.fromJson(part);
+                if (restored.name.isNotEmpty || restored.content.isNotEmpty) {
+                  restoredFiles.add(restored);
                 }
             }
           }
@@ -616,6 +625,7 @@ abstract final class _SessionLogCodec {
               ? msg['content'] as String
               : userText,
           images: restoredImages,
+          files: restoredFiles,
           llmContext: msg['llmContext'] as String?,
           createdAt: createdAt,
         );
@@ -685,10 +695,11 @@ abstract final class _SessionLogCodec {
         );
 
       case 'toolResult':
-        // 正文 text 块 + 可选 image 内容块 (优先外置文件路径懒加载，兼容旧版内联 base64)
+        // 正文 text 块 + 可选单图或多图 image 内容块 (优先外置文件路径懒加载，兼容旧版内联 base64)
         String? toolImageBase64;
         String? toolImageFilePath;
         var toolImageMimeType = 'image/png';
+        final extraToolImages = <AgentMessageImage>[];
         final toolContent = msg['content'];
         if (toolContent is List) {
           for (final part in toolContent) {
@@ -697,10 +708,35 @@ abstract final class _SessionLogCodec {
                 part['attachment'] as String?,
                 baseDirPath,
               );
+              final mime = part['mimeType'] as String? ?? 'image/png';
+              final fileName = part['fileName'] as String?;
+              final caption = part['caption'] as String?;
+              final mediaKind = part['mediaKind'] as String?;
+              final hasMeta =
+                  (fileName != null && fileName.isNotEmpty) ||
+                  (caption != null && caption.isNotEmpty) ||
+                  (mediaKind != null && mediaKind.isNotEmpty);
+              final hasPrimaryAlready =
+                  toolImageFilePath != null ||
+                  (toolImageBase64 != null && toolImageBase64.isNotEmpty);
+
               if (attPath != null) {
-                toolImageFilePath = attPath;
-                toolImageBase64 = null;
-                toolImageMimeType = part['mimeType'] as String? ?? 'image/png';
+                if (!hasPrimaryAlready && !hasMeta) {
+                  toolImageFilePath = attPath;
+                  toolImageBase64 = null;
+                  toolImageMimeType = mime;
+                } else {
+                  extraToolImages.add(
+                    AgentMessageImage(
+                      base64: '',
+                      mimeType: mime,
+                      filePath: attPath,
+                      fileName: fileName,
+                      caption: caption,
+                      mediaKind: mediaKind,
+                    ),
+                  );
+                }
               } else {
                 final rawData = part['data'] as String?;
                 if (rawData != null &&
@@ -708,9 +744,20 @@ abstract final class _SessionLogCodec {
                     !rawData.startsWith('cloud_omitted_image://') &&
                     !rawData.startsWith('cloud_blob://') &&
                     !rawData.startsWith('cloud_blob_raw://')) {
-                  toolImageBase64 = rawData;
-                  toolImageMimeType =
-                      part['mimeType'] as String? ?? 'image/png';
+                  if (!hasPrimaryAlready && !hasMeta) {
+                    toolImageBase64 = rawData;
+                    toolImageMimeType = mime;
+                  } else {
+                    extraToolImages.add(
+                      AgentMessageImage(
+                        base64: rawData,
+                        mimeType: mime,
+                        fileName: fileName,
+                        caption: caption,
+                        mediaKind: mediaKind,
+                      ),
+                    );
+                  }
                 }
               }
             }
@@ -726,6 +773,9 @@ abstract final class _SessionLogCodec {
           imageBase64: toolImageBase64,
           imageFilePath: toolImageFilePath,
           imageMimeType: toolImageMimeType,
+          displayInChat: msg['displayInChat'] == true,
+          sendImageToLlm: msg['sendImageToLlm'] != false,
+          images: extraToolImages,
           createdAt: createdAt,
         );
 

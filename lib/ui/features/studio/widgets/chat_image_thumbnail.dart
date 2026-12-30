@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -26,6 +29,9 @@ class ChatImageThumbnail extends StatelessWidget {
 
   final double size;
 
+  /// 可选角标文案（如 `GIF` / `VIDEO`）
+  final String? badgeLabel;
+
   const ChatImageThumbnail({
     super.key,
     this.bytes,
@@ -33,17 +39,25 @@ class ChatImageThumbnail extends StatelessWidget {
     this.onRemove,
     this.onTap,
     this.size = 64,
+    this.badgeLabel,
   });
 
   @override
   Widget build(BuildContext context) {
-    // 按显示尺寸解码：缩略图 64~72px 却按附件原图 (最长边 1024px) 解码
-    // 会白白占用成倍纹理内存，多图消息滚动时明显卡顿
-    final thumbCacheWidth = (size * MediaQuery.devicePixelRatioOf(context))
-        .round()
-        .clamp(32, 512);
     final path = filePath;
-    final Widget thumb = SizedBox(
+    final isGif =
+        badgeLabel == 'GIF' ||
+        (path != null && path.toLowerCase().endsWith('.gif'));
+    // 按显示尺寸解码：缩略图 64~72px 却按附件原图 (最长边 1024px) 解码
+    // 会白白占用成倍纹理内存，多图消息滚动时明显卡顿；GIF 跳过 cacheWidth 保留动图帧。
+    final int? thumbCacheWidth = isGif
+        ? null
+        : (size * MediaQuery.devicePixelRatioOf(context)).round().clamp(
+            32,
+            512,
+          );
+    final badge = badgeLabel?.trim() ?? '';
+    final Widget baseThumb = SizedBox(
       width: size,
       height: size,
       child: AppThumbnailCard(
@@ -62,6 +76,41 @@ class ChatImageThumbnail extends StatelessWidget {
         onTap: onTap,
       ),
     );
+    final Widget thumb = badge.isEmpty
+        ? baseThumb
+        : Stack(
+            children: [
+              baseThumb,
+              Positioned(
+                left: AppSpacing.xs,
+                bottom: AppSpacing.xs,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppChromeColors.black.withValues(
+                        alpha: AppOpacity.mutedHoverStrong,
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                        color: AppChromeColors.white,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
     final remove = onRemove;
     if (remove == null) return thumb;
 
@@ -169,6 +218,120 @@ class _PendingThumbAppearState extends State<_PendingThumbAppear>
           child: Transform.scale(scale: 0.92 + 0.08 * t, child: child),
         );
       },
+    );
+  }
+}
+
+/// 对话文本/代码文件附件卡片：输入栏待发送预览与用户消息气泡共用。
+class ChatFileAttachmentChip extends StatelessWidget {
+  final String fileName;
+  final String sizeLabel;
+  final VoidCallback? onRemove;
+  final VoidCallback? onTap;
+
+  const ChatFileAttachmentChip({
+    super.key,
+    required this.fileName,
+    required this.sizeLabel,
+    this.onRemove,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final card = ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 112, maxWidth: 196),
+      child: AppTactileSurface(
+        tier: AppTactileTier.micro,
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        backgroundColor: colors.cardBackground,
+        hoverColor: colors.mutedBackground.withValues(
+          alpha: AppOpacity.mutedHover,
+        ),
+        borderColor: colors.borderDefault,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.description_outlined, size: 16, color: colors.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fileName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textPrimary,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    sizeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: colors.textMuted,
+                      height: 1.15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final remove = onRemove;
+    if (remove == null) return card;
+
+    return _PendingThumbAppear(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          card,
+          Positioned(
+            top: -6,
+            right: -6,
+            child: AppTooltip(
+              triggerMode: TooltipTriggerMode.longPress,
+              message: context.l10n.chatRemoveAttachmentTooltip,
+              child: AppHoverLift(
+                lift: -1.5,
+                hoverScale: 1.08,
+                duration: AppMotionDurations.quick,
+                onTap: remove,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: const BoxDecoration(
+                    color: AppChromeColors.black87,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.close_rounded,
+                    size: 12,
+                    color: AppChromeColors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

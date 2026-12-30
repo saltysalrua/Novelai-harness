@@ -67,6 +67,7 @@ class PresetToolKeys {
   static const String workspaceFiles = 'workspace_files';
   static const String workspaceExec = 'workspace_exec';
   static const String workspaceMediaBridge = 'workspace_media_bridge';
+  static const String sendChatImage = 'send_chat_image';
 
   static const Map<String, String> labels = {
     generate: '图像生成',
@@ -91,6 +92,7 @@ class PresetToolKeys {
     workspaceFiles: '工作区文件',
     workspaceExec: '工作区终端',
     workspaceMediaBridge: '工作区画布桥接',
+    sendChatImage: '发送图片到聊天区',
   };
 
   /// 旧版本拆分工具名到精简合并工具名的自动迁移映射（null 表示已废弃移除）
@@ -164,6 +166,7 @@ const List<String> _fullTools = [
   PresetToolKeys.workspaceFiles,
   PresetToolKeys.workspaceExec,
   PresetToolKeys.workspaceMediaBridge,
+  PresetToolKeys.sendChatImage,
 ];
 
 const List<String> _coreTools = [
@@ -186,6 +189,7 @@ const List<String> _coreTools = [
   PresetToolKeys.workspaceFiles,
   PresetToolKeys.workspaceExec,
   PresetToolKeys.workspaceMediaBridge,
+  PresetToolKeys.sendChatImage,
 ];
 
 const List<String> _coreUpscaleTools = [
@@ -209,6 +213,7 @@ const List<String> _coreUpscaleTools = [
   PresetToolKeys.workspaceFiles,
   PresetToolKeys.workspaceExec,
   PresetToolKeys.workspaceMediaBridge,
+  PresetToolKeys.sendChatImage,
 ];
 
 const List<String> _allParams = [

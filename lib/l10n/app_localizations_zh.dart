@@ -2294,6 +2294,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatImageParseFailedNotice => '图片解析失败，请换一张图片重试';
 
   @override
+  String chatMaxFileAttachmentsNotice(int count) {
+    return '一次最多附带 $count 个文件';
+  }
+
+  @override
+  String get chatAttachmentParseFailedNotice => '附件解析失败，请换一个文件重试';
+
+  @override
+  String get chatAttachmentUnsupportedNotice => '暂不支持该文件格式或文件超过 2 MB 上限';
+
+  @override
   String get chatModelNoVisionBeforeSendNotice => '当前模型不支持图片输入，发送前请切换到多模态模型';
 
   @override
@@ -3220,6 +3231,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String chatQueueImageSummary(int count) {
     return '图片 ×$count';
+  }
+
+  @override
+  String chatQueueFileSummary(int count) {
+    return '文件 ×$count';
   }
 
   @override
@@ -6339,6 +6355,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get chatToolNameWorkspaceMediaBridge => '工作区画布桥接';
+
+  @override
+  String get chatToolNameSendChatImage => '发送图片到聊天区';
 
   @override
   String get vmWorkspaceExecTitle => '终端命令审批';

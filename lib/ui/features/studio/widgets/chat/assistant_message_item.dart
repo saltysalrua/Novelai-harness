@@ -113,15 +113,19 @@ class AssistantMessageItem extends StatelessWidget {
     final steps = _resolveEffectiveSteps();
     final hasBody = content.isNotEmpty;
     final hasProcess = steps.isNotEmpty || liveThoughts.trim().isNotEmpty;
-    final isProcessOnly = !hasBody && hasProcess;
-    final timelineActive = isActiveTool && !hasBody && !hasNotice;
 
-    // 工具附图不随过程折叠隐藏，始终直出在过程条下方
-    final toolImages = <AgentMessage>[
+    // 仅显式发送到聊天区的媒体（如 send_chat_image）直出在正文区，不随过程时间线折叠；
+    // 画板/工作区视觉自检图（view_canvas_image / view_image_annotations / inspect_workspace 等）
+    // 保留在对应工具步骤的展开详情内，避免贴在底部把思考链与后续工具调用顶出视口。
+    final chatDeliveredImages = <AgentMessageImage>[
       for (final step in steps)
-        if (step is AgentToolStep && (step.result?.hasToolImage ?? false))
-          step.result!,
+        if (step is AgentToolStep &&
+            (step.result?.hasChatDisplayImages ?? false))
+          ...step.result!.resolvedToolImages,
     ];
+    final hasChatMedia = chatDeliveredImages.isNotEmpty;
+    final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;
+    final timelineActive = isActiveTool && !hasBody && !hasNotice;
 
     return Padding(
       padding: EdgeInsets.only(bottom: isProcessOnly ? 10 : 18),
@@ -179,34 +183,20 @@ class AssistantMessageItem extends StatelessWidget {
                   ),
                 ),
               ),
-            if (toolImages.isNotEmpty)
-              Padding(
-                padding: EdgeInsets.only(top: hasProcess ? AppSpacing.sm : 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final imgMsg in toolImages)
-                      ToolOutputImagePreview(
-                        filePath: imgMsg.imageFilePath,
-                        bytes: imgMsg.imageFilePath == null
-                            ? imgMsg.imageBytes
-                            : null,
-                        loadBytes: imgMsg.loadImageBytes,
-                      ),
-                  ],
-                ),
-              ),
             if (hasBody)
               Padding(
-                padding: EdgeInsets.only(
-                  top: (hasProcess || toolImages.isNotEmpty)
-                      ? AppSpacing.md
-                      : 0,
-                ),
+                padding: EdgeInsets.only(top: hasProcess ? AppSpacing.md : 0),
                 child: AgentMarkdownBody(
                   data: content,
                   isStreaming: isStreamingBody,
                 ),
+              ),
+            if (hasChatMedia)
+              Padding(
+                padding: EdgeInsets.only(
+                  top: (hasBody || hasProcess) ? AppSpacing.sm : 0,
+                ),
+                child: ChatDeliveredMediaGallery(images: chatDeliveredImages),
               ),
             if (isStreamingBody)
               Padding(

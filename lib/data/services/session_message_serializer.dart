@@ -48,11 +48,17 @@ abstract final class SessionMessageSerializer {
               img.hasInlineBase64 ? img.base64 : null,
               img.filePath,
               img.mimeType,
+              fileName: img.fileName,
+              caption: img.caption,
+              mediaKind: img.mediaKind,
               hasBaseDir: hasBaseDir,
               pendingAttachments: pendingAttachments,
               userImageIndex: i,
             ),
           );
+        }
+        for (final file in message.files) {
+          userParts.add(file.toJson());
         }
         msg['content'] = userParts;
         if (message.llmContext != null && message.llmContext!.isNotEmpty) {
@@ -110,7 +116,7 @@ abstract final class SessionMessageSerializer {
         msg['toolName'] = message.toolName ?? '';
         final toolParts = <Map<String, dynamic>>[
           {'type': 'text', 'text': message.content},
-          if (message.hasToolImage)
+          if (message.hasPrimaryToolImage)
             _prepareImagePart(
               message.hasInlineImageBase64 ? message.imageBase64 : null,
               message.imageFilePath,
@@ -118,9 +124,26 @@ abstract final class SessionMessageSerializer {
               hasBaseDir: hasBaseDir,
               pendingAttachments: pendingAttachments,
             ),
+          for (var i = 0; i < message.images.length; i++)
+            if (message.images[i].hasImage)
+              _prepareImagePart(
+                message.images[i].hasInlineBase64
+                    ? message.images[i].base64
+                    : null,
+                message.images[i].filePath,
+                message.images[i].mimeType,
+                fileName: message.images[i].fileName,
+                caption: message.images[i].caption,
+                mediaKind: message.images[i].mediaKind,
+                hasBaseDir: hasBaseDir,
+                pendingAttachments: pendingAttachments,
+                userImageIndex: i,
+              ),
         ];
         msg['content'] = toolParts;
         msg['isError'] = message.isError;
+        if (message.displayInChat) msg['displayInChat'] = true;
+        if (!message.sendImageToLlm) msg['sendImageToLlm'] = false;
         msg['timestamp'] = message.createdAt.millisecondsSinceEpoch;
 
       case AgentRole.system:
@@ -140,14 +163,26 @@ abstract final class SessionMessageSerializer {
     String? inlineBase64,
     String? filePath,
     String mimeType, {
+    String? fileName,
+    String? caption,
+    String? mediaKind,
     required bool hasBaseDir,
     required List<PendingSessionAttachment> pendingAttachments,
     int? userImageIndex,
   }) {
+    final extraMeta = <String, dynamic>{
+      if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
+      if (caption != null && caption.isNotEmpty) 'caption': caption,
+      if (mediaKind != null && mediaKind.isNotEmpty) 'mediaKind': mediaKind,
+    };
     if (inlineBase64 != null && inlineBase64.isNotEmpty) {
       if (hasBaseDir &&
           inlineBase64.length >= (externalAttachmentThresholdBytes * 4) ~/ 3) {
-        final part = <String, dynamic>{'type': 'image', 'mimeType': mimeType};
+        final part = <String, dynamic>{
+          'type': 'image',
+          'mimeType': mimeType,
+          ...extraMeta,
+        };
         pendingAttachments.add((
           part: part,
           base64: inlineBase64,
@@ -157,10 +192,19 @@ abstract final class SessionMessageSerializer {
         ));
         return part;
       }
-      return {'type': 'image', 'mimeType': mimeType, 'data': inlineBase64};
+      return {
+        'type': 'image',
+        'mimeType': mimeType,
+        'data': inlineBase64,
+        ...extraMeta,
+      };
     }
     if (filePath != null && filePath.isNotEmpty && hasBaseDir) {
-      final part = <String, dynamic>{'type': 'image', 'mimeType': mimeType};
+      final part = <String, dynamic>{
+        'type': 'image',
+        'mimeType': mimeType,
+        ...extraMeta,
+      };
       pendingAttachments.add((
         part: part,
         base64: null,
@@ -170,7 +214,7 @@ abstract final class SessionMessageSerializer {
       ));
       return part;
     }
-    return {'type': 'image', 'mimeType': mimeType, 'data': ''};
+    return {'type': 'image', 'mimeType': mimeType, 'data': '', ...extraMeta};
   }
 
   static Map<String, dynamic> usageJson(TokenUsage? u) => {

@@ -84,6 +84,7 @@ String humanizeToolName(String toolName, AppLocalizations l10n) {
     'workspace_files' => l10n.chatToolNameWorkspaceFiles,
     'workspace_exec' => l10n.chatToolNameWorkspaceExec,
     'workspace_media_bridge' => l10n.chatToolNameWorkspaceMediaBridge,
+    'send_chat_image' => l10n.chatToolNameSendChatImage,
     _ => toolName,
   };
 }
@@ -159,7 +160,10 @@ ToolDisplayMeta describeToolStep(
 /// 按工具名匹配轻盈的单色细线语义图标 (对齐 Gemini 极简时间线风格)
 IconData toolSemanticIcon(String toolName) {
   final lower = toolName.toLowerCase();
-  if (lower.contains('generate') || lower.contains('upscale')) {
+  if (lower.contains('generate') ||
+      lower.contains('upscale') ||
+      lower.contains('send_chat_image') ||
+      lower.contains('media_bridge')) {
     return Icons.image_outlined;
   }
   if (lower.contains('inpaint') || lower.contains('edit')) {
@@ -505,6 +509,19 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
                       ),
                     ],
                   ),
+                if (pairedResult != null &&
+                    pairedResult.hasToolImage &&
+                    !pairedResult.displayInChat) ...[
+                  if (hasArgs || hasResult)
+                    Divider(
+                      height: AppSpacing.mdLg,
+                      color: colors.borderSubtle,
+                    ),
+                  ChatDeliveredMediaGallery(
+                    images: pairedResult.resolvedToolImages,
+                    maxSingleHeight: 220,
+                  ),
+                ],
               ],
             ),
     );
@@ -1411,29 +1428,110 @@ class ToolResultBlock extends StatelessWidget {
             ),
           ),
           if (message.hasToolImage)
-            ToolOutputImagePreview(
-              filePath: message.imageFilePath,
-              bytes: message.imageFilePath == null ? message.imageBytes : null,
-              loadBytes: message.loadImageBytes,
-            ),
+            for (final img in message.resolvedToolImages)
+              ToolOutputImagePreview(
+                filePath: img.filePath,
+                bytes: img.filePath == null ? img.bytes : null,
+                loadBytes: img.loadBytes,
+                mimeType: img.mimeType,
+                caption: img.caption,
+                mediaKind: img.mediaKind,
+              ),
         ],
       ),
     );
   }
 }
 
-/// 工具结果附带的图片预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸。
+/// 聊天区直出媒体画廊（单图自适应限高展示，多图紧凑双列网格；支持 GIF 原生播放与点击灯箱放大）
+class ChatDeliveredMediaGallery extends StatelessWidget {
+  final List<AgentMessageImage> images;
+  final double maxSingleHeight;
+
+  const ChatDeliveredMediaGallery({
+    super.key,
+    required this.images,
+    this.maxSingleHeight = 340,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (images.isEmpty) return const SizedBox.shrink();
+    if (images.length == 1) {
+      final img = images.first;
+      return ToolOutputImagePreview(
+        filePath: img.filePath,
+        bytes: img.filePath == null ? img.bytes : null,
+        loadBytes: img.loadBytes,
+        mimeType: img.mimeType,
+        caption: img.caption,
+        mediaKind: img.mediaKind,
+        maxHeight: maxSingleHeight,
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final colWidth = ((constraints.maxWidth - AppSpacing.sm) / 2).clamp(
+          110.0,
+          360.0,
+        );
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final img in images)
+              SizedBox(
+                width: colWidth,
+                child: ToolOutputImagePreview(
+                  filePath: img.filePath,
+                  bytes: img.filePath == null ? img.bytes : null,
+                  loadBytes: img.loadBytes,
+                  mimeType: img.mimeType,
+                  caption: img.caption,
+                  mediaKind: img.mediaKind,
+                  maxHeight: 200,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 工具结果附带的图片/动图预览：优先走外置文件 Image.file 零 RAM 驻留，按面板宽度量化解码尺寸；
+/// GIF 动图跳过 `cacheWidth` 重采样以保持原生流畅动画播放，并支持角标与说明文案。
 class ToolOutputImagePreview extends StatelessWidget {
   final Uint8List? bytes;
   final String? filePath;
   final Future<Uint8List?> Function()? loadBytes;
+  final String? mimeType;
+  final String? caption;
+  final String? mediaKind;
+  final double? maxHeight;
 
   const ToolOutputImagePreview({
     super.key,
     this.bytes,
     this.filePath,
     this.loadBytes,
+    this.mimeType,
+    this.caption,
+    this.mediaKind,
+    this.maxHeight,
   });
+
+  bool get _isGif {
+    if (mimeType?.trim().toLowerCase() == 'image/gif') return true;
+    final p = filePath?.toLowerCase() ?? '';
+    return p.endsWith('.gif');
+  }
+
+  String? get _badgeLabel {
+    if (_isGif || mediaKind == 'gif') return 'GIF';
+    if (mediaKind == 'video_storyboard') return 'VIDEO';
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1444,64 +1542,139 @@ class ToolOutputImagePreview extends StatelessWidget {
     if (!hasFile && (memBytes == null || memBytes.isEmpty)) {
       return const SizedBox.shrink();
     }
+    final isGif = _isGif;
+    final badge = _badgeLabel;
+    final trimmedCaption = caption?.trim() ?? '';
+
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xs),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final panelWidth = constraints.maxWidth;
-          final dpr = MediaQuery.devicePixelRatioOf(context);
-          // 按 128px 档位量化解码缓存宽度，拖拽分栏/缩放窗口时不逐像素触发重解码
-          final rawCacheWidth = (panelWidth * dpr).round();
-          final cacheWidth = (((rawCacheWidth + 127) ~/ 128) * 128).clamp(
-            320,
-            1600,
-          );
-          final imageWidget = hasFile
-              ? LocalFileImage(
-                  path: path,
-                  fit: BoxFit.contain,
-                  cacheWidth: cacheWidth,
-                  filterQuality: FilterQuality.medium,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                )
-              : Image.memory(
-                  memBytes!,
-                  fit: BoxFit.contain,
-                  cacheWidth: cacheWidth,
-                  filterQuality: FilterQuality.medium,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final panelWidth = constraints.maxWidth;
+              final dpr = MediaQuery.devicePixelRatioOf(context);
+              // 按 128px 档位量化解码缓存宽度，拖拽分栏/缩放窗口时不逐像素触发重解码；
+              // GIF 跳过 cacheWidth 避免 ResizeImage 丢失帧或增加动图解码抖动。
+              final rawCacheWidth = (panelWidth * dpr).round();
+              final int? cacheWidth = isGif
+                  ? null
+                  : (((rawCacheWidth + 127) ~/ 128) * 128).clamp(320, 1600);
+              final imageWidget = hasFile
+                  ? LocalFileImage(
+                      path: path,
+                      fit: BoxFit.contain,
+                      cacheWidth: cacheWidth,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    )
+                  : Image.memory(
+                      memBytes!,
+                      fit: BoxFit.contain,
+                      cacheWidth: cacheWidth,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    );
+              final clipped = ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: badge == null
+                    ? imageWidget
+                    : Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          imageWidget,
+                          Positioned(
+                            top: AppSpacing.xsSm,
+                            left: AppSpacing.xsSm,
+                            child: IgnorePointer(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.xsSm,
+                                  vertical: AppSpacing.xxs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppChromeColors.black.withValues(
+                                    alpha: AppOpacity.mutedHoverStrong,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                ),
+                                child: Text(
+                                  badge,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                    color: AppChromeColors.white,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              );
+              final image = AppTactilePressable(
+                tier: AppTactileTier.card,
+                cursor: SystemMouseCursors.zoomIn,
+                onTap: () {
+                  if (memBytes != null && memBytes.isNotEmpty) {
+                    showImageLightboxBytes(context, memBytes);
+                  } else if (loadBytes != null) {
+                    showImageLightboxLoader(context, loader: loadBytes);
+                  }
+                },
+                child: clipped,
+              );
+              final probed = memBytes != null
+                  ? probeImageHeaderSize(memBytes)
+                  : null;
+              Widget framed;
+              if (probed == null) {
+                framed = SizedBox(width: double.infinity, child: image);
+              } else {
+                framed = ColoredBox(
+                  color: colors.canvasBackground,
+                  child: AspectRatio(
+                    aspectRatio: probed.width / probed.height,
+                    child: image,
+                  ),
                 );
-          final image = AppTactilePressable(
-            tier: AppTactileTier.card,
-            cursor: SystemMouseCursors.zoomIn,
-            onTap: () {
-              if (memBytes != null && memBytes.isNotEmpty) {
-                showImageLightboxBytes(context, memBytes);
-              } else if (loadBytes != null) {
-                showImageLightboxLoader(context, loader: loadBytes);
               }
+              if (maxHeight != null) {
+                framed = ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: maxHeight!),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: 1.0,
+                    child: framed,
+                  ),
+                );
+              }
+              return framed;
             },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: imageWidget,
+          ),
+          if (trimmedCaption.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                trimmedCaption,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: colors.textMuted,
+                  height: 1.35,
+                ),
+              ),
             ),
-          );
-          final probed = memBytes != null
-              ? probeImageHeaderSize(memBytes)
-              : null;
-          if (probed == null) {
-            return SizedBox(width: double.infinity, child: image);
-          }
-          return ColoredBox(
-            color: colors.canvasBackground,
-            child: AspectRatio(
-              aspectRatio: probed.width / probed.height,
-              child: image,
-            ),
-          );
-        },
+        ],
       ),
     );
   }

@@ -165,6 +165,9 @@ abstract final class HarnessToolExecutor {
       isError: result.isError,
       imageBase64: result.imageBase64,
       imageMimeType: result.imageMimeType,
+      images: result.images,
+      displayInChat: result.displayInChat,
+      sendImageToLlm: result.sendImageToLlm,
       imageEpoch: sendEpoch,
     );
   }

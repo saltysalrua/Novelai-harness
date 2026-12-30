@@ -101,6 +101,9 @@ class RunPipelineTool extends AgentTool {
     final orderedRecords = <_PipelineStepRecord>[];
     String? latestImageBase64;
     String latestImageMimeType = 'image/png';
+    List<AgentMessageImage> latestImages = const [];
+    var latestDisplayInChat = false;
+    var latestSendImageToLlm = true;
     var hadAnyError = false;
 
     for (var i = 0; i < rawSteps.length; i++) {
@@ -121,9 +124,12 @@ class RunPipelineTool extends AgentTool {
 
       final record = outcome.record!;
       orderedRecords.add(record);
-      if (outcome.imageBase64 != null) {
+      if (outcome.imageBase64 != null || outcome.images.isNotEmpty) {
         latestImageBase64 = outcome.imageBase64;
-        latestImageMimeType = outcome.imageMimeType!;
+        latestImageMimeType = outcome.imageMimeType ?? 'image/png';
+        latestImages = outcome.images;
+        latestDisplayInChat = outcome.displayInChat;
+        latestSendImageToLlm = outcome.sendImageToLlm;
       }
 
       if (record.isError) {
@@ -135,6 +141,9 @@ class RunPipelineTool extends AgentTool {
             isError: true,
             imageBase64: latestImageBase64,
             imageMimeType: latestImageMimeType,
+            images: latestImages,
+            displayInChat: latestDisplayInChat,
+            sendImageToLlm: latestSendImageToLlm,
           );
         }
       }
@@ -147,6 +156,9 @@ class RunPipelineTool extends AgentTool {
           hadAnyError && orderedRecords.every((r) => r.isError || r.skipped),
       imageBase64: latestImageBase64,
       imageMimeType: latestImageMimeType,
+      images: latestImages,
+      displayInChat: latestDisplayInChat,
+      sendImageToLlm: latestSendImageToLlm,
     );
   }
 
@@ -245,6 +257,9 @@ class RunPipelineTool extends AgentTool {
       bool continueOnError,
       String? imageBase64,
       String? imageMimeType,
+      List<AgentMessageImage> images,
+      bool displayInChat,
+      bool sendImageToLlm,
       ToolResult? fatalError,
     })
   >
@@ -260,6 +275,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：第 ${index + 1} 步必须是对象。',
@@ -277,6 +295,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 缺少 tool 名称。',
@@ -289,6 +310,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
           content: '错误：步骤 [$stepId] 不允许递归调用 $name。',
@@ -310,6 +334,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: null,
       );
     }
@@ -325,6 +352,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: resolvedTool.error,
       );
     }
@@ -339,6 +369,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
           content: parsedArgs.error!,
@@ -371,6 +404,9 @@ class RunPipelineTool extends AgentTool {
         continueOnError: false,
         imageBase64: null,
         imageMimeType: null,
+        images: const <AgentMessageImage>[],
+        displayInChat: false,
+        sendImageToLlm: true,
         fatalError: ToolResult.error(
           toolCallId: toolCallId,
           content: '步骤 [$stepId] 工具 "$toolName" 执行异常: $e',
@@ -405,6 +441,9 @@ class RunPipelineTool extends AgentTool {
       continueOnError: step['continue_on_error'] == true,
       imageBase64: hasImage ? stepResult.imageBase64 : null,
       imageMimeType: hasImage ? stepResult.imageMimeType : null,
+      images: stepResult.images,
+      displayInChat: stepResult.displayInChat,
+      sendImageToLlm: stepResult.sendImageToLlm,
       fatalError: null,
     );
   }

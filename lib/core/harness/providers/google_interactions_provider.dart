@@ -737,10 +737,10 @@ class GoogleInteractionsProvider
     final resolvedName = (msg.toolName != null && msg.toolName!.isNotEmpty)
         ? msg.toolName!
         : (toolNameByCallId[callId] ?? 'tool');
-    final toolImgB64 = msg.hasToolImage
-        ? (preloadedBase64?[msg] ?? msg.imageBase64)
-        : null;
-    final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
+    final toolPayloads = msg.visionToolImagePayloads(
+      preloadedBase64: preloadedBase64,
+    );
+    final hasImage = toolPayloads.isNotEmpty;
     if (callId.isEmpty) {
       // 孤立工具结果无法配对 call_id，降级为 user_input 避免空 call_id 触发 400
       final fallbackText = '[工具 $resolvedName 结果] ${msg.content}'.trim();
@@ -748,12 +748,8 @@ class GoogleInteractionsProvider
         'type': 'user_input',
         'content': [
           {'type': 'text', 'text': fallbackText},
-          if (hasImage)
-            {
-              'type': 'image',
-              'data': toolImgB64,
-              'mime_type': msg.imageMimeType,
-            },
+          for (final img in toolPayloads)
+            {'type': 'image', 'data': img.base64, 'mime_type': img.mimeType},
         ],
       });
       return;
@@ -783,7 +779,8 @@ class GoogleInteractionsProvider
             'tool_call_id': callId,
           }),
         },
-        {'type': 'image', 'data': toolImgB64, 'mime_type': msg.imageMimeType},
+        for (final img in toolPayloads)
+          {'type': 'image', 'data': img.base64, 'mime_type': img.mimeType},
       ]);
     }
   }

@@ -60,7 +60,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         if (_collapsedImageMessageIds.contains(m.id)) continue;
         final imgCount = m.role == AgentRole.user
             ? m.images.where((img) => img.hasImage).length
-            : 1;
+            : m.resolvedToolImages.length;
         if (imgCount <= 0) continue;
         activeImageEntries.add((
           id: m.id,
@@ -141,12 +141,14 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         );
       }
       if (m.role == AgentRole.user &&
-          m.llmContext != null &&
-          m.llmContext!.isNotEmpty) {
-        final merged = m.content.isEmpty
-            ? m.llmContext!
-            : '${m.content}\n\n${m.llmContext!}';
-        m = m.copyWith(content: merged);
+          (m.files.isNotEmpty ||
+              (m.llmContext != null && m.llmContext!.isNotEmpty))) {
+        final sections = <String>[
+          if (m.content.isNotEmpty) m.content,
+          for (final file in m.files) file.toLlmBlock(),
+          if (m.llmContext != null && m.llmContext!.isNotEmpty) m.llmContext!,
+        ];
+        m = m.copyWith(content: sections.join('\n\n'));
       }
       // 本轮新产生的图片（工具图受 maxActiveToolImagesPerSend 窗口约束）、
       // 或处于滞后批次保留集合内的活跃图片原样发送；
@@ -183,6 +185,9 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         AgentHarness._estimateTextTokens(m.content) +
         AgentHarness._estimateTextTokens(m.thoughts) +
         AgentHarness._estimateTextTokens(m.llmContext ?? '');
+    for (final file in m.files) {
+      tokens += AgentHarness._estimateTextTokens(file.toLlmBlock());
+    }
     // 跨轮回放的推理项也随请求原样重发，必须计入估算：
     // 明文按文本估算；加密载荷是 base64，先反推原始字节数再除 4。
     for (final record in m.reasoningRecords) {
@@ -194,8 +199,11 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
     if (m.hasVisionImages) {
-      tokens += _estimatedImageTokens * m.images.length;
-      if (m.role == AgentRole.tool) tokens += _estimatedImageTokens;
+      if (m.role == AgentRole.user) {
+        tokens += _estimatedImageTokens * m.images.length;
+      } else if (m.role == AgentRole.tool) {
+        tokens += _estimatedImageTokens * m.resolvedToolImages.length;
+      }
     }
     for (final tc in m.toolCalls ?? const <ToolCall>[]) {
       tokens +=
@@ -314,6 +322,10 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       switch (m.role) {
         case AgentRole.user:
           buffer.writeln('[用户]: ${m.content}');
+          if (m.files.isNotEmpty) {
+            final names = m.files.map((f) => f.name).join(', ');
+            buffer.writeln('  (本条消息附带 ${m.files.length} 个文本/代码文件: $names)');
+          }
           if (m.hasVisionImages) {
             buffer.writeln('  (本条消息带有 ${m.images.length} 张图片附件，图片内容略)');
           }

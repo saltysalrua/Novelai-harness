@@ -120,10 +120,13 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
     );
   }
 
-  /// 待发送附件缩略图栏 (输入框内部顶部，有附件或处理中时平滑展开)
+  /// 待发送附件预览栏 (输入框内部顶部，有图片/动图/视频分帧或文本文件或处理中时平滑展开)
   Widget _buildAttachmentPreview() {
     final colors = context.colors;
-    final hasContent = _pendingAttachments.isNotEmpty || _processingImage;
+    final hasContent =
+        _pendingAttachments.isNotEmpty ||
+        _pendingFiles.isNotEmpty ||
+        _processingImage;
     return AppPanelReveal(
       visible: hasContent,
       openDuration: AppMotionDurations.fast,
@@ -148,12 +151,29 @@ extension _AgentChatInputSuggestions on _AgentChatInputBarState {
                   padding: const EdgeInsets.only(right: AppSpacing.md),
                   child: ChatImageThumbnail(
                     bytes: attachment.bytes,
+                    badgeLabel: attachment.image.isGif
+                        ? 'GIF'
+                        : (attachment.image.isVideoStoryboard ? 'VIDEO' : null),
                     onRemove: () {
                       _mutateState(
                         () => _pendingAttachments.remove(attachment),
                       );
                       _syncComposerNotifiers();
                     },
+                  ),
+                ),
+              for (final file in _pendingFiles)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.md),
+                  child: Center(
+                    child: ChatFileAttachmentChip(
+                      fileName: file.name,
+                      sizeLabel: formatChatAttachmentSize(file.sizeBytes),
+                      onRemove: () {
+                        _mutateState(() => _pendingFiles.remove(file));
+                        _syncComposerNotifiers();
+                      },
+                    ),
                   ),
                 ),
               if (_processingImage)

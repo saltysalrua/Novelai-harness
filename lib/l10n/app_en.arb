@@ -1255,6 +1255,16 @@
     }
   },
   "chatImageParseFailedNotice": "Image parsing failed, please try another image",
+  "chatMaxFileAttachmentsNotice": "{count, plural, =1{At most 1 file can be attached at a time} other{At most {count} files can be attached at a time}}",
+  "@chatMaxFileAttachmentsNotice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatAttachmentParseFailedNotice": "Failed to parse attachment, please try another file",
+  "chatAttachmentUnsupportedNotice": "Unsupported file format or file exceeds the 2 MB limit",
   "chatModelNoVisionBeforeSendNotice": "Current model does not support image input, please switch to a multimodal model before sending",
   "chatInputHint": "Message...",
   "chatSendTooltip": "Send (Enter)",
@@ -1981,6 +1991,14 @@
   "chatQueueRemoveTooltip": "Remove from queue",
   "chatQueueImageSummary": "{count} image(s)",
   "@chatQueueImageSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatQueueFileSummary": "{count} file(s)",
+  "@chatQueueFileSummary": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -3983,6 +4001,7 @@
   "chatToolNameWorkspaceFiles": "Workspace files",
   "chatToolNameWorkspaceExec": "Workspace terminal",
   "chatToolNameWorkspaceMediaBridge": "Workspace canvas bridge",
+  "chatToolNameSendChatImage": "Send image to chat",
   "vmWorkspaceExecTitle": "Terminal Command Approval",
   "vmWorkspaceExecQuestion": "The assistant wants to run this command in workspace ({workingDir}):\n{command}",
   "@vmWorkspaceExecQuestion": {

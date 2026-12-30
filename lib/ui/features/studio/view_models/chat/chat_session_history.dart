@@ -237,7 +237,7 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
       final restoredText = removed.isUserSystemInstruction
           ? '/sys ${removed.content}'
           : removed.content;
-      _publishComposerRestore(restoredText, removed.images);
+      _publishComposerRestore(restoredText, removed.images, removed.files);
     }
     var paramsRewound = false;
     if (restoredParams != null) {
@@ -317,11 +317,16 @@ mixin _ChatSessionHistoryMixin on _ChatSessionCore {
     return true;
   }
 
-  void _publishComposerRestore(String text, List<AgentMessageImage> images) {
+  void _publishComposerRestore(
+    String text,
+    List<AgentMessageImage> images, [
+    List<AgentMessageFile> files = const [],
+  ]) {
     _composerRestore = ComposerRestore(
       epoch: _composerRestoreGuard.next(),
       text: text,
       images: List<AgentMessageImage>.unmodifiable(images),
+      files: List<AgentMessageFile>.unmodifiable(files),
     );
     _chatDraft = text;
     _chatDraftSaveDebounce.cancel();
@@ -426,7 +431,7 @@ mixin _ChatSessionBranchMixin on _ChatSessionHistoryMixin {
         final restoredText = removed.isUserSystemInstruction
             ? '/sys ${removed.content}'
             : removed.content;
-        _publishComposerRestore(restoredText, removed.images);
+        _publishComposerRestore(restoredText, removed.images, removed.files);
       }
       _recomputeSessionUsage();
       _lastModelError = null;

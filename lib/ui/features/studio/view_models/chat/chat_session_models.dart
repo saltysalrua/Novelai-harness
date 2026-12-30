@@ -1,15 +1,17 @@
 part of 'chat_session_controller.dart';
 
-/// 回溯后放回输入框的一次草稿 (文本 + 图片附件)。
+/// 回溯后放回输入框的一次草稿 (文本 + 图片/视频附件 + 文本文件附件)。
 class ComposerRestore {
   final int epoch;
   final String text;
   final List<AgentMessageImage> images;
+  final List<AgentMessageFile> files;
 
   const ComposerRestore({
     required this.epoch,
     required this.text,
     required this.images,
+    this.files = const [],
   });
 }
 
@@ -79,12 +81,14 @@ class QueuedChatInputView {
   final String id;
   final String text;
   final int imageCount;
+  final int fileCount;
   final bool isSteering;
 
   const QueuedChatInputView({
     required this.id,
     required this.text,
     required this.imageCount,
+    this.fileCount = 0,
     required this.isSteering,
   });
 }

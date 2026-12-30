@@ -2,10 +2,10 @@ import 'package:novelai_harness/core/harness/types.dart';
 
 /// 消息附件完成外置落盘后的绝对文件路径映射。
 class ExternalizedMessageAttachments {
-  /// 用户消息图片索引 (0-based) -> 已落盘的外置文件绝对路径
+  /// 消息 `images[index]` (0-based，用户消息图片或工具结果多图) -> 已落盘的外置文件绝对路径
   final Map<int, String> userImagePaths;
 
-  /// 工具结果图片已落盘的外置文件绝对路径
+  /// 工具结果主单图已落盘的外置文件绝对路径
   final String? toolImagePath;
 
   const ExternalizedMessageAttachments({

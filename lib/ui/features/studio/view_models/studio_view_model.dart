@@ -16,6 +16,7 @@ import 'package:novelai_harness/core/harness/tools/ask_user_tool.dart'
     show AgentQuestion;
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/core/utils/debounced_action.dart';
+import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/prompt_library_mention.dart';
@@ -44,6 +45,8 @@ import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
@@ -58,6 +61,7 @@ import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_gallery_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/canvas/canvas_mode_controller.dart';
+import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_image_attachment_processor.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/chat/chat_session_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/comfyui/comfyui_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/harness/studio_tool_assembler.dart';

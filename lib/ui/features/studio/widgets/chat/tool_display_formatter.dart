@@ -172,6 +172,13 @@ const Map<String, (String, String)> _kArgKeyLabels = {
   'recursive': ('递归', 'Recursive'),
   'is_regex': ('正则匹配', 'Regex'),
   'return_preview': ('返回预览', 'Return preview'),
+  'caption': ('说明', 'Caption'),
+  'max_frames': ('采样帧数', 'Max frames'),
+  'start_sec': ('起始时间(秒)', 'Start (s)'),
+  'end_sec': ('结束时间(秒)', 'End (s)'),
+  'timestamps': ('采样时间点', 'Timestamps'),
+  'fps': ('抽帧帧率', 'FPS'),
+  'save_frames_dir': ('帧保存目录', 'Save frames dir'),
 
   // 画布与批注
   'index': ('图片序号', 'Image index'),
@@ -238,6 +245,12 @@ const Map<String, (String, String)> _kActionValueLabels = {
   'character_and_style': ('角色与画风', 'Character & style'),
   'rect': ('矩形选区', 'Rectangle'),
   'pin': ('图钉锚点', 'Pin'),
+  'import_from_canvas': ('从画板导入工作区', 'Import from canvas'),
+  'export_to_canvas': ('从工作区导出画板', 'Export to canvas'),
+  'inspect_workspace': ('查看工作区媒体', 'Inspect workspace media'),
+  'storyboard': ('分帧拼图', 'Storyboard'),
+  'frames': ('多帧单图', 'Frames'),
+  'auto': ('自动', 'Auto'),
 };
 
 /// 将工具参数键名转为人类可读标签；未知字段自动将 snake_case / camelCase 拆词柔化。

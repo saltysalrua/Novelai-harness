@@ -96,6 +96,26 @@ class WorkspaceFileService {
     }
     final bytes = await file.readAsBytes();
     if (_looksBinary(bytes)) {
+      final lower = relativePath.toLowerCase();
+      final isMedia = [
+        '.png',
+        '.jpg',
+        '.jpeg',
+        '.webp',
+        '.bmp',
+        '.gif',
+        '.mp4',
+        '.mov',
+        '.webm',
+        '.mkv',
+        '.avi',
+        '.m4v',
+      ].any(lower.endsWith);
+      if (isMedia) {
+        return '媒体文件: $relativePath (${_formatSize(bytes.lengthInBytes)})。'
+            '请调用 workspace_media_bridge(action: "inspect_workspace", path: "$relativePath") 查看图像/动图/视频分帧，'
+            '或调用 send_chat_image(path: "$relativePath") 直接发送到聊天区给用户。';
+      }
       return '二进制文件: $relativePath (${_formatSize(bytes.lengthInBytes)})，请使用脚本或终端工具处理。';
     }
     final content = utf8.decode(bytes, allowMalformed: true);

@@ -76,6 +76,126 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   Future<Uint8List?> readLocalFileBytes(String path) =>
       _filePickerService.readFileBytes(path);
 
+  /// 将用户在对话输入栏选择的本地文件（静态图 / GIF 动图 / MP4 等视频 / 文本与代码文件）
+  /// 统一归一化为视觉附件或文本文件附件。
+  Future<({AgentMessageImage? image, AgentMessageFile? file, String? error})>
+  processPickedChatAttachment(PickedFilePayload picked) async {
+    final name = picked.name.trim().isNotEmpty
+        ? picked.name.trim()
+        : (picked.path != null ? p.basename(picked.path!) : 'attachment');
+    final path = picked.path;
+
+    if (WorkspaceMediaService.isVideoPath(name)) {
+      try {
+        const mediaService = WorkspaceMediaService();
+        final workspaceRoot = await WorkspaceProjectService.instance
+            .resolveActiveProjectRoot(
+              workspaceDirectory: _config.workspaceDirectory,
+              activeProject: _config.workspaceActiveProject,
+            );
+        final WorkspaceMediaInspectionResult inspected;
+        if (path != null && path.isNotEmpty) {
+          inspected = await mediaService.inspectMediaFile(
+            filePath: path,
+            workspaceRoot: workspaceRoot,
+            maxFrames: 6,
+            shellExecutor: _workspaceShellExecutor,
+            androidDistro: _config.androidLinuxDistro,
+          );
+        } else {
+          final bytes = picked.bytes;
+          if (bytes == null || bytes.isEmpty) {
+            return (
+              image: null,
+              file: null,
+              error: vmL10n.chatAttachmentParseFailedNotice,
+            );
+          }
+          inspected = await mediaService.inspectVideoBytes(
+            bytes: bytes,
+            fileName: name,
+            workspaceRoot: workspaceRoot,
+            maxFrames: 6,
+            shellExecutor: _workspaceShellExecutor,
+            androidDistro: _config.androidLinuxDistro,
+          );
+        }
+        final board = inspected.storyboard;
+        if (board == null || board.bytes.isEmpty) {
+          return (
+            image: null,
+            file: null,
+            error: vmL10n.chatAttachmentParseFailedNotice,
+          );
+        }
+        final dur = inspected.durationSec > 0
+            ? ' · ${inspected.durationSec.toStringAsFixed(1)}s'
+            : '';
+        final dim = inspected.width > 0 && inspected.height > 0
+            ? '${inspected.width}x${inspected.height}'
+            : '';
+        final metaParts = <String>[
+          if (dim.isNotEmpty) dim,
+          '${inspected.frames.length} 帧$dur',
+        ];
+        final image = await AgentMessageImage.fromBytesAsync(
+          bytes: board.bytes,
+          mimeType: board.mimeType,
+          fileName: name,
+          mediaKind: 'video_storyboard',
+          caption: '$name (${metaParts.join(', ')})',
+        );
+        return (image: image, file: null, error: null);
+      } catch (e) {
+        return (image: null, file: null, error: '$e');
+      }
+    }
+
+    final Uint8List? rawBytes;
+    if (picked.bytes != null && picked.bytes!.isNotEmpty) {
+      rawBytes = picked.bytes;
+    } else if (path != null && path.isNotEmpty) {
+      rawBytes = await _filePickerService.readFileBytes(path);
+    } else {
+      rawBytes = null;
+    }
+    if (rawBytes == null || rawBytes.isEmpty) {
+      return (
+        image: null,
+        file: null,
+        error: vmL10n.chatAttachmentParseFailedNotice,
+      );
+    }
+
+    final looksLikeImage =
+        WorkspaceMediaService.isImagePath(name) ||
+        detectSupportedImageMimeType(rawBytes, allowBmp: true) != null;
+    if (looksLikeImage) {
+      final image = await processImageAttachment(rawBytes, fileName: name);
+      if (image == null) {
+        return (
+          image: null,
+          file: null,
+          error: vmL10n.chatImageParseFailedNotice,
+        );
+      }
+      return (image: image, file: null, error: null);
+    }
+
+    final textFile = processTextFileAttachment(
+      fileName: name,
+      rawBytes: rawBytes,
+    );
+    if (textFile == null) {
+      return (
+        image: null,
+        file: null,
+        error: vmL10n.chatAttachmentUnsupportedNotice,
+      );
+    }
+    return (image: null, file: textFile, error: null);
+  }
+
   Future<String> stageClipboardTempPng(Uint8List bytes, {required bool raw}) =>
       _filePickerService.stageClipboardTempPng(bytes, raw: raw);
   final ValueNotifier<int> mcpStateNotifier = ValueNotifier<int>(0);

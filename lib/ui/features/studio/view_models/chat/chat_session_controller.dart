@@ -157,6 +157,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
         id: item.id,
         text: item.text,
         imageCount: item.images?.length ?? 0,
+        fileCount: item.files?.length ?? 0,
         isSteering: true,
       ),
     for (final item in _harness.queuedFollowUpInputs)
@@ -164,6 +165,7 @@ mixin _ChatSessionCore on SafeChangeNotifierMixin {
         id: item.id,
         text: item.text,
         imageCount: item.images?.length ?? 0,
+        fileCount: item.files?.length ?? 0,
         isSteering: false,
       ),
   ];

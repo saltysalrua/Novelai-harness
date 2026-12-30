@@ -12,12 +12,14 @@ import 'package:novelai_harness/data/services/anlas_calculator.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/data/tools/canvas_view_tool.dart'
     show ModelVisionChecker;
 import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/tools/tool_image_helpers.dart';
+import 'package:path/path.dart' as p;
 
 /// 终端命令执行前的用户审批回调
 typedef OnConfirmWorkspaceCommandCallback =
@@ -297,7 +299,7 @@ class WorkspaceExecTool extends AgentTool {
   }
 }
 
-/// 画布 ↔ 编程工作区媒体桥接工具（纯文件搬运，不做预设图像处理）
+/// 画布 ↔ 编程工作区媒体桥接与工作区视觉检视工具
 class WorkspaceMediaBridgeTool extends AgentTool {
   WorkspaceMediaBridgeTool({
     required this._repository,
@@ -306,26 +308,41 @@ class WorkspaceMediaBridgeTool extends AgentTool {
     required this._isModelMultimodal,
     this._resolveWorkspaceRoot,
     this._onExportedToCanvas,
-  }) : super(
+    this._shellExecutor,
+    this._getConfig,
+    WorkspaceMediaService? mediaService,
+  }) : _mediaService = mediaService ?? const WorkspaceMediaService(),
+       super(
          name: 'workspace_media_bridge',
          label: '工作区画布桥接',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '在 Studio 画板历史与编程工作区之间搬运图片/动图文件。'
+             '在 Studio 画板历史与编程工作区之间搬运媒体，并直接检视工作区内的图片、GIF 动图或 MP4 等视频分帧。'
              'import_from_canvas：将画板历史图复制到工作区指定路径供代码读取；'
-             'export_to_canvas：将工作区中代码生成的 PNG/GIF/WebP/JPEG 导入画板历史并可选回传视觉预览。',
+             'export_to_canvas：将工作区中代码生成的 PNG/GIF/WebP/JPEG 导入画板历史并可选回传视觉预览；'
+             'inspect_workspace：直接查看工作区中的图片、GIF 动图或 MP4/WebM/MOV/MKV/AVI 视频（自动分帧拼图或返回单帧，可选落盘帧文件至 save_frames_dir），仅用于 Agent 自检不刷屏聊天区。',
          parameters: const {
            'type': 'object',
            'properties': {
              'action': {
                'type': 'string',
-               'enum': ['import_from_canvas', 'export_to_canvas'],
-               'description': '桥接方向',
+               'enum': [
+                 'import_from_canvas',
+                 'export_to_canvas',
+                 'inspect_workspace',
+               ],
+               'description': '媒体操作方向',
              },
              'path': {
                'type': 'string',
                'description':
-                   '工作区相对路径（import 默认 inputs/source.png；export 必填产物文件路径）',
+                   '工作区相对路径（import 默认 inputs/source.png；export/inspect 填目标文件路径）',
+             },
+             'paths': {
+               'type': 'array',
+               'items': {'type': 'string'},
+               'maxItems': 4,
+               'description': 'inspect_workspace 批量查看工作区图片相对路径（最多 4 张）',
              },
              'image_index': {
                'type': 'integer',
@@ -343,6 +360,39 @@ class WorkspaceMediaBridgeTool extends AgentTool {
                'type': 'boolean',
                'description': 'export_to_canvas 时是否附带压缩视觉预览图供自检（默认 true）',
              },
+             'full_resolution': {
+               'type': 'boolean',
+               'description':
+                   'inspect_workspace 查看静态图时是否返回原尺寸（默认 false，压至 ≤1024px）',
+             },
+             'mode': {
+               'type': 'string',
+               'enum': ['storyboard', 'frames'],
+               'description':
+                   'inspect_workspace 查看 GIF/视频时的返回方式：storyboard（默认，合成带帧号时间戳的分帧拼图）或 frames（返回最多 4 张独立单帧）',
+             },
+             'max_frames': {
+               'type': 'integer',
+               'description': 'GIF/视频采样帧数（默认 6，范围 1–16；frames 模式上限 4）',
+             },
+             'start_sec': {
+               'type': 'number',
+               'description': 'GIF/视频采样起始时间（秒，可选）',
+             },
+             'end_sec': {'type': 'number', 'description': 'GIF/视频采样结束时间（秒，可选）'},
+             'timestamps': {
+               'type': 'array',
+               'items': {'type': 'number'},
+               'description': 'GIF/视频指定采样时间点数组（秒，可选）',
+             },
+             'fps': {
+               'type': 'number',
+               'description': '视频按固定帧率抽帧（可选，受 max_frames 上限约束）',
+             },
+             'save_frames_dir': {
+               'type': 'string',
+               'description': '可选，将提取出的单帧保存至工作区子目录（如 tmp/frames）便于后续精查或处理',
+             },
            },
            'required': ['action'],
          },
@@ -354,6 +404,9 @@ class WorkspaceMediaBridgeTool extends AgentTool {
   final ModelVisionChecker _isModelMultimodal;
   final Future<String> Function()? _resolveWorkspaceRoot;
   final OnImageGeneratedCallback? _onExportedToCanvas;
+  final WorkspaceShellExecutor? _shellExecutor;
+  final AppConfig Function()? _getConfig;
+  final WorkspaceMediaService _mediaService;
 
   static const int maxExportImageBytes = 48 * 1024 * 1024;
 
@@ -373,10 +426,11 @@ class WorkspaceMediaBridgeTool extends AgentTool {
     return switch (action) {
       'import_from_canvas' => _importFromCanvas(toolCallId, args),
       'export_to_canvas' => _exportToCanvas(toolCallId, args),
+      'inspect_workspace' => _inspectWorkspace(toolCallId, args),
       _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
-            '错误：不支持的 action "$action"，请使用 import_from_canvas 或 export_to_canvas。',
+            '错误：不支持的 action "$action"，请使用 import_from_canvas、export_to_canvas 或 inspect_workspace。',
       ),
     };
   }
@@ -529,12 +583,189 @@ class WorkspaceMediaBridgeTool extends AgentTool {
         content: lines.join('\n'),
         imageBase64: previewBase64,
         imageMimeType: previewMime ?? 'image/png',
+        displayInChat: false,
       );
     } catch (e) {
       return ToolResult.error(
         toolCallId: toolCallId,
         content: '导出工作区产物到画板失败: $e',
       );
+    }
+  }
+
+  Future<ToolResult> _inspectWorkspace(
+    String toolCallId,
+    Map<String, dynamic> args,
+  ) async {
+    if (!_isModelMultimodal()) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content:
+            '当前对话模型不支持图像输入，无法直接查看工作区媒体。如需将图片/GIF/视频分帧直接发给用户查看，可调用 send_chat_image。',
+      );
+    }
+
+    final relPaths = <String>[];
+    final singlePath = parseOptionalStringArg(args['path'])?.trim();
+    if (singlePath != null && singlePath.isNotEmpty) {
+      relPaths.add(singlePath);
+    }
+    final rawPaths = args['paths'];
+    if (rawPaths is List<Object?>) {
+      for (final item in rawPaths) {
+        if (item is String && item.trim().isNotEmpty) {
+          relPaths.add(item.trim());
+        }
+      }
+    }
+    if (relPaths.isEmpty) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: '错误：inspect_workspace 必须指定 path 或 paths。',
+      );
+    }
+    if (relPaths.length > 4) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: '错误：inspect_workspace 单次最多查看 4 个媒体路径。',
+      );
+    }
+
+    final mode =
+        parseOptionalStringArg(args['mode'])?.trim().toLowerCase() ??
+        'storyboard';
+    final fullResolution = parseBoolArg(args['full_resolution'], false);
+    final maxFrames = parseIntArg(args['max_frames'], 6).clamp(1, 16);
+    final startSec = _parseOptionalDouble(args['start_sec']);
+    final endSec = _parseOptionalDouble(args['end_sec']);
+    final fps = _parseOptionalDouble(args['fps']);
+    final timestamps = _parseDoubleList(args['timestamps']);
+    final saveFramesDir = parseOptionalStringArg(args['save_frames_dir']);
+
+    try {
+      final root = await _getRoot();
+      final androidDistro =
+          _getConfig?.call().androidLinuxDistro ?? AndroidLinuxDistro.ubuntu;
+      final outImages = <AgentMessageImage>[];
+      final lines = <String>[];
+
+      for (final rel in relPaths) {
+        final fullPath = WorkspacePathGuard.resolveContainedPath(
+          workspaceRoot: root,
+          relativePath: rel,
+        );
+        final displayRel = WorkspacePathGuard.toRelativeDisplayPath(
+          root,
+          fullPath,
+        );
+        final inspected = await _mediaService.inspectMediaFile(
+          filePath: fullPath,
+          workspaceRoot: root,
+          saveFramesDir: saveFramesDir,
+          maxFrames: mode == 'frames' ? maxFrames.clamp(1, 4) : maxFrames,
+          startSec: startSec,
+          endSec: endSec,
+          timestamps: timestamps,
+          fps: fps,
+          fullResolution: fullResolution,
+          shellExecutor: _shellExecutor,
+          androidDistro: androidDistro,
+        );
+
+        final sizeKb = (inspected.fileSizeBytes / 1024).toStringAsFixed(1);
+        final dimText = inspected.width > 0 && inspected.height > 0
+            ? '${inspected.width}x${inspected.height}'
+            : '未知尺寸';
+
+        switch (inspected.kind) {
+          case WorkspaceMediaKind.image:
+            final payload = inspected.staticImage;
+            if (payload != null && payload.bytes.isNotEmpty) {
+              outImages.add(
+                await AgentMessageImage.fromBytesAsync(
+                  bytes: payload.bytes,
+                  mimeType: payload.mimeType,
+                  fileName: p.basename(fullPath),
+                  mediaKind: 'image',
+                ),
+              );
+            }
+            lines.add(
+              '工作区图片 $displayRel ($dimText, ${inspected.mimeType}, $sizeKb KB, '
+              '${fullResolution ? '原尺寸' : '≤1024px'})',
+            );
+          case WorkspaceMediaKind.gif:
+          case WorkspaceMediaKind.video:
+            final kindLabel = inspected.kind == WorkspaceMediaKind.video
+                ? '工作区视频'
+                : '工作区动图';
+            final durText = inspected.durationSec > 0
+                ? '${inspected.durationSec.toStringAsFixed(2)}s'
+                : '未知时长';
+            final fpsText = inspected.fps > 0
+                ? ', ${inspected.fps.toStringAsFixed(1)} fps'
+                : '';
+            final codecText = inspected.codec.isNotEmpty
+                ? ', ${inspected.codec}'
+                : '';
+            final frameLabels = inspected.frames.map((f) => f.label).join(', ');
+            lines.add(
+              '$kindLabel $displayRel ($dimText, $durText$fpsText$codecText, $sizeKb KB) | '
+              '采样 ${inspected.frames.length} 帧: [$frameLabels]',
+            );
+            if (mode == 'frames') {
+              for (final frame in inspected.frames.take(4)) {
+                if (outImages.length >= 4) break;
+                outImages.add(
+                  await AgentMessageImage.fromBytesAsync(
+                    bytes: frame.bytes,
+                    mimeType: frame.mimeType,
+                    fileName: p.basename(fullPath),
+                    caption: frame.label,
+                    mediaKind: inspected.kind == WorkspaceMediaKind.video
+                        ? 'video_storyboard'
+                        : 'gif',
+                  ),
+                );
+              }
+            } else if (inspected.storyboard != null) {
+              outImages.add(
+                await AgentMessageImage.fromBytesAsync(
+                  bytes: inspected.storyboard!.bytes,
+                  mimeType: inspected.storyboard!.mimeType,
+                  fileName: p.basename(fullPath),
+                  caption: '$displayRel ($dimText, $durText)',
+                  mediaKind: inspected.kind == WorkspaceMediaKind.video
+                      ? 'video_storyboard'
+                      : 'gif',
+                ),
+              );
+            }
+            if (inspected.savedFramePaths.isNotEmpty) {
+              lines.add(
+                '• 已保存单帧至工作区 (${inspected.savedFramePaths.length} 个): '
+                '${inspected.savedFramePaths.join(', ')}',
+              );
+            }
+        }
+      }
+
+      if (outImages.isEmpty) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：未能读取到可查看的图像数据。',
+        );
+      }
+
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: lines.join('\n'),
+        images: outImages,
+        displayInChat: false,
+        sendImageToLlm: true,
+      );
+    } catch (e) {
+      return ToolResult.error(toolCallId: toolCallId, content: '查看工作区媒体失败: $e');
     }
   }
 
@@ -555,3 +786,22 @@ int? _parseOptionalInt(Object? raw) => switch (raw) {
   final String v => int.tryParse(v.trim()),
   _ => null,
 };
+
+double? _parseOptionalDouble(Object? raw) => switch (raw) {
+  final double d when d.isFinite => d,
+  final int i => i.toDouble(),
+  final String s => double.tryParse(s.trim()),
+  _ => null,
+};
+
+List<double>? _parseDoubleList(Object? raw) {
+  if (raw is! List<Object?> || raw.isEmpty) return null;
+  final result = <double>[];
+  for (final item in raw) {
+    final v = _parseOptionalDouble(item);
+    if (v != null && v.isFinite && v >= 0) {
+      result.add(v);
+    }
+  }
+  return result.isEmpty ? null : result;
+}

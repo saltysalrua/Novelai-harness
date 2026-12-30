@@ -87,10 +87,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
   final Object _composerTapRegionGroupId = Object();
   final OverlayPortalController _overlayController = OverlayPortalController();
 
-  /// 待发送图片附件 (粘贴/选择文件后暂存)
+  /// 待发送图片/动图/视频分帧附件 (粘贴/选择文件后暂存)
   final List<_PendingAttachment> _pendingAttachments = [];
 
-  /// 图片归一化进行中 (缩略图栏显示处理指示)
+  /// 待发送文本/代码/配置文件附件
+  final List<AgentMessageFile> _pendingFiles = [];
+
+  /// 附件归一化进行中 (预览栏显示处理指示)
   bool _processingImage = false;
 
   /// 当前展示的斜杠指令或 `@` 词库补全建议与面板开关态（支持关闭退场动效）
@@ -159,6 +162,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       _appliedRestoreEpoch = restore.epoch;
       _inputController.setSerializedText(restore.text);
       _pendingAttachments.addAll(_attachmentsFrom(restore.images));
+      _pendingFiles.addAll(restore.files.take(kMaxChatFileAttachments));
       widget.viewModel.chat.acknowledgeComposerRestore(restore.epoch);
       _scheduleComposerFocus();
     } else {
@@ -271,6 +275,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       _pendingAttachments
         ..clear()
         ..addAll(_attachmentsFrom(restore.images));
+      _pendingFiles
+        ..clear()
+        ..addAll(restore.files.take(kMaxChatFileAttachments));
     });
     _syncComposerNotifiers();
     widget.viewModel.chat.acknowledgeComposerRestore(restore.epoch);
@@ -327,7 +334,9 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
         _lastSerializedDraft ??
         _inputController.toSerializedText();
     final hasDraft =
-        draftText.trim().isNotEmpty || _pendingAttachments.isNotEmpty;
+        draftText.trim().isNotEmpty ||
+        _pendingAttachments.isNotEmpty ||
+        _pendingFiles.isNotEmpty;
     if (_hasDraftNotifier.value != hasDraft) {
       _hasDraftNotifier.value = hasDraft;
     }
@@ -335,6 +344,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final rawText = _inputController.text;
     final hasExtraRows =
         _pendingAttachments.isNotEmpty ||
+        _pendingFiles.isNotEmpty ||
         _processingImage ||
         _implicitMatches.isNotEmpty;
     final isExpanded =
@@ -530,14 +540,15 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final isStreaming = widget.viewModel.chat.isChatStreaming;
     final text = _inputController.toSerializedText().trim();
     final attachments = List<_PendingAttachment>.of(_pendingAttachments);
-    if (text.isEmpty && attachments.isEmpty) return;
+    final files = List<AgentMessageFile>.of(_pendingFiles);
+    if (text.isEmpty && attachments.isEmpty && files.isEmpty) return;
 
     if (isStreaming && text.startsWith('/')) {
       _showNotice(context.l10n.vmChatSlashNoImage);
       return;
     }
 
-    // 图片附件需要当前模型具备视觉能力
+    // 仅图片/动图/视频视觉附件需要多模态模型；纯文本/代码文件附件所有模型均可发送
     if (attachments.isNotEmpty && !_isActiveModelMultimodal()) {
       _showNotice(context.l10n.chatModelNoVisionNotice);
       return;
@@ -547,11 +558,13 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     final imagesPayload = attachments.isEmpty
         ? null
         : [for (final a in attachments) a.image];
+    final filesPayload = files.isEmpty ? null : files;
 
     if (isStreaming) {
       final enqueued = widget.viewModel.chat.enqueueChatMessage(
         text,
         images: imagesPayload,
+        files: filesPayload,
         suppressedImplicitLibraryKeys: suppressed,
         steering: steeringOverride ?? false,
       );
@@ -562,6 +575,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       widget.viewModel.chat.updateChatDraft('');
       setState(() {
         _pendingAttachments.clear();
+        _pendingFiles.clear();
         _suppressedImplicitKeys.clear();
         _implicitMatches = const [];
       });
@@ -575,6 +589,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     widget.viewModel.chat.updateChatDraft('');
     setState(() {
       _pendingAttachments.clear();
+      _pendingFiles.clear();
       _suppressedImplicitKeys.clear();
       _implicitMatches = const [];
     });
@@ -583,6 +598,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
       widget.viewModel.chat.sendChatMessage(
         text,
         images: imagesPayload,
+        files: filesPayload,
         suppressedImplicitLibraryKeys: suppressed,
       ),
     );
@@ -698,16 +714,62 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     await _addImageAttachment(imageBytes);
   }
 
-  /// 📎 按钮选择本地图片文件
-  Future<void> _pickImageFiles() async {
+  /// 📎 按钮选择本地附件（支持静态图 / GIF 动图 / MP4 等视频 / 文本与代码文件）
+  Future<void> _pickAttachmentFiles() async {
+    final isDesktop = context.isDesktopPlatform;
     final files = await widget.viewModel.pickLocalFiles(
-      type: PickedFileKind.image,
+      type: isDesktop ? PickedFileKind.custom : PickedFileKind.any,
+      allowedExtensions: isDesktop ? kChatAttachmentAllowedExtensions : null,
+      loadBytes: !isDesktop,
     );
     for (final file in files) {
       if (!mounted) return;
-      final bytes = file.bytes;
-      if (bytes == null || bytes.isEmpty) continue;
-      await _addImageAttachment(bytes);
+      await _addPickedAttachment(file);
+    }
+  }
+
+  Future<void> _addPickedAttachment(PickedFilePayload picked) async {
+    setState(() => _processingImage = true);
+    _syncComposerNotifiers();
+    final result = await widget.viewModel.processPickedChatAttachment(picked);
+    if (!mounted) return;
+    setState(() => _processingImage = false);
+
+    if (result.error != null) {
+      _syncComposerNotifiers();
+      _showNotice(result.error!);
+      return;
+    }
+    if (result.image != null) {
+      if (_pendingAttachments.length >= kMaxChatImageAttachments) {
+        _syncComposerNotifiers();
+        _showNotice(
+          context.l10n.chatMaxAttachmentsNotice(kMaxChatImageAttachments),
+        );
+        return;
+      }
+      final img = result.image!;
+      setState(() {
+        _pendingAttachments.add(
+          _PendingAttachment(bytes: img.bytes, image: img),
+        );
+      });
+      _syncComposerNotifiers();
+      if (!_isActiveModelMultimodal()) {
+        _showNotice(context.l10n.chatModelNoVisionBeforeSendNotice);
+      }
+      return;
+    }
+    if (result.file != null) {
+      if (_pendingFiles.length >= kMaxChatFileAttachments) {
+        _syncComposerNotifiers();
+        _showNotice(
+          context.l10n.chatMaxFileAttachmentsNotice(kMaxChatFileAttachments),
+        );
+        return;
+      }
+      setState(() => _pendingFiles.add(result.file!));
+      _syncComposerNotifiers();
     }
   }
 
@@ -806,7 +868,8 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
             hasDraftListenable: _hasDraftNotifier,
             compactExpandedListenable: _compactExpandedNotifier,
             fieldSubtreeKey: _fieldSubtreeKey,
-            hasPendingAttachments: _pendingAttachments.isNotEmpty,
+            hasPendingAttachments:
+                _pendingAttachments.isNotEmpty || _pendingFiles.isNotEmpty,
             contextStatus: contextStatus,
             implicitAutoLinksPreview: _buildImplicitAutoLinksPreview(),
             attachmentPreview: _buildAttachmentPreview(),
@@ -886,7 +949,7 @@ class _AgentChatInputBarState extends State<AgentChatInputBar> {
     if (!mounted || action == null) return;
     switch (action) {
       case 'attachment':
-        await _pickImageFiles();
+        await _pickAttachmentFiles();
       case 'library':
         if (anchorContext.mounted) {
           await _openLibraryMentionPicker(anchorContext);

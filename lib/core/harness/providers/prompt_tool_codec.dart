@@ -54,18 +54,19 @@ class PromptToolCodec {
           'content': message.content,
         }).replaceAll('<', r'\u003c').replaceAll('>', r'\u003e');
         final text = '<tool_response>$payload</tool_response>';
-        final toolImgB64 = message.hasVisionImages
-            ? (preloadedBase64?[message] ?? message.imageBase64)
-            : null;
-        json['content'] = (toolImgB64 != null && toolImgB64.isNotEmpty)
+        final toolPayloads = message.visionToolImagePayloads(
+          preloadedBase64: preloadedBase64,
+        );
+        json['content'] = toolPayloads.isNotEmpty
             ? [
                 {'type': 'text', 'text': text},
-                {
-                  'type': 'image_url',
-                  'image_url': {
-                    'url': 'data:${message.imageMimeType};base64,$toolImgB64',
+                for (final img in toolPayloads)
+                  {
+                    'type': 'image_url',
+                    'image_url': {
+                      'url': 'data:${img.mimeType};base64,${img.base64}',
+                    },
                   },
-                },
               ]
             : text;
       }

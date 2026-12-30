@@ -2444,6 +2444,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Image parsing failed, please try another image';
 
   @override
+  String chatMaxFileAttachmentsNotice(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'At most $count files can be attached at a time',
+      one: 'At most 1 file can be attached at a time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chatAttachmentParseFailedNotice =>
+      'Failed to parse attachment, please try another file';
+
+  @override
+  String get chatAttachmentUnsupportedNotice =>
+      'Unsupported file format or file exceeds the 2 MB limit';
+
+  @override
   String get chatModelNoVisionBeforeSendNotice =>
       'Current model does not support image input, please switch to a multimodal model before sending';
 
@@ -3436,6 +3455,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String chatQueueImageSummary(int count) {
     return '$count image(s)';
+  }
+
+  @override
+  String chatQueueFileSummary(int count) {
+    return '$count file(s)';
   }
 
   @override
@@ -6700,6 +6724,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatToolNameWorkspaceMediaBridge => 'Workspace canvas bridge';
+
+  @override
+  String get chatToolNameSendChatImage => 'Send image to chat';
 
   @override
   String get vmWorkspaceExecTitle => 'Terminal Command Approval';

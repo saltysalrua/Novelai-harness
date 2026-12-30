@@ -7,12 +7,14 @@ class QueuedAgentInput {
   final String id;
   final String text;
   final List<AgentMessageImage>? images;
+  final List<AgentMessageFile>? files;
   final String? llmContext;
 
   const QueuedAgentInput({
     required this.id,
     required this.text,
     this.images,
+    this.files,
     this.llmContext,
   });
 }
@@ -32,15 +34,18 @@ class HarnessInputQueue {
   bool enqueueSteering(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
   }) {
     final hasImages = images != null && images.isNotEmpty;
-    if (text.trim().isEmpty && !hasImages) return false;
+    final hasFiles = files != null && files.isNotEmpty;
+    if (text.trim().isEmpty && !hasImages && !hasFiles) return false;
     _steering.add(
       QueuedAgentInput(
         id: 'q_${++_seq}',
         text: text,
         images: images,
+        files: files,
         llmContext: llmContext,
       ),
     );
@@ -50,15 +55,18 @@ class HarnessInputQueue {
   bool enqueueFollowUp(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     String? llmContext,
   }) {
     final hasImages = images != null && images.isNotEmpty;
-    if (text.trim().isEmpty && !hasImages) return false;
+    final hasFiles = files != null && files.isNotEmpty;
+    if (text.trim().isEmpty && !hasImages && !hasFiles) return false;
     _followUp.add(
       QueuedAgentInput(
         id: 'q_${++_seq}',
         text: text,
         images: images,
+        files: files,
         llmContext: llmContext,
       ),
     );

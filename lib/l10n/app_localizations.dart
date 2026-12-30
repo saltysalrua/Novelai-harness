@@ -4334,6 +4334,24 @@ abstract class AppLocalizations {
   /// **'图片解析失败，请换一张图片重试'**
   String get chatImageParseFailedNotice;
 
+  /// No description provided for @chatMaxFileAttachmentsNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'一次最多附带 {count} 个文件'**
+  String chatMaxFileAttachmentsNotice(int count);
+
+  /// No description provided for @chatAttachmentParseFailedNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'附件解析失败，请换一个文件重试'**
+  String get chatAttachmentParseFailedNotice;
+
+  /// No description provided for @chatAttachmentUnsupportedNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂不支持该文件格式或文件超过 2 MB 上限'**
+  String get chatAttachmentUnsupportedNotice;
+
   /// No description provided for @chatModelNoVisionBeforeSendNotice.
   ///
   /// In zh, this message translates to:
@@ -5965,6 +5983,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图片 ×{count}'**
   String chatQueueImageSummary(int count);
+
+  /// No description provided for @chatQueueFileSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件 ×{count}'**
+  String chatQueueFileSummary(int count);
 
   /// No description provided for @cacheUsageUnreported.
   ///
@@ -11601,6 +11625,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'工作区画布桥接'**
   String get chatToolNameWorkspaceMediaBridge;
+
+  /// No description provided for @chatToolNameSendChatImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送图片到聊天区'**
+  String get chatToolNameSendChatImage;
 
   /// No description provided for @vmWorkspaceExecTitle.
   ///

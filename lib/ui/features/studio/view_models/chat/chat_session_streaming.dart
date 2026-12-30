@@ -17,13 +17,15 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   bool enqueueChatMessage(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     Set<String> suppressedImplicitLibraryKeys = const {},
     bool steering = false,
   }) {
     if (!_isChatStreaming || !_harness.isRunning) return false;
     final trimmed = text.trim();
     final hasImages = images != null && images.isNotEmpty;
-    if (trimmed.isEmpty && !hasImages) return false;
+    final hasFiles = files != null && files.isNotEmpty;
+    if (trimmed.isEmpty && !hasImages && !hasFiles) return false;
     if (trimmed.startsWith('/')) {
       _host.reportError(
         _host.l10n.vmChatSlashNoImage,
@@ -33,9 +35,19 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     }
     final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
     if (steering) {
-      _harness.enqueueSteering(trimmed, images: images, llmContext: llmContext);
+      _harness.enqueueSteering(
+        trimmed,
+        images: images,
+        files: files,
+        llmContext: llmContext,
+      );
     } else {
-      _harness.enqueueFollowUp(trimmed, images: images, llmContext: llmContext);
+      _harness.enqueueFollowUp(
+        trimmed,
+        images: images,
+        files: files,
+        llmContext: llmContext,
+      );
     }
     _broadcastLocal();
     return true;
@@ -55,18 +67,20 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     return ok;
   }
 
-  /// 发送对话消息 (支持 Slash 命令行；[images] 为用户粘贴/上传的图片附件，
-  /// 仅普通对话路径生效，斜杠指令不支持附带图片)
+  /// 发送对话消息 (支持 Slash 命令行；[images]/[files] 为用户粘贴/上传的媒体与文本文件附件，
+  /// 仅普通对话路径生效，斜杠指令不支持附带附件)
   Future<void> sendChatMessage(
     String text, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     Set<String> suppressedImplicitLibraryKeys = const {},
   }) async {
     final trimmed = text.trim();
     final hasImages = images != null && images.isNotEmpty;
-    if (trimmed.isEmpty && !hasImages) return;
+    final hasFiles = files != null && files.isNotEmpty;
+    if (trimmed.isEmpty && !hasImages && !hasFiles) return;
 
-    if (trimmed.startsWith('/') && hasImages) {
+    if (trimmed.startsWith('/') && (hasImages || hasFiles)) {
       _host.reportError(
         _host.l10n.vmChatSlashNoImage,
         source: AppNoticeSource.agent,
@@ -90,6 +104,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
     await _runAgentChatStream(
       trimmed,
       images: images,
+      files: files,
       suppressedImplicitLibraryKeys: suppressedImplicitLibraryKeys,
     );
   }
@@ -133,6 +148,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
   Future<void> _runAgentChatStream(
     String trimmed, {
     List<AgentMessageImage>? images,
+    List<AgentMessageFile>? files,
     required Set<String> suppressedImplicitLibraryKeys,
   }) async {
     final llmContext = _libraryContext(trimmed, suppressedImplicitLibraryKeys);
@@ -141,6 +157,7 @@ mixin _ChatSessionStreamingMixin on _ChatSessionCore {
         trimmed,
         temperature: _host.config.llmTemperature,
         images: images,
+        files: files,
         llmContext: llmContext,
       ),
     );

@@ -176,10 +176,10 @@ class OpenAiResponses {
           }
         case AgentRole.tool:
           sawConversationStep = true;
-          final toolImgB64 = message.hasVisionImages
-              ? (preloadedBase64?[message] ?? message.imageBase64)
-              : null;
-          final hasImage = toolImgB64 != null && toolImgB64.isNotEmpty;
+          final toolPayloads = message.visionToolImagePayloads(
+            preloadedBase64: preloadedBase64,
+          );
+          final hasImage = toolPayloads.isNotEmpty;
           var callId = message.toolCallId ?? '';
           if (callId.isEmpty) {
             // 回填最近的未回应调用，保证 function_call 与 output 成对。
@@ -195,11 +195,10 @@ class OpenAiResponses {
                 '[工具 ${message.toolName} 结果] ${message.content}'.trim();
             final content = <Map<String, dynamic>>[
               {'type': 'input_text', 'text': fallbackText},
-              if (hasImage)
+              for (final img in toolPayloads)
                 {
                   'type': 'input_image',
-                  'image_url':
-                      'data:${message.imageMimeType};base64,$toolImgB64',
+                  'image_url': 'data:${img.mimeType};base64,${img.base64}',
                 },
             ];
             if (content.length > 1 || fallbackText.isNotEmpty) {
@@ -215,11 +214,11 @@ class OpenAiResponses {
                         ? '工具返回了图片。'
                         : message.content,
                   },
-                  {
-                    'type': 'input_image',
-                    'image_url':
-                        'data:${message.imageMimeType};base64,$toolImgB64',
-                  },
+                  for (final img in toolPayloads)
+                    {
+                      'type': 'input_image',
+                      'image_url': 'data:${img.mimeType};base64,${img.base64}',
+                    },
                 ]
               : message.content;
           input.add({
