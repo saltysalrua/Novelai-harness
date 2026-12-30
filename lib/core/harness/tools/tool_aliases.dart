@@ -25,3 +25,16 @@ const Map<String, String> kLegacyCharacterPromptToolActions = {
 /// 根据旧角色提示词工具名解析对应 action；非旧工具名返回 null。
 String? legacyCharacterPromptActionForToolName(String toolName) =>
     kLegacyCharacterPromptToolActions[toolName.trim().toLowerCase()];
+
+/// 旧拆分图片批注工具名 -> 统一工具 `image_annotations` 的 action 映射。
+const Map<String, String> kLegacyImageAnnotationToolActions = {
+  'view_image_annotations': 'view',
+  'add_image_annotation': 'add',
+  'update_image_annotation': 'update',
+  'remove_image_annotation': 'remove',
+  'clear_image_annotations': 'clear',
+};
+
+/// 根据旧图片批注工具名解析对应 action；非旧工具名返回 null。
+String? legacyImageAnnotationActionForToolName(String toolName) =>
+    kLegacyImageAnnotationToolActions[toolName.trim().toLowerCase()];

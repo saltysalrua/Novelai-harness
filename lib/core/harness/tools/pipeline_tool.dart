@@ -217,6 +217,9 @@ class RunPipelineTool extends AgentTool {
       final characterAction = legacyCharacterPromptActionForToolName(
         resolvedToolName,
       );
+      final annotationAction = legacyImageAnnotationActionForToolName(
+        resolvedToolName,
+      );
       if (danbooruAction != null && registry.get('danbooru_tags') != null) {
         resolvedToolName = 'danbooru_tags';
         legacyAction = danbooruAction;
@@ -225,6 +228,11 @@ class RunPipelineTool extends AgentTool {
           registry.get('character_prompts') != null) {
         resolvedToolName = 'character_prompts';
         legacyAction = characterAction;
+        targetTool = registry.get(resolvedToolName);
+      } else if (annotationAction != null &&
+          registry.get('image_annotations') != null) {
+        resolvedToolName = 'image_annotations';
+        legacyAction = annotationAction;
         targetTool = registry.get(resolvedToolName);
       }
     }
