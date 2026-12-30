@@ -37,6 +37,12 @@ jobs:
       build_number: ${{ steps.ver.outputs.build_number }}
       should_run: ${{ steps.ver.outputs.should_run }}
     steps:
+      - name: Enforce master branch for publishing pre-release
+        if: github.ref != 'refs/heads/master' && !(github.event_name == 'workflow_dispatch' && inputs.build_only == true)
+        run: |
+          echo "::error::Pre-release publishing must run from refs/heads/master (current ref: ${GITHUB_REF}). Dispatch from master or enable build_only: true."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -149,7 +155,8 @@ jobs:
       needs.check.outputs.should_run == 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.build_only == true) &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
-      needs.build.result == 'success'
+      needs.build.result == 'success' &&
+      github.ref == 'refs/heads/master'
     concurrency:
       group: prerelease-publish
       cancel-in-progress: false
@@ -164,6 +171,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare release artifacts
         uses: ./.github/actions/prepare-release-artifacts
@@ -281,10 +289,38 @@ jobs:
             echo "::error::No release binary artifacts found in dist/."
             exit 1
           fi
-          if [ ! -f dist/SHA256SUMS.txt ]; then
-            echo "::error::dist/SHA256SUMS.txt not found."
+          for file in "${BINARIES[@]}"; do
+            if [ -L "$file" ] || [ ! -f "$file" ] || [ ! -s "$file" ]; then
+              echo "::error::Release binary artifact is missing, not a regular file, or empty: $file"
+              exit 1
+            fi
+          done
+          if [ -L dist/SHA256SUMS.txt ] || [ ! -f dist/SHA256SUMS.txt ] || [ ! -s dist/SHA256SUMS.txt ]; then
+            echo "::error::dist/SHA256SUMS.txt is missing, not a regular file, or empty."
             exit 1
           fi
+          (
+            cd dist
+            sha256sum -c --strict SHA256SUMS.txt
+          )
+          MANIFEST_FILES=$(sed -E 's/^[0-9a-fA-F]{64} [ *]//' dist/SHA256SUMS.txt | LC_ALL=C sort)
+          EXPECTED_FILES=$(printf '%s\n' "${BINARIES[@]#dist/}" | LC_ALL=C sort)
+          if [ "$MANIFEST_FILES" != "$EXPECTED_FILES" ]; then
+            echo "::error::dist/SHA256SUMS.txt manifest does not match binary artifacts in dist/."
+            exit 1
+          fi
+
+          sync_rolling_tag() {
+            if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" > /dev/null 2>&1; then
+              gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" \
+                -f sha="$GITHUB_SHA" \
+                -F force=true > /dev/null
+            else
+              gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+                -f ref="refs/tags/${TAG}" \
+                -f sha="$GITHUB_SHA" > /dev/null
+            fi
+          }
 
           ALL_FILES=("${BINARIES[@]}" dist/SHA256SUMS.txt)
           TITLE="NovelAI Harness Pre-release (v${VERSION})"
@@ -299,8 +335,7 @@ jobs:
               --clobber \
               dist/SHA256SUMS.txt
 
-            git tag -f "$TAG" "$GITHUB_SHA"
-            git push -f origin "refs/tags/$TAG"
+            sync_rolling_tag
 
             gh release edit "$TAG" \
               --repo "$GITHUB_REPOSITORY" \
@@ -322,8 +357,7 @@ jobs:
               fi
             done <<< "$EXISTING_ASSETS"
           else
-            git tag -f "$TAG" "$GITHUB_SHA"
-            git push -f origin "refs/tags/$TAG"
+            sync_rolling_tag
 
             gh release create "$TAG" \
               --repo "$GITHUB_REPOSITORY" \

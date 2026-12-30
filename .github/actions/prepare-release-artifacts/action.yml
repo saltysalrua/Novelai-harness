@@ -22,7 +22,24 @@ runs:
             echo "::error::No release artifacts (*.zip, *.tar.gz, *.apk) found in dist/."
             exit 1
           fi
+          for file in "${FILES[@]}"; do
+            if [ -L "$file" ] || [ ! -f "$file" ] || [ ! -s "$file" ]; then
+              echo "::error::Release binary artifact is missing, not a regular file, or empty: dist/$file"
+              exit 1
+            fi
+          done
           sha256sum "${FILES[@]}" > SHA256SUMS.txt
+          if [ -L SHA256SUMS.txt ] || [ ! -f SHA256SUMS.txt ] || [ ! -s SHA256SUMS.txt ]; then
+            echo "::error::dist/SHA256SUMS.txt is missing, not a regular file, or empty."
+            exit 1
+          fi
+          sha256sum -c --strict SHA256SUMS.txt
+          MANIFEST_FILES=$(sed -E 's/^[0-9a-fA-F]{64} [ *]//' SHA256SUMS.txt | LC_ALL=C sort)
+          EXPECTED_FILES=$(printf '%s\n' "${FILES[@]}" | LC_ALL=C sort)
+          if [ "$MANIFEST_FILES" != "$EXPECTED_FILES" ]; then
+            echo "::error::dist/SHA256SUMS.txt manifest does not match binary artifacts in dist/."
+            exit 1
+          fi
         )
         ls -lh dist
         cat dist/SHA256SUMS.txt
