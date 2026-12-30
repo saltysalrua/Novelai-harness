@@ -1203,8 +1203,7 @@
   "libraryEditFieldSuffix": "Suffix",
   "libraryEditFieldSuffixHint": "Style suffix placed after main prompt (e.g. very aesthetic, soft lighting...)",
   "libraryEditFillAllStyleFromWorkbench": "Fill Style from Workbench",
-  "libraryEditWorkspaceStyleEmpty": "Workbench prefix, suffix, and negative prompt are all empty",
-  "libraryEditStyleContentEmpty": "Please enter at least one of prefix, suffix, or negative prompt",
+  "libraryEditStyleContentEmpty": "Please enter at least one of prefix, suffix, negative prompt, or model params & presets",
   "libraryEditCharacterOnlyBadge": "Character & Style",
   "libraryEditFillFromNegative": "Fill from Negative",
   "libraryEditFieldNegativeHint": "Character or style negative tags (e.g. worst quality, bad hands...)",
@@ -3967,5 +3966,18 @@
   "licensesRetry": "Retry",
   "licensesClearSearch": "Clear Search",
   "licensesCopyAll": "Copy License",
-  "licensesCopied": "License text copied"
+  "licensesCopied": "License text copied",
+  "libraryEditStyleParamsTitle": "Model Params & Presets",
+  "libraryEditFillStyleParamsFromWorkbench": "Fill from Workbench",
+  "libraryEditStyleParamsFollowWorkbench": "Keep Current",
+  "libraryCardStyleParamsBadge": "{count} params",
+  "@libraryCardStyleParamsBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryMenuApplyStyleParamsOnly": "Apply Model Params & Presets Only",
+  "librarySelectiveApplyStyleParamsSection": "Model Params & Presets"
 }

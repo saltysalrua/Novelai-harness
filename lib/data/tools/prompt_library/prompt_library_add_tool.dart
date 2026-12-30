@@ -59,6 +59,11 @@ class AddPromptLibraryEntryTool extends AgentTool {
                'type': 'string',
                'description': '负面提示词 (角色与风格分类生效)',
              },
+             'style_params': {
+               'type': 'object',
+               'description':
+                   '可选：画风绑定的官方预设与模型参数 (仅风格分类生效，留空字段不修改工作台原值；支持 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+             },
              'tags': {
                'type': 'array',
                'items': {'type': 'string'},
@@ -87,6 +92,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
                    'prefix_prompt': {'type': 'string'},
                    'suffix_prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
+                   'style_params': {'type': 'object'},
                    'tags': {
                      'type': 'array',
                      'items': {'type': 'string'},
@@ -164,12 +170,16 @@ class AddPromptLibraryEntryTool extends AgentTool {
     final prefix = parseTextArg(spec['prefix_prompt']);
     final suffix = parseTextArg(spec['suffix_prompt']);
     final negative = parseTextArg(spec['negative_prompt']);
+    final styleParams = isStyle
+        ? _parseStyleParams(spec['style_params'] ?? spec['styleParams'])
+        : null;
     final chars = _parseCharacterPrompts(spec['character_prompts']);
     final hasStyleContent =
         prompt.isNotEmpty ||
         prefix.isNotEmpty ||
         suffix.isNotEmpty ||
         negative.isNotEmpty ||
+        styleParams != null ||
         chars.isNotEmpty;
     final willAttachRefs =
         parseBoolArg(spec['attach_workspace_references'], false) ||
@@ -291,6 +301,9 @@ class AddPromptLibraryEntryTool extends AgentTool {
       final negativeText = allowNeg
           ? parseTextArg(spec['negative_prompt'])
           : '';
+      final styleParams = allowStyle
+          ? _parseStyleParams(spec['style_params'] ?? spec['styleParams'])
+          : null;
       final charPrompts = _parseCharacterPrompts(spec['character_prompts']);
       final linkedIds = _resolveLinkedIds(
         rawIds: spec['linked_entry_ids'],
@@ -313,6 +326,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
           prefixText.isNotEmpty ||
           suffixText.isNotEmpty ||
           negativeText.isNotEmpty ||
+          styleParams != null ||
           charPrompts.isNotEmpty ||
           attachedPrecise.isNotEmpty ||
           attachedVibes.isNotEmpty;
@@ -338,6 +352,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
         negativePrompt: negativeText,
         prefixPrompt: prefixText,
         suffixPrompt: suffixText,
+        styleParams: styleParams,
         previewImagePath: resolvedPreviewPath,
         characterPrompts: charPrompts,
         linkedEntryIds: linkedIds,

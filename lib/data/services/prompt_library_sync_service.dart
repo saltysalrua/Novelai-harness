@@ -558,7 +558,8 @@ class PromptLibrarySyncService {
           r.prompt.trim().isEmpty &&
           (r.prefixPrompt.trim().isNotEmpty ||
               r.suffixPrompt.trim().isNotEmpty ||
-              r.negativePrompt.trim().isNotEmpty),
+              r.negativePrompt.trim().isNotEmpty ||
+              r.styleParams != null),
     );
     final hasRefOnlyEntry = records.any(
       (r) =>

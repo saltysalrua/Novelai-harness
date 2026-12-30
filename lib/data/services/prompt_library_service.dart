@@ -736,6 +736,7 @@ class _SuggestionEntryIndex {
         prev.prompt != entry.prompt ||
         prev.prefixPrompt != entry.prefixPrompt ||
         prev.suffixPrompt != entry.suffixPrompt ||
+        prev.styleParams != entry.styleParams ||
         prev.tags.length != entry.tags.length) {
       return false;
     }

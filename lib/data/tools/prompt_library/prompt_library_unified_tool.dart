@@ -172,6 +172,11 @@ class PromptLibraryTool extends AgentTool {
                'type': 'string',
                'description': '负向词 (add/update)',
              },
+             'style_params': {
+               'type': 'object',
+               'description':
+                   '画风模型参数与官方预设对象，仅风格分类 (add/update；含 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+             },
              'character_prompts': {
                'type': 'array',
                'items': {
@@ -180,6 +185,7 @@ class PromptLibraryTool extends AgentTool {
                    'name': {'type': 'string'},
                    'prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
+                   'style_params': {'type': 'object'},
                  },
                  'required': ['prompt'],
                },
@@ -227,6 +233,10 @@ class PromptLibraryTool extends AgentTool {
                'type': 'boolean',
                'description': '风格条目是否应用到固定前后缀，默认风格条目为 true (apply)',
              },
+             'apply_style_params': {
+               'type': 'boolean',
+               'description': '是否应用风格条目保存的模型参数与官方预设，默认 true (apply)',
+             },
              'apply_precise_references': {
                'type': 'boolean',
                'description': '是否应用条目保存的精准参考图，默认 true (apply)',
@@ -251,6 +261,7 @@ class PromptLibraryTool extends AgentTool {
                    'prefix_prompt': {'type': 'string'},
                    'suffix_prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
+                   'style_params': {'type': 'object'},
                    'character_prompts': {
                      'type': 'array',
                      'items': {
@@ -259,6 +270,7 @@ class PromptLibraryTool extends AgentTool {
                          'name': {'type': 'string'},
                          'prompt': {'type': 'string'},
                          'negative_prompt': {'type': 'string'},
+                         'style_params': {'type': 'object'},
                        },
                        'required': ['prompt'],
                      },
@@ -298,6 +310,7 @@ class PromptLibraryTool extends AgentTool {
                    'prefix_prompt': {'type': 'string'},
                    'suffix_prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
+                   'style_params': {'type': 'object'},
                    'character_prompts': {
                      'type': 'array',
                      'items': {
@@ -306,6 +319,7 @@ class PromptLibraryTool extends AgentTool {
                          'name': {'type': 'string'},
                          'prompt': {'type': 'string'},
                          'negative_prompt': {'type': 'string'},
+                         'style_params': {'type': 'object'},
                        },
                        'required': ['prompt'],
                      },
@@ -600,6 +614,7 @@ class PromptLibraryTool extends AgentTool {
     final replacePrompt = parseBoolArg(args['replace_prompt'], false);
     final asCharacter = parseBoolArg(args['as_character'], false);
     final asStyle = parseBoolArg(args['as_style'], entry.isStyle);
+    final applyStyleParams = parseBoolArg(args['apply_style_params'], true);
     final applyPrecise = parseBoolArg(args['apply_precise_references'], true);
     final applyVibe = parseBoolArg(args['apply_vibe_references'], true);
     final replaceRefs = parseBoolArg(args['replace_references'], false);
@@ -610,12 +625,14 @@ class PromptLibraryTool extends AgentTool {
       replacePrompt: replacePrompt,
       asCharacter: asCharacter,
       asStyle: asStyle,
+      applyStyleParams: applyStyleParams,
       applyPreciseReferences: applyPrecise,
       applyVibeReferences: applyVibe,
       replaceReferences: replaceRefs,
     );
     final parts = <String>[
       if (outcome.appliedPrompt) '提示词',
+      if (outcome.appliedStyleParams) '模型参数与预设',
       if (outcome.appliedPreciseCount > 0)
         '精准参考 ${outcome.appliedPreciseCount} 张',
       if (outcome.appliedVibeCount > 0) 'Vibe ${outcome.appliedVibeCount} 条',

@@ -39,7 +39,7 @@ export function buildPromptEntryTombstoneStatements(
       db
         .prepare(
           `UPDATE sync_entries
-           SET deleted_at = ?, updated_at = ?, series = '', preview_hash = NULL, preview_ext = NULL,
+           SET deleted_at = ?, updated_at = ?, series = '', style_params_json = '{}', preview_hash = NULL, preview_ext = NULL,
                characters_json = '[]', linked_ids_json = '[]', references_json = '[]', vibes_json = '[]', revision = ?
            WHERE namespace = ? AND id IN (${placeholders})`,
         )

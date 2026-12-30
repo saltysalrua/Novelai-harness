@@ -35,6 +35,7 @@ class PromptComboCard extends StatelessWidget {
   final VoidCallback? onAddCharacterSelective;
   final VoidCallback? onApplyPreciseRefsOnly;
   final VoidCallback? onApplyVibesOnly;
+  final VoidCallback? onApplyStyleParamsOnly;
   final VoidCallback? onSendToAgent;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -58,6 +59,7 @@ class PromptComboCard extends StatelessWidget {
     this.onAddCharacterSelective,
     this.onApplyPreciseRefsOnly,
     this.onApplyVibesOnly,
+    this.onApplyStyleParamsOnly,
     this.onSendToAgent,
     required this.onEdit,
     required this.onDelete,
@@ -76,6 +78,8 @@ class PromptComboCard extends StatelessWidget {
         if (combo.prompt.trim().isNotEmpty) 'Prompt: ${combo.prompt.trim()}',
         if (combo.negativePrompt.trim().isNotEmpty)
           'Negative: ${combo.negativePrompt.trim()}',
+        if (combo.hasStyleParams)
+          'Params: ${combo.styleParams!.buildCompactSummary()}',
       ];
       text = parts.join('\n');
     } else if (combo.isCharacter && combo.negativePrompt.isNotEmpty) {
@@ -98,12 +102,19 @@ class PromptComboCard extends StatelessWidget {
       context,
       position: position,
       actions: [
-        if (combo.hasReferenceGuides && onSelectiveApply != null) ...[
+        if ((combo.hasReferenceGuides || combo.hasStyleParams) &&
+            onSelectiveApply != null) ...[
           ContextMenuItem(
             icon: Icons.checklist_rounded,
             label: l10n.libraryMenuSelectiveApply,
             onTap: onSelectiveApply!,
           ),
+          if (combo.hasStyleParams && onApplyStyleParamsOnly != null)
+            ContextMenuItem(
+              icon: Icons.tune_rounded,
+              label: l10n.libraryMenuApplyStyleParamsOnly,
+              onTap: onApplyStyleParamsOnly!,
+            ),
           if (combo.hasPreciseReferences && onApplyPreciseRefsOnly != null)
             ContextMenuItem(
               icon: Icons.style_outlined,
@@ -118,7 +129,7 @@ class PromptComboCard extends StatelessWidget {
             ),
           const ContextMenuDivider(),
         ],
-        if (combo.isStyle && combo.hasPromptText) ...[
+        if (combo.isStyle && (combo.hasPromptText || combo.hasStyleParams)) ...[
           ContextMenuItem(
             icon: Icons.palette_outlined,
             label: l10n.libraryMenuApplyStyleReplace,
@@ -126,18 +137,20 @@ class PromptComboCard extends StatelessWidget {
                 ? onApplyStyle!(true)
                 : onApply(true, false),
           ),
-          ContextMenuItem(
-            icon: Icons.add_outlined,
-            label: l10n.libraryMenuApplyStyleAppend,
-            onTap: () => onApplyStyle != null
-                ? onApplyStyle!(false)
-                : onApply(false, false),
-          ),
-          ContextMenuItem(
-            icon: Icons.playlist_add_outlined,
-            label: l10n.libraryMenuAppendToPrompt,
-            onTap: () => onApply(false, false),
-          ),
+          if (combo.hasPromptText) ...[
+            ContextMenuItem(
+              icon: Icons.add_outlined,
+              label: l10n.libraryMenuApplyStyleAppend,
+              onTap: () => onApplyStyle != null
+                  ? onApplyStyle!(false)
+                  : onApply(false, false),
+            ),
+            ContextMenuItem(
+              icon: Icons.playlist_add_outlined,
+              label: l10n.libraryMenuAppendToPrompt,
+              onTap: () => onApply(false, false),
+            ),
+          ],
         ] else if (combo.hasPromptText) ...[
           ContextMenuItem(
             icon: Icons.add_outlined,
@@ -236,7 +249,7 @@ class PromptComboCard extends StatelessWidget {
     final l10n = context.l10n;
     final hasRefs = combo.hasReferenceGuides;
 
-    if (!combo.hasPromptText && hasRefs) {
+    if (!combo.hasPromptText && !combo.hasStyleParams && hasRefs) {
       return Row(
         children: [
           Flexible(
@@ -405,6 +418,14 @@ class PromptComboCard extends StatelessWidget {
             color: colors.primary,
             onTap: onTapSeries,
           ),
+        if (combo.hasStyleParams)
+          metaItem(
+            icon: Icons.tune_rounded,
+            label: l10n.libraryCardStyleParamsBadge(
+              combo.styleParams!.fieldCount,
+            ),
+            color: colors.primary,
+          ),
         if (combo.hasCharacterPrompts)
           metaItem(
             icon: Icons.people_outline_rounded,
@@ -548,6 +569,7 @@ class PromptComboCard extends StatelessWidget {
                 // 提示词摘要 (两行更清晰，悬停看完整)
                 _buildPromptSnippet(context, hasNegative: hasNegative),
                 if (combo.hasSeries ||
+                    combo.hasStyleParams ||
                     combo.hasReferenceGuides ||
                     combo.hasCharacterPrompts ||
                     linkedEntries.isNotEmpty) ...[

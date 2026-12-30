@@ -27,7 +27,7 @@ export const SQL_IN_BATCH_SIZE = 50; // D1 单条 SQL 绑定参数上限 100，�
 export const D1_BATCH_STATEMENTS = 50;
 
 /** @type {number} */
-export const MULTI_ROW_ENTRY_BATCH_SIZE = 4; // 4 × 22 = 88 绑定参数 (<= 100)
+export const MULTI_ROW_ENTRY_BATCH_SIZE = 4; // 4 × 23 = 92 绑定参数 (<= 100)
 
 /** @type {number} */
 export const MULTI_ROW_DOC_BATCH_SIZE = 12; // 12 × 8 = 96 绑定参数 (<= 100)

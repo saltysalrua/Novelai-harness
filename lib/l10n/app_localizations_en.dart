@@ -2361,12 +2361,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fill Style from Workbench';
 
   @override
-  String get libraryEditWorkspaceStyleEmpty =>
-      'Workbench prefix, suffix, and negative prompt are all empty';
-
-  @override
   String get libraryEditStyleContentEmpty =>
-      'Please enter at least one of prefix, suffix, or negative prompt';
+      'Please enter at least one of prefix, suffix, negative prompt, or model params & presets';
 
   @override
   String get libraryEditCharacterOnlyBadge => 'Character & Style';
@@ -6673,4 +6669,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get licensesCopied => 'License text copied';
+
+  @override
+  String get libraryEditStyleParamsTitle => 'Model Params & Presets';
+
+  @override
+  String get libraryEditFillStyleParamsFromWorkbench => 'Fill from Workbench';
+
+  @override
+  String get libraryEditStyleParamsFollowWorkbench => 'Keep Current';
+
+  @override
+  String libraryCardStyleParamsBadge(int count) {
+    return '$count params';
+  }
+
+  @override
+  String get libraryMenuApplyStyleParamsOnly =>
+      'Apply Model Params & Presets Only';
+
+  @override
+  String get librarySelectiveApplyStyleParamsSection =>
+      'Model Params & Presets';
 }

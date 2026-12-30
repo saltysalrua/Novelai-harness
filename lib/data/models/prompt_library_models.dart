@@ -4,6 +4,9 @@ import 'package:novelai_harness/data/models/nai_generation_params.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
 import 'package:novelai_harness/data/models/prompt_library_codec_helpers.dart';
+import 'package:novelai_harness/data/models/prompt_library_style_params.dart';
+
+export 'package:novelai_harness/data/models/prompt_library_style_params.dart';
 
 /// 词组合预设分类常量
 class PromptComboCategories {
@@ -278,6 +281,7 @@ class PromptComboEntry {
   final String negativePrompt;
   final String prefixPrompt;
   final String suffixPrompt;
+  final PromptLibraryStyleParams? styleParams;
   final String? previewImagePath;
   final List<PromptInboxCharacter> characterPrompts;
   final List<String> linkedEntryIds;
@@ -298,6 +302,7 @@ class PromptComboEntry {
     this.negativePrompt = '',
     this.prefixPrompt = '',
     this.suffixPrompt = '',
+    this.styleParams,
     this.previewImagePath,
     this.characterPrompts = const [],
     this.linkedEntryIds = const [],
@@ -375,6 +380,10 @@ class PromptComboEntry {
   /// 是否包含任意参考引导 (精准参考或 Vibe)
   bool get hasReferenceGuides => hasPreciseReferences || hasVibeReferences;
 
+  /// 是否绑定了画风模型参数或官方预设 (仅风格分类生效)
+  bool get hasStyleParams =>
+      isStyle && styleParams != null && styleParams!.isNotEmpty;
+
   /// 条目引用的全部本地托管图片路径（预览图 + 精准参考图 + Vibe 原图/缩略图）
   Iterable<String> get managedImagePaths sync* {
     final preview = previewImagePath?.trim();
@@ -391,8 +400,9 @@ class PromptComboEntry {
     }
   }
 
-  /// 条目是否至少包含一项有效内容（文本提示词、精准参考或 Vibe）
-  bool get hasEffectiveContent => hasPromptText || hasReferenceGuides;
+  /// 条目是否至少包含一项有效内容（文本提示词、画风模型参数/预设、精准参考或 Vibe）
+  bool get hasEffectiveContent =>
+      hasPromptText || hasStyleParams || hasReferenceGuides;
 
   /// 用于卡片与弹窗展示的摘要文本
   String get displayPromptSummary {
@@ -419,6 +429,9 @@ class PromptComboEntry {
           .map((c) => c.name.isNotEmpty ? '${c.name}: ${c.prompt}' : c.prompt)
           .join('\n');
     }
+    if (hasStyleParams) {
+      return styleParams!.buildCompactSummary();
+    }
     final refParts = <String>[
       if (preciseReferences.isNotEmpty) '精准参考 ×${preciseReferences.length}',
       if (vibeReferences.isNotEmpty) 'Vibe ×${vibeReferences.length}',
@@ -435,6 +448,8 @@ class PromptComboEntry {
     String? negativePrompt,
     String? prefixPrompt,
     String? suffixPrompt,
+    PromptLibraryStyleParams? styleParams,
+    bool clearStyleParams = false,
     String? previewImagePath,
     bool clearPreviewImage = false,
     List<PromptInboxCharacter>? characterPrompts,
@@ -458,9 +473,12 @@ class PromptComboEntry {
       prompt: prompt ?? this.prompt,
       // 仅角色与风格分类保留负面提示词，其余分类自动清空
       negativePrompt: allowNeg ? (negativePrompt ?? this.negativePrompt) : '',
-      // 仅风格分类保留前置与后置词缀，其余分类自动清空
+      // 仅风格分类保留前置与后置词缀及画风模型参数/预设，其余分类自动清空
       prefixPrompt: allowStyle ? (prefixPrompt ?? this.prefixPrompt) : '',
       suffixPrompt: allowStyle ? (suffixPrompt ?? this.suffixPrompt) : '',
+      styleParams: allowStyle && !clearStyleParams
+          ? (styleParams ?? this.styleParams)?.normalizedOrNull()
+          : null,
       previewImagePath: clearPreviewImage
           ? null
           : (previewImagePath ?? this.previewImagePath),
@@ -486,6 +504,7 @@ class PromptComboEntry {
       negativePrompt: negativePrompt,
       prefixPrompt: prefixPrompt,
       suffixPrompt: suffixPrompt,
+      styleParams: styleParams,
       characterPromptsJson: characterPrompts.map((c) => c.toJson()).toList(),
       linkedEntryIds: linkedEntryIds,
       isFavorite: isFavorite,
@@ -537,6 +556,7 @@ class PromptComboEntry {
       negativePrompt: shared.negativePrompt,
       prefixPrompt: shared.prefixPrompt,
       suffixPrompt: shared.suffixPrompt,
+      styleParams: shared.styleParams,
       previewImagePath: json['previewImagePath'] as String?,
       characterPrompts: charPrompts,
       linkedEntryIds: shared.linkedEntryIds,

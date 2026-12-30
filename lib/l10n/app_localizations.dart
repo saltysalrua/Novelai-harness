@@ -4208,16 +4208,10 @@ abstract class AppLocalizations {
   /// **'从工作台填入画风'**
   String get libraryEditFillAllStyleFromWorkbench;
 
-  /// No description provided for @libraryEditWorkspaceStyleEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作台前置词、后置词和负面提示词均为空'**
-  String get libraryEditWorkspaceStyleEmpty;
-
   /// No description provided for @libraryEditStyleContentEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'请至少填写前置词、后置词或负面提示词中的一项'**
+  /// **'请至少填写前置词、后置词、负面提示词或模型参数与预设中的一项'**
   String get libraryEditStyleContentEmpty;
 
   /// No description provided for @libraryEditCharacterOnlyBadge.
@@ -11553,6 +11547,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'许可文本已复制'**
   String get licensesCopied;
+
+  /// No description provided for @libraryEditStyleParamsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型参数与预设'**
+  String get libraryEditStyleParamsTitle;
+
+  /// No description provided for @libraryEditFillStyleParamsFromWorkbench.
+  ///
+  /// In zh, this message translates to:
+  /// **'从工作台读取'**
+  String get libraryEditFillStyleParamsFromWorkbench;
+
+  /// No description provided for @libraryEditStyleParamsFollowWorkbench.
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随工作台'**
+  String get libraryEditStyleParamsFollowWorkbench;
+
+  /// No description provided for @libraryCardStyleParamsBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'参数 ×{count}'**
+  String libraryCardStyleParamsBadge(int count);
+
+  /// No description provided for @libraryMenuApplyStyleParamsOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅应用模型参数与预设'**
+  String get libraryMenuApplyStyleParamsOnly;
+
+  /// No description provided for @librarySelectiveApplyStyleParamsSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型参数与预设'**
+  String get librarySelectiveApplyStyleParamsSection;
 }
 
 class _AppLocalizationsDelegate

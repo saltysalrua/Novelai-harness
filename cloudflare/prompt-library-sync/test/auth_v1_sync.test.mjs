@@ -394,3 +394,96 @@ test('syncs characterPrompts, linkedEntryIds, and series and auto-migrates legac
   assert.equal(synced.characterPrompts[0].negativePrompt, 'bad hands');
   assert.deepEqual(synced.linkedEntryIds, ['char_inori', 'attire_maid']);
 });
+
+test('syncs styleParams across v1/v2 and auto-migrates legacy sync_entries without style_params_json', async () => {
+  // 构造缺少 style_params_json 列的旧版 sync_entries 表，验证 ensureSchema 零停机补列
+  const legacySql = schemaSql.replace(
+    "  style_params_json TEXT NOT NULL DEFAULT '{}',\n",
+    '',
+  );
+  const env = makeEnv(createD1Mock(legacySql));
+
+  const pushRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'style_params_only',
+              title: 'V5 清透预设',
+              category: '风格',
+              prompt: '',
+              styleParams: {
+                ucPresetKey: 'Light',
+                qualityPreset: 'Light',
+                model: 'nai-diffusion-5-full',
+                effort: 'high',
+                sampler: 'k_euler_ancestral',
+                noiseSchedule: 'karras',
+                steps: 28,
+                scale: 6.5,
+                cfgRescale: 0.2,
+              },
+              createdAt: '2026-12-30T10:00:00.000Z',
+              updatedAt: '2026-12-30T10:00:00.000Z',
+            },
+            {
+              id: 'non_style_strip',
+              title: '非风格忽略参数',
+              category: '角色',
+              prompt: '1girl',
+              styleParams: {
+                ucPresetKey: 'Heavy',
+                steps: 28,
+              },
+              createdAt: '2026-12-30T10:00:00.000Z',
+              updatedAt: '2026-12-30T10:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(pushRes.status, 200);
+
+  const pullV2 = await (
+    await handleRequest(
+      authedRequest('/api/v2/sync/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          namespace: 'default',
+          scopes: ['prompt_library'],
+        }),
+      }),
+      env,
+    )
+  ).json();
+  const v2Entries = new Map(
+    pullV2.scopes.prompt_library.entries.map((e) => [e.id, e]),
+  );
+  assert.deepEqual(v2Entries.get('style_params_only').styleParams, {
+    ucPresetKey: 'Light',
+    qualityPreset: 'Light',
+    model: 'nai-diffusion-5-full',
+    effort: 'high',
+    sampler: 'k_euler_ancestral',
+    noiseSchedule: 'karras',
+    steps: 28,
+    scale: 6.5,
+    cfgRescale: 0.2,
+  });
+  assert.equal(v2Entries.get('non_style_strip').styleParams, undefined);
+
+  const pullV1 = await (
+    await handleRequest(authedRequest('/api/sync'), env)
+  ).json();
+  const v1Style = pullV1.entries.find((e) => e.id === 'style_params_only');
+  assert.equal(v1Style.styleParams.ucPresetKey, 'Light');
+  assert.equal(v1Style.styleParams.steps, 28);
+});

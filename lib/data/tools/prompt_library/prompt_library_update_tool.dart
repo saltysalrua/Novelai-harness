@@ -42,6 +42,10 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
                'type': 'string',
                'description': '新负面提示词 (角色与风格分类保留，传入空字符串可清除)',
              },
+             'style_params': {
+               'type': 'object',
+               'description': '新画风模型参数与官方预设对象 (仅风格分类保留，传入空对象 {} 或 null 可清除)',
+             },
              'tags': {
                'type': 'array',
                'items': {'type': 'string'},
@@ -63,6 +67,7 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
                    'prefix_prompt': {'type': 'string'},
                    'suffix_prompt': {'type': 'string'},
                    'negative_prompt': {'type': 'string'},
+                   'style_params': {'type': 'object'},
                    'tags': {
                      'type': 'array',
                      'items': {'type': 'string'},
@@ -195,6 +200,11 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
 
     final title = parseTextArg(spec['title']);
     final category = parseTextArg(spec['category']);
+    final hasStyleParamsKey =
+        spec.containsKey('style_params') || spec.containsKey('styleParams');
+    final parsedStyleParams = hasStyleParamsKey
+        ? _parseStyleParams(spec['style_params'] ?? spec['styleParams'])
+        : null;
     final updated = current.copyWith(
       title: title.isNotEmpty ? title : null,
       prompt: spec.containsKey('prompt') ? parseTextArg(spec['prompt']) : null,
@@ -209,6 +219,8 @@ class UpdatePromptLibraryEntryTool extends AgentTool {
       negativePrompt: spec.containsKey('negative_prompt')
           ? parseTextArg(spec['negative_prompt'])
           : null,
+      styleParams: parsedStyleParams,
+      clearStyleParams: hasStyleParamsKey && parsedStyleParams == null,
       characterPrompts: spec.containsKey('character_prompts')
           ? _parseCharacterPrompts(spec['character_prompts'])
           : null,

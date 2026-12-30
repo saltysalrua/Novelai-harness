@@ -110,6 +110,7 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
         final needsRepair =
             (remote.previewHash != null && localRec.previewHash == null) ||
             (remote.series.isNotEmpty && localRec.series.isEmpty) ||
+            (remote.styleParams != null && localRec.styleParams == null) ||
             (remote.characterPrompts.isNotEmpty &&
                 localRec.characterPrompts.isEmpty) ||
             (remote.linkedEntryIds.isNotEmpty &&

@@ -24,6 +24,7 @@ class PromptComboApplySelection {
   final bool replacePrompt;
   final bool asCharacter;
   final bool asStyle;
+  final bool applyStyleParams;
   final Set<String> selectedPreciseRefIds;
   final Set<String> selectedVibeRefIds;
   final bool replaceReferences;
@@ -33,6 +34,7 @@ class PromptComboApplySelection {
     this.replacePrompt = false,
     this.asCharacter = false,
     this.asStyle = false,
+    this.applyStyleParams = false,
     this.selectedPreciseRefIds = const {},
     this.selectedVibeRefIds = const {},
     this.replaceReferences = false,
@@ -40,6 +42,7 @@ class PromptComboApplySelection {
 
   bool get hasAnySelection =>
       applyPrompt ||
+      applyStyleParams ||
       selectedPreciseRefIds.isNotEmpty ||
       selectedVibeRefIds.isNotEmpty;
 }
@@ -85,6 +88,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
   final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
   late bool _applyPrompt;
+  late bool _applyStyleParams;
   late _PromptApplyMode _promptMode;
   late final Set<String> _selectedPreciseIds;
   late final Set<String> _selectedVibeIds;
@@ -102,6 +106,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
   void initState() {
     super.initState();
     _applyPrompt = _combo.hasPromptText;
+    _applyStyleParams = _combo.hasStyleParams;
     _promptMode = widget.initialAsCharacter && _combo.isCharacter
         ? _PromptApplyMode.asCharacter
         : (_combo.isStyle
@@ -125,6 +130,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
 
   bool get _hasAnySelection =>
       (_applyPrompt && _combo.hasPromptText) ||
+      (_applyStyleParams && _combo.hasStyleParams) ||
       _selectedPreciseIds.isNotEmpty ||
       _selectedVibeIds.isNotEmpty;
 
@@ -146,6 +152,7 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
         replacePrompt: replacePrompt,
         asCharacter: asCharacter,
         asStyle: asStyle,
+        applyStyleParams: _applyStyleParams && _combo.hasStyleParams,
         selectedPreciseRefIds: Set<String>.from(_selectedPreciseIds),
         selectedVibeRefIds: Set<String>.from(_selectedVibeIds),
         replaceReferences: _replaceReferences,
@@ -197,6 +204,18 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
                     enableBlur: false,
                     child: _buildPromptModeSelector(context),
                   ),
+                ),
+                const SizedBox(height: AppSpacing.smMd),
+              ],
+
+              // 1.5 画风模型参数与官方预设勾选区块
+              if (_combo.hasStyleParams) ...[
+                _SectionCard(
+                  checked: _applyStyleParams,
+                  title: l10n.librarySelectiveApplyStyleParamsSection,
+                  subtitle: _combo.styleParams!.buildCompactSummary(),
+                  onToggle: () =>
+                      setState(() => _applyStyleParams = !_applyStyleParams),
                 ),
                 const SizedBox(height: AppSpacing.smMd),
               ],

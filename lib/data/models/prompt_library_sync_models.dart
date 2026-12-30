@@ -430,6 +430,7 @@ class RemotePromptEntryRecord {
   final String negativePrompt;
   final String prefixPrompt;
   final String suffixPrompt;
+  final PromptLibraryStyleParams? styleParams;
   final List<String> tags;
   final bool isFavorite;
   final bool isBuiltin;
@@ -453,6 +454,7 @@ class RemotePromptEntryRecord {
     this.negativePrompt = '',
     this.prefixPrompt = '',
     this.suffixPrompt = '',
+    this.styleParams,
     this.tags = const [],
     this.isFavorite = false,
     this.isBuiltin = false,
@@ -563,6 +565,7 @@ class RemotePromptEntryRecord {
       negativePrompt: entry.supportsNegative ? entry.negativePrompt : '',
       prefixPrompt: entry.isStyle ? entry.prefixPrompt : '',
       suffixPrompt: entry.isStyle ? entry.suffixPrompt : '',
+      styleParams: entry.isStyle ? entry.styleParams?.normalizedOrNull() : null,
       tags: entry.tags,
       isFavorite: entry.isFavorite,
       isBuiltin: entry.isBuiltin,
@@ -621,6 +624,9 @@ class RemotePromptEntryRecord {
       suffixPrompt: PromptComboEntry.isStyleCategory(category)
           ? suffixPrompt
           : '',
+      styleParams: PromptComboEntry.isStyleCategory(category)
+          ? styleParams?.normalizedOrNull()
+          : null,
       previewImagePath: previewImagePath,
       characterPrompts: characterPrompts,
       linkedEntryIds: linkedEntryIds,
@@ -644,6 +650,7 @@ class RemotePromptEntryRecord {
       negativePrompt: negativePrompt,
       prefixPrompt: prefixPrompt,
       suffixPrompt: suffixPrompt,
+      styleParams: styleParams,
       characterPromptsJson: characterPrompts.map((c) => c.toJson()).toList(),
       linkedEntryIds: linkedEntryIds,
       isFavorite: isFavorite,
@@ -714,6 +721,7 @@ class RemotePromptEntryRecord {
       negativePrompt: shared.negativePrompt,
       prefixPrompt: shared.prefixPrompt,
       suffixPrompt: shared.suffixPrompt,
+      styleParams: shared.styleParams,
       tags: shared.tags,
       isFavorite: shared.isFavorite,
       isBuiltin: shared.isBuiltin,

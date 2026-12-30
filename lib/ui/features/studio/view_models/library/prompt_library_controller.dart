@@ -568,6 +568,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     bool replace = false,
     bool asCharacter = false,
     bool asStyle = false,
+    bool applyStyleParams = true,
   }) {
     final params = _host.params;
 
@@ -589,7 +590,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
       return;
     }
 
-    // 2. 若选择作为画风应用到固定词缀与负面词 (仅风格分类有效)
+    // 2. 若选择作为画风应用到固定词缀、负面词与可选模型参数/预设 (仅风格分类有效)
     if (asStyle && combo.isStyle) {
       final incomingPrefix = combo.effectiveStylePrefix;
       final incomingSuffix = combo.suffixPrompt.trim();
@@ -621,14 +622,16 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
             : _appendCommaSeparated(nextNegative, incomingNegative);
       }
 
-      _host.updateParams(
-        params.copyWith(
-          prefixPrompt: nextPrefix,
-          suffixPrompt: nextSuffix,
-          applyFixedPrompts: nextApplyFixed,
-          negativePrompt: nextNegative,
-        ),
+      var nextParams = params.copyWith(
+        prefixPrompt: nextPrefix,
+        suffixPrompt: nextSuffix,
+        applyFixedPrompts: nextApplyFixed,
+        negativePrompt: nextNegative,
       );
+      if (applyStyleParams && combo.hasStyleParams) {
+        nextParams = combo.styleParams!.applyTo(nextParams);
+      }
+      _host.updateParams(nextParams);
       return;
     }
 
@@ -773,14 +776,22 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
   String _detectRefImageExt(Uint8List bytes, String? fileName) =>
       CloudSyncTransport.detectExt(bytes, fileName);
 
-  /// 选择性将词库条目的提示词、精准参考图与 Vibe Transfer 应用到工作台
-  Future<({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})>
+  /// 选择性将词库条目的提示词、画风模型参数/预设、精准参考图与 Vibe Transfer 应用到工作台
+  Future<
+    ({
+      bool appliedPrompt,
+      bool appliedStyleParams,
+      int appliedPreciseCount,
+      int appliedVibeCount,
+    })
+  >
   applyComboSelective(
     PromptComboEntry combo, {
     bool applyPrompt = true,
     bool replacePrompt = false,
     bool asCharacter = false,
     bool asStyle = false,
+    bool applyStyleParams = false,
     bool applyPreciseReferences = false,
     bool applyVibeReferences = false,
     bool replaceReferences = false,
@@ -789,14 +800,24 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
     bool switchToReferenceTab = false,
   }) async {
     var didApplyPrompt = false;
+    var didApplyStyleParams = false;
+    final canApplyStyleParams = applyStyleParams && combo.hasStyleParams;
     if (applyPrompt && combo.hasPromptText) {
       applyCombo(
         combo,
         replace: replacePrompt,
         asCharacter: asCharacter,
         asStyle: asStyle,
+        applyStyleParams: canApplyStyleParams && asStyle,
       );
       didApplyPrompt = true;
+      if (canApplyStyleParams && asStyle) {
+        didApplyStyleParams = true;
+      }
+    }
+    if (canApplyStyleParams && !didApplyStyleParams) {
+      _host.updateParams(combo.styleParams!.applyTo(_host.params));
+      didApplyStyleParams = true;
     }
 
     var appliedPreciseCount = 0;
@@ -816,6 +837,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
           if (!isAlive) {
             return (
               appliedPrompt: didApplyPrompt,
+              appliedStyleParams: didApplyStyleParams,
               appliedPreciseCount: appliedPreciseCount,
               appliedVibeCount: 0,
             );
@@ -871,6 +893,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
               if (!isAlive) {
                 return (
                   appliedPrompt: didApplyPrompt,
+                  appliedStyleParams: didApplyStyleParams,
                   appliedPreciseCount: appliedPreciseCount,
                   appliedVibeCount: appliedVibeCount,
                 );
@@ -896,6 +919,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
               if (!isAlive) {
                 return (
                   appliedPrompt: didApplyPrompt,
+                  appliedStyleParams: didApplyStyleParams,
                   appliedPreciseCount: appliedPreciseCount,
                   appliedVibeCount: appliedVibeCount,
                 );
@@ -944,6 +968,7 @@ abstract class _PromptLibraryControllerBase extends ChangeNotifier
 
     return (
       appliedPrompt: didApplyPrompt,
+      appliedStyleParams: didApplyStyleParams,
       appliedPreciseCount: appliedPreciseCount,
       appliedVibeCount: appliedVibeCount,
     );

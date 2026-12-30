@@ -180,13 +180,16 @@ bool _needsTieBreakRepair(
   final charDiff =
       remote.characterPrompts.isNotEmpty &&
       local.characterPrompts.length != remote.characterPrompts.length;
+  final styleParamsDiff =
+      remote.styleParams != null && local.styleParams != remote.styleParams;
   return missingPreview ||
       missingRefs ||
       missingVibes ||
       missingRefFiles ||
       seriesDiff ||
       linkedDiff ||
-      charDiff;
+      charDiff ||
+      styleParamsDiff;
 }
 
 /// 词库合并结果组装器：纯内存地将合并计划与已解析的本地图片路径映射应用到词条列表。

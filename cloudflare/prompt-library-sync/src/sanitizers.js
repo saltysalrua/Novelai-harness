@@ -21,6 +21,7 @@ import { isValidSha256, normalizeIsoString } from './http.js';
  * @property {string} negativePrompt
  * @property {string} prefixPrompt
  * @property {string} suffixPrompt
+ * @property {string} styleParamsJson
  * @property {string} tagsJson
  * @property {number} isFavorite
  * @property {number} isBuiltin
@@ -568,6 +569,134 @@ function sanitizeLinkedEntryIds(rawList) {
 }
 
 /**
+ * Sanitizes an entry's optional style model parameters & official presets object.
+ * @param {unknown} rawObj
+ * @returns {Record<string, string | number>}
+ */
+function sanitizeStyleParams(rawObj) {
+  if (!isPlainObject(rawObj)) return {};
+  /** @type {Record<string, string | number>} */
+  const out = {};
+
+  const ucMap = new Map([
+    ['heavy', 'Heavy'],
+    ['light', 'Light'],
+    ['human', 'Human Focus'],
+    ['human focus', 'Human Focus'],
+    ['human_focus', 'Human Focus'],
+    ['furry', 'Furry Focus'],
+    ['furry focus', 'Furry Focus'],
+    ['furry_focus', 'Furry Focus'],
+    ['none', 'None'],
+    ['off', 'None'],
+  ]);
+  const qualityMap = new Map([
+    ['standard', 'Standard'],
+    ['light', 'Light'],
+    ['none', 'None'],
+    ['off', 'None'],
+  ]);
+  const allowedModels = new Set([
+    'nai-diffusion-5-full',
+    'nai-diffusion-5-curated',
+    'nai-diffusion-4-5-full',
+    'nai-diffusion-4-5-curated',
+    'nai-diffusion-4-full',
+    'nai-diffusion-4-curated',
+    'nai-diffusion-3',
+    'nai-diffusion-furry-3',
+  ]);
+  const allowedEfforts = new Set(['high', 'medium']);
+  const allowedSamplers = new Set([
+    'k_euler',
+    'k_euler_ancestral',
+    'k_dpmpp_2m',
+    'k_dpmpp_2s_ancestral',
+    'k_dpmpp_sde',
+    'ddim',
+    'k_dpm_2',
+    'k_dpm_2_ancestral',
+    'k_dpm_adaptive',
+  ]);
+  const allowedSchedules = new Set([
+    'karras',
+    'exponential',
+    'polyexponential',
+    'native',
+    'linear',
+  ]);
+
+  const ucRaw = sanitizeOptionalString(
+    rawObj.ucPresetKey ?? rawObj.uc_preset_key ?? rawObj.uc_preset,
+    64,
+  );
+  if (ucRaw) {
+    const mapped = ucMap.get(ucRaw.toLowerCase());
+    if (mapped) out.ucPresetKey = mapped;
+  }
+
+  const modelRaw = sanitizeOptionalString(rawObj.model, 64);
+  if (modelRaw && allowedModels.has(modelRaw)) {
+    out.model = modelRaw;
+  }
+
+  const qualityRaw = sanitizeOptionalString(
+    rawObj.qualityPreset ?? rawObj.quality_preset,
+    64,
+  );
+  if (qualityRaw) {
+    let mapped = qualityMap.get(qualityRaw.toLowerCase());
+    if (
+      mapped === 'Light' &&
+      typeof out.model === 'string' &&
+      !out.model.startsWith('nai-diffusion-5')
+    ) {
+      mapped = 'Standard';
+    }
+    if (mapped) out.qualityPreset = mapped;
+  }
+
+  const effortRaw = sanitizeOptionalString(rawObj.effort, 32);
+  if (
+    effortRaw &&
+    allowedEfforts.has(effortRaw.toLowerCase()) &&
+    (out.model === undefined || out.model === 'nai-diffusion-5-full')
+  ) {
+    out.effort = effortRaw.toLowerCase();
+  }
+
+  const samplerRaw = sanitizeOptionalString(rawObj.sampler, 64);
+  if (samplerRaw && allowedSamplers.has(samplerRaw)) {
+    out.sampler = samplerRaw;
+  }
+
+  const scheduleRaw = sanitizeOptionalString(
+    rawObj.noiseSchedule ?? rawObj.noise_schedule,
+    64,
+  );
+  if (scheduleRaw && allowedSchedules.has(scheduleRaw)) {
+    out.noiseSchedule = scheduleRaw;
+  }
+
+  if (typeof rawObj.steps === 'number' && Number.isFinite(rawObj.steps)) {
+    out.steps = Math.round(Math.min(50, Math.max(1, rawObj.steps)));
+  }
+
+  const scaleVal = rawObj.scale ?? rawObj.cfg;
+  if (typeof scaleVal === 'number' && Number.isFinite(scaleVal)) {
+    out.scale = Math.round(Math.min(15, Math.max(1, scaleVal)) * 10) / 10;
+  }
+
+  const rescaleVal = rawObj.cfgRescale ?? rawObj.cfg_rescale;
+  if (typeof rescaleVal === 'number' && Number.isFinite(rescaleVal)) {
+    out.cfgRescale =
+      Math.round(Math.min(1, Math.max(0, rescaleVal)) * 100) / 100;
+  }
+
+  return out;
+}
+
+/**
  * Validates and normalizes a single prompt library push entry.
  * @param {unknown} raw
  * @param {string} fallbackIso
@@ -604,6 +733,8 @@ function validatePushEntry(raw, fallbackIso) {
     isStyle && typeof raw.prefixPrompt === 'string' ? raw.prefixPrompt : '';
   const suffixPrompt =
     isStyle && typeof raw.suffixPrompt === 'string' ? raw.suffixPrompt : '';
+  const styleParams =
+    isStyle && deletedAt === null ? sanitizeStyleParams(raw.styleParams) : {};
 
   const characterPrompts =
     deletedAt === null ? sanitizeCharacterPrompts(raw.characterPrompts) : [];
@@ -621,7 +752,8 @@ function validatePushEntry(raw, fallbackIso) {
           prompt.trim() ||
             prefixPrompt.trim() ||
             suffixPrompt.trim() ||
-            negativePrompt.trim(),
+            negativePrompt.trim() ||
+            Object.keys(styleParams).length > 0,
         )
       : Boolean(prompt.trim()));
   const hasContent =
@@ -651,6 +783,7 @@ function validatePushEntry(raw, fallbackIso) {
       negativePrompt,
       prefixPrompt,
       suffixPrompt,
+      styleParamsJson: JSON.stringify(styleParams),
       tagsJson: JSON.stringify(tags),
       isFavorite: raw.isFavorite ? 1 : 0,
       isBuiltin: raw.isBuiltin ? 1 : 0,

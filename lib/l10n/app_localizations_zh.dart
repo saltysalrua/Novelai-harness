@@ -2222,10 +2222,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryEditFillAllStyleFromWorkbench => '从工作台填入画风';
 
   @override
-  String get libraryEditWorkspaceStyleEmpty => '工作台前置词、后置词和负面提示词均为空';
-
-  @override
-  String get libraryEditStyleContentEmpty => '请至少填写前置词、后置词或负面提示词中的一项';
+  String get libraryEditStyleContentEmpty => '请至少填写前置词、后置词、负面提示词或模型参数与预设中的一项';
 
   @override
   String get libraryEditCharacterOnlyBadge => '角色 / 风格可用';
@@ -6313,4 +6310,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get licensesCopied => '许可文本已复制';
+
+  @override
+  String get libraryEditStyleParamsTitle => '模型参数与预设';
+
+  @override
+  String get libraryEditFillStyleParamsFromWorkbench => '从工作台读取';
+
+  @override
+  String get libraryEditStyleParamsFollowWorkbench => '跟随工作台';
+
+  @override
+  String libraryCardStyleParamsBadge(int count) {
+    return '参数 ×$count';
+  }
+
+  @override
+  String get libraryMenuApplyStyleParamsOnly => '仅应用模型参数与预设';
+
+  @override
+  String get librarySelectiveApplyStyleParamsSection => '模型参数与预设';
 }

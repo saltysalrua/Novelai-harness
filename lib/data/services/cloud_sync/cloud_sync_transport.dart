@@ -202,6 +202,7 @@ abstract final class CloudSyncTransport {
     );
     return local.copyWith(
       series: hydrated.series.isNotEmpty ? hydrated.series : local.series,
+      styleParams: hydrated.styleParams ?? local.styleParams,
       previewImagePath: previewPath,
       characterPrompts: hydrated.characterPrompts.isNotEmpty
           ? hydrated.characterPrompts

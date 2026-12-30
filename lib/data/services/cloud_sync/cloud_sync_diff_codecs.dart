@@ -338,6 +338,12 @@ abstract final class _CloudSyncDiffCodecs {
     cmp('负向词', local?.negativePrompt, remote?.negativePrompt);
     cmp('前缀词', local?.prefixPrompt, remote?.prefixPrompt);
     cmp('后缀词', local?.suffixPrompt, remote?.suffixPrompt);
+    cmp('画风参数', local?.styleParams?.toJson(), remote?.styleParams?.toJson(), (
+      v,
+    ) {
+      final parsed = PromptLibraryStyleParams.fromJson(v);
+      return parsed == null ? '(无)' : parsed.buildCompactSummary();
+    });
     cmp('标签', local?.tags, remote?.tags, _formatListSummary);
     cmp('收藏', local?.isFavorite, remote?.isFavorite);
     cmp(

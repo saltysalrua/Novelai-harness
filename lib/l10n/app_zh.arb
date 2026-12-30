@@ -1203,8 +1203,7 @@
   "libraryEditFieldSuffix": "后置词",
   "libraryEditFieldSuffixHint": "放置于主提示词最后的画风后缀 (如: very aesthetic, soft lighting...)",
   "libraryEditFillAllStyleFromWorkbench": "从工作台填入画风",
-  "libraryEditWorkspaceStyleEmpty": "工作台前置词、后置词和负面提示词均为空",
-  "libraryEditStyleContentEmpty": "请至少填写前置词、后置词或负面提示词中的一项",
+  "libraryEditStyleContentEmpty": "请至少填写前置词、后置词、负面提示词或模型参数与预设中的一项",
   "libraryEditCharacterOnlyBadge": "角色 / 风格可用",
   "libraryEditFillFromNegative": "填入工作台负面提示词",
   "libraryEditFieldNegativeHint": "角色/画风专有负面词 (如: worst quality, bad hands, mutated...)",
@@ -3967,5 +3966,18 @@
   "licensesRetry": "重试",
   "licensesClearSearch": "清空搜索",
   "licensesCopyAll": "复制许可",
-  "licensesCopied": "许可文本已复制"
+  "licensesCopied": "许可文本已复制",
+  "libraryEditStyleParamsTitle": "模型参数与预设",
+  "libraryEditFillStyleParamsFromWorkbench": "从工作台读取",
+  "libraryEditStyleParamsFollowWorkbench": "跟随工作台",
+  "libraryCardStyleParamsBadge": "参数 ×{count}",
+  "@libraryCardStyleParamsBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryMenuApplyStyleParamsOnly": "仅应用模型参数与预设",
+  "librarySelectiveApplyStyleParamsSection": "模型参数与预设"
 }

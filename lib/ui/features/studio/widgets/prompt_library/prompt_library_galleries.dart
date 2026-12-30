@@ -50,6 +50,7 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
         entry.negativePrompt,
         entry.prefixPrompt,
         entry.suffixPrompt,
+        entry.styleParams,
         entry.previewImagePath,
         entry.characterPrompts.length,
         linkedCount,
@@ -563,12 +564,15 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
             onApplyStyle: entry.isStyle
                 ? (replace) => _applyStyleCombo(entry, replace: replace)
                 : null,
-            onSelectiveApply: entry.hasReferenceGuides
+            onSelectiveApply: (entry.hasReferenceGuides || entry.hasStyleParams)
                 ? () => _handleSelectiveApply(entry)
                 : null,
             onAddCharacterSelective:
                 entry.isCharacter && entry.hasReferenceGuides
                 ? () => _handleSelectiveApply(entry, initialAsCharacter: true)
+                : null,
+            onApplyStyleParamsOnly: entry.hasStyleParams
+                ? () => _applyStyleParamsOnly(entry)
                 : null,
             onApplyPreciseRefsOnly: entry.hasPreciseReferences
                 ? () => _applyReferencesOnly(entry, precise: true, vibe: false)
@@ -625,7 +629,10 @@ extension _PromptLibraryGalleries on _PromptLibraryViewState {
     if (measured != null) return measured;
     final path = entry.previewImagePath?.trim();
     final refBonus =
-        (entry.hasReferenceGuides || entry.hasSeries || entry.hasLinkedEntries)
+        (entry.hasReferenceGuides ||
+            entry.hasStyleParams ||
+            entry.hasSeries ||
+            entry.hasLinkedEntries)
         ? 22.0
         : 0.0;
     final textSectionHeight = (compact ? 108.0 : 96.0) + refBonus;

@@ -6526,5 +6526,77 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         expect(adapterB.config.novelAiKey, 'pst-pass-alt-9999');
       },
     );
+
+    test(
+      'syncs styleParams round-trip across devices and reports field diff',
+      () async {
+        final server = _FakeCloudflareSyncServer(expectedToken: 'tok-style');
+        final dirA = await Directory.systemTemp.createTemp('style_sync_a_');
+        final dirB = await Directory.systemTemp.createTemp('style_sync_b_');
+        addTearDown(() async {
+          await dirA.delete(recursive: true);
+          await dirB.delete(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirB.path);
+        final syncA = PromptLibrarySyncService(
+          libraryService: libA,
+          httpClient: server.client,
+        );
+        final syncB = PromptLibrarySyncService(
+          libraryService: libB,
+          httpClient: server.client,
+        );
+        const cfg = PromptLibrarySyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-style',
+          namespace: 'default',
+        );
+
+        final now = DateTime.utc(2026, 12, 30, 12, 0, 0);
+        const styleParams = PromptLibraryStyleParams(
+          ucPresetKey: 'Human Focus',
+          qualityPreset: 'Light',
+          model: NaiModel.v5Full,
+          effort: NaiEffort.high,
+          sampler: NaiSampler.kDpmpp2sAncestral,
+          noiseSchedule: NoiseSchedule.polyexponential,
+          steps: 26,
+          scale: 6.2,
+          cfgRescale: 0.15,
+        );
+        await libA.addEntry(
+          PromptComboEntry(
+            id: 'style_sync_1',
+            title: '清透赛璐璐',
+            category: PromptComboCategories.style,
+            prefixPrompt: 'cel shading',
+            styleParams: styleParams,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+
+        await syncA.sync(cfg);
+        await syncB.sync(cfg);
+
+        final pulled = await libB.loadEntries();
+        expect(pulled, hasLength(1));
+        expect(pulled.first.styleParams, equals(styleParams));
+
+        // 验证差异摘要能识别画风参数变化
+        final localRec = RemotePromptEntryRecord.fromLocalEntry(pulled.first);
+        final remoteRec = RemotePromptEntryRecord.fromLocalEntry(
+          pulled.first.copyWith(
+            styleParams: styleParams.copyWith(ucPresetKey: 'None'),
+          ),
+        );
+        final diffs = CloudSyncCodecs.diffPromptEntry(localRec, remoteRec);
+        expect(diffs.any((d) => d.field == '画风参数'), isTrue);
+      },
+    );
   });
 }

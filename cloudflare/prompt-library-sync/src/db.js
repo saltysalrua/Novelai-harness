@@ -27,6 +27,7 @@ import { parseJsonArrayField, parseJsonObjectField } from './sanitizers.js';
  * @property {string} negativePrompt
  * @property {string} prefixPrompt
  * @property {string} suffixPrompt
+ * @property {Record<string, unknown>} [styleParams]
  * @property {string[]} tags
  * @property {boolean} isFavorite
  * @property {boolean} isBuiltin
@@ -65,6 +66,7 @@ import { parseJsonArrayField, parseJsonObjectField } from './sanitizers.js';
  */
 export function mapRowToEntry(row) {
   const tags = parseJsonArrayField(row.tags_json).map((t) => String(t));
+  const styleParams = parseJsonObjectField(row.style_params_json);
 
   return {
     id: String(row.id ?? ''),
@@ -75,6 +77,7 @@ export function mapRowToEntry(row) {
     negativePrompt: String(row.negative_prompt ?? ''),
     prefixPrompt: String(row.prefix_prompt ?? ''),
     suffixPrompt: String(row.suffix_prompt ?? ''),
+    ...(Object.keys(styleParams).length > 0 ? { styleParams } : {}),
     tags,
     isFavorite: Boolean(row.is_favorite),
     isBuiltin: Boolean(row.is_builtin),
@@ -184,6 +187,12 @@ export function serializeEntryRowToJson(row) {
   const deletedAt = row.deleted_at
     ? JSON.stringify(String(row.deleted_at))
     : 'null';
+  const rawStyleParams = resolveRawJsonObject(
+    row.style_params_json,
+    row._style_params_valid,
+  );
+  const styleParamsPart =
+    rawStyleParams !== '{}' ? `,"styleParams":${rawStyleParams}` : '';
 
   return (
     `{"id":${JSON.stringify(String(row.id ?? ''))}` +
@@ -194,6 +203,7 @@ export function serializeEntryRowToJson(row) {
     `,"negativePrompt":${JSON.stringify(String(row.negative_prompt ?? ''))}` +
     `,"prefixPrompt":${JSON.stringify(String(row.prefix_prompt ?? ''))}` +
     `,"suffixPrompt":${JSON.stringify(String(row.suffix_prompt ?? ''))}` +
+    styleParamsPart +
     `,"tags":${resolveRawJsonArray(row.tags_json, row._tags_valid, true)}` +
     `,"isFavorite":${row.is_favorite ? 'true' : 'false'}` +
     `,"isBuiltin":${row.is_builtin ? 'true' : 'false'}` +
@@ -305,6 +315,12 @@ export async function ensureSchema(db) {
     await addColumnIfMissing(
       db,
       "ALTER TABLE sync_entries ADD COLUMN series TEXT NOT NULL DEFAULT ''",
+    );
+  }
+  if (!cols.has('style_params_json')) {
+    await addColumnIfMissing(
+      db,
+      "ALTER TABLE sync_entries ADD COLUMN style_params_json TEXT NOT NULL DEFAULT '{}'",
     );
   }
 
@@ -572,7 +588,7 @@ function prepareMultiRowUpsert(
 }
 
 const ENTRY_ROW_PLACEHOLDERS =
-  '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+  '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
 
 const ENTRY_UPSERT_CONFLICT = `ON CONFLICT(namespace, id) DO UPDATE SET
          title = excluded.title,
@@ -582,6 +598,7 @@ const ENTRY_UPSERT_CONFLICT = `ON CONFLICT(namespace, id) DO UPDATE SET
          negative_prompt = excluded.negative_prompt,
          prefix_prompt = excluded.prefix_prompt,
          suffix_prompt = excluded.suffix_prompt,
+         style_params_json = excluded.style_params_json,
          tags_json = excluded.tags_json,
          is_favorite = excluded.is_favorite,
          is_builtin = excluded.is_builtin,
@@ -624,6 +641,7 @@ function estimateEntryBytes(e) {
     utf8ByteLength(e.negativePrompt) +
     utf8ByteLength(e.prefixPrompt) +
     utf8ByteLength(e.suffixPrompt) +
+    utf8ByteLength(e.styleParamsJson) +
     utf8ByteLength(e.tagsJson) +
     utf8ByteLength(e.previewHash) +
     utf8ByteLength(e.previewExt) +
@@ -654,6 +672,7 @@ function appendEntryBindParams(params, namespace, e, nextRevision) {
     e.negativePrompt,
     e.prefixPrompt,
     e.suffixPrompt,
+    e.styleParamsJson,
     e.tagsJson,
     e.isFavorite,
     e.isBuiltin,
@@ -693,7 +712,7 @@ export function prepareUpsertEntriesMultiRow(
       appendEntryBindParams(params, namespace, entry, nextRevision),
     buildSql: (placeholders) =>
       `INSERT INTO sync_entries (
-         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, tags_json,
+         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, style_params_json, tags_json,
          is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
          created_at, updated_at, deleted_at, revision
        ) VALUES ${placeholders}

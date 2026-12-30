@@ -89,10 +89,15 @@ typedef PromptLibraryWorkspacePreciseSnapshot =
 typedef PromptLibraryWorkspaceVibeSnapshot =
     Future<List<PromptLibraryVibeRef>> Function();
 
-/// 选择性应用词库条目回调（提示词 + 精准参考 + Vibe）
+/// 选择性应用词库条目回调（提示词 + 画风模型参数/预设 + 精准参考 + Vibe）
 typedef PromptLibraryApplyEntryCallback =
     Future<
-      ({bool appliedPrompt, int appliedPreciseCount, int appliedVibeCount})
+      ({
+        bool appliedPrompt,
+        bool appliedStyleParams,
+        int appliedPreciseCount,
+        int appliedVibeCount,
+      })
     >
     Function(
       PromptComboEntry entry, {
@@ -100,6 +105,7 @@ typedef PromptLibraryApplyEntryCallback =
       bool replacePrompt,
       bool asCharacter,
       bool asStyle,
+      bool applyStyleParams,
       bool applyPreciseReferences,
       bool applyVibeReferences,
       bool replaceReferences,
@@ -190,6 +196,8 @@ String formatPromptComboEntry(
       '  提示词: ${entry.prompt}',
     if (entry.supportsNegative && entry.negativePrompt.isNotEmpty)
       '  负面提示词: ${entry.negativePrompt}',
+    if (entry.hasStyleParams)
+      '  画风参数与预设: ${entry.styleParams!.buildCompactSummary()}',
     if (entry.characterPrompts.isNotEmpty) ...[
       '  多角色提示词 (${entry.characterPrompts.length} 个):',
       for (var i = 0; i < entry.characterPrompts.length; i++) ...[
@@ -259,6 +267,11 @@ List<String> _parseTags(Object? raw) {
         .toList();
   }
   return const [];
+}
+
+/// 解析风格模型参数与官方预设对象（兼容 snake_case 与 camelCase；空对象返回 null）。
+PromptLibraryStyleParams? _parseStyleParams(Object? raw) {
+  return PromptLibraryStyleParams.fromJson(raw);
 }
 
 /// 解析多角色提示词数组 ([{name, prompt, negative_prompt}])

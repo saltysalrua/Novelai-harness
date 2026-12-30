@@ -16,6 +16,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_bounded_image.dart';
+import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
@@ -28,6 +29,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -36,12 +38,14 @@ import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/chat_mention_text_controller.dart';
+import 'package:novelai_harness/ui/features/studio/widgets/prompt_panel_shared.dart';
 
 /// 词组合预设新建/编辑弹窗：
 /// Notion 极简一体布局，零内部分割线、零图像空边框。
 
 part 'prompt_combo_editor/prompt_combo_draft_models.dart';
 part 'prompt_combo_editor/prompt_combo_editor_sections.dart';
+part 'prompt_combo_editor/prompt_combo_editor_style_params.dart';
 part 'prompt_combo_editor/prompt_combo_editor_refs.dart';
 part 'prompt_combo_editor/prompt_combo_picker_sheets.dart';
 
@@ -124,6 +128,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
   final List<String> _linkedEntryIds = [];
   final List<_DraftPreciseRef> _preciseRefs = [];
   final List<_DraftVibeRef> _vibeRefs = [];
+  PromptLibraryStyleParams _styleParams = const PromptLibraryStyleParams();
+  bool _styleParamsExpanded = false;
 
   bool get _isEdit =>
       widget.initialEntry != null && widget.initialEntry!.id.trim().isNotEmpty;
@@ -159,6 +165,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     _negativePromptController = TextEditingController(
       text: entry?.negativePrompt ?? '',
     );
+    _styleParams = entry?.styleParams ?? const PromptLibraryStyleParams();
+    _styleParamsExpanded = _styleParams.isNotEmpty;
     _tagsController = TextEditingController(text: entry?.tags.join(', ') ?? '');
     _formScrollController = SmoothWheelScrollController();
 
@@ -358,19 +366,25 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
     final prefix = (params.prefixPrompt ?? '').trim();
     final suffix = (params.suffixPrompt ?? '').trim();
     final negative = params.negativePrompt.trim();
-    if (prefix.isEmpty && suffix.isEmpty && negative.isEmpty) {
-      showAppToast(
-        context,
-        message: context.l10n.libraryEditWorkspaceStyleEmpty,
-        tone: AppToastTone.info,
-        duration: AppToastDurations.brief,
-      );
-      return;
-    }
+    final snapshotStyleParams = PromptLibraryStyleParams.fromGenerationParams(
+      params,
+    );
     setState(() {
       _prefixPromptController.text = prefix;
       _suffixPromptController.text = suffix;
       _negativePromptController.text = negative;
+      _styleParams = snapshotStyleParams;
+      _styleParamsExpanded = true;
+    });
+  }
+
+  void _fillStyleParamsFromCurrentWorkspace() {
+    final snapshotStyleParams = PromptLibraryStyleParams.fromGenerationParams(
+      widget.viewModel.params,
+    );
+    setState(() {
+      _styleParams = snapshotStyleParams;
+      _styleParamsExpanded = true;
     });
   }
 
@@ -404,10 +418,12 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           ),
     ];
     final hasChars = persistedCharacters.isNotEmpty;
+    final hasStyleParams = isStyle && _styleParams.isNotEmpty;
     if (isStyle) {
       if (prefixPrompt.isEmpty &&
           suffixPrompt.isEmpty &&
           negativeRaw.isEmpty &&
+          !hasStyleParams &&
           !hasChars &&
           !hasAttachedRefs) {
         setState(() => _styleShakeTrigger++);
@@ -440,7 +456,11 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           : _selectedCategory;
 
       final allowNeg = PromptComboEntry.supportsNegativePrompt(finalCategory);
+      final allowStyle = PromptComboEntry.isStyleCategory(finalCategory);
       final negativePrompt = allowNeg ? negativeRaw : '';
+      final persistedStyleParams = allowStyle
+          ? _styleParams.normalizedOrNull()
+          : null;
 
       final rawTags = _tagsController.text
           .split(RegExp(r'[,，\n]'))
@@ -552,6 +572,8 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           negativePrompt: negativePrompt,
           prefixPrompt: prefixPrompt,
           suffixPrompt: suffixPrompt,
+          styleParams: persistedStyleParams,
+          clearStyleParams: persistedStyleParams == null,
           previewImagePath: savedImagePath,
           clearPreviewImage: savedImagePath == null,
           characterPrompts: persistedCharacters,
@@ -572,6 +594,7 @@ class _PromptComboEditDialogState extends State<PromptComboEditDialog> {
           negativePrompt: negativePrompt,
           prefixPrompt: prefixPrompt,
           suffixPrompt: suffixPrompt,
+          styleParams: persistedStyleParams,
           previewImagePath: savedImagePath,
           characterPrompts: persistedCharacters,
           linkedEntryIds: cleanLinkedIds,

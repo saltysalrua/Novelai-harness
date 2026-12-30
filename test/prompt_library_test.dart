@@ -2426,4 +2426,105 @@ void main() {
       },
     );
   });
+
+  group('PromptLibraryStyleParams Codec & Application Tests', () {
+    test(
+      'round-trips JSON, sanitizes invalid values, and strips on non-style',
+      () {
+        const styleParams = PromptLibraryStyleParams(
+          ucPresetKey: 'Light',
+          qualityPreset: 'Light',
+          model: NaiModel.v5Full,
+          effort: NaiEffort.medium,
+          sampler: NaiSampler.kEulerAncestral,
+          noiseSchedule: NoiseSchedule.karras,
+          steps: 28,
+          scale: 6.5,
+          cfgRescale: 0.25,
+        );
+        final now = DateTime(2026, 12, 30, 12);
+        final styleEntry = PromptComboEntry(
+          id: 'style_1',
+          title: '透明感水彩',
+          category: PromptComboCategories.style,
+          prefixPrompt: 'watercolor (medium)',
+          styleParams: styleParams,
+          createdAt: now,
+          updatedAt: now,
+        );
+
+        final decoded = PromptComboEntry.fromJson(styleEntry.toJson());
+        expect(decoded.hasStyleParams, isTrue);
+        expect(decoded.styleParams, equals(styleParams));
+
+        // 切换为非风格分类自动清空 styleParams
+        final converted = decoded.copyWith(
+          category: PromptComboCategories.other,
+        );
+        expect(converted.styleParams, isNull);
+        expect(converted.hasStyleParams, isFalse);
+
+        // 非 V5 模型自动将 Light 质量预设回退为 Standard 并清除 effort
+        final parsedV45 = PromptLibraryStyleParams.fromJson({
+          'uc_preset': 'human_focus',
+          'quality_preset': 'Light',
+          'model': 'nai-diffusion-4-5-full',
+          'effort': 'medium',
+          'sampler': 'k_dpmpp_2m',
+          'noise_schedule': 'exponential',
+          'steps': 99,
+          'scale': 20.0,
+          'cfg_rescale': -0.5,
+        });
+        expect(parsedV45, isNotNull);
+        expect(parsedV45!.ucPresetKey, 'Human Focus');
+        expect(parsedV45.qualityPreset, 'Standard');
+        expect(parsedV45.model, NaiModel.v45Full);
+        expect(parsedV45.effort, isNull);
+        expect(parsedV45.sampler, NaiSampler.kDpmpp2m);
+        expect(parsedV45.noiseSchedule, NoiseSchedule.exponential);
+        expect(parsedV45.steps, 50);
+        expect(parsedV45.scale, 15.0);
+        expect(parsedV45.cfgRescale, 0.0);
+      },
+    );
+
+    test(
+      'applyTo overrides only specified fields and keeps untouched workbench values',
+      () {
+        const base = NaiGenerationParams(
+          prompt: '1girl',
+          negativePrompt: 'bad hands',
+          model: NaiModel.v5Full,
+          effort: NaiEffort.high,
+          steps: 28,
+          scale: 7.0,
+          cfgRescale: 0.1,
+          sampler: NaiSampler.kEuler,
+          noiseSchedule: NoiseSchedule.karras,
+          qualityToggle: true,
+          qualityPreset: 'Standard',
+          ucPresetKey: 'Heavy',
+        );
+        const partial = PromptLibraryStyleParams(
+          ucPresetKey: 'Light',
+          qualityPreset: 'None',
+          scale: 5.5,
+        );
+
+        final applied = partial.applyTo(base);
+        expect(applied.ucPresetKey, 'Light');
+        expect(applied.qualityPreset, 'None');
+        expect(applied.qualityToggle, isFalse);
+        expect(applied.scale, 5.5);
+        // 未配置项严格保持原值
+        expect(applied.model, NaiModel.v5Full);
+        expect(applied.effort, NaiEffort.high);
+        expect(applied.steps, 28);
+        expect(applied.cfgRescale, 0.1);
+        expect(applied.sampler, NaiSampler.kEuler);
+        expect(applied.noiseSchedule, NoiseSchedule.karras);
+      },
+    );
+  });
 }

@@ -420,6 +420,19 @@ extension _PromptComboEditorSections on _PromptComboEditDialogState {
                   ),
                 ),
               ),
+
+              // 4.2 模型参数与官方预设 (仅风格分类时平滑展开)
+              AppPanelReveal(
+                visible: isStyle,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.mdLg),
+                  child: _buildStyleParamsSection(context),
+                ),
+              ),
             ],
           );
         },

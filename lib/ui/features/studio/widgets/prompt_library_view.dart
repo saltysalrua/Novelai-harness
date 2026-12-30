@@ -425,9 +425,10 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
     // 若仅含单类单张参考且无提示词，无需多弹一步，直接一键载入
     final totalParts =
         (combo.hasPromptText ? 1 : 0) +
+        (combo.hasStyleParams ? 1 : 0) +
         combo.preciseReferences.length +
         combo.vibeReferences.length;
-    if (!combo.hasPromptText && totalParts == 1) {
+    if (!combo.hasPromptText && !combo.hasStyleParams && totalParts == 1) {
       await _applyReferencesOnly(
         combo,
         precise: combo.hasPreciseReferences,
@@ -449,6 +450,7 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       replacePrompt: selection.replacePrompt,
       asCharacter: selection.asCharacter,
       asStyle: selection.asStyle,
+      applyStyleParams: selection.applyStyleParams,
       applyPreciseReferences: selection.selectedPreciseRefIds.isNotEmpty,
       applyVibeReferences: selection.selectedVibeRefIds.isNotEmpty,
       replaceReferences: selection.replaceReferences,
@@ -459,6 +461,8 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
 
     final parts = <String>[
       if (outcome.appliedPrompt) l10n.librarySelectiveApplyPromptSection,
+      if (outcome.appliedStyleParams)
+        l10n.librarySelectiveApplyStyleParamsSection,
       if (outcome.appliedPreciseCount > 0)
         l10n.libraryCardPreciseRefBadge(outcome.appliedPreciseCount),
       if (outcome.appliedVibeCount > 0)
@@ -514,6 +518,29 @@ class _PromptLibraryViewState extends State<PromptLibraryView> {
       message: l10n.librarySelectiveApplySuccess(
         combo.title,
         parts.join(' + '),
+      ),
+      tone: AppToastTone.success,
+      duration: AppToastDurations.brief,
+      actionLabel: widget.onClose != null
+          ? l10n.libraryReturnToWorkbench
+          : null,
+      onAction: widget.onClose,
+    );
+  }
+
+  Future<void> _applyStyleParamsOnly(PromptComboEntry combo) async {
+    final l10n = context.l10n;
+    final outcome = await widget.viewModel.library.applyComboSelective(
+      combo,
+      applyPrompt: false,
+      applyStyleParams: true,
+    );
+    if (!mounted || !outcome.appliedStyleParams) return;
+    showAppToast(
+      context,
+      message: l10n.librarySelectiveApplySuccess(
+        combo.title,
+        l10n.librarySelectiveApplyStyleParamsSection,
       ),
       tone: AppToastTone.success,
       duration: AppToastDurations.brief,

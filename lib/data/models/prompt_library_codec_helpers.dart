@@ -1,6 +1,7 @@
 import 'package:novelai_harness/core/utils/json_read_helpers.dart';
 import 'package:novelai_harness/data/models/nai_precise_reference.dart';
 import 'package:novelai_harness/data/models/nai_vibe_reference.dart';
+import 'package:novelai_harness/data/models/prompt_library_style_params.dart';
 
 /// Shared stateless JSON parsing and serialization helpers for fields mirrored
 /// between local Prompt Library models (`prompt_library_models.dart`) and cloud
@@ -213,6 +214,7 @@ class PromptLibraryCodecHelpers {
     String negativePrompt,
     String prefixPrompt,
     String suffixPrompt,
+    PromptLibraryStyleParams? styleParams,
     List<String> linkedEntryIds,
     bool isFavorite,
     bool isBuiltin,
@@ -235,6 +237,9 @@ class PromptLibraryCodecHelpers {
       negativePrompt: allowNeg ? (json['negativePrompt'] as String? ?? '') : '',
       prefixPrompt: allowStyle ? (json['prefixPrompt'] as String? ?? '') : '',
       suffixPrompt: allowStyle ? (json['suffixPrompt'] as String? ?? '') : '',
+      styleParams: allowStyle
+          ? PromptLibraryStyleParams.fromJson(json['styleParams'])
+          : null,
       linkedEntryIds: parseLinkedEntryIds(json['linkedEntryIds']),
       isFavorite: json['isFavorite'] as bool? ?? false,
       isBuiltin: json['isBuiltin'] as bool? ?? false,
@@ -251,6 +256,7 @@ class PromptLibraryCodecHelpers {
     required String negativePrompt,
     required String prefixPrompt,
     required String suffixPrompt,
+    PromptLibraryStyleParams? styleParams,
     required List<Map<String, dynamic>> characterPromptsJson,
     required List<String> linkedEntryIds,
     required bool isFavorite,
@@ -260,6 +266,9 @@ class PromptLibraryCodecHelpers {
     final trimmedSeries = series.trim();
     final allowNeg = supportsNegativePrompt(category);
     final allowStyle = isStyleCategory(category);
+    final normalizedStyleParams = allowStyle
+        ? styleParams?.normalizedOrNull()
+        : null;
     return <String, dynamic>{
       'id': id,
       'title': title,
@@ -269,6 +278,8 @@ class PromptLibraryCodecHelpers {
       'negativePrompt': allowNeg ? negativePrompt : '',
       if (allowStyle && prefixPrompt.isNotEmpty) 'prefixPrompt': prefixPrompt,
       if (allowStyle && suffixPrompt.isNotEmpty) 'suffixPrompt': suffixPrompt,
+      if (normalizedStyleParams != null)
+        'styleParams': normalizedStyleParams.toJson(),
       if (characterPromptsJson.isNotEmpty)
         'characterPrompts': characterPromptsJson,
       if (linkedEntryIds.isNotEmpty) 'linkedEntryIds': linkedEntryIds,

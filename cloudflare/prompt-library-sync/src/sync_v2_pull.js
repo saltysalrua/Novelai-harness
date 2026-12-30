@@ -53,7 +53,7 @@ import {
  */
 
 const ENTRY_PULL_SELECT =
-  'SELECT *, json_valid(tags_json) AS _tags_valid, json_valid(characters_json) AS _characters_valid, json_valid(linked_ids_json) AS _linked_ids_valid, json_valid(references_json) AS _references_valid, json_valid(vibes_json) AS _vibes_valid FROM sync_entries';
+  'SELECT *, json_valid(style_params_json) AS _style_params_valid, json_valid(tags_json) AS _tags_valid, json_valid(characters_json) AS _characters_valid, json_valid(linked_ids_json) AS _linked_ids_valid, json_valid(references_json) AS _references_valid, json_valid(vibes_json) AS _vibes_valid FROM sync_entries';
 
 const DOC_PULL_SELECT =
   'SELECT *, json_valid(payload_json) AS _payload_valid, json_valid(blob_hashes_json) AS _blob_hashes_valid FROM sync_documents';
