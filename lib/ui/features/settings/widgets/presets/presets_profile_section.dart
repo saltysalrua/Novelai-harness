@@ -439,45 +439,10 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
                 const SizedBox(height: AppSpacing.md),
                 AppFieldLabel(
                   label: l10n.presetSystemPrompt,
-                  trailing: AppTactileSurface(
-                    tier: AppTactileTier.button,
+                  trailing: SettingsInlineCopyAction(
+                    label: l10n.canvasActionCopyPrompt,
+                    isCopied: isCopied,
                     onTap: _copySystemPrompt,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    semanticButton: true,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppIconSwap(
-                          swapKey: isCopied,
-                          enableBlur: false,
-                          child: isCopied
-                              ? AppSuccessCheck(
-                                  key: const ValueKey<bool>(true),
-                                  size: 13,
-                                  color: colors.success,
-                                )
-                              : Icon(
-                                  Icons.copy_rounded,
-                                  key: const ValueKey<bool>(false),
-                                  size: 13,
-                                  color: colors.primary,
-                                ),
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Text(
-                          l10n.canvasActionCopyPrompt,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: isCopied ? colors.success : colors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xsSm),

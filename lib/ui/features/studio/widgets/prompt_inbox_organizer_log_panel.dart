@@ -252,15 +252,8 @@ class _PromptInboxOrganizerLogPanelState
                       height: 16,
                       child: Center(
                         child: running
-                            ? AppMatrixDotLoader(
-                                variant: AppMatrixDotVariant.orbit,
-                                rounded: true,
-                                dotSize: 1.9,
-                                gap: 1.4,
-                                baseColor: colors.primary.withValues(
-                                  alpha: AppOpacity.borderSubtle,
-                                ),
-                                activeColor: colors.primary,
+                            ? const AppMatrixDotLoader.inlineOrbit(
+                                boxSize: null,
                               )
                             : Icon(
                                 Icons.notes_rounded,

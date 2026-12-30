@@ -2,6 +2,51 @@ part of '../prompt_library_tools.dart';
 
 /// 词库条目新增工具
 class AddPromptLibraryEntryTool extends AgentTool {
+  static final Map<String, dynamic> _parametersSchema = {
+    'type': 'object',
+    'properties': {
+      ..._buildPromptLibraryEntryProperties(
+        includeCategoryEnum: true,
+        includeExtendedFields: false,
+        descriptions: const {
+          'title': '条目标题 (如「初音未来」「赛博水彩风」)',
+          'prompt': '正向提示词组合 (非风格分类必填；风格分类可留空改用前后缀)',
+          'category': '分类 (默认 其他)',
+          'series': '可选：所属系列名，用于将同一角色的不同发型/服装形态或主题相关词条收纳到同一系列',
+          'prefix_prompt': '前置词 (仅风格分类生效，对应工作台固定前置词缀)',
+          'suffix_prompt': '后置词 (仅风格分类生效，对应工作台固定后置词缀)',
+          'negative_prompt': '负面提示词 (角色与风格分类生效)',
+          'style_params':
+              '可选：画风绑定的官方预设与模型参数 (仅风格分类生效，留空字段不修改工作台原值；支持 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
+          'tags':
+              '检索用标签列表（建议同时填写中英文核心特征与常见别名，如 ["狐娘", "fox girl", "fox ears", "白发"]）',
+          'favorite': '是否收藏',
+        },
+      ),
+      'allow_duplicate': {
+        'type': 'boolean',
+        'description': '若与现有同分类条目高度相似，默认会拦截提醒防重；仅在核对后确认是独立新条目时设为 true',
+      },
+      'preview_inbox_id': {
+        'type': 'string',
+        'description': '可选：复用指定待整理区条目 (inbox_id) 的图片作为本条目的预览图',
+      },
+      'entries': {
+        'type': 'array',
+        'description': '批量新增多个条目：每项字段与顶层同名参数一致 (title 必填)，本次调用内一次全部新增',
+        'items': {
+          'type': 'object',
+          'properties': {
+            ..._buildPromptLibraryEntryProperties(includeExtendedFields: false),
+            'allow_duplicate': {'type': 'boolean'},
+            'preview_inbox_id': {'type': 'string'},
+          },
+          'required': ['title'],
+        },
+      },
+    },
+  };
+
   final PromptLibraryEntriesGetter getEntries;
   final PromptLibraryAddEntry addEntry;
   final PromptLibraryAddEntries? addEntries;
@@ -27,85 +72,7 @@ class AddPromptLibraryEntryTool extends AgentTool {
              '(角色/风格/服装/构图/环境/特效/其他)。「风格」分类支持 prefix_prompt、suffix_prompt 与 negative_prompt '
              '(四项提示词字段至少填一项)；「角色」与「风格」分类支持 negative_prompt，其他分类的负面与前后缀会被自动清空。'
              '新增成功后返回条目 ID。需要一次新增多条时用 entries 数组，不要逐条多次调用。',
-         parameters: const {
-           'type': 'object',
-           'properties': {
-             'title': {
-               'type': 'string',
-               'description': '条目标题 (如「初音未来」「赛博水彩风」)',
-             },
-             'prompt': {
-               'type': 'string',
-               'description': '正向提示词组合 (非风格分类必填；风格分类可留空改用前后缀)',
-             },
-             'category': {
-               'type': 'string',
-               'enum': ['角色', '风格', '服装', '构图', '环境', '特效', '其他'],
-               'description': '分类 (默认 其他)',
-             },
-             'series': {
-               'type': 'string',
-               'description': '可选：所属系列名，用于将同一角色的不同发型/服装形态或主题相关词条收纳到同一系列',
-             },
-             'prefix_prompt': {
-               'type': 'string',
-               'description': '前置词 (仅风格分类生效，对应工作台固定前置词缀)',
-             },
-             'suffix_prompt': {
-               'type': 'string',
-               'description': '后置词 (仅风格分类生效，对应工作台固定后置词缀)',
-             },
-             'negative_prompt': {
-               'type': 'string',
-               'description': '负面提示词 (角色与风格分类生效)',
-             },
-             'style_params': {
-               'type': 'object',
-               'description':
-                   '可选：画风绑定的官方预设与模型参数 (仅风格分类生效，留空字段不修改工作台原值；支持 uc_preset / quality_preset / model / effort / sampler / noise_schedule / steps / scale / cfg_rescale)',
-             },
-             'tags': {
-               'type': 'array',
-               'items': {'type': 'string'},
-               'description':
-                   '检索用标签列表（建议同时填写中英文核心特征与常见别名，如 ["狐娘", "fox girl", "fox ears", "白发"]）',
-             },
-             'favorite': {'type': 'boolean', 'description': '是否收藏'},
-             'allow_duplicate': {
-               'type': 'boolean',
-               'description': '若与现有同分类条目高度相似，默认会拦截提醒防重；仅在核对后确认是独立新条目时设为 true',
-             },
-             'preview_inbox_id': {
-               'type': 'string',
-               'description': '可选：复用指定待整理区条目 (inbox_id) 的图片作为本条目的预览图',
-             },
-             'entries': {
-               'type': 'array',
-               'description': '批量新增多个条目：每项字段与顶层同名参数一致 (title 必填)，本次调用内一次全部新增',
-               'items': {
-                 'type': 'object',
-                 'properties': {
-                   'title': {'type': 'string'},
-                   'prompt': {'type': 'string'},
-                   'category': {'type': 'string'},
-                   'series': {'type': 'string'},
-                   'prefix_prompt': {'type': 'string'},
-                   'suffix_prompt': {'type': 'string'},
-                   'negative_prompt': {'type': 'string'},
-                   'style_params': {'type': 'object'},
-                   'tags': {
-                     'type': 'array',
-                     'items': {'type': 'string'},
-                   },
-                   'favorite': {'type': 'boolean'},
-                   'allow_duplicate': {'type': 'boolean'},
-                   'preview_inbox_id': {'type': 'string'},
-                 },
-                 'required': ['title'],
-               },
-             },
-           },
-         },
+         parameters: _parametersSchema,
        );
 
   ToolResult? _validateSpecsPreflight(

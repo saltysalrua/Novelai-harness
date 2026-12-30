@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 
 /// Ephemeral runtime developer debug controller (never persisted to AppConfig).
@@ -25,6 +26,11 @@ class AppDeveloperDebugController {
   /// `null` = follow app/system setting; `true`/`false` = ephemeral override.
   final ValueNotifier<bool?> reduceMotionOverride = ValueNotifier<bool?>(null);
 
+  /// Ephemeral reduced-motion preview toggled from Developer Showcase Board.
+  final ValueNotifier<bool> boardReduceMotionPreview = ValueNotifier<bool>(
+    false,
+  );
+
   /// `null` = follow app setting; `0.0` / `1.0` / `1.75` = ephemeral override.
   final ValueNotifier<double?> shadowScaleOverride = ValueNotifier<double?>(
     null,
@@ -37,9 +43,30 @@ class AppDeveloperDebugController {
 
   // HardwareKeyboard 会调用所有处理器，画板打开时由画板独占缩放键。
   int _activeBoards = 0;
+  int _boardSessionEpoch = 0;
   bool get boardHandlesZoom => _activeBoards > 0;
-  void enterBoard() => _activeBoards++;
-  void leaveBoard() => _activeBoards--;
+  void enterBoard() {
+    _activeBoards++;
+    _boardSessionEpoch++;
+  }
+
+  void leaveBoard() {
+    if (_activeBoards > 0) {
+      _activeBoards--;
+    }
+    if (_activeBoards == 0 && boardReduceMotionPreview.value) {
+      final expectedEpoch = _boardSessionEpoch;
+      final scheduler = SchedulerBinding.instance;
+      scheduler.addPostFrameCallback((_) {
+        if (_activeBoards == 0 &&
+            _boardSessionEpoch == expectedEpoch &&
+            boardReduceMotionPreview.value) {
+          boardReduceMotionPreview.value = false;
+        }
+      });
+      scheduler.ensureVisualUpdate();
+    }
+  }
 
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
@@ -47,6 +74,7 @@ class AppDeveloperDebugController {
     debugRepaintRainbow,
     debugPaintSize,
     reduceMotionOverride,
+    boardReduceMotionPreview,
     shadowScaleOverride,
     uiZoomOverride,
   ]);
@@ -73,6 +101,7 @@ class AppDeveloperDebugController {
     debugRepaintRainbow.value = false;
     debugPaintSize.value = false;
     reduceMotionOverride.value = null;
+    boardReduceMotionPreview.value = false;
     shadowScaleOverride.value = null;
     uiZoomOverride.value = null;
     _syncRenderingDebugFlags();

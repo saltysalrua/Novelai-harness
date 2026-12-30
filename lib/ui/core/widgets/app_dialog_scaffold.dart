@@ -368,88 +368,66 @@ class AppDialogScaffold extends StatelessWidget {
                           // 可选底部操作栏
                           if (normalizedActions != null &&
                               normalizedActions.isNotEmpty)
-                            Container(
-                              padding: minimalChrome
-                                  ? EdgeInsets.fromLTRB(
-                                      availWidth < 400 ? 16 : 22,
-                                      AppSpacing.smMd,
-                                      availWidth < 400 ? 16 : 22,
-                                      18,
-                                    )
-                                  : const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.xl,
-                                      vertical: AppSpacing.md,
-                                    ),
-                              decoration: BoxDecoration(
-                                color: minimalChrome
-                                    ? resolvedSurface
-                                    : colors.elevatedBackground,
-                                border: minimalChrome
-                                    ? null
-                                    : Border(
-                                        top: BorderSide(
-                                          color: colors.borderDefault,
-                                        ),
-                                      ),
-                              ),
-                              child: minimalChrome
-                                  ? SizedBox(
-                                      width: double.infinity,
-                                      child: Wrap(
-                                        alignment: footerLeading != null
-                                            ? WrapAlignment.spaceBetween
-                                            : WrapAlignment.end,
+                            Builder(
+                              builder: (context) {
+                                final footerContent = SizedBox(
+                                  width: double.infinity,
+                                  child: Wrap(
+                                    alignment: footerLeading != null
+                                        ? WrapAlignment.spaceBetween
+                                        : WrapAlignment.end,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: AppSpacing.md,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      if (footerLeading != null)
+                                        footerLeading is Flexible
+                                            ? (footerLeading! as Flexible).child
+                                            : footerLeading!,
+                                      Wrap(
+                                        alignment: WrapAlignment.end,
                                         crossAxisAlignment:
                                             WrapCrossAlignment.center,
-                                        spacing: AppSpacing.md,
+                                        spacing: AppSpacing.sm,
                                         runSpacing: AppSpacing.sm,
-                                        children: [
-                                          if (footerLeading != null)
-                                            footerLeading is Flexible
-                                                ? (footerLeading! as Flexible)
-                                                      .child
-                                                : footerLeading!,
-                                          Wrap(
-                                            alignment: WrapAlignment.end,
-                                            crossAxisAlignment:
-                                                WrapCrossAlignment.center,
-                                            spacing: AppSpacing.sm,
-                                            runSpacing: AppSpacing.sm,
-                                            children: normalizedActions,
-                                          ),
-                                        ],
+                                        children: normalizedActions,
                                       ),
-                                    )
-                                  : AppSurfaceToneScope(
-                                      tone: AppSurfaceTone.elevated,
-                                      child: SizedBox(
-                                        width: double.infinity,
-                                        child: Wrap(
-                                          alignment: footerLeading != null
-                                              ? WrapAlignment.spaceBetween
-                                              : WrapAlignment.end,
-                                          crossAxisAlignment:
-                                              WrapCrossAlignment.center,
-                                          spacing: AppSpacing.md,
-                                          runSpacing: AppSpacing.sm,
-                                          children: [
-                                            if (footerLeading != null)
-                                              footerLeading is Flexible
-                                                  ? (footerLeading! as Flexible)
-                                                        .child
-                                                  : footerLeading!,
-                                            Wrap(
-                                              alignment: WrapAlignment.end,
-                                              crossAxisAlignment:
-                                                  WrapCrossAlignment.center,
-                                              spacing: AppSpacing.sm,
-                                              runSpacing: AppSpacing.sm,
-                                              children: normalizedActions,
-                                            ),
-                                          ],
+                                    ],
+                                  ),
+                                );
+                                return Container(
+                                  padding: minimalChrome
+                                      ? EdgeInsets.fromLTRB(
+                                          availWidth < 400 ? 16 : 22,
+                                          AppSpacing.smMd,
+                                          availWidth < 400 ? 16 : 22,
+                                          18,
+                                        )
+                                      : const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.xl,
+                                          vertical: AppSpacing.md,
                                         ),
-                                      ),
-                                    ),
+                                  decoration: BoxDecoration(
+                                    color: minimalChrome
+                                        ? resolvedSurface
+                                        : colors.elevatedBackground,
+                                    border: minimalChrome
+                                        ? null
+                                        : Border(
+                                            top: BorderSide(
+                                              color: colors.borderDefault,
+                                            ),
+                                          ),
+                                  ),
+                                  child: minimalChrome
+                                      ? footerContent
+                                      : AppSurfaceToneScope(
+                                          tone: AppSurfaceTone.elevated,
+                                          child: footerContent,
+                                        ),
+                                );
+                              },
                             ),
                         ],
                       ),

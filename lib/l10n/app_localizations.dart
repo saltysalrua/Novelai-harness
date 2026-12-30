@@ -11971,6 +11971,294 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'处理中...'**
   String get settingsWorkspaceWorking;
+
+  /// No description provided for @tokenInspectorColorGroupSurface.
+  ///
+  /// In zh, this message translates to:
+  /// **'表面'**
+  String get tokenInspectorColorGroupSurface;
+
+  /// No description provided for @tokenInspectorColorGroupBorder.
+  ///
+  /// In zh, this message translates to:
+  /// **'边框'**
+  String get tokenInspectorColorGroupBorder;
+
+  /// No description provided for @tokenInspectorColorGroupText.
+  ///
+  /// In zh, this message translates to:
+  /// **'文本'**
+  String get tokenInspectorColorGroupText;
+
+  /// No description provided for @tokenInspectorColorGroupAccent.
+  ///
+  /// In zh, this message translates to:
+  /// **'强调色'**
+  String get tokenInspectorColorGroupAccent;
+
+  /// No description provided for @tokenInspectorColorGroupStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'状态色'**
+  String get tokenInspectorColorGroupStatus;
+
+  /// No description provided for @tokenInspectorColorGroupDanbooruTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'Danbooru 标签'**
+  String get tokenInspectorColorGroupDanbooruTags;
+
+  /// No description provided for @tokenInspectorSectionWcag.
+  ///
+  /// In zh, this message translates to:
+  /// **'WCAG 2.1 对比度检查'**
+  String get tokenInspectorSectionWcag;
+
+  /// No description provided for @tokenInspectorSectionShadowScale.
+  ///
+  /// In zh, this message translates to:
+  /// **'阴影层级与扁平降级边框'**
+  String get tokenInspectorSectionShadowScale;
+
+  /// No description provided for @tokenInspectorSectionTypography.
+  ///
+  /// In zh, this message translates to:
+  /// **'字体与等宽排版'**
+  String get tokenInspectorSectionTypography;
+
+  /// No description provided for @tokenInspectorSectionSpacing.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppSpacing（{count} 级间距）'**
+  String tokenInspectorSectionSpacing(int count);
+
+  /// No description provided for @tokenInspectorSectionRadius.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppRadius（{count} 级圆角）'**
+  String tokenInspectorSectionRadius(int count);
+
+  /// No description provided for @tokenInspectorSectionOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'AppOpacity（{count} 级不透明度）'**
+  String tokenInspectorSectionOpacity(int count);
+
+  /// No description provided for @tokenInspectorShadowFlat.
+  ///
+  /// In zh, this message translates to:
+  /// **'扁平 (0.0)'**
+  String get tokenInspectorShadowFlat;
+
+  /// No description provided for @tokenInspectorShadowDialogUnscaled.
+  ///
+  /// In zh, this message translates to:
+  /// **'shadowDialog（固定不缩放）'**
+  String get tokenInspectorShadowDialogUnscaled;
+
+  /// No description provided for @aboutLogsStorageDirDocuments.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用数据'**
+  String get aboutLogsStorageDirDocuments;
+
+  /// No description provided for @aboutLogsStorageDirSupport.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用支持'**
+  String get aboutLogsStorageDirSupport;
+
+  /// No description provided for @aboutLogsStorageDirImageOutput.
+  ///
+  /// In zh, this message translates to:
+  /// **'出图目录'**
+  String get aboutLogsStorageDirImageOutput;
+
+  /// No description provided for @aboutLogsStorageDirSessionLogs.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话日志'**
+  String get aboutLogsStorageDirSessionLogs;
+
+  /// No description provided for @aboutLogsRefreshStorage.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新存储信息'**
+  String get aboutLogsRefreshStorage;
+
+  /// No description provided for @aboutLogsFilteredEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合当前筛选条件的日志'**
+  String get aboutLogsFilteredEmpty;
+
+  /// No description provided for @aboutLogsResetFilters.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置筛选'**
+  String get aboutLogsResetFilters;
+
+  /// No description provided for @aboutLicensesCopyFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制许可证正文失败'**
+  String get aboutLicensesCopyFailed;
+
+  /// No description provided for @devBoardGroupSurfaceDropdowns.
+  ///
+  /// In zh, this message translates to:
+  /// **'表面层级与下拉'**
+  String get devBoardGroupSurfaceDropdowns;
+
+  /// No description provided for @devBoardGroupPanGestures.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖拽手势区域'**
+  String get devBoardGroupPanGestures;
+
+  /// No description provided for @devBoardGroupBusinessStudioControls.
+  ///
+  /// In zh, this message translates to:
+  /// **'业务镜像 · 控件与词库'**
+  String get devBoardGroupBusinessStudioControls;
+
+  /// No description provided for @devBoardMirrorResolutionWatermarkTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率与水印二维控制板（镜像）'**
+  String get devBoardMirrorResolutionWatermarkTitle;
+
+  /// No description provided for @devBoardMirrorResolutionPadLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分辨率'**
+  String get devBoardMirrorResolutionPadLabel;
+
+  /// No description provided for @devBoardMirrorWatermarkPadLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'水印 ({x}%, {y}%)'**
+  String devBoardMirrorWatermarkPadLabel(int x, int y);
+
+  /// No description provided for @devBoardMirrorWatermarkOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'水印不透明度'**
+  String get devBoardMirrorWatermarkOpacity;
+
+  /// No description provided for @devBoardMirrorPromptComboTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示词组合卡片（镜像）'**
+  String get devBoardMirrorPromptComboTitle;
+
+  /// No description provided for @devBoardMirrorPromptComboSampleName.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄金时刻轮廓光'**
+  String get devBoardMirrorPromptComboSampleName;
+
+  /// No description provided for @devBoardMirrorCategoryAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部分类'**
+  String get devBoardMirrorCategoryAll;
+
+  /// No description provided for @devBoardMirrorCategoryStyle.
+  ///
+  /// In zh, this message translates to:
+  /// **'画风'**
+  String get devBoardMirrorCategoryStyle;
+
+  /// No description provided for @devBoardMirrorCategoryCharacter.
+  ///
+  /// In zh, this message translates to:
+  /// **'角色'**
+  String get devBoardMirrorCategoryCharacter;
+
+  /// No description provided for @devBoardMirrorApplied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已应用'**
+  String get devBoardMirrorApplied;
+
+  /// No description provided for @devBoardMirrorApplyCombo.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用组合'**
+  String get devBoardMirrorApplyCombo;
+
+  /// No description provided for @devBoardMirrorLibraryToolbarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动端词库工具栏与收件箱（镜像）'**
+  String get devBoardMirrorLibraryToolbarTitle;
+
+  /// No description provided for @devBoardMirrorInboxCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'收件箱 {count}'**
+  String devBoardMirrorInboxCount(int count);
+
+  /// No description provided for @devBoardMirrorSearchHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索预设与标签…'**
+  String get devBoardMirrorSearchHint;
+
+  /// No description provided for @devBoardMirrorOrganizeInbox.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理收件箱'**
+  String get devBoardMirrorOrganizeInbox;
+
+  /// No description provided for @devBoardMirrorSortAsc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按名称升序'**
+  String get devBoardMirrorSortAsc;
+
+  /// No description provided for @devBoardMirrorSortDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'按名称降序'**
+  String get devBoardMirrorSortDesc;
+
+  /// No description provided for @devBoardMirrorNewEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增条目'**
+  String get devBoardMirrorNewEntry;
+
+  /// No description provided for @devBoardMirrorEntryCounter.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义预设 #{index}'**
+  String devBoardMirrorEntryCounter(int index);
+
+  /// No description provided for @devBoardMirrorSampleEntrySunset.
+  ///
+  /// In zh, this message translates to:
+  /// **'日落天台'**
+  String get devBoardMirrorSampleEntrySunset;
+
+  /// No description provided for @devBoardMirrorSampleEntryPortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'棚拍人像'**
+  String get devBoardMirrorSampleEntryPortrait;
+
+  /// No description provided for @devBoardMirrorSampleEntryRimLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'轮廓光练习'**
+  String get devBoardMirrorSampleEntryRimLight;
+
+  /// No description provided for @devBoardMirrorEmptyMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的演示条目'**
+  String get devBoardMirrorEmptyMatches;
 }
 
 class _AppLocalizationsDelegate

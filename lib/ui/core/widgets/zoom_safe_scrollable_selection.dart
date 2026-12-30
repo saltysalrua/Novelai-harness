@@ -310,7 +310,11 @@ class _ZoomSafeScrollableSelectionDelegate
     return result;
   }
 
-  SelectionPoint? _findFiniteSelectionPoint({required bool forEnd}) {
+  T? _findFiniteSelectableEndpoint<T>({
+    required bool forEnd,
+    required bool requireSelection,
+    required T? Function(Selectable selectable, SelectionPoint point) resolve,
+  }) {
     if (selectables.isEmpty ||
         currentSelectionStartIndex < 0 ||
         currentSelectionEndIndex < 0) {
@@ -338,17 +342,12 @@ class _ZoomSafeScrollableSelectionDelegate
       final point = forEnd
           ? geometry.endSelectionPoint
           : geometry.startSelectionPoint;
-      if (point != null && point.lineHeight.isFinite) {
-        final transformed = MatrixUtils.transformPoint(
-          getTransformFrom(selectable),
-          point.localPosition,
-        );
-        if (transformed.isFinite) {
-          return SelectionPoint(
-            localPosition: transformed,
-            lineHeight: point.lineHeight,
-            handleType: point.handleType,
-          );
+      if ((!requireSelection || geometry.hasSelection) &&
+          point != null &&
+          point.lineHeight.isFinite) {
+        final resolved = resolve(selectable, point);
+        if (resolved != null) {
+          return resolved;
         }
       }
       if (i == to) break;
@@ -356,46 +355,37 @@ class _ZoomSafeScrollableSelectionDelegate
     return null;
   }
 
-  Offset? _findFiniteLocalEdge(RenderBox box, {required bool forEnd}) {
-    if (selectables.isEmpty ||
-        currentSelectionStartIndex < 0 ||
-        currentSelectionEndIndex < 0) {
-      return null;
-    }
-    final maxIndex = selectables.length - 1;
-    final startIdx = currentSelectionStartIndex.clamp(0, maxIndex);
-    final endIdx = currentSelectionEndIndex.clamp(0, maxIndex);
-    final forward = endIdx >= startIdx;
-    final int from = forEnd ? endIdx : startIdx;
-    final int to = forEnd ? startIdx : endIdx;
-    final int step = forEnd ? (forward ? -1 : 1) : (forward ? 1 : -1);
+  SelectionPoint? _findFiniteSelectionPoint({required bool forEnd}) {
+    return _findFiniteSelectableEndpoint<SelectionPoint>(
+      forEnd: forEnd,
+      requireSelection: false,
+      resolve: (selectable, point) {
+        final transformed = MatrixUtils.transformPoint(
+          getTransformFrom(selectable),
+          point.localPosition,
+        );
+        if (!transformed.isFinite) return null;
+        return SelectionPoint(
+          localPosition: transformed,
+          lineHeight: point.lineHeight,
+          handleType: point.handleType,
+        );
+      },
+    );
+  }
 
-    for (var i = from; ; i += step) {
-      final selectable = selectables[i];
-      if (selectable case final RenderObject ro when !ro.attached) {
-        if (i == to) break;
-        continue;
-      }
-      if (selectable case final RenderBox rb when !rb.hasSize) {
-        if (i == to) break;
-        continue;
-      }
-      final geometry = selectable.value;
-      final point = forEnd
-          ? geometry.endSelectionPoint
-          : geometry.startSelectionPoint;
-      if (geometry.hasSelection && point != null && point.lineHeight.isFinite) {
+  Offset? _findFiniteLocalEdge(RenderBox box, {required bool forEnd}) {
+    return _findFiniteSelectableEndpoint<Offset>(
+      forEnd: forEnd,
+      requireSelection: true,
+      resolve: (selectable, point) {
         final localEdge = MatrixUtils.transformPoint(
           selectable.getTransformTo(box),
           point.localPosition + Offset(0, -point.lineHeight / 2),
         );
-        if (localEdge.isFinite) {
-          return localEdge;
-        }
-      }
-      if (i == to) break;
-    }
-    return null;
+        return localEdge.isFinite ? localEdge : null;
+      },
+    );
   }
 
   @override

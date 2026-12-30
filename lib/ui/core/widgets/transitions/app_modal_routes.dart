@@ -37,6 +37,51 @@ Future<T?> showAppModalDialog<T>({
   );
 }
 
+/// 弹出标准全页模态路由（自动收起悬浮提示、捕获当前主题并响应减弱动态效果）
+Future<T?> showAppModalPage<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool useRootNavigator = true,
+  RouteSettings? routeSettings,
+}) {
+  AppTooltipCoordinator.dismissAll();
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final capturedThemes = InheritedTheme.capture(
+    from: context,
+    to: navigator.context,
+  );
+  return navigator.push<T>(
+    PageRouteBuilder<T>(
+      settings: routeSettings,
+      transitionDuration: AppMotion.shouldReduceMotion(context)
+          ? Duration.zero
+          : AppMotionDurations.fast,
+      reverseTransitionDuration: AppMotion.shouldReduceMotion(context)
+          ? Duration.zero
+          : AppMotionDurations.quick,
+      pageBuilder: (ctx, _, _) => capturedThemes.wrap(builder(ctx)),
+      transitionsBuilder: (ctx, animation, _, child) {
+        if (AppMotion.shouldReduceMotion(ctx)) return child;
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: AppMotionCurves.smoothOut,
+          reverseCurve: AppMotionCurves.closeEaseReverse,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(
+              begin: AppMotionScales.modal,
+              end: 1.0,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
+  );
+}
+
 class _AppModalDialogRoute<T> extends PopupRoute<T> {
   final WidgetBuilder builder;
   final Duration openDuration;

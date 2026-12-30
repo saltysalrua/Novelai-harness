@@ -391,6 +391,11 @@ class AppMatrixDotLoader extends StatefulWidget {
   /// 脉冲缓动曲线，默认 [AppMotionCurves.inOut]
   final Curve curve;
 
+  /// 可选外层正方形容器边长（非空时自动使用 `SizedBox.square` + `Center` 居中包裹）
+  final double? boxSize;
+
+  final bool _tintBaseWithActive;
+
   const AppMatrixDotLoader({
     super.key,
     this.variant = AppMatrixDotVariant.scan,
@@ -401,7 +406,22 @@ class AppMatrixDotLoader extends StatefulWidget {
     this.activeColor,
     this.cycleDuration = AppMotionDurations.matrixCycle,
     this.curve = AppMotionCurves.inOut,
-  });
+    this.boxSize,
+  }) : _tintBaseWithActive = false;
+
+  /// 内联紧凑轨道加载预设（14x14 居中圆角轨道点阵，默认以 `activeColor` + `AppOpacity.borderSubtle` 作为静息点）
+  const AppMatrixDotLoader.inlineOrbit({
+    super.key,
+    this.dotSize = 1.9,
+    this.gap = 1.4,
+    this.baseColor,
+    this.activeColor,
+    this.cycleDuration = AppMotionDurations.matrixCycle,
+    this.curve = AppMotionCurves.inOut,
+    this.boxSize = 14.0,
+  }) : variant = AppMatrixDotVariant.orbit,
+       rounded = true,
+       _tintBaseWithActive = true;
 
   @override
   State<AppMatrixDotLoader> createState() => _AppMatrixDotLoaderState();
@@ -467,11 +487,15 @@ class _AppMatrixDotLoaderState extends State<AppMatrixDotLoader>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final base = widget.baseColor ?? colors.borderHover;
     final active = widget.activeColor ?? colors.primary;
+    final base =
+        widget.baseColor ??
+        (widget._tintBaseWithActive
+            ? active.withValues(alpha: AppOpacity.borderSubtle)
+            : colors.borderHover);
     final totalSide = widget.dotSize * 4 + widget.gap * 3;
 
-    return RepaintBoundary(
+    final loader = RepaintBoundary(
       child: SizedBox.square(
         dimension: totalSide,
         child: CustomPaint(
@@ -489,6 +513,15 @@ class _AppMatrixDotLoaderState extends State<AppMatrixDotLoader>
         ),
       ),
     );
+
+    final boxSize = widget.boxSize;
+    if (boxSize != null) {
+      return SizedBox.square(
+        dimension: boxSize,
+        child: Center(child: loader),
+      );
+    }
+    return loader;
   }
 }
 

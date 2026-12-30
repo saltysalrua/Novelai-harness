@@ -258,23 +258,7 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
           enableBlur: false,
           duration: AppMotionDurations.quick,
           child: running
-              ? SizedBox(
-                  key: const ValueKey('running'),
-                  width: 14,
-                  height: 14,
-                  child: Center(
-                    child: AppMatrixDotLoader(
-                      variant: AppMatrixDotVariant.orbit,
-                      rounded: true,
-                      dotSize: 1.9,
-                      gap: 1.4,
-                      baseColor: colors.primary.withValues(
-                        alpha: AppOpacity.borderSubtle,
-                      ),
-                      activeColor: colors.primary,
-                    ),
-                  ),
-                )
+              ? const AppMatrixDotLoader.inlineOrbit(key: ValueKey('running'))
               : Icon(
                   statusIcon,
                   key: ValueKey(pairedResult == null ? 'pending' : isError),

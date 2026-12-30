@@ -16,7 +16,8 @@ import 'package:novelai_harness/ui/core/widgets/app_floating_header_scrim.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_scale_gesture_region.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/board_dot_grid_painter.dart';
 import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_business_mirror_cards.dart';
@@ -56,42 +57,9 @@ class DeveloperShowcaseBoardPage extends StatefulWidget {
     BuildContext context, {
     Future<void> Function()? onCloseWindow,
   }) {
-    AppTooltipCoordinator.dismissAll();
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final capturedThemes = InheritedTheme.capture(
-      from: context,
-      to: navigator.context,
-    );
-    return navigator.push<void>(
-      PageRouteBuilder<void>(
-        transitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.fast,
-        reverseTransitionDuration: AppMotion.shouldReduceMotion(context)
-            ? Duration.zero
-            : AppMotionDurations.quick,
-        pageBuilder: (ctx, _, _) => capturedThemes.wrap(
-          DeveloperShowcaseBoardPage(onCloseWindow: onCloseWindow),
-        ),
-        transitionsBuilder: (ctx, animation, _, child) {
-          if (AppMotion.shouldReduceMotion(ctx)) return child;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: AppMotionCurves.smoothOut,
-            reverseCurve: AppMotionCurves.closeEaseReverse,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: AppMotionScales.modal,
-                end: 1.0,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
+    return showAppModalPage<void>(
+      context: context,
+      builder: (_) => DeveloperShowcaseBoardPage(onCloseWindow: onCloseWindow),
     );
   }
 
@@ -103,7 +71,12 @@ class DeveloperShowcaseBoardPage extends StatefulWidget {
 class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     with SingleTickerProviderStateMixin {
   static const double _colGap = 456.0;
-  static const double _rowGap = 820.0;
+  static const int _columnsPerRow = 4;
+  static const double _rowVerticalGap = 56.0;
+  static const double _boardEdgeMargin = 40.0;
+  static const double _boardOuterPadding = 600.0;
+  static const double _topChromeSafeInset = 84.0;
+  static const double _bottomChromeSafeInset = 88.0;
 
   static final List<_DevBoardNodeMeta> _nodeMetas = [
     _DevBoardNodeMeta(
@@ -148,7 +121,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       id: 'containers',
       icon: Icons.dashboard_outlined,
       labelOf: (l10n) => l10n.devBoardGroupContainers,
-      initialOffset: const Offset(kDevBoardOrigin, kDevBoardOrigin + _rowGap),
+      initialOffset: const Offset(kDevBoardOrigin, kDevBoardOrigin),
       width: 416,
       estimatedHeight: 760,
     ),
@@ -156,10 +129,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       id: 'motion_states',
       icon: Icons.animation_rounded,
       labelOf: (l10n) => l10n.devBoardGroupMotionBasic,
-      initialOffset: const Offset(
-        kDevBoardOrigin + _colGap,
-        kDevBoardOrigin + _rowGap,
-      ),
+      initialOffset: const Offset(kDevBoardOrigin + _colGap, kDevBoardOrigin),
       width: 416,
       estimatedHeight: 620,
     ),
@@ -169,7 +139,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       labelOf: (l10n) => l10n.devBoardGroupMotionReveal,
       initialOffset: const Offset(
         kDevBoardOrigin + _colGap * 2,
-        kDevBoardOrigin + _rowGap,
+        kDevBoardOrigin,
       ),
       width: 416,
       estimatedHeight: 790,
@@ -180,7 +150,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       labelOf: (l10n) => l10n.devBoardGroupOverlays,
       initialOffset: const Offset(
         kDevBoardOrigin + _colGap * 3,
-        kDevBoardOrigin + _rowGap,
+        kDevBoardOrigin,
       ),
       width: 416,
       estimatedHeight: 640,
@@ -189,10 +159,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       id: 'layout_chrome',
       icon: Icons.view_column_outlined,
       labelOf: (l10n) => l10n.devBoardGroupLayoutChrome,
-      initialOffset: const Offset(
-        kDevBoardOrigin,
-        kDevBoardOrigin + _rowGap * 2,
-      ),
+      initialOffset: const Offset(kDevBoardOrigin, kDevBoardOrigin),
       width: 416,
       estimatedHeight: 640,
     ),
@@ -200,12 +167,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       id: 'media_dialogs',
       icon: Icons.collections_outlined,
       labelOf: (l10n) => l10n.devBoardGroupMediaDialogs,
-      initialOffset: const Offset(
-        kDevBoardOrigin + _colGap,
-        kDevBoardOrigin + _rowGap * 2,
-      ),
+      initialOffset: const Offset(kDevBoardOrigin + _colGap, kDevBoardOrigin),
       width: 416,
-      estimatedHeight: 600,
+      estimatedHeight: 620,
     ),
     _DevBoardNodeMeta(
       id: 'motion_curves',
@@ -213,45 +177,73 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       labelOf: (l10n) => l10n.devBoardGroupMotionCurves,
       initialOffset: const Offset(
         kDevBoardOrigin + _colGap * 2,
-        kDevBoardOrigin + _rowGap * 2,
+        kDevBoardOrigin,
       ),
       width: 416,
       estimatedHeight: 520,
     ),
     _DevBoardNodeMeta(
+      id: 'surface_dropdowns',
+      icon: Icons.palette_outlined,
+      labelOf: (l10n) => l10n.devBoardGroupSurfaceDropdowns,
+      initialOffset: const Offset(
+        kDevBoardOrigin + _colGap * 3,
+        kDevBoardOrigin,
+      ),
+      width: 416,
+      estimatedHeight: 760,
+    ),
+    _DevBoardNodeMeta(
+      id: 'pan_gestures',
+      icon: Icons.open_with_rounded,
+      labelOf: (l10n) => l10n.devBoardGroupPanGestures,
+      initialOffset: const Offset(kDevBoardOrigin, kDevBoardOrigin),
+      width: 416,
+      estimatedHeight: 300,
+    ),
+    _DevBoardNodeMeta(
       id: 'business_shared',
       icon: Icons.cloud_sync_outlined,
       labelOf: (l10n) => l10n.devBoardGroupBusinessShared,
-      initialOffset: const Offset(
-        kDevBoardOrigin + _colGap * 3,
-        kDevBoardOrigin + _rowGap * 2,
-      ),
+      initialOffset: const Offset(kDevBoardOrigin + _colGap, kDevBoardOrigin),
       width: 416,
-      estimatedHeight: 640,
+      estimatedHeight: 860,
     ),
     _DevBoardNodeMeta(
       id: 'business_settings',
       icon: Icons.receipt_long_outlined,
       labelOf: (l10n) => l10n.devBoardGroupBusinessSettings,
       initialOffset: const Offset(
+        kDevBoardOrigin + _colGap * 2,
         kDevBoardOrigin,
-        kDevBoardOrigin + _rowGap * 3,
       ),
       width: 416,
-      estimatedHeight: 660,
+      estimatedHeight: 1180,
     ),
     _DevBoardNodeMeta(
       id: 'business_studio',
       icon: Icons.brush_outlined,
       labelOf: (l10n) => l10n.devBoardGroupBusinessStudio,
       initialOffset: const Offset(
-        kDevBoardOrigin + _colGap,
-        kDevBoardOrigin + _rowGap * 3,
+        kDevBoardOrigin + _colGap * 3,
+        kDevBoardOrigin,
       ),
       width: 416,
-      estimatedHeight: 620,
+      estimatedHeight: 1080,
+    ),
+    _DevBoardNodeMeta(
+      id: 'business_studio_controls',
+      icon: Icons.tune_rounded,
+      labelOf: (l10n) => l10n.devBoardGroupBusinessStudioControls,
+      initialOffset: const Offset(kDevBoardOrigin, kDevBoardOrigin),
+      width: 416,
+      estimatedHeight: 760,
     ),
   ];
+
+  static final Map<String, _DevBoardNodeMeta> _metaById = {
+    for (final m in _nodeMetas) m.id: m,
+  };
 
   final TransformationController _transformController =
       TransformationController();
@@ -266,6 +258,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   final ValueNotifier<bool> _isSpacePressedNotifier = ValueNotifier<bool>(
     false,
   );
+  final ValueNotifier<bool> _isPanActiveNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _isBoardDraggingNotifier = ValueNotifier<bool>(
     false,
   );
@@ -273,15 +266,21 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _isSpacePressedNotifier,
     _isBoardDraggingNotifier,
   ]);
+  final Map<String, double> _measuredHeights = <String, double>{};
+  final Set<String> _manuallyMovedNodeIds = <String>{};
   late final ValueNotifier<Map<String, Offset>> _nodeOffsetsNotifier =
       ValueNotifier<Map<String, Offset>>(_buildDefaultOffsets());
+  late final ValueNotifier<double> _boardCanvasExtentNotifier =
+      ValueNotifier<double>(_computeCanvasExtent(_nodeOffsetsNotifier.value));
   late final ValueNotifier<List<String>> _nodeOrderNotifier =
       ValueNotifier<List<String>>([for (final m in _nodeMetas) m.id]);
 
   bool _isPanMode = false;
-  bool _previewReduceMotion = false;
   int _triggerAllEpoch = 0;
   bool _hasInitialCentered = false;
+  bool _hasInitialMeasuredFit = false;
+  bool _hasUserInteractedWithCamera = false;
+  bool _layoutSyncScheduled = false;
   Size _viewportSize = Size.zero;
 
   final Set<int> _boardPointers = {};
@@ -289,15 +288,149 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   double _lastGestureScale = 1.0;
   int _gesturePointerCount = 0;
 
-  static Map<String, Offset> _buildDefaultOffsets() => {
-    for (final m in _nodeMetas) m.id: m.initialOffset,
-  };
+  double _heightOf(_DevBoardNodeMeta meta) =>
+      _measuredHeights[meta.id] ?? meta.estimatedHeight;
+
+  Map<String, Offset> _buildDefaultOffsets() {
+    final offsets = <String, Offset>{};
+    var currentY = kDevBoardOrigin;
+    for (
+      var rowStart = 0;
+      rowStart < _nodeMetas.length;
+      rowStart += _columnsPerRow
+    ) {
+      final rowEnd = (rowStart + _columnsPerRow).clamp(0, _nodeMetas.length);
+      var maxRowHeight = 0.0;
+      for (var i = rowStart; i < rowEnd; i++) {
+        final meta = _nodeMetas[i];
+        final col = i - rowStart;
+        offsets[meta.id] = Offset(kDevBoardOrigin + _colGap * col, currentY);
+        final h = _heightOf(meta);
+        if (h > maxRowHeight) maxRowHeight = h;
+      }
+      currentY += maxRowHeight + _rowVerticalGap;
+    }
+    return offsets;
+  }
+
+  void _syncPanActive() {
+    final next = _isPanMode || _isSpacePressedNotifier.value;
+    if (_isPanActiveNotifier.value != next) {
+      _isPanActiveNotifier.value = next;
+    }
+  }
+
+  void _setPanMode(bool value) {
+    if (_isPanMode == value) return;
+    setState(() => _isPanMode = value);
+    _syncPanActive();
+  }
+
+  double _computeCanvasExtent(Map<String, Offset> offsets) {
+    var maxRight = 0.0;
+    var maxBottom = 0.0;
+    for (final meta in _nodeMetas) {
+      final pos = offsets[meta.id] ?? meta.initialOffset;
+      final right = pos.dx + meta.width;
+      final bottom = pos.dy + _heightOf(meta);
+      if (right > maxRight) maxRight = right;
+      if (bottom > maxBottom) maxBottom = bottom;
+    }
+    final requiredExtent =
+        (maxRight > maxBottom ? maxRight : maxBottom) + _boardOuterPadding;
+    return requiredExtent > kDevBoardCanvasSize
+        ? requiredExtent
+        : kDevBoardCanvasSize;
+  }
+
+  Offset _clampNodeOffset(
+    Offset pos,
+    _DevBoardNodeMeta meta,
+    double canvasExtent,
+  ) {
+    final maxX = (canvasExtent - meta.width - _boardEdgeMargin).clamp(
+      _boardEdgeMargin,
+      double.infinity,
+    );
+    final maxY = (canvasExtent - _heightOf(meta) - _boardEdgeMargin).clamp(
+      _boardEdgeMargin,
+      double.infinity,
+    );
+    return Offset(
+      pos.dx.clamp(_boardEdgeMargin, maxX),
+      pos.dy.clamp(_boardEdgeMargin, maxY),
+    );
+  }
+
+  void _handleNodeSizeChanged(String nodeId, Size size) {
+    if (!size.height.isFinite || size.height <= 0) return;
+    final prev = _measuredHeights[nodeId];
+    if (prev != null && (prev - size.height).abs() < 0.5) return;
+    _measuredHeights[nodeId] = size.height;
+    _scheduleMeasuredLayoutSync();
+  }
+
+  void _scheduleMeasuredLayoutSync() {
+    if (_layoutSyncScheduled) return;
+    _layoutSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _layoutSyncScheduled = false;
+      if (!mounted) return;
+      _syncMeasuredLayout();
+    });
+  }
+
+  void _syncMeasuredLayout() {
+    final defaults = _buildDefaultOffsets();
+    final current = _nodeOffsetsNotifier.value;
+    final nextOffsets = <String, Offset>{};
+    var offsetsChanged = false;
+
+    for (final meta in _nodeMetas) {
+      final id = meta.id;
+      final existing = current[id];
+      final desired = _manuallyMovedNodeIds.contains(id) && existing != null
+          ? existing
+          : (defaults[id] ?? meta.initialOffset);
+      nextOffsets[id] = desired;
+      if (existing == null || (existing - desired).distance > 0.5) {
+        offsetsChanged = true;
+      }
+    }
+
+    final nextExtent = _computeCanvasExtent(nextOffsets);
+    for (final id in _manuallyMovedNodeIds) {
+      final pos = nextOffsets[id];
+      final meta = _metaById[id];
+      if (pos == null || meta == null) continue;
+      final clamped = _clampNodeOffset(pos, meta, nextExtent);
+      if ((clamped - pos).distance > 0.5) {
+        nextOffsets[id] = clamped;
+        offsetsChanged = true;
+      }
+    }
+
+    if ((_boardCanvasExtentNotifier.value - nextExtent).abs() > 0.5) {
+      _boardCanvasExtentNotifier.value = nextExtent;
+    }
+    if (offsetsChanged) {
+      _nodeOffsetsNotifier.value = nextOffsets;
+    }
+    if (!_hasInitialMeasuredFit &&
+        !_hasUserInteractedWithCamera &&
+        !_viewportSize.isEmpty &&
+        _measuredHeights.length >= _nodeMetas.length) {
+      _hasInitialMeasuredFit = true;
+      _fitAll(animate: false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     AppDeveloperDebugController.instance.enterBoard();
     HardwareKeyboard.instance.addHandler(_handleGlobalKey);
+    _isSpacePressedNotifier.addListener(_syncPanActive);
     _transformController.addListener(_onTransformChanged);
     _cameraAnimController.addListener(_onCameraTick);
   }
@@ -306,13 +439,16 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   void dispose() {
     AppDeveloperDebugController.instance.leaveBoard();
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
+    _isSpacePressedNotifier.removeListener(_syncPanActive);
     _transformController.removeListener(_onTransformChanged);
     _cameraAnimController.removeListener(_onCameraTick);
     _cameraAnimController.dispose();
     _dockMotionController.dispose();
     _isSpacePressedNotifier.dispose();
+    _isPanActiveNotifier.dispose();
     _isBoardDraggingNotifier.dispose();
     _nodeOffsetsNotifier.dispose();
+    _boardCanvasExtentNotifier.dispose();
     _nodeOrderNotifier.dispose();
     _transformController.dispose();
     super.dispose();
@@ -441,6 +577,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       if (!scrollDelta.isFinite || scrollDelta == 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         if (!mounted) return;
+        _hasUserInteractedWithCamera = true;
         _cameraAnimController.stop();
         final zoomFactor = scrollDelta < 0 ? 1.08 : 0.92;
         final currentScale = _transformController.value.storage[0];
@@ -458,6 +595,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       if (!event.scale.isFinite || event.scale <= 0) return;
       GestureBinding.instance.pointerSignalResolver.register(event, (_) {
         if (!mounted) return;
+        _hasUserInteractedWithCamera = true;
         _cameraAnimController.stop();
         final currentScale = _transformController.value.storage[0];
         _transformController.value = _scaleAround(
@@ -482,6 +620,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         (event.buttons & kPrimaryMouseButton) != 0 &&
         (_isPanMode || _isSpacePressedNotifier.value);
     if (_boardPointers.length == 1 && (isMidOrRight || isPrimaryPan)) {
+      _hasUserInteractedWithCamera = true;
       _cameraAnimController.stop();
       _isBoardDraggingNotifier.value = true;
     } else if (_boardPointers.length >= 2 && _isBoardDraggingNotifier.value) {
@@ -506,6 +645,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _handleScaleStart(ScaleStartDetails details) {
     if (_isBoardDraggingNotifier.value) return;
+    _hasUserInteractedWithCamera = true;
     _cameraAnimController.stop();
     _lastViewportFocal = _viewportFocalOf(details.focalPoint);
     _lastGestureScale = 1.0;
@@ -544,17 +684,22 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     var maxY = double.negativeInfinity;
     for (final meta in _nodeMetas) {
       final pos = offsets[meta.id] ?? meta.initialOffset;
+      final nodeHeight = _heightOf(meta);
       if (pos.dx < minX) minX = pos.dx;
       if (pos.dy < minY) minY = pos.dy;
       if (pos.dx + meta.width > maxX) maxX = pos.dx + meta.width;
-      if (pos.dy + meta.estimatedHeight > maxY) {
-        maxY = pos.dy + meta.estimatedHeight;
+      if (pos.dy + nodeHeight > maxY) {
+        maxY = pos.dy + nodeHeight;
       }
     }
     final contentWidth = (maxX - minX).clamp(1.0, double.infinity);
     final contentHeight = (maxY - minY).clamp(1.0, double.infinity);
     final availWidth = (viewSize.width - 96).clamp(160.0, double.infinity);
-    final availHeight = (viewSize.height - 160).clamp(160.0, double.infinity);
+    final availHeight =
+        (viewSize.height - _topChromeSafeInset - _bottomChromeSafeInset).clamp(
+          160.0,
+          double.infinity,
+        );
     final scale =
         (availWidth / contentWidth < availHeight / contentHeight
                 ? availWidth / contentWidth
@@ -562,8 +707,11 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
             .clamp(kDevBoardMinScale, 0.92);
     final centerX = (minX + maxX) / 2;
     final centerY = (minY + maxY) / 2;
+    final safeCenterY =
+        _topChromeSafeInset +
+        (viewSize.height - _topChromeSafeInset - _bottomChromeSafeInset) / 2;
     final tx = viewSize.width / 2 - centerX * scale;
-    final ty = viewSize.height / 2 - centerY * scale + 16;
+    final ty = safeCenterY - centerY * scale;
     return Matrix4.identity()
       ..storage[0] = scale
       ..storage[5] = scale
@@ -585,14 +733,31 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _focusNode(_DevBoardNodeMeta meta) {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     AppHaptics.selection();
     _bringToFront(meta.id);
     final pos = _nodeOffsetsNotifier.value[meta.id] ?? meta.initialOffset;
-    final targetScale = _viewportSize.width < 600 ? 0.78 : 1.0;
+    final nodeHeight = _heightOf(meta);
+    final availWidth = (_viewportSize.width - 64).clamp(160.0, double.infinity);
+    final availHeight =
+        (_viewportSize.height - _topChromeSafeInset - _bottomChromeSafeInset)
+            .clamp(160.0, double.infinity);
+    final maxFocusScale = _viewportSize.width < 600 ? 0.78 : 1.0;
+    final fitWidthScale = availWidth / meta.width;
+    final fitHeightScale = availHeight / nodeHeight;
+    final targetScale =
+        (fitWidthScale < fitHeightScale ? fitWidthScale : fitHeightScale).clamp(
+          kDevBoardMinScale,
+          maxFocusScale,
+        );
     final centerX = pos.dx + meta.width / 2;
-    final centerY = pos.dy + meta.estimatedHeight * 0.45;
+    final centerY = pos.dy + nodeHeight / 2;
+    final safeCenterY =
+        _topChromeSafeInset +
+        (_viewportSize.height - _topChromeSafeInset - _bottomChromeSafeInset) /
+            2;
     final tx = _viewportSize.width / 2 - centerX * targetScale;
-    final ty = _viewportSize.height / 2 - centerY * targetScale + 18;
+    final ty = safeCenterY - centerY * targetScale;
     final target = Matrix4.identity()
       ..storage[0] = targetScale
       ..storage[5] = targetScale
@@ -605,6 +770,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _zoomByFactor(double factor) {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     final center = Offset(_viewportSize.width / 2, _viewportSize.height / 2);
     final currentScale = _transformController.value.storage[0];
     final target = _scaleAround(currentScale * factor, center);
@@ -613,6 +779,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _resetZoomToOne() {
     if (_viewportSize.isEmpty) return;
+    _hasUserInteractedWithCamera = true;
     final center = Offset(_viewportSize.width / 2, _viewportSize.height / 2);
     _animateCameraTo(_scaleAround(1.0, center));
   }
@@ -620,10 +787,16 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   void _handleNodeDragDelta(String nodeId, Offset delta) {
     final current = _nodeOffsetsNotifier.value;
     final prev = current[nodeId];
-    if (prev == null) return;
-    final nextX = (prev.dx + delta.dx).clamp(40.0, kDevBoardCanvasSize - 460.0);
-    final nextY = (prev.dy + delta.dy).clamp(40.0, kDevBoardCanvasSize - 200.0);
-    _nodeOffsetsNotifier.value = {...current, nodeId: Offset(nextX, nextY)};
+    final meta = _metaById[nodeId];
+    if (prev == null || meta == null) return;
+    _hasUserInteractedWithCamera = true;
+    _manuallyMovedNodeIds.add(nodeId);
+    final clamped = _clampNodeOffset(
+      prev + delta,
+      meta,
+      _boardCanvasExtentNotifier.value,
+    );
+    _nodeOffsetsNotifier.value = {...current, nodeId: clamped};
   }
 
   void _bringToFront(String nodeId) {
@@ -638,7 +811,10 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   void _resetLayout() {
     AppHaptics.light();
-    _nodeOffsetsNotifier.value = _buildDefaultOffsets();
+    _manuallyMovedNodeIds.clear();
+    final defaults = _buildDefaultOffsets();
+    _boardCanvasExtentNotifier.value = _computeCanvasExtent(defaults);
+    _nodeOffsetsNotifier.value = defaults;
     _nodeOrderNotifier.value = [for (final m in _nodeMetas) m.id];
     _fitAll();
   }
@@ -662,9 +838,12 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       'layout_chrome' => colors.info,
       'media_dialogs' => colors.tagArtist,
       'motion_curves' => colors.warning,
+      'surface_dropdowns' => colors.primary,
+      'pan_gestures' => colors.tagCharacter,
       'business_shared' => colors.success,
       'business_settings' => colors.primary,
       'business_studio' => colors.coral,
+      'business_studio_controls' => colors.info,
       _ => colors.primary,
     };
   }
@@ -698,6 +877,12 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       'motion_curves' => DeveloperMotionCurvesShowcase(
         triggerAllEpoch: _triggerAllEpoch,
       ),
+      'surface_dropdowns' => DeveloperSurfaceDropdownsShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
+      'pan_gestures' => DeveloperPanGesturesShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
       'business_shared' => DeveloperSharedBusinessShowcase(
         triggerAllEpoch: _triggerAllEpoch,
       ),
@@ -705,6 +890,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         triggerAllEpoch: _triggerAllEpoch,
       ),
       'business_studio' => DeveloperStudioMirrorShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
+      'business_studio_controls' => DeveloperStudioControlsLibraryShowcase(
         triggerAllEpoch: _triggerAllEpoch,
       ),
       _ => const SizedBox.shrink(),
@@ -719,7 +907,6 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.windows ||
             defaultTargetPlatform == TargetPlatform.linux);
-    final metaById = {for (final m in _nodeMetas) m.id: m};
 
     return Scaffold(
       backgroundColor: colors.canvasBackground,
@@ -746,152 +933,157 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                   }
 
                   final isCompactToolbar = constraints.maxWidth < 900;
-                  final mediaQuery = MediaQuery.of(context);
-                  final effectiveMediaQuery = _previewReduceMotion
-                      ? mediaQuery.copyWith(disableAnimations: true)
-                      : mediaQuery;
 
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      // 无限自由点阵画板核心交互表面（支持画板级减少动态预览覆盖）
-                      MediaQuery(
-                        data: effectiveMediaQuery,
-                        child: ListenableBuilder(
-                          listenable: _panCursorListenable,
-                          builder: (context, child) {
-                            final cursor = _isBoardDraggingNotifier.value
-                                ? SystemMouseCursors.grabbing
-                                : (_isPanMode || _isSpacePressedNotifier.value)
-                                ? SystemMouseCursors.grab
-                                : MouseCursor.defer;
-                            return MouseRegion(cursor: cursor, child: child);
-                          },
-                          child: Listener(
-                            onPointerSignal: _handlePointerSignal,
-                            onPointerDown: _handlePointerDown,
-                            onPointerMove: _handlePointerMove,
-                            onPointerUp: _handlePointerUpOrCancel,
-                            onPointerCancel: _handlePointerUpOrCancel,
-                            child: ClipRect(
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Positioned.fill(
-                                    child: IgnorePointer(
-                                      child: RepaintBoundary(
-                                        child: CustomPaint(
-                                          isComplex: true,
-                                          painter: DeveloperBoardGridPainter(
-                                            dotColor: colors.borderHover,
-                                            transformListenable:
-                                                _transformController,
-                                            canvasSize: kDevBoardCanvasSize,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  InteractiveViewer(
-                                    transformationController:
-                                        _transformController,
-                                    constrained: false,
-                                    boundaryMargin: const EdgeInsets.all(
-                                      double.infinity,
-                                    ),
-                                    minScale: kDevBoardMinScale,
-                                    maxScale: kDevBoardMaxScale,
-                                    panEnabled: false,
-                                    scaleEnabled: false,
-                                    child: AppScaleGestureRegion(
-                                      multitouchOnly: true,
-                                      onScaleStart: _handleScaleStart,
-                                      onScaleUpdate: _handleScaleUpdate,
-                                      onScaleEnd: _handleScaleEnd,
-                                      child: SizedBox(
-                                        width: kDevBoardCanvasSize,
-                                        height: kDevBoardCanvasSize,
-                                        child: Stack(
-                                          clipBehavior: Clip.none,
-                                          children: [
-                                            Positioned.fill(
-                                              child: AppScaleGestureRegion(
-                                                onTap: () => FocusManager
-                                                    .instance
-                                                    .primaryFocus
-                                                    ?.unfocus(),
-                                                onScaleStart: _handleScaleStart,
-                                                onScaleUpdate:
-                                                    _handleScaleUpdate,
-                                                onScaleEnd: _handleScaleEnd,
-                                                child: const SizedBox.expand(),
+                      // 无限自由点阵画板核心交互表面（减少动态预览已接入全局 AppDeveloperDebugController）
+                      ListenableBuilder(
+                        listenable: _panCursorListenable,
+                        builder: (context, child) {
+                          final cursor = _isBoardDraggingNotifier.value
+                              ? SystemMouseCursors.grabbing
+                              : (_isPanMode || _isSpacePressedNotifier.value)
+                              ? SystemMouseCursors.grab
+                              : MouseCursor.defer;
+                          return MouseRegion(cursor: cursor, child: child);
+                        },
+                        child: Listener(
+                          onPointerSignal: _handlePointerSignal,
+                          onPointerDown: _handlePointerDown,
+                          onPointerMove: _handlePointerMove,
+                          onPointerUp: _handlePointerUpOrCancel,
+                          onPointerCancel: _handlePointerUpOrCancel,
+                          child: ClipRect(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: RepaintBoundary(
+                                      child: ValueListenableBuilder<double>(
+                                        valueListenable:
+                                            _boardCanvasExtentNotifier,
+                                        builder: (context, canvasExtent, _) =>
+                                            CustomPaint(
+                                              isComplex: true,
+                                              painter: BoardDotGridPainter(
+                                                dotColor: colors.borderHover,
+                                                transformListenable:
+                                                    _transformController,
+                                                canvasSize: canvasExtent,
                                               ),
                                             ),
-                                            ListenableBuilder(
-                                              listenable: Listenable.merge([
-                                                _nodeOffsetsNotifier,
-                                                _nodeOrderNotifier,
-                                              ]),
-                                              builder: (context, _) {
-                                                final offsets =
-                                                    _nodeOffsetsNotifier.value;
-                                                final order =
-                                                    _nodeOrderNotifier.value;
-                                                return Stack(
-                                                  clipBehavior: Clip.none,
-                                                  children: [
-                                                    for (final id in order)
-                                                      if (metaById[id]
-                                                          case final meta?)
-                                                        Positioned(
-                                                          key: ValueKey<String>(
-                                                            'dev_node_$id',
-                                                          ),
-                                                          left:
-                                                              (offsets[id] ??
-                                                                      meta.initialOffset)
-                                                                  .dx,
-                                                          top:
-                                                              (offsets[id] ??
-                                                                      meta.initialOffset)
-                                                                  .dy,
-                                                          child: DeveloperBoardCard(
-                                                            nodeId: id,
-                                                            title: meta.labelOf(
-                                                              l10n,
-                                                            ),
-                                                            icon: meta.icon,
-                                                            width: meta.width,
-                                                            accentColor:
-                                                                _accentForNode(
-                                                                  context,
-                                                                  id,
-                                                                ),
-                                                            isPanMode:
-                                                                _isPanMode,
-                                                            transformListenable:
-                                                                _transformController,
-                                                            onDragDelta:
-                                                                _handleNodeDragDelta,
-                                                            onBringToFront:
-                                                                _bringToFront,
-                                                            child:
-                                                                _buildNodeContent(
-                                                                  id,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                  ],
-                                                );
-                                              },
-                                            ),
-                                          ],
-                                        ),
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                                InteractiveViewer(
+                                  transformationController:
+                                      _transformController,
+                                  constrained: false,
+                                  boundaryMargin: const EdgeInsets.all(
+                                    double.infinity,
+                                  ),
+                                  minScale: kDevBoardMinScale,
+                                  maxScale: kDevBoardMaxScale,
+                                  panEnabled: false,
+                                  scaleEnabled: false,
+                                  child: AppScaleGestureRegion(
+                                    multitouchOnly: true,
+                                    onScaleStart: _handleScaleStart,
+                                    onScaleUpdate: _handleScaleUpdate,
+                                    onScaleEnd: _handleScaleEnd,
+                                    child: ValueListenableBuilder<double>(
+                                      valueListenable:
+                                          _boardCanvasExtentNotifier,
+                                      builder: (context, canvasExtent, child) =>
+                                          SizedBox(
+                                            width: canvasExtent,
+                                            height: canvasExtent,
+                                            child: child,
+                                          ),
+                                      child: Stack(
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          Positioned.fill(
+                                            child: AppScaleGestureRegion(
+                                              onTap: () => FocusManager
+                                                  .instance
+                                                  .primaryFocus
+                                                  ?.unfocus(),
+                                              onScaleStart: _handleScaleStart,
+                                              onScaleUpdate: _handleScaleUpdate,
+                                              onScaleEnd: _handleScaleEnd,
+                                              child: const SizedBox.expand(),
+                                            ),
+                                          ),
+                                          ListenableBuilder(
+                                            listenable: Listenable.merge([
+                                              _nodeOffsetsNotifier,
+                                              _nodeOrderNotifier,
+                                            ]),
+                                            builder: (context, _) {
+                                              final offsets =
+                                                  _nodeOffsetsNotifier.value;
+                                              final order =
+                                                  _nodeOrderNotifier.value;
+                                              return Stack(
+                                                clipBehavior: Clip.none,
+                                                children: [
+                                                  for (final id in order)
+                                                    if (_metaById[id]
+                                                        case final meta?)
+                                                      Positioned(
+                                                        key: ValueKey<String>(
+                                                          'dev_node_$id',
+                                                        ),
+                                                        left:
+                                                            (offsets[id] ??
+                                                                    meta.initialOffset)
+                                                                .dx,
+                                                        top:
+                                                            (offsets[id] ??
+                                                                    meta.initialOffset)
+                                                                .dy,
+                                                        child: DeveloperBoardCard(
+                                                          nodeId: id,
+                                                          title: meta.labelOf(
+                                                            l10n,
+                                                          ),
+                                                          icon: meta.icon,
+                                                          width: meta.width,
+                                                          accentColor:
+                                                              _accentForNode(
+                                                                context,
+                                                                id,
+                                                              ),
+                                                          isPanActiveListenable:
+                                                              _isPanActiveNotifier,
+                                                          transformListenable:
+                                                              _transformController,
+                                                          onDragDelta:
+                                                              _handleNodeDragDelta,
+                                                          onBringToFront:
+                                                              _bringToFront,
+                                                          onSizeChanged:
+                                                              _handleNodeSizeChanged,
+                                                          child:
+                                                              _buildNodeContent(
+                                                                id,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                ],
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -998,7 +1190,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                   variant: !_isPanMode
                       ? AppIconButtonVariant.tonal
                       : AppIconButtonVariant.ghost,
-                  onPressed: () => setState(() => _isPanMode = false),
+                  onPressed: () => _setPanMode(false),
                 ),
                 const SizedBox(width: AppSpacing.xxs),
                 AppIconButton(
@@ -1008,21 +1200,21 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                   variant: _isPanMode
                       ? AppIconButtonVariant.tonal
                       : AppIconButtonVariant.ghost,
-                  onPressed: () => setState(() => _isPanMode = true),
+                  onPressed: () => _setPanMode(true),
                 ),
               ] else ...[
                 AppToolChip(
                   icon: Icons.near_me_outlined,
                   label: l10n.devBoardPointerTool,
                   isSelected: !_isPanMode,
-                  onTap: () => setState(() => _isPanMode = false),
+                  onTap: () => _setPanMode(false),
                 ),
                 const SizedBox(width: AppSpacing.xxs),
                 AppToolChip(
                   icon: Icons.pan_tool_outlined,
                   label: l10n.devBoardPanTool,
                   isSelected: _isPanMode,
-                  onTap: () => setState(() => _isPanMode = true),
+                  onTap: () => _setPanMode(true),
                 ),
               ],
               _ToolbarDivider(color: colors.borderDefault),
@@ -1075,27 +1267,40 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                 onPressed: () => _zoomByFactor(1.18),
               ),
               _ToolbarDivider(color: colors.borderDefault),
-              if (compact)
-                AppIconButton(
-                  icon: Icons.motion_photos_off_outlined,
-                  tooltip: l10n.devBoardReduceMotionPreview,
-                  size: 28,
-                  variant: _previewReduceMotion
-                      ? AppIconButtonVariant.tonal
-                      : AppIconButtonVariant.ghost,
-                  onPressed: () => setState(
-                    () => _previewReduceMotion = !_previewReduceMotion,
-                  ),
-                )
-              else
-                AppToolChip(
-                  icon: Icons.motion_photos_off_outlined,
-                  label: l10n.devBoardReduceMotionPreview,
-                  isSelected: _previewReduceMotion,
-                  onTap: () => setState(
-                    () => _previewReduceMotion = !_previewReduceMotion,
-                  ),
-                ),
+              ValueListenableBuilder<bool>(
+                valueListenable: AppDeveloperDebugController
+                    .instance
+                    .boardReduceMotionPreview,
+                builder: (context, previewReduceMotion, _) {
+                  if (compact) {
+                    return AppIconButton(
+                      icon: Icons.motion_photos_off_outlined,
+                      tooltip: l10n.devBoardReduceMotionPreview,
+                      size: 28,
+                      variant: previewReduceMotion
+                          ? AppIconButtonVariant.tonal
+                          : AppIconButtonVariant.ghost,
+                      onPressed: () {
+                        final notifier = AppDeveloperDebugController
+                            .instance
+                            .boardReduceMotionPreview;
+                        notifier.value = !notifier.value;
+                      },
+                    );
+                  }
+                  return AppToolChip(
+                    icon: Icons.motion_photos_off_outlined,
+                    label: l10n.devBoardReduceMotionPreview,
+                    isSelected: previewReduceMotion,
+                    onTap: () {
+                      final notifier = AppDeveloperDebugController
+                          .instance
+                          .boardReduceMotionPreview;
+                      notifier.value = !notifier.value;
+                    },
+                  );
+                },
+              ),
               const SizedBox(width: AppSpacing.xxs),
               AppIconButton(
                 icon: Icons.center_focus_strong_outlined,

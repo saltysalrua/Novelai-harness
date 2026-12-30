@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
 part 'transitions/app_content_transitions.dart';
 part 'transitions/app_feedback_transitions.dart';

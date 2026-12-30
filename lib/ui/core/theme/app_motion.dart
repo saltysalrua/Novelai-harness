@@ -378,6 +378,7 @@ class AppMotionController {
   /// 测试辅助：复位为关闭状态。
   @visibleForTesting
   void resetForTest() {
+    AppMotion.debugReduceMotionOverride = null;
     AppMotion.reduceMotionOverride = false;
     reduceMotion.value = false;
   }
@@ -385,11 +386,16 @@ class AppMotionController {
 
 /// 动效辅助工具与无障碍减弱动画判定
 abstract final class AppMotion {
+  /// 开发者运行时调试的三态「减少动画」覆盖开关（`null` 跟随应用/系统设置，`true`/`false` 强制覆盖）
+  static bool? debugReduceMotionOverride;
+
   /// 应用内「减少动画」覆盖开关（由 [AppMotionController.syncFromConfig] 同步）
   static bool reduceMotionOverride = false;
 
   /// 检测系统或应用内设置是否开启了「减弱动态效果」(prefers-reduced-motion)
   static bool shouldReduceMotion(BuildContext context) {
+    final debugOverride = debugReduceMotionOverride;
+    if (debugOverride != null) return debugOverride;
     return reduceMotionOverride || MediaQuery.disableAnimationsOf(context);
   }
 

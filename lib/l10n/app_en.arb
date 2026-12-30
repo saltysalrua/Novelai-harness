@@ -4156,5 +4156,98 @@
   "settingsWorkspaceStatusUnsupported": "Unsupported on this device",
   "settingsWorkspaceInitAction": "Initialize",
   "settingsWorkspaceResetAction": "Reset",
-  "settingsWorkspaceWorking": "Working..."
+  "settingsWorkspaceWorking": "Working...",
+  "tokenInspectorColorGroupSurface": "Surface",
+  "tokenInspectorColorGroupBorder": "Border",
+  "tokenInspectorColorGroupText": "Text",
+  "tokenInspectorColorGroupAccent": "Accent",
+  "tokenInspectorColorGroupStatus": "Status",
+  "tokenInspectorColorGroupDanbooruTags": "Danbooru Tags",
+  "tokenInspectorSectionWcag": "WCAG 2.1 Contrast Ratios",
+  "tokenInspectorSectionShadowScale": "Shadow Scale & Flat Fallback Border",
+  "tokenInspectorSectionTypography": "Typography & Monospace",
+  "tokenInspectorSectionSpacing": "AppSpacing ({count} steps)",
+  "@tokenInspectorSectionSpacing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionRadius": "AppRadius ({count} steps)",
+  "@tokenInspectorSectionRadius": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionOpacity": "AppOpacity ({count} tokens)",
+  "@tokenInspectorSectionOpacity": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorShadowFlat": "Flat (0.0)",
+  "tokenInspectorShadowDialogUnscaled": "shadowDialog (unscaled)",
+  "aboutLogsStorageDirDocuments": "App Data",
+  "aboutLogsStorageDirSupport": "App Support",
+  "aboutLogsStorageDirImageOutput": "Image Output",
+  "aboutLogsStorageDirSessionLogs": "Session Logs",
+  "aboutLogsRefreshStorage": "Refresh storage",
+  "aboutLogsFilteredEmpty": "No logs match the current filters",
+  "aboutLogsResetFilters": "Reset filters",
+  "aboutLicensesCopyFailed": "Failed to copy license text",
+  "devBoardGroupSurfaceDropdowns": "Surfaces & Dropdowns",
+  "devBoardGroupPanGestures": "Pan Gestures",
+  "devBoardGroupBusinessStudioControls": "Business · Studio Controls",
+  "devBoardMirrorResolutionWatermarkTitle": "Resolution & Watermark Pads (Mirror)",
+  "devBoardMirrorResolutionPadLabel": "Resolution",
+  "devBoardMirrorWatermarkPadLabel": "Watermark ({x}%, {y}%)",
+  "@devBoardMirrorWatermarkPadLabel": {
+    "placeholders": {
+      "x": {
+        "type": "int"
+      },
+      "y": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorWatermarkOpacity": "Watermark Opacity",
+  "devBoardMirrorPromptComboTitle": "Prompt Combo Card (Mirror)",
+  "devBoardMirrorPromptComboSampleName": "Golden Hour Rim Lighting",
+  "devBoardMirrorCategoryAll": "All Categories",
+  "devBoardMirrorCategoryStyle": "Style",
+  "devBoardMirrorCategoryCharacter": "Character",
+  "devBoardMirrorApplied": "Applied",
+  "devBoardMirrorApplyCombo": "Apply Combo",
+  "devBoardMirrorLibraryToolbarTitle": "Compact Mobile Library Toolbar & Inbox (Mirror)",
+  "devBoardMirrorInboxCount": "Inbox {count}",
+  "@devBoardMirrorInboxCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorSearchHint": "Search presets & tags…",
+  "devBoardMirrorOrganizeInbox": "Organize inbox",
+  "devBoardMirrorSortAsc": "Sort A → Z",
+  "devBoardMirrorSortDesc": "Sort Z → A",
+  "devBoardMirrorNewEntry": "New entry",
+  "devBoardMirrorEntryCounter": "Custom Preset #{index}",
+  "@devBoardMirrorEntryCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardMirrorSampleEntrySunset": "Sunset Rooftop",
+  "devBoardMirrorSampleEntryPortrait": "Studio Portrait",
+  "devBoardMirrorSampleEntryRimLight": "Rim Light Study",
+  "devBoardMirrorEmptyMatches": "No matching demo entries"
 }

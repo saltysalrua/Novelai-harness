@@ -6556,4 +6556,160 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsWorkspaceWorking => '处理中...';
+
+  @override
+  String get tokenInspectorColorGroupSurface => '表面';
+
+  @override
+  String get tokenInspectorColorGroupBorder => '边框';
+
+  @override
+  String get tokenInspectorColorGroupText => '文本';
+
+  @override
+  String get tokenInspectorColorGroupAccent => '强调色';
+
+  @override
+  String get tokenInspectorColorGroupStatus => '状态色';
+
+  @override
+  String get tokenInspectorColorGroupDanbooruTags => 'Danbooru 标签';
+
+  @override
+  String get tokenInspectorSectionWcag => 'WCAG 2.1 对比度检查';
+
+  @override
+  String get tokenInspectorSectionShadowScale => '阴影层级与扁平降级边框';
+
+  @override
+  String get tokenInspectorSectionTypography => '字体与等宽排版';
+
+  @override
+  String tokenInspectorSectionSpacing(int count) {
+    return 'AppSpacing（$count 级间距）';
+  }
+
+  @override
+  String tokenInspectorSectionRadius(int count) {
+    return 'AppRadius（$count 级圆角）';
+  }
+
+  @override
+  String tokenInspectorSectionOpacity(int count) {
+    return 'AppOpacity（$count 级不透明度）';
+  }
+
+  @override
+  String get tokenInspectorShadowFlat => '扁平 (0.0)';
+
+  @override
+  String get tokenInspectorShadowDialogUnscaled => 'shadowDialog（固定不缩放）';
+
+  @override
+  String get aboutLogsStorageDirDocuments => '应用数据';
+
+  @override
+  String get aboutLogsStorageDirSupport => '应用支持';
+
+  @override
+  String get aboutLogsStorageDirImageOutput => '出图目录';
+
+  @override
+  String get aboutLogsStorageDirSessionLogs => '会话日志';
+
+  @override
+  String get aboutLogsRefreshStorage => '刷新存储信息';
+
+  @override
+  String get aboutLogsFilteredEmpty => '没有符合当前筛选条件的日志';
+
+  @override
+  String get aboutLogsResetFilters => '重置筛选';
+
+  @override
+  String get aboutLicensesCopyFailed => '复制许可证正文失败';
+
+  @override
+  String get devBoardGroupSurfaceDropdowns => '表面层级与下拉';
+
+  @override
+  String get devBoardGroupPanGestures => '拖拽手势区域';
+
+  @override
+  String get devBoardGroupBusinessStudioControls => '业务镜像 · 控件与词库';
+
+  @override
+  String get devBoardMirrorResolutionWatermarkTitle => '分辨率与水印二维控制板（镜像）';
+
+  @override
+  String get devBoardMirrorResolutionPadLabel => '分辨率';
+
+  @override
+  String devBoardMirrorWatermarkPadLabel(int x, int y) {
+    return '水印 ($x%, $y%)';
+  }
+
+  @override
+  String get devBoardMirrorWatermarkOpacity => '水印不透明度';
+
+  @override
+  String get devBoardMirrorPromptComboTitle => '提示词组合卡片（镜像）';
+
+  @override
+  String get devBoardMirrorPromptComboSampleName => '黄金时刻轮廓光';
+
+  @override
+  String get devBoardMirrorCategoryAll => '全部分类';
+
+  @override
+  String get devBoardMirrorCategoryStyle => '画风';
+
+  @override
+  String get devBoardMirrorCategoryCharacter => '角色';
+
+  @override
+  String get devBoardMirrorApplied => '已应用';
+
+  @override
+  String get devBoardMirrorApplyCombo => '应用组合';
+
+  @override
+  String get devBoardMirrorLibraryToolbarTitle => '移动端词库工具栏与收件箱（镜像）';
+
+  @override
+  String devBoardMirrorInboxCount(int count) {
+    return '收件箱 $count';
+  }
+
+  @override
+  String get devBoardMirrorSearchHint => '搜索预设与标签…';
+
+  @override
+  String get devBoardMirrorOrganizeInbox => '整理收件箱';
+
+  @override
+  String get devBoardMirrorSortAsc => '按名称升序';
+
+  @override
+  String get devBoardMirrorSortDesc => '按名称降序';
+
+  @override
+  String get devBoardMirrorNewEntry => '新增条目';
+
+  @override
+  String devBoardMirrorEntryCounter(int index) {
+    return '自定义预设 #$index';
+  }
+
+  @override
+  String get devBoardMirrorSampleEntrySunset => '日落天台';
+
+  @override
+  String get devBoardMirrorSampleEntryPortrait => '棚拍人像';
+
+  @override
+  String get devBoardMirrorSampleEntryRimLight => '轮廓光练习';
+
+  @override
+  String get devBoardMirrorEmptyMatches => '没有匹配的演示条目';
 }
