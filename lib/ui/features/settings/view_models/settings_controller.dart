@@ -284,14 +284,19 @@ class SettingsController {
   // ---------------------------------------------------------------------------
 
   Future<String> resolveDefaultWorkspaceDirectory() async {
-    final dir = await WorkspacePathGuard.resolveDefaultWorkspaceRoot();
+    final dir = await WorkspacePathGuard.resolveDefaultWorkspaceRoot(
+      createIfMissing: false,
+    );
     return dir.path;
   }
 
-  Future<String> resolveWorkspaceBaseDirectory(String configuredDirectory) =>
-      WorkspacePathGuard.resolveWorkspaceRoot(
-        configuredDirectory: configuredDirectory,
-      );
+  Future<String> resolveWorkspaceBaseDirectory(
+    String configuredDirectory, {
+    bool createIfMissing = true,
+  }) => WorkspacePathGuard.resolveWorkspaceRoot(
+    configuredDirectory: configuredDirectory,
+    createIfMissing: createIfMissing,
+  );
 
   bool isValidWorkspaceProjectName(String raw) =>
       WorkspaceProjectService.isValidProjectName(raw);
@@ -299,9 +304,11 @@ class SettingsController {
   Future<List<WorkspaceProjectInfo>> listWorkspaceProjects({
     required String workspaceDirectory,
     required String activeProject,
+    bool createIfMissing = false,
   }) => WorkspaceProjectService.instance.listProjects(
     workspaceDirectory: workspaceDirectory,
     activeProject: activeProject,
+    createIfMissing: createIfMissing,
   );
 
   Future<String> createWorkspaceProject({
@@ -334,6 +341,16 @@ class SettingsController {
   }) => WorkspaceProjectService.instance.cleanTempJunk(
     workspaceDirectory: workspaceDirectory,
     name: name,
+  );
+
+  Future<bool> workspaceProjectDirExists({
+    required String workspaceDirectory,
+    required String projectName,
+    String relativeDir = '.',
+  }) => WorkspaceProjectService.instance.projectDirExists(
+    workspaceDirectory: workspaceDirectory,
+    projectName: projectName,
+    relativeDir: relativeDir,
   );
 
   Future<List<WorkspaceEntryInfo>> listWorkspaceProjectEntries({

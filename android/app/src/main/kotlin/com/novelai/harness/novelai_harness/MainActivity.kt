@@ -38,7 +38,12 @@ class MainActivity : FlutterActivity() {
     private val channelName = "novelai_harness/media_store"
     private val systemAccentChannelName = "novelai_harness/system_accent"
     private val clipboardDirName = "clipboard"
-    private val prootSandboxManager by lazy { ProotSandboxManager(applicationContext) }
+    private var prootSandboxManager: ProotSandboxManager? = null
+
+    private fun getOrCreateProotSandboxManager(): ProotSandboxManager =
+        prootSandboxManager ?: ProotSandboxManager(applicationContext).also {
+            prootSandboxManager = it
+        }
 
     // / SAF 目录选择结果回调 (pickDirectory 挂起等待本次选择)
     private var pendingPickResult: MethodChannel.Result? = null
@@ -80,8 +85,14 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             ProotSandboxManager.CHANNEL_NAME,
         ).setMethodCallHandler { call, result ->
-            prootSandboxManager.handleMethodCall(call, result)
+            getOrCreateProotSandboxManager().handleMethodCall(call, result)
         }
+    }
+
+    override fun onDestroy() {
+        prootSandboxManager?.shutdown()
+        prootSandboxManager = null
+        super.onDestroy()
     }
 
     private fun readSystemAccentColorArgb(): Int? {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,8 @@ import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/repositories/novelai_repository.dart';
 import 'package:novelai_harness/data/services/config_service.dart';
+import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
@@ -16,6 +19,7 @@ import 'package:novelai_harness/data/services/workspace/workspace_project_servic
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/data/tools/send_chat_image_tool.dart';
 import 'package:novelai_harness/data/tools/workspace_tools.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/workspace_projects_coordinator.dart';
 import 'package:path/path.dart' as p;
 
 Uint8List _makeTestAnimatedGifBytes() {
@@ -123,6 +127,245 @@ void main() {
         expect(merged, equals(['ffmpeg', 'python3']));
       },
     );
+
+    test('splits single ampersand chains while preserving fd redirections', () {
+      final chained = WorkspaceCommandPolicy.analyze(
+        'python3 a.py & rm -rf output/',
+      );
+      expect(chained.executables, containsAll(['python3', 'rm']));
+      expect(chained.isHighRisk, isTrue);
+
+      final redir = WorkspaceCommandPolicy.analyze(
+        'python3 a.py 2>&1 && ffmpeg -i a.png out.gif >&2',
+      );
+      expect(redir.executables, equals(['ffmpeg', 'python3']));
+      expect(redir.isHighRisk, isFalse);
+    });
+
+    test(
+      'handles PowerShell quoting, backtick escapes, and doubled quotes',
+      () {
+        final escapedSlashBreakout = WorkspaceCommandPolicy.analyze(
+          r'python3 "C:\dir\"; rm -rf output/',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(
+          escapedSlashBreakout.executables,
+          containsAll(['python3', 'rm']),
+        );
+        expect(escapedSlashBreakout.isHighRisk, isTrue);
+
+        final backtickSafe = WorkspaceCommandPolicy.analyze(
+          'python3 "hello `"world`""',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(backtickSafe.executables, equals(['python3']));
+        expect(backtickSafe.isHighRisk, isFalse);
+
+        final doubledQuoteSafe = WorkspaceCommandPolicy.analyze(
+          'python3 "hello ""world"""',
+          dialect: WorkspaceShellDialect.powershell,
+        );
+        expect(doubledQuoteSafe.executables, equals(['python3']));
+        expect(doubledQuoteSafe.isHighRisk, isFalse);
+      },
+    );
+
+    test(
+      'flags unclosed quotes, subshells, leading redirections, wrappers, and dynamic execution',
+      () {
+        expect(
+          WorkspaceCommandPolicy.analyze('python3 "unclosed').isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze('(rm -rf output)').isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze(
+            'cat <(curl https://x.test)',
+          ).isHighRisk,
+          isTrue,
+        );
+        expect(
+          WorkspaceCommandPolicy.analyze(
+            '& { rm -rf output }',
+            dialect: WorkspaceShellDialect.powershell,
+          ).isHighRisk,
+          isTrue,
+        );
+
+        final leadingRedir = WorkspaceCommandPolicy.analyze(
+          '> out.txt rm -rf output/',
+        );
+        expect(leadingRedir.executables, contains('rm'));
+        expect(leadingRedir.isHighRisk, isTrue);
+
+        final envFlagWrapper = WorkspaceCommandPolicy.analyze(
+          'env -u FOO rm -rf output/',
+        );
+        expect(envFlagWrapper.executables, contains('rm'));
+        expect(envFlagWrapper.isHighRisk, isTrue);
+
+        final envSplitString = WorkspaceCommandPolicy.analyze(
+          'env -S "rm -rf output/"',
+        );
+        expect(envSplitString.isHighRisk, isTrue);
+
+        final commandWrapper = WorkspaceCommandPolicy.analyze(
+          'command -p rm -rf output/',
+        );
+        expect(commandWrapper.executables, contains('rm'));
+        expect(commandWrapper.isHighRisk, isTrue);
+
+        for (final dynamicCmd in const [
+          'eval "rm -rf output"',
+          'exec rm -rf output',
+          'find . | xargs rm -rf',
+          'bash -c "echo hi"',
+          'Invoke-Expression "whoami"',
+        ]) {
+          expect(
+            WorkspaceCommandPolicy.analyze(dynamicCmd).isHighRisk,
+            isTrue,
+            reason: 'Expected $dynamicCmd to be high risk',
+          );
+        }
+
+        final safeFfmpeg = WorkspaceCommandPolicy.analyze(
+          '''ffmpeg -i a.png -vf "scale='min(1024,iw)':-2" out.gif''',
+        );
+        expect(safeFfmpeg.executables, equals(['ffmpeg']));
+        expect(safeFfmpeg.isHighRisk, isFalse);
+      },
+    );
+
+    test(
+      'WorkspaceExecTool fails closed when confirmation is required but callback is null',
+      () async {
+        final fakeShell = _RecordingShellExecutor();
+        final tempDir = Directory.systemTemp.createTempSync('nai_exec_closed_');
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
+        final tool = WorkspaceExecTool(
+          getConfig: () => const AppConfig(),
+          resolveWorkspaceRoot: () async => tempDir.path,
+          shellExecutor: fakeShell,
+          onConfirmCommand: null,
+        );
+
+        final res = await tool.execute('tc_fail_closed', {
+          'command': 'python3 --version',
+        });
+        expect(res.isError, isTrue);
+        expect(fakeShell.recordedCommands, isEmpty);
+      },
+    );
+  });
+
+  group('ManagedSubprocessRunner', () {
+    test(
+      'filters host secrets from subprocess environment on POSIX and Windows',
+      () {
+        final hostEnv = <String, String>{
+          'PATH': '/usr/bin:/bin',
+          'HOME': '/home/tester',
+          'USER': 'tester',
+          'LANG': 'en_US.UTF-8',
+          'SystemRoot': r'C:\Windows',
+          'OPENAI_API_KEY': 'sk-secret-openai',
+          'NAI_API_KEY': 'pst-secret-nai',
+          'GITHUB_TOKEN': 'ghp_secret',
+          'AWS_SECRET_ACCESS_KEY': 'aws-secret',
+        };
+
+        final posixEnv = ManagedSubprocessRunner.buildSafeEnvironment(
+          hostEnv: hostEnv,
+          isWindows: false,
+        );
+        expect(posixEnv['PATH'], equals('/usr/bin:/bin'));
+        expect(posixEnv['HOME'], equals('/home/tester'));
+        expect(posixEnv.containsKey('OPENAI_API_KEY'), isFalse);
+        expect(posixEnv.containsKey('NAI_API_KEY'), isFalse);
+        expect(posixEnv.containsKey('GITHUB_TOKEN'), isFalse);
+        expect(posixEnv.containsKey('AWS_SECRET_ACCESS_KEY'), isFalse);
+
+        final winEnv = ManagedSubprocessRunner.buildSafeEnvironment(
+          hostEnv: hostEnv,
+          isWindows: true,
+        );
+        expect(winEnv['SystemRoot'], equals(r'C:\Windows'));
+        expect(winEnv.containsKey('OPENAI_API_KEY'), isFalse);
+        expect(winEnv.containsKey('NAI_API_KEY'), isFalse);
+      },
+    );
+
+    test(
+      'closes stdin immediately and retains partial output on timeout',
+      () async {
+        if (Platform.isWindows) return;
+        final tempDir = Directory.systemTemp.createTempSync(
+          'nai_subproc_test_',
+        );
+        addTearDown(() {
+          if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+        });
+
+        final eofRes = await ManagedSubprocessRunner.run(
+          executable: '/bin/sh',
+          arguments: const ['-c', 'cat'],
+          workingDirectory: tempDir.path,
+          timeout: const Duration(seconds: 5),
+        );
+        expect(eofRes.timedOut, isFalse);
+        expect(eofRes.exitCode, equals(0));
+
+        final timeoutRes = await ManagedSubprocessRunner.run(
+          executable: '/bin/sh',
+          arguments: const ['-c', 'echo partial_before_timeout; sleep 30'],
+          workingDirectory: tempDir.path,
+          timeout: const Duration(milliseconds: 400),
+        );
+        expect(timeoutRes.timedOut, isTrue);
+        expect(timeoutRes.stdout, contains('partial_before_timeout'));
+      },
+    );
+
+    test('supports cancellation token', () async {
+      if (Platform.isWindows) return;
+      final tempDir = Directory.systemTemp.createTempSync('nai_cancel_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final token = ManagedSubprocessCancellationToken();
+      final future = ManagedSubprocessRunner.run(
+        executable: '/bin/sh',
+        arguments: const ['-c', 'echo started; sleep 30'],
+        workingDirectory: tempDir.path,
+        timeout: const Duration(seconds: 10),
+        cancellationToken: token,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      token.cancel();
+      final res = await future;
+      expect(res.cancelled, isTrue);
+    });
+  });
+
+  group('AndroidProotService integrity guard', () {
+    test('rejects customUrl without expectedSha256', () async {
+      final service = AndroidProotService.forTesting(isAndroid: true);
+      expect(
+        () => service.setupRootfs(
+          AndroidLinuxDistro.ubuntu,
+          customUrl: 'https://example.com/custom-rootfs.tar.gz',
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 
   group('WorkspacePathGuard & WorkspaceFileService', () {
@@ -252,10 +495,125 @@ void main() {
         expect(WorkspaceProjectService.isValidProjectName(r'a\b'), isFalse);
         expect(WorkspaceProjectService.isValidProjectName('CON'), isFalse);
         expect(WorkspaceProjectService.isValidProjectName('nul.txt'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('.hidden'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('.git'), isFalse);
         expect(
           WorkspaceProjectService.normalizeProjectName('../bad'),
           equals('default'),
         );
+      },
+    );
+
+    test(
+      'rejects invalid project names in destructive and listing operations without touching default',
+      () async {
+        final defaultRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'default',
+        );
+        final sentinel = File(p.join(defaultRoot, 'keep.txt'));
+        await sentinel.writeAsString('do not delete');
+
+        for (final badName in const ['', '..', '.hidden', 'a/b']) {
+          await expectLater(
+            projects.clearProjectContents(
+              workspaceDirectory: tempBase.path,
+              name: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.cleanTempJunk(
+              workspaceDirectory: tempBase.path,
+              name: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.listProjectEntries(
+              workspaceDirectory: tempBase.path,
+              projectName: badName,
+            ),
+            throwsFormatException,
+          );
+          await expectLater(
+            projects.deleteProjectEntry(
+              workspaceDirectory: tempBase.path,
+              projectName: badName,
+              relativePath: 'keep.txt',
+            ),
+            throwsFormatException,
+          );
+        }
+        expect(sentinel.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'unlinks broken and external leaf symlinks safely without touching external target',
+      () async {
+        if (Platform.isWindows) return;
+        final outsideDir = Directory.systemTemp.createTempSync(
+          'nai_outside_target_',
+        );
+        addTearDown(() {
+          if (outsideDir.existsSync()) outsideDir.deleteSync(recursive: true);
+        });
+        final outsideFile = File(p.join(outsideDir.path, 'secret.txt'));
+        await outsideFile.writeAsString('outside content');
+
+        final projectRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'default',
+        );
+        final brokenLink = Link(p.join(projectRoot, 'broken_link'));
+        await brokenLink.create(p.join(projectRoot, 'does_not_exist.txt'));
+        final externalLink = Link(p.join(projectRoot, 'ext_link'));
+        await externalLink.create(outsideFile.path);
+
+        // Default followLeafSymlink=true rejects external leaf symlink
+        expect(
+          () => WorkspacePathGuard.resolveContainedPath(
+            workspaceRoot: projectRoot,
+            relativePath: 'ext_link',
+          ),
+          throwsFormatException,
+        );
+        // followLeafSymlink=false allows unlinking contained leaf symlinks
+        expect(
+          WorkspacePathGuard.resolveContainedPath(
+            workspaceRoot: projectRoot,
+            relativePath: 'ext_link',
+            followLeafSymlink: false,
+          ),
+          equals(
+            p.join(
+              Directory(projectRoot).resolveSymbolicLinksSync(),
+              'ext_link',
+            ),
+          ),
+        );
+
+        await projects.deleteProjectEntry(
+          workspaceDirectory: tempBase.path,
+          projectName: 'default',
+          relativePath: 'broken_link',
+        );
+        expect(
+          FileSystemEntity.typeSync(brokenLink.path, followLinks: false),
+          equals(FileSystemEntityType.notFound),
+        );
+
+        const files = WorkspaceFileService();
+        await files.deleteEntry(
+          workspaceRoot: projectRoot,
+          relativePath: 'ext_link',
+        );
+        expect(
+          FileSystemEntity.typeSync(externalLink.path, followLinks: false),
+          equals(FileSystemEntityType.notFound),
+        );
+        expect(outsideFile.existsSync(), isTrue);
       },
     );
 
@@ -341,6 +699,380 @@ void main() {
           name: 'gif-lab',
         );
         expect(Directory(gifRoot).existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'preview listing and non-creating operations do not create directories on disk',
+      () async {
+        final missingDir = p.join(tempBase.path, 'partial', 'untyped_path');
+        expect(Directory(missingDir).existsSync(), isFalse);
+
+        final listed = await projects.listProjects(
+          workspaceDirectory: missingDir,
+          activeProject: 'default',
+        );
+        expect(listed, isEmpty);
+        expect(Directory(missingDir).existsSync(), isFalse);
+        expect(
+          Directory(p.join(tempBase.path, 'partial')).existsSync(),
+          isFalse,
+        );
+
+        expect(
+          await projects.projectDirExists(
+            workspaceDirectory: missingDir,
+            projectName: 'default',
+          ),
+          isFalse,
+        );
+        expect(
+          await projects.listProjectEntries(
+            workspaceDirectory: missingDir,
+            projectName: 'default',
+          ),
+          isEmpty,
+        );
+        final cleanRes = await projects.cleanTempJunk(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(cleanRes.removedCount, equals(0));
+        final clearRes = await projects.clearProjectContents(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(clearRes.removedCount, equals(0));
+        await projects.deleteProject(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(Directory(missingDir).existsSync(), isFalse);
+
+        final fileNotDir = File(p.join(tempBase.path, 'not_a_dir.txt'));
+        await fileNotDir.writeAsString('plain file');
+        await expectLater(
+          projects.listProjects(
+            workspaceDirectory: fileNotDir.path,
+            activeProject: 'default',
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      },
+    );
+  });
+
+  group('WorkspaceProjectsCoordinator lifecycle & isolation', () {
+    late Directory workspaceA;
+    late Directory workspaceB;
+    const service = WorkspaceProjectService();
+
+    setUp(() {
+      workspaceA = Directory.systemTemp.createTempSync('nai_ws_coord_a_');
+      workspaceB = Directory.systemTemp.createTempSync('nai_ws_coord_b_');
+    });
+
+    tearDown(() {
+      if (workspaceA.existsSync()) workspaceA.deleteSync(recursive: true);
+      if (workspaceB.existsSync()) workspaceB.deleteSync(recursive: true);
+    });
+
+    test(
+      'invalidates list on directory change, discards out-of-order refreshes, clears on failure, and binds actions to loaded directory',
+      () async {
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'shared',
+        );
+        final fileA = File(p.join(workspaceA.path, 'shared', 'a_only.txt'));
+        await fileA.writeAsString('content in A');
+
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'shared',
+        );
+        final fileB = File(p.join(workspaceB.path, 'shared', 'b_only.txt'));
+        await fileB.writeAsString('content in B');
+
+        var draftActive = 'shared';
+        Completer<List<WorkspaceProjectInfo>>? holdFirstA;
+        var failNext = false;
+
+        final coordinator = WorkspaceProjectsCoordinator(
+          initialDirectory: workspaceA.path,
+          initialDraftActiveProject: draftActive,
+          listProjects:
+              ({required workspaceDirectory, required activeProject}) async {
+                if (failNext) {
+                  failNext = false;
+                  throw const FileSystemException('simulated read failure');
+                }
+                if (holdFirstA != null &&
+                    workspaceDirectory == workspaceA.path) {
+                  final completer = holdFirstA!;
+                  holdFirstA = null;
+                  return completer.future;
+                }
+                return service.listProjects(
+                  workspaceDirectory: workspaceDirectory,
+                  activeProject: activeProject,
+                );
+              },
+          createProjectAction: ({required workspaceDirectory, required name}) =>
+              service.createProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          deleteProjectAction: ({required workspaceDirectory, required name}) =>
+              service.deleteProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          clearProjectAction: ({required workspaceDirectory, required name}) =>
+              service.clearProjectContents(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          cleanProjectTempAction:
+              ({required workspaceDirectory, required name}) =>
+                  service.cleanTempJunk(
+                    workspaceDirectory: workspaceDirectory,
+                    name: name,
+                  ),
+          onDraftActiveProjectChanged: (next) => draftActive = next,
+        );
+        addTearDown(coordinator.dispose);
+
+        await coordinator.refresh();
+        expect(coordinator.isSynced, isTrue);
+        expect(coordinator.loadedDirectory, equals(workspaceA.path));
+        expect(coordinator.projects.single.path, contains(workspaceA.path));
+
+        // Start a slow refresh on A, then switch to B before A completes.
+        final pendingA = Completer<List<WorkspaceProjectInfo>>();
+        holdFirstA = pendingA;
+        final slowRefreshA = coordinator.refresh();
+
+        expect(coordinator.handleDirectoryChanged(workspaceB.path), isTrue);
+        // Immediately invalidated: old rows cleared and actions blocked.
+        expect(coordinator.projects, isEmpty);
+        expect(coordinator.loadedDirectory, isNull);
+        expect(coordinator.isLoading, isTrue);
+        expect(coordinator.isSynced, isFalse);
+        expect(coordinator.canOperateOn(workspaceA.path), isFalse);
+        expect(coordinator.canOperateOn(workspaceB.path), isFalse);
+        expect(
+          await coordinator.clearProject(workspaceA.path, 'shared'),
+          isNull,
+        );
+        expect(
+          await coordinator.clearProject(workspaceB.path, 'shared'),
+          isNull,
+        );
+        expect(fileA.existsSync(), isTrue);
+        expect(fileB.existsSync(), isTrue);
+
+        // Complete B's refresh first, then let stale A refresh resolve later.
+        await coordinator.refresh();
+        expect(coordinator.isSynced, isTrue);
+        expect(coordinator.loadedDirectory, equals(workspaceB.path));
+
+        final staleAList = await service.listProjects(
+          workspaceDirectory: workspaceA.path,
+          activeProject: 'shared',
+        );
+        pendingA.complete(staleAList);
+        await slowRefreshA;
+
+        // Stale A result was discarded; loaded directory and rows remain B.
+        expect(coordinator.loadedDirectory, equals(workspaceB.path));
+        expect(coordinator.projects.single.path, contains(workspaceB.path));
+
+        // Bound-directory check blocks operating on A while synced to B.
+        expect(
+          await coordinator.clearProject(workspaceA.path, 'shared'),
+          isNull,
+        );
+        expect(fileA.existsSync(), isTrue);
+
+        // Clearing B/shared touches only B, never A.
+        final cleared = await coordinator.clearProject(
+          workspaceB.path,
+          'shared',
+        );
+        expect(cleared, isNotNull);
+        expect(cleared!.removedCount, equals(1));
+        expect(fileB.existsSync(), isFalse);
+        expect(fileA.existsSync(), isTrue);
+
+        // Refresh failure clears stale rows and disables operations.
+        failNext = true;
+        await coordinator.refresh();
+        expect(coordinator.hasLoadError, isTrue);
+        expect(coordinator.isSynced, isFalse);
+        expect(coordinator.loadedDirectory, isNull);
+        expect(coordinator.projects, isEmpty);
+        expect(coordinator.canOperateOn(workspaceB.path), isFalse);
+      },
+    );
+
+    test(
+      'keeps persisted (directory, activeProject) paired across draft dir edits, delete of persisted active project, cancel, and re-enter',
+      () async {
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'shared',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'otherA',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'shared',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'otherB',
+        );
+
+        final persistedDir = workspaceA.path;
+        var persistedActive = 'shared';
+        var draftDir = persistedDir;
+        var draftActive = persistedActive;
+        var dirtyRefreshCount = 0;
+
+        bool isWorkspaceDirty() =>
+            draftDir.trim() != persistedDir.trim() ||
+            draftActive != persistedActive;
+
+        WorkspaceProjectsCoordinator openSettingsSession() {
+          draftDir = persistedDir;
+          draftActive = persistedActive;
+          return WorkspaceProjectsCoordinator(
+            initialDirectory: draftDir,
+            initialDraftActiveProject: draftActive,
+            listProjects:
+                ({required workspaceDirectory, required activeProject}) =>
+                    service.listProjects(
+                      workspaceDirectory: workspaceDirectory,
+                      activeProject: activeProject,
+                    ),
+            createProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.createProject(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            deleteProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.deleteProject(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            clearProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.clearProjectContents(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            cleanProjectTempAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.cleanTempJunk(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            onDraftActiveProjectChanged: (next) => draftActive = next,
+            getPersistedWorkspaceConfig: () => (
+              workspaceDirectory: persistedDir,
+              activeProject: persistedActive,
+            ),
+            onPersistActiveProject:
+                ({required workspaceDirectory, required activeProject}) async {
+                  final same = await WorkspacePathGuard.areSameWorkspaceRoot(
+                    persistedDir,
+                    workspaceDirectory,
+                  );
+                  if (!same) return false;
+                  persistedActive = activeProject;
+                  dirtyRefreshCount++;
+                  return true;
+                },
+          );
+        }
+
+        // Session 1: switch draft dir to B, create & delete in B, then CANCEL.
+        final session1 = openSettingsSession();
+        await session1.refresh();
+        expect(isWorkspaceDirty(), isFalse);
+
+        draftDir = workspaceB.path;
+        session1.handleDirectoryChanged(workspaceB.path);
+        await session1.refresh();
+        expect(isWorkspaceDirty(), isTrue);
+
+        expect(await session1.createProject('only_in_b'), isTrue);
+        expect(draftActive, equals('only_in_b'));
+        expect(
+          Directory(p.join(workspaceB.path, 'only_in_b')).existsSync(),
+          isTrue,
+        );
+        // Persisted config must NOT be mutated to (A, only_in_b).
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('shared'));
+
+        // Deleting same-named 'shared' in B must not touch A or persisted config.
+        expect(await session1.deleteProject(workspaceB.path, 'shared'), isTrue);
+        expect(
+          Directory(p.join(workspaceB.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isTrue,
+        );
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('shared'));
+        expect(dirtyRefreshCount, equals(0));
+        session1.dispose();
+
+        // Session 2 (after Cancel & Re-enter): still on (A, shared).
+        // Switch draft from 'shared' -> 'otherA' without saving, then delete 'shared'.
+        final session2 = openSettingsSession();
+        await session2.refresh();
+        expect(draftDir, equals(workspaceA.path));
+        expect(draftActive, equals('shared'));
+        expect(isWorkspaceDirty(), isFalse);
+
+        expect(
+          await session2.switchDraftActiveProject(workspaceA.path, 'otherA'),
+          isTrue,
+        );
+        expect(draftActive, equals('otherA'));
+        expect(persistedActive, equals('shared'));
+        expect(isWorkspaceDirty(), isTrue);
+
+        expect(await session2.deleteProject(workspaceA.path, 'shared'), isTrue);
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        // Persisted active project was updated away from deleted 'shared' and dirty refreshed.
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('otherA'));
+        expect(dirtyRefreshCount, equals(1));
+        expect(isWorkspaceDirty(), isFalse);
+        session2.dispose();
+
+        // Session 3 (after Cancel & Re-enter): loads (A, otherA), never resurrects 'shared'.
+        final session3 = openSettingsSession();
+        await session3.refresh();
+        expect(session3.projects.map((p) => p.name), equals(['otherA']));
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        session3.dispose();
       },
     );
   });
@@ -488,5 +1220,180 @@ void main() {
         expect(repo.history, isEmpty);
       },
     );
+
+    test(
+      'Android video inspection stages external files, cleans up in finally, and uses clamped fps timestamps',
+      () async {
+        final outsideDir = Directory.systemTemp.createTempSync(
+          'nai_ext_video_',
+        );
+        addTearDown(() {
+          if (outsideDir.existsSync()) outsideDir.deleteSync(recursive: true);
+        });
+        final extVideo = File(p.join(outsideDir.path, 'clip.mp4'));
+        await extVideo.writeAsBytes(List<int>.filled(64, 7), flush: true);
+
+        final fakeShell = _FakeAndroidFfmpegShell(
+          workspaceRoot: tempRoot.path,
+          frameBytes: _makeTestPngBytes(),
+          durationSec: 60.0,
+          framesToEmit: 3,
+        );
+        const media = WorkspaceMediaService();
+
+        final result = await media.inspectVideoViaAndroidShellForTesting(
+          filePath: extVideo.path,
+          workspaceRoot: tempRoot.path,
+          shellExecutor: fakeShell,
+          maxFrames: 6,
+          fps: 0.01, // clamps to 0.05 -> 20.0s spacing
+        );
+
+        // Verify shell saw /workspace/tmp/.nai_frames_*/input.mp4 without ..
+        expect(fakeShell.recordedCommands, isNotEmpty);
+        for (final cmd in fakeShell.recordedCommands) {
+          expect(cmd, isNot(contains('..')));
+          expect(cmd, contains('/workspace/tmp/.nai_frames_'));
+          expect(cmd, contains('input.mp4'));
+        }
+
+        // Verify staged directory was cleaned up in finally
+        final tmpDir = Directory(p.join(tempRoot.path, 'tmp'));
+        final leftover = tmpDir.existsSync()
+            ? tmpDir
+                  .listSync()
+                  .where((e) => p.basename(e.path).startsWith('.nai_frames_'))
+                  .toList()
+            : const <FileSystemEntity>[];
+        expect(leftover, isEmpty);
+
+        // Verify clamped fps=0.05 -> 20.0s per frame
+        expect(result.frames.length, equals(3));
+        expect(result.frames[0].timestampSec, closeTo(0.0, 0.01));
+        expect(result.frames[1].timestampSec, closeTo(20.0, 0.01));
+        expect(result.frames[2].timestampSec, closeTo(40.0, 0.01));
+
+        // Verify workspace-contained video is NOT copied to input.mp4
+        final insideVideo = File(p.join(tempRoot.path, 'output', 'local.mp4'));
+        await insideVideo.parent.create(recursive: true);
+        await insideVideo.writeAsBytes(List<int>.filled(64, 9), flush: true);
+        fakeShell.recordedCommands.clear();
+
+        await media.inspectVideoViaAndroidShellForTesting(
+          filePath: insideVideo.path,
+          workspaceRoot: tempRoot.path,
+          shellExecutor: fakeShell,
+          maxFrames: 3,
+        );
+        expect(
+          fakeShell.recordedCommands.any(
+            (c) => c.contains('/workspace/output/local.mp4'),
+          ),
+          isTrue,
+        );
+        expect(
+          fakeShell.recordedCommands.any((c) => c.contains('input.mp4')),
+          isFalse,
+        );
+      },
+    );
   });
+}
+
+class _RecordingShellExecutor implements WorkspaceShellExecutor {
+  final List<String> recordedCommands = [];
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+  }) async {
+    recordedCommands.add(command);
+    return WorkspaceExecResult(
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      durationMs: 1,
+      workingDir: workingDir,
+    );
+  }
+}
+
+class _FakeAndroidFfmpegShell implements WorkspaceShellExecutor {
+  final String workspaceRoot;
+  final Uint8List frameBytes;
+  final double durationSec;
+  final int framesToEmit;
+  final List<String> recordedCommands = [];
+
+  _FakeAndroidFfmpegShell({
+    required this.workspaceRoot,
+    required this.frameBytes,
+    required this.durationSec,
+    required this.framesToEmit,
+  });
+
+  @override
+  Future<WorkspaceExecResult> execute({
+    required String workspaceRoot,
+    required String command,
+    String workingDir = '.',
+    Duration timeout = const Duration(seconds: 60),
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+  }) async {
+    recordedCommands.add(command);
+    if (command.startsWith('ffprobe')) {
+      return WorkspaceExecResult(
+        exitCode: 0,
+        stdout:
+            '''
+{
+  "streams": [
+    {
+      "width": 640,
+      "height": 360,
+      "codec_name": "h264",
+      "avg_frame_rate": "30/1"
+    }
+  ],
+  "format": {
+    "duration": "$durationSec"
+  }
+}
+''',
+        stderr: '',
+        timedOut: false,
+        durationMs: 5,
+        workingDir: workingDir,
+      );
+    }
+
+    // Write fake extracted frames to the tmp/.nai_frames_* directory referenced in command
+    final match = RegExp(
+      r'/workspace/(tmp/\.nai_frames_[^/]+)/frame_',
+    ).firstMatch(command);
+    if (match != null) {
+      final relDir = match.group(1)!;
+      final absDir = Directory(p.join(workspaceRoot, relDir));
+      await absDir.create(recursive: true);
+      for (var i = 1; i <= framesToEmit; i++) {
+        final name = 'frame_${i.toString().padLeft(3, '0')}.jpg';
+        await File(
+          p.join(absDir.path, name),
+        ).writeAsBytes(frameBytes, flush: true);
+      }
+    }
+    return WorkspaceExecResult(
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      durationMs: 10,
+      workingDir: workingDir,
+    );
+  }
 }

@@ -9,33 +9,94 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * Android 无 Root 微型 Linux 沙箱管理器（PRoot + Ubuntu Base / Alpine rootfs）。
  *
  * - 利用 `jniLibs/<abi>/libproot_exec.so` 与 `libproot_loader.so`（随 `useLegacyPackaging = true`
  *   解压至可执行 `nativeLibraryDir`），配合 `PROOT_LOADER` 绕过 Android 10+ W^X 限制；
- * - 按需下载官方 rootfs（Ubuntu Base 24.04 或 Alpine 3.21）至应用私有目录并完整保留符号链接与可执行位；
+ * - 按需下载官方 rootfs（Ubuntu Base 24.04.5 或 Alpine 3.21.3）至应用私有目录并校验 HTTPS、
+ *   Content-Length 与 SHA-256 摘要，安全流式解压并完整保留符号链接与可执行位；
  * - 绑定挂载统一工作区目录至容器内 `/workspace`，供 Agent 与桌面端共用同一套 Shell + 文件工具协议。
  */
 class ProotSandboxManager(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioExecutor = Executors.newCachedThreadPool()
+    private val activeProcesses = ConcurrentHashMap<String, Process>()
+
+    private data class DownloadSpec(
+        val url: String,
+        val expectedSha256: String,
+    )
+
+    private class BoundedOutputBuffer(private val maxBytes: Int) {
+        private val out = ByteArrayOutputStream()
+        private var total = 0
+        private var truncated = false
+
+        @Synchronized
+        fun write(buf: ByteArray, offset: Int, length: Int) {
+            if (length <= 0) return
+            val remaining = maxBytes - total
+            if (remaining > 0) {
+                val toWrite = minOf(length, remaining)
+                out.write(buf, offset, toWrite)
+                total += toWrite
+            } else if (!truncated) {
+                truncated = true
+                out.write("\n...[输出已截断]...\n".toByteArray(StandardCharsets.UTF_8))
+            }
+        }
+
+        @Synchronized
+        fun toUtf8String(): String = out.toString(StandardCharsets.UTF_8.name())
+    }
 
     companion object {
         const val CHANNEL_NAME = "novelai_harness/proot_workspace"
         private const val MAX_OUTPUT_BYTES = 256 * 1024
         private const val READY_MARKER = ".novelai_rootfs_ready"
+        private const val S_IFMT = 0xF000
+        private const val S_IFREG = 0x8000
+        private const val S_IFDIR = 0x4000
+        private const val S_IFLNK = 0xA000
+        private val SHA256_HEX_REGEX = Regex("^[0-9a-fA-F]{64}$")
+
+        // 官方发行版固定 SHA-256 校验摘要（Ubuntu Base 24.04.5 / Alpine 3.21.3）
+        private const val UBUNTU_ARM64_URL =
+            "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
+        private const val UBUNTU_ARM64_SHA256 =
+            "a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2"
+
+        private const val UBUNTU_X86_64_URL =
+            "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-amd64.tar.gz"
+        private const val UBUNTU_X86_64_SHA256 =
+            "e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86"
+
+        private const val ALPINE_ARM64_URL =
+            "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.3-aarch64.tar.gz"
+        private const val ALPINE_ARM64_SHA256 =
+            "ead8a4b37867bd19e7417dd078748e2312c0aea364403d96758d63ea8ff261ea"
+
+        private const val ALPINE_X86_64_URL =
+            "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.3-x86_64.tar.gz"
+        private const val ALPINE_X86_64_SHA256 =
+            "1a694899e406ce55d32334c47ac0b2efb6c06d7e878102d1840892ad44cd5239"
     }
 
     fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -50,9 +111,10 @@ class ProotSandboxManager(private val context: Context) {
             "setupRootfs" -> {
                 val distro = normalizeDistro(call.argument<String>("distro"))
                 val customUrl = call.argument<String>("customUrl")?.trim().orEmpty()
+                val expectedSha256 = call.argument<String>("expectedSha256")?.trim().orEmpty()
                 ioExecutor.execute {
                     try {
-                        setupRootfsSync(distro, customUrl)
+                        setupRootfsSync(distro, customUrl, expectedSha256)
                         postSuccess(result, buildStatusMap(distro))
                     } catch (e: Exception) {
                         postError(result, "SETUP_FAILED", e.message ?: "初始化微型 Linux 环境失败")
@@ -78,6 +140,8 @@ class ProotSandboxManager(private val context: Context) {
                 val command = call.argument<String>("command").orEmpty()
                 val workingDir = call.argument<String>("workingDir").orEmpty()
                 val workspaceDirPath = call.argument<String>("workspaceDir").orEmpty()
+                val execId = call.argument<String>("execId")?.trim().orEmpty()
+                    .ifEmpty { UUID.randomUUID().toString() }
                 val timeoutMs = (call.argument<Number>("timeoutMs")?.toLong() ?: 60_000L)
                     .coerceIn(1_000L, 300_000L)
                 if (command.isBlank()) {
@@ -92,6 +156,7 @@ class ProotSandboxManager(private val context: Context) {
                             relativeWorkingDir = workingDir,
                             workspaceDirOverride = workspaceDirPath,
                             timeoutMs = timeoutMs,
+                            execId = execId,
                         )
                         postSuccess(result, execResult)
                     } catch (e: Exception) {
@@ -99,8 +164,40 @@ class ProotSandboxManager(private val context: Context) {
                     }
                 }
             }
+            "cancelExec" -> {
+                val execId = call.argument<String>("execId")?.trim().orEmpty()
+                val cancelled = cancelExec(execId)
+                result.success(cancelled)
+            }
+            "cancelAll" -> {
+                val count = cancelAll()
+                result.success(count)
+            }
             else -> result.notImplemented()
         }
+    }
+
+    fun cancelExec(execId: String): Boolean {
+        if (execId.isEmpty()) return false
+        val process = activeProcesses.remove(execId) ?: return false
+        process.destroyForcibly()
+        return true
+    }
+
+    fun cancelAll(): Int {
+        var count = 0
+        val keys = activeProcesses.keys.toList()
+        for (key in keys) {
+            val process = activeProcesses.remove(key) ?: continue
+            process.destroyForcibly()
+            count++
+        }
+        return count
+    }
+
+    fun shutdown() {
+        cancelAll()
+        ioExecutor.shutdownNow()
     }
 
     private fun postSuccess(result: MethodChannel.Result, value: Any?) {
@@ -137,10 +234,23 @@ class ProotSandboxManager(private val context: Context) {
     private fun prootTmpDir(): File =
         File(context.cacheDir, "proot_tmp").apply { mkdirs() }
 
+    private fun lstatTypeBits(file: File): Int? =
+        try {
+            Os.lstat(file.absolutePath).st_mode and S_IFMT
+        } catch (_: Exception) {
+            null
+        }
+
     private fun isInstalled(distro: String): Boolean {
         val dir = rootfsDirFor(distro)
-        return File(dir, READY_MARKER).isFile &&
-            (File(dir, "bin/sh").exists() || File(dir, "usr/bin/sh").exists())
+        val readyType = lstatTypeBits(File(dir, READY_MARKER))
+        if (readyType != S_IFREG) return false
+        val binShType = lstatTypeBits(File(dir, "bin/sh"))
+        val usrBinShType = lstatTypeBits(File(dir, "usr/bin/sh"))
+        return binShType == S_IFREG ||
+            binShType == S_IFLNK ||
+            usrBinShType == S_IFREG ||
+            usrBinShType == S_IFLNK
     }
 
     private fun buildStatusMap(distro: String): Map<String, Any?> {
@@ -162,38 +272,49 @@ class ProotSandboxManager(private val context: Context) {
         )
     }
 
-    private fun resolveDownloadUrl(distro: String, abi: String, customUrl: String): String {
+    private fun resolveDownloadSpec(
+        distro: String,
+        abi: String,
+        customUrl: String,
+        expectedSha256: String,
+    ): DownloadSpec {
         if (customUrl.isNotEmpty()) {
-            return customUrl
+            val normalizedHash = expectedSha256.trim().lowercase()
+            if (!SHA256_HEX_REGEX.matches(normalizedHash)) {
+                throw IllegalArgumentException(
+                    "自定义 rootfs 下载地址必须提供合法的 64 位十六进制 SHA-256 校验值。",
+                )
+            }
+            return DownloadSpec(url = customUrl, expectedSha256 = normalizedHash)
         }
         return when (distro) {
             "alpine" -> when (abi) {
-                "arm64-v8a" -> "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/aarch64/alpine-minirootfs-3.21.3-aarch64.tar.gz"
-                "x86_64" -> "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.3-x86_64.tar.gz"
+                "arm64-v8a" -> DownloadSpec(ALPINE_ARM64_URL, ALPINE_ARM64_SHA256)
+                "x86_64" -> DownloadSpec(ALPINE_X86_64_URL, ALPINE_X86_64_SHA256)
                 else -> throw IllegalStateException("不支持的设备架构: $abi")
             }
             else -> when (abi) {
-                "arm64-v8a" -> "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-arm64.tar.gz"
-                "x86_64" -> "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-amd64.tar.gz"
+                "arm64-v8a" -> DownloadSpec(UBUNTU_ARM64_URL, UBUNTU_ARM64_SHA256)
+                "x86_64" -> DownloadSpec(UBUNTU_X86_64_URL, UBUNTU_X86_64_SHA256)
                 else -> throw IllegalStateException("不支持的设备架构: $abi")
             }
         }
     }
 
-    private fun setupRootfsSync(distro: String, customUrl: String) {
+    private fun setupRootfsSync(distro: String, customUrl: String, expectedSha256: String) {
         val abi = detectSupportedAbi()
             ?: throw IllegalStateException("当前设备架构不受支持（仅支持 arm64-v8a / x86_64）。")
         if (!prootExecFile().isFile || !prootLoaderFile().isFile) {
             throw IllegalStateException("缺少 PRoot 原生运行组件（libproot_exec.so / libproot_loader.so）。")
         }
 
-        val url = resolveDownloadUrl(distro, abi, customUrl)
+        val spec = resolveDownloadSpec(distro, abi, customUrl, expectedSha256)
         val tmpArchive = File(context.cacheDir, "rootfs_${distro}_${System.currentTimeMillis()}.tar.gz")
         val stagingDir = File(rootfsBaseDir(), "${distro}_staging_${System.currentTimeMillis()}")
         val finalDir = rootfsDirFor(distro)
 
         try {
-            downloadFile(url, tmpArchive)
+            downloadFile(spec.url, tmpArchive, spec.expectedSha256)
             stagingDir.mkdirs()
             extractTarGz(tmpArchive, stagingDir)
             configureRootfs(stagingDir, distro)
@@ -256,6 +377,7 @@ class ProotSandboxManager(private val context: Context) {
         relativeWorkingDir: String,
         workspaceDirOverride: String,
         timeoutMs: Long,
+        execId: String,
     ): Map<String, Any?> {
         val prootExec = prootExecFile()
         val prootLoader = prootLoaderFile()
@@ -286,8 +408,14 @@ class ProotSandboxManager(private val context: Context) {
             File(workspaceDir, cleanRelDir).mkdirs()
         }
 
+        val safeRunDirName = execId.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(48)
+        val runTmpDir = File(prootTmpDir(), "run_${safeRunDirName}_${System.nanoTime()}").apply {
+            mkdirs()
+        }
+
         val args = mutableListOf(
             prootExec.absolutePath,
+            "--kill-on-exit",
             "--link2symlink",
             "-0",
             "-r",
@@ -320,56 +448,64 @@ class ProotSandboxManager(private val context: Context) {
         pb.directory(workspaceDir)
         val env = pb.environment()
         env["PROOT_LOADER"] = prootLoader.absolutePath
-        env["PROOT_TMP_DIR"] = prootTmpDir().absolutePath
+        env["PROOT_TMP_DIR"] = runTmpDir.absolutePath
         env["PROOT_NO_SECCOMP"] = "1"
         env["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
 
         val startMs = System.currentTimeMillis()
         val process = pb.start()
-        val stdoutBuffer = ByteArrayOutputStream()
-        val stderrBuffer = ByteArrayOutputStream()
+        activeProcesses[execId] = process
 
-        val stdoutThread = Thread { readStreamBounded(process.inputStream, stdoutBuffer, MAX_OUTPUT_BYTES) }
-        val stderrThread = Thread { readStreamBounded(process.errorStream, stderrBuffer, MAX_OUTPUT_BYTES) }
+        // 立即关闭子进程 stdin，避免等待交互输入导致命令卡死至超时
+        try {
+            process.outputStream.close()
+        } catch (_: Exception) {
+        }
+
+        val stdoutBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
+        val stderrBuffer = BoundedOutputBuffer(MAX_OUTPUT_BYTES)
+
+        val stdoutThread = Thread { readStreamBounded(process.inputStream, stdoutBuffer) }
+        val stderrThread = Thread { readStreamBounded(process.errorStream, stderrBuffer) }
         stdoutThread.start()
         stderrThread.start()
 
-        val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
-        if (!finished) {
-            process.destroyForcibly()
-            process.waitFor(2, TimeUnit.SECONDS)
-        }
-        stdoutThread.join(2_000)
-        stderrThread.join(2_000)
+        try {
+            val finished = process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+            if (!finished) {
+                process.destroyForcibly()
+                process.waitFor(2, TimeUnit.SECONDS)
+            }
+            stdoutThread.join(2_000)
+            stderrThread.join(2_000)
 
-        val durationMs = System.currentTimeMillis() - startMs
-        val exitCode = if (finished) process.exitValue() else -1
-        return mapOf(
-            "exitCode" to exitCode,
-            "stdout" to stdoutBuffer.toString(StandardCharsets.UTF_8.name()),
-            "stderr" to stderrBuffer.toString(StandardCharsets.UTF_8.name()),
-            "timedOut" to !finished,
-            "durationMs" to durationMs,
-        )
+            val durationMs = System.currentTimeMillis() - startMs
+            val exitCode = if (finished) process.exitValue() else -1
+            return mapOf(
+                "exitCode" to exitCode,
+                "stdout" to stdoutBuffer.toUtf8String(),
+                "stderr" to stderrBuffer.toUtf8String(),
+                "timedOut" to !finished,
+                "durationMs" to durationMs,
+            )
+        } finally {
+            activeProcesses.remove(execId, process)
+            if (process.isAlive) {
+                process.destroyForcibly()
+            }
+            if (runTmpDir.exists()) {
+                deleteRecursivelySafe(runTmpDir)
+            }
+        }
     }
 
-    private fun readStreamBounded(input: InputStream, output: ByteArrayOutputStream, maxBytes: Int) {
+    private fun readStreamBounded(input: InputStream, output: BoundedOutputBuffer) {
         try {
             val buf = ByteArray(8192)
-            var total = 0
-            var truncated = false
             while (true) {
                 val n = input.read(buf)
                 if (n < 0) break
-                val remaining = maxBytes - total
-                if (remaining > 0) {
-                    val toWrite = minOf(n, remaining)
-                    output.write(buf, 0, toWrite)
-                    total += toWrite
-                } else if (!truncated) {
-                    truncated = true
-                    output.write("\n...[输出已截断]...\n".toByteArray(StandardCharsets.UTF_8))
-                }
+                output.write(buf, 0, n)
             }
         } catch (_: Exception) {
             // 进程被超时终止时流关闭属预期行为
@@ -381,11 +517,24 @@ class ProotSandboxManager(private val context: Context) {
         }
     }
 
-    private fun downloadFile(urlString: String, target: File) {
-        var currentUrl = urlString
+    private fun downloadFile(urlString: String, target: File, expectedSha256: String) {
+        val normalizedExpected = expectedSha256.trim().lowercase()
+        if (!SHA256_HEX_REGEX.matches(normalizedExpected)) {
+            throw IllegalArgumentException("无效的 SHA-256 校验值")
+        }
+
+        var currentUrl = urlString.trim()
         var redirects = 0
         while (redirects < 6) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            val parsedUrl = URL(currentUrl)
+            if (!parsedUrl.protocol.equals("https", ignoreCase = true)) {
+                throw SecurityException("拒绝非 HTTPS rootfs 下载地址: $currentUrl")
+            }
+            val rawConn = parsedUrl.openConnection()
+            if (rawConn !is HttpsURLConnection) {
+                throw SecurityException("rootfs 下载连接必须使用 HTTPS: $currentUrl")
+            }
+            val conn = rawConn.apply {
                 connectTimeout = 20_000
                 readTimeout = 120_000
                 instanceFollowRedirects = false
@@ -396,13 +545,23 @@ class ProotSandboxManager(private val context: Context) {
                 if (code in 300..399) {
                     val location = conn.getHeaderField("Location")
                         ?: throw IllegalStateException("下载重定向缺少 Location 头 (HTTP $code)")
-                    currentUrl = URL(URL(currentUrl), location).toString()
+                    val nextUrl = URL(parsedUrl, location)
+                    if (!nextUrl.protocol.equals("https", ignoreCase = true)) {
+                        throw SecurityException("拒绝降级至非 HTTPS 的重定向目标: $nextUrl")
+                    }
+                    currentUrl = nextUrl.toString()
                     redirects++
                     continue
                 }
                 if (code !in 200..299) {
                     throw IllegalStateException("下载 Linux rootfs 失败 (HTTP $code): $currentUrl")
                 }
+
+                val expectedLength =
+                    conn.getHeaderField("Content-Length")?.trim()?.toLongOrNull() ?: -1L
+                val digest = MessageDigest.getInstance("SHA-256")
+                var totalBytes = 0L
+
                 BufferedInputStream(conn.inputStream).use { input ->
                     FileOutputStream(target).use { output ->
                         val buf = ByteArray(32 * 1024)
@@ -410,8 +569,25 @@ class ProotSandboxManager(private val context: Context) {
                             val read = input.read(buf)
                             if (read < 0) break
                             output.write(buf, 0, read)
+                            digest.update(buf, 0, read)
+                            totalBytes += read
                         }
                     }
+                }
+
+                if (expectedLength >= 0L && totalBytes != expectedLength) {
+                    target.delete()
+                    throw IOException(
+                        "rootfs 下载长度不匹配: 预期 $expectedLength 字节，实际 $totalBytes 字节",
+                    )
+                }
+
+                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actualSha256.equals(normalizedExpected, ignoreCase = true)) {
+                    target.delete()
+                    throw SecurityException(
+                        "rootfs SHA-256 校验失败: 预期 $normalizedExpected，实际 $actualSha256",
+                    )
                 }
                 return
             } finally {
@@ -419,6 +595,68 @@ class ProotSandboxManager(private val context: Context) {
             }
         }
         throw IllegalStateException("下载 Linux rootfs 重定向次数过多")
+    }
+
+    private fun isWithinCanonicalRoot(canonicalRoot: String, candidateCanonical: String): Boolean =
+        candidateCanonical == canonicalRoot ||
+            candidateCanonical.startsWith("$canonicalRoot${File.separator}")
+
+    private fun validateRelativeTarPath(rawPath: String, kind: String): List<String> {
+        if (rawPath.indexOf('\u0000') >= 0) {
+            throw SecurityException("TAR $kind 包含非法 NUL 字节")
+        }
+        val normalized = rawPath.replace('\\', '/').removePrefix("./").trimStart('/')
+        if (normalized.isEmpty() || normalized == ".") {
+            return emptyList()
+        }
+        val segments = normalized.split('/').filter { it.isNotEmpty() && it != "." }
+        if (segments.any { it == ".." }) {
+            throw SecurityException("TAR $kind 包含非法路径穿越片段 (..): $rawPath")
+        }
+        return segments
+    }
+
+    private fun resolveSafeTarOutputFile(
+        destDir: File,
+        canonicalDest: String,
+        segments: List<String>,
+        createParents: Boolean,
+    ): File {
+        var current = destDir
+        val parentSegments = if (segments.size > 1) segments.subList(0, segments.size - 1) else emptyList()
+        for (segment in parentSegments) {
+            current = File(current, segment)
+            val existingType = lstatTypeBits(current)
+            if (existingType != null) {
+                val resolved = current.canonicalPath
+                if (!isWithinCanonicalRoot(canonicalDest, resolved)) {
+                    throw SecurityException("TAR 条目父路径越出解压根目录: ${segments.joinToString("/")}")
+                }
+            } else if (createParents) {
+                if (!current.mkdir() && !current.isDirectory) {
+                    throw IOException("无法创建 TAR 解压父目录: ${current.absolutePath}")
+                }
+                val resolved = current.canonicalPath
+                if (!isWithinCanonicalRoot(canonicalDest, resolved)) {
+                    throw SecurityException("TAR 条目父路径越出解压根目录: ${segments.joinToString("/")}")
+                }
+            }
+        }
+
+        val outFile = File(current, segments.last())
+        val parentCanonical = (outFile.parentFile ?: destDir).canonicalPath
+        if (!isWithinCanonicalRoot(canonicalDest, parentCanonical)) {
+            throw SecurityException("TAR 条目父目录越出解压根目录: ${segments.joinToString("/")}")
+        }
+        // 若目标已存在且不是符号链接，也校验其真实路径未越界
+        val outType = lstatTypeBits(outFile)
+        if (outType != null && outType != S_IFLNK) {
+            val outCanonical = outFile.canonicalPath
+            if (!isWithinCanonicalRoot(canonicalDest, outCanonical)) {
+                throw SecurityException("TAR 条目目标路径越出解压根目录: ${segments.joinToString("/")}")
+            }
+        }
+        return outFile
     }
 
     /**
@@ -433,11 +671,19 @@ class ProotSandboxManager(private val context: Context) {
         var paxPath: String? = null
         var paxLinkPath: String? = null
         var paxSize: Long? = null
+        var sawZeroBlock = false
 
         GZIPInputStream(BufferedInputStream(FileInputStream(archive))).use { tar ->
             while (true) {
                 val readHeader = readFully(tar, header, 0, 512)
-                if (readHeader < 512 || isAllZero(header)) {
+                if (readHeader == 0) {
+                    throw EOFException("TAR 归档意外提前结束（缺少全零结束块）")
+                }
+                if (readHeader < 512) {
+                    throw EOFException("TAR 文件头不完整（仅读取 $readHeader / 512 字节）")
+                }
+                if (isAllZero(header)) {
+                    sawZeroBlock = true
                     break
                 }
 
@@ -449,6 +695,9 @@ class ProotSandboxManager(private val context: Context) {
                 val mode = parseOctal(header, 100, 8)
                 val rawSize = parseTarSize(header, 124, 12)
                 val entrySize = paxSize ?: rawSize
+                if (entrySize < 0L) {
+                    throw IOException("TAR 条目大小非法: $entrySize")
+                }
 
                 if (typeFlag == 'L' || typeFlag == 'K') {
                     val data = readExactBytes(tar, entrySize)
@@ -469,7 +718,7 @@ class ProotSandboxManager(private val context: Context) {
                     continue
                 }
 
-                val entryPath = (paxPath ?: gnuLongName ?: baseName).removePrefix("./").trimStart('/')
+                val rawEntryPath = paxPath ?: gnuLongName ?: baseName
                 val linkTarget = paxLinkPath ?: gnuLongLink ?: rawLinkName
                 gnuLongName = null
                 gnuLongLink = null
@@ -477,42 +726,65 @@ class ProotSandboxManager(private val context: Context) {
                 paxLinkPath = null
                 paxSize = null
 
-                if (entryPath.isEmpty() || entryPath == ".") {
+                val segments = validateRelativeTarPath(rawEntryPath, "条目路径")
+                if (segments.isEmpty()) {
                     skipBytes(tar, entrySize)
                     skipTarPadding(tar, entrySize)
                     continue
                 }
 
-                val outFile = File(destDir, entryPath)
-                val parentCanonical = (outFile.parentFile ?: destDir).apply { mkdirs() }.canonicalPath
-                if (parentCanonical != canonicalDest &&
-                    !parentCanonical.startsWith("$canonicalDest${File.separator}")
-                ) {
-                    skipBytes(tar, entrySize)
-                    skipTarPadding(tar, entrySize)
-                    continue
-                }
+                val outFile = resolveSafeTarOutputFile(
+                    destDir = destDir,
+                    canonicalDest = canonicalDest,
+                    segments = segments,
+                    createParents = true,
+                )
 
                 when (typeFlag) {
                     '5' -> {
-                        outFile.mkdirs()
+                        if (lstatTypeBits(outFile) == S_IFLNK) {
+                            throw SecurityException("拒绝将 TAR 目录解压至已有符号链接: $rawEntryPath")
+                        }
+                        if (!outFile.exists() && !outFile.mkdirs()) {
+                            throw IOException("无法创建 TAR 目录: ${outFile.absolutePath}")
+                        }
+                        if (!isWithinCanonicalRoot(canonicalDest, outFile.canonicalPath)) {
+                            throw SecurityException("TAR 目录越出解压根目录: $rawEntryPath")
+                        }
                         applyPermissions(outFile, mode)
                     }
                     '2' -> {
+                        if (linkTarget.indexOf('\u0000') >= 0) {
+                            throw SecurityException("TAR 符号链接目标包含非法 NUL 字节")
+                        }
                         deletePathEvenIfBrokenSymlink(outFile)
                         Os.symlink(linkTarget, outFile.absolutePath)
                     }
                     '1' -> {
-                        val normalizedTarget = linkTarget.removePrefix("./").trimStart('/')
-                        val targetFile = File(destDir, normalizedTarget)
+                        val targetSegments = validateRelativeTarPath(linkTarget, "硬链接目标")
+                        if (targetSegments.isEmpty()) {
+                            throw SecurityException("TAR 硬链接目标不能为空: $rawEntryPath")
+                        }
+                        val targetFile = resolveSafeTarOutputFile(
+                            destDir = destDir,
+                            canonicalDest = canonicalDest,
+                            segments = targetSegments,
+                            createParents = false,
+                        )
+                        val targetType = lstatTypeBits(targetFile)
+                        if (targetType != S_IFREG) {
+                            throw SecurityException("TAR 硬链接目标必须为解压目录内的普通文件: $linkTarget")
+                        }
+                        val targetCanonical = targetFile.canonicalPath
+                        if (!isWithinCanonicalRoot(canonicalDest, targetCanonical)) {
+                            throw SecurityException("TAR 硬链接目标越出解压根目录: $linkTarget")
+                        }
                         deletePathEvenIfBrokenSymlink(outFile)
                         try {
                             Os.link(targetFile.absolutePath, outFile.absolutePath)
                         } catch (_: Exception) {
-                            if (targetFile.isFile) {
-                                targetFile.copyTo(outFile, overwrite = true)
-                                applyPermissions(outFile, mode)
-                            }
+                            targetFile.copyTo(outFile, overwrite = true)
+                            applyPermissions(outFile, mode)
                         }
                     }
                     '0', '\u0000' -> {
@@ -533,6 +805,15 @@ class ProotSandboxManager(private val context: Context) {
                     skipBytes(tar, entrySize)
                     skipTarPadding(tar, entrySize)
                 }
+            }
+
+            if (!sawZeroBlock) {
+                throw EOFException("TAR 归档缺少全零结束块")
+            }
+            // 排空剩余 GZIP 流以强制校验 GZIP 尾部 CRC32 与 ISIZE
+            val drainBuf = ByteArray(4096)
+            while (tar.read(drainBuf) >= 0) {
+                // drain to EOF
             }
         }
     }
@@ -615,9 +896,15 @@ class ProotSandboxManager(private val context: Context) {
     }
 
     private fun readExactBytes(input: InputStream, length: Long): ByteArray {
-        val len = length.toInt().coerceAtLeast(0)
+        if (length < 0L || length > Int.MAX_VALUE.toLong()) {
+            throw IOException("TAR 扩展数据块长度非法: $length")
+        }
+        val len = length.toInt()
         val out = ByteArray(len)
-        readFully(input, out, 0, len)
+        val read = readFully(input, out, 0, len)
+        if (read < len) {
+            throw EOFException("TAR 扩展数据块被截断（仅读取 $read / $len 字节）")
+        }
         return out
     }
 
@@ -627,7 +914,9 @@ class ProotSandboxManager(private val context: Context) {
         while (remaining > 0) {
             val toRead = minOf(buf.size.toLong(), remaining).toInt()
             val n = input.read(buf, 0, toRead)
-            if (n < 0) break
+            if (n < 0) {
+                throw EOFException("TAR 文件内容被截断（剩余 $remaining 字节未读取）")
+            }
             output.write(buf, 0, n)
             remaining -= n
         }
@@ -638,7 +927,9 @@ class ProotSandboxManager(private val context: Context) {
         val buf = ByteArray(4096)
         while (remaining > 0) {
             val n = input.read(buf, 0, minOf(buf.size.toLong(), remaining).toInt())
-            if (n < 0) break
+            if (n < 0) {
+                throw EOFException("TAR 跳过数据块时遇到意外 EOF（剩余 $remaining 字节）")
+            }
             remaining -= n
         }
     }
@@ -659,17 +950,12 @@ class ProotSandboxManager(private val context: Context) {
     }
 
     private fun deleteRecursivelySafe(root: File) {
-        try {
-            val stat = Os.lstat(root.absolutePath)
-            val isSymlink = (stat.st_mode and 0xF000) == 0xA000
-            if (isSymlink) {
-                Os.remove(root.absolutePath)
-                return
-            }
-        } catch (_: Exception) {
+        val typeBits = lstatTypeBits(root) ?: return
+        if (typeBits == S_IFLNK) {
+            deletePathEvenIfBrokenSymlink(root)
             return
         }
-        if (root.isDirectory) {
+        if (typeBits == S_IFDIR) {
             root.listFiles()?.forEach { child -> deleteRecursivelySafe(child) }
         }
         deletePathEvenIfBrokenSymlink(root)
@@ -686,11 +972,11 @@ class ProotSandboxManager(private val context: Context) {
             } catch (_: Exception) {
                 continue
             }
-            val typeBits = stat.st_mode and 0xF000
-            if (typeBits == 0xA000) continue
-            if (typeBits == 0x4000) {
+            val typeBits = stat.st_mode and S_IFMT
+            if (typeBits == S_IFLNK) continue
+            if (typeBits == S_IFDIR) {
                 current.listFiles()?.forEach { stack.add(it) }
-            } else if (typeBits == 0x8000) {
+            } else if (typeBits == S_IFREG) {
                 total += stat.st_size
             }
         }

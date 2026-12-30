@@ -39,11 +39,12 @@ class WorkspaceProjectService {
 
   static const List<String> tempFileExtensions = ['.tmp', '.pyc', '.pyo'];
 
-  /// 校验项目名称是否合法（防路径穿越、非法字符与 Windows 保留设备名）
+  /// 校验项目名称是否合法（防路径穿越、隐藏目录、非法字符与 Windows 保留设备名）
   static bool isValidProjectName(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty ||
         trimmed.length > 48 ||
+        trimmed.startsWith('.') ||
         trimmed == '.' ||
         trimmed == '..' ||
         trimmed.endsWith('.') ||
@@ -81,19 +82,34 @@ class WorkspaceProjectService {
     return dir.path;
   }
 
-  /// 列出工作区根目录下全部项目及各自的文件数、总体积、临时垃圾体积与修改时间
+  /// 列出工作区根目录下全部项目及各自的文件数、总体积、临时垃圾体积与修改时间。
+  ///
+  /// 默认只读预览（[createIfMissing] 为 `false`），不会在磁盘创建不存在的工作区根目录或项目目录；
+  /// 仅当显式传入 `createIfMissing: true` 时才自动创建根目录与当前激活项目目录。
   Future<List<WorkspaceProjectInfo>> listProjects({
     required String workspaceDirectory,
     required String activeProject,
+    bool createIfMissing = false,
   }) async {
     final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
       configuredDirectory: workspaceDirectory,
+      createIfMissing: createIfMissing,
     );
     final safeActive = normalizeProjectName(activeProject);
-    await resolveActiveProjectRoot(
-      workspaceDirectory: workspaceDirectory,
-      activeProject: safeActive,
-    );
+    if (createIfMissing) {
+      await resolveActiveProjectRoot(
+        workspaceDirectory: workspaceDirectory,
+        activeProject: safeActive,
+      );
+    }
+
+    final entityType = await FileSystemEntity.type(baseRoot, followLinks: true);
+    if (entityType == FileSystemEntityType.notFound) {
+      return const [];
+    }
+    if (entityType != FileSystemEntityType.directory) {
+      throw FileSystemException('工作区路径不是有效目录', baseRoot);
+    }
 
     final baseDir = Directory(baseRoot);
     final projects = <WorkspaceProjectInfo>[];
@@ -151,21 +167,36 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
+    final targetPath = await _resolveExistingProjectRoot(
+      workspaceDirectory: workspaceDirectory,
+      name: name,
+    );
+    if (targetPath == null) return;
+    final dir = Directory(targetPath);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+  }
+
+  Future<String?> _resolveExistingProjectRoot({
+    required String workspaceDirectory,
+    required String name,
+  }) async {
     final trimmed = name.trim();
     if (!isValidProjectName(trimmed)) {
       throw FormatException('项目名称不合法: $name');
     }
     final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
       configuredDirectory: workspaceDirectory,
+      createIfMissing: false,
     );
-    final targetPath = WorkspacePathGuard.resolveContainedPath(
+    if (!await Directory(baseRoot).exists()) {
+      return null;
+    }
+    return WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: baseRoot,
       relativePath: trimmed,
     );
-    final dir = Directory(targetPath);
-    if (await dir.exists()) {
-      await dir.delete(recursive: true);
-    }
   }
 
   /// 清空指定项目内全部文件与子目录（保留项目根目录本身）
@@ -173,11 +204,17 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: name,
+      name: name,
     );
+    if (projectRoot == null) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
     final dir = Directory(projectRoot);
+    if (!await dir.exists()) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
     var removedCount = 0;
     var freedBytes = 0;
 
@@ -199,11 +236,39 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: name,
+      name: name,
     );
-    return _cleanTempJunkInDir(Directory(projectRoot));
+    if (projectRoot == null) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
+    final dir = Directory(projectRoot);
+    if (!await dir.exists()) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
+    return _cleanTempJunkInDir(dir);
+  }
+
+  /// 检查指定项目内的相对子目录是否存在
+  Future<bool> projectDirExists({
+    required String workspaceDirectory,
+    required String projectName,
+    String relativeDir = '.',
+  }) async {
+    final projectRoot = await _resolveExistingProjectRoot(
+      workspaceDirectory: workspaceDirectory,
+      name: projectName,
+    );
+    if (projectRoot == null || !await Directory(projectRoot).exists()) {
+      return false;
+    }
+    final targetPath = WorkspacePathGuard.resolveContainedPath(
+      workspaceRoot: projectRoot,
+      relativePath: relativeDir,
+      allowRoot: true,
+    );
+    return Directory(targetPath).exists();
   }
 
   /// 列出指定项目内某层目录的子项（文件夹排前，同类按大小降序再按名称排序）
@@ -212,10 +277,13 @@ class WorkspaceProjectService {
     required String projectName,
     String relativeDir = '.',
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: projectName,
+      name: projectName,
     );
+    if (projectRoot == null || !await Directory(projectRoot).exists()) {
+      return const [];
+    }
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativeDir,
@@ -259,13 +327,15 @@ class WorkspaceProjectService {
     required String projectName,
     required String relativePath,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: projectName,
+      name: projectName,
     );
+    if (projectRoot == null || !await Directory(projectRoot).exists()) return;
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativePath,
+      followLeafSymlink: false,
     );
     final type = FileSystemEntity.typeSync(targetPath, followLinks: false);
     if (type == FileSystemEntityType.notFound) return;

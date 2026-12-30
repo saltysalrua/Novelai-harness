@@ -62,6 +62,8 @@ class AgentHarness {
   final ContextMemory memory = ContextMemory();
   void Function()? onContextChanged;
   void Function()? onMessagesUpdated;
+  void Function()? onRunStarted;
+  void Function()? onRunEnded;
   void Function(TokenUsage usage, String model)? onCompactionUsage;
   Future<CompactionEvent?>? _pendingCompaction;
   bool _pendingCompactionForced = false;
@@ -279,6 +281,7 @@ class AgentHarness {
     if (_activeRun != null) throw StateError('Agent 已在运行');
     final run = _HarnessRun();
     _activeRun = run;
+    onRunStarted?.call();
     return _send(
       userText,
       temperature: temperature,
@@ -300,6 +303,7 @@ class AgentHarness {
     if (_activeRun != null) throw StateError('Agent 已在运行');
     final run = _HarnessRun();
     _activeRun = run;
+    onRunStarted?.call();
     return _retryLastTurn(
       temperature: temperature,
       retryUntilSuccess: retryUntilSuccess,
@@ -716,7 +720,10 @@ class AgentHarness {
       _inputQueue.clear();
       _activeAllowedToolNames = null;
       run.cancel();
-      if (identical(_activeRun, run)) _activeRun = null;
+      if (identical(_activeRun, run)) {
+        _activeRun = null;
+        onRunEnded?.call();
+      }
       onContextChanged?.call();
     }
   }

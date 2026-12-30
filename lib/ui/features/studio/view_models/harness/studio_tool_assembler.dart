@@ -146,10 +146,31 @@ abstract interface class StudioToolAssemblerHost {
   void requestGlobalNotify();
 }
 
+class _PinnedWorkspaceRootState {
+  ({String workspaceDirectory, String activeProject})? pinnedConfig;
+  Future<String>? pinnedRootFuture;
+
+  void pin(String workspaceDirectory, String activeProject) {
+    pinnedConfig = (
+      workspaceDirectory: workspaceDirectory,
+      activeProject: activeProject,
+    );
+    pinnedRootFuture = null;
+  }
+
+  void clear() {
+    pinnedConfig = null;
+    pinnedRootFuture = null;
+  }
+}
+
 /// 纯装配器：负责同步技能注册表、构建并注册全部内置/自定义/MCP 工具、
 /// 以及按配置重建主 LLM Provider 与后台压缩 Provider。
 class StudioToolAssembler {
   const StudioToolAssembler._();
+
+  static final Expando<_PinnedWorkspaceRootState> _pinnedRoots =
+      Expando<_PinnedWorkspaceRootState>('StudioToolAssemblerPinnedWorkspace');
 
   static bool canCreateChatProvider(LlmProviderConfig provider) =>
       provider.apiKey.trim().isNotEmpty ||
@@ -267,11 +288,42 @@ class StudioToolAssembler {
         onGenerated: handleAgentGenerated,
       ),
     );
-    Future<String> resolveWorkspaceRoot() =>
-        WorkspaceProjectService.instance.resolveActiveProjectRoot(
-          workspaceDirectory: host.config.workspaceDirectory,
-          activeProject: host.config.workspaceActiveProject,
-        );
+    final rootPin =
+        _pinnedRoots[harness] ??
+        (_pinnedRoots[harness] = _PinnedWorkspaceRootState());
+    harness.onRunStarted = () {
+      rootPin.pin(
+        host.config.workspaceDirectory,
+        host.config.workspaceActiveProject,
+      );
+    };
+    harness.onRunEnded = rootPin.clear;
+    if (!harness.isRunning) {
+      rootPin.clear();
+    }
+
+    Future<String> resolveWorkspaceRoot() {
+      if (harness.isRunning) {
+        final cfg =
+            rootPin.pinnedConfig ??
+            (
+              workspaceDirectory: host.config.workspaceDirectory,
+              activeProject: host.config.workspaceActiveProject,
+            );
+        rootPin.pinnedConfig = cfg;
+        return rootPin.pinnedRootFuture ??= WorkspaceProjectService.instance
+            .resolveActiveProjectRoot(
+              workspaceDirectory: cfg.workspaceDirectory,
+              activeProject: cfg.activeProject,
+            );
+      }
+      rootPin.clear();
+      return WorkspaceProjectService.instance.resolveActiveProjectRoot(
+        workspaceDirectory: host.config.workspaceDirectory,
+        activeProject: host.config.workspaceActiveProject,
+      );
+    }
+
     registry.register(
       WorkspaceFilesTool(resolveWorkspaceRoot: resolveWorkspaceRoot),
     );
