@@ -1,4 +1,15 @@
+import 'dart:io';
+
 import 'package:novelai_harness/data/models/workspace_models.dart';
+
+/// 终端 Shell 语法方言（用于按目标平台准确解析引号、转义与高危结构）
+enum WorkspaceShellDialect {
+  posix,
+  powershell;
+
+  static WorkspaceShellDialect get platformDefault =>
+      Platform.isWindows ? powershell : posix;
+}
 
 /// 单条命令的静态策略分析结果
 class WorkspaceCommandAnalysis {
@@ -24,6 +35,7 @@ class WorkspaceCommandAnalysis {
 /// - `allowAll`：始终允许
 abstract final class WorkspaceCommandPolicy {
   static const Set<String> _highRiskExecutables = {
+    // 破坏性文件系统与系统管理命令
     'rm',
     'rmdir',
     'del',
@@ -50,6 +62,26 @@ abstract final class WorkspaceCommandPolicy {
     'stop-process',
     'killall',
     'pkill',
+    // 动态执行内建与子 Shell 启动器
+    'eval',
+    'exec',
+    'source',
+    '.',
+    'xargs',
+    'sh',
+    'bash',
+    'zsh',
+    'dash',
+    'ash',
+    'cmd',
+    'powershell',
+    'pwsh',
+    'iex',
+    'invoke-expression',
+    'invoke-command',
+    'icm',
+    'start-process',
+    'saps',
   };
 
   static final RegExp _envAssignmentPattern = RegExp(
@@ -66,10 +98,19 @@ abstract final class WorkspaceCommandPolicy {
     caseSensitive: false,
   );
 
-  static final RegExp _commandSubstitutionPattern = RegExp(r'\$\(|`');
+  static final RegExp _standaloneRedirectPattern = RegExp(
+    r'^(?:\d*>>?|\d*<<?<?|&>>?|>&|<&)$',
+  );
+
+  static final RegExp _attachedRedirectPattern = RegExp(
+    r'^(?:\d*>>?|\d*<<?<?|&>>?)(?:&\d+|&-|\S+)$',
+  );
 
   /// 解析命令中的基础可执行程序列表与高危特征
-  static WorkspaceCommandAnalysis analyze(String command) {
+  static WorkspaceCommandAnalysis analyze(
+    String command, {
+    WorkspaceShellDialect? dialect,
+  }) {
     final trimmed = command.trim();
     if (trimmed.isEmpty) {
       return const WorkspaceCommandAnalysis(
@@ -79,48 +120,35 @@ abstract final class WorkspaceCommandPolicy {
       );
     }
 
-    final segments = _splitCommandSegments(trimmed);
+    final resolvedDialect = dialect ?? WorkspaceShellDialect.platformDefault;
+    final split = _splitCommandSegments(trimmed, resolvedDialect);
     final executables = <String>{};
     String? highRiskReason;
 
-    if (_encodedPowerShellPattern.hasMatch(trimmed)) {
+    if (split.hasUnclosedQuote) {
+      highRiskReason = '包含未闭合的引号';
+    } else if (split.hasHighRiskSyntax) {
+      highRiskReason = split.highRiskSyntaxReason;
+    } else if (_encodedPowerShellPattern.hasMatch(trimmed)) {
       highRiskReason = '包含编码命令参数 (-EncodedCommand)';
     } else if (_pipeToShellPattern.hasMatch(trimmed)) {
       highRiskReason = '包含管道直接送入解释器执行';
-    } else if (_commandSubstitutionPattern.hasMatch(trimmed)) {
-      highRiskReason = '包含命令替换子表达式';
     }
 
-    for (final segment in segments) {
-      final tokens = _tokenizeSegment(segment);
+    for (final segment in split.segments) {
+      final tokenized = _tokenizeSegment(segment, resolvedDialect);
+      if (tokenized.hasUnclosedQuote && highRiskReason == null) {
+        highRiskReason = '包含未闭合的引号';
+      }
+      final tokens = tokenized.tokens;
       if (tokens.isEmpty) continue;
 
-      var idx = 0;
-      while (idx < tokens.length &&
-          _envAssignmentPattern.hasMatch(tokens[idx])) {
-        idx++;
+      final extracted = _extractExecutableFromTokens(tokens);
+      if (extracted.highRiskReason != null && highRiskReason == null) {
+        highRiskReason = extracted.highRiskReason;
       }
-      // 跳过 env / command / time / nohup 等常见包装前缀
-      while (idx < tokens.length) {
-        final normalized = _normalizeExecutable(tokens[idx]);
-        if (normalized == 'env' ||
-            normalized == 'command' ||
-            normalized == 'time' ||
-            normalized == 'nohup') {
-          idx++;
-          while (idx < tokens.length &&
-              (tokens[idx].startsWith('-') ||
-                  _envAssignmentPattern.hasMatch(tokens[idx]))) {
-            idx++;
-          }
-          continue;
-        }
-        break;
-      }
-
-      if (idx >= tokens.length) continue;
-      final exe = _normalizeExecutable(tokens[idx]);
-      if (exe.isEmpty) continue;
+      final exe = extracted.executable;
+      if (exe == null || exe.isEmpty) continue;
       executables.add(exe);
 
       if (highRiskReason == null && _highRiskExecutables.contains(exe)) {
@@ -145,11 +173,12 @@ abstract final class WorkspaceCommandPolicy {
     required WorkspaceApprovalMode mode,
     required String command,
     required Iterable<String> approvedCommands,
+    WorkspaceShellDialect? dialect,
   }) {
     if (mode == WorkspaceApprovalMode.allowAll) return false;
     if (mode == WorkspaceApprovalMode.askAlways) return true;
 
-    final analysis = analyze(command);
+    final analysis = analyze(command, dialect: dialect);
     if (analysis.isHighRisk || analysis.executables.isEmpty) {
       return true;
     }
@@ -176,6 +205,156 @@ abstract final class WorkspaceCommandPolicy {
     return sorted;
   }
 
+  static ({String? executable, String? highRiskReason})
+  _extractExecutableFromTokens(List<String> tokens) {
+    var idx = 0;
+    String? highRiskReason;
+
+    void skipLeadingEnvAndRedirects() {
+      while (idx < tokens.length) {
+        final token = tokens[idx];
+        if (_envAssignmentPattern.hasMatch(token)) {
+          idx++;
+          continue;
+        }
+        if (_standaloneRedirectPattern.hasMatch(token)) {
+          // 跳过重定向符及其目标文件名
+          idx += (idx + 1 < tokens.length) ? 2 : 1;
+          continue;
+        }
+        if (_attachedRedirectPattern.hasMatch(token)) {
+          idx++;
+          continue;
+        }
+        break;
+      }
+    }
+
+    skipLeadingEnvAndRedirects();
+
+    // 跳过 env / command / time / nohup 等常见包装前缀及其合法参数
+    while (idx < tokens.length) {
+      final normalized = _normalizeExecutable(tokens[idx]);
+      if (normalized == 'env') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (_envAssignmentPattern.hasMatch(tok)) {
+            idx++;
+            continue;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-i' ||
+              tok == '-0' ||
+              tok == '--ignore-environment' ||
+              tok == '--null') {
+            idx++;
+            continue;
+          }
+          if (tok == '-u' ||
+              tok == '--unset' ||
+              tok == '-C' ||
+              tok == '--chdir' ||
+              tok == '-P' ||
+              tok == '-a') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--unset=') || tok.startsWith('--chdir=')) {
+            idx++;
+            continue;
+          }
+          // env -S / --split-string 或无法识别的包装参数一律按高危处理
+          highRiskReason ??= '包含未受支持的包装命令参数 (env $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
+      if (normalized == 'command') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-p' || tok == '-v' || tok == '-V') {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (command $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
+      if (normalized == 'time') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          if (tok == '-p' || tok == '-v' || tok == '-a' || tok == '--verbose') {
+            idx++;
+            continue;
+          }
+          if (tok == '-o' ||
+              tok == '-f' ||
+              tok == '--output' ||
+              tok == '--format') {
+            idx += (idx + 1 < tokens.length) ? 2 : 1;
+            continue;
+          }
+          if (tok.startsWith('--output=') || tok.startsWith('--format=')) {
+            idx++;
+            continue;
+          }
+          highRiskReason ??= '包含未受支持的包装命令参数 (time $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
+      if (normalized == 'nohup') {
+        idx++;
+        while (idx < tokens.length) {
+          final tok = tokens[idx];
+          if (tok == '--') {
+            idx++;
+            break;
+          }
+          if (!tok.startsWith('-') || tok == '-') break;
+          highRiskReason ??= '包含未受支持的包装命令参数 (nohup $tok)';
+          idx++;
+        }
+        skipLeadingEnvAndRedirects();
+        continue;
+      }
+
+      break;
+    }
+
+    if (idx >= tokens.length) {
+      return (executable: null, highRiskReason: highRiskReason);
+    }
+    return (
+      executable: _normalizeExecutable(tokens[idx]),
+      highRiskReason: highRiskReason,
+    );
+  }
+
   static String _normalizeExecutable(String token) {
     var s = token.trim();
     if ((s.startsWith('"') && s.endsWith('"')) ||
@@ -195,12 +374,22 @@ abstract final class WorkspaceCommandPolicy {
     return s;
   }
 
-  static List<String> _splitCommandSegments(String command) {
+  static ({
+    List<String> segments,
+    bool hasUnclosedQuote,
+    bool hasHighRiskSyntax,
+    String? highRiskSyntaxReason,
+  })
+  _splitCommandSegments(String command, WorkspaceShellDialect dialect) {
     final segments = <String>[];
     final current = StringBuffer();
     var inSingle = false;
     var inDouble = false;
     var escaped = false;
+    String? highRiskSyntaxReason;
+
+    final isPosix = dialect == WorkspaceShellDialect.posix;
+    final escapeChar = isPosix ? '\\' : '`';
 
     for (var i = 0; i < command.length; i++) {
       final ch = command[i];
@@ -209,27 +398,74 @@ abstract final class WorkspaceCommandPolicy {
         escaped = false;
         continue;
       }
-      if (ch == '\\' && !inSingle) {
+
+      // 识别命令替换：单引号外（含双引号内）的 $( 与 POSIX 反引号
+      if (!inSingle) {
+        if (ch == r'$' && i + 1 < command.length && command[i + 1] == '(') {
+          highRiskSyntaxReason ??= '包含命令替换子表达式';
+        } else if (isPosix && ch == '`') {
+          highRiskSyntaxReason ??= '包含命令替换子表达式';
+        }
+      }
+
+      if (ch == escapeChar && !inSingle) {
         escaped = true;
         current.write(ch);
         continue;
       }
+
       if (ch == "'" && !inDouble) {
+        // PowerShell 单引号内连续两个单引号 '' 表示字面单引号
+        if (!isPosix &&
+            inSingle &&
+            i + 1 < command.length &&
+            command[i + 1] == "'") {
+          current.write("''");
+          i++;
+          continue;
+        }
         inSingle = !inSingle;
         current.write(ch);
         continue;
       }
+
       if (ch == '"' && !inSingle) {
+        // PowerShell 双引号内连续两个双引号 "" 表示字面双引号
+        if (!isPosix &&
+            inDouble &&
+            i + 1 < command.length &&
+            command[i + 1] == '"') {
+          current.write('""');
+          i++;
+          continue;
+        }
         inDouble = !inDouble;
         current.write(ch);
         continue;
       }
+
       if (!inSingle && !inDouble) {
+        // 引号外的子 Shell (...)、进程替换 <(...)/>(...) 与脚本块 {...}
+        if ((ch == '<' || ch == '>') &&
+            i + 1 < command.length &&
+            command[i + 1] == '(') {
+          highRiskSyntaxReason ??= '包含进程替换子表达式';
+        } else if (ch == '(' || ch == ')') {
+          highRiskSyntaxReason ??= '包含子 Shell 表达式';
+        } else if (ch == '{' || ch == '}') {
+          highRiskSyntaxReason ??= '包含脚本块表达式';
+        }
+
+        // 避免将 2>&1 / >&2 / <&0 误拆为后台分隔符
+        final isRedirectAmp =
+            ch == '&' &&
+            i > 0 &&
+            (command[i - 1] == '>' || command[i - 1] == '<');
         final isSep =
             ch == ';' ||
             ch == '\n' ||
             ch == '|' ||
-            (ch == '&' && i + 1 < command.length && command[i + 1] == '&');
+            (ch == '&' && !isRedirectAmp);
         if (isSep) {
           final seg = current.toString().trim();
           if (seg.isNotEmpty) segments.add(seg);
@@ -244,17 +480,30 @@ abstract final class WorkspaceCommandPolicy {
       }
       current.write(ch);
     }
+
     final last = current.toString().trim();
     if (last.isNotEmpty) segments.add(last);
-    return segments;
+
+    return (
+      segments: segments,
+      hasUnclosedQuote: inSingle || inDouble,
+      hasHighRiskSyntax: highRiskSyntaxReason != null,
+      highRiskSyntaxReason: highRiskSyntaxReason,
+    );
   }
 
-  static List<String> _tokenizeSegment(String segment) {
+  static ({List<String> tokens, bool hasUnclosedQuote}) _tokenizeSegment(
+    String segment,
+    WorkspaceShellDialect dialect,
+  ) {
     final tokens = <String>[];
     final current = StringBuffer();
     var inSingle = false;
     var inDouble = false;
     var escaped = false;
+
+    final isPosix = dialect == WorkspaceShellDialect.posix;
+    final escapeChar = isPosix ? '\\' : '`';
 
     for (var i = 0; i < segment.length; i++) {
       final ch = segment[i];
@@ -263,15 +512,31 @@ abstract final class WorkspaceCommandPolicy {
         escaped = false;
         continue;
       }
-      if (ch == '\\' && !inSingle) {
+      if (ch == escapeChar && !inSingle) {
         escaped = true;
         continue;
       }
       if (ch == "'" && !inDouble) {
+        if (!isPosix &&
+            inSingle &&
+            i + 1 < segment.length &&
+            segment[i + 1] == "'") {
+          current.write("'");
+          i++;
+          continue;
+        }
         inSingle = !inSingle;
         continue;
       }
       if (ch == '"' && !inSingle) {
+        if (!isPosix &&
+            inDouble &&
+            i + 1 < segment.length &&
+            segment[i + 1] == '"') {
+          current.write('"');
+          i++;
+          continue;
+        }
         inDouble = !inDouble;
         continue;
       }
@@ -287,6 +552,6 @@ abstract final class WorkspaceCommandPolicy {
     if (current.isNotEmpty) {
       tokens.add(current.toString());
     }
-    return tokens;
+    return (tokens: tokens, hasUnclosedQuote: inSingle || inDouble);
   }
 }

@@ -238,12 +238,19 @@ class WorkspaceExecTool extends AgentTool {
       approvedCommands: config.workspaceApprovedCommands,
     );
 
-    if (needsConfirm && _onConfirmCommand != null) {
+    if (needsConfirm) {
+      final onConfirm = _onConfirmCommand;
+      if (onConfirm == null) {
+        return ToolResult.error(
+          toolCallId: toolCallId,
+          content: '错误：当前终端命令需要用户审批确认，但未配置确认回调，已拒绝执行：$command',
+        );
+      }
       final canRemember =
           mode == WorkspaceApprovalMode.allowApproved &&
           !analysis.isHighRisk &&
           analysis.executables.isNotEmpty;
-      final decision = await _onConfirmCommand(
+      final decision = await onConfirm(
         command: command,
         workingDir: workingDir,
         analysis: analysis,
