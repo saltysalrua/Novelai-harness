@@ -60,7 +60,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         if (_collapsedImageMessageIds.contains(m.id)) continue;
         final imgCount = m.role == AgentRole.user
             ? m.images.where((img) => img.hasImage).length
-            : m.resolvedToolImages.length;
+            : m.visionToolImages.length;
         if (imgCount <= 0) continue;
         activeImageEntries.add((
           id: m.id,
@@ -203,7 +203,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       if (m.role == AgentRole.user) {
         tokens += _estimatedImageTokens * m.images.length;
       } else if (m.role == AgentRole.tool) {
-        tokens += _estimatedImageTokens * m.resolvedToolImages.length;
+        tokens += _estimatedImageTokens * m.visionToolImages.length;
       }
     }
     for (final tc in m.toolCalls ?? const <ToolCall>[]) {

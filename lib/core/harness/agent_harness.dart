@@ -375,6 +375,8 @@ class AgentHarness {
           fileName: current.fileName,
           caption: current.caption,
           mediaKind: current.mediaKind,
+          displayInChat: current.displayInChat,
+          sendImageToLlm: current.sendImageToLlm,
         );
         replaced = true;
       }
@@ -413,6 +415,8 @@ class AgentHarness {
             fileName: current.fileName,
             caption: current.caption,
             mediaKind: current.mediaKind,
+            displayInChat: current.displayInChat,
+            sendImageToLlm: current.sendImageToLlm,
           );
           imagesChanged = true;
         }

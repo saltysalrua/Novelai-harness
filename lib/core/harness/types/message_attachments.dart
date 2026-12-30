@@ -120,6 +120,12 @@ class AgentMessageImage {
   /// 可选媒体类型标签（`image` / `gif` / `video_storyboard`，用于 UI 角标与动图播放判断）
   final String? mediaKind;
 
+  /// 可选单图路由覆盖：是否在聊天区正文直接展示；为 null 时回退到所属 AgentMessage.displayInChat
+  final bool? displayInChat;
+
+  /// 可选单图路由覆盖：是否发给多模态 LLM 视觉通道；为 null 时回退到所属 AgentMessage.sendImageToLlm
+  final bool? sendImageToLlm;
+
   static final Uint8List _emptyBytes = Uint8List(0);
   static final Expando<Object> _inlineCacheTokens = Expando<Object>(
     'agent_message_image_inline_cache_token',
@@ -136,6 +142,8 @@ class AgentMessageImage {
     this.fileName,
     this.caption,
     this.mediaKind,
+    this.displayInChat,
+    this.sendImageToLlm,
   });
 
   bool get isGif =>

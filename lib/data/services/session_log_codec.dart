@@ -712,10 +712,14 @@ abstract final class _SessionLogCodec {
               final fileName = part['fileName'] as String?;
               final caption = part['caption'] as String?;
               final mediaKind = part['mediaKind'] as String?;
+              final imgDisplayInChat = part['displayInChat'] as bool?;
+              final imgSendImageToLlm = part['sendImageToLlm'] as bool?;
               final hasMeta =
                   (fileName != null && fileName.isNotEmpty) ||
                   (caption != null && caption.isNotEmpty) ||
-                  (mediaKind != null && mediaKind.isNotEmpty);
+                  (mediaKind != null && mediaKind.isNotEmpty) ||
+                  imgDisplayInChat != null ||
+                  imgSendImageToLlm != null;
               final hasPrimaryAlready =
                   toolImageFilePath != null ||
                   (toolImageBase64 != null && toolImageBase64.isNotEmpty);
@@ -734,6 +738,8 @@ abstract final class _SessionLogCodec {
                       fileName: fileName,
                       caption: caption,
                       mediaKind: mediaKind,
+                      displayInChat: imgDisplayInChat,
+                      sendImageToLlm: imgSendImageToLlm,
                     ),
                   );
                 }
@@ -755,6 +761,8 @@ abstract final class _SessionLogCodec {
                         fileName: fileName,
                         caption: caption,
                         mediaKind: mediaKind,
+                        displayInChat: imgDisplayInChat,
+                        sendImageToLlm: imgSendImageToLlm,
                       ),
                     );
                   }

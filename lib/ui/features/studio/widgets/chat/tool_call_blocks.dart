@@ -510,15 +510,14 @@ class _ToolCallBlockState extends State<ToolCallBlock> {
                     ],
                   ),
                 if (pairedResult != null &&
-                    pairedResult.hasToolImage &&
-                    !pairedResult.displayInChat) ...[
+                    pairedResult.toolDetailImages.isNotEmpty) ...[
                   if (hasArgs || hasResult)
                     Divider(
                       height: AppSpacing.mdLg,
                       color: colors.borderSubtle,
                     ),
                   ChatDeliveredMediaGallery(
-                    images: pairedResult.resolvedToolImages,
+                    images: pairedResult.toolDetailImages,
                     maxSingleHeight: 220,
                   ),
                 ],
