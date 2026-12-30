@@ -523,6 +523,34 @@ class _StudioToolAssemblerHost implements StudioToolAssemblerHost {
   );
 
   @override
+  WorkspaceShellExecutor get workspaceShellExecutor =>
+      _vm._workspaceShellExecutor;
+
+  @override
+  Future<WorkspaceApprovalDecision> confirmWorkspaceCommand({
+    required String command,
+    required String workingDir,
+    required WorkspaceCommandAnalysis analysis,
+    required bool canRemember,
+  }) => _vm.chat.confirmWorkspaceCommand(
+    command: command,
+    workingDir: workingDir,
+    analysis: analysis,
+    canRemember: canRemember,
+  );
+
+  @override
+  Future<void> rememberWorkspaceCommands(List<String> executables) async {
+    final merged = WorkspaceCommandPolicy.mergeApprovedCommands(
+      _vm._config.workspaceApprovedCommands,
+      executables,
+    );
+    await _vm.updateConfig(
+      _vm._config.copyWith(workspaceApprovedCommands: merged),
+    );
+  }
+
+  @override
   void addPreciseReferenceFromBytes(
     Uint8List bytes, {
     String? fileName,

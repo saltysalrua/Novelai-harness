@@ -64,6 +64,9 @@ class PresetToolKeys {
   static const String contextMemory = 'context_memory';
   static const String runPipeline = 'run_pipeline';
   static const String describeTools = 'describe_tools';
+  static const String workspaceFiles = 'workspace_files';
+  static const String workspaceExec = 'workspace_exec';
+  static const String workspaceMediaBridge = 'workspace_media_bridge';
 
   static const Map<String, String> labels = {
     generate: '图像生成',
@@ -85,6 +88,9 @@ class PresetToolKeys {
     contextMemory: '上下文与笔记',
     runPipeline: '批量编排',
     describeTools: '查看工具参数',
+    workspaceFiles: '工作区文件',
+    workspaceExec: '工作区终端',
+    workspaceMediaBridge: '工作区画布桥接',
   };
 
   /// 旧版本拆分工具名到精简合并工具名的自动迁移映射（null 表示已废弃移除）
@@ -155,6 +161,9 @@ const List<String> _fullTools = [
   PresetToolKeys.contextMemory,
   PresetToolKeys.runPipeline,
   PresetToolKeys.describeTools,
+  PresetToolKeys.workspaceFiles,
+  PresetToolKeys.workspaceExec,
+  PresetToolKeys.workspaceMediaBridge,
 ];
 
 const List<String> _coreTools = [
@@ -174,6 +183,9 @@ const List<String> _coreTools = [
   PresetToolKeys.contextMemory,
   PresetToolKeys.runPipeline,
   PresetToolKeys.describeTools,
+  PresetToolKeys.workspaceFiles,
+  PresetToolKeys.workspaceExec,
+  PresetToolKeys.workspaceMediaBridge,
 ];
 
 const List<String> _coreUpscaleTools = [
@@ -194,6 +206,9 @@ const List<String> _coreUpscaleTools = [
   PresetToolKeys.contextMemory,
   PresetToolKeys.runPipeline,
   PresetToolKeys.describeTools,
+  PresetToolKeys.workspaceFiles,
+  PresetToolKeys.workspaceExec,
+  PresetToolKeys.workspaceMediaBridge,
 ];
 
 const List<String> _allParams = [

@@ -21,6 +21,9 @@ import 'package:novelai_harness/data/services/config_service.dart';
 import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/data/tools/ai_edit_image_tool.dart';
 import 'package:novelai_harness/data/tools/annotation_tools.dart';
 import 'package:novelai_harness/data/tools/anysearch_tools.dart';
@@ -32,6 +35,7 @@ import 'package:novelai_harness/data/tools/novelai_tools.dart';
 import 'package:novelai_harness/data/tools/prompt_library_tools.dart';
 import 'package:novelai_harness/data/tools/reference_guide_tools.dart';
 import 'package:novelai_harness/data/tools/studio_params_tool.dart';
+import 'package:novelai_harness/data/tools/workspace_tools.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/board/board_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/library/prompt_library_controller.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/streaming_controllers.dart';
@@ -84,6 +88,14 @@ abstract interface class StudioToolAssemblerHost {
     required int inputWidth,
     required int inputHeight,
   });
+  WorkspaceShellExecutor get workspaceShellExecutor;
+  Future<WorkspaceApprovalDecision> confirmWorkspaceCommand({
+    required String command,
+    required String workingDir,
+    required WorkspaceCommandAnalysis analysis,
+    required bool canRemember,
+  });
+  Future<void> rememberWorkspaceCommands(List<String> executables);
   void addPreciseReferenceFromBytes(
     Uint8List bytes, {
     String? fileName,
@@ -252,6 +264,33 @@ class StudioToolAssembler {
         configService: host.configService,
         onBeforeGenerate: () => agentWasViewingLatest = host.isViewingLatest,
         onGenerated: handleAgentGenerated,
+      ),
+    );
+    Future<String> resolveWorkspaceRoot() =>
+        WorkspacePathGuard.resolveWorkspaceRoot(
+          configuredDirectory: host.config.workspaceDirectory,
+        );
+    registry.register(
+      WorkspaceFilesTool(resolveWorkspaceRoot: resolveWorkspaceRoot),
+    );
+    registry.register(
+      WorkspaceExecTool(
+        shellExecutor: host.workspaceShellExecutor,
+        getConfig: () => host.config,
+        resolveWorkspaceRoot: resolveWorkspaceRoot,
+        onConfirmCommand: host.confirmWorkspaceCommand,
+        onRememberCommands: host.rememberWorkspaceCommands,
+      ),
+    );
+    registry.register(
+      WorkspaceMediaBridgeTool(
+        repository: host.repository,
+        configService: host.configService,
+        getCurrentParams: () => host.params,
+        isModelMultimodal: () =>
+            host.config.activeLlmProvider.activeModel.isMultimodal,
+        resolveWorkspaceRoot: resolveWorkspaceRoot,
+        onExportedToCanvas: handleAgentGenerated,
       ),
     );
     registry.register(

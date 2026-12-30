@@ -388,6 +388,12 @@ abstract final class ConfigSectionCodecs {
           .clamp(0, 10),
       ConfigStorageKeys.compactionProviderId: config.compactionProviderId,
       ConfigStorageKeys.compactionModelId: config.compactionModelId,
+      ConfigStorageKeys.workspaceDirectory: config.workspaceDirectory,
+      ConfigStorageKeys.workspaceApprovalMode: config.workspaceApprovalMode.id,
+      ConfigStorageKeys.workspaceApprovedCommands: jsonEncode(
+        config.workspaceApprovedCommands,
+      ),
+      ConfigStorageKeys.androidLinuxDistro: config.androidLinuxDistro.id,
       ConfigStorageKeys.inboxOrganizerProviderId:
           config.inboxOrganizerProviderId,
       ConfigStorageKeys.inboxOrganizerModelId: config.inboxOrganizerModelId,

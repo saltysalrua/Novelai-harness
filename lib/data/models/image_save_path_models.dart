@@ -35,6 +35,8 @@ class ImageSaveContext {
             ? 'nai_ai_edit'
             : image.id.startsWith('comfy_')
             ? 'comfyui'
+            : image.id.endsWith('_workspace')
+            ? 'workspace'
             : 'nai',
       );
 
@@ -43,6 +45,7 @@ class ImageSaveContext {
     'nai_inpaint' => 'inpaint',
     'nai_ai_edit' => 'ai_edit',
     'comfyui' => 'comfyui',
+    'workspace' => 'workspace',
     _ => 'generate',
   };
 }
@@ -115,9 +118,19 @@ abstract final class ImageSavePathService {
     return null;
   }
 
-  /// 返回以 / 分隔的安全相对 PNG 路径；无效外部配置回退默认模板。
+  /// 返回以 / 分隔的安全相对图片路径（默认 `.png`，支持 `.gif`/`.jpg`/`.webp`）；无效外部配置回退默认模板。
   /// 宏值先净化再拼接，prompt 内的斜杠永远不能制造子目录。
-  static String resolve(String template, ImageSaveContext context) {
+  static String resolve(
+    String template,
+    ImageSaveContext context, {
+    String extension = '.png',
+  }) {
+    final ext = switch (extension.toLowerCase()) {
+      '.gif' => '.gif',
+      '.webp' => '.webp',
+      '.jpg' || '.jpeg' => '.jpg',
+      _ => '.png',
+    };
     final source = validate(template) == null
         ? normalizeTemplate(template)
         : defaultTemplate;
@@ -132,10 +145,22 @@ abstract final class ImageSavePathService {
             : values[key]!;
         return sanitizeSegment(value, maxBytes: 80);
       });
-      if (i == parts.length - 1 && expanded.toLowerCase().endsWith('.png')) {
-        expanded = expanded.substring(0, expanded.length - 4);
+      if (i == parts.length - 1) {
+        final lower = expanded.toLowerCase();
+        for (final knownExt in const [
+          '.png',
+          '.gif',
+          '.webp',
+          '.jpg',
+          '.jpeg',
+        ]) {
+          if (lower.endsWith(knownExt)) {
+            expanded = expanded.substring(0, expanded.length - knownExt.length);
+            break;
+          }
+        }
       }
-      // 全部相对路径不超过 180 UTF-8 bytes (含后续 .png)，深目录均分预算。
+      // 全部相对路径不超过 180 UTF-8 bytes (含后续扩展名)，深目录均分预算。
       resolved.add(
         sanitizeSegment(expanded, maxBytes: 176 ~/ parts.length - 1),
       );
@@ -144,7 +169,7 @@ abstract final class ImageSavePathService {
         reservedDirectories.contains(resolved.first.toLowerCase())) {
       resolved[0] = '_${resolved.first}';
     }
-    return '${resolved.join('/')}.png';
+    return '${resolved.join('/')}$ext';
   }
 
   static Map<String, String> _values(ImageSaveContext context) {

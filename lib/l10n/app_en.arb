@@ -3979,5 +3979,75 @@
     }
   },
   "libraryMenuApplyStyleParamsOnly": "Apply Model Params & Presets Only",
-  "librarySelectiveApplyStyleParamsSection": "Model Params & Presets"
+  "librarySelectiveApplyStyleParamsSection": "Model Params & Presets",
+  "chatToolNameWorkspaceFiles": "Workspace files",
+  "chatToolNameWorkspaceExec": "Workspace terminal",
+  "chatToolNameWorkspaceMediaBridge": "Workspace canvas bridge",
+  "vmWorkspaceExecTitle": "Terminal Command Approval",
+  "vmWorkspaceExecQuestion": "The assistant wants to run this command in workspace ({workingDir}):\n{command}",
+  "@vmWorkspaceExecQuestion": {
+    "placeholders": {
+      "workingDir": {
+        "type": "String"
+      },
+      "command": {
+        "type": "String"
+      }
+    }
+  },
+  "vmWorkspaceExecHighRiskHint": "\nRisk notice: {reason}",
+  "@vmWorkspaceExecHighRiskHint": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "vmWorkspaceExecAllowOnce": "Allow Once",
+  "vmWorkspaceExecAllowRemember": "Allow & Remember ({signature})",
+  "@vmWorkspaceExecAllowRemember": {
+    "placeholders": {
+      "signature": {
+        "type": "String"
+      }
+    }
+  },
+  "vmWorkspaceExecDeny": "Deny",
+  "settingsSectionWorkspace": "Coding Workspace",
+  "settingsWorkspaceGroupDirectory": "Workspace Directory",
+  "settingsWorkspaceDirTitle": "Workspace Folder",
+  "settingsWorkspaceDirHint": "Leave blank for default workspace folder",
+  "settingsWorkspaceDirResetDefault": "Default",
+  "settingsWorkspaceGroupSecurity": "Command Approval",
+  "settingsWorkspaceApprovalModeTitle": "Command Approval",
+  "settingsWorkspaceApprovalAskAlways": "Ask every time",
+  "settingsWorkspaceApprovalAllowApproved": "Remember approved",
+  "settingsWorkspaceApprovalAllowAll": "Always allow",
+  "settingsWorkspaceApprovedCountTitle": "Approved Commands ({count})",
+  "@settingsWorkspaceApprovedCountTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsWorkspaceClearApproved": "Clear",
+  "settingsWorkspaceAndroidDistroTitle": "Android Linux Distro",
+  "settingsWorkspaceDistroUbuntu": "Ubuntu Base 24.04 (Recommended)",
+  "settingsWorkspaceDistroAlpine": "Alpine Linux 3.21 (Minimal)",
+  "settingsWorkspaceAndroidStatusTitle": "Micro Linux Runtime",
+  "settingsWorkspaceAndroidRuntimeTitle": "Runtime Status",
+  "settingsWorkspaceStatusReady": "Ready ({size})",
+  "@settingsWorkspaceStatusReady": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceStatusNotInstalled": "Not initialized",
+  "settingsWorkspaceStatusUnsupported": "Unsupported on this device",
+  "settingsWorkspaceInitAction": "Initialize",
+  "settingsWorkspaceResetAction": "Reset",
+  "settingsWorkspaceWorking": "Working..."
 }

@@ -610,6 +610,63 @@ class NovelAiRepository {
     ext: ext,
   );
 
+  /// 将编程工作区生成的图片或动图（PNG / GIF / WebP / JPEG）纳入画板历史与持久化管线。
+  Future<NaiGeneratedImage> recordWorkspaceMediaOutput({
+    required Uint8List bytes,
+    required int width,
+    required int height,
+    required NaiGenerationParams baseParams,
+    required ImagePersistenceOptions persistence,
+    String? title,
+    String outputModel = 'workspace',
+  }) async {
+    final now = DateTime.now();
+    final timeStr = DateFormat('yyyyMMdd_HHmmss').format(now);
+    final effectiveSeed = baseParams.seed >= 0
+        ? baseParams.seed
+        : generateRandomSeed();
+    final displayPrompt = (title != null && title.trim().isNotEmpty)
+        ? title.trim()
+        : baseParams.prompt;
+    final displayParams = baseParams.copyWith(
+      prompt: displayPrompt,
+      width: width,
+      height: height,
+      seed: effectiveSeed,
+    );
+
+    final files = await _historyStore.persistImageFiles(
+      rawBytes: bytes,
+      baseName: 'workspace_${timeStr}_$effectiveSeed',
+      namingContext: ImageSaveContext(
+        params: displayParams,
+        createdAt: now,
+        seed: effectiveSeed,
+        prefix: 'workspace',
+        outputModel: outputModel,
+      ),
+      persistence: persistence,
+    );
+    final generated = await _historyStore.recordGenerated(
+      id: '${now.millisecondsSinceEpoch}_workspace',
+      createdAt: now,
+      bytes: bytes,
+      filePath: files.filePath,
+      originalFilePath: files.originalFilePath,
+      params: displayParams,
+      seed: effectiveSeed,
+      isUnsaved: files.isUnsaved,
+      isAiEdited: true,
+      outputModel: outputModel,
+    );
+    await _historyStore.finalizeHistoryUpdate(
+      saveDir: persistence.saveDir,
+      enablePersistence: persistence.enablePersistence,
+      maxImages: persistence.maxImages,
+    );
+    return generated;
+  }
+
   /// 测试专用：直接向历史中注入图片
   @visibleForTesting
   void addImageForTesting(NaiGeneratedImage image) =>

@@ -158,6 +158,21 @@ const Map<String, (String, String)> _kArgKeyLabels = {
   'attach_workspace_references': ('附带精准参考', 'Attach precise refs'),
   'attach_workspace_vibes': ('附带风格参考', 'Attach vibe refs'),
 
+  // 编程工作区与终端
+  'command': ('终端命令', 'Command'),
+  'working_dir': ('工作目录', 'Working dir'),
+  'timeout_seconds': ('超时秒数', 'Timeout (s)'),
+  'content': ('文件内容', 'Content'),
+  'append': ('追加写入', 'Append'),
+  'old_text': ('原文本', 'Old text'),
+  'new_text': ('新文本', 'New text'),
+  'replace_all': ('全部替换', 'Replace all'),
+  'start_line': ('起始行', 'Start line'),
+  'end_line': ('结束行', 'End line'),
+  'recursive': ('递归', 'Recursive'),
+  'is_regex': ('正则匹配', 'Regex'),
+  'return_preview': ('返回预览', 'Return preview'),
+
   // 画布与批注
   'index': ('图片序号', 'Image index'),
   'with_image': ('附带原图', 'With image'),

@@ -1,0 +1,16 @@
+PRoot Subprocess Binaries Notice
+================================
+
+Files:
+- arm64-v8a/libproot_exec.so, arm64-v8a/libproot_loader.so
+- x86_64/libproot_exec.so, x86_64/libproot_loader.so
+
+These standalone executable binaries are packaged in jniLibs so Android 10+
+extracts them into the application's executable nativeLibraryDir. They are
+invoked exclusively as isolated child processes (via ProcessBuilder) to provide
+a rootless user-space Linux workspace (Ubuntu Base / Alpine Linux).
+
+PRoot is licensed under the GNU General Public License v2.0 (GPL-2.0).
+Upstream source: https://github.com/proot-me/proot (with Android/Termux
+patches as maintained by https://github.com/termux/proot and packaged for
+Android by https://github.com/rikkahub/rikkahub).

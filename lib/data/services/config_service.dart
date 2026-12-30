@@ -291,6 +291,17 @@ abstract class _ConfigServiceCore {
       inboxOrganizerCustomInstructions:
           prefs.getString(ConfigStorageKeys.inboxOrganizerCustomInstructions) ??
           '',
+      workspaceDirectory:
+          prefs.getString(ConfigStorageKeys.workspaceDirectory) ?? '',
+      workspaceApprovalMode: WorkspaceApprovalMode.fromId(
+        prefs.getString(ConfigStorageKeys.workspaceApprovalMode),
+      ),
+      workspaceApprovedCommands: ConfigSectionCodecs.parseStringListJson(
+        prefs.getString(ConfigStorageKeys.workspaceApprovedCommands),
+      ),
+      androidLinuxDistro: AndroidLinuxDistro.fromId(
+        prefs.getString(ConfigStorageKeys.androidLinuxDistro),
+      ),
       presets: ConfigSectionCodecs.loadAgentPresets(prefs),
       activePresetId:
           prefs.getString(ConfigStorageKeys.activePresetId) ??

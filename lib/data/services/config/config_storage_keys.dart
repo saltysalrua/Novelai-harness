@@ -178,6 +178,11 @@ abstract final class ConfigStorageKeys {
       'novelai_agent_retained_history_images';
   static const String compactionProviderId = 'novelai_compaction_provider_id';
   static const String compactionModelId = 'novelai_compaction_model_id';
+  static const String workspaceDirectory = 'novelai_workspace_directory';
+  static const String workspaceApprovalMode = 'novelai_workspace_approval_mode';
+  static const String workspaceApprovedCommands =
+      'novelai_workspace_approved_commands_json';
+  static const String androidLinuxDistro = 'novelai_android_linux_distro';
   static const String presets = 'agent_presets_json';
   static const String activePresetId = 'active_preset_id';
   static const String customSkills = 'agent_custom_skills_json';

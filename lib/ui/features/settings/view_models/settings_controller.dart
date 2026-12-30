@@ -7,6 +7,7 @@ import 'package:novelai_harness/data/models/app_diagnostics_models.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/picked_file_payload.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/danbooru_vector_index_service.dart';
 import 'package:novelai_harness/data/services/embedding_service.dart';
@@ -19,6 +20,8 @@ import 'package:novelai_harness/data/services/preset_transfer_service.dart';
 import 'package:novelai_harness/data/services/rerank_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
+import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 
 /// 设置域独立领域控制器：收敛设置页及其子弹窗涉及的全部数据层服务调用，
 /// 使 `lib/ui/features/settings/` 下的视图与组件保持纯声明式与回调驱动。
@@ -35,6 +38,7 @@ class SettingsController {
     TagDictionaryUpdateService? tagDictionaryUpdateService,
     LocalFilePickerService? filePickerService,
     AppDiagnosticsService? diagnosticsService,
+    AndroidProotService? androidProotService,
   }) : _danbooruVectorIndexService =
            danbooruVectorIndexService ?? DanbooruVectorIndexService.instance,
        _embeddingService = embeddingService ?? EmbeddingService.instance,
@@ -52,7 +56,9 @@ class SettingsController {
        _filePickerService =
            filePickerService ?? LocalFilePickerService.instance,
        _diagnosticsService =
-           diagnosticsService ?? AppDiagnosticsService.instance;
+           diagnosticsService ?? AppDiagnosticsService.instance,
+       _androidProotService =
+           androidProotService ?? AndroidProotService.instance;
 
   final DanbooruVectorIndexService _danbooruVectorIndexService;
   final EmbeddingService _embeddingService;
@@ -67,6 +73,7 @@ class SettingsController {
   final TagDictionaryUpdateService _tagDictionaryUpdateService;
   final LocalFilePickerService _filePickerService;
   final AppDiagnosticsService _diagnosticsService;
+  final AndroidProotService _androidProotService;
 
   // ---------------------------------------------------------------------------
   // Danbooru 向量底包
@@ -270,6 +277,26 @@ class SettingsController {
       dialogTitle: dialogTitle,
     );
   }
+
+  // ---------------------------------------------------------------------------
+  // 编程工作区与安卓 PRoot 微型 Linux
+  // ---------------------------------------------------------------------------
+
+  Future<String> resolveDefaultWorkspaceDirectory() async {
+    final dir = await WorkspacePathGuard.resolveDefaultWorkspaceRoot();
+    return dir.path;
+  }
+
+  Future<AndroidLinuxStatus> getAndroidLinuxStatus(AndroidLinuxDistro distro) =>
+      _androidProotService.getStatus(distro);
+
+  Future<AndroidLinuxStatus> setupAndroidLinuxRootfs(
+    AndroidLinuxDistro distro,
+  ) => _androidProotService.setupRootfs(distro);
+
+  Future<AndroidLinuxStatus> resetAndroidLinuxRootfs(
+    AndroidLinuxDistro distro,
+  ) => _androidProotService.resetRootfs(distro);
 
   void dispose() {
     if (_ownsModelFetcher) {

@@ -17,6 +17,7 @@ import 'package:novelai_harness/data/services/notification_history_service.dart'
 import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/services/session_turn_graph_builder.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/tools/novelai_tools.dart'
     show buildPaidGenerationReasons;
 import 'package:novelai_harness/l10n/app_localizations.dart'

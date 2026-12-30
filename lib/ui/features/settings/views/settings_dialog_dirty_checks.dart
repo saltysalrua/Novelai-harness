@@ -96,6 +96,17 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
             base.anySearchApiKey.trim();
   }
 
+  bool _isWorkspaceDirty(AppConfig base) {
+    return _workspaceDraft.workspaceDirController.text.trim() !=
+            base.workspaceDirectory.trim() ||
+        _workspaceDraft.approvalMode != base.workspaceApprovalMode ||
+        !listEquals(
+          _workspaceDraft.approvedCommands,
+          base.workspaceApprovedCommands,
+        ) ||
+        _workspaceDraft.androidLinuxDistro != base.androidLinuxDistro;
+  }
+
   bool _isAppearanceDirty(AppConfig base) {
     return _appearanceDraft.themeMode != base.themeMode ||
         _appearanceDraft.accentMode != base.accentMode ||

@@ -43,6 +43,8 @@ import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'
     show AppLocalizations, lookupAppLocalizations;
 import 'package:novelai_harness/ui/core/app_controllers_sync.dart';
@@ -128,8 +130,11 @@ class StudioViewModel extends ChangeNotifier
     AppUiZoomController? uiZoomController,
     AppAccentController? accentController,
     TagSearchController? tagSearchController,
+    WorkspaceShellExecutor? workspaceShellExecutor,
     String? sessionLogBaseDir,
   }) {
+    _workspaceShellExecutor =
+        workspaceShellExecutor ?? PlatformWorkspaceShellService();
     _filePickerService = filePickerService ?? LocalFilePickerService.instance;
     _configService = configService ?? ConfigService.instance;
     _mediaStoreService = mediaStoreService ?? MediaStoreService.instance;

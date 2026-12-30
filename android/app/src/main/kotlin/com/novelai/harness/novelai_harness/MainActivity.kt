@@ -38,6 +38,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "novelai_harness/media_store"
     private val systemAccentChannelName = "novelai_harness/system_accent"
     private val clipboardDirName = "clipboard"
+    private val prootSandboxManager by lazy { ProotSandboxManager(applicationContext) }
 
     // / SAF 目录选择结果回调 (pickDirectory 挂起等待本次选择)
     private var pendingPickResult: MethodChannel.Result? = null
@@ -75,6 +76,12 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            ProotSandboxManager.CHANNEL_NAME,
+        ).setMethodCallHandler { call, result ->
+            prootSandboxManager.handleMethodCall(call, result)
+        }
     }
 
     private fun readSystemAccentColorArgb(): Int? {
@@ -309,7 +316,17 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // / 把 PNG 字节写入公共图片媒体库，返回人类可读的展示路径。
+    private fun mimeTypeForFileName(fileName: String): String {
+        val lower = fileName.lowercase()
+        return when {
+            lower.endsWith(".gif") -> "image/gif"
+            lower.endsWith(".webp") -> "image/webp"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            else -> "image/png"
+        }
+    }
+
+    // / 把图片/动图字节写入公共图片媒体库，返回人类可读的展示路径。
     private fun saveImage(
         bytes: ByteArray,
         fileName: String,
@@ -319,6 +336,7 @@ class MainActivity : FlutterActivity() {
             sanitizeFileName(
                 if (fileName.isBlank()) "image_${System.currentTimeMillis()}.png" else fileName,
             )
+        val mimeType = mimeTypeForFileName(cleanName)
         val cleanSubDir = subDir.trim('/').replace('\\', '/')
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -331,7 +349,7 @@ class MainActivity : FlutterActivity() {
             val values =
                 ContentValues().apply {
                     put(MediaStore.Images.Media.DISPLAY_NAME, cleanName)
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(MediaStore.Images.Media.MIME_TYPE, mimeType)
                     put(MediaStore.Images.Media.RELATIVE_PATH, relativePath)
                     put(MediaStore.Images.Media.IS_PENDING, 1)
                 }
@@ -378,7 +396,9 @@ class MainActivity : FlutterActivity() {
         if (!dir.isDirectory) {
             throw IllegalStateException("无法创建公共图片目录")
         }
-        val baseName = cleanName.removeSuffix(".png")
+        val dotIdx = cleanName.lastIndexOf('.')
+        val ext = if (dotIdx > 0) cleanName.substring(dotIdx) else ".png"
+        val baseName = if (dotIdx > 0) cleanName.substring(0, dotIdx) else cleanName
         val existingNames =
             dir
                 .listFiles()
@@ -387,7 +407,7 @@ class MainActivity : FlutterActivity() {
                 .orEmpty()
         val candidate =
             generateSequence(0) { it + 1 }
-                .map { index -> if (index == 0) cleanName else "${baseName}_$index.png" }
+                .map { index -> if (index == 0) cleanName else "${baseName}_$index$ext" }
                 .first { it !in existingNames }
         val target = File(dir, candidate)
         target.parentFile?.mkdirs()
@@ -395,7 +415,7 @@ class MainActivity : FlutterActivity() {
         android.media.MediaScannerConnection.scanFile(
             this,
             arrayOf(target.absolutePath),
-            arrayOf("image/png"),
+            arrayOf(mimeType),
             null,
         )
         return target.absolutePath
@@ -419,7 +439,12 @@ class MainActivity : FlutterActivity() {
             val isFile = index == segments.lastIndex
             if (isFile) {
                 val fileUri =
-                    DocumentsContract.createDocument(resolver, docUri, "image/png", segment)
+                    DocumentsContract.createDocument(
+                        resolver,
+                        docUri,
+                        mimeTypeForFileName(segment),
+                        segment,
+                    )
                         ?: throw IllegalStateException("无法创建文件 $segment")
                 resolver.openOutputStream(fileUri)?.use { it.write(bytes) }
                     ?: throw IllegalStateException("无法打开文件输出流")

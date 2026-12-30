@@ -108,4 +108,55 @@ mixin _ChatSessionPromptsMixin on _ChatSessionCore {
     if (answer == null || answer.isEmpty) return false;
     return answer.first.contains(_host.l10n.vmCostUpscaleConfirm);
   }
+
+  /// 工作区终端命令执行审批（内嵌于对话流，支持允许本次 / 允许并记住 / 拒绝）
+  Future<WorkspaceApprovalDecision> confirmWorkspaceCommand({
+    required String command,
+    required String workingDir,
+    required WorkspaceCommandAnalysis analysis,
+    required bool canRemember,
+  }) async {
+    final l10n = _host.l10n;
+    final clippedCommand = command.length > 420
+        ? '${command.substring(0, 420)}...'
+        : command;
+    final baseQuestion = l10n.vmWorkspaceExecQuestion(
+      workingDir.trim().isEmpty ? '.' : workingDir.trim(),
+      clippedCommand,
+    );
+    final question = (analysis.isHighRisk && analysis.highRiskReason != null)
+        ? '$baseQuestion${l10n.vmWorkspaceExecHighRiskHint(analysis.highRiskReason!)}'
+        : baseQuestion;
+    final allowOnceLabel = l10n.vmWorkspaceExecAllowOnce;
+    final allowRememberLabel = canRemember
+        ? l10n.vmWorkspaceExecAllowRemember(analysis.signature)
+        : null;
+    final denyLabel = l10n.vmWorkspaceExecDeny;
+
+    final answer = await presentQuestionsToUser([
+      AgentQuestion(
+        header: l10n.vmWorkspaceExecTitle,
+        question: question,
+        allowCustomInput: false,
+        options: [
+          AgentQuestionOption(label: allowOnceLabel),
+          if (allowRememberLabel != null)
+            AgentQuestionOption(label: allowRememberLabel),
+          AgentQuestionOption(label: denyLabel),
+        ],
+      ),
+    ], isPayment: true);
+
+    if (answer == null || answer.isEmpty) {
+      return WorkspaceApprovalDecision.deny;
+    }
+    final selected = answer.first;
+    if (allowRememberLabel != null && selected.contains(allowRememberLabel)) {
+      return WorkspaceApprovalDecision.allowAndRemember;
+    }
+    if (selected.contains(allowOnceLabel)) {
+      return WorkspaceApprovalDecision.allowOnce;
+    }
+    return WorkspaceApprovalDecision.deny;
+  }
 }

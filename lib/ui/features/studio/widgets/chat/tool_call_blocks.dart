@@ -81,6 +81,9 @@ String humanizeToolName(String toolName, AppLocalizations l10n) {
     'context_memory' => l10n.chatToolNameContextMemory,
     'describe_tools' => l10n.chatToolNameDescribeTools,
     'ask_user' => l10n.chatToolNameAskUser,
+    'workspace_files' => l10n.chatToolNameWorkspaceFiles,
+    'workspace_exec' => l10n.chatToolNameWorkspaceExec,
+    'workspace_media_bridge' => l10n.chatToolNameWorkspaceMediaBridge,
     _ => toolName,
   };
 }

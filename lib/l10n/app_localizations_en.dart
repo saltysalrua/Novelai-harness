@@ -6691,4 +6691,111 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get librarySelectiveApplyStyleParamsSection =>
       'Model Params & Presets';
+
+  @override
+  String get chatToolNameWorkspaceFiles => 'Workspace files';
+
+  @override
+  String get chatToolNameWorkspaceExec => 'Workspace terminal';
+
+  @override
+  String get chatToolNameWorkspaceMediaBridge => 'Workspace canvas bridge';
+
+  @override
+  String get vmWorkspaceExecTitle => 'Terminal Command Approval';
+
+  @override
+  String vmWorkspaceExecQuestion(String workingDir, String command) {
+    return 'The assistant wants to run this command in workspace ($workingDir):\n$command';
+  }
+
+  @override
+  String vmWorkspaceExecHighRiskHint(String reason) {
+    return '\nRisk notice: $reason';
+  }
+
+  @override
+  String get vmWorkspaceExecAllowOnce => 'Allow Once';
+
+  @override
+  String vmWorkspaceExecAllowRemember(String signature) {
+    return 'Allow & Remember ($signature)';
+  }
+
+  @override
+  String get vmWorkspaceExecDeny => 'Deny';
+
+  @override
+  String get settingsSectionWorkspace => 'Coding Workspace';
+
+  @override
+  String get settingsWorkspaceGroupDirectory => 'Workspace Directory';
+
+  @override
+  String get settingsWorkspaceDirTitle => 'Workspace Folder';
+
+  @override
+  String get settingsWorkspaceDirHint =>
+      'Leave blank for default workspace folder';
+
+  @override
+  String get settingsWorkspaceDirResetDefault => 'Default';
+
+  @override
+  String get settingsWorkspaceGroupSecurity => 'Command Approval';
+
+  @override
+  String get settingsWorkspaceApprovalModeTitle => 'Command Approval';
+
+  @override
+  String get settingsWorkspaceApprovalAskAlways => 'Ask every time';
+
+  @override
+  String get settingsWorkspaceApprovalAllowApproved => 'Remember approved';
+
+  @override
+  String get settingsWorkspaceApprovalAllowAll => 'Always allow';
+
+  @override
+  String settingsWorkspaceApprovedCountTitle(int count) {
+    return 'Approved Commands ($count)';
+  }
+
+  @override
+  String get settingsWorkspaceClearApproved => 'Clear';
+
+  @override
+  String get settingsWorkspaceAndroidDistroTitle => 'Android Linux Distro';
+
+  @override
+  String get settingsWorkspaceDistroUbuntu => 'Ubuntu Base 24.04 (Recommended)';
+
+  @override
+  String get settingsWorkspaceDistroAlpine => 'Alpine Linux 3.21 (Minimal)';
+
+  @override
+  String get settingsWorkspaceAndroidStatusTitle => 'Micro Linux Runtime';
+
+  @override
+  String get settingsWorkspaceAndroidRuntimeTitle => 'Runtime Status';
+
+  @override
+  String settingsWorkspaceStatusReady(String size) {
+    return 'Ready ($size)';
+  }
+
+  @override
+  String get settingsWorkspaceStatusNotInstalled => 'Not initialized';
+
+  @override
+  String get settingsWorkspaceStatusUnsupported => 'Unsupported on this device';
+
+  @override
+  String get settingsWorkspaceInitAction => 'Initialize';
+
+  @override
+  String get settingsWorkspaceResetAction => 'Reset';
+
+  @override
+  String get settingsWorkspaceWorking => 'Working...';
 }

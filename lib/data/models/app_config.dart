@@ -9,10 +9,12 @@ import 'package:novelai_harness/data/models/mobile_dock_config.dart';
 import 'package:novelai_harness/data/models/novelai_api_key_profile.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/models/semantic_search_models.dart';
+import 'package:novelai_harness/data/models/workspace_models.dart';
 
 export 'package:novelai_harness/data/models/app_preferences.dart';
 export 'package:novelai_harness/data/models/mobile_dock_config.dart';
 export 'package:novelai_harness/data/models/novelai_api_key_profile.dart';
+export 'package:novelai_harness/data/models/workspace_models.dart';
 
 /// 全局配置数据模型
 @immutable
@@ -218,6 +220,12 @@ class AppConfig {
   /// 后台整理 Agent 额外自定义指令 (可选，注入整理系统提示词末尾)
   final String inboxOrganizerCustomInstructions;
 
+  // 编程工作区与安卓微型 Linux 沙箱配置
+  final String workspaceDirectory;
+  final WorkspaceApprovalMode workspaceApprovalMode;
+  final List<String> workspaceApprovedCommands;
+  final AndroidLinuxDistro androidLinuxDistro;
+
   // Agent 预设 (多预设配置)
   final List<AgentPreset> presets;
   final String activePresetId;
@@ -392,6 +400,11 @@ class AppConfig {
     this.inboxOrganizerPresetId = '',
     this.inboxOrganizerCustomInstructions = '',
 
+    this.workspaceDirectory = '',
+    this.workspaceApprovalMode = WorkspaceApprovalMode.allowApproved,
+    this.workspaceApprovedCommands = const [],
+    this.androidLinuxDistro = AndroidLinuxDistro.ubuntu,
+
     this.presets = const [],
     this.activePresetId = 'v5-architect-preset',
     this.customSkills = const [],
@@ -489,6 +502,11 @@ class AppConfig {
     List<String>? inboxOrganizerExcludedCategories,
     String? inboxOrganizerPresetId,
     String? inboxOrganizerCustomInstructions,
+
+    String? workspaceDirectory,
+    WorkspaceApprovalMode? workspaceApprovalMode,
+    List<String>? workspaceApprovedCommands,
+    AndroidLinuxDistro? androidLinuxDistro,
 
     List<AgentPreset>? presets,
     String? activePresetId,
@@ -649,6 +667,13 @@ class AppConfig {
           inboxOrganizerCustomInstructions ??
           this.inboxOrganizerCustomInstructions,
 
+      workspaceDirectory: workspaceDirectory ?? this.workspaceDirectory,
+      workspaceApprovalMode:
+          workspaceApprovalMode ?? this.workspaceApprovalMode,
+      workspaceApprovedCommands:
+          workspaceApprovedCommands ?? this.workspaceApprovedCommands,
+      androidLinuxDistro: androidLinuxDistro ?? this.androidLinuxDistro,
+
       presets: presets ?? this.presets,
       activePresetId: activePresetId ?? this.activePresetId,
       customSkills: customSkills ?? this.customSkills,
@@ -770,6 +795,13 @@ class AppConfig {
           inboxOrganizerPresetId == other.inboxOrganizerPresetId &&
           inboxOrganizerCustomInstructions ==
               other.inboxOrganizerCustomInstructions &&
+          workspaceDirectory == other.workspaceDirectory &&
+          workspaceApprovalMode == other.workspaceApprovalMode &&
+          listEquals(
+            workspaceApprovedCommands,
+            other.workspaceApprovedCommands,
+          ) &&
+          androidLinuxDistro == other.androidLinuxDistro &&
           listEquals(presets, other.presets) &&
           activePresetId == other.activePresetId &&
           listEquals(customSkills, other.customSkills) &&
@@ -865,6 +897,10 @@ class AppConfig {
     Object.hashAll(inboxOrganizerExcludedCategories),
     inboxOrganizerPresetId,
     inboxOrganizerCustomInstructions,
+    workspaceDirectory,
+    workspaceApprovalMode,
+    Object.hashAll(workspaceApprovedCommands),
+    androidLinuxDistro,
     Object.hashAll(presets),
     activePresetId,
     Object.hashAll(customSkills),

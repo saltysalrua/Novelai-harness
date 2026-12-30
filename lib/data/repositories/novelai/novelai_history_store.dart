@@ -696,10 +696,12 @@ class NovelAiHistoryStore {
     required ImagePersistenceOptions persistence,
     String? existingOriginalPath,
   }) async {
+    final ext = _detectImageFileExtension(rawBytes);
+    final isPng = ext == '.png';
     final saveDir = persistence.saveDir;
     final originalPath =
         existingOriginalPath ??
-        await writeImageFile(cacheDirOf(saveDir), '$baseName.png', rawBytes);
+        await writeImageFile(cacheDirOf(saveDir), '$baseName$ext', rawBytes);
     if (saveDir.isNotEmpty && originalPath == null) {
       throw FileSystemException('无法保存工作台原图缓存', cacheDirOf(saveDir));
     }
@@ -713,12 +715,13 @@ class NovelAiHistoryStore {
     final watermarkConfig = persistence.watermarkConfig;
     final watermarkBytes = persistence.watermarkBytes;
     final needsProcessing =
-        persistence.stripMetadata ||
-        (persistence.enableWatermark &&
-            watermarkBytes != null &&
-            watermarkBytes.isNotEmpty) ||
-        (watermarkConfig?.blindEnabled == true &&
-            (watermarkConfig?.blindText.trim().isNotEmpty ?? false));
+        isPng &&
+        (persistence.stripMetadata ||
+            (persistence.enableWatermark &&
+                watermarkBytes != null &&
+                watermarkBytes.isNotEmpty) ||
+            (watermarkConfig?.blindEnabled == true &&
+                (watermarkConfig?.blindText.trim().isNotEmpty ?? false)));
     // 自动和手动保存共用此出口。本地文件与 SAF / MediaStore 直接使用同一份成品，
     // 缓存和可选的 _raw 副本始终保存未经处理的源图。
     final source = rawBytes is Uint8List
@@ -737,6 +740,7 @@ class NovelAiHistoryStore {
     final relativePath = ImageSavePathService.resolve(
       persistence.imageSaveTemplate,
       namingContext,
+      extension: ext,
     );
     if (saveDir.isNotEmpty) {
       try {
@@ -972,3 +976,30 @@ String? _resolvePersistedOriginalPath(
 }
 
 String _encodeHistoryJson(List<Map<String, dynamic>> list) => jsonEncode(list);
+
+String _detectImageFileExtension(List<int> bytes) {
+  if (bytes.length >= 6 &&
+      bytes[0] == 0x47 &&
+      bytes[1] == 0x49 &&
+      bytes[2] == 0x46) {
+    return '.gif';
+  }
+  if (bytes.length >= 12 &&
+      bytes[0] == 0x52 &&
+      bytes[1] == 0x49 &&
+      bytes[2] == 0x46 &&
+      bytes[3] == 0x46 &&
+      bytes[8] == 0x57 &&
+      bytes[9] == 0x45 &&
+      bytes[10] == 0x42 &&
+      bytes[11] == 0x50) {
+    return '.webp';
+  }
+  if (bytes.length >= 3 &&
+      bytes[0] == 0xFF &&
+      bytes[1] == 0xD8 &&
+      bytes[2] == 0xFF) {
+    return '.jpg';
+  }
+  return '.png';
+}

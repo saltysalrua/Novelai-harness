@@ -44,6 +44,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/image_save_template
 import 'package:novelai_harness/ui/features/settings/widgets/library_search_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/models_settings_tab.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/presets_settings_tab.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/workspace_settings_tab.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 
 part 'settings_dialog_dirty_checks.dart';
@@ -59,11 +60,12 @@ class SettingsDialog extends StatefulWidget {
   static const int librarySearchTabIndex = 1;
   static const int modelsTabIndex = 2;
   static const int assistantTabIndex = 3;
-  static const int extensionsTabIndex = 4;
-  static const int appearanceTabIndex = 5;
-  static const int billTabIndex = 6;
-  static const int cloudSyncTabIndex = 7;
-  static const int aboutTabIndex = 8;
+  static const int workspaceTabIndex = 4;
+  static const int extensionsTabIndex = 5;
+  static const int appearanceTabIndex = 6;
+  static const int billTabIndex = 7;
+  static const int cloudSyncTabIndex = 8;
+  static const int aboutTabIndex = 9;
 
   static const double _expandedStudioCardLeftInset = 68.0;
   static const double _collapsedStudioCardLeftInset = 8.0;
@@ -146,6 +148,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Icons.manage_search_rounded,
     Icons.smart_toy_outlined,
     Icons.psychology_outlined,
+    Icons.terminal_rounded,
     Icons.extension_outlined,
     Icons.palette_outlined,
     Icons.receipt_long_outlined,
@@ -153,7 +156,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     Icons.info_outline_rounded,
   ];
 
-  /// 桌面侧栏视觉分组 (2 / 3 / 4)，与 [_settingsTabIcons] 顺序严格一致
+  /// 桌面侧栏视觉分组 (2 / 4 / 4)，与 [_settingsTabIcons] 顺序严格一致
   static final List<_SettingsNavGroup> _desktopNavGroups = [
     _SettingsNavGroup(
       labelOf: (l10n) => l10n.settingsGroupCreation,
@@ -167,6 +170,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       tabIndices: const [
         SettingsDialog.modelsTabIndex,
         SettingsDialog.assistantTabIndex,
+        SettingsDialog.workspaceTabIndex,
         SettingsDialog.extensionsTabIndex,
       ],
     ),
@@ -188,6 +192,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         SettingsDialog.librarySearchTabIndex => l10n.settingsTabLibrarySearch,
         SettingsDialog.modelsTabIndex => l10n.settingsTabModels,
         SettingsDialog.assistantTabIndex => l10n.settingsTabAssistant,
+        SettingsDialog.workspaceTabIndex => l10n.settingsSectionWorkspace,
         SettingsDialog.extensionsTabIndex => l10n.settingsTabExtensions,
         SettingsDialog.appearanceTabIndex => l10n.settingsTabAppearance,
         SettingsDialog.billTabIndex => l10n.settingsTabBill,
@@ -241,6 +246,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   late ModelsSettingsDraft _modelsDraft;
   late PresetsSettingsDraft _presetsDraft;
   late AssistantRuntimeDraft _assistantRuntimeDraft;
+  late WorkspaceSettingsDraft _workspaceDraft;
   late AppearanceSettingsDraft _appearanceDraft;
   late CloudSyncSettingsDraft _cloudSyncDraft;
 
@@ -258,6 +264,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _modelsDirty = false;
   bool _presetsDirty = false;
   bool _assistantRuntimeDirty = false;
+  bool _workspaceDirty = false;
   bool _appearanceDirty = false;
   bool _cloudSyncDirty = false;
 
@@ -331,18 +338,21 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final oldModels = _modelsDraft;
     final oldPresets = _presetsDraft;
     final oldAssistantRuntime = _assistantRuntimeDraft;
+    final oldWorkspace = _workspaceDraft;
     _deferredDisposers.add(() {
       oldDrawing.dispose();
       oldLibrarySearch.dispose();
       oldModels.dispose();
       oldPresets.dispose();
       oldAssistantRuntime.dispose();
+      oldWorkspace.dispose();
     });
     _drawingDirty = false;
     _librarySearchDirty = false;
     _modelsDirty = false;
     _presetsDirty = false;
     _assistantRuntimeDirty = false;
+    _workspaceDirty = false;
     _appearanceDirty = false;
     _drawingDraft = DrawingSettingsDraft(
       cfg,
@@ -360,6 +370,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _assistantRuntimeDraft = AssistantRuntimeDraft(
       cfg,
       onChanged: _onAssistantRuntimeDraftChanged,
+    );
+    _workspaceDraft = WorkspaceSettingsDraft(
+      cfg,
+      onChanged: _onWorkspaceDraftChanged,
     );
     _appearanceDraft = AppearanceSettingsDraft(
       cfg,
@@ -379,6 +393,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _modelsDirty = false;
     _presetsDirty = false;
     _assistantRuntimeDirty = false;
+    _workspaceDirty = false;
     _appearanceDirty = false;
     _cloudSyncDirty = false;
     _drawingDraft = DrawingSettingsDraft(
@@ -397,6 +412,10 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _assistantRuntimeDraft = AssistantRuntimeDraft(
       cfg,
       onChanged: _onAssistantRuntimeDraftChanged,
+    );
+    _workspaceDraft = WorkspaceSettingsDraft(
+      cfg,
+      onChanged: _onWorkspaceDraftChanged,
     );
     _appearanceDraft = AppearanceSettingsDraft(
       cfg,
@@ -483,6 +502,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
           ),
         ),
       ),
+      () => WorkspaceSettingsTab(
+        key: ValueKey<int>(_syncedDraftGeneration),
+        draft: _workspaceDraft,
+        controller: _settingsController,
+      ),
       () => ExtensionsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
         viewModel: widget.viewModel,
@@ -522,6 +546,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _modelsDraft.dispose();
     _presetsDraft.dispose();
     _assistantRuntimeDraft.dispose();
+    _workspaceDraft.dispose();
     _cloudSyncDraft.dispose();
     for (final fn in _deferredDisposers) {
       fn();
@@ -536,6 +561,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         _modelsDirty ||
         _presetsDirty ||
         _assistantRuntimeDirty ||
+        _workspaceDirty ||
         _appearanceDirty ||
         _cloudSyncDirty;
     if (_hasUnsavedChangesNotifier.value != next) {
@@ -570,6 +596,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
   void _onAssistantRuntimeDraftChanged() {
     if (!mounted) return;
     _assistantRuntimeDirty = _isAssistantRuntimeDirty(widget.viewModel.config);
+    _syncUnsavedNotifier();
+  }
+
+  void _onWorkspaceDraftChanged() {
+    if (!mounted) return;
+    _workspaceDirty = _isWorkspaceDirty(widget.viewModel.config);
     _syncUnsavedNotifier();
   }
 
@@ -724,6 +756,12 @@ class _SettingsDialogState extends State<SettingsDialog> {
           .clamp(0, 10),
       compactionProviderId: _assistantRuntimeDraft.compactionProviderId,
       compactionModelId: _assistantRuntimeDraft.compactionModelId,
+      workspaceDirectory: _workspaceDraft.workspaceDirController.text.trim(),
+      workspaceApprovalMode: _workspaceDraft.approvalMode,
+      workspaceApprovedCommands: List<String>.unmodifiable(
+        _workspaceDraft.approvedCommands,
+      ),
+      androidLinuxDistro: _workspaceDraft.androidLinuxDistro,
       inboxOrganizerProviderId: _librarySearchDraft.inboxOrganizerProviderId,
       inboxOrganizerModelId: _librarySearchDraft.inboxOrganizerModelId,
       inboxOrganizerThinkingEffort:

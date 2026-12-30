@@ -6330,4 +6330,110 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get librarySelectiveApplyStyleParamsSection => '模型参数与预设';
+
+  @override
+  String get chatToolNameWorkspaceFiles => '工作区文件';
+
+  @override
+  String get chatToolNameWorkspaceExec => '工作区终端';
+
+  @override
+  String get chatToolNameWorkspaceMediaBridge => '工作区画布桥接';
+
+  @override
+  String get vmWorkspaceExecTitle => '终端命令审批';
+
+  @override
+  String vmWorkspaceExecQuestion(String workingDir, String command) {
+    return '助手请求在工作区（$workingDir）执行以下命令：\n$command';
+  }
+
+  @override
+  String vmWorkspaceExecHighRiskHint(String reason) {
+    return '\n风险提示：$reason';
+  }
+
+  @override
+  String get vmWorkspaceExecAllowOnce => '允许本次';
+
+  @override
+  String vmWorkspaceExecAllowRemember(String signature) {
+    return '允许并记住（$signature）';
+  }
+
+  @override
+  String get vmWorkspaceExecDeny => '拒绝执行';
+
+  @override
+  String get settingsSectionWorkspace => '编程工作区';
+
+  @override
+  String get settingsWorkspaceGroupDirectory => '工作区目录';
+
+  @override
+  String get settingsWorkspaceDirTitle => '工作区文件夹';
+
+  @override
+  String get settingsWorkspaceDirHint => '留空使用默认工作区目录';
+
+  @override
+  String get settingsWorkspaceDirResetDefault => '恢复默认';
+
+  @override
+  String get settingsWorkspaceGroupSecurity => '命令审批';
+
+  @override
+  String get settingsWorkspaceApprovalModeTitle => '命令审批策略';
+
+  @override
+  String get settingsWorkspaceApprovalAskAlways => '每次都询问';
+
+  @override
+  String get settingsWorkspaceApprovalAllowApproved => '允许过的不再询问';
+
+  @override
+  String get settingsWorkspaceApprovalAllowAll => '始终允许';
+
+  @override
+  String settingsWorkspaceApprovedCountTitle(int count) {
+    return '已记住命令（$count）';
+  }
+
+  @override
+  String get settingsWorkspaceClearApproved => '清空';
+
+  @override
+  String get settingsWorkspaceAndroidDistroTitle => '安卓 Linux 发行版';
+
+  @override
+  String get settingsWorkspaceDistroUbuntu => 'Ubuntu Base 24.04（推荐）';
+
+  @override
+  String get settingsWorkspaceDistroAlpine => 'Alpine Linux 3.21（轻量）';
+
+  @override
+  String get settingsWorkspaceAndroidStatusTitle => '微型 Linux 环境';
+
+  @override
+  String get settingsWorkspaceAndroidRuntimeTitle => '运行状态';
+
+  @override
+  String settingsWorkspaceStatusReady(String size) {
+    return '已就绪（$size）';
+  }
+
+  @override
+  String get settingsWorkspaceStatusNotInstalled => '未初始化';
+
+  @override
+  String get settingsWorkspaceStatusUnsupported => '当前设备不支持';
+
+  @override
+  String get settingsWorkspaceInitAction => '初始化';
+
+  @override
+  String get settingsWorkspaceResetAction => '重置';
+
+  @override
+  String get settingsWorkspaceWorking => '处理中...';
 }

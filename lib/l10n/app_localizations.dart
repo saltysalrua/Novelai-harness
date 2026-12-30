@@ -11583,6 +11583,198 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'模型参数与预设'**
   String get librarySelectiveApplyStyleParamsSection;
+
+  /// No description provided for @chatToolNameWorkspaceFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区文件'**
+  String get chatToolNameWorkspaceFiles;
+
+  /// No description provided for @chatToolNameWorkspaceExec.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区终端'**
+  String get chatToolNameWorkspaceExec;
+
+  /// No description provided for @chatToolNameWorkspaceMediaBridge.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区画布桥接'**
+  String get chatToolNameWorkspaceMediaBridge;
+
+  /// No description provided for @vmWorkspaceExecTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'终端命令审批'**
+  String get vmWorkspaceExecTitle;
+
+  /// No description provided for @vmWorkspaceExecQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'助手请求在工作区（{workingDir}）执行以下命令：\n{command}'**
+  String vmWorkspaceExecQuestion(String workingDir, String command);
+
+  /// No description provided for @vmWorkspaceExecHighRiskHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'\n风险提示：{reason}'**
+  String vmWorkspaceExecHighRiskHint(String reason);
+
+  /// No description provided for @vmWorkspaceExecAllowOnce.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许本次'**
+  String get vmWorkspaceExecAllowOnce;
+
+  /// No description provided for @vmWorkspaceExecAllowRemember.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许并记住（{signature}）'**
+  String vmWorkspaceExecAllowRemember(String signature);
+
+  /// No description provided for @vmWorkspaceExecDeny.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝执行'**
+  String get vmWorkspaceExecDeny;
+
+  /// No description provided for @settingsSectionWorkspace.
+  ///
+  /// In zh, this message translates to:
+  /// **'编程工作区'**
+  String get settingsSectionWorkspace;
+
+  /// No description provided for @settingsWorkspaceGroupDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区目录'**
+  String get settingsWorkspaceGroupDirectory;
+
+  /// No description provided for @settingsWorkspaceDirTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作区文件夹'**
+  String get settingsWorkspaceDirTitle;
+
+  /// No description provided for @settingsWorkspaceDirHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'留空使用默认工作区目录'**
+  String get settingsWorkspaceDirHint;
+
+  /// No description provided for @settingsWorkspaceDirResetDefault.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get settingsWorkspaceDirResetDefault;
+
+  /// No description provided for @settingsWorkspaceGroupSecurity.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令审批'**
+  String get settingsWorkspaceGroupSecurity;
+
+  /// No description provided for @settingsWorkspaceApprovalModeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'命令审批策略'**
+  String get settingsWorkspaceApprovalModeTitle;
+
+  /// No description provided for @settingsWorkspaceApprovalAskAlways.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次都询问'**
+  String get settingsWorkspaceApprovalAskAlways;
+
+  /// No description provided for @settingsWorkspaceApprovalAllowApproved.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许过的不再询问'**
+  String get settingsWorkspaceApprovalAllowApproved;
+
+  /// No description provided for @settingsWorkspaceApprovalAllowAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'始终允许'**
+  String get settingsWorkspaceApprovalAllowAll;
+
+  /// No description provided for @settingsWorkspaceApprovedCountTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已记住命令（{count}）'**
+  String settingsWorkspaceApprovedCountTitle(int count);
+
+  /// No description provided for @settingsWorkspaceClearApproved.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get settingsWorkspaceClearApproved;
+
+  /// No description provided for @settingsWorkspaceAndroidDistroTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'安卓 Linux 发行版'**
+  String get settingsWorkspaceAndroidDistroTitle;
+
+  /// No description provided for @settingsWorkspaceDistroUbuntu.
+  ///
+  /// In zh, this message translates to:
+  /// **'Ubuntu Base 24.04（推荐）'**
+  String get settingsWorkspaceDistroUbuntu;
+
+  /// No description provided for @settingsWorkspaceDistroAlpine.
+  ///
+  /// In zh, this message translates to:
+  /// **'Alpine Linux 3.21（轻量）'**
+  String get settingsWorkspaceDistroAlpine;
+
+  /// No description provided for @settingsWorkspaceAndroidStatusTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'微型 Linux 环境'**
+  String get settingsWorkspaceAndroidStatusTitle;
+
+  /// No description provided for @settingsWorkspaceAndroidRuntimeTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'运行状态'**
+  String get settingsWorkspaceAndroidRuntimeTitle;
+
+  /// No description provided for @settingsWorkspaceStatusReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'已就绪（{size}）'**
+  String settingsWorkspaceStatusReady(String size);
+
+  /// No description provided for @settingsWorkspaceStatusNotInstalled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未初始化'**
+  String get settingsWorkspaceStatusNotInstalled;
+
+  /// No description provided for @settingsWorkspaceStatusUnsupported.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前设备不支持'**
+  String get settingsWorkspaceStatusUnsupported;
+
+  /// No description provided for @settingsWorkspaceInitAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'初始化'**
+  String get settingsWorkspaceInitAction;
+
+  /// No description provided for @settingsWorkspaceResetAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'重置'**
+  String get settingsWorkspaceResetAction;
+
+  /// No description provided for @settingsWorkspaceWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'处理中...'**
+  String get settingsWorkspaceWorking;
 }
 
 class _AppLocalizationsDelegate

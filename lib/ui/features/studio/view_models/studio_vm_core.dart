@@ -29,6 +29,7 @@ mixin _StudioCore on SafeChangeNotifierMixin {
   late final ModelsDevCatalog _modelsDevCatalog;
   late final PendingUndoRegistry _pendingUndoRegistry;
   late final McpManager _mcpManager;
+  late final WorkspaceShellExecutor _workspaceShellExecutor;
 
   /// 领域控制器与斜杠宿主回调专用：触发工作台壳层广播刷新 UI。
   void _notifyShell() {
