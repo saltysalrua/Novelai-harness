@@ -3,13 +3,14 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/tools/media_storyboard_codec.dart';
 import 'package:novelai_harness/core/harness/tools/vision_image_codec.dart';
 import 'package:novelai_harness/core/utils/image_binary_helpers.dart';
 import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/data/services/anlas_calculator.dart';
+import 'package:novelai_harness/data/services/workspace/managed_subprocess_runner.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:path/path.dart' as p;
@@ -441,19 +442,26 @@ class WorkspaceMediaService {
 
   Future<VideoProbeMetadata> _probeVideoDesktop(String filePath) async {
     try {
-      final res = await Process.run('ffprobe', [
-        '-v',
-        'error',
-        '-select_streams',
-        'v:0',
-        '-show_entries',
-        'stream=width,height,r_frame_rate,avg_frame_rate,codec_name:format=duration',
-        '-of',
-        'json',
-        filePath,
-      ], runInShell: false).timeout(const Duration(seconds: 15));
+      final res = await ManagedSubprocessRunner.run(
+        executable: 'ffprobe',
+        arguments: [
+          '-v',
+          'error',
+          '-select_streams',
+          'v:0',
+          '-show_entries',
+          'stream=width,height,r_frame_rate,avg_frame_rate,codec_name:format=duration',
+          '-of',
+          'json',
+          filePath,
+        ],
+        timeout: const Duration(seconds: 15),
+      );
+      if (res.timedOut) {
+        throw const FormatException('ffprobe 解析视频元数据超时，已终止子进程。');
+      }
       if (res.exitCode == 0) {
-        final text = '${res.stdout}'.trim();
+        final text = res.stdout.trim();
         if (text.isNotEmpty) {
           final parsed = parseFfprobeJson(text);
           if (parsed != null) return parsed;
@@ -469,12 +477,15 @@ class WorkspaceMediaService {
     }
 
     try {
-      final res = await Process.run('ffmpeg', [
-        '-hide_banner',
-        '-i',
-        filePath,
-      ], runInShell: false).timeout(const Duration(seconds: 15));
-      return parseFfmpegStderrProbe('${res.stderr}');
+      final res = await ManagedSubprocessRunner.run(
+        executable: 'ffmpeg',
+        arguments: ['-hide_banner', '-i', filePath],
+        timeout: const Duration(seconds: 15),
+      );
+      if (res.timedOut) {
+        throw const FormatException('ffmpeg 探测视频信息超时，已终止子进程。');
+      }
+      return parseFfmpegStderrProbe(res.stderr);
     } on ProcessException {
       throw const FormatException(
         '未检测到 ffmpeg，无法直接解析视频文件。请安装 ffmpeg 并确保已加入系统 PATH（或在工作区终端使用 Python 脚本分帧）。',
@@ -719,13 +730,16 @@ class WorkspaceMediaService {
 
   Future<void> _runFfmpegDesktop(List<String> args) async {
     try {
-      final res = await Process.run(
-        'ffmpeg',
-        args,
-        runInShell: false,
-      ).timeout(const Duration(seconds: 45));
+      final res = await ManagedSubprocessRunner.run(
+        executable: 'ffmpeg',
+        arguments: args,
+        timeout: const Duration(seconds: 45),
+      );
+      if (res.timedOut) {
+        throw const FormatException('ffmpeg 提取视频帧超时，已终止子进程。');
+      }
       if (res.exitCode != 0) {
-        final err = '${res.stderr}'.trim();
+        final err = res.stderr.trim();
         throw FormatException(
           'ffmpeg 提取视频帧失败 (exitCode=${res.exitCode})${err.isNotEmpty ? ': $err' : ''}',
         );
@@ -768,6 +782,37 @@ class WorkspaceMediaService {
     return frames;
   }
 
+  @visibleForTesting
+  Future<WorkspaceMediaInspectionResult> inspectVideoViaAndroidShellForTesting({
+    required String filePath,
+    required String workspaceRoot,
+    required WorkspaceShellExecutor shellExecutor,
+    String? saveFramesDir,
+    int maxFrames = 6,
+    double? startSec,
+    double? endSec,
+    List<double>? timestamps,
+    double? fps,
+    AndroidLinuxDistro androidDistro = AndroidLinuxDistro.ubuntu,
+  }) async {
+    final file = File(filePath);
+    final stat = await file.stat();
+    return _inspectVideoViaAndroidShell(
+      filePath: filePath,
+      fileSizeBytes: stat.size,
+      ext: extensionOf(filePath),
+      workspaceRoot: workspaceRoot,
+      saveFramesDir: saveFramesDir,
+      maxFrames: maxFrames.clamp(1, 16),
+      startSec: startSec,
+      endSec: endSec,
+      timestamps: timestamps,
+      fps: fps,
+      shellExecutor: shellExecutor,
+      androidDistro: androidDistro,
+    );
+  }
+
   Future<WorkspaceMediaInspectionResult> _inspectVideoViaAndroidShell({
     required String filePath,
     required int fileSizeBytes,
@@ -789,10 +834,6 @@ class WorkspaceMediaService {
         'Android 端解析视频需要启用内置 Linux 容器并在工作区中安装 ffmpeg。',
       );
     }
-    final relInput = WorkspacePathGuard.toRelativeDisplayPath(
-      workspaceRoot,
-      filePath,
-    );
     final tempRelDir =
         'tmp/.nai_frames_${DateTime.now().microsecondsSinceEpoch}';
     final tempAbsDir = WorkspacePathGuard.resolveContainedPath(
@@ -804,7 +845,32 @@ class WorkspaceMediaService {
     String sq(String s) => "'${s.replaceAll("'", "'\"'\"'")}'";
 
     try {
-      final containerInput = '/workspace/$relInput';
+      final canonicalRoot = Directory(workspaceRoot).resolveSymbolicLinksSync();
+      final canonicalInput = File(filePath).resolveSymbolicLinksSync();
+      final isWithinWorkspace = p.isWithin(canonicalRoot, canonicalInput);
+      final relInput = isWithinWorkspace
+          ? p
+                .relative(canonicalInput, from: canonicalRoot)
+                .replaceAll('\\', '/')
+          : '';
+      final relSegments = relInput.split('/');
+      final canMountInPlace =
+          isWithinWorkspace &&
+          relInput.isNotEmpty &&
+          relInput != '.' &&
+          !relSegments.contains('..');
+
+      final String containerInput;
+      if (canMountInPlace) {
+        containerInput = '/workspace/$relInput';
+      } else {
+        final safeExt = videoExtensions.contains(ext) ? ext : 'mp4';
+        final stagedFileName = 'input.$safeExt';
+        final stagedAbsPath = p.join(tempAbsDir, stagedFileName);
+        await File(filePath).copy(stagedAbsPath);
+        containerInput = '/workspace/$tempRelDir/$stagedFileName';
+      }
+
       final containerOut = '/workspace/$tempRelDir';
       final probeRes = await shellExecutor.execute(
         workspaceRoot: workspaceRoot,
@@ -819,16 +885,19 @@ class WorkspaceMediaService {
           (probeRes.isSuccess ? parseFfprobeJson(probeRes.stdout) : null) ??
           const VideoProbeMetadata(width: 0, height: 0, durationSec: 0, fps: 0);
 
-      final sampleTimes = computeSampleTimestamps(
-        durationSec: probe.durationSec,
-        maxFrames: maxFrames,
-        startSec: startSec,
-        endSec: endSec,
-        explicitTimestamps: timestamps,
-      );
+      final useFpsMode = fps != null && fps.isFinite && fps > 0;
+      final safeFps = useFpsMode ? fps.clamp(0.05, 30.0).toDouble() : null;
+      final sampleTimes = useFpsMode
+          ? const <double>[]
+          : computeSampleTimestamps(
+              durationSec: probe.durationSec,
+              maxFrames: maxFrames,
+              startSec: startSec,
+              endSec: endSec,
+              explicitTimestamps: timestamps,
+            );
       final String extractCmd;
-      if (fps != null && fps.isFinite && fps > 0) {
-        final safeFps = fps.clamp(0.05, 30.0);
+      if (useFpsMode) {
         final ssArg = (startSec != null && startSec > 0)
             ? '-ss ${startSec.toStringAsFixed(3)} '
             : '';
@@ -867,13 +936,22 @@ class WorkspaceMediaService {
         );
       }
 
-      final extracted = sampleTimes.isNotEmpty
-          ? await _collectSampledFramesByTimestamps(tempAbsDir, sampleTimes)
-          : await _collectExtractedFramesFromDir(
+      final extracted = useFpsMode
+          ? await _collectExtractedFramesFromDir(
               tempAbsDir,
               startSec: startSec ?? 0.0,
-              stepSec: (fps != null && fps > 0) ? (1.0 / fps) : 1.0,
-            );
+              stepSec: 1.0 / safeFps!,
+            )
+          : (sampleTimes.isNotEmpty
+                ? await _collectSampledFramesByTimestamps(
+                    tempAbsDir,
+                    sampleTimes,
+                  )
+                : await _collectExtractedFramesFromDir(
+                    tempAbsDir,
+                    startSec: startSec ?? 0.0,
+                    stepSec: 1.0,
+                  ));
       if (extracted.isEmpty) {
         throw const FormatException('未能从视频中提取出有效画面帧。');
       }
