@@ -289,6 +289,22 @@ mixin _WorkbenchControllerCore on ChangeNotifier, SafeChangeNotifierMixin {
   void updateNegativePrompt(String negativePrompt) =>
       updateParams(_params.copyWith(negativePrompt: negativePrompt));
 
+  // 参数面板按区域独立刷新，提交时只修改目标字段，避免旧表单覆盖最新分辨率或提示词。
+  void setSteps(int steps) => updateParams(_params.copyWith(steps: steps));
+
+  void setScale(double scale) => updateParams(_params.copyWith(scale: scale));
+
+  void setCfgRescale(double value) =>
+      updateParams(_params.copyWith(cfgRescale: value));
+
+  void setNoiseSchedule(NoiseSchedule schedule) =>
+      updateParams(_params.copyWith(noiseSchedule: schedule));
+
+  void setSampler(NaiSampler sampler) =>
+      updateParams(_params.copyWith(sampler: sampler));
+
+  void setSeed(int seed) => updateParams(_params.copyWith(seed: seed));
+
   void setSeedMode(NaiSeedMode mode) =>
       updateParams(_params.copyWith(seedMode: mode));
 

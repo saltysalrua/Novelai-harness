@@ -162,9 +162,11 @@ class _BillSettingsTabState extends State<BillSettingsTab>
       widget.segmentNotifier;
 
   String _selectedProvider = '';
-  String _modelQuery = '';
   String _selectedImageSource = '';
-  String _imageModelQuery = '';
+  final ValueNotifier<String> _modelQueryNotifier = ValueNotifier<String>('');
+  final ValueNotifier<String> _imageModelQueryNotifier = ValueNotifier<String>(
+    '',
+  );
 
   late final TextEditingController _modelSearchController =
       TextEditingController();
@@ -200,6 +202,8 @@ class _BillSettingsTabState extends State<BillSettingsTab>
 
   @override
   void dispose() {
+    _modelQueryNotifier.dispose();
+    _imageModelQueryNotifier.dispose();
     _modelSearchController.dispose();
     _imageSearchController.dispose();
     _modelScrollController.dispose();
@@ -239,18 +243,18 @@ class _BillSettingsTabState extends State<BillSettingsTab>
 
   void _resetModelFilters() {
     _modelSearchController.clear();
-    setState(() {
-      _selectedProvider = '';
-      _modelQuery = '';
-    });
+    _modelQueryNotifier.value = '';
+    if (_selectedProvider.isNotEmpty) {
+      setState(() => _selectedProvider = '');
+    }
   }
 
   void _resetImageFilters() {
     _imageSearchController.clear();
-    setState(() {
-      _selectedImageSource = '';
-      _imageModelQuery = '';
-    });
+    _imageModelQueryNotifier.value = '';
+    if (_selectedImageSource.isNotEmpty) {
+      setState(() => _selectedImageSource = '');
+    }
   }
 
   String _periodLabel(AppLocalizations l10n, BillPeriod period) =>
@@ -369,10 +373,10 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     );
   }
 
-  _ModelBillViewCache _resolveModelBillView(BillSummary summary) {
+  _ModelBillViewCache _resolveModelBillView(BillSummary summary, String query) {
     final existing = _modelViewCache;
     if (existing != null &&
-        existing.matches(summary, _selectedProvider, _modelQuery)) {
+        existing.matches(summary, _selectedProvider, query)) {
       return existing;
     }
 
@@ -384,7 +388,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     final effectiveProvider = providers.contains(_selectedProvider)
         ? _selectedProvider
         : '';
-    final normalizedQuery = _modelQuery.trim().toLowerCase();
+    final normalizedQuery = query.trim().toLowerCase();
 
     final filtered = summary.models
         .where((row) {
@@ -421,7 +425,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
       summary: summary,
       modelCount: summary.models.length,
       selectedProvider: _selectedProvider,
-      query: _modelQuery,
+      query: query,
       providers: providers,
       effectiveProvider: effectiveProvider,
       filtered: filtered,
@@ -439,13 +443,14 @@ class _BillSettingsTabState extends State<BillSettingsTab>
   _ImageBillViewCache _resolveImageBillView(
     BillImageSummary summary,
     AppLocalizations l10n,
+    String query,
   ) {
     final existing = _imageViewCache;
     if (existing != null &&
         existing.matches(
           summary,
           _selectedImageSource,
-          _imageModelQuery,
+          query,
           l10n.localeName,
         )) {
       return existing;
@@ -464,7 +469,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
     final effectiveSource = observedSources.contains(_selectedImageSource)
         ? _selectedImageSource
         : '';
-    final normalizedQuery = _imageModelQuery.trim().toLowerCase();
+    final normalizedQuery = query.trim().toLowerCase();
 
     final filtered = summary.rows
         .where((row) {
@@ -509,7 +514,7 @@ class _BillSettingsTabState extends State<BillSettingsTab>
       summary: summary,
       rowCount: summary.rows.length,
       selectedSource: _selectedImageSource,
-      query: _imageModelQuery,
+      query: query,
       localeName: l10n.localeName,
       observedSources: observedSources,
       effectiveSource: effectiveSource,
@@ -533,16 +538,13 @@ class _BillSettingsTabState extends State<BillSettingsTab>
   }) {
     final l10n = context.l10n;
     final summary = _cachedSummary;
-    final view = _resolveModelBillView(summary);
-    final providers = view.providers;
-    final effectiveProvider = view.effectiveProvider;
-    final filtered = view.filtered;
-    final filteredReqs = view.filteredReqs;
-    final filteredUsage = view.filteredUsage;
-    final filteredCost = view.filteredCost;
-    final pricedCount = view.pricedCount;
-    final unpricedCount = view.unpricedCount;
-    final hasFilters = view.hasFilters;
+    final providers = <String>{
+      for (final m in summary.models)
+        if (m.provider.isNotEmpty) m.provider,
+    }.toList()..sort();
+    final effectiveProvider = providers.contains(_selectedProvider)
+        ? _selectedProvider
+        : '';
     final topPad = SettingsPageMetrics.topPadding(
       showSegmentBar: widget.showSegmentBar,
     );
@@ -580,75 +582,96 @@ class _BillSettingsTabState extends State<BillSettingsTab>
                 controller: _modelSearchController,
                 hintText: l10n.billFilterSearchHint,
                 height: AppFormMetrics.toolbarHeight,
-                onChanged: (v) => setState(() => _modelQuery = v),
-                onClear: () => setState(() => _modelQuery = ''),
+                onChanged: (v) => _modelQueryNotifier.value = v,
+                onClear: () => _modelQueryNotifier.value = '',
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            BillKpiGrid(
-              isCompact: isCompact,
-              items: [
-                BillKpiItem(
-                  label: l10n.billMetricEstimatedCost,
-                  value: pricedCount > 0 ? formatUsdAmount(filteredCost) : '-',
-                  footnote: unpricedCount > 0
-                      ? l10n.billMetricUnpricedCount(unpricedCount)
-                      : null,
-                  emphasize: pricedCount > 0,
-                ),
-                BillKpiItem(
-                  label: l10n.billTableHeaderRequests,
-                  value: filteredReqs.toString(),
-                ),
-                BillKpiItem(
-                  label: l10n.billMetricTotalTokens,
-                  value: formatTokenCount(filteredUsage.total),
-                ),
-                BillKpiItem(
-                  label: l10n.billMetricCacheHitRate,
-                  value: '',
-                  valueBuilder: (_, style) => BillCacheHitValue(
-                    usage: filteredUsage,
-                    textStyle: style,
-                    badgeSize: 13.5,
-                  ),
-                ),
-              ],
+            ValueListenableBuilder<String>(
+              valueListenable: _modelQueryNotifier,
+              builder: (context, query, _) {
+                final view = _resolveModelBillView(summary, query);
+                final filtered = view.filtered;
+                final filteredReqs = view.filteredReqs;
+                final filteredUsage = view.filteredUsage;
+                final filteredCost = view.filteredCost;
+                final pricedCount = view.pricedCount;
+                final unpricedCount = view.unpricedCount;
+                final hasFilters = view.hasFilters;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BillKpiGrid(
+                      isCompact: isCompact,
+                      items: [
+                        BillKpiItem(
+                          label: l10n.billMetricEstimatedCost,
+                          value: pricedCount > 0
+                              ? formatUsdAmount(filteredCost)
+                              : '-',
+                          footnote: unpricedCount > 0
+                              ? l10n.billMetricUnpricedCount(unpricedCount)
+                              : null,
+                          emphasize: pricedCount > 0,
+                        ),
+                        BillKpiItem(
+                          label: l10n.billTableHeaderRequests,
+                          value: filteredReqs.toString(),
+                        ),
+                        BillKpiItem(
+                          label: l10n.billMetricTotalTokens,
+                          value: formatTokenCount(filteredUsage.total),
+                        ),
+                        BillKpiItem(
+                          label: l10n.billMetricCacheHitRate,
+                          value: '',
+                          valueBuilder: (_, style) => BillCacheHitValue(
+                            usage: filteredUsage,
+                            textStyle: style,
+                            badgeSize: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (filtered.isEmpty)
+                      AppEmptyState(
+                        icon: Icons.filter_list_off_rounded,
+                        title: l10n.billFilterEmptyRecords,
+                        isCompact: true,
+                        action: hasFilters
+                            ? AppActionButton(
+                                label: l10n.billFilterReset,
+                                variant: AppActionButtonVariant.tonal,
+                                onPressed: _resetModelFilters,
+                              )
+                            : null,
+                      )
+                    else if (isCompact)
+                      BillModelCardList(rows: filtered)
+                    else
+                      BillModelTable(
+                        rows: filtered,
+                        totalRequests: filteredReqs,
+                        totalUsage: filteredUsage,
+                        totalCostUsd: filteredCost,
+                        hasAnyPriced: pricedCount > 0,
+                      ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: AppSpacing.lg),
-          ] else if (inlinePeriodBar != null) ...[
-            Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-          if (summary.models.isEmpty)
+          ] else ...[
+            if (inlinePeriodBar != null) ...[
+              Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             AppEmptyState(
               icon: Icons.receipt_long_rounded,
               title: l10n.billEmptyRecords,
               isCompact: true,
-            )
-          else if (filtered.isEmpty)
-            AppEmptyState(
-              icon: Icons.filter_list_off_rounded,
-              title: l10n.billFilterEmptyRecords,
-              isCompact: true,
-              action: hasFilters
-                  ? AppActionButton(
-                      label: l10n.billFilterReset,
-                      variant: AppActionButtonVariant.tonal,
-                      onPressed: _resetModelFilters,
-                    )
-                  : null,
-            )
-          else if (isCompact)
-            BillModelCardList(rows: filtered)
-          else
-            BillModelTable(
-              rows: filtered,
-              totalRequests: filteredReqs,
-              totalUsage: filteredUsage,
-              totalCostUsd: filteredCost,
-              hasAnyPriced: pricedCount > 0,
             ),
+          ],
         ],
       ),
     );
@@ -662,16 +685,18 @@ class _BillSettingsTabState extends State<BillSettingsTab>
   }) {
     final l10n = context.l10n;
     final summary = _cachedImageSummary;
-    final view = _resolveImageBillView(summary, l10n);
-    final observedSources = view.observedSources;
-    final effectiveSource = view.effectiveSource;
-    final filtered = view.filtered;
-    final filteredTotal = view.filteredTotal;
-    final filteredOpusFree = view.filteredOpusFree;
-    final filteredPaid = view.filteredPaid;
-    final topSourceValue = view.topSourceValue;
-    final topSourceFootnote = view.topSourceFootnote;
-    final hasFilters = view.hasFilters;
+    final observedSources = summary.bySource.keys.toList()
+      ..sort((a, b) {
+        final ia = ImageGenSource.knownOrder.indexOf(a);
+        final ib = ImageGenSource.knownOrder.indexOf(b);
+        if (ia >= 0 && ib >= 0) return ia.compareTo(ib);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        return a.compareTo(b);
+      });
+    final effectiveSource = observedSources.contains(_selectedImageSource)
+        ? _selectedImageSource
+        : '';
     final topPad = SettingsPageMetrics.topPadding(
       showSegmentBar: widget.showSegmentBar,
     );
@@ -709,74 +734,93 @@ class _BillSettingsTabState extends State<BillSettingsTab>
                 controller: _imageSearchController,
                 hintText: l10n.billFilterSearchHint,
                 height: AppFormMetrics.toolbarHeight,
-                onChanged: (v) => setState(() => _imageModelQuery = v),
-                onClear: () => setState(() => _imageModelQuery = ''),
+                onChanged: (v) => _imageModelQueryNotifier.value = v,
+                onClear: () => _imageModelQueryNotifier.value = '',
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            BillKpiGrid(
-              isCompact: isCompact,
-              items: [
-                BillKpiItem(
-                  label: l10n.billMetricImageTotal,
-                  value: l10n.billImageCountUnit(filteredTotal),
-                  emphasize: filteredTotal > 0,
-                ),
-                BillKpiItem(
-                  label: l10n.billMetricImageOpusFree,
-                  value: filteredOpusFree.toString(),
-                  footnote: filteredTotal > 0
-                      ? '${(filteredOpusFree * 100 / filteredTotal).toStringAsFixed(0)}%'
-                      : null,
-                ),
-                BillKpiItem(
-                  label: l10n.billMetricImagePaidOrOther,
-                  value: filteredPaid.toString(),
-                ),
-                BillKpiItem(
-                  label: l10n.billMetricImageTopSource,
-                  value: topSourceValue,
-                  footnote: topSourceFootnote,
-                ),
-              ],
+            ValueListenableBuilder<String>(
+              valueListenable: _imageModelQueryNotifier,
+              builder: (context, query, _) {
+                final view = _resolveImageBillView(summary, l10n, query);
+                final filtered = view.filtered;
+                final filteredTotal = view.filteredTotal;
+                final filteredOpusFree = view.filteredOpusFree;
+                final filteredPaid = view.filteredPaid;
+                final topSourceValue = view.topSourceValue;
+                final topSourceFootnote = view.topSourceFootnote;
+                final hasFilters = view.hasFilters;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BillKpiGrid(
+                      isCompact: isCompact,
+                      items: [
+                        BillKpiItem(
+                          label: l10n.billMetricImageTotal,
+                          value: l10n.billImageCountUnit(filteredTotal),
+                          emphasize: filteredTotal > 0,
+                        ),
+                        BillKpiItem(
+                          label: l10n.billMetricImageOpusFree,
+                          value: filteredOpusFree.toString(),
+                          footnote: filteredTotal > 0
+                              ? '${(filteredOpusFree * 100 / filteredTotal).toStringAsFixed(0)}%'
+                              : null,
+                        ),
+                        BillKpiItem(
+                          label: l10n.billMetricImagePaidOrOther,
+                          value: filteredPaid.toString(),
+                        ),
+                        BillKpiItem(
+                          label: l10n.billMetricImageTopSource,
+                          value: topSourceValue,
+                          footnote: topSourceFootnote,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    if (filtered.isEmpty)
+                      AppEmptyState(
+                        icon: Icons.filter_list_off_rounded,
+                        title: l10n.billFilterEmptyRecords,
+                        isCompact: true,
+                        action: hasFilters
+                            ? AppActionButton(
+                                label: l10n.billFilterReset,
+                                variant: AppActionButtonVariant.tonal,
+                                onPressed: _resetImageFilters,
+                              )
+                            : null,
+                      )
+                    else if (isCompact)
+                      BillImageCardList(
+                        rows: filtered,
+                        totalCount: filteredTotal,
+                        sourceLabel: _imageSourceLabel,
+                      )
+                    else
+                      BillImageTable(
+                        rows: filtered,
+                        totalCount: filteredTotal,
+                        totalOpusFree: filteredOpusFree,
+                        sourceLabel: _imageSourceLabel,
+                      ),
+                  ],
+                );
+              },
             ),
-            const SizedBox(height: AppSpacing.lg),
-          ] else if (inlinePeriodBar != null) ...[
-            Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
-            const SizedBox(height: AppSpacing.lg),
-          ],
-          if (summary.rows.isEmpty)
+          ] else ...[
+            if (inlinePeriodBar != null) ...[
+              Align(alignment: Alignment.centerLeft, child: inlinePeriodBar),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             AppEmptyState(
               icon: Icons.photo_library_outlined,
               title: l10n.billImageEmptyRecords,
               isCompact: true,
-            )
-          else if (filtered.isEmpty)
-            AppEmptyState(
-              icon: Icons.filter_list_off_rounded,
-              title: l10n.billFilterEmptyRecords,
-              isCompact: true,
-              action: hasFilters
-                  ? AppActionButton(
-                      label: l10n.billFilterReset,
-                      variant: AppActionButtonVariant.tonal,
-                      onPressed: _resetImageFilters,
-                    )
-                  : null,
-            )
-          else if (isCompact)
-            BillImageCardList(
-              rows: filtered,
-              totalCount: filteredTotal,
-              sourceLabel: _imageSourceLabel,
-            )
-          else
-            BillImageTable(
-              rows: filtered,
-              totalCount: filteredTotal,
-              totalOpusFree: filteredOpusFree,
-              sourceLabel: _imageSourceLabel,
             ),
+          ],
         ],
       ),
     );

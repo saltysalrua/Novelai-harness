@@ -706,6 +706,8 @@
   "charPromptNameHint": "角色名称 (可选)",
   "charPromptSaveToLibraryTooltip": "保存角色到词库",
   "charPromptDeleteTooltip": "删除该角色",
+  "charPromptExpandTooltip": "展开角色",
+  "charPromptCollapseTooltip": "收起角色",
   "charPromptEnable": "启用",
   "charPromptDisable": "停用",
   "charPromptPromptHint": "角色正向提示词，如: 1girl, silver hair, twintails, smile...",

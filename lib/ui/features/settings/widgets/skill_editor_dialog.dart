@@ -436,61 +436,65 @@ class _SkillEditorDialogState extends State<SkillEditorDialog>
                         }).toList(),
                       ),
                     ),
-                    if (_selectedResourcePath != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      AppSoftContainer(
-                        constraints: const BoxConstraints(maxHeight: 140),
-                        padding: const EdgeInsets.all(AppSpacing.smMd),
-                        radius: AppRadius.sm,
-                        backgroundColor: colors.cardBackground,
-                        elevation: AppSurfaceElevation.control,
-                        child: _loadingResource
-                            ? const Center(
-                                child: AppMatrixDotLoader(
-                                  variant: AppMatrixDotVariant.orbit,
-                                  dotSize: 2.5,
-                                  gap: 2.0,
-                                ),
-                              )
-                            : _previewResourceImage != null
-                            ? Center(
-                                child: Image.memory(
-                                  _previewResourceImage!,
-                                  fit: BoxFit.contain,
-                                  height: 116,
-                                  cacheHeight:
-                                      (116 *
-                                              MediaQuery.devicePixelRatioOf(
-                                                context,
-                                              ))
-                                          .round()
-                                          .clamp(116, 512),
-                                  gaplessPlayback: true,
-                                ),
-                              )
-                            : SingleChildScrollView(
-                                child: SelectableText(
-                                  _previewResourceText ??
-                                      _previewResourceNotice ??
-                                      '',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontFamily: _previewResourceText != null
-                                        ? AppTheme.monoFontFamily
-                                        : null,
-                                    fontFamilyFallback:
-                                        _previewResourceText != null
-                                        ? AppTheme.monoFontFamilyFallback
-                                        : null,
-                                    color: _previewResourceText != null
-                                        ? colors.textPrimary
-                                        : colors.textSecondary,
-                                    height: 1.4,
+                    AppPanelReveal(
+                      visible: _selectedResourcePath != null,
+                      enableBlur: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: AppSoftContainer(
+                          constraints: const BoxConstraints(maxHeight: 140),
+                          padding: const EdgeInsets.all(AppSpacing.smMd),
+                          radius: AppRadius.sm,
+                          backgroundColor: colors.cardBackground,
+                          elevation: AppSurfaceElevation.control,
+                          child: _loadingResource
+                              ? const Center(
+                                  child: AppMatrixDotLoader(
+                                    variant: AppMatrixDotVariant.orbit,
+                                    dotSize: 2.5,
+                                    gap: 2.0,
+                                  ),
+                                )
+                              : _previewResourceImage != null
+                              ? Center(
+                                  child: Image.memory(
+                                    _previewResourceImage!,
+                                    fit: BoxFit.contain,
+                                    height: 116,
+                                    cacheHeight:
+                                        (116 *
+                                                MediaQuery.devicePixelRatioOf(
+                                                  context,
+                                                ))
+                                            .round()
+                                            .clamp(116, 512),
+                                    gaplessPlayback: true,
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  child: SelectableText(
+                                    _previewResourceText ??
+                                        _previewResourceNotice ??
+                                        '',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontFamily: _previewResourceText != null
+                                          ? AppTheme.monoFontFamily
+                                          : null,
+                                      fontFamilyFallback:
+                                          _previewResourceText != null
+                                          ? AppTheme.monoFontFamilyFallback
+                                          : null,
+                                      color: _previewResourceText != null
+                                          ? colors.textPrimary
+                                          : colors.textSecondary,
+                                      height: 1.4,
+                                    ),
                                   ),
                                 ),
-                              ),
+                        ),
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),

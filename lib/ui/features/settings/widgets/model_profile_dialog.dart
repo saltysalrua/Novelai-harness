@@ -82,7 +82,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
   late bool _supportsThinkingOff;
   late bool _multimodal;
   late bool _imageOutput;
-  late double _temperature;
+  late final ValueNotifier<double> _temperatureNotifier;
   late Set<ThinkingEffort> _levels;
   late LlmCacheConfig _cacheConfig;
   String? _idError;
@@ -117,7 +117,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
     _supportsThinkingOff = m.supportsThinkingOff;
     _multimodal = m.isMultimodal;
     _imageOutput = m.imageOutput;
-    _temperature = m.temperature;
+    _temperatureNotifier = ValueNotifier<double>(m.temperature);
     _cacheConfig = m.cacheConfig;
     _levels = {...m.supportedThinkingLevels};
     if (_reasoning && _levels.isEmpty) {
@@ -130,6 +130,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
 
   @override
   void dispose() {
+    _temperatureNotifier.dispose();
     _scrollController.dispose();
     _nameController.dispose();
     _idController.dispose();
@@ -230,7 +231,7 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
           supportsThinkingOff: _supportsThinkingOff,
           contextWindow: contextWindow <= 0 ? 128000 : contextWindow,
           maxTokens: maxTokens <= 0 ? 8192 : maxTokens,
-          temperature: _temperature,
+          temperature: _temperatureNotifier.value,
           imageOutput: _imageOutput,
           cacheConfig: _cacheConfig,
           pricing: parsedPricing.hasAnyPrice ? parsedPricing : null,
@@ -367,13 +368,16 @@ class _ModelProfileDialogState extends State<ModelProfileDialog> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xs),
-                      AppNumberSlider(
-                        value: _temperature,
-                        min: 0.0,
-                        max: 1.5,
-                        step: 0.05,
-                        fractionDigits: 2,
-                        onChanged: (v) => setState(() => _temperature = v),
+                      ValueListenableBuilder<double>(
+                        valueListenable: _temperatureNotifier,
+                        builder: (context, temperature, _) => AppNumberSlider(
+                          value: temperature,
+                          min: 0.0,
+                          max: 1.5,
+                          step: 0.05,
+                          fractionDigits: 2,
+                          onChanged: (v) => _temperatureNotifier.value = v,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _buildLimitFields(context, isNarrow: isNarrow),

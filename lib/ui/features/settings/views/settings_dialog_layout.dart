@@ -655,8 +655,8 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
                 padding: widget.padding,
                 decoration: BoxDecoration(
                   color: _isHovered
-                      ? colors.mutedBackground.withValues(alpha: 0.7)
-                      : colors.mutedBackground.withValues(alpha: 0),
+                      ? context.ghostHoverColor
+                      : context.ghostHoverColor.withValues(alpha: 0),
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                 ),
                 child: AppIconLabel(
@@ -668,7 +668,7 @@ class _SettingsBackBarState extends State<_SettingsBackBar> {
                         : colors.textSecondary,
                   ),
                   label: widget.title,
-                  gap: 10,
+                  gap: AppSpacing.smMd,
                   style: TextStyle(
                     fontSize: widget.fontSize,
                     height: 1.2,

@@ -9,6 +9,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
@@ -16,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toggle_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_undo_toast.dart';
 import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/character_position_overlay.dart';
@@ -244,9 +246,10 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                           _update(character.copyWith(name: value.trim())),
                     ),
                   ),
-                  if (!_isExpanded) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    _PositionPill(
+                  AppMorphVisibility(
+                    visible: !_isExpanded,
+                    leadingGap: AppSpacing.xs,
+                    child: _PositionPill(
                       label: _positionLabel,
                       isCustom: customMode,
                       isSelected: isSelectedInCanvas,
@@ -258,7 +261,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                         viewModel.workbench.setEditingCharacterPositions(true);
                       },
                     ),
-                  ],
+                  ),
                   const SizedBox(width: AppSpacing.xs),
                   AppIconButton(
                     icon: Icons.bookmark_add_outlined,
@@ -298,135 +301,163 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
                     icon: _isExpanded
                         ? Icons.expand_less_rounded
                         : Icons.expand_more_rounded,
-                    tooltip: _isExpanded ? l10n.close : l10n.charPromptEnable,
+                    tooltip: _isExpanded
+                        ? l10n.charPromptCollapseTooltip
+                        : l10n.charPromptExpandTooltip,
                     variant: AppIconButtonVariant.ghost,
                     size: 26,
                     iconSize: 16,
                     radius: AppRadius.pill,
                     onPressed: () => setState(() => _isExpanded = !_isExpanded),
+                    contentBuilder: (_, iconColor, iconSize) => AppIconSwap(
+                      swapKey: _isExpanded,
+                      enableBlur: false,
+                      child: Icon(
+                        _isExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        key: ValueKey<bool>(_isExpanded),
+                        size: iconSize,
+                        color: iconColor,
+                      ),
+                    ),
                   ),
                 ],
               ),
-              if (_isExpanded) ...[
-                const SizedBox(height: AppSpacing.sm),
-                // 第二行：启停开关 + 右侧坐标定位入口
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              AppPanelReveal(
+                visible: _isExpanded,
+                openDuration: AppMotionDurations.fast,
+                closeDuration: AppMotionDurations.quick,
+                slideOffset: AppMotionDistances.base,
+                enableBlur: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const SizedBox(height: AppSpacing.sm),
+                    // 第二行：启停开关 + 右侧坐标定位入口
                     Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        AppSwitch(
-                          value: character.enabled,
-                          onChanged: (v) =>
-                              _update(character.copyWith(enabled: v)),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppSwitch(
+                              value: character.enabled,
+                              onChanged: (v) =>
+                                  _update(character.copyWith(enabled: v)),
+                            ),
+                            const SizedBox(width: AppSpacing.xsSm),
+                            Text(
+                              character.enabled
+                                  ? l10n.charPromptEnable
+                                  : l10n.charPromptDisable,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: character.enabled
+                                    ? colors.textSecondary
+                                    : colors.textMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: AppSpacing.xsSm),
-                        Text(
-                          character.enabled
-                              ? l10n.charPromptEnable
-                              : l10n.charPromptDisable,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            color: character.enabled
-                                ? colors.textSecondary
-                                : colors.textMuted,
-                          ),
+                        _PositionPill(
+                          label: _positionLabel,
+                          isCustom: customMode,
+                          isSelected: isSelectedInCanvas,
+                          onTap: () {
+                            if (viewModel.params.characterAiPosition) {
+                              viewModel.workbench.setCharacterAiPosition(false);
+                            }
+                            viewModel.workbench.selectCharacterId(character.id);
+                            viewModel.workbench.setEditingCharacterPositions(
+                              true,
+                            );
+                          },
                         ),
                       ],
                     ),
-                    _PositionPill(
-                      label: _positionLabel,
-                      isCustom: customMode,
-                      isSelected: isSelectedInCanvas,
-                      onTap: () {
-                        if (viewModel.params.characterAiPosition) {
-                          viewModel.workbench.setCharacterAiPosition(false);
-                        }
-                        viewModel.workbench.selectCharacterId(character.id);
-                        viewModel.workbench.setEditingCharacterPositions(true);
-                      },
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // 正向提示词输入区（多层轻投影卡片底块，零硬线框）
+                    AppSoftContainer(
+                      padding: EdgeInsets.zero,
+                      radius: AppRadius.md,
+                      backgroundColor: colors.cardBackground,
+                      elevation: AppSurfaceElevation.control,
+                      clipBehavior: Clip.antiAlias,
+                      child: ResizableTextField(
+                        controller: _promptController,
+                        onChanged: (value) =>
+                            _update(character.copyWith(prompt: value)),
+                        hintText: l10n.charPromptPromptHint,
+                        defaultHeight: _defaultPromptHeight,
+                        initialHeight: viewModel.layout.characterPromptHeight,
+                        onHeightChanged:
+                            viewModel.layout.updateCharacterPromptHeight,
+                        minHeight: 44,
+                        maxHeight: 400,
+                        resizeTooltip: l10n.charPromptResizePromptTooltip,
+                        enableAutocomplete:
+                            viewModel.config.enableTagAutocomplete,
+                        showTranslation: viewModel.config.showTagTranslations,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.48,
+                          color: colors.textPrimary,
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          height: 1.48,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+
+                    // 负面提示词输入区（多层轻投影卡片底块，零硬线框）
+                    AppSoftContainer(
+                      padding: EdgeInsets.zero,
+                      radius: AppRadius.md,
+                      backgroundColor: colors.cardBackground,
+                      elevation: AppSurfaceElevation.control,
+                      clipBehavior: Clip.antiAlias,
+                      child: ResizableTextField(
+                        controller: _negativeController,
+                        onChanged: (value) =>
+                            _update(character.copyWith(negativePrompt: value)),
+                        readOnly: widget.viewModel.params.isMediumEffort,
+                        hintText: widget.viewModel.params.isMediumEffort
+                            ? l10n.promptsMediumUcLocked
+                            : l10n.charPromptNegativePromptHint,
+                        defaultHeight: _defaultNegativeHeight,
+                        initialHeight:
+                            viewModel.layout.characterNegativePromptHeight,
+                        onHeightChanged: viewModel
+                            .layout
+                            .updateCharacterNegativePromptHeight,
+                        minHeight: 36,
+                        maxHeight: 300,
+                        resizeTooltip: l10n.charPromptResizeNegativeTooltip,
+                        enableAutocomplete:
+                            !widget.viewModel.params.isMediumEffort &&
+                            viewModel.config.enableTagAutocomplete,
+                        showTranslation: viewModel.config.showTagTranslations,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.45,
+                          color: colors.textSecondary,
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          height: 1.45,
+                          color: colors.textMuted,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 正向提示词输入区（多层轻投影卡片底块，零硬线框）
-                AppSoftContainer(
-                  padding: EdgeInsets.zero,
-                  radius: AppRadius.md,
-                  backgroundColor: colors.cardBackground,
-                  elevation: AppSurfaceElevation.control,
-                  clipBehavior: Clip.antiAlias,
-                  child: ResizableTextField(
-                    controller: _promptController,
-                    onChanged: (value) =>
-                        _update(character.copyWith(prompt: value)),
-                    hintText: l10n.charPromptPromptHint,
-                    defaultHeight: _defaultPromptHeight,
-                    initialHeight: viewModel.layout.characterPromptHeight,
-                    onHeightChanged:
-                        viewModel.layout.updateCharacterPromptHeight,
-                    minHeight: 44,
-                    maxHeight: 400,
-                    resizeTooltip: l10n.charPromptResizePromptTooltip,
-                    enableAutocomplete: viewModel.config.enableTagAutocomplete,
-                    showTranslation: viewModel.config.showTagTranslations,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.48,
-                      color: colors.textPrimary,
-                    ),
-                    hintStyle: TextStyle(
-                      fontSize: 13,
-                      height: 1.48,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 负面提示词输入区（多层轻投影卡片底块，零硬线框）
-                AppSoftContainer(
-                  padding: EdgeInsets.zero,
-                  radius: AppRadius.md,
-                  backgroundColor: colors.cardBackground,
-                  elevation: AppSurfaceElevation.control,
-                  clipBehavior: Clip.antiAlias,
-                  child: ResizableTextField(
-                    controller: _negativeController,
-                    onChanged: (value) =>
-                        _update(character.copyWith(negativePrompt: value)),
-                    readOnly: widget.viewModel.params.isMediumEffort,
-                    hintText: widget.viewModel.params.isMediumEffort
-                        ? l10n.promptsMediumUcLocked
-                        : l10n.charPromptNegativePromptHint,
-                    defaultHeight: _defaultNegativeHeight,
-                    initialHeight:
-                        viewModel.layout.characterNegativePromptHeight,
-                    onHeightChanged:
-                        viewModel.layout.updateCharacterNegativePromptHeight,
-                    minHeight: 36,
-                    maxHeight: 300,
-                    resizeTooltip: l10n.charPromptResizeNegativeTooltip,
-                    enableAutocomplete:
-                        !widget.viewModel.params.isMediumEffort &&
-                        viewModel.config.enableTagAutocomplete,
-                    showTranslation: viewModel.config.showTagTranslations,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: colors.textSecondary,
-                    ),
-                    hintStyle: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ],
           ),
         ),

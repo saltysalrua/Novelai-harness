@@ -199,16 +199,15 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
         : l10n.librarySyncButton;
 
     if (compact) {
-      return AppIconButton(
+      return AppAsyncIconButton(
         key: const Key('library_cloud_sync_button'),
-        icon: syncing ? Icons.sync_rounded : Icons.cloud_sync_outlined,
+        icon: Icons.cloud_sync_outlined,
+        isLoading: syncing,
         size: 34,
         iconSize: 17,
         variant: AppIconButtonVariant.tonal,
         tooltip: tooltip,
-        onPressed: syncing
-            ? null
-            : () => _handleSync(PromptLibrarySyncMode.merge),
+        onPressed: () => _handleSync(PromptLibrarySyncMode.merge),
       );
     }
 
@@ -257,13 +256,37 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
           children: [
             AppIconButton(
               key: const Key('library_manage_menu_button'),
-              icon: syncing ? Icons.sync_rounded : Icons.more_horiz_rounded,
+              icon: Icons.more_horiz_rounded,
               size: 36,
               iconSize: 18,
               radius: AppRadius.pill,
               variant: AppIconButtonVariant.floating,
               tooltip: l10n.libraryDataManagement,
               onPressed: () => _showCompactToolsSheet(context),
+              contentBuilder: (_, iconColor, iconSize) => AppIconSwap(
+                swapKey: syncing,
+                enableBlur: false,
+                child: syncing
+                    ? SizedBox(
+                        key: const ValueKey('syncing'),
+                        width: 14,
+                        height: 14,
+                        child: Center(
+                          child: AppMatrixDotLoader(
+                            dotSize: 2.0,
+                            gap: 1.5,
+                            variant: AppMatrixDotVariant.orbit,
+                            activeColor: colors.primary,
+                          ),
+                        ),
+                      )
+                    : Icon(
+                        Icons.more_horiz_rounded,
+                        key: const ValueKey('idle'),
+                        size: iconSize,
+                        color: iconColor,
+                      ),
+              ),
             ),
             if (dotColor != null)
               Positioned(

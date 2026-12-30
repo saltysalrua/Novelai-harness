@@ -158,6 +158,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         }
 
         if (isNarrow) {
+          final isVeryNarrow = constraints.maxWidth < 520;
           return Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.smMd,
@@ -171,14 +172,20 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
                 Row(
                   children: [
                     Expanded(child: title),
-                    _buildSortControl(context, compact: true),
-                    _buildGroupSeriesToggleButton(context, compact: true),
-                    _buildOrganizerLogToggleButton(context, compact: true),
-                    _buildSyncButton(context, compact: true),
-                    const SizedBox(width: AppSpacing.xsSm),
-                    _buildManageMenu(context, compact: true),
-                    const SizedBox(width: AppSpacing.xsSm),
-                    _buildNewComboButton(context, compact: true),
+                    if (isVeryNarrow) ...[
+                      _buildCompactToolsButton(context),
+                      const SizedBox(width: AppSpacing.xsSm),
+                      _buildNewComboButton(context, compact: true),
+                    ] else ...[
+                      _buildSortControl(context, compact: true),
+                      _buildGroupSeriesToggleButton(context, compact: true),
+                      _buildOrganizerLogToggleButton(context, compact: true),
+                      _buildSyncButton(context, compact: true),
+                      const SizedBox(width: AppSpacing.xsSm),
+                      _buildManageMenu(context, compact: true),
+                      const SizedBox(width: AppSpacing.xsSm),
+                      _buildNewComboButton(context, compact: true),
+                    ],
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),

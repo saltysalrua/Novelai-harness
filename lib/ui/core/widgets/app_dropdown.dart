@@ -158,6 +158,9 @@ class AppDropdown<T> extends StatefulWidget {
   /// 是否在浮层顶部显示实时搜索框；为 null 时在选项数 >= 8 自动开启
   final bool? searchable;
 
+  /// 搜索框占位提示文案；为 null 时回落到通用 `commonSearchHint`
+  final String? searchHint;
+
   /// 是否在触发器右侧显示下拉小箭头，默认 true
   final bool showChevron;
 
@@ -177,6 +180,7 @@ class AppDropdown<T> extends StatefulWidget {
     this.menuWidth,
     this.danglingLabel,
     this.searchable,
+    this.searchHint,
     this.showChevron = true,
   });
 
@@ -196,6 +200,7 @@ class AppDropdown<T> extends StatefulWidget {
     bool isExpanded = true,
     double? menuWidth,
     bool? searchable,
+    String? searchHint,
   }) {
     return AppDropdown<T>(
       key: key,
@@ -217,6 +222,7 @@ class AppDropdown<T> extends StatefulWidget {
       isExpanded: isExpanded,
       menuWidth: menuWidth,
       searchable: searchable,
+      searchHint: searchHint,
     );
   }
 
@@ -273,6 +279,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
           fontSize: fontSize,
           multilineMenu: widget.multilineMenu,
           showSearch: showSearch,
+          searchHint: widget.searchHint,
         ),
       );
       if (result != null) {
@@ -814,6 +821,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
   final double? menuWidth;
   final String? danglingLabel;
   final bool? searchable;
+  final String? searchHint;
   final bool multilineMenu;
 
   const AppDropdownRowTile({
@@ -829,6 +837,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
     this.menuWidth,
     this.danglingLabel,
     this.searchable,
+    this.searchHint,
     this.multilineMenu = false,
   });
 
@@ -847,6 +856,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
     Widget? Function(T item, bool isSelected)? trailingOf,
     double? menuWidth,
     bool? searchable,
+    String? searchHint,
     bool multilineMenu = false,
   }) {
     return AppDropdownRowTile<T>(
@@ -869,6 +879,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
       twoLines: twoLines,
       menuWidth: menuWidth,
       searchable: searchable,
+      searchHint: searchHint,
       multilineMenu: multilineMenu,
     );
   }
@@ -919,6 +930,7 @@ class AppDropdownRowTile<T> extends StatelessWidget {
         fontSize: 12.5,
         multilineMenu: multilineMenu,
         showSearch: showSearch,
+        searchHint: searchHint,
       ),
     );
   }
@@ -930,6 +942,7 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
   final double fontSize;
   final bool multilineMenu;
   final bool showSearch;
+  final String? searchHint;
 
   const _AppDropdownPopoverSheet({
     required this.items,
@@ -937,6 +950,7 @@ class _AppDropdownPopoverSheet<T> extends StatefulWidget {
     required this.fontSize,
     required this.multilineMenu,
     required this.showSearch,
+    this.searchHint,
   });
 
   @override
@@ -975,6 +989,16 @@ class _AppDropdownPopoverSheetState<T>
     );
     if (selectedIdx >= 0) {
       _activeIndex = selectedIdx;
+      if (selectedIdx > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _activeIndex == selectedIdx) {
+            _scrollActiveIntoView(
+              selectedIdx,
+              policy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          }
+        });
+      }
     } else if (widget.items.isNotEmpty) {
       _activeIndex = 0;
     }
@@ -1180,8 +1204,7 @@ class _AppDropdownPopoverSheetState<T>
                   autofocus: isDesktop,
                   focusNode: _searchFocusNode,
                   debounceDuration: const Duration(milliseconds: 150),
-                  hintText:
-                      context.maybeL10n?.settingsSearchModelHint ?? 'Search...',
+                  hintText: widget.searchHint,
                   onChanged: (q) {
                     final nextQuery = q.trim().toLowerCase();
                     _rowKeys.clear();

@@ -101,8 +101,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                 icon: Icons.casino_outlined,
                 title: l10n.paramsSeedRandomizeNow,
                 onTap: () {
-                  final newSeed = generateRandomSeed();
-                  viewModel.updateParams(params.copyWith(seed: newSeed));
+                  viewModel.workbench.setSeed(generateRandomSeed());
                 },
               ),
               if (params.seed >= 0) ...[
@@ -112,7 +111,7 @@ class _SeedSettingsOverlay extends StatelessWidget {
                   icon: Icons.restart_alt_rounded,
                   title: l10n.paramsSeedResetRandom,
                   onTap: () {
-                    viewModel.updateParams(params.copyWith(seed: -1));
+                    viewModel.workbench.setSeed(-1);
                   },
                 ),
               ],

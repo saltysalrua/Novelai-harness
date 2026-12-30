@@ -11,6 +11,7 @@ import 'package:flutter/services.dart'
         KeyRepeatEvent,
         LogicalKeyboardKey,
         Uint8List;
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -121,18 +122,29 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
     if ((_activeBytes == null || _activeBytes!.isEmpty) &&
         widget.loader != null) {
       _isLoading = true;
-      unawaited(
-        widget.loader!().then((loaded) {
-          if (mounted && loaded != null && loaded.isNotEmpty) {
-            setState(() {
-              _activeBytes = loaded;
-              _isLoading = false;
-            });
-          } else if (mounted) {
-            setState(() => _isLoading = false);
-          }
-        }),
+      unawaited(_loadImage());
+    }
+  }
+
+  Future<void> _loadImage() async {
+    try {
+      final loaded = await widget.loader!();
+      if (mounted && loaded != null && loaded.isNotEmpty) {
+        setState(() {
+          _activeBytes = loaded;
+        });
+      }
+    } catch (e, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'ImageLightboxDialog',
+        operation: 'loadImage',
+        error: e,
+        stackTrace: stackTrace,
       );
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -364,6 +376,7 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
                     defaultTargetPlatform == TargetPlatform.linux ||
                     defaultTargetPlatform == TargetPlatform.macOS);
             final rawDpr = MediaQuery.devicePixelRatioOf(context);
+            final safePadding = MediaQuery.paddingOf(context);
             final effectiveDpr = isDesktop ? rawDpr : math.min(rawDpr, 2.0);
             final maxDecodeSide = isDesktop ? 4096 : 2048;
 
@@ -483,8 +496,8 @@ class _ImageLightboxDialogState extends State<ImageLightboxDialog>
 
                 // 2. 右上角关闭按钮 (无多余信息提示条，纯净直接)
                 Positioned(
-                  top: 16,
-                  right: 16,
+                  top: 16 + safePadding.top,
+                  right: 16 + safePadding.right,
                   child: AppIconButton(
                     icon: Icons.close_rounded,
                     tooltip:

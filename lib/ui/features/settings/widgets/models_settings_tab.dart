@@ -870,7 +870,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                 color: _draft.isFetchingModels
                     ? colors.primaryTint
                     : (_cachedFetchSuccess
-                          ? colors.success.withValues(alpha: 0.1)
+                          ? context.tintSurface(
+                              colors.success,
+                              alpha: AppOpacity.tintSubtle,
+                            )
                           : colors.errorSurface),
                 borderRadius: BorderRadius.circular(AppRadius.md),
               ),

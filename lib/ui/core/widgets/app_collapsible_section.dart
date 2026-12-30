@@ -238,8 +238,8 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           decoration: BoxDecoration(
             // 保持同色相零透明起点，避免与 Colors.transparent (透明黑) 插值产生发灰闪烁
             color: _isHeaderHovered
-                ? colors.mutedBackground.withValues(alpha: AppOpacity.mutedSoft)
-                : colors.mutedBackground.withValues(alpha: 0),
+                ? context.ghostHoverColor
+                : context.ghostHoverColor.withValues(alpha: 0),
             borderRadius: widget.isCard
                 ? null
                 : BorderRadius.circular(widget.radius),
@@ -272,29 +272,36 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
       ),
     );
 
-    final Widget body = ClipRect(
-      child: AnimatedBuilder(
-        animation: _bodyCurved,
-        builder: (context, child) {
-          if (_controller.isDismissed && !_isEffectiveExpanded) {
-            return const SizedBox.shrink();
-          }
-          final t = _bodyCurved.value.clamp(0.0, 1.0);
-          final dy = _reduceMotion ? 0.0 : -6.0 * (1.0 - t);
-          return ExcludeFocus(
-            excluding: !_isEffectiveExpanded,
-            child: Align(
-              alignment: Alignment.topLeft,
-              heightFactor: t,
-              child: Opacity(
-                opacity: t,
-                child: Transform.translate(offset: Offset(0, dy), child: child),
+    final Widget body = AnimatedBuilder(
+      animation: _bodyCurved,
+      builder: (context, child) {
+        if (_controller.isDismissed && !_isEffectiveExpanded) {
+          return const SizedBox.shrink();
+        }
+        final t = _bodyCurved.value.clamp(0.0, 1.0);
+        final dy = _reduceMotion ? 0.0 : -6.0 * (1.0 - t);
+        return ClipRect(
+          clipBehavior: t >= 1.0 ? Clip.none : Clip.hardEdge,
+          child: IgnorePointer(
+            ignoring: !_isEffectiveExpanded,
+            child: ExcludeFocus(
+              excluding: !_isEffectiveExpanded,
+              child: Align(
+                alignment: Alignment.topLeft,
+                heightFactor: t,
+                child: Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, dy),
+                    child: child,
+                  ),
+                ),
               ),
             ),
-          );
-        },
-        child: Padding(padding: widget.contentPadding, child: widget.child),
-      ),
+          ),
+        );
+      },
+      child: Padding(padding: widget.contentPadding, child: widget.child),
     );
 
     Widget panel = Column(

@@ -134,21 +134,35 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
               fillColor: context.colors.cardBackground,
             ),
           ),
-          if (widget.error == null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.settingsImageSaveTemplatePreview,
-              style: TextStyle(fontSize: 11, color: context.colors.textMuted),
-            ),
-            SelectableText(
-              widget.preview,
-              key: const ValueKey('image-save-preview'),
-              style: AppTheme.monoStyle(
-                fontSize: 12,
-                color: context.colors.textSecondary,
+          AppPanelReveal(
+            visible: widget.error == null,
+            enableBlur: false,
+            // 校验失败时立即移除无效预览，恢复有效后仍保留展开动画。
+            closeDuration: Duration.zero,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.settingsImageSaveTemplatePreview,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.colors.textMuted,
+                    ),
+                  ),
+                  SelectableText(
+                    widget.preview,
+                    key: const ValueKey('image-save-preview'),
+                    style: AppTheme.monoStyle(
+                      fontSize: 12,
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );

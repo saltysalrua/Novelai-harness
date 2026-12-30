@@ -310,7 +310,9 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                       fillColor: colors.cardBackground,
                       borderColor: colors.borderDefault,
                       hoveredIndex: effectiveHoveredIndex,
-                      hoverFillColor: colors.mutedBackground,
+                      hoverFillColor: context.controlHoverOver(
+                        colors.cardBackground,
+                      ),
                       hoverBorderColor: colors.borderHover,
                     ),
                   ),
@@ -425,11 +427,12 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         ? colors.primaryTint
         : accent.withValues(alpha: AppOpacity.tintMedium);
 
+    final unselectedHoverBg = context.controlHoverOver(colors.cardBackground);
     final (Color bg, Color border, Color fg) = switch (widget.variant) {
       AppPillVariant.solid => (
         isSelected
             ? accent
-            : (isHovered ? colors.mutedBackground : colors.cardBackground),
+            : (isHovered ? unselectedHoverBg : colors.cardBackground),
         isSelected
             ? accent
             : (isHovered ? colors.borderHover : colors.borderDefault),
@@ -442,7 +445,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
       AppPillVariant.soft => (
         isSelected
             ? activeBackground
-            : (isHovered ? colors.mutedBackground : colors.cardBackground),
+            : (isHovered ? unselectedHoverBg : colors.cardBackground),
         isSelected
             ? accent.withValues(alpha: AppOpacity.borderActive)
             : (isHovered ? colors.borderHover : colors.borderDefault),
