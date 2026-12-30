@@ -593,7 +593,10 @@ class ImageAnnotationsTool extends AgentTool {
     final action = parseTextArg(args['action']).toLowerCase();
     final normalized = _normalizeArgs(args);
     if (normalized.error != null) {
-      return ToolResult.error(toolCallId: toolCallId, content: normalized.error!);
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: normalized.error!,
+      );
     }
     final effectiveArgs = normalized.args;
     return switch (action) {
@@ -735,13 +738,7 @@ class ImageAnnotationsTool extends AgentTool {
     final ymax = values[2] * scale;
     final xmax = values[3] * scale;
     if (ymin < 0 || xmin < 0 || ymax > 100 || xmax > 100) {
-      return (
-        x: 0,
-        y: 0,
-        w: 0,
-        h: 0,
-        error: '错误：rect 坐标超出有效范围 (0~1 或 0~100)。',
-      );
+      return (x: 0, y: 0, w: 0, h: 0, error: '错误：rect 坐标超出有效范围 (0~1 或 0~100)。');
     }
     if (ymax <= ymin || xmax <= xmin) {
       return (
@@ -752,13 +749,7 @@ class ImageAnnotationsTool extends AgentTool {
         error: '错误：rect 边界无效，需满足 ymax > ymin 且 xmax > xmin。',
       );
     }
-    return (
-      x: xmin,
-      y: ymin,
-      w: xmax - xmin,
-      h: ymax - ymin,
-      error: null,
-    );
+    return (x: xmin, y: ymin, w: xmax - xmin, h: ymax - ymin, error: null);
   }
 
   static ({double x, double y, String? error}) _parsePointCoords(Object? raw) {

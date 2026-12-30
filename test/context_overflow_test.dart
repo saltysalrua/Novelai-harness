@@ -186,15 +186,16 @@ void main() {
       final mainProvider = MockLlmProvider((messages, _) {
         return [ContentDeltaEvent('ok')];
       });
-      final h = AgentHarness(
-        tools: ToolRegistry(),
-        provider: mainProvider,
-        initialPreset: preset,
-      )
-        ..compactionProvider = summaryProvider
-        ..contextWindowTokens = 600
-        ..compactionReserveTokens = 100
-        ..compactionKeepRecentTokens = 200;
+      final h =
+          AgentHarness(
+              tools: ToolRegistry(),
+              provider: mainProvider,
+              initialPreset: preset,
+            )
+            ..compactionProvider = summaryProvider
+            ..contextWindowTokens = 600
+            ..compactionReserveTokens = 100
+            ..compactionKeepRecentTokens = 200;
 
       h.restoreMessages([
         AgentMessage(id: 'u1', role: AgentRole.user, content: 'A ' * 180),
@@ -242,15 +243,16 @@ void main() {
       final mainProvider = MockLlmProvider((messages, _) {
         return [ContentDeltaEvent('ok')];
       });
-      final h = AgentHarness(
-        tools: ToolRegistry(),
-        provider: mainProvider,
-        initialPreset: preset,
-      )
-        ..compactionProvider = summaryProvider
-        ..contextWindowTokens = 600
-        ..compactionReserveTokens = 100
-        ..compactionKeepRecentTokens = 200;
+      final h =
+          AgentHarness(
+              tools: ToolRegistry(),
+              provider: mainProvider,
+              initialPreset: preset,
+            )
+            ..compactionProvider = summaryProvider
+            ..contextWindowTokens = 600
+            ..compactionReserveTokens = 100
+            ..compactionKeepRecentTokens = 200;
 
       h.restoreMessages([
         AgentMessage(id: 'u1', role: AgentRole.user, content: 'A ' * 180),
@@ -266,9 +268,7 @@ void main() {
       final forcedFuture = h.compactContext(force: true);
       // 触发上下文版本失效
       h.memoryChanged();
-      summaryProvider.gates[0].complete([
-        const ErrorEvent('cancelled soft'),
-      ]);
+      summaryProvider.gates[0].complete([const ErrorEvent('cancelled soft')]);
 
       expect(await softFuture, isNull);
       expect(await forcedFuture, isNull);
@@ -287,16 +287,17 @@ void main() {
         return [ContentDeltaEvent('升级强制压缩后发送成功')];
       });
 
-      final h = AgentHarness(
-        tools: ToolRegistry(),
-        provider: mainProvider,
-        initialPreset: preset,
-        retryBaseDelay: Duration.zero,
-      )
-        ..contextWindowTokens = 500
-        ..compactionReserveTokens = 100
-        // 大于总消息 token，导致软压缩 _findCutIndex(force: false) 返回 0
-        ..compactionKeepRecentTokens = 10000;
+      final h =
+          AgentHarness(
+              tools: ToolRegistry(),
+              provider: mainProvider,
+              initialPreset: preset,
+              retryBaseDelay: Duration.zero,
+            )
+            ..contextWindowTokens = 500
+            ..compactionReserveTokens = 100
+            // 大于总消息 token，导致软压缩 _findCutIndex(force: false) 返回 0
+            ..compactionKeepRecentTokens = 10000;
 
       h.restoreMessages([
         AgentMessage(id: 'u1', role: AgentRole.user, content: '旧问题 ' * 120),

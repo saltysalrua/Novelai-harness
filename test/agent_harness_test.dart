@@ -1551,109 +1551,100 @@ void main() {
       },
     );
 
-    test(
-      '队列中的 steering 与 follow-up 用户消息正确重锚 addedTools 并位于 user 边界',
-      () async {
-        final registry = ToolRegistry()
-          ..register(
-            _NamedTestTool(
-              name: 'secondary_tool',
-              description: 'Secondary tool',
-            ),
-          )
-          ..register(
-            _NamedTestTool(
-              name: 'third_tool',
-              description: 'Third tool',
-            ),
-          );
-        late AgentHarness harness;
-        var callCount = 0;
-        final provider = _MidConversationCapableMockProvider(
-          modelId: 'gemini-4-neon',
-          onRequest: (messages, tools, disableToolCalling) {
-            callCount++;
-            if (callCount == 1) {
-              // 在工具执行期间挂载二级工具并排队一条 steering
-              return [
-                ToolCallEvent(
-                  const ToolCall(
-                    id: 'call_desc_steer',
-                    name: 'describe_tools',
-                    arguments: {
-                      'names': ['secondary_tool'],
-                    },
-                  ),
+    test('队列中的 steering 与 follow-up 用户消息正确重锚 addedTools 并位于 user 边界', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _NamedTestTool(name: 'secondary_tool', description: 'Secondary tool'),
+        )
+        ..register(
+          _NamedTestTool(name: 'third_tool', description: 'Third tool'),
+        );
+      late AgentHarness harness;
+      var callCount = 0;
+      final provider = _MidConversationCapableMockProvider(
+        modelId: 'gemini-4-neon',
+        onRequest: (messages, tools, disableToolCalling) {
+          callCount++;
+          if (callCount == 1) {
+            // 在工具执行期间挂载二级工具并排队一条 steering
+            return [
+              ToolCallEvent(
+                const ToolCall(
+                  id: 'call_desc_steer',
+                  name: 'describe_tools',
+                  arguments: {
+                    'names': ['secondary_tool'],
+                  },
                 ),
-              ];
-            }
-            if (callCount == 2) {
-              // 本轮回复结束前挂载 third_tool 并排队 follow-up
-              harness.mountSecondaryTools(['third_tool']);
-              harness.enqueueFollowUp('跟进消息');
-              return [ContentDeltaEvent('steer handled')];
-            }
-            return [ContentDeltaEvent('follow-up handled')];
-          },
-        );
-        final preset = AgentPreset(
-          id: 'compact-queue',
-          name: 'Compact Queue',
-          description: '',
-          systemPrompt: 'Compact prompt',
-          enabledToolNames: const [
-            'describe_tools',
-            'secondary_tool',
-            'third_tool',
-          ],
-        );
-        harness = AgentHarness(
-          tools: registry,
-          provider: provider,
-          initialPreset: preset,
-        )..compactToolSurface = true;
-        registry.register(
-          DescribeToolsTool(
-            registry: registry,
-            isToolAllowed: harness.isToolExecutionAllowed,
-            onToolsDescribed: (described) {
-              harness.mountSecondaryTools(described.map((t) => t.name));
-              harness.enqueueSteering('中途插话');
-            },
-          ),
-        );
-
-        await harness.send('首轮请求').toList();
-        expect(provider.capturedRequests, hasLength(3));
-
-        // Round 2 (steering 边界): sys_delta_ 紧贴在 steering user 消息之前，包含 secondary_tool
-        final req2 = provider.capturedRequests[1];
-        expect(req2.tools.map((t) => t.name), ['describe_tools']);
-        final delta2Idx = req2.messages.indexWhere(
-          (m) => m.id.startsWith('sys_delta_'),
-        );
-        expect(delta2Idx, greaterThan(0));
-        expect(req2.messages[delta2Idx].addedTools.map((t) => t.name), [
+              ),
+            ];
+          }
+          if (callCount == 2) {
+            // 本轮回复结束前挂载 third_tool 并排队 follow-up
+            harness.mountSecondaryTools(['third_tool']);
+            harness.enqueueFollowUp('跟进消息');
+            return [ContentDeltaEvent('steer handled')];
+          }
+          return [ContentDeltaEvent('follow-up handled')];
+        },
+      );
+      final preset = AgentPreset(
+        id: 'compact-queue',
+        name: 'Compact Queue',
+        description: '',
+        systemPrompt: 'Compact prompt',
+        enabledToolNames: const [
+          'describe_tools',
           'secondary_tool',
-        ]);
-        expect(req2.messages[delta2Idx + 1].role, AgentRole.user);
-        expect(req2.messages[delta2Idx + 1].content, '中途插话');
-
-        // Round 3 (follow-up 边界): 新的 sys_delta_ 紧贴在 follow-up user 消息之前，包含 third_tool
-        final req3 = provider.capturedRequests[2];
-        final deltas3 = [
-          for (var i = 0; i < req3.messages.length; i++)
-            if (req3.messages[i].id.startsWith('sys_delta_')) i,
-        ];
-        expect(deltas3, hasLength(2));
-        final lastDeltaIdx = deltas3.last;
-        expect(req3.messages[lastDeltaIdx].addedTools.map((t) => t.name), [
           'third_tool',
-        ]);
-        expect(req3.messages[lastDeltaIdx + 1].role, AgentRole.user);
-        expect(req3.messages[lastDeltaIdx + 1].content, '跟进消息');
-      },
-    );
+        ],
+      );
+      harness = AgentHarness(
+        tools: registry,
+        provider: provider,
+        initialPreset: preset,
+      )..compactToolSurface = true;
+      registry.register(
+        DescribeToolsTool(
+          registry: registry,
+          isToolAllowed: harness.isToolExecutionAllowed,
+          onToolsDescribed: (described) {
+            harness.mountSecondaryTools(described.map((t) => t.name));
+            harness.enqueueSteering('中途插话');
+          },
+        ),
+      );
+
+      await harness.send('首轮请求').toList();
+      expect(provider.capturedRequests, hasLength(3));
+
+      // Round 2 (steering 边界): sys_delta_ 紧贴在 steering user 消息之前，包含 secondary_tool
+      final req2 = provider.capturedRequests[1];
+      expect(req2.tools.map((t) => t.name), ['describe_tools']);
+      final delta2Idx = req2.messages.indexWhere(
+        (m) => m.id.startsWith('sys_delta_'),
+      );
+      expect(delta2Idx, greaterThan(0));
+      expect(req2.messages[delta2Idx].addedTools.map((t) => t.name), [
+        'secondary_tool',
+      ]);
+      expect(req2.messages[delta2Idx + 1].role, AgentRole.user);
+      expect(req2.messages[delta2Idx + 1].content, '中途插话');
+
+      // Round 3 (follow-up 边界): 新的 sys_delta_ 紧贴在 follow-up user 消息之前，包含 third_tool
+      final req3 = provider.capturedRequests[2];
+      final deltas3 = [
+        for (var i = 0; i < req3.messages.length; i++)
+          if (req3.messages[i].id.startsWith('sys_delta_')) i,
+      ];
+      expect(deltas3, hasLength(2));
+      final lastDeltaIdx = deltas3.last;
+      expect(req3.messages[lastDeltaIdx].addedTools.map((t) => t.name), [
+        'third_tool',
+      ]);
+      expect(req3.messages[lastDeltaIdx + 1].role, AgentRole.user);
+      expect(req3.messages[lastDeltaIdx + 1].content, '跟进消息');
+    });
 
     test('达到 maxTurns 收尾轮通过 disableToolCalling 保留顶层 tools 前缀', () async {
       final registry = ToolRegistry()
@@ -2396,7 +2387,9 @@ void main() {
       for (final req in capturedRequests) {
         expect(req.where((m) => m.isLocalInfoMessage), isEmpty);
         expect(
-          req.where((m) => m.content.contains('/help') || m.content.contains('/params')),
+          req.where(
+            (m) => m.content.contains('/help') || m.content.contains('/params'),
+          ),
           isEmpty,
         );
       }

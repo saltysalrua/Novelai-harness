@@ -189,47 +189,49 @@ void main() {
       expect(result.imageBase64, isNull);
     });
 
-    test('ImageAnnotationsTool view 支持 image_index 与 include_image 并暴露 with_overlay/full_resolution', () async {
-      final dummyBytes = await createTestPngBytes(width: 100, height: 100);
-      final img0 = NaiGeneratedImage(
-        id: 'img-0',
-        bytes: dummyBytes,
-        params: const NaiGenerationParams(prompt: 'first'),
-        seed: 1,
-        isOpusFree: true,
-        createdAt: DateTime.now(),
-        annotations: [ImageAnnotation.global(note: '图0批注')],
-      );
-      final img1 = NaiGeneratedImage(
-        id: 'img-1',
-        bytes: dummyBytes,
-        params: const NaiGenerationParams(prompt: 'second'),
-        seed: 2,
-        isOpusFree: true,
-        createdAt: DateTime.now(),
-        annotations: [ImageAnnotation.global(note: '图1批注')],
-      );
+    test(
+      'ImageAnnotationsTool view 支持 image_index 与 include_image 并暴露 with_overlay/full_resolution',
+      () async {
+        final dummyBytes = await createTestPngBytes(width: 100, height: 100);
+        final img0 = NaiGeneratedImage(
+          id: 'img-0',
+          bytes: dummyBytes,
+          params: const NaiGenerationParams(prompt: 'first'),
+          seed: 1,
+          isOpusFree: true,
+          createdAt: DateTime.now(),
+          annotations: [ImageAnnotation.global(note: '图0批注')],
+        );
+        final img1 = NaiGeneratedImage(
+          id: 'img-1',
+          bytes: dummyBytes,
+          params: const NaiGenerationParams(prompt: 'second'),
+          seed: 2,
+          isOpusFree: true,
+          createdAt: DateTime.now(),
+          annotations: [ImageAnnotation.global(note: '图1批注')],
+        );
 
-      final unified = ImageAnnotationsTool(
-        getHistory: () => [img0, img1],
-        loadImageBytes: (img) async => img.bytes,
-        isModelMultimodal: () => true,
-        writeAnnotations: (_, _) async => true,
-      );
-      final props =
-          unified.parameters['properties'] as Map<String, dynamic>;
-      expect(props.containsKey('with_overlay'), isTrue);
-      expect(props.containsKey('full_resolution'), isTrue);
+        final unified = ImageAnnotationsTool(
+          getHistory: () => [img0, img1],
+          loadImageBytes: (img) async => img.bytes,
+          isModelMultimodal: () => true,
+          writeAnnotations: (_, _) async => true,
+        );
+        final props = unified.parameters['properties'] as Map<String, dynamic>;
+        expect(props.containsKey('with_overlay'), isTrue);
+        expect(props.containsKey('full_resolution'), isTrue);
 
-      final result = await unified.execute('call-5', {
-        'action': 'view',
-        'image_index': 1,
-        'include_image': false,
-      });
-      expect(result.isError, isFalse);
-      expect(result.content, contains('图1批注'));
-      expect(result.content, isNot(contains('图0批注')));
-      expect(result.imageBase64, isNull);
-    });
+        final result = await unified.execute('call-5', {
+          'action': 'view',
+          'image_index': 1,
+          'include_image': false,
+        });
+        expect(result.isError, isFalse);
+        expect(result.content, contains('图1批注'));
+        expect(result.content, isNot(contains('图0批注')));
+        expect(result.imageBase64, isNull);
+      },
+    );
   });
 }

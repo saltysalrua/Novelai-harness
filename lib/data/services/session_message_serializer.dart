@@ -178,8 +178,8 @@ abstract final class SessionMessageSerializer {
       if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
       if (caption != null && caption.isNotEmpty) 'caption': caption,
       if (mediaKind != null && mediaKind.isNotEmpty) 'mediaKind': mediaKind,
-      if (displayInChat != null) 'displayInChat': displayInChat,
-      if (sendImageToLlm != null) 'sendImageToLlm': sendImageToLlm,
+      'displayInChat': ?displayInChat,
+      'sendImageToLlm': ?sendImageToLlm,
     };
     if (inlineBase64 != null && inlineBase64.isNotEmpty) {
       if (hasBaseDir &&

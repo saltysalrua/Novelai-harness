@@ -555,7 +555,10 @@ class RunPipelineTool extends AgentTool {
     final text = _stringify(base);
     return switch (member) {
       'lines' => (value: _nonEmptyLines(text), found: true),
-      'first_line' => (value: _nonEmptyLines(text).firstOrNull ?? '', found: true),
+      'first_line' => (
+        value: _nonEmptyLines(text).firstOrNull ?? '',
+        found: true,
+      ),
       'tags' => (value: _extractTagsList(text).join(', '), found: true),
       'tags_list' => (value: _extractTagsList(text), found: true),
       _ => (value: null, found: false),

@@ -1027,7 +1027,11 @@ void main() {
       // 2) 混合 view_canvas_image + send_chat_image 各自独立路由
       final mixedRes = await pipeline.execute('p_mix', {
         'steps': [
-          {'id': 'v1', 'tool': 'view_canvas_image', 'args': <String, dynamic>{}},
+          {
+            'id': 'v1',
+            'tool': 'view_canvas_image',
+            'args': <String, dynamic>{},
+          },
           {
             'id': 's1',
             'tool': 'send_chat_image',
@@ -1054,10 +1058,7 @@ void main() {
       expect(msg.chatDisplayImages.map((i) => i.base64), ['ZmluYWw=']);
       expect(msg.toolDetailImages.map((i) => i.base64), ['Y2FudmFz']);
       expect(msg.hasVisionImages, isTrue);
-      expect(
-        msg.visionToolImagePayloads().map((p) => p.base64),
-        ['Y2FudmFz'],
-      );
+      expect(msg.visionToolImagePayloads().map((p) => p.base64), ['Y2FudmFz']);
 
       // 3) 会话序列化与反序列化往返保持每图路由标记（含旧版无每图字段日志兼容）
       final tempDir = await Directory.systemTemp.createTemp(
@@ -1074,10 +1075,9 @@ void main() {
         final restored = snapshot!.messages.single;
         expect(restored.chatDisplayImages.map((i) => i.base64), ['ZmluYWw=']);
         expect(restored.toolDetailImages.map((i) => i.base64), ['Y2FudmFz']);
-        expect(
-          restored.visionToolImagePayloads().map((p) => p.base64),
-          ['Y2FudmFz'],
-        );
+        expect(restored.visionToolImagePayloads().map((p) => p.base64), [
+          'Y2FudmFz',
+        ]);
 
         // 4) 旧版无每图字段日志仍兼容回退到消息级标记
         final legacyDir = await Directory.systemTemp.createTemp(
@@ -1136,45 +1136,51 @@ void main() {
       }
     });
 
-    test('when 表达式对未定义 @var 与 @missing.tags 判为 false，!@missing 判为 true', () async {
-      final executed = <String>[];
-      final registry = ToolRegistry()
-        ..register(
-          _PipelineMediaTestTool(
-            name: 'record_step',
-            onExec: (id, args) async {
-              executed.add(args['name'] as String);
-              return ToolResult(toolCallId: id, content: 'ok ${args['name']}');
-            },
-          ),
-        );
-      final pipeline = RunPipelineTool(registry: registry);
+    test(
+      'when 表达式对未定义 @var 与 @missing.tags 判为 false，!@missing 判为 true',
+      () async {
+        final executed = <String>[];
+        final registry = ToolRegistry()
+          ..register(
+            _PipelineMediaTestTool(
+              name: 'record_step',
+              onExec: (id, args) async {
+                executed.add(args['name'] as String);
+                return ToolResult(
+                  toolCallId: id,
+                  content: 'ok ${args['name']}',
+                );
+              },
+            ),
+          );
+        final pipeline = RunPipelineTool(registry: registry);
 
-      final res = await pipeline.execute('p_when', {
-        'steps': [
-          {
-            'id': 's1',
-            'tool': 'record_step',
-            'when': '@missing',
-            'args': {'name': 'should_skip_1'},
-          },
-          {
-            'id': 's2',
-            'tool': 'record_step',
-            'when': '@missing.tags',
-            'args': {'name': 'should_skip_2'},
-          },
-          {
-            'id': 's3',
-            'tool': 'record_step',
-            'when': '!@missing',
-            'args': {'name': 'should_run'},
-          },
-        ],
-      });
-      expect(res.isError, isFalse);
-      expect(executed, ['should_run']);
-    });
+        final res = await pipeline.execute('p_when', {
+          'steps': [
+            {
+              'id': 's1',
+              'tool': 'record_step',
+              'when': '@missing',
+              'args': {'name': 'should_skip_1'},
+            },
+            {
+              'id': 's2',
+              'tool': 'record_step',
+              'when': '@missing.tags',
+              'args': {'name': 'should_skip_2'},
+            },
+            {
+              'id': 's3',
+              'tool': 'record_step',
+              'when': '!@missing',
+              'args': {'name': 'should_run'},
+            },
+          ],
+        });
+        expect(res.isError, isFalse);
+        expect(executed, ['should_run']);
+      },
+    );
 
     test('步骤抛出异常时遵守 continue_on_error，中止时保留前置步骤报告与已收集媒体', () async {
       final registry = ToolRegistry()
