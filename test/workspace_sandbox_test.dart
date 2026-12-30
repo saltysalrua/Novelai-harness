@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -18,6 +19,7 @@ import 'package:novelai_harness/data/services/workspace/workspace_project_servic
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/data/tools/send_chat_image_tool.dart';
 import 'package:novelai_harness/data/tools/workspace_tools.dart';
+import 'package:novelai_harness/ui/features/settings/view_models/workspace_projects_coordinator.dart';
 import 'package:path/path.dart' as p;
 
 Uint8List _makeTestAnimatedGifBytes() {
@@ -697,6 +699,380 @@ void main() {
           name: 'gif-lab',
         );
         expect(Directory(gifRoot).existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'preview listing and non-creating operations do not create directories on disk',
+      () async {
+        final missingDir = p.join(tempBase.path, 'partial', 'untyped_path');
+        expect(Directory(missingDir).existsSync(), isFalse);
+
+        final listed = await projects.listProjects(
+          workspaceDirectory: missingDir,
+          activeProject: 'default',
+        );
+        expect(listed, isEmpty);
+        expect(Directory(missingDir).existsSync(), isFalse);
+        expect(
+          Directory(p.join(tempBase.path, 'partial')).existsSync(),
+          isFalse,
+        );
+
+        expect(
+          await projects.projectDirExists(
+            workspaceDirectory: missingDir,
+            projectName: 'default',
+          ),
+          isFalse,
+        );
+        expect(
+          await projects.listProjectEntries(
+            workspaceDirectory: missingDir,
+            projectName: 'default',
+          ),
+          isEmpty,
+        );
+        final cleanRes = await projects.cleanTempJunk(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(cleanRes.removedCount, equals(0));
+        final clearRes = await projects.clearProjectContents(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(clearRes.removedCount, equals(0));
+        await projects.deleteProject(
+          workspaceDirectory: missingDir,
+          name: 'default',
+        );
+        expect(Directory(missingDir).existsSync(), isFalse);
+
+        final fileNotDir = File(p.join(tempBase.path, 'not_a_dir.txt'));
+        await fileNotDir.writeAsString('plain file');
+        await expectLater(
+          projects.listProjects(
+            workspaceDirectory: fileNotDir.path,
+            activeProject: 'default',
+          ),
+          throwsA(isA<FileSystemException>()),
+        );
+      },
+    );
+  });
+
+  group('WorkspaceProjectsCoordinator lifecycle & isolation', () {
+    late Directory workspaceA;
+    late Directory workspaceB;
+    const service = WorkspaceProjectService();
+
+    setUp(() {
+      workspaceA = Directory.systemTemp.createTempSync('nai_ws_coord_a_');
+      workspaceB = Directory.systemTemp.createTempSync('nai_ws_coord_b_');
+    });
+
+    tearDown(() {
+      if (workspaceA.existsSync()) workspaceA.deleteSync(recursive: true);
+      if (workspaceB.existsSync()) workspaceB.deleteSync(recursive: true);
+    });
+
+    test(
+      'invalidates list on directory change, discards out-of-order refreshes, clears on failure, and binds actions to loaded directory',
+      () async {
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'shared',
+        );
+        final fileA = File(p.join(workspaceA.path, 'shared', 'a_only.txt'));
+        await fileA.writeAsString('content in A');
+
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'shared',
+        );
+        final fileB = File(p.join(workspaceB.path, 'shared', 'b_only.txt'));
+        await fileB.writeAsString('content in B');
+
+        var draftActive = 'shared';
+        Completer<List<WorkspaceProjectInfo>>? holdFirstA;
+        var failNext = false;
+
+        final coordinator = WorkspaceProjectsCoordinator(
+          initialDirectory: workspaceA.path,
+          initialDraftActiveProject: draftActive,
+          listProjects:
+              ({required workspaceDirectory, required activeProject}) async {
+                if (failNext) {
+                  failNext = false;
+                  throw const FileSystemException('simulated read failure');
+                }
+                if (holdFirstA != null &&
+                    workspaceDirectory == workspaceA.path) {
+                  final completer = holdFirstA!;
+                  holdFirstA = null;
+                  return completer.future;
+                }
+                return service.listProjects(
+                  workspaceDirectory: workspaceDirectory,
+                  activeProject: activeProject,
+                );
+              },
+          createProjectAction: ({required workspaceDirectory, required name}) =>
+              service.createProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          deleteProjectAction: ({required workspaceDirectory, required name}) =>
+              service.deleteProject(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          clearProjectAction: ({required workspaceDirectory, required name}) =>
+              service.clearProjectContents(
+                workspaceDirectory: workspaceDirectory,
+                name: name,
+              ),
+          cleanProjectTempAction:
+              ({required workspaceDirectory, required name}) =>
+                  service.cleanTempJunk(
+                    workspaceDirectory: workspaceDirectory,
+                    name: name,
+                  ),
+          onDraftActiveProjectChanged: (next) => draftActive = next,
+        );
+        addTearDown(coordinator.dispose);
+
+        await coordinator.refresh();
+        expect(coordinator.isSynced, isTrue);
+        expect(coordinator.loadedDirectory, equals(workspaceA.path));
+        expect(coordinator.projects.single.path, contains(workspaceA.path));
+
+        // Start a slow refresh on A, then switch to B before A completes.
+        final pendingA = Completer<List<WorkspaceProjectInfo>>();
+        holdFirstA = pendingA;
+        final slowRefreshA = coordinator.refresh();
+
+        expect(coordinator.handleDirectoryChanged(workspaceB.path), isTrue);
+        // Immediately invalidated: old rows cleared and actions blocked.
+        expect(coordinator.projects, isEmpty);
+        expect(coordinator.loadedDirectory, isNull);
+        expect(coordinator.isLoading, isTrue);
+        expect(coordinator.isSynced, isFalse);
+        expect(coordinator.canOperateOn(workspaceA.path), isFalse);
+        expect(coordinator.canOperateOn(workspaceB.path), isFalse);
+        expect(
+          await coordinator.clearProject(workspaceA.path, 'shared'),
+          isNull,
+        );
+        expect(
+          await coordinator.clearProject(workspaceB.path, 'shared'),
+          isNull,
+        );
+        expect(fileA.existsSync(), isTrue);
+        expect(fileB.existsSync(), isTrue);
+
+        // Complete B's refresh first, then let stale A refresh resolve later.
+        await coordinator.refresh();
+        expect(coordinator.isSynced, isTrue);
+        expect(coordinator.loadedDirectory, equals(workspaceB.path));
+
+        final staleAList = await service.listProjects(
+          workspaceDirectory: workspaceA.path,
+          activeProject: 'shared',
+        );
+        pendingA.complete(staleAList);
+        await slowRefreshA;
+
+        // Stale A result was discarded; loaded directory and rows remain B.
+        expect(coordinator.loadedDirectory, equals(workspaceB.path));
+        expect(coordinator.projects.single.path, contains(workspaceB.path));
+
+        // Bound-directory check blocks operating on A while synced to B.
+        expect(
+          await coordinator.clearProject(workspaceA.path, 'shared'),
+          isNull,
+        );
+        expect(fileA.existsSync(), isTrue);
+
+        // Clearing B/shared touches only B, never A.
+        final cleared = await coordinator.clearProject(
+          workspaceB.path,
+          'shared',
+        );
+        expect(cleared, isNotNull);
+        expect(cleared!.removedCount, equals(1));
+        expect(fileB.existsSync(), isFalse);
+        expect(fileA.existsSync(), isTrue);
+
+        // Refresh failure clears stale rows and disables operations.
+        failNext = true;
+        await coordinator.refresh();
+        expect(coordinator.hasLoadError, isTrue);
+        expect(coordinator.isSynced, isFalse);
+        expect(coordinator.loadedDirectory, isNull);
+        expect(coordinator.projects, isEmpty);
+        expect(coordinator.canOperateOn(workspaceB.path), isFalse);
+      },
+    );
+
+    test(
+      'keeps persisted (directory, activeProject) paired across draft dir edits, delete of persisted active project, cancel, and re-enter',
+      () async {
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'shared',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceA.path,
+          name: 'otherA',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'shared',
+        );
+        await service.createProject(
+          workspaceDirectory: workspaceB.path,
+          name: 'otherB',
+        );
+
+        final persistedDir = workspaceA.path;
+        var persistedActive = 'shared';
+        var draftDir = persistedDir;
+        var draftActive = persistedActive;
+        var dirtyRefreshCount = 0;
+
+        bool isWorkspaceDirty() =>
+            draftDir.trim() != persistedDir.trim() ||
+            draftActive != persistedActive;
+
+        WorkspaceProjectsCoordinator openSettingsSession() {
+          draftDir = persistedDir;
+          draftActive = persistedActive;
+          return WorkspaceProjectsCoordinator(
+            initialDirectory: draftDir,
+            initialDraftActiveProject: draftActive,
+            listProjects:
+                ({required workspaceDirectory, required activeProject}) =>
+                    service.listProjects(
+                      workspaceDirectory: workspaceDirectory,
+                      activeProject: activeProject,
+                    ),
+            createProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.createProject(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            deleteProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.deleteProject(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            clearProjectAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.clearProjectContents(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            cleanProjectTempAction:
+                ({required workspaceDirectory, required name}) =>
+                    service.cleanTempJunk(
+                      workspaceDirectory: workspaceDirectory,
+                      name: name,
+                    ),
+            onDraftActiveProjectChanged: (next) => draftActive = next,
+            getPersistedWorkspaceConfig: () => (
+              workspaceDirectory: persistedDir,
+              activeProject: persistedActive,
+            ),
+            onPersistActiveProject:
+                ({required workspaceDirectory, required activeProject}) async {
+                  final same = await WorkspacePathGuard.areSameWorkspaceRoot(
+                    persistedDir,
+                    workspaceDirectory,
+                  );
+                  if (!same) return false;
+                  persistedActive = activeProject;
+                  dirtyRefreshCount++;
+                  return true;
+                },
+          );
+        }
+
+        // Session 1: switch draft dir to B, create & delete in B, then CANCEL.
+        final session1 = openSettingsSession();
+        await session1.refresh();
+        expect(isWorkspaceDirty(), isFalse);
+
+        draftDir = workspaceB.path;
+        session1.handleDirectoryChanged(workspaceB.path);
+        await session1.refresh();
+        expect(isWorkspaceDirty(), isTrue);
+
+        expect(await session1.createProject('only_in_b'), isTrue);
+        expect(draftActive, equals('only_in_b'));
+        expect(
+          Directory(p.join(workspaceB.path, 'only_in_b')).existsSync(),
+          isTrue,
+        );
+        // Persisted config must NOT be mutated to (A, only_in_b).
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('shared'));
+
+        // Deleting same-named 'shared' in B must not touch A or persisted config.
+        expect(await session1.deleteProject(workspaceB.path, 'shared'), isTrue);
+        expect(
+          Directory(p.join(workspaceB.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isTrue,
+        );
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('shared'));
+        expect(dirtyRefreshCount, equals(0));
+        session1.dispose();
+
+        // Session 2 (after Cancel & Re-enter): still on (A, shared).
+        // Switch draft from 'shared' -> 'otherA' without saving, then delete 'shared'.
+        final session2 = openSettingsSession();
+        await session2.refresh();
+        expect(draftDir, equals(workspaceA.path));
+        expect(draftActive, equals('shared'));
+        expect(isWorkspaceDirty(), isFalse);
+
+        expect(
+          await session2.switchDraftActiveProject(workspaceA.path, 'otherA'),
+          isTrue,
+        );
+        expect(draftActive, equals('otherA'));
+        expect(persistedActive, equals('shared'));
+        expect(isWorkspaceDirty(), isTrue);
+
+        expect(await session2.deleteProject(workspaceA.path, 'shared'), isTrue);
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        // Persisted active project was updated away from deleted 'shared' and dirty refreshed.
+        expect(persistedDir, equals(workspaceA.path));
+        expect(persistedActive, equals('otherA'));
+        expect(dirtyRefreshCount, equals(1));
+        expect(isWorkspaceDirty(), isFalse);
+        session2.dispose();
+
+        // Session 3 (after Cancel & Re-enter): loads (A, otherA), never resurrects 'shared'.
+        final session3 = openSettingsSession();
+        await session3.refresh();
+        expect(session3.projects.map((p) => p.name), equals(['otherA']));
+        expect(
+          Directory(p.join(workspaceA.path, 'shared')).existsSync(),
+          isFalse,
+        );
+        session3.dispose();
       },
     );
   });

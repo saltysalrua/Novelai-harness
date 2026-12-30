@@ -10,31 +10,69 @@ abstract final class WorkspacePathGuard {
   static const String workspaceDirName = 'agent_workspace';
 
   /// 获取或创建默认编程工作区根目录（优先复用 Android/桌面应用支持目录）。
-  static Future<Directory> resolveDefaultWorkspaceRoot() async {
+  static Future<Directory> resolveDefaultWorkspaceRoot({
+    bool createIfMissing = true,
+  }) async {
     final baseDir = await getApplicationSupportDirectory();
     final workspace = Directory(p.join(baseDir.path, workspaceDirName));
-    if (!await workspace.exists()) {
+    if (createIfMissing && !await workspace.exists()) {
       await workspace.create(recursive: true);
     }
     return workspace;
   }
 
   /// 按用户配置解析有效工作区根目录：
-  /// - 桌面端若配置了非空目录，则使用该自定义目录（不存在时自动创建）；
+  /// - 桌面端若配置了非空目录，则使用该自定义目录（仅当 [createIfMissing] 为 `true` 时自动创建）；
   /// - 安卓端或留空时回退至应用私有默认目录 `<appSupportDir>/agent_workspace`。
   static Future<String> resolveWorkspaceRoot({
     String configuredDirectory = '',
+    bool createIfMissing = true,
   }) async {
     final trimmed = configuredDirectory.trim();
     if (!Platform.isAndroid && trimmed.isNotEmpty) {
       final customDir = Directory(trimmed);
-      if (!await customDir.exists()) {
+      if (createIfMissing && !await customDir.exists()) {
         await customDir.create(recursive: true);
       }
       return customDir.path;
     }
-    final fallback = await resolveDefaultWorkspaceRoot();
+    final fallback = await resolveDefaultWorkspaceRoot(
+      createIfMissing: createIfMissing,
+    );
     return fallback.path;
+  }
+
+  /// 只读判断两个配置的工作区目录字符串是否指向同一工作区根目录（不会创建目录）。
+  static Future<bool> areSameWorkspaceRoot(String a, String b) async {
+    if (Platform.isAndroid) return true;
+    final trimA = a.trim();
+    final trimB = b.trim();
+    if (trimA.isEmpty && trimB.isEmpty) return true;
+    final resolvedA = await resolveWorkspaceRoot(
+      configuredDirectory: trimA,
+      createIfMissing: false,
+    );
+    final resolvedB = await resolveWorkspaceRoot(
+      configuredDirectory: trimB,
+      createIfMissing: false,
+    );
+    return p.equals(
+      _canonicalOrNormalizedPath(resolvedA),
+      _canonicalOrNormalizedPath(resolvedB),
+    );
+  }
+
+  static String _canonicalOrNormalizedPath(String rawPath) {
+    final normalized = p.normalize(p.absolute(rawPath));
+    final dir = Directory(normalized);
+    if (dir.existsSync()) {
+      try {
+        return dir.resolveSymbolicLinksSync();
+      } on FileSystemException {
+        return normalized;
+      }
+    }
+    return normalized;
   }
 
   /// 将相对路径安全解析为工作区内的绝对路径，越界或符号链接逃逸时抛出 [FormatException]。

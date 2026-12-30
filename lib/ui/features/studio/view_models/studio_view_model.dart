@@ -46,6 +46,7 @@ import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/window_state_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_media_service.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart'

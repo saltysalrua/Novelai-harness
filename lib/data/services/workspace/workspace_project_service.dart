@@ -82,19 +82,34 @@ class WorkspaceProjectService {
     return dir.path;
   }
 
-  /// 列出工作区根目录下全部项目及各自的文件数、总体积、临时垃圾体积与修改时间
+  /// 列出工作区根目录下全部项目及各自的文件数、总体积、临时垃圾体积与修改时间。
+  ///
+  /// 默认只读预览（[createIfMissing] 为 `false`），不会在磁盘创建不存在的工作区根目录或项目目录；
+  /// 仅当显式传入 `createIfMissing: true` 时才自动创建根目录与当前激活项目目录。
   Future<List<WorkspaceProjectInfo>> listProjects({
     required String workspaceDirectory,
     required String activeProject,
+    bool createIfMissing = false,
   }) async {
     final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
       configuredDirectory: workspaceDirectory,
+      createIfMissing: createIfMissing,
     );
     final safeActive = normalizeProjectName(activeProject);
-    await resolveActiveProjectRoot(
-      workspaceDirectory: workspaceDirectory,
-      activeProject: safeActive,
-    );
+    if (createIfMissing) {
+      await resolveActiveProjectRoot(
+        workspaceDirectory: workspaceDirectory,
+        activeProject: safeActive,
+      );
+    }
+
+    final entityType = await FileSystemEntity.type(baseRoot, followLinks: true);
+    if (entityType == FileSystemEntityType.notFound) {
+      return const [];
+    }
+    if (entityType != FileSystemEntityType.directory) {
+      throw FileSystemException('工作区路径不是有效目录', baseRoot);
+    }
 
     final baseDir = Directory(baseRoot);
     final projects = <WorkspaceProjectInfo>[];
@@ -152,24 +167,18 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final trimmed = name.trim();
-    if (!isValidProjectName(trimmed)) {
-      throw FormatException('项目名称不合法: $name');
-    }
-    final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
-      configuredDirectory: workspaceDirectory,
+    final targetPath = await _resolveExistingProjectRoot(
+      workspaceDirectory: workspaceDirectory,
+      name: name,
     );
-    final targetPath = WorkspacePathGuard.resolveContainedPath(
-      workspaceRoot: baseRoot,
-      relativePath: trimmed,
-    );
+    if (targetPath == null) return;
     final dir = Directory(targetPath);
     if (await dir.exists()) {
       await dir.delete(recursive: true);
     }
   }
 
-  Future<String> _resolveStrictProjectRoot({
+  Future<String?> _resolveExistingProjectRoot({
     required String workspaceDirectory,
     required String name,
   }) async {
@@ -179,7 +188,11 @@ class WorkspaceProjectService {
     }
     final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
       configuredDirectory: workspaceDirectory,
+      createIfMissing: false,
     );
+    if (!await Directory(baseRoot).exists()) {
+      return null;
+    }
     return WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: baseRoot,
       relativePath: trimmed,
@@ -191,10 +204,13 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await _resolveStrictProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
       name: name,
     );
+    if (projectRoot == null) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
     final dir = Directory(projectRoot);
     if (!await dir.exists()) {
       return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
@@ -220,10 +236,13 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await _resolveStrictProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
       name: name,
     );
+    if (projectRoot == null) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
     final dir = Directory(projectRoot);
     if (!await dir.exists()) {
       return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
@@ -237,11 +256,13 @@ class WorkspaceProjectService {
     required String projectName,
     String relativeDir = '.',
   }) async {
-    final projectRoot = await _resolveStrictProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
       name: projectName,
     );
-    if (!await Directory(projectRoot).exists()) return false;
+    if (projectRoot == null || !await Directory(projectRoot).exists()) {
+      return false;
+    }
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativeDir,
@@ -256,11 +277,13 @@ class WorkspaceProjectService {
     required String projectName,
     String relativeDir = '.',
   }) async {
-    final projectRoot = await _resolveStrictProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
       name: projectName,
     );
-    if (!await Directory(projectRoot).exists()) return const [];
+    if (projectRoot == null || !await Directory(projectRoot).exists()) {
+      return const [];
+    }
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativeDir,
@@ -304,11 +327,11 @@ class WorkspaceProjectService {
     required String projectName,
     required String relativePath,
   }) async {
-    final projectRoot = await _resolveStrictProjectRoot(
+    final projectRoot = await _resolveExistingProjectRoot(
       workspaceDirectory: workspaceDirectory,
       name: projectName,
     );
-    if (!await Directory(projectRoot).exists()) return;
+    if (projectRoot == null || !await Directory(projectRoot).exists()) return;
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativePath,

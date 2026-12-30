@@ -506,7 +506,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
         key: ValueKey<int>(_syncedDraftGeneration),
         draft: _workspaceDraft,
         controller: _settingsController,
-        onPersistActiveProject: widget.viewModel.persistWorkspaceActiveProject,
+        getPersistedWorkspaceConfig: () => (
+          workspaceDirectory: widget.viewModel.config.workspaceDirectory,
+          activeProject: widget.viewModel.config.workspaceActiveProject,
+        ),
+        onPersistActiveProject:
+            ({
+              required String workspaceDirectory,
+              required String activeProject,
+            }) async {
+              final saved = await widget.viewModel
+                  .persistWorkspaceActiveProject(
+                    activeProject,
+                    expectedWorkspaceDirectory: workspaceDirectory,
+                  );
+              if (saved && mounted) {
+                _onWorkspaceDraftChanged();
+              }
+              return saved;
+            },
       ),
       () => ExtensionsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),
