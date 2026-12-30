@@ -121,7 +121,7 @@ class AssistantMessageItem extends StatelessWidget {
       for (final step in steps)
         if (step is AgentToolStep &&
             (step.result?.hasChatDisplayImages ?? false))
-          ...step.result!.resolvedToolImages,
+          ...step.result!.chatDisplayImages,
     ];
     final hasChatMedia = chatDeliveredImages.isNotEmpty;
     final isProcessOnly = !hasBody && !hasChatMedia && hasProcess;

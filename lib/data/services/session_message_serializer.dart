@@ -135,6 +135,8 @@ abstract final class SessionMessageSerializer {
                 fileName: message.images[i].fileName,
                 caption: message.images[i].caption,
                 mediaKind: message.images[i].mediaKind,
+                displayInChat: message.images[i].displayInChat,
+                sendImageToLlm: message.images[i].sendImageToLlm,
                 hasBaseDir: hasBaseDir,
                 pendingAttachments: pendingAttachments,
                 userImageIndex: i,
@@ -166,6 +168,8 @@ abstract final class SessionMessageSerializer {
     String? fileName,
     String? caption,
     String? mediaKind,
+    bool? displayInChat,
+    bool? sendImageToLlm,
     required bool hasBaseDir,
     required List<PendingSessionAttachment> pendingAttachments,
     int? userImageIndex,
@@ -174,6 +178,8 @@ abstract final class SessionMessageSerializer {
       if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
       if (caption != null && caption.isNotEmpty) 'caption': caption,
       if (mediaKind != null && mediaKind.isNotEmpty) 'mediaKind': mediaKind,
+      'displayInChat': ?displayInChat,
+      'sendImageToLlm': ?sendImageToLlm,
     };
     if (inlineBase64 != null && inlineBase64.isNotEmpty) {
       if (hasBaseDir &&

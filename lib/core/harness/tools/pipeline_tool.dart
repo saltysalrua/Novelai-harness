@@ -99,12 +99,47 @@ class RunPipelineTool extends AgentTool {
     }
     final env = envResult.env;
     final orderedRecords = <_PipelineStepRecord>[];
-    String? latestImageBase64;
-    String latestImageMimeType = 'image/png';
-    List<AgentMessageImage> latestImages = const [];
-    var latestDisplayInChat = false;
-    var latestSendImageToLlm = true;
+    final collectedImages = <AgentMessageImage>[];
+    var singlePrimaryStep = true;
     var hadAnyError = false;
+
+    ToolResult buildPipelineResult({required bool isError}) {
+      if (collectedImages.isEmpty) {
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: _formatReport(orderedRecords, args['return_steps']),
+          isError: isError,
+        );
+      }
+      if (singlePrimaryStep &&
+          collectedImages.length == 1 &&
+          collectedImages.single.filePath == null &&
+          collectedImages.single.fileName == null &&
+          collectedImages.single.caption == null &&
+          collectedImages.single.mediaKind == null &&
+          collectedImages.single.hasInlineBase64) {
+        final single = collectedImages.single;
+        return ToolResult(
+          toolCallId: toolCallId,
+          content: _formatReport(orderedRecords, args['return_steps']),
+          isError: isError,
+          imageBase64: single.base64,
+          imageMimeType: single.mimeType,
+          displayInChat: single.displayInChat ?? false,
+          sendImageToLlm: single.sendImageToLlm ?? true,
+        );
+      }
+      return ToolResult(
+        toolCallId: toolCallId,
+        content: _formatReport(orderedRecords, args['return_steps']),
+        isError: isError,
+        images: List<AgentMessageImage>.unmodifiable(collectedImages),
+        displayInChat: collectedImages.any((img) => img.displayInChat == true),
+        sendImageToLlm: collectedImages.any(
+          (img) => img.sendImageToLlm != false,
+        ),
+      );
+    }
 
     for (var i = 0; i < rawSteps.length; i++) {
       if (isCancelled?.call() == true) {
@@ -124,41 +159,46 @@ class RunPipelineTool extends AgentTool {
 
       final record = outcome.record!;
       orderedRecords.add(record);
-      if (outcome.imageBase64 != null || outcome.images.isNotEmpty) {
-        latestImageBase64 = outcome.imageBase64;
-        latestImageMimeType = outcome.imageMimeType ?? 'image/png';
-        latestImages = outcome.images;
-        latestDisplayInChat = outcome.displayInChat;
-        latestSendImageToLlm = outcome.sendImageToLlm;
+      if (outcome.imageBase64 != null) {
+        collectedImages.add(
+          AgentMessageImage(
+            base64: outcome.imageBase64!,
+            mimeType: outcome.imageMimeType ?? 'image/png',
+            displayInChat: outcome.displayInChat,
+            sendImageToLlm: outcome.sendImageToLlm,
+          ),
+        );
+      }
+      if (outcome.images.isNotEmpty) {
+        singlePrimaryStep = false;
+        for (final img in outcome.images) {
+          if (!img.hasImage) continue;
+          collectedImages.add(
+            AgentMessageImage(
+              base64: img.hasInlineBase64 ? img.base64 : '',
+              mimeType: img.mimeType,
+              filePath: img.filePath,
+              fileName: img.fileName,
+              caption: img.caption,
+              mediaKind: img.mediaKind,
+              displayInChat: img.displayInChat ?? outcome.displayInChat,
+              sendImageToLlm: img.sendImageToLlm ?? outcome.sendImageToLlm,
+            ),
+          );
+        }
       }
 
       if (record.isError) {
         hadAnyError = true;
         if (!outcome.continueOnError) {
-          return ToolResult(
-            toolCallId: toolCallId,
-            content: _formatReport(orderedRecords, args['return_steps']),
-            isError: true,
-            imageBase64: latestImageBase64,
-            imageMimeType: latestImageMimeType,
-            images: latestImages,
-            displayInChat: latestDisplayInChat,
-            sendImageToLlm: latestSendImageToLlm,
-          );
+          return buildPipelineResult(isError: true);
         }
       }
     }
 
-    return ToolResult(
-      toolCallId: toolCallId,
-      content: _formatReport(orderedRecords, args['return_steps']),
+    return buildPipelineResult(
       isError:
           hadAnyError && orderedRecords.every((r) => r.isError || r.skipped),
-      imageBase64: latestImageBase64,
-      imageMimeType: latestImageMimeType,
-      images: latestImages,
-      displayInChat: latestDisplayInChat,
-      sendImageToLlm: latestSendImageToLlm,
     );
   }
 
@@ -217,6 +257,9 @@ class RunPipelineTool extends AgentTool {
       final characterAction = legacyCharacterPromptActionForToolName(
         resolvedToolName,
       );
+      final annotationAction = legacyImageAnnotationActionForToolName(
+        resolvedToolName,
+      );
       if (danbooruAction != null && registry.get('danbooru_tags') != null) {
         resolvedToolName = 'danbooru_tags';
         legacyAction = danbooruAction;
@@ -225,6 +268,11 @@ class RunPipelineTool extends AgentTool {
           registry.get('character_prompts') != null) {
         resolvedToolName = 'character_prompts';
         legacyAction = characterAction;
+        targetTool = registry.get(resolvedToolName);
+      } else if (annotationAction != null &&
+          registry.get('image_annotations') != null) {
+        resolvedToolName = 'image_annotations';
+        legacyAction = annotationAction;
         targetTool = registry.get(resolvedToolName);
       }
     }
@@ -399,18 +447,25 @@ class RunPipelineTool extends AgentTool {
         resolvedArgs,
       );
     } catch (e) {
+      final errText = '步骤 [$stepId] 工具 "$toolName" 执行异常: $e';
+      final record = _PipelineStepRecord(
+        id: stepId,
+        toolName: toolName,
+        content: errText,
+        rawLength: errText.length,
+        isError: true,
+      );
+      env[stepId] = errText;
+      env['last'] = errText;
       return (
-        record: null,
-        continueOnError: false,
+        record: record,
+        continueOnError: step['continue_on_error'] == true,
         imageBase64: null,
         imageMimeType: null,
         images: const <AgentMessageImage>[],
         displayInChat: false,
         sendImageToLlm: true,
-        fatalError: ToolResult.error(
-          toolCallId: toolCallId,
-          content: '步骤 [$stepId] 工具 "$toolName" 执行异常: $e',
-        ),
+        fatalError: null,
       );
     }
 
@@ -483,25 +538,36 @@ class RunPipelineTool extends AgentTool {
     });
   }
 
-  Object? _lookupRef(String path, Map<String, Object?> env) {
-    if (env.containsKey(path)) return env[path];
+  ({Object? value, bool found}) _lookupRefWithPresence(
+    String path,
+    Map<String, Object?> env,
+  ) {
+    if (env.containsKey(path)) return (value: env[path], found: true);
     final dot = path.indexOf('.');
-    if (dot <= 0) return '@$path';
+    if (dot <= 0) return (value: null, found: false);
     final root = path.substring(0, dot);
     final member = path.substring(dot + 1);
-    if (!env.containsKey(root)) return '@$path';
+    if (!env.containsKey(root)) return (value: null, found: false);
     final base = env[root];
     if (base is Map && base.containsKey(member)) {
-      return base[member];
+      return (value: base[member], found: true);
     }
     final text = _stringify(base);
     return switch (member) {
-      'lines' => _nonEmptyLines(text),
-      'first_line' => _nonEmptyLines(text).firstOrNull ?? '',
-      'tags' => _extractTagsList(text).join(', '),
-      'tags_list' => _extractTagsList(text),
-      _ => '@$path',
+      'lines' => (value: _nonEmptyLines(text), found: true),
+      'first_line' => (
+        value: _nonEmptyLines(text).firstOrNull ?? '',
+        found: true,
+      ),
+      'tags' => (value: _extractTagsList(text).join(', '), found: true),
+      'tags_list' => (value: _extractTagsList(text), found: true),
+      _ => (value: null, found: false),
     };
+  }
+
+  Object? _lookupRef(String path, Map<String, Object?> env) {
+    final lookup = _lookupRefWithPresence(path, env);
+    return lookup.found ? lookup.value : '@$path';
   }
 
   String _evalJoin(Object? spec, Map<String, Object?> env) {
@@ -550,7 +616,13 @@ class RunPipelineTool extends AgentTool {
       final trimmed = cond.trim();
       final negate = trimmed.startsWith('!');
       final expr = negate ? trimmed.substring(1).trim() : trimmed;
-      final resolved = _resolveValue(expr, env);
+      final Object? resolved;
+      if (expr.startsWith('@') && !expr.contains(RegExp(r'\s'))) {
+        final lookup = _lookupRefWithPresence(expr.substring(1), env);
+        resolved = lookup.found ? lookup.value : null;
+      } else {
+        resolved = _resolveValue(expr, env);
+      }
       final truthy = switch (resolved) {
         final bool b => b,
         final num n => n != 0,

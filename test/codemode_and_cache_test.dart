@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +18,7 @@ import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
 import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
 import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
+import 'package:novelai_harness/data/services/session_log_service.dart';
 import 'package:novelai_harness/data/tools/character_prompt_tools.dart';
 
 import 'helpers/fake_agent_harness.dart' show MockLlmProvider;
@@ -960,4 +962,309 @@ void main() {
       },
     );
   });
+
+  group('Pipeline 每图路由、条件控制流与异常继续', () {
+    test('多步 send_chat_image 与 view_canvas_image 保留各自路由并支持会话序列化往返', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'view_canvas_image',
+            onExec: (id, args) async => ToolResult(
+              toolCallId: id,
+              content: 'canvas inspected',
+              imageBase64: 'Y2FudmFz',
+              imageMimeType: 'image/png',
+              displayInChat: false,
+              sendImageToLlm: true,
+            ),
+          ),
+        )
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'send_chat_image',
+            onExec: (id, args) async => ToolResult(
+              toolCallId: id,
+              content: 'sent ${args['label']}',
+              images: [
+                AgentMessageImage(
+                  base64: args['b64'] as String,
+                  mimeType: 'image/png',
+                  caption: args['label'] as String,
+                ),
+              ],
+              displayInChat: true,
+              sendImageToLlm: false,
+            ),
+          ),
+        );
+
+      final pipeline = RunPipelineTool(registry: registry);
+
+      // 1) 两次 send_chat_image 按顺序保留两张图，均 displayInChat=true, sendImageToLlm=false
+      final twoChatRes = await pipeline.execute('p_two', {
+        'steps': [
+          {
+            'id': 'c1',
+            'tool': 'send_chat_image',
+            'args': {'label': 'first', 'b64': 'Zmlyc3Q='},
+          },
+          {
+            'id': 'c2',
+            'tool': 'send_chat_image',
+            'args': {'label': 'second', 'b64': 'c2Vjb25k'},
+          },
+        ],
+      });
+      expect(twoChatRes.isError, isFalse);
+      expect(twoChatRes.images, hasLength(2));
+      expect(twoChatRes.images[0].base64, 'Zmlyc3Q=');
+      expect(twoChatRes.images[0].displayInChat, isTrue);
+      expect(twoChatRes.images[0].sendImageToLlm, isFalse);
+      expect(twoChatRes.images[1].base64, 'c2Vjb25k');
+      expect(twoChatRes.images[1].displayInChat, isTrue);
+      expect(twoChatRes.images[1].sendImageToLlm, isFalse);
+
+      // 2) 混合 view_canvas_image + send_chat_image 各自独立路由
+      final mixedRes = await pipeline.execute('p_mix', {
+        'steps': [
+          {
+            'id': 'v1',
+            'tool': 'view_canvas_image',
+            'args': <String, dynamic>{},
+          },
+          {
+            'id': 's1',
+            'tool': 'send_chat_image',
+            'args': {'label': 'final', 'b64': 'ZmluYWw='},
+          },
+        ],
+      });
+      expect(mixedRes.isError, isFalse);
+      expect(mixedRes.images, hasLength(2));
+
+      final msg = AgentMessage(
+        id: 'tool_mix_1',
+        role: AgentRole.tool,
+        toolCallId: 'p_mix',
+        toolName: 'run_pipeline',
+        content: mixedRes.content,
+        imageBase64: mixedRes.imageBase64,
+        imageMimeType: mixedRes.imageMimeType,
+        images: mixedRes.images,
+        displayInChat: mixedRes.displayInChat,
+        sendImageToLlm: mixedRes.sendImageToLlm,
+      );
+      expect(msg.hasChatDisplayImages, isTrue);
+      expect(msg.chatDisplayImages.map((i) => i.base64), ['ZmluYWw=']);
+      expect(msg.toolDetailImages.map((i) => i.base64), ['Y2FudmFz']);
+      expect(msg.hasVisionImages, isTrue);
+      expect(msg.visionToolImagePayloads().map((p) => p.base64), ['Y2FudmFz']);
+
+      // 3) 会话序列化与反序列化往返保持每图路由标记（含旧版无每图字段日志兼容）
+      final tempDir = await Directory.systemTemp.createTemp(
+        'pipeline_media_routing_',
+      );
+      final service = SessionLogService();
+      await service.init(baseDir: tempDir.path);
+      try {
+        service.recordMessage(msg);
+        await service.flush();
+
+        final snapshot = service.loadLatestSession();
+        expect(snapshot, isNotNull);
+        final restored = snapshot!.messages.single;
+        expect(restored.chatDisplayImages.map((i) => i.base64), ['ZmluYWw=']);
+        expect(restored.toolDetailImages.map((i) => i.base64), ['Y2FudmFz']);
+        expect(restored.visionToolImagePayloads().map((p) => p.base64), [
+          'Y2FudmFz',
+        ]);
+
+        // 4) 旧版无每图字段日志仍兼容回退到消息级标记
+        final legacyDir = await Directory.systemTemp.createTemp(
+          'pipeline_legacy_routing_',
+        );
+        try {
+          final legacyFile = File(
+            '${legacyDir.path}/2026-01-01T00-00-00-000Z_legacy_session.jsonl',
+          );
+          final legacyHeader = jsonEncode({
+            'type': 'session',
+            'version': 3,
+            'id': 'legacy_session',
+            'timestamp': DateTime.now().toIso8601String(),
+          });
+          final legacyEntry = jsonEncode({
+            'type': 'message',
+            'id': 'legacy_id',
+            'parentId': null,
+            'timestamp': DateTime.now().toIso8601String(),
+            'message': {
+              'role': 'toolResult',
+              'toolCallId': 'legacy_1',
+              'toolName': 'send_chat_image',
+              'content': [
+                {'type': 'text', 'text': 'legacy'},
+                {'type': 'image', 'mimeType': 'image/png', 'data': 'bGVnYWN5'},
+              ],
+              'displayInChat': true,
+              'sendImageToLlm': false,
+              'isError': false,
+            },
+          });
+          await legacyFile.writeAsString('$legacyHeader\n$legacyEntry\n');
+
+          final legacyService = SessionLogService();
+          await legacyService.init(baseDir: legacyDir.path);
+          final snapshotWithLegacy = legacyService.loadLatestSession();
+          expect(snapshotWithLegacy, isNotNull);
+          final legacyRestored = snapshotWithLegacy!.messages.single;
+          expect(legacyRestored.toolCallId, 'legacy_1');
+          expect(legacyRestored.chatDisplayImages, hasLength(1));
+          expect(legacyRestored.toolDetailImages, isEmpty);
+          expect(legacyRestored.visionToolImagePayloads(), isEmpty);
+          await legacyService.flush();
+        } finally {
+          if (legacyDir.existsSync()) {
+            await legacyDir.delete(recursive: true);
+          }
+        }
+      } finally {
+        await service.flush();
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      }
+    });
+
+    test(
+      'when 表达式对未定义 @var 与 @missing.tags 判为 false，!@missing 判为 true',
+      () async {
+        final executed = <String>[];
+        final registry = ToolRegistry()
+          ..register(
+            _PipelineMediaTestTool(
+              name: 'record_step',
+              onExec: (id, args) async {
+                executed.add(args['name'] as String);
+                return ToolResult(
+                  toolCallId: id,
+                  content: 'ok ${args['name']}',
+                );
+              },
+            ),
+          );
+        final pipeline = RunPipelineTool(registry: registry);
+
+        final res = await pipeline.execute('p_when', {
+          'steps': [
+            {
+              'id': 's1',
+              'tool': 'record_step',
+              'when': '@missing',
+              'args': {'name': 'should_skip_1'},
+            },
+            {
+              'id': 's2',
+              'tool': 'record_step',
+              'when': '@missing.tags',
+              'args': {'name': 'should_skip_2'},
+            },
+            {
+              'id': 's3',
+              'tool': 'record_step',
+              'when': '!@missing',
+              'args': {'name': 'should_run'},
+            },
+          ],
+        });
+        expect(res.isError, isFalse);
+        expect(executed, ['should_run']);
+      },
+    );
+
+    test('步骤抛出异常时遵守 continue_on_error，中止时保留前置步骤报告与已收集媒体', () async {
+      final registry = ToolRegistry()
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'ok_media',
+            onExec: (id, args) async => ToolResult(
+              toolCallId: id,
+              content: 'before boom',
+              imageBase64: 'cHJpb3I=',
+              displayInChat: true,
+              sendImageToLlm: false,
+            ),
+          ),
+        )
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'boom_tool',
+            onExec: (id, args) async => throw StateError('exploded'),
+          ),
+        )
+        ..register(
+          _PipelineMediaTestTool(
+            name: 'after_tool',
+            onExec: (id, args) async =>
+                ToolResult(toolCallId: id, content: 'after boom ok'),
+          ),
+        );
+      final pipeline = RunPipelineTool(registry: registry);
+
+      // continue_on_error: true -> 记录错误并继续后续步骤
+      final contRes = await pipeline.execute('p_cont', {
+        'steps': [
+          {'id': 's1', 'tool': 'ok_media', 'args': <String, dynamic>{}},
+          {
+            'id': 's2',
+            'tool': 'boom_tool',
+            'continue_on_error': true,
+            'args': <String, dynamic>{},
+          },
+          {'id': 's3', 'tool': 'after_tool', 'args': <String, dynamic>{}},
+        ],
+      });
+      expect(contRes.isError, isFalse);
+      expect(contRes.content, contains('before boom'));
+      expect(contRes.content, contains('exploded'));
+      expect(contRes.content, contains('after boom ok'));
+
+      // continue_on_error: false -> 返回 isError: true，但保留前置步骤报告与媒体
+      final stopRes = await pipeline.execute('p_stop', {
+        'steps': [
+          {'id': 's1', 'tool': 'ok_media', 'args': <String, dynamic>{}},
+          {
+            'id': 's2',
+            'tool': 'boom_tool',
+            'continue_on_error': false,
+            'args': <String, dynamic>{},
+          },
+          {'id': 's3', 'tool': 'after_tool', 'args': <String, dynamic>{}},
+        ],
+      });
+      expect(stopRes.isError, isTrue);
+      expect(stopRes.content, contains('before boom'));
+      expect(stopRes.content, contains('exploded'));
+      expect(stopRes.content, isNot(contains('after boom ok')));
+      expect(stopRes.imageBase64, 'cHJpb3I=');
+      expect(stopRes.displayInChat, isTrue);
+      expect(stopRes.sendImageToLlm, isFalse);
+    });
+  });
+}
+
+class _PipelineMediaTestTool extends AgentTool {
+  final Future<ToolResult> Function(String id, Map<String, dynamic> args)
+  onExec;
+
+  const _PipelineMediaTestTool({required super.name, required this.onExec})
+    : super(
+        label: name,
+        description: 'test tool',
+        parameters: const {'type': 'object', 'properties': <String, dynamic>{}},
+      );
+
+  @override
+  Future<ToolResult> execute(String toolCallId, Map<String, dynamic> args) =>
+      onExec(toolCallId, args);
 }

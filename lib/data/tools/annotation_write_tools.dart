@@ -519,6 +519,14 @@ class ImageAnnotationsTool extends AgentTool {
                'type': 'boolean',
                'description': 'view 附叠层图（默认 true）',
              },
+             'with_overlay': {
+               'type': 'boolean',
+               'description': 'view 是否绘制批注叠层（默认 true）',
+             },
+             'full_resolution': {
+               'type': 'boolean',
+               'description': 'view 是否返回原始分辨率图像（默认 false）',
+             },
              'id': {'type': 'string', 'description': '批注 ID (update/remove)'},
              'ids': {
                'type': 'array',
@@ -583,20 +591,221 @@ class ImageAnnotationsTool extends AgentTool {
     Map<String, dynamic> args,
   ) async {
     final action = parseTextArg(args['action']).toLowerCase();
+    final normalized = _normalizeArgs(args);
+    if (normalized.error != null) {
+      return ToolResult.error(
+        toolCallId: toolCallId,
+        content: normalized.error!,
+      );
+    }
+    final effectiveArgs = normalized.args;
     return switch (action) {
       'view' ||
       'list' ||
       'get' ||
-      'read' => _viewTool.execute(toolCallId, args),
-      'add' => _addTool.execute(toolCallId, args),
-      'update' => _updateTool.execute(toolCallId, args),
-      'remove' || 'delete' => _removeTool.execute(toolCallId, args),
-      'clear' => _clearTool.execute(toolCallId, args),
+      'read' => _viewTool.execute(toolCallId, effectiveArgs),
+      'add' => _addTool.execute(toolCallId, effectiveArgs),
+      'update' => _updateTool.execute(toolCallId, effectiveArgs),
+      'remove' || 'delete' => _removeTool.execute(toolCallId, effectiveArgs),
+      'clear' => _clearTool.execute(toolCallId, effectiveArgs),
       _ => ToolResult.error(
         toolCallId: toolCallId,
         content:
             '错误：image_annotations 的 action 必须是 view / add / update / remove / clear。',
       ),
     };
+  }
+
+  static ({Map<String, dynamic> args, String? error}) _normalizeArgs(
+    Map<String, dynamic> rawArgs,
+  ) {
+    final copy = Map<String, dynamic>.of(rawArgs);
+    if (copy['index'] == null && copy['image_index'] != null) {
+      copy['index'] = copy['image_index'];
+    }
+    if (copy['with_image'] == null && copy['include_image'] != null) {
+      copy['with_image'] = copy['include_image'];
+    }
+    if (copy['annotation_ids'] == null && copy['ids'] != null) {
+      copy['annotation_ids'] = copy['ids'];
+    }
+
+    final topError = _normalizeSpecInPlace(copy);
+    if (topError != null) return (args: copy, error: topError);
+
+    final rawAnnotations = copy['annotations'];
+    if (rawAnnotations is List) {
+      final normalizedList = <Object?>[];
+      for (final item in rawAnnotations) {
+        if (item is Map<Object?, Object?>) {
+          final itemCopy = Map<String, dynamic>.from(item);
+          final itemError = _normalizeSpecInPlace(itemCopy);
+          if (itemError != null) return (args: copy, error: itemError);
+          normalizedList.add(itemCopy);
+        } else {
+          normalizedList.add(item);
+        }
+      }
+      copy['annotations'] = normalizedList;
+    }
+
+    final rawUpdates = copy['updates'];
+    if (rawUpdates is List) {
+      final normalizedList = <Object?>[];
+      for (final item in rawUpdates) {
+        if (item is Map<Object?, Object?>) {
+          final itemCopy = Map<String, dynamic>.from(item);
+          final itemError = _normalizeSpecInPlace(itemCopy);
+          if (itemError != null) return (args: copy, error: itemError);
+          normalizedList.add(itemCopy);
+        } else {
+          normalizedList.add(item);
+        }
+      }
+      copy['updates'] = normalizedList;
+    }
+
+    return (args: copy, error: null);
+  }
+
+  static String? _normalizeSpecInPlace(Map<String, dynamic> spec) {
+    if (spec['annotation_id'] == null && spec['id'] != null) {
+      spec['annotation_id'] = spec['id'];
+    }
+    if (spec['note'] == null && spec['text'] != null) {
+      spec['note'] = spec['text'];
+    }
+    if (spec['color_index'] == null && spec['color'] is String) {
+      final idx = _nearestPaletteIndex(spec['color'] as String);
+      if (idx != null) {
+        spec['color_index'] = idx;
+      }
+    }
+
+    final hasNativeRect =
+        spec['x'] != null ||
+        spec['y'] != null ||
+        spec['w'] != null ||
+        spec['h'] != null;
+    if (!hasNativeRect && spec['rect'] != null) {
+      final parsed = _parseRectBounds(spec['rect']);
+      if (parsed.error != null) return parsed.error;
+      spec['x'] = parsed.x;
+      spec['y'] = parsed.y;
+      spec['w'] = parsed.w;
+      spec['h'] = parsed.h;
+    }
+
+    final hasNativePoint = spec['x'] != null || spec['y'] != null;
+    if (!hasNativePoint && spec['point'] != null) {
+      final parsed = _parsePointCoords(spec['point']);
+      if (parsed.error != null) return parsed.error;
+      spec['x'] = parsed.x;
+      spec['y'] = parsed.y;
+    }
+
+    return null;
+  }
+
+  static ({double x, double y, double w, double h, String? error})
+  _parseRectBounds(Object? raw) {
+    if (raw is! List || raw.length != 4) {
+      return (
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        error: '错误：rect 必须是包含 4 个数值的数组 [ymin, xmin, ymax, xmax]。',
+      );
+    }
+    final values = <double>[];
+    for (final entry in raw) {
+      if (entry is! num || !entry.isFinite) {
+        return (
+          x: 0,
+          y: 0,
+          w: 0,
+          h: 0,
+          error: '错误：rect 数组元素必须为有限数值 [ymin, xmin, ymax, xmax]。',
+        );
+      }
+      values.add(entry.toDouble());
+    }
+    final isNormalized = values.every((v) => v >= 0.0 && v <= 1.0);
+    final scale = isNormalized ? 100.0 : 1.0;
+    final ymin = values[0] * scale;
+    final xmin = values[1] * scale;
+    final ymax = values[2] * scale;
+    final xmax = values[3] * scale;
+    if (ymin < 0 || xmin < 0 || ymax > 100 || xmax > 100) {
+      return (x: 0, y: 0, w: 0, h: 0, error: '错误：rect 坐标超出有效范围 (0~1 或 0~100)。');
+    }
+    if (ymax <= ymin || xmax <= xmin) {
+      return (
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+        error: '错误：rect 边界无效，需满足 ymax > ymin 且 xmax > xmin。',
+      );
+    }
+    return (x: xmin, y: ymin, w: xmax - xmin, h: ymax - ymin, error: null);
+  }
+
+  static ({double x, double y, String? error}) _parsePointCoords(Object? raw) {
+    if (raw is! List || raw.length != 2) {
+      return (x: 0, y: 0, error: '错误：point 必须是包含 2 个数值的数组 [y, x]。');
+    }
+    final rawY = raw[0];
+    final rawX = raw[1];
+    if (rawY is! num || !rawY.isFinite || rawX is! num || !rawX.isFinite) {
+      return (x: 0, y: 0, error: '错误：point 数组元素必须为有限数值 [y, x]。');
+    }
+    final yd = rawY.toDouble();
+    final xd = rawX.toDouble();
+    final isNormalized = yd >= 0.0 && yd <= 1.0 && xd >= 0.0 && xd <= 1.0;
+    final scale = isNormalized ? 100.0 : 1.0;
+    final y = yd * scale;
+    final x = xd * scale;
+    if (y < 0 || y > 100 || x < 0 || x > 100) {
+      return (x: 0, y: 0, error: '错误：point 坐标超出有效范围 (0~1 或 0~100)。');
+    }
+    return (x: x, y: y, error: null);
+  }
+
+  static int? _nearestPaletteIndex(String rawHex) {
+    var cleaned = rawHex.trim();
+    if (cleaned.startsWith('#')) {
+      cleaned = cleaned.substring(1);
+    } else if (cleaned.toLowerCase().startsWith('0x')) {
+      cleaned = cleaned.substring(2);
+    }
+    if (cleaned.length == 3) {
+      cleaned =
+          '${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}';
+    } else if (cleaned.length == 8) {
+      cleaned = cleaned.substring(2);
+    }
+    if (cleaned.length != 6) return null;
+    final rgb = int.tryParse(cleaned, radix: 16);
+    if (rgb == null) return null;
+    final r = (rgb >> 16) & 0xFF;
+    final g = (rgb >> 8) & 0xFF;
+    final b = rgb & 0xFF;
+
+    var bestIdx = 0;
+    var bestDist = 1 << 30;
+    for (var i = 0; i < kAnnotationPalette.length; i++) {
+      final argb = kAnnotationPalette[i].toARGB32();
+      final dr = r - ((argb >> 16) & 0xFF);
+      final dg = g - ((argb >> 8) & 0xFF);
+      final db = b - (argb & 0xFF);
+      final dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 }

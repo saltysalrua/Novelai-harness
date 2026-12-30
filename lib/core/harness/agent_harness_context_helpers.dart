@@ -43,6 +43,32 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
 
+    // 单次 send() 内多轮工具调用或流水线聚合的活跃工具图窗口上限：
+    // 按可发送给模型的视觉图片数保留最近 maxActiveToolImagesPerSend 张，
+    // 支持单条工具结果部分保留以及多条工具结果共享预算，
+    // 防止连续看图或单次流水线聚合多图时请求体滚雪球触发反代 524 超时。
+    final currentTurnToolVisionKeepCounts = <int, int>{};
+    final toolImageLimit = maxActiveToolImagesPerSend;
+    if (!persistentImages && toolImageLimit != null && toolImageLimit > 0) {
+      var remainingBudget = toolImageLimit;
+      for (var i = _messages.length - 1; i >= _contextStartIndex; i--) {
+        final m = _messages[i];
+        if (m.role != AgentRole.tool) continue;
+        if (forgottenToolIds.contains(m.toolCallId)) continue;
+        if (m.imageEpoch != _sendEpoch) continue;
+        final visionCount = m.visionToolImages.length;
+        if (visionCount <= 0) continue;
+        if (remainingBudget <= 0) {
+          currentTurnToolVisionKeepCounts[i] = 0;
+        } else if (remainingBudget >= visionCount) {
+          remainingBudget -= visionCount;
+        } else {
+          currentTurnToolVisionKeepCounts[i] = remainingBudget;
+          remainingBudget = 0;
+        }
+      }
+    }
+
     // 滞后批次折叠 (Hysteresis / Stepped Eviction)：
     // 活跃未折叠图片总数未超过 highWatermark 时一张也不折叠，保证 KV 前缀 100% 稳定；
     // 一旦超过高水位，从最旧的可折叠含图消息起一次性将超出 keepTarget 的旧图批量折叠。
@@ -58,9 +84,10 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         if (memory.forgottenReplies.contains(m.replyNumber)) continue;
         if (!m.hasVisionImages || m.imageEpoch <= 0) continue;
         if (_collapsedImageMessageIds.contains(m.id)) continue;
-        final imgCount = m.role == AgentRole.user
+        final rawImgCount = m.role == AgentRole.user
             ? m.images.where((img) => img.hasImage).length
-            : m.resolvedToolImages.length;
+            : m.visionToolImages.length;
+        final imgCount = currentTurnToolVisionKeepCounts[i] ?? rawImgCount;
         if (imgCount <= 0) continue;
         activeImageEntries.add((
           id: m.id,
@@ -81,30 +108,9 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       }
     }
 
-    // 单次 send() 内多轮工具调用的活跃工具图窗口上限：
-    // 保留最近 maxActiveToolImagesPerSend 条工具返回图，更早的工具图自动折叠为占位符，
-    // 防止连续看图/整理几十张待整理项时请求体滚雪球触发反代 524 超时。
-    final currentTurnOverflowToolIds = <String>{};
-    final toolImageLimit = maxActiveToolImagesPerSend;
-    if (!persistentImages && toolImageLimit != null && toolImageLimit > 0) {
-      final currentTurnToolImageIds = <String>[];
-      for (var i = _contextStartIndex; i < _messages.length; i++) {
-        final m = _messages[i];
-        if (m.role != AgentRole.tool) continue;
-        if (forgottenToolIds.contains(m.toolCallId)) continue;
-        if (!m.hasVisionImages || m.imageEpoch != _sendEpoch) continue;
-        currentTurnToolImageIds.add(m.id);
-      }
-      if (currentTurnToolImageIds.length > toolImageLimit) {
-        final dropCount = currentTurnToolImageIds.length - toolImageLimit;
-        for (var k = 0; k < dropCount; k++) {
-          currentTurnOverflowToolIds.add(currentTurnToolImageIds[k]);
-        }
-      }
-    }
-
     for (var i = _contextStartIndex; i < _messages.length; i++) {
       var m = _messages[i];
+      if (m.isLocalInfoMessage) continue;
       if (m.role == AgentRole.tool && forgottenToolIds.contains(m.toolCallId)) {
         continue;
       }
@@ -150,17 +156,26 @@ extension _AgentHarnessContextHelpers on AgentHarness {
         ];
         m = m.copyWith(content: sections.join('\n\n'));
       }
-      // 本轮新产生的图片（工具图受 maxActiveToolImagesPerSend 窗口约束）、
-      // 或处于滞后批次保留集合内的活跃图片原样发送；
+      final currentTurnKeepCount = currentTurnToolVisionKeepCounts[i];
+      if (currentTurnKeepCount != null) {
+        result.add(
+          m.withRecentVisionToolImages(
+            currentTurnKeepCount,
+            collapsedPlaceholder: AgentHarness._kCollapsedImagePlaceholder,
+          ),
+        );
+        continue;
+      }
+      // 本轮新产生的图片（工具图已受上方 maxActiveToolImagesPerSend 窗口约束）、
+      // 或处于滞后批次保留集合内的历史活跃图片原样发送；
       // 已落入批量折叠集合或重启恢复的历史图片 (imageEpoch == 0) 折叠为固定占位符
       final keepImage =
           !m.hasVisionImages ||
           persistentImages ||
-          (m.imageEpoch > 0 &&
-              m.imageEpoch == _sendEpoch &&
-              !currentTurnOverflowToolIds.contains(m.id)) ||
+          (m.imageEpoch > 0 && m.imageEpoch == _sendEpoch) ||
           (retainedHistoryImages > 0 &&
               m.imageEpoch > 0 &&
+              m.imageEpoch < _sendEpoch &&
               !_collapsedImageMessageIds.contains(m.id));
       if (keepImage) {
         result.add(m);
@@ -202,7 +217,7 @@ extension _AgentHarnessContextHelpers on AgentHarness {
       if (m.role == AgentRole.user) {
         tokens += _estimatedImageTokens * m.images.length;
       } else if (m.role == AgentRole.tool) {
-        tokens += _estimatedImageTokens * m.resolvedToolImages.length;
+        tokens += _estimatedImageTokens * m.visionToolImages.length;
       }
     }
     for (final tc in m.toolCalls ?? const <ToolCall>[]) {

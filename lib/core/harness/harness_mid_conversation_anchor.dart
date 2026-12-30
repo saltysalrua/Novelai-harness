@@ -146,4 +146,37 @@ class HarnessMidConversationAnchor {
     }
     return (systemPrompt: _systemPrompt!, activeTools: _baseTools!);
   }
+
+  /// 同回合工具循环中无新用户消息边界时，将新挂载的二级工具直接提升至当前轮的 activeTools，
+  /// 同时同步更新基线与已生效快照，避免在 function_result 后非法插入 system_input，
+  /// 也避免下一轮用户消息重复注入同一 addedTools 增量。
+  List<AgentTool> promoteMidLoopTools(
+    List<AgentTool> liveActiveTools, {
+    required bool useMidConv,
+  }) {
+    if (!useMidConv || _baseTools == null) {
+      return liveActiveTools;
+    }
+    final baseByName = {for (final tool in _baseTools!) tool.name};
+    final prevEffective =
+        _lastEffectiveTools ?? const <String, HarnessToolSignatureSnapshot>{};
+    final additions = <AgentTool>[
+      for (final tool in liveActiveTools)
+        if (!baseByName.contains(tool.name) &&
+            !prevEffective.containsKey(tool.name))
+          tool,
+    ];
+    if (additions.isEmpty) {
+      return _baseTools!;
+    }
+    _baseTools = List<AgentTool>.unmodifiable([..._baseTools!, ...additions]);
+    final nextEffective = Map<String, HarnessToolSignatureSnapshot>.from(
+      prevEffective,
+    );
+    for (final tool in additions) {
+      nextEffective[tool.name] = HarnessToolSignatureSnapshot(tool);
+    }
+    _lastEffectiveTools = nextEffective;
+    return _baseTools!;
+  }
 }

@@ -190,8 +190,7 @@ class AgentMessage {
       (role == AgentRole.tool && images.any((i) => i.hasImage));
 
   /// 工具结果是否需要在聊天区正文直接向用户展示图片/动图
-  bool get hasChatDisplayImages =>
-      role == AgentRole.tool && displayInChat && hasToolImage;
+  bool get hasChatDisplayImages => chatDisplayImages.isNotEmpty;
 
   /// 提取工具结果携带的全部媒体附件（兼容主单图与多图列表，保持顺序）
   List<AgentMessageImage> get resolvedToolImages {
@@ -203,6 +202,8 @@ class AgentMessage {
           base64: _imageBase64 ?? '',
           mimeType: imageMimeType,
           filePath: imageFilePath,
+          displayInChat: displayInChat,
+          sendImageToLlm: sendImageToLlm,
         ),
       );
     }
@@ -212,21 +213,48 @@ class AgentMessage {
     return list;
   }
 
+  /// 工具结果中路由到聊天正文区直接展示的图片列表（单图覆盖优先，否则回退消息级 displayInChat）
+  List<AgentMessageImage> get chatDisplayImages {
+    if (role != AgentRole.tool) return const [];
+    return [
+      for (final img in resolvedToolImages)
+        if (img.displayInChat ?? displayInChat) img,
+    ];
+  }
+
+  /// 工具结果中保留在工具展开详情面板展示的图片列表（不直出到聊天正文区）
+  List<AgentMessageImage> get toolDetailImages {
+    if (role != AgentRole.tool) return const [];
+    return [
+      for (final img in resolvedToolImages)
+        if (!(img.displayInChat ?? displayInChat)) img,
+    ];
+  }
+
+  /// 工具结果中应发给多模态 LLM 视觉通道的图片列表（单图覆盖优先，否则回退消息级 sendImageToLlm）
+  List<AgentMessageImage> get visionToolImages {
+    if (role != AgentRole.tool) return const [];
+    return [
+      for (final img in resolvedToolImages)
+        if (img.sendImageToLlm ?? sendImageToLlm) img,
+    ];
+  }
+
   /// 提取工具结果中应发给多模态 LLM 的 `(base64, mimeType)` 列表；
-  /// 当 [sendImageToLlm] 为 false 或无图时返回空列表。
+  /// 按单图 [AgentMessageImage.sendImageToLlm]（回退消息级 [sendImageToLlm]）过滤。
   List<({String base64, String mimeType})> visionToolImagePayloads({
     Map<Object, String>? preloadedBase64,
   }) {
     if (role != AgentRole.tool || !hasVisionImages) return const [];
     final payloads = <({String base64, String mimeType})>[];
-    if (hasPrimaryToolImage) {
+    if (hasPrimaryToolImage && sendImageToLlm) {
       final b64 = preloadedBase64?[this] ?? imageBase64;
       if (b64 != null && b64.isNotEmpty) {
         payloads.add((base64: b64, mimeType: imageMimeType));
       }
     }
     for (final img in images) {
-      if (!img.hasImage) continue;
+      if (!img.hasImage || !(img.sendImageToLlm ?? sendImageToLlm)) continue;
       final b64 = preloadedBase64?[img] ?? img.base64;
       if (b64.isNotEmpty) {
         payloads.add((base64: b64, mimeType: img.mimeType));
@@ -280,6 +308,10 @@ class AgentMessage {
   /// 是否为用户通过 `/sys` 主动注入的中段系统指令
   bool get isUserSystemInstruction =>
       role == AgentRole.system && id.startsWith('sys_user_');
+
+  /// 是否为本地斜杠命令生成的提示信息（仅在 UI 与会话历史展示，不发送给模型）
+  bool get isLocalInfoMessage =>
+      role == AgentRole.assistant && id.startsWith('info_');
 
   AgentMessage({
     required this.id,
@@ -384,7 +416,7 @@ class AgentMessage {
   /// 是否携带供视觉模型查看的图片数据 (用户附件或允许发给 LLM 的工具结果附件)
   bool get hasVisionImages =>
       (role == AgentRole.user && images.any((i) => i.hasImage)) ||
-      (role == AgentRole.tool && sendImageToLlm && hasToolImage);
+      (role == AgentRole.tool && visionToolImages.isNotEmpty);
 
   /// 生成"图片已折叠"的请求替身：清除全部图片数据，正文末尾附加固定占位符。
   /// 仅用于构建 LLM 请求 (UI 展示与会话落盘仍保留原消息)，占位文本必须
@@ -411,6 +443,54 @@ class AgentMessage {
       displayInChat: displayInChat,
       sendImageToLlm: false,
       images: const [],
+      files: files,
+      llmContext: llmContext,
+      imageEpoch: imageEpoch,
+      isStreaming: isStreaming,
+      createdAt: createdAt,
+    );
+  }
+
+  /// 生成仅保留最近 [keepCount] 张可发送工具视觉图的请求替身：
+  /// - [keepCount] <= 0 时等价于 [withVisionImagesCollapsed]；
+  /// - [keepCount] >= [visionToolImages].length 时原样返回 `this`；
+  /// - 仅用于构建 LLM 请求替身，不改变原消息的 UI 展示与会话持久化原图。
+  AgentMessage withRecentVisionToolImages(
+    int keepCount, {
+    required String collapsedPlaceholder,
+  }) {
+    if (role != AgentRole.tool) return this;
+    final visionImages = visionToolImages;
+    if (visionImages.isEmpty || keepCount >= visionImages.length) {
+      return this;
+    }
+    if (keepCount <= 0) {
+      return withVisionImagesCollapsed(collapsedPlaceholder);
+    }
+    final kept = visionImages.sublist(visionImages.length - keepCount);
+    return AgentMessage(
+      id: id,
+      role: role,
+      content: content.isEmpty
+          ? collapsedPlaceholder
+          : '$content\n\n$collapsedPlaceholder',
+      thoughts: thoughts,
+      thoughtSignature: thoughtSignature,
+      reasoningRecords: reasoningRecords,
+      replyNumber: replyNumber,
+      toolCalls: toolCalls,
+      toolCallId: toolCallId,
+      toolName: toolName,
+      isError: isError,
+      usage: usage,
+      provider: provider,
+      model: model,
+      addedTools: addedTools,
+      removedToolNames: removedToolNames,
+      imageMimeType: imageMimeType,
+      displayInChat: displayInChat,
+      sendImageToLlm: true,
+      images: kept,
       files: files,
       llmContext: llmContext,
       imageEpoch: imageEpoch,
@@ -517,7 +597,9 @@ Future<Map<Object, String>> preloadMessageImagesBase64(
         );
       }
     } else if (msg.role == AgentRole.tool && msg.hasVisionImages) {
-      if (msg.hasPrimaryToolImage && !msg.hasInlineImageBase64) {
+      if (msg.hasPrimaryToolImage &&
+          msg.sendImageToLlm &&
+          !msg.hasInlineImageBase64) {
         tasks.add(
           msg.loadImageBase64().then((b64) {
             if (b64 != null && b64.isNotEmpty) result[msg] = b64;
@@ -525,7 +607,11 @@ Future<Map<Object, String>> preloadMessageImagesBase64(
         );
       }
       for (final img in msg.images) {
-        if (img.hasInlineBase64 || !img.hasImage) continue;
+        if (img.hasInlineBase64 ||
+            !img.hasImage ||
+            !(img.sendImageToLlm ?? msg.sendImageToLlm)) {
+          continue;
+        }
         tasks.add(
           img.loadBase64().then((b64) {
             if (b64.isNotEmpty) result[img] = b64;

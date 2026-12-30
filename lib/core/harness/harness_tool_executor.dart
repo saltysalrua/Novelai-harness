@@ -105,6 +105,9 @@ abstract final class HarnessToolExecutor {
       final characterAction = legacyCharacterPromptActionForToolName(
         targetName,
       );
+      final annotationAction = legacyImageAnnotationActionForToolName(
+        targetName,
+      );
       if (danbooruAction != null && tools.get('danbooru_tags') != null) {
         targetName = 'danbooru_tags';
         tool = tools.get(targetName);
@@ -114,6 +117,11 @@ abstract final class HarnessToolExecutor {
         targetName = 'character_prompts';
         tool = tools.get(targetName);
         effectiveArgs = {...call.arguments, 'action': characterAction};
+      } else if (annotationAction != null &&
+          tools.get('image_annotations') != null) {
+        targetName = 'image_annotations';
+        tool = tools.get(targetName);
+        effectiveArgs = {...call.arguments, 'action': annotationAction};
       }
     }
     return _PreparedToolCall(

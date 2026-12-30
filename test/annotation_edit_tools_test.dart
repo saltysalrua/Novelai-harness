@@ -1,7 +1,13 @@
 import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelai_harness/core/harness/harness_tool_executor.dart';
 import 'package:novelai_harness/core/harness/presets/agent_preset.dart';
+import 'package:novelai_harness/core/harness/tools/agent_tool.dart';
+import 'package:novelai_harness/core/harness/tools/describe_tools_tool.dart';
+import 'package:novelai_harness/core/harness/tools/pipeline_tool.dart';
+import 'package:novelai_harness/core/harness/tools/tool_aliases.dart';
+import 'package:novelai_harness/core/harness/types.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/tools/annotation_tools.dart';
 
@@ -324,5 +330,211 @@ void main() {
         equals([PresetToolKeys.imageAnnotations]),
       );
     });
+  });
+
+  group('ImageAnnotationsTool 统一参数规范化与旧别名路由', () {
+    test(
+      'add/update/remove/clear 均支持 image_index、id/ids、text、rect、point、color 且不修改入参',
+      () async {
+        var history = [
+          _makeImage(),
+          _makeImage().copyWith(id: 'img-2', annotations: const []),
+        ];
+        final tool = ImageAnnotationsTool(
+          getHistory: () => history,
+          loadImageBytes: (img) async => img.bytes,
+          isModelMultimodal: () => true,
+          writeAnnotations: (imageId, anns) async {
+            history = [
+              for (final item in history)
+                if (item.id == imageId)
+                  item.copyWith(annotations: anns)
+                else
+                  item,
+            ];
+            return true;
+          },
+        );
+
+        final addArgs = <String, dynamic>{
+          'action': 'add',
+          'image_index': 1,
+          'type': 'rect',
+          'rect': [20, 10, 60, 40],
+          'text': 'Fix hair',
+          'color': '#2383E2',
+        };
+        final addRes = await tool.execute('u1', addArgs);
+        expect(addRes.isError, isFalse);
+        // 入参未被原地修改
+        expect(addArgs.containsKey('index'), isFalse);
+        expect(addArgs.containsKey('x'), isFalse);
+        // 图 0 未变，图 1 新增预期矩形批注
+        expect(history[0].annotations, hasLength(2));
+        expect(history[1].annotations, hasLength(1));
+        final addedRect = history[1].annotations.single;
+        expect(addedRect.rect!.left, closeTo(0.1, 0.001));
+        expect(addedRect.rect!.top, closeTo(0.2, 0.001));
+        expect(addedRect.rect!.width, closeTo(0.3, 0.001));
+        expect(addedRect.rect!.height, closeTo(0.4, 0.001));
+        expect(addedRect.note, 'Fix hair');
+        expect(addedRect.colorIndex, 0);
+
+        // point [y, x] -> x=60, y=70
+        final pointRes = await tool.execute('u2', {
+          'action': 'add',
+          'image_index': 1,
+          'type': 'point',
+          'point': [70, 60],
+          'text': 'Add bow',
+          'color': '#0F7B6C',
+        });
+        expect(pointRes.isError, isFalse);
+        final addedPoint = history[1].annotations.last;
+        expect(addedPoint.point!.dx, closeTo(0.6, 0.001));
+        expect(addedPoint.point!.dy, closeTo(0.7, 0.001));
+        expect(addedPoint.note, 'Add bow');
+        expect(addedPoint.colorIndex, 4);
+
+        // update 使用 id / text / rect / color 修改图 1 的第一条批注
+        final updateRes = await tool.execute('u3', {
+          'action': 'update',
+          'image_index': 1,
+          'id': addedRect.id,
+          'text': 'Updated hair',
+          'rect': [0.1, 0.2, 0.5, 0.7],
+          'color': '#D9730D',
+        });
+        expect(updateRes.isError, isFalse);
+        final updated = history[1].annotations.first;
+        expect(updated.note, 'Updated hair');
+        expect(updated.colorIndex, 3);
+        expect(updated.rect!.left, closeTo(0.2, 0.001));
+        expect(updated.rect!.top, closeTo(0.1, 0.001));
+        expect(updated.rect!.width, closeTo(0.5, 0.001));
+        expect(updated.rect!.height, closeTo(0.4, 0.001));
+
+        // 原生键优先于统一键
+        final precedenceRes = await tool.execute('u4', {
+          'action': 'update',
+          'image_index': 1,
+          'id': addedRect.id,
+          'note': '原生优先',
+          'text': '统一键被忽略',
+        });
+        expect(precedenceRes.isError, isFalse);
+        expect(history[1].annotations.first.note, '原生优先');
+
+        // 非法倒置 rect 返回错误
+        final badRect = await tool.execute('u5', {
+          'action': 'add',
+          'image_index': 1,
+          'type': 'rect',
+          'rect': [60, 10, 20, 40],
+        });
+        expect(badRect.isError, isTrue);
+
+        // remove 支持 id 与 ids
+        final removeRes = await tool.execute('u6', {
+          'action': 'remove',
+          'image_index': 1,
+          'ids': [addedRect.id],
+        });
+        expect(removeRes.isError, isFalse);
+        expect(history[1].annotations.map((a) => a.id), [addedPoint.id]);
+        expect(history[0].annotations, hasLength(2));
+
+        // clear 仅清空 image_index: 1
+        final clearRes = await tool.execute('u7', {
+          'action': 'clear',
+          'image_index': 1,
+        });
+        expect(clearRes.isError, isFalse);
+        expect(history[1].annotations, isEmpty);
+        expect(history[0].annotations, hasLength(2));
+      },
+    );
+
+    test(
+      '旧批注工具名在 ToolAliases、HarnessToolExecutor、PipelineTool 与 DescribeToolsTool 均映射到 image_annotations',
+      () async {
+        expect(
+          legacyImageAnnotationActionForToolName('view_image_annotations'),
+          'view',
+        );
+        expect(
+          legacyImageAnnotationActionForToolName('add_image_annotation'),
+          'add',
+        );
+        expect(
+          legacyImageAnnotationActionForToolName('update_image_annotation'),
+          'update',
+        );
+        expect(
+          legacyImageAnnotationActionForToolName('remove_image_annotation'),
+          'remove',
+        );
+        expect(
+          legacyImageAnnotationActionForToolName('clear_image_annotations'),
+          'clear',
+        );
+
+        var history = [_makeImage()];
+        final unifiedTool = ImageAnnotationsTool(
+          getHistory: () => history,
+          loadImageBytes: (img) async => img.bytes,
+          isModelMultimodal: () => false,
+          writeAnnotations: (_, anns) async {
+            history = [history.first.copyWith(annotations: anns)];
+            return true;
+          },
+        );
+        final registry = ToolRegistry()..register(unifiedTool);
+
+        // DescribeToolsTool 映射旧名到 image_annotations
+        final describeTool = DescribeToolsTool(registry: registry);
+        final described = await describeTool.execute('d1', {
+          'names': ['add_image_annotation', 'view_image_annotations'],
+        });
+        expect(described.isError, isFalse);
+        expect(described.content, contains('"name":"image_annotations"'));
+
+        // HarnessToolExecutor 路由旧名 add_image_annotation
+        final events = await HarnessToolExecutor.executeBatch(
+          toolCalls: const [
+            ToolCall(
+              id: 'c1',
+              name: 'add_image_annotation',
+              arguments: {'type': 'global', 'note': '旧工具写入'},
+            ),
+          ],
+          truncatedReason: null,
+          tools: registry,
+          allowedToolNames: const {'image_annotations'},
+          getCurrentPreset: () => BuiltinPresets.v5Architect,
+          sendEpoch: 1,
+          isCancelled: () => false,
+          waitCancellable: <T>(Future<T> f) => f,
+          onToolMessage: (_) {},
+        ).toList();
+        final execResult = events.whereType<ToolResultEvent>().single.result;
+        expect(execResult.isError, isFalse);
+        expect(history.first.annotations.last.note, '旧工具写入');
+
+        // PipelineTool 路由旧名 clear_image_annotations
+        final pipeline = RunPipelineTool(registry: registry);
+        final pipeRes = await pipeline.execute('p1', {
+          'steps': [
+            {
+              'id': 's1',
+              'tool': 'clear_image_annotations',
+              'args': {'index': 0},
+            },
+          ],
+        });
+        expect(pipeRes.isError, isFalse);
+        expect(history.first.annotations, isEmpty);
+      },
+    );
   });
 }

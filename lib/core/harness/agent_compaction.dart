@@ -4,20 +4,34 @@ part of 'agent_harness.dart';
 extension AgentCompaction on AgentHarness {
   Future<CompactionEvent?> compactContext({bool force = false}) {
     final pending = _pendingCompaction;
-    if (pending != null) return pending;
+    if (pending != null) {
+      if (!force || _pendingCompactionForced) return pending;
+      final revision = _contextRevision;
+      return pending.then((softEvent) {
+        if (revision != _contextRevision) return softEvent;
+        if (softEvent == null || _estimateContextTokens() > _hardContextLimit) {
+          return compactContext(force: true);
+        }
+        return softEvent;
+      });
+    }
     final run = _HarnessRun();
     _compactionRun = run;
     final revision = _contextRevision;
-    final future = _compactSnapshot(force: force, run: run);
-    _pendingCompaction = future;
-    onContextChanged?.call();
-    return future.whenComplete(() {
-      if (revision == _contextRevision) {
+    _pendingCompactionForced = force;
+    late final Future<CompactionEvent?> tracked;
+    tracked = _compactSnapshot(force: force, run: run).whenComplete(() {
+      if (revision == _contextRevision &&
+          identical(_pendingCompaction, tracked)) {
         _pendingCompaction = null;
+        _pendingCompactionForced = false;
         _compactionRun = null;
         onContextChanged?.call();
       }
     });
+    _pendingCompaction = tracked;
+    onContextChanged?.call();
+    return tracked;
   }
 
   Future<CompactionEvent?> _compactSnapshot({
@@ -125,8 +139,13 @@ extension AgentCompaction on AgentHarness {
     }
     final used = _estimateContextTokens(systemPrompt);
     if (used > _hardContextLimit) {
-      final evt = await run.wait(compactContext());
+      var evt = await run.wait(compactContext());
       if (run.isCancelled) return (event: null, abort: true);
+      if (_estimateContextTokens(systemPrompt) > _hardContextLimit) {
+        final forcedEvt = await run.wait(compactContext(force: true));
+        if (run.isCancelled) return (event: null, abort: true);
+        evt = forcedEvt ?? evt;
+      }
       if (_estimateContextTokens(systemPrompt) > _hardContextLimit) {
         return (
           event: const ErrorEvent(
