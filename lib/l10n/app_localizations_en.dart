@@ -6742,6 +6742,103 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWorkspaceDirResetDefault => 'Default';
 
   @override
+  String get settingsWorkspaceOpenFolder => 'Open Folder';
+
+  @override
+  String get settingsWorkspaceGroupProjects => 'Projects & Cleanup';
+
+  @override
+  String get settingsWorkspaceRefresh => 'Refresh';
+
+  @override
+  String get settingsWorkspaceNewProject => 'New Project';
+
+  @override
+  String get settingsWorkspaceNewProjectHint => 'e.g. cyberpunk-bg, gif-lab';
+
+  @override
+  String get settingsWorkspaceProjectNameInvalid =>
+      'Invalid folder name (max 48 standard chars)';
+
+  @override
+  String get settingsWorkspaceProjectActiveBadge => 'Active';
+
+  @override
+  String settingsWorkspaceProjectStats(int files, String size) {
+    return '$files files · $size';
+  }
+
+  @override
+  String settingsWorkspaceProjectStatsWithTemp(
+    int files,
+    String size,
+    String tempSize,
+  ) {
+    return '$files files · $size (temp $tempSize)';
+  }
+
+  @override
+  String get settingsWorkspaceProjectSwitch => 'Switch';
+
+  @override
+  String get settingsWorkspaceProjectBrowse => 'Files';
+
+  @override
+  String get settingsWorkspaceProjectCleanTemp => 'Clean Temp';
+
+  @override
+  String get settingsWorkspaceProjectClear => 'Clear';
+
+  @override
+  String get settingsWorkspaceProjectDelete => 'Delete';
+
+  @override
+  String settingsWorkspaceClearConfirmTitle(String name) {
+    return 'Clear project \"$name\"?';
+  }
+
+  @override
+  String get settingsWorkspaceClearConfirmMessage =>
+      'This permanently deletes all files and subfolders inside this project.';
+
+  @override
+  String settingsWorkspaceDeleteConfirmTitle(String name) {
+    return 'Delete project \"$name\"?';
+  }
+
+  @override
+  String get settingsWorkspaceDeleteConfirmMessage =>
+      'This permanently deletes the entire project directory and all its files.';
+
+  @override
+  String settingsWorkspaceCleanedToast(int count, String size) {
+    return 'Cleaned $count items, freed $size';
+  }
+
+  @override
+  String get settingsWorkspaceCleanedNothingToast => 'No temporary junk found';
+
+  @override
+  String settingsWorkspaceBrowserTitle(String name) {
+    return 'Project Files · $name';
+  }
+
+  @override
+  String get settingsWorkspaceBrowserEmpty => 'This folder is empty';
+
+  @override
+  String get settingsWorkspaceBrowserUp => 'Up';
+
+  @override
+  String settingsWorkspaceBrowserDeleteFileTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get settingsWorkspaceBrowserDeleteFileMessage =>
+      'This cannot be undone.';
+
+  @override
   String get settingsWorkspaceGroupSecurity => 'Command Approval';
 
   @override

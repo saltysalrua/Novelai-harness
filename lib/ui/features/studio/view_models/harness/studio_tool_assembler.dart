@@ -22,7 +22,7 @@ import 'package:novelai_harness/data/services/skia_image_codec.dart';
 import 'package:novelai_harness/data/services/skill_package_service.dart';
 import 'package:novelai_harness/data/services/usage_ledger_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
-import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:novelai_harness/data/tools/ai_edit_image_tool.dart';
 import 'package:novelai_harness/data/tools/annotation_tools.dart';
@@ -267,8 +267,9 @@ class StudioToolAssembler {
       ),
     );
     Future<String> resolveWorkspaceRoot() =>
-        WorkspacePathGuard.resolveWorkspaceRoot(
-          configuredDirectory: host.config.workspaceDirectory,
+        WorkspaceProjectService.instance.resolveActiveProjectRoot(
+          workspaceDirectory: host.config.workspaceDirectory,
+          activeProject: host.config.workspaceActiveProject,
         );
     registry.register(
       WorkspaceFilesTool(resolveWorkspaceRoot: resolveWorkspaceRoot),

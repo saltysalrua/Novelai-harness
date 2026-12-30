@@ -22,6 +22,7 @@ import 'package:novelai_harness/data/services/tag_dictionary_service.dart';
 import 'package:novelai_harness/data/services/tag_dictionary_update_service.dart';
 import 'package:novelai_harness/data/services/workspace/android_proot_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 
 /// 设置域独立领域控制器：收敛设置页及其子弹窗涉及的全部数据层服务调用，
 /// 使 `lib/ui/features/settings/` 下的视图与组件保持纯声明式与回调驱动。
@@ -286,6 +287,79 @@ class SettingsController {
     final dir = await WorkspacePathGuard.resolveDefaultWorkspaceRoot();
     return dir.path;
   }
+
+  Future<String> resolveWorkspaceBaseDirectory(String configuredDirectory) =>
+      WorkspacePathGuard.resolveWorkspaceRoot(
+        configuredDirectory: configuredDirectory,
+      );
+
+  bool isValidWorkspaceProjectName(String raw) =>
+      WorkspaceProjectService.isValidProjectName(raw);
+
+  Future<List<WorkspaceProjectInfo>> listWorkspaceProjects({
+    required String workspaceDirectory,
+    required String activeProject,
+  }) => WorkspaceProjectService.instance.listProjects(
+    workspaceDirectory: workspaceDirectory,
+    activeProject: activeProject,
+  );
+
+  Future<String> createWorkspaceProject({
+    required String workspaceDirectory,
+    required String name,
+  }) => WorkspaceProjectService.instance.createProject(
+    workspaceDirectory: workspaceDirectory,
+    name: name,
+  );
+
+  Future<void> deleteWorkspaceProject({
+    required String workspaceDirectory,
+    required String name,
+  }) => WorkspaceProjectService.instance.deleteProject(
+    workspaceDirectory: workspaceDirectory,
+    name: name,
+  );
+
+  Future<WorkspaceCleanupResult> clearWorkspaceProject({
+    required String workspaceDirectory,
+    required String name,
+  }) => WorkspaceProjectService.instance.clearProjectContents(
+    workspaceDirectory: workspaceDirectory,
+    name: name,
+  );
+
+  Future<WorkspaceCleanupResult> cleanWorkspaceProjectTemp({
+    required String workspaceDirectory,
+    required String name,
+  }) => WorkspaceProjectService.instance.cleanTempJunk(
+    workspaceDirectory: workspaceDirectory,
+    name: name,
+  );
+
+  Future<List<WorkspaceEntryInfo>> listWorkspaceProjectEntries({
+    required String workspaceDirectory,
+    required String projectName,
+    String relativeDir = '.',
+  }) => WorkspaceProjectService.instance.listProjectEntries(
+    workspaceDirectory: workspaceDirectory,
+    projectName: projectName,
+    relativeDir: relativeDir,
+  );
+
+  Future<void> deleteWorkspaceProjectEntry({
+    required String workspaceDirectory,
+    required String projectName,
+    required String relativePath,
+  }) => WorkspaceProjectService.instance.deleteProjectEntry(
+    workspaceDirectory: workspaceDirectory,
+    projectName: projectName,
+    relativePath: relativePath,
+  );
+
+  Future<bool> openDirectoryInExplorer(String directoryPath) =>
+      WorkspaceProjectService.instance.openDirectoryInSystemExplorer(
+        directoryPath,
+      );
 
   Future<AndroidLinuxStatus> getAndroidLinuxStatus(AndroidLinuxDistro distro) =>
       _androidProotService.getStatus(distro);

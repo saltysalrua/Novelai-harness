@@ -11668,6 +11668,160 @@ abstract class AppLocalizations {
   /// **'恢复默认'**
   String get settingsWorkspaceDirResetDefault;
 
+  /// No description provided for @settingsWorkspaceOpenFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开文件夹'**
+  String get settingsWorkspaceOpenFolder;
+
+  /// No description provided for @settingsWorkspaceGroupProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目隔离与清理'**
+  String get settingsWorkspaceGroupProjects;
+
+  /// No description provided for @settingsWorkspaceRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get settingsWorkspaceRefresh;
+
+  /// No description provided for @settingsWorkspaceNewProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建项目'**
+  String get settingsWorkspaceNewProject;
+
+  /// No description provided for @settingsWorkspaceNewProjectHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'如 cyberpunk-bg、gif-lab'**
+  String get settingsWorkspaceNewProjectHint;
+
+  /// No description provided for @settingsWorkspaceProjectNameInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称不合法（仅支持常规文件夹名且不超过 48 字）'**
+  String get settingsWorkspaceProjectNameInvalid;
+
+  /// No description provided for @settingsWorkspaceProjectActiveBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前'**
+  String get settingsWorkspaceProjectActiveBadge;
+
+  /// No description provided for @settingsWorkspaceProjectStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'{files} 个文件 · {size}'**
+  String settingsWorkspaceProjectStats(int files, String size);
+
+  /// No description provided for @settingsWorkspaceProjectStatsWithTemp.
+  ///
+  /// In zh, this message translates to:
+  /// **'{files} 个文件 · {size}（临时文件 {tempSize}）'**
+  String settingsWorkspaceProjectStatsWithTemp(
+    int files,
+    String size,
+    String tempSize,
+  );
+
+  /// No description provided for @settingsWorkspaceProjectSwitch.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换'**
+  String get settingsWorkspaceProjectSwitch;
+
+  /// No description provided for @settingsWorkspaceProjectBrowse.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件'**
+  String get settingsWorkspaceProjectBrowse;
+
+  /// No description provided for @settingsWorkspaceProjectCleanTemp.
+  ///
+  /// In zh, this message translates to:
+  /// **'清临时'**
+  String get settingsWorkspaceProjectCleanTemp;
+
+  /// No description provided for @settingsWorkspaceProjectClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空'**
+  String get settingsWorkspaceProjectClear;
+
+  /// No description provided for @settingsWorkspaceProjectDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get settingsWorkspaceProjectDelete;
+
+  /// No description provided for @settingsWorkspaceClearConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清空项目「{name}」？'**
+  String settingsWorkspaceClearConfirmTitle(String name);
+
+  /// No description provided for @settingsWorkspaceClearConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'将永久删除该项目目录下的全部文件与子文件夹，操作不可撤销。'**
+  String get settingsWorkspaceClearConfirmMessage;
+
+  /// No description provided for @settingsWorkspaceDeleteConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除项目「{name}」？'**
+  String settingsWorkspaceDeleteConfirmTitle(String name);
+
+  /// No description provided for @settingsWorkspaceDeleteConfirmMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'将永久删除整个项目目录及其中的全部文件，操作不可撤销。'**
+  String get settingsWorkspaceDeleteConfirmMessage;
+
+  /// No description provided for @settingsWorkspaceCleanedToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清理 {count} 项，释放 {size}'**
+  String settingsWorkspaceCleanedToast(int count, String size);
+
+  /// No description provided for @settingsWorkspaceCleanedNothingToast.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有发现可清理的临时文件'**
+  String get settingsWorkspaceCleanedNothingToast;
+
+  /// No description provided for @settingsWorkspaceBrowserTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目文件 · {name}'**
+  String settingsWorkspaceBrowserTitle(String name);
+
+  /// No description provided for @settingsWorkspaceBrowserEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前目录为空'**
+  String get settingsWorkspaceBrowserEmpty;
+
+  /// No description provided for @settingsWorkspaceBrowserUp.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回上级'**
+  String get settingsWorkspaceBrowserUp;
+
+  /// No description provided for @settingsWorkspaceBrowserDeleteFileTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」？'**
+  String settingsWorkspaceBrowserDeleteFileTitle(String name);
+
+  /// No description provided for @settingsWorkspaceBrowserDeleteFileMessage.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除后不可恢复。'**
+  String get settingsWorkspaceBrowserDeleteFileMessage;
+
   /// No description provided for @settingsWorkspaceGroupSecurity.
   ///
   /// In zh, this message translates to:

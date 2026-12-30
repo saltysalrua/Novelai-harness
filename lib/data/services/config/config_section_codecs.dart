@@ -389,6 +389,7 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.compactionProviderId: config.compactionProviderId,
       ConfigStorageKeys.compactionModelId: config.compactionModelId,
       ConfigStorageKeys.workspaceDirectory: config.workspaceDirectory,
+      ConfigStorageKeys.workspaceActiveProject: config.workspaceActiveProject,
       ConfigStorageKeys.workspaceApprovalMode: config.workspaceApprovalMode.id,
       ConfigStorageKeys.workspaceApprovedCommands: jsonEncode(
         config.workspaceApprovedCommands,

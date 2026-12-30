@@ -4018,6 +4018,92 @@
   "settingsWorkspaceDirTitle": "Workspace Folder",
   "settingsWorkspaceDirHint": "Leave blank for default workspace folder",
   "settingsWorkspaceDirResetDefault": "Default",
+  "settingsWorkspaceOpenFolder": "Open Folder",
+  "settingsWorkspaceGroupProjects": "Projects & Cleanup",
+  "settingsWorkspaceRefresh": "Refresh",
+  "settingsWorkspaceNewProject": "New Project",
+  "settingsWorkspaceNewProjectHint": "e.g. cyberpunk-bg, gif-lab",
+  "settingsWorkspaceProjectNameInvalid": "Invalid folder name (max 48 standard chars)",
+  "settingsWorkspaceProjectActiveBadge": "Active",
+  "settingsWorkspaceProjectStats": "{files} files · {size}",
+  "@settingsWorkspaceProjectStats": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceProjectStatsWithTemp": "{files} files · {size} (temp {tempSize})",
+  "@settingsWorkspaceProjectStatsWithTemp": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "tempSize": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceProjectSwitch": "Switch",
+  "settingsWorkspaceProjectBrowse": "Files",
+  "settingsWorkspaceProjectCleanTemp": "Clean Temp",
+  "settingsWorkspaceProjectClear": "Clear",
+  "settingsWorkspaceProjectDelete": "Delete",
+  "settingsWorkspaceClearConfirmTitle": "Clear project \"{name}\"?",
+  "@settingsWorkspaceClearConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceClearConfirmMessage": "This permanently deletes all files and subfolders inside this project.",
+  "settingsWorkspaceDeleteConfirmTitle": "Delete project \"{name}\"?",
+  "@settingsWorkspaceDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceDeleteConfirmMessage": "This permanently deletes the entire project directory and all its files.",
+  "settingsWorkspaceCleanedToast": "Cleaned {count} items, freed {size}",
+  "@settingsWorkspaceCleanedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceCleanedNothingToast": "No temporary junk found",
+  "settingsWorkspaceBrowserTitle": "Project Files · {name}",
+  "@settingsWorkspaceBrowserTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceBrowserEmpty": "This folder is empty",
+  "settingsWorkspaceBrowserUp": "Up",
+  "settingsWorkspaceBrowserDeleteFileTitle": "Delete \"{name}\"?",
+  "@settingsWorkspaceBrowserDeleteFileTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceBrowserDeleteFileMessage": "This cannot be undone.",
   "settingsWorkspaceGroupSecurity": "Command Approval",
   "settingsWorkspaceApprovalModeTitle": "Command Approval",
   "settingsWorkspaceApprovalAskAlways": "Ask every time",

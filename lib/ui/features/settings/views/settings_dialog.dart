@@ -757,6 +757,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
       compactionProviderId: _assistantRuntimeDraft.compactionProviderId,
       compactionModelId: _assistantRuntimeDraft.compactionModelId,
       workspaceDirectory: _workspaceDraft.workspaceDirController.text.trim(),
+      workspaceActiveProject: _workspaceDraft.activeProject,
       workspaceApprovalMode: _workspaceDraft.approvalMode,
       workspaceApprovedCommands: List<String>.unmodifiable(
         _workspaceDraft.approvedCommands,

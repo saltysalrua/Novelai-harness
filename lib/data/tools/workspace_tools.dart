@@ -42,7 +42,8 @@ class WorkspaceFilesTool extends AgentTool {
          name: 'workspace_files',
          label: '工作区文件',
          description:
-             '读写和管理独立编程工作区中的任意文件与代码项目（路径限定在工作区内）。'
+             '读写和管理当前激活编程项目目录中的任意文件与代码（路径严格限定在当前项目内，与其他项目隔离）。'
+             '约定：临时脚本和中间帧放 tmp/，最终导出产物放 output/，避免污染项目根目录。'
              'action: list | read | write | edit | delete | search。',
          parameters: const {
            'type': 'object',
@@ -175,9 +176,9 @@ class WorkspaceExecTool extends AgentTool {
          label: '工作区终端',
          executionMode: ToolExecutionMode.sequential,
          description:
-             '在编程工作区终端执行 Shell 命令（Windows 为 PowerShell，macOS/Linux 为 /bin/sh，'
-             'Android 为内置 PRoot 微型 Linux 容器的 /bin/sh，工作区挂载在 /workspace）。'
-             '可用于运行 Python/Node/FFmpeg/图像处理/3D 脚本、安装依赖或调试代码。',
+             '在当前激活编程项目目录执行 Shell 命令（Windows 为 PowerShell，macOS/Linux 为 /bin/sh，'
+             'Android 为内置 PRoot 微型 Linux 容器的 /bin/sh，当前项目挂载在 /workspace）。'
+             '临时中间文件请写入 tmp/ 并在完成后清理，最终成品输出至 output/。',
          parameters: const {
            'type': 'object',
            'properties': {

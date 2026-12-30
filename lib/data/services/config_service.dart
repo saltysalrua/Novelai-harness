@@ -293,6 +293,9 @@ abstract class _ConfigServiceCore {
           '',
       workspaceDirectory:
           prefs.getString(ConfigStorageKeys.workspaceDirectory) ?? '',
+      workspaceActiveProject:
+          prefs.getString(ConfigStorageKeys.workspaceActiveProject) ??
+          'default',
       workspaceApprovalMode: WorkspaceApprovalMode.fromId(
         prefs.getString(ConfigStorageKeys.workspaceApprovalMode),
       ),

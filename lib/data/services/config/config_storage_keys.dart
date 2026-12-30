@@ -179,6 +179,8 @@ abstract final class ConfigStorageKeys {
   static const String compactionProviderId = 'novelai_compaction_provider_id';
   static const String compactionModelId = 'novelai_compaction_model_id';
   static const String workspaceDirectory = 'novelai_workspace_directory';
+  static const String workspaceActiveProject =
+      'novelai_workspace_active_project';
   static const String workspaceApprovalMode = 'novelai_workspace_approval_mode';
   static const String workspaceApprovedCommands =
       'novelai_workspace_approved_commands_json';

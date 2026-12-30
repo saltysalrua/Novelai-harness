@@ -114,3 +114,55 @@ class WorkspaceExecResult {
 
   bool get isSuccess => !timedOut && exitCode == 0;
 }
+
+/// 编程工作区项目摘要信息（对应工作区根目录下的独立项目子目录）
+@immutable
+class WorkspaceProjectInfo {
+  const WorkspaceProjectInfo({
+    required this.name,
+    required this.path,
+    required this.isActive,
+    required this.fileCount,
+    required this.totalBytes,
+    required this.tempBytes,
+    required this.modifiedAt,
+  });
+
+  final String name;
+  final String path;
+  final bool isActive;
+  final int fileCount;
+  final int totalBytes;
+  final int tempBytes;
+  final DateTime modifiedAt;
+}
+
+/// 项目文件浏览器单条目录/文件信息
+@immutable
+class WorkspaceEntryInfo {
+  const WorkspaceEntryInfo({
+    required this.relativePath,
+    required this.name,
+    required this.isDirectory,
+    required this.sizeBytes,
+    required this.modifiedAt,
+  });
+
+  final String relativePath;
+  final String name;
+  final bool isDirectory;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+}
+
+/// 工作区垃圾清理结果
+@immutable
+class WorkspaceCleanupResult {
+  const WorkspaceCleanupResult({
+    required this.removedCount,
+    required this.freedBytes,
+  });
+
+  final int removedCount;
+  final int freedBytes;
+}

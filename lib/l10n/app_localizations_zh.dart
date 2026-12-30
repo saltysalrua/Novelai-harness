@@ -6380,6 +6380,101 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsWorkspaceDirResetDefault => '恢复默认';
 
   @override
+  String get settingsWorkspaceOpenFolder => '打开文件夹';
+
+  @override
+  String get settingsWorkspaceGroupProjects => '项目隔离与清理';
+
+  @override
+  String get settingsWorkspaceRefresh => '刷新';
+
+  @override
+  String get settingsWorkspaceNewProject => '新建项目';
+
+  @override
+  String get settingsWorkspaceNewProjectHint => '如 cyberpunk-bg、gif-lab';
+
+  @override
+  String get settingsWorkspaceProjectNameInvalid => '名称不合法（仅支持常规文件夹名且不超过 48 字）';
+
+  @override
+  String get settingsWorkspaceProjectActiveBadge => '当前';
+
+  @override
+  String settingsWorkspaceProjectStats(int files, String size) {
+    return '$files 个文件 · $size';
+  }
+
+  @override
+  String settingsWorkspaceProjectStatsWithTemp(
+    int files,
+    String size,
+    String tempSize,
+  ) {
+    return '$files 个文件 · $size（临时文件 $tempSize）';
+  }
+
+  @override
+  String get settingsWorkspaceProjectSwitch => '切换';
+
+  @override
+  String get settingsWorkspaceProjectBrowse => '文件';
+
+  @override
+  String get settingsWorkspaceProjectCleanTemp => '清临时';
+
+  @override
+  String get settingsWorkspaceProjectClear => '清空';
+
+  @override
+  String get settingsWorkspaceProjectDelete => '删除';
+
+  @override
+  String settingsWorkspaceClearConfirmTitle(String name) {
+    return '清空项目「$name」？';
+  }
+
+  @override
+  String get settingsWorkspaceClearConfirmMessage =>
+      '将永久删除该项目目录下的全部文件与子文件夹，操作不可撤销。';
+
+  @override
+  String settingsWorkspaceDeleteConfirmTitle(String name) {
+    return '删除项目「$name」？';
+  }
+
+  @override
+  String get settingsWorkspaceDeleteConfirmMessage =>
+      '将永久删除整个项目目录及其中的全部文件，操作不可撤销。';
+
+  @override
+  String settingsWorkspaceCleanedToast(int count, String size) {
+    return '已清理 $count 项，释放 $size';
+  }
+
+  @override
+  String get settingsWorkspaceCleanedNothingToast => '没有发现可清理的临时文件';
+
+  @override
+  String settingsWorkspaceBrowserTitle(String name) {
+    return '项目文件 · $name';
+  }
+
+  @override
+  String get settingsWorkspaceBrowserEmpty => '当前目录为空';
+
+  @override
+  String get settingsWorkspaceBrowserUp => '返回上级';
+
+  @override
+  String settingsWorkspaceBrowserDeleteFileTitle(String name) {
+    return '删除「$name」？';
+  }
+
+  @override
+  String get settingsWorkspaceBrowserDeleteFileMessage => '删除后不可恢复。';
+
+  @override
   String get settingsWorkspaceGroupSecurity => '命令审批';
 
   @override

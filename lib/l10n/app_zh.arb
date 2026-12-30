@@ -4018,6 +4018,92 @@
   "settingsWorkspaceDirTitle": "工作区文件夹",
   "settingsWorkspaceDirHint": "留空使用默认工作区目录",
   "settingsWorkspaceDirResetDefault": "恢复默认",
+  "settingsWorkspaceOpenFolder": "打开文件夹",
+  "settingsWorkspaceGroupProjects": "项目隔离与清理",
+  "settingsWorkspaceRefresh": "刷新",
+  "settingsWorkspaceNewProject": "新建项目",
+  "settingsWorkspaceNewProjectHint": "如 cyberpunk-bg、gif-lab",
+  "settingsWorkspaceProjectNameInvalid": "名称不合法（仅支持常规文件夹名且不超过 48 字）",
+  "settingsWorkspaceProjectActiveBadge": "当前",
+  "settingsWorkspaceProjectStats": "{files} 个文件 · {size}",
+  "@settingsWorkspaceProjectStats": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceProjectStatsWithTemp": "{files} 个文件 · {size}（临时文件 {tempSize}）",
+  "@settingsWorkspaceProjectStatsWithTemp": {
+    "placeholders": {
+      "files": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      },
+      "tempSize": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceProjectSwitch": "切换",
+  "settingsWorkspaceProjectBrowse": "文件",
+  "settingsWorkspaceProjectCleanTemp": "清临时",
+  "settingsWorkspaceProjectClear": "清空",
+  "settingsWorkspaceProjectDelete": "删除",
+  "settingsWorkspaceClearConfirmTitle": "清空项目「{name}」？",
+  "@settingsWorkspaceClearConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceClearConfirmMessage": "将永久删除该项目目录下的全部文件与子文件夹，操作不可撤销。",
+  "settingsWorkspaceDeleteConfirmTitle": "删除项目「{name}」？",
+  "@settingsWorkspaceDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceDeleteConfirmMessage": "将永久删除整个项目目录及其中的全部文件，操作不可撤销。",
+  "settingsWorkspaceCleanedToast": "已清理 {count} 项，释放 {size}",
+  "@settingsWorkspaceCleanedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceCleanedNothingToast": "没有发现可清理的临时文件",
+  "settingsWorkspaceBrowserTitle": "项目文件 · {name}",
+  "@settingsWorkspaceBrowserTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceBrowserEmpty": "当前目录为空",
+  "settingsWorkspaceBrowserUp": "返回上级",
+  "settingsWorkspaceBrowserDeleteFileTitle": "删除「{name}」？",
+  "@settingsWorkspaceBrowserDeleteFileTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWorkspaceBrowserDeleteFileMessage": "删除后不可恢复。",
   "settingsWorkspaceGroupSecurity": "命令审批",
   "settingsWorkspaceApprovalModeTitle": "命令审批策略",
   "settingsWorkspaceApprovalAskAlways": "每次都询问",

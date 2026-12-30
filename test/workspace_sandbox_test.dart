@@ -5,6 +5,7 @@ import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_command_policy.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_file_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_path_guard.dart';
+import 'package:novelai_harness/data/services/workspace/workspace_project_service.dart';
 import 'package:novelai_harness/data/services/workspace/workspace_shell_service.dart';
 import 'package:path/path.dart' as p;
 
@@ -188,6 +189,127 @@ void main() {
         );
         expect(result.isSuccess, isTrue);
         expect(result.stdout.trim(), contains('workspace_ok'));
+      },
+    );
+  });
+
+  group('WorkspaceProjectService', () {
+    late Directory tempBase;
+    const projects = WorkspaceProjectService();
+
+    setUp(() {
+      tempBase = Directory.systemTemp.createTempSync('nai_ws_projects_');
+    });
+
+    tearDown(() {
+      if (tempBase.existsSync()) {
+        tempBase.deleteSync(recursive: true);
+      }
+    });
+
+    test(
+      'validates project names strictly against traversal and reserved names',
+      () {
+        expect(
+          WorkspaceProjectService.isValidProjectName('cyberpunk-3d'),
+          isTrue,
+        );
+        expect(WorkspaceProjectService.isValidProjectName('动图实验_01'), isTrue);
+        expect(WorkspaceProjectService.isValidProjectName(''), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('..'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('a/b'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName(r'a\b'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('CON'), isFalse);
+        expect(WorkspaceProjectService.isValidProjectName('nul.txt'), isFalse);
+        expect(
+          WorkspaceProjectService.normalizeProjectName('../bad'),
+          equals('default'),
+        );
+      },
+    );
+
+    test(
+      'isolates projects and surgically cleans temp junk without touching code/output',
+      () async {
+        await projects.createProject(
+          workspaceDirectory: tempBase.path,
+          name: 'gif-lab',
+        );
+        final gifRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'gif-lab',
+        );
+        final defaultRoot = await projects.resolveActiveProjectRoot(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'default',
+        );
+        expect(gifRoot, isNot(equals(defaultRoot)));
+
+        final mainPy = File(p.join(gifRoot, 'src', 'main.py'));
+        await mainPy.parent.create(recursive: true);
+        await mainPy.writeAsString('print("keep me")');
+
+        final outGif = File(p.join(gifRoot, 'output', 'final.gif'));
+        await outGif.parent.create(recursive: true);
+        await outGif.writeAsBytes(List<int>.filled(256, 1));
+
+        final tmpFrame = File(p.join(gifRoot, 'tmp', 'frame_001.png'));
+        await tmpFrame.parent.create(recursive: true);
+        await tmpFrame.writeAsBytes(List<int>.filled(1024, 2));
+
+        final pycache = File(p.join(gifRoot, 'src', '__pycache__', 'main.pyc'));
+        await pycache.parent.create(recursive: true);
+        await pycache.writeAsBytes(List<int>.filled(512, 3));
+
+        final strayTmp = File(p.join(gifRoot, 'scratch.tmp'));
+        await strayTmp.writeAsBytes(List<int>.filled(128, 4));
+
+        final listed = await projects.listProjects(
+          workspaceDirectory: tempBase.path,
+          activeProject: 'gif-lab',
+        );
+        expect(listed.first.name, equals('gif-lab'));
+        expect(listed.first.isActive, isTrue);
+        expect(listed.first.fileCount, equals(5));
+        expect(listed.first.tempBytes, equals(1024 + 512 + 128));
+
+        final cleaned = await projects.cleanTempJunk(
+          workspaceDirectory: tempBase.path,
+          name: 'gif-lab',
+        );
+        expect(cleaned.removedCount, equals(3));
+        expect(cleaned.freedBytes, equals(1024 + 512 + 128));
+        expect(mainPy.existsSync(), isTrue);
+        expect(outGif.existsSync(), isTrue);
+        expect(tmpFrame.existsSync(), isFalse);
+        expect(pycache.existsSync(), isFalse);
+        expect(strayTmp.existsSync(), isFalse);
+
+        final entries = await projects.listProjectEntries(
+          workspaceDirectory: tempBase.path,
+          projectName: 'gif-lab',
+        );
+        expect(entries.map((e) => e.name), containsAll(['output', 'src']));
+
+        await projects.deleteProjectEntry(
+          workspaceDirectory: tempBase.path,
+          projectName: 'gif-lab',
+          relativePath: 'output/final.gif',
+        );
+        expect(outGif.existsSync(), isFalse);
+
+        await projects.clearProjectContents(
+          workspaceDirectory: tempBase.path,
+          name: 'gif-lab',
+        );
+        expect(Directory(gifRoot).existsSync(), isTrue);
+        expect(Directory(gifRoot).listSync(), isEmpty);
+
+        await projects.deleteProject(
+          workspaceDirectory: tempBase.path,
+          name: 'gif-lab',
+        );
+        expect(Directory(gifRoot).existsSync(), isFalse);
       },
     );
   });

@@ -222,6 +222,7 @@ class AppConfig {
 
   // 编程工作区与安卓微型 Linux 沙箱配置
   final String workspaceDirectory;
+  final String workspaceActiveProject;
   final WorkspaceApprovalMode workspaceApprovalMode;
   final List<String> workspaceApprovedCommands;
   final AndroidLinuxDistro androidLinuxDistro;
@@ -401,6 +402,7 @@ class AppConfig {
     this.inboxOrganizerCustomInstructions = '',
 
     this.workspaceDirectory = '',
+    this.workspaceActiveProject = 'default',
     this.workspaceApprovalMode = WorkspaceApprovalMode.allowApproved,
     this.workspaceApprovedCommands = const [],
     this.androidLinuxDistro = AndroidLinuxDistro.ubuntu,
@@ -504,6 +506,7 @@ class AppConfig {
     String? inboxOrganizerCustomInstructions,
 
     String? workspaceDirectory,
+    String? workspaceActiveProject,
     WorkspaceApprovalMode? workspaceApprovalMode,
     List<String>? workspaceApprovedCommands,
     AndroidLinuxDistro? androidLinuxDistro,
@@ -668,6 +671,8 @@ class AppConfig {
           this.inboxOrganizerCustomInstructions,
 
       workspaceDirectory: workspaceDirectory ?? this.workspaceDirectory,
+      workspaceActiveProject:
+          workspaceActiveProject ?? this.workspaceActiveProject,
       workspaceApprovalMode:
           workspaceApprovalMode ?? this.workspaceApprovalMode,
       workspaceApprovedCommands:
@@ -796,6 +801,7 @@ class AppConfig {
           inboxOrganizerCustomInstructions ==
               other.inboxOrganizerCustomInstructions &&
           workspaceDirectory == other.workspaceDirectory &&
+          workspaceActiveProject == other.workspaceActiveProject &&
           workspaceApprovalMode == other.workspaceApprovalMode &&
           listEquals(
             workspaceApprovedCommands,
@@ -898,6 +904,7 @@ class AppConfig {
     inboxOrganizerPresetId,
     inboxOrganizerCustomInstructions,
     workspaceDirectory,
+    workspaceActiveProject,
     workspaceApprovalMode,
     Object.hashAll(workspaceApprovedCommands),
     androidLinuxDistro,

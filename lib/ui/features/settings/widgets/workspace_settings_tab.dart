@@ -8,14 +8,20 @@ import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 import 'package:novelai_harness/ui/features/settings/view_models/settings_controller.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/settings_shared.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/workspace_file_browser_dialog.dart';
 
 /// 编程工作区独立设置页草稿状态（父级 SettingsDialog 持有，保存时统一聚合）
 class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
@@ -23,6 +29,7 @@ class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
     : workspaceDirController = TextEditingController(
         text: config.workspaceDirectory,
       ),
+      activeProject = config.workspaceActiveProject,
       approvalMode = config.workspaceApprovalMode,
       approvedCommands = List<String>.from(config.workspaceApprovedCommands),
       androidLinuxDistro = config.androidLinuxDistro {
@@ -36,6 +43,7 @@ class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
 
   /// 自定义工作区目录（留空则使用默认 `<appSupportDir>/agent_workspace`）
   final TextEditingController workspaceDirController;
+  String activeProject;
   WorkspaceApprovalMode approvalMode;
   List<String> approvedCommands;
   AndroidLinuxDistro androidLinuxDistro;
@@ -47,7 +55,8 @@ class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
 }
 
 /// 独立「编程工作区」设置页：
-/// - 工作区文件夹选择（桌面端可自选目录或恢复默认，安卓端展示容器挂载路径）
+/// - 工作区文件夹选择（桌面端可自选目录、恢复默认、打开文件夹；安卓端展示容器挂载路径）
+/// - 多项目隔离与垃圾清理（新建/切换/删除项目、文件浏览单删、一键清理临时文件、清空项目）
 /// - 终端命令三档安全审批策略（每次询问 / 允许过的不再询问 / 始终允许）与已记住命令管理
 /// - 安卓无 Root 微型 Linux 环境（Ubuntu Base 24.04 / Alpine Linux 3.21 切换、初始化与重置）
 class WorkspaceSettingsTab extends StatefulWidget {
@@ -78,6 +87,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   String _defaultWorkspacePath = '';
+  List<WorkspaceProjectInfo> _projects = const [];
+  bool _loadingProjects = true;
   AndroidLinuxStatus? _androidStatus;
   bool _busy = false;
   String? _statusError;
@@ -86,6 +97,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   void initState() {
     super.initState();
     unawaited(_loadDefaultDirectory());
+    unawaited(_refreshProjects());
     if (_isAndroid) {
       unawaited(_refreshAndroidStatus());
     }
@@ -97,10 +109,30 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
     super.dispose();
   }
 
+  String get _configuredDir => _draft.workspaceDirController.text.trim();
+
   Future<void> _loadDefaultDirectory() async {
     final resolved = await widget.controller.resolveDefaultWorkspaceDirectory();
     if (!mounted) return;
     setState(() => _defaultWorkspacePath = resolved);
+  }
+
+  Future<void> _refreshProjects() async {
+    setState(() => _loadingProjects = true);
+    try {
+      final list = await widget.controller.listWorkspaceProjects(
+        workspaceDirectory: _configuredDir,
+        activeProject: _draft.activeProject,
+      );
+      if (!mounted) return;
+      setState(() {
+        _projects = list;
+        _loadingProjects = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingProjects = false);
+    }
   }
 
   Future<void> _pickDirectory() async {
@@ -108,8 +140,136 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       dialogTitle: context.l10n.settingsWorkspaceDirTitle,
     );
     if (selected != null && selected.isNotEmpty && mounted) {
-      setState(() => _draft.workspaceDirController.text = selected);
+      _draft.workspaceDirController.text = selected;
+      await _refreshProjects();
     }
+  }
+
+  Future<void> _openWorkspaceFolder() async {
+    final baseDir = await widget.controller.resolveWorkspaceBaseDirectory(
+      _configuredDir,
+    );
+    await widget.controller.openDirectoryInExplorer(baseDir);
+  }
+
+  Future<void> _createProject() async {
+    final l10n = context.l10n;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => AppPromptDialog(
+        title: l10n.settingsWorkspaceNewProject,
+        hintText: l10n.settingsWorkspaceNewProjectHint,
+        icon: Icons.create_new_folder_outlined,
+        validator: (value) {
+          final text = value?.trim() ?? '';
+          if (!widget.controller.isValidWorkspaceProjectName(text)) {
+            return l10n.settingsWorkspaceProjectNameInvalid;
+          }
+          return null;
+        },
+      ),
+    );
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    final trimmed = name.trim();
+    await widget.controller.createWorkspaceProject(
+      workspaceDirectory: _configuredDir,
+      name: trimmed,
+    );
+    mutateDraft(() => _draft.activeProject = trimmed);
+    await _refreshProjects();
+  }
+
+  Future<void> _browseProject(WorkspaceProjectInfo project) async {
+    final changed = await WorkspaceFileBrowserDialog.show(
+      context,
+      workspaceDirectory: _configuredDir,
+      projectName: project.name,
+      controller: widget.controller,
+    );
+    if (changed && mounted) {
+      await _refreshProjects();
+    }
+  }
+
+  Future<void> _cleanProjectTemp(WorkspaceProjectInfo project) async {
+    final l10n = context.l10n;
+    final result = await widget.controller.cleanWorkspaceProjectTemp(
+      workspaceDirectory: _configuredDir,
+      name: project.name,
+    );
+    if (!mounted) return;
+    if (result.removedCount > 0) {
+      showAppToast(
+        context,
+        message: l10n.settingsWorkspaceCleanedToast(
+          result.removedCount,
+          _formatSize(result.freedBytes),
+        ),
+        tone: AppToastTone.success,
+      );
+      await _refreshProjects();
+    } else {
+      showAppToast(
+        context,
+        message: l10n.settingsWorkspaceCleanedNothingToast,
+        tone: AppToastTone.info,
+      );
+    }
+  }
+
+  Future<void> _clearProject(WorkspaceProjectInfo project) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AppConfirmDialog(
+        title: l10n.settingsWorkspaceClearConfirmTitle(project.name),
+        message: l10n.settingsWorkspaceClearConfirmMessage,
+        confirmLabel: l10n.settingsWorkspaceProjectClear,
+        isDestructive: true,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await widget.controller.clearWorkspaceProject(
+      workspaceDirectory: _configuredDir,
+      name: project.name,
+    );
+    if (!mounted) return;
+    showAppToast(
+      context,
+      message: l10n.settingsWorkspaceCleanedToast(
+        result.removedCount,
+        _formatSize(result.freedBytes),
+      ),
+      tone: AppToastTone.success,
+    );
+    await _refreshProjects();
+  }
+
+  Future<void> _deleteProject(WorkspaceProjectInfo project) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AppConfirmDialog(
+        title: l10n.settingsWorkspaceDeleteConfirmTitle(project.name),
+        message: l10n.settingsWorkspaceDeleteConfirmMessage,
+        confirmLabel: l10n.settingsWorkspaceProjectDelete,
+        isDestructive: true,
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await widget.controller.deleteWorkspaceProject(
+      workspaceDirectory: _configuredDir,
+      name: project.name,
+    );
+    if (!mounted) return;
+    if (project.name == _draft.activeProject) {
+      final remaining = _projects.where((p) => p.name != project.name).toList();
+      final nextActive = remaining.isNotEmpty
+          ? remaining.first.name
+          : 'default';
+      mutateDraft(() => _draft.activeProject = nextActive);
+    }
+    await _refreshProjects();
   }
 
   Future<void> _refreshAndroidStatus() async {
@@ -175,7 +335,7 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
     }
     if (bytes >= 1024) {
-      return '${(bytes / 1024).toStringAsFixed(0)} KB';
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
     }
     return '$bytes B';
   }
@@ -219,6 +379,14 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
             children: [
               AppSettingGroup(
                 title: l10n.settingsWorkspaceGroupDirectory,
+                trailing: !_isAndroid
+                    ? AppActionButton(
+                        label: l10n.settingsWorkspaceOpenFolder,
+                        icon: Icons.launch_rounded,
+                        variant: AppActionButtonVariant.ghost,
+                        onPressed: () => unawaited(_openWorkspaceFolder()),
+                      )
+                    : null,
                 children: [
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _draft.workspaceDirController,
@@ -238,8 +406,10 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                                 label: l10n.settingsWorkspaceDirResetDefault,
                                 icon: Icons.restart_alt_rounded,
                                 height: AppFormMetrics.controlHeight,
-                                onPressed: () =>
-                                    _draft.workspaceDirController.clear(),
+                                onPressed: () {
+                                  _draft.workspaceDirController.clear();
+                                  unawaited(_refreshProjects());
+                                },
                               )
                             : const SizedBox.shrink(),
                         bottomChild: _isAndroid
@@ -255,6 +425,41 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                       );
                     },
                   ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppSettingGroup(
+                title: l10n.settingsWorkspaceGroupProjects,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIconButton(
+                      icon: Icons.refresh_rounded,
+                      size: 28,
+                      iconSize: 16,
+                      tooltip: l10n.settingsWorkspaceRefresh,
+                      onPressed: _loadingProjects
+                          ? null
+                          : () => unawaited(_refreshProjects()),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    AppActionButton(
+                      label: l10n.settingsWorkspaceNewProject,
+                      icon: Icons.create_new_folder_outlined,
+                      variant: AppActionButtonVariant.tonal,
+                      onPressed: () => unawaited(_createProject()),
+                    ),
+                  ],
+                ),
+                children: [
+                  if (_loadingProjects && _projects.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else
+                    for (final project in _projects)
+                      _buildProjectTile(context, project),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -362,6 +567,73 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildProjectTile(BuildContext context, WorkspaceProjectInfo project) {
+    final l10n = context.l10n;
+    final isActive = project.name == _draft.activeProject;
+    final statsSubtitle = project.tempBytes > 0
+        ? l10n.settingsWorkspaceProjectStatsWithTemp(
+            project.fileCount,
+            _formatSize(project.totalBytes),
+            _formatSize(project.tempBytes),
+          )
+        : l10n.settingsWorkspaceProjectStats(
+            project.fileCount,
+            _formatSize(project.totalBytes),
+          );
+
+    return AppSettingTile(
+      title: project.name,
+      subtitle: statsSubtitle,
+      control: Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (isActive)
+            AppBadge(
+              label: l10n.settingsWorkspaceProjectActiveBadge,
+              variant: AppBadgeVariant.primary,
+              shape: AppBadgeShape.pill,
+            ),
+          if (!isActive)
+            AppActionButton(
+              label: l10n.settingsWorkspaceProjectSwitch,
+              icon: Icons.check_circle_outline_rounded,
+              variant: AppActionButtonVariant.primary,
+              onPressed: () {
+                mutateDraft(() => _draft.activeProject = project.name);
+                unawaited(_refreshProjects());
+              },
+            ),
+          AppActionButton(
+            label: l10n.settingsWorkspaceProjectBrowse,
+            icon: Icons.folder_outlined,
+            onPressed: () => unawaited(_browseProject(project)),
+          ),
+          if (project.tempBytes > 0)
+            AppActionButton(
+              label: l10n.settingsWorkspaceProjectCleanTemp,
+              icon: Icons.cleaning_services_outlined,
+              onPressed: () => unawaited(_cleanProjectTemp(project)),
+            ),
+          if (project.fileCount > 0)
+            AppActionButton(
+              label: l10n.settingsWorkspaceProjectClear,
+              icon: Icons.delete_sweep_outlined,
+              onPressed: () => unawaited(_clearProject(project)),
+            ),
+          if (_projects.length > 1)
+            AppActionButton(
+              label: l10n.settingsWorkspaceProjectDelete,
+              icon: Icons.delete_outline_rounded,
+              variant: AppActionButtonVariant.danger,
+              onPressed: () => unawaited(_deleteProject(project)),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -99,6 +99,7 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
   bool _isWorkspaceDirty(AppConfig base) {
     return _workspaceDraft.workspaceDirController.text.trim() !=
             base.workspaceDirectory.trim() ||
+        _workspaceDraft.activeProject != base.workspaceActiveProject ||
         _workspaceDraft.approvalMode != base.workspaceApprovalMode ||
         !listEquals(
           _workspaceDraft.approvedCommands,
