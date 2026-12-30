@@ -386,33 +386,37 @@ Future<bool> runWorkflowLintGate({
         _ => '门禁 · workflow & shell lint',
       };
 
-  final missingTools = _findMissingWorkflowLintTools();
+  final hasActionlint = _isExecutableOnPath('actionlint');
+  final hasShellcheck = _isExecutableOnPath('shellcheck');
   final pythonExe = _resolvePythonExecutable();
+  final missingTools = _findMissingWorkflowLintTools();
 
   if (missingTools.isNotEmpty) {
     final reporter = GateReporter(title, scriptStart);
     final missingList = missingTools.join(', ');
-    if (Platform.environment['GATES_REQUIRE_WORKFLOW_LINT'] == '1') {
-      reporter.error('[gates] 缺少工作流检查工具: $missingList。');
+    final policy = resolveMissingWorkflowLintPolicy(Platform.environment);
+    if (policy == MissingBinaryDecision.fail) {
+      reporter.error('[gates] 缺少工作流检查工具: $missingList，已阻断本次操作（fail-closed）。');
       reporter.error(
         '[gates] 安装指南: actionlint (https://github.com/rhysd/actionlint) / '
         'shellcheck (https://www.shellcheck.net/) / python3',
       );
-      return reporter.fail(
-        '缺少 $missingList 且已设置 GATES_REQUIRE_WORKFLOW_LINT=1',
+      reporter.error(
+        '[gates] 如确需在缺少工具的本地环境临时跳过缺失子检查，请显式设置 '
+        'GATES_ALLOW_MISSING_WORKFLOW_LINT=1 (若同时设置 '
+        'GATES_REQUIRE_WORKFLOW_LINT=1 仍将强制阻断)。',
       );
+      return reporter.fail('缺少本地工具: $missingList');
     }
-    reporter.info('[gates] 未在 PATH 中检测到 $missingList，已跳过本地 workflow-lint。');
     reporter.info(
-      '[gates] 安装指南: actionlint (https://github.com/rhysd/actionlint) / '
-      'shellcheck (https://www.shellcheck.net/) / python3',
+      '[gates] 未在 PATH 中检测到 $missingList，已按 '
+      'GATES_ALLOW_MISSING_WORKFLOW_LINT=1 跳过缺失工具并仅运行已安装子检查。',
     );
-    reporter.info('[gates] 如需在缺少工具时阻断，请设置环境变量 GATES_REQUIRE_WORKFLOW_LINT=1。');
-    return reporter.skip('缺少本地工具: $missingList');
+    reporter.skip('缺少本地工具: $missingList (GATES_ALLOW_MISSING_WORKFLOW_LINT=1)');
   }
 
   final baseDir = workingDirectory ?? '.';
-  if (Directory('$baseDir/.github/workflows').existsSync()) {
+  if (hasActionlint && Directory('$baseDir/.github/workflows').existsSync()) {
     final okActionlint = await runGate(
       '$title · actionlint',
       'actionlint',
@@ -426,7 +430,7 @@ Future<bool> runWorkflowLintGate({
   final existingHookFiles = kTrackedHookFiles
       .where((relPath) => File('$baseDir/$relPath').existsSync())
       .toList();
-  if (existingHookFiles.isNotEmpty) {
+  if (hasShellcheck && existingHookFiles.isNotEmpty) {
     final okHooks = await runGate(
       '$title · shellcheck (.githooks)',
       'shellcheck',
@@ -437,21 +441,24 @@ Future<bool> runWorkflowLintGate({
     if (!okHooks) return false;
   }
 
-  if (File('$baseDir/$kWorkflowLintScriptPath').existsSync()) {
-    return runGate(
-      '$title · composite actions',
-      pythonExe!,
-      const [kWorkflowLintScriptPath],
-      workingDirectory: workingDirectory,
-      runInShell: false,
-    );
-  }
-  if (Directory('$baseDir/.github/actions').existsSync()) {
-    final reporter = GateReporter('$title · composite actions', scriptStart);
-    reporter.error(
-      '[gates] 未找到 $kWorkflowLintScriptPath，无法检查 .github/actions/ 下的 composite actions。',
-    );
-    return reporter.fail('缺少 $kWorkflowLintScriptPath');
+  if (pythonExe != null) {
+    if (File('$baseDir/$kWorkflowLintScriptPath').existsSync()) {
+      if (hasShellcheck) {
+        return runGate(
+          '$title · composite actions',
+          pythonExe,
+          const [kWorkflowLintScriptPath],
+          workingDirectory: workingDirectory,
+          runInShell: false,
+        );
+      }
+    } else if (Directory('$baseDir/.github/actions').existsSync()) {
+      final reporter = GateReporter('$title · composite actions', scriptStart);
+      reporter.error(
+        '[gates] 未找到 $kWorkflowLintScriptPath，无法检查 .github/actions/ 下的 composite actions。',
+      );
+      return reporter.fail('缺少 $kWorkflowLintScriptPath');
+    }
   }
 
   return true;
@@ -461,8 +468,12 @@ Future<bool> runWorkflowLintGateForCommit(
   String title,
   String commitSha,
 ) async {
-  if (_findMissingWorkflowLintTools().isNotEmpty) {
-    return runWorkflowLintGate(titleOverride: title);
+  final missingTools = _findMissingWorkflowLintTools();
+  if (missingTools.isNotEmpty) {
+    final policy = resolveMissingWorkflowLintPolicy(Platform.environment);
+    if (policy == MissingBinaryDecision.fail || missingTools.length == 3) {
+      return runWorkflowLintGate(titleOverride: title);
+    }
   }
 
   final shortSha = _shortSha(commitSha);

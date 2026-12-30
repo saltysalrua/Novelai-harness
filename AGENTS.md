@@ -22,7 +22,7 @@ commands:
   build_android: flutter build apk --release --target-platform android-arm64 # Android arm64 发布 APK 构建冒烟检查 (与 CI build-android-smoke 一致；无需正式签名密钥时设置 ORG_GRADLE_PROJECT_requireReleaseSigning=false)
   cloudflare: dart run tool/gates.dart cloudflare # Cloudflare Worker 云同步门禁 (npm run bundle:check 干跑打包 + node --test 单测，与 CI 一致)
   cloudflare_bundle: npm --prefix cloudflare/prompt-library-sync run bundle:check # Cloudflare Worker Wrangler 打包与配置离线干跑检查 (wrangler deploy --dry-run，与 CI 一致)
-  workflow_lint: dart run tool/gates.dart workflow-lint # GitHub Actions 工作流、Shell 钩子与 composite actions 静态检查 (actionlint + shellcheck + tool/workflow_lint.py，与 CI workflow-lint 一致；缺本地工具时默认 SKIP，设 GATES_REQUIRE_WORKFLOW_LINT=1 强制阻断)
+  workflow_lint: dart run tool/gates.dart workflow-lint # GitHub Actions 工作流、Shell 钩子与 composite actions 静态检查 (actionlint + shellcheck + tool/workflow_lint.py，与 CI workflow-lint 一致；缺本地工具时默认 fail-closed 阻断，本地临时跳过缺失工具并仅运行已安装子检查需显式设置 GATES_ALLOW_MISSING_WORKFLOW_LINT=1，GATES_REQUIRE_WORKFLOW_LINT=1 优先级更高)
   secret_scan: gitleaks git --config .gitleaks.toml --no-banner --redact && gitleaks dir --config .gitleaks.toml --no-banner --redact . # 本地密钥扫描 (与 CI secret-scan 一致；pre-commit / pre-push 要求 PATH 中存在 gitleaks，缺失默认 fail-closed，本地临时跳过需显式设置 GATES_ALLOW_MISSING_GITLEAKS=1)
   install_hooks: dart run tool/gates.dart install-hooks # 一次性安装受版本控制的本地 Git hooks (core.hooksPath = .githooks)
   gates: dart run tool/gates.dart # 跨进程互斥的串行全量门禁 (format + analyze + flutter test + cloudflare [含 bundle:check] + workflow-lint)
@@ -30,7 +30,7 @@ commands:
 ## 什么时候做 (When)
 when_to_do:
   before_coding:
-    - 首次克隆启用钩子: 执行 dart run tool/gates.dart install-hooks 启用 .githooks/，后续 git commit 自动在隔离的暂存区快照 (git checkout-index) 上串行跑 format + analyze，并跑 staged gitleaks (受 .dart_tool/gates.lock 保护)，git push 按需在待推送提交快照上跑 cloudflare (check + bundle:check + test)、workflow-lint (.github/、.githooks/ 或 tool/workflow_lint.py 变动时) 与 gitleaks 扫描；缺少 gitleaks 默认 fail-closed 阻断（本地临时跳过需显式设置 GATES_ALLOW_MISSING_GITLEAKS=1，GATES_REQUIRE_GITLEAKS=1 优先级更高）
+    - 首次克隆启用钩子: 执行 dart run tool/gates.dart install-hooks 启用 .githooks/，后续 git commit 自动在隔离的暂存区快照 (git checkout-index) 上串行跑 format + analyze，并跑 staged gitleaks (受 .dart_tool/gates.lock 保护)，git push 按需在待推送提交快照上跑 cloudflare (check + bundle:check + test)、workflow-lint (.github/、.githooks/ 或 tool/workflow_lint.py 变动时) 与 gitleaks 扫描；缺少 gitleaks 或 workflow-lint 工具均默认 fail-closed 阻断（本地临时跳过需显式设置 GATES_ALLOW_MISSING_GITLEAKS=1 或 GATES_ALLOW_MISSING_WORKFLOW_LINT=1，对应的 GATES_REQUIRE_GITLEAKS=1 / GATES_REQUIRE_WORKFLOW_LINT=1 优先级更高）
     - 查既有代码: 先搜索定位相关模块与实现，不要凭空臆造 API 或重复写逻辑
     - 查既有组件与令牌: 动笔写 UI 前先查 lib/ui/core/widgets/、lib/ui/shared/widgets/、lib/ui/core/theme/ (AppTokens / AppMotion / AppHaptics)、studio_shared.dart、settings_shared.dart，优先复用
   during_coding:

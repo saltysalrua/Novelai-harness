@@ -32,13 +32,17 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
+      run_flutter: ${{ steps.filter.outputs.run_flutter }}
+      run_cloudflare: ${{ steps.filter.outputs.run_cloudflare }}
+      run_linux_smoke: ${{ steps.filter.outputs.run_linux_smoke }}
+      run_android_smoke: ${{ steps.filter.outputs.run_android_smoke }}
     steps:
       - if: inputs.skip_heavy_on_docs_only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - name: Check if only documentation files changed
+      - name: Classify changed paths by verification domain
         id: filter
         env:
           SKIP_HEAVY: ${{ inputs.skip_heavy_on_docs_only }}
@@ -48,9 +52,35 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [ "${SKIP_HEAVY}" != "true" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+
+          emit_outputs() {
+            local docs_only="$1"
+            local run_flutter="$2"
+            local run_cloudflare="$3"
+            local run_linux_smoke="$4"
+            local run_android_smoke="$5"
+            echo "docs_only=${docs_only}"
+            echo "run_flutter=${run_flutter}"
+            echo "run_cloudflare=${run_cloudflare}"
+            echo "run_linux_smoke=${run_linux_smoke}"
+            echo "run_android_smoke=${run_android_smoke}"
+            {
+              echo "docs_only=${docs_only}"
+              echo "run_flutter=${run_flutter}"
+              echo "run_cloudflare=${run_cloudflare}"
+              echo "run_linux_smoke=${run_linux_smoke}"
+              echo "run_android_smoke=${run_android_smoke}"
+            } >> "$GITHUB_OUTPUT"
+          }
+
+          fail_open() {
+            echo "$1"
+            emit_outputs "false" "true" "true" "true" "true"
             exit 0
+          }
+
+          if [ "${SKIP_HEAVY}" != "true" ]; then
+            fail_open "Path-based skipping disabled; running all verification domains."
           fi
 
           ZERO_SHA="0000000000000000000000000000000000000000"
@@ -58,52 +88,78 @@ jobs:
 
           if [ "${EVENT_NAME}" = "pull_request" ]; then
             if [ -z "${PR_BASE_SHA}" ] || [ -z "${PR_HEAD_SHA}" ]; then
-              echo "Missing pull_request base/head SHA; failing open."
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              fail_open "Missing pull_request base/head SHA; failing open."
             fi
             if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PR_BASE_SHA}...${PR_HEAD_SHA}" 2>/dev/null); then
-              echo "git diff failed for pull_request range; failing open."
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              fail_open "git diff failed for pull_request range; failing open."
             fi
           elif [ "${EVENT_NAME}" = "push" ]; then
             if [ -z "${PUSH_BEFORE}" ] || [ "${PUSH_BEFORE}" = "${ZERO_SHA}" ]; then
-              echo "Initial or synthetic push before SHA; failing open."
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              fail_open "Initial or synthetic push before SHA; failing open."
             fi
             if ! CHANGED_FILES=$(git diff --no-renames --name-only "${PUSH_BEFORE}" "${GITHUB_SHA}" 2>/dev/null); then
-              echo "git diff failed for push range; failing open."
-              echo "docs_only=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              fail_open "git diff failed for push range; failing open."
             fi
           else
-            echo "Event ${EVENT_NAME} does not support docs-only skipping; failing open."
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            fail_open "Event ${EVENT_NAME} does not support path-based skipping; failing open."
           fi
 
           if [ -z "${CHANGED_FILES}" ]; then
-            echo "No changed files detected; failing open."
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            fail_open "No changed files detected; failing open."
           fi
 
           DOCS_ONLY="true"
+          RUN_FLUTTER="false"
+          RUN_CLOUDFLARE="false"
+          RUN_LINUX_SMOKE="false"
+          RUN_ANDROID_SMOKE="false"
+
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
-              *.md|LICENSE) ;;
-              *)
+              *.md|LICENSE)
+                ;;
+              cloudflare/*)
                 DOCS_ONLY="false"
+                RUN_CLOUDFLARE="true"
+                ;;
+              lib/*|pubspec.yaml|pubspec.lock|l10n.yaml|assets/*)
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                RUN_LINUX_SMOKE="true"
+                RUN_ANDROID_SMOKE="true"
+                ;;
+              test/*|tool/*|analysis_options.yaml|.gitleaks.toml)
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                ;;
+              android/*)
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                RUN_ANDROID_SMOKE="true"
+                ;;
+              linux/*)
+                DOCS_ONLY="false"
+                RUN_LINUX_SMOKE="true"
+                ;;
+              MiSans/*)
+                DOCS_ONLY="false"
+                RUN_LINUX_SMOKE="true"
+                RUN_ANDROID_SMOKE="true"
+                ;;
+              .github/workflows/*|*)
+                echo "Unmatched or cross-cutting file (${file}); failing open."
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                RUN_CLOUDFLARE="true"
+                RUN_LINUX_SMOKE="true"
+                RUN_ANDROID_SMOKE="true"
                 break
                 ;;
             esac
           done <<< "${CHANGED_FILES}"
 
-          echo "docs_only=${DOCS_ONLY}"
-          echo "docs_only=${DOCS_ONLY}" >> "$GITHUB_OUTPUT"
+          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}"
 
   workflow-lint:
     name: Workflow & Shell Lint
@@ -129,7 +185,7 @@ jobs:
   static-checks:
     name: Format & Analyze
     needs: [changes]
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.run_flutter == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -155,7 +211,7 @@ jobs:
   flutter-test:
     name: Flutter Tests (${{ matrix.shard }}/4)
     needs: [changes]
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.run_flutter == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -188,7 +244,7 @@ jobs:
   build-linux-smoke:
     name: Linux Build Smoke
     needs: [changes]
-    if: inputs.include_build_smoke && needs.changes.outputs.docs_only != 'true'
+    if: inputs.include_build_smoke && needs.changes.outputs.run_linux_smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -217,7 +273,7 @@ jobs:
   build-android-smoke:
     name: Android Build Smoke
     needs: [changes]
-    if: inputs.include_build_smoke && needs.changes.outputs.docs_only != 'true'
+    if: inputs.include_build_smoke && needs.changes.outputs.run_android_smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -227,7 +283,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -255,6 +312,10 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          RUN_FLUTTER: ${{ needs.changes.outputs.run_flutter }}
+          RUN_CLOUDFLARE: ${{ needs.changes.outputs.run_cloudflare }}
+          RUN_LINUX_SMOKE: ${{ needs.changes.outputs.run_linux_smoke }}
+          RUN_ANDROID_SMOKE: ${{ needs.changes.outputs.run_android_smoke }}
           INCLUDE_BUILD_SMOKE: ${{ inputs.include_build_smoke }}
           WORKFLOW_LINT_RESULT: ${{ needs.workflow-lint.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
@@ -265,13 +326,13 @@ jobs:
           SECRET_SCAN_RESULT: ${{ needs.secret-scan.result }}
         run: |
           set -euo pipefail
-          echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY})"
+          echo "changes: ${CHANGES_RESULT} (docs_only=${DOCS_ONLY}, run_flutter=${RUN_FLUTTER}, run_cloudflare=${RUN_CLOUDFLARE}, run_linux_smoke=${RUN_LINUX_SMOKE}, run_android_smoke=${RUN_ANDROID_SMOKE})"
           echo "workflow-lint: ${WORKFLOW_LINT_RESULT}"
-          echo "static-checks: ${STATIC_CHECKS_RESULT}"
-          echo "flutter-test: ${FLUTTER_TEST_RESULT}"
-          echo "build-linux-smoke: ${BUILD_LINUX_SMOKE_RESULT} (enabled=${INCLUDE_BUILD_SMOKE})"
-          echo "build-android-smoke: ${BUILD_ANDROID_SMOKE_RESULT} (enabled=${INCLUDE_BUILD_SMOKE})"
-          echo "cloudflare-worker: ${CLOUDFLARE_WORKER_RESULT}"
+          echo "static-checks: ${STATIC_CHECKS_RESULT} (required=${RUN_FLUTTER})"
+          echo "flutter-test: ${FLUTTER_TEST_RESULT} (required=${RUN_FLUTTER})"
+          echo "build-linux-smoke: ${BUILD_LINUX_SMOKE_RESULT} (include=${INCLUDE_BUILD_SMOKE}, domain=${RUN_LINUX_SMOKE})"
+          echo "build-android-smoke: ${BUILD_ANDROID_SMOKE_RESULT} (include=${INCLUDE_BUILD_SMOKE}, domain=${RUN_ANDROID_SMOKE})"
+          echo "cloudflare-worker: ${CLOUDFLARE_WORKER_RESULT} (required=${RUN_CLOUDFLARE})"
           echo "secret-scan: ${SECRET_SCAN_RESULT}"
 
           if [ "${CHANGES_RESULT}" != "success" ]; then
@@ -287,55 +348,41 @@ jobs:
             exit 1
           fi
 
-          if [ "${DOCS_ONLY}" = "true" ]; then
-            for pair in \
-              "static-checks:${STATIC_CHECKS_RESULT}" \
-              "flutter-test:${FLUTTER_TEST_RESULT}" \
-              "build-linux-smoke:${BUILD_LINUX_SMOKE_RESULT}" \
-              "build-android-smoke:${BUILD_ANDROID_SMOKE_RESULT}" \
-              "cloudflare-worker:${CLOUDFLARE_WORKER_RESULT}"; do
-              job="${pair%%:*}"
-              status="${pair#*:}"
-              if [ "${status}" != "skipped" ] && [ "${status}" != "success" ]; then
-                echo "::error::Analyze & Test failed because skip-eligible job ${job} reported ${status}."
-                exit 1
-              fi
-            done
-            exit 0
-          fi
-
-          for pair in \
-            "static-checks:${STATIC_CHECKS_RESULT}" \
-            "flutter-test:${FLUTTER_TEST_RESULT}" \
-            "cloudflare-worker:${CLOUDFLARE_WORKER_RESULT}"; do
-            job="${pair%%:*}"
-            status="${pair#*:}"
-            if [ "${status}" != "success" ]; then
-              echo "::error::Analyze & Test failed because required job ${job} reported ${status}."
-              exit 1
-            fi
-          done
-
-          for pair in \
-            "build-linux-smoke:${BUILD_LINUX_SMOKE_RESULT}" \
-            "build-android-smoke:${BUILD_ANDROID_SMOKE_RESULT}"; do
-            job="${pair%%:*}"
-            status="${pair#*:}"
-            if [ "${INCLUDE_BUILD_SMOKE}" = "true" ]; then
+          verify_job() {
+            local job="$1"
+            local status="$2"
+            local required="$3"
+            if [ "${required}" = "true" ]; then
               if [ "${status}" != "success" ]; then
-                echo "::error::Analyze & Test failed because ${job} reported ${status}."
+                echo "::error::Analyze & Test failed because required job ${job} reported ${status}."
                 exit 1
               fi
             elif [ "${status}" != "skipped" ] && [ "${status}" != "success" ]; then
-              echo "::error::Analyze & Test failed because ${job} reported ${status}."
+              echo "::error::Analyze & Test failed because skip-eligible job ${job} reported ${status}."
               exit 1
             fi
-          done
+          }
+
+          EXPECT_LINUX_SMOKE="false"
+          if [ "${INCLUDE_BUILD_SMOKE}" = "true" ] && [ "${RUN_LINUX_SMOKE}" = "true" ]; then
+            EXPECT_LINUX_SMOKE="true"
+          fi
+
+          EXPECT_ANDROID_SMOKE="false"
+          if [ "${INCLUDE_BUILD_SMOKE}" = "true" ] && [ "${RUN_ANDROID_SMOKE}" = "true" ]; then
+            EXPECT_ANDROID_SMOKE="true"
+          fi
+
+          verify_job "static-checks" "${STATIC_CHECKS_RESULT}" "${RUN_FLUTTER}"
+          verify_job "flutter-test" "${FLUTTER_TEST_RESULT}" "${RUN_FLUTTER}"
+          verify_job "build-linux-smoke" "${BUILD_LINUX_SMOKE_RESULT}" "${EXPECT_LINUX_SMOKE}"
+          verify_job "build-android-smoke" "${BUILD_ANDROID_SMOKE_RESULT}" "${EXPECT_ANDROID_SMOKE}"
+          verify_job "cloudflare-worker" "${CLOUDFLARE_WORKER_RESULT}" "${RUN_CLOUDFLARE}"
 
   cloudflare-worker:
     name: Cloudflare Worker Tests
     needs: [changes]
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.run_cloudflare == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

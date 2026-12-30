@@ -595,7 +595,7 @@ const offScale2 = SizedBox(width: 5);
     }
   }
 
-  // 11. Missing-gitleaks fail-closed policy and GateReporter.skip() checks.
+  // 11. Missing-binary fail-closed policies (gitleaks & workflow-lint) and GateReporter.skip() checks.
   {
     expect(
       resolveMissingGitleaksPolicy(const {}) == MissingBinaryDecision.fail,
@@ -624,6 +624,36 @@ const offScale2 = SizedBox(width: 5);
           MissingBinaryDecision.fail,
       'gitleaks-missing-require-precedence',
       'expected GATES_REQUIRE_GITLEAKS=1 to override GATES_ALLOW_MISSING_GITLEAKS=1',
+    );
+    expect(
+      resolveMissingWorkflowLintPolicy(const {}) == MissingBinaryDecision.fail,
+      'workflow-lint-missing-default-fail',
+      'expected missing workflow-lint tools to fail closed by default',
+    );
+    expect(
+      resolveMissingWorkflowLintPolicy(const {
+            'GATES_ALLOW_MISSING_WORKFLOW_LINT': '1',
+          }) ==
+          MissingBinaryDecision.skip,
+      'workflow-lint-missing-explicit-opt-out-skip',
+      'expected GATES_ALLOW_MISSING_WORKFLOW_LINT=1 to allow skip',
+    );
+    expect(
+      resolveMissingWorkflowLintPolicy(const {
+            'GATES_REQUIRE_WORKFLOW_LINT': '1',
+          }) ==
+          MissingBinaryDecision.fail,
+      'workflow-lint-missing-require-fail',
+      'expected GATES_REQUIRE_WORKFLOW_LINT=1 to fail',
+    );
+    expect(
+      resolveMissingWorkflowLintPolicy(const {
+            'GATES_REQUIRE_WORKFLOW_LINT': '1',
+            'GATES_ALLOW_MISSING_WORKFLOW_LINT': '1',
+          }) ==
+          MissingBinaryDecision.fail,
+      'workflow-lint-missing-require-precedence',
+      'expected GATES_REQUIRE_WORKFLOW_LINT=1 to override GATES_ALLOW_MISSING_WORKFLOW_LINT=1',
     );
     final silentReporter = GateReporter(
       'self-check-skip',

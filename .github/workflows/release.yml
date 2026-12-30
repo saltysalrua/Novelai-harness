@@ -41,6 +41,12 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       build_number: ${{ steps.ver.outputs.build_number }}
     steps:
+      - name: Enforce master branch for release
+        if: github.ref != 'refs/heads/master'
+        run: |
+          echo "::error::Release workflow must be dispatched from refs/heads/master (current ref: ${GITHUB_REF})."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Validate version and release notes
@@ -137,7 +143,8 @@ jobs:
     if: >-
       !failure() && !cancelled() &&
       (needs.verify.result == 'success' || needs.verify.result == 'skipped') &&
-      needs.build.result == 'success'
+      needs.build.result == 'success' &&
+      github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

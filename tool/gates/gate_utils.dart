@@ -156,6 +156,23 @@ MissingBinaryDecision resolveMissingGitleaksPolicy(
   return MissingBinaryDecision.fail;
 }
 
+/// 决定本地缺少 `workflow-lint` 工具时的策略：
+/// - 默认 fail-closed 阻断提交/推送；
+/// - `GATES_REQUIRE_WORKFLOW_LINT=1` 始终优先级最高并阻断；
+/// - 仅在未设置 `GATES_REQUIRE_WORKFLOW_LINT=1` 且显式设置
+///   `GATES_ALLOW_MISSING_WORKFLOW_LINT=1` 时允许跳过缺失工具并仅运行已安装子检查。
+MissingBinaryDecision resolveMissingWorkflowLintPolicy(
+  Map<String, String> environment,
+) {
+  if (environment['GATES_REQUIRE_WORKFLOW_LINT'] == '1') {
+    return MissingBinaryDecision.fail;
+  }
+  if (environment['GATES_ALLOW_MISSING_WORKFLOW_LINT'] == '1') {
+    return MissingBinaryDecision.skip;
+  }
+  return MissingBinaryDecision.fail;
+}
+
 const List<String> kAllowlistedFlutterDeprecationSymbols = [
   "'package:flutter/material.dart'",
   "'GlobalMaterialLocalizations'",
