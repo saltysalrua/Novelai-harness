@@ -112,6 +112,14 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
   ValueNotifier<ExtensionsSettingsSegment>? get segmentNotifier =>
       widget.segmentNotifier;
 
+  @override
+  void onSegmentSelected(ExtensionsSettingsSegment next) {
+    if (next != ExtensionsSettingsSegment.skills &&
+        _isDraggingFileNotifier.value) {
+      _isDraggingFileNotifier.value = false;
+    }
+  }
+
   bool get _isDesktop => SkillSettingsActions.isDesktop;
 
   bool get _isMobile => SkillSettingsActions.isMobile;
@@ -460,6 +468,13 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
             final canAcceptDrop =
                 (ModalRoute.of(dropContext)?.isCurrent ?? true) &&
                 TickerMode.valuesOf(dropContext).enabled;
+            if (!canAcceptDrop && _isDraggingFileNotifier.value) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _isDraggingFileNotifier.value) {
+                  _isDraggingFileNotifier.value = false;
+                }
+              });
+            }
             return DropTarget(
               enable: canAcceptDrop,
               onDragEntered: (_) {
@@ -481,10 +496,11 @@ class _ExtensionsSettingsTabState extends State<ExtensionsSettingsTab>
                   ValueListenableBuilder<bool>(
                     valueListenable: _isDraggingFileNotifier,
                     builder: (context, isDragging, _) => AppDropTargetOverlay(
-                      isDragging: isDragging,
+                      isDragging: canAcceptDrop && isDragging,
                       icon: Icons.folder_zip_outlined,
                       title: l10n.skillDropActiveTitle,
                       subtitle: l10n.skillDropHintTitle,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
                     ),
                   ),
                 ],

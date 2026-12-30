@@ -298,7 +298,6 @@ class _SettingsSwitchBottomSheetState<T>
               hapticTier: AppHapticTier.light,
               onTap: widget.onAddNew,
               backgroundColor: colors.cardBackground,
-              hoverColor: colors.mutedBackground,
               borderRadius: BorderRadius.circular(AppRadius.md),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
@@ -359,7 +358,7 @@ class _SettingsSwitchOptionRow<T> extends StatelessWidget {
             colors.primary,
             alpha: AppOpacity.selectedHoverTint,
           )
-        : colors.mutedBackground;
+        : null;
 
     final titleRow = Row(
       children: [

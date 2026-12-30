@@ -380,7 +380,6 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                   vertical: AppSpacing.sm,
                 ),
                 backgroundColor: colors.elevatedBackground,
-                hoverColor: colors.mutedBackground,
                 borderColor: context.flatFallbackBorderColor,
                 boxShadow: context.shadowControl,
                 semanticButton: true,
@@ -1139,7 +1138,6 @@ class _ModelGridSectionState extends State<_ModelGridSection> {
       isSelected: _imageOnly,
       variant: AppToolChipVariant.tinted,
       unselectedBackgroundColor: colors.mutedBackground,
-      borderColor: Colors.transparent,
       tooltip: l10n.settingsFilterImageOnlyTooltip,
       onTap: () => setState(() => _imageOnly = !_imageOnly),
     );

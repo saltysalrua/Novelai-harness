@@ -497,7 +497,6 @@ class _SemanticSearchSettingsSectionState
                                 ),
                                 unselectedBackgroundColor:
                                     colors.cardBackground,
-                                borderColor: Colors.transparent,
                                 onTap: () {
                                   mutateDraft(() => _draft.applyPreset(preset));
                                   unawaited(_refreshVectorStats());
@@ -536,27 +535,45 @@ class _SemanticSearchSettingsSectionState
                         fillColor: colors.cardBackground,
                       ),
                     ),
-                    AppSettingTile(
-                      title: l10n.settingsSemanticModelTitle,
-                      control: AppInputActionRow(
-                        controller: _draft.embeddingModelController,
-                        hintText: 'BAAI/bge-m3',
-                        fillColor: colors.cardBackground,
-                        actionIcon: _embedTestOk && _embedTestMsg.isNotEmpty
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.network_check_rounded,
-                        actionLabel: _testingEmbed
-                            ? l10n.settingsSemanticTesting
-                            : l10n.settingsSemanticTestButton,
-                        actionLoading: _testingEmbed,
-                        onActionPressed: _testingEmbed ? null : _testEmbedding,
-                      ),
-                      bottomChild: _embedTestMsg.isNotEmpty
-                          ? AppStatusBanner(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppSettingTile(
+                          title: l10n.settingsSemanticModelTitle,
+                          control: AppInputActionRow(
+                            controller: _draft.embeddingModelController,
+                            hintText: 'BAAI/bge-m3',
+                            fillColor: colors.cardBackground,
+                            actionIcon: _embedTestOk && _embedTestMsg.isNotEmpty
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.network_check_rounded,
+                            actionLabel: _testingEmbed
+                                ? l10n.settingsSemanticTesting
+                                : l10n.settingsSemanticTestButton,
+                            actionLoading: _testingEmbed,
+                            onActionPressed: _testingEmbed
+                                ? null
+                                : _testEmbedding,
+                          ),
+                        ),
+                        AppPanelReveal(
+                          visible: _embedTestMsg.isNotEmpty,
+                          enableBlur: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              0,
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                            ),
+                            child: AppStatusBanner(
                               isSuccess: _embedTestOk,
                               message: _embedTestMsg,
-                            )
-                          : null,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     AppSettingTile(
                       title: l10n.settingsSemanticDimTitle,
@@ -602,65 +619,82 @@ class _SemanticSearchSettingsSectionState
                       onPressed: _syncingVectors ? null : _syncLibraryVectors,
                     ),
                   ),
-                AppSettingTile(
-                  title: l10n.settingsDanbooruVectorIndexTitle,
-                  subtitle: _danbooruIndexStatus.isNotEmpty
-                      ? _danbooruIndexStatus
-                      : (_danbooruIndexInfo != null
-                            ? l10n.settingsDanbooruVectorIndexInfo(
-                                _danbooruIndexInfo!.count,
-                                _danbooruIndexInfo!.dimensions,
-                                _danbooruIndexInfo!.quantLabel,
-                                (_danbooruIndexInfo!.fileSizeBytes /
-                                        (1024 * 1024))
-                                    .toStringAsFixed(1),
-                              )
-                            : l10n.settingsDanbooruVectorIndexNone),
-                  control: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      AppActionButton(
-                        icon: Icons.cloud_download_rounded,
-                        label: l10n.settingsDanbooruVectorPackSelectButton,
-                        variant: AppActionButtonVariant.primary,
-                        height: AppFormMetrics.controlHeight,
-                        onPressed: _danbooruIndexBusy
-                            ? null
-                            : _openDanbooruVectorPackDialog,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppSettingTile(
+                      title: l10n.settingsDanbooruVectorIndexTitle,
+                      subtitle: _danbooruIndexStatus.isNotEmpty
+                          ? _danbooruIndexStatus
+                          : (_danbooruIndexInfo != null
+                                ? l10n.settingsDanbooruVectorIndexInfo(
+                                    _danbooruIndexInfo!.count,
+                                    _danbooruIndexInfo!.dimensions,
+                                    _danbooruIndexInfo!.quantLabel,
+                                    (_danbooruIndexInfo!.fileSizeBytes /
+                                            (1024 * 1024))
+                                        .toStringAsFixed(1),
+                                  )
+                                : l10n.settingsDanbooruVectorIndexNone),
+                      control: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AppActionButton(
+                            icon: Icons.cloud_download_rounded,
+                            label: l10n.settingsDanbooruVectorPackSelectButton,
+                            variant: AppActionButtonVariant.primary,
+                            height: AppFormMetrics.controlHeight,
+                            onPressed: _danbooruIndexBusy
+                                ? null
+                                : _openDanbooruVectorPackDialog,
+                          ),
+                          AppActionButton(
+                            icon: Icons.folder_open_rounded,
+                            label: l10n.settingsDanbooruVectorIndexImport,
+                            height: AppFormMetrics.controlHeight,
+                            isLoading: _danbooruIndexBusy,
+                            onPressed: _danbooruIndexBusy
+                                ? null
+                                : _importDanbooruVectorPack,
+                          ),
+                          if (_danbooruIndexInfo != null)
+                            AppIconButton(
+                              icon: Icons.delete_outline_rounded,
+                              size: AppFormMetrics.controlHeight,
+                              iconSize: 16,
+                              radius: AppRadius.md,
+                              variant: AppIconButtonVariant.tonal,
+                              iconColor: colors.error,
+                              tooltip: l10n.settingsDanbooruVectorIndexRemove,
+                              onPressed: _danbooruIndexBusy
+                                  ? null
+                                  : _removeDanbooruVectorPack,
+                            ),
+                        ],
                       ),
-                      AppActionButton(
-                        icon: Icons.folder_open_rounded,
-                        label: l10n.settingsDanbooruVectorIndexImport,
-                        height: AppFormMetrics.controlHeight,
-                        isLoading: _danbooruIndexBusy,
-                        onPressed: _danbooruIndexBusy
-                            ? null
-                            : _importDanbooruVectorPack,
-                      ),
-                      if (_danbooruIndexInfo != null)
-                        AppIconButton(
-                          icon: Icons.delete_outline_rounded,
-                          size: AppFormMetrics.controlHeight,
-                          iconSize: 16,
-                          radius: AppRadius.md,
-                          variant: AppIconButtonVariant.tonal,
-                          iconColor: colors.error,
-                          tooltip: l10n.settingsDanbooruVectorIndexRemove,
-                          onPressed: _danbooruIndexBusy
-                              ? null
-                              : _removeDanbooruVectorPack,
+                    ),
+                    AppPanelReveal(
+                      visible:
+                          _danbooruIndexError &&
+                          _danbooruIndexStatus.isNotEmpty,
+                      enableBlur: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          0,
+                          AppSpacing.md,
+                          AppSpacing.sm,
                         ),
-                    ],
-                  ),
-                  bottomChild:
-                      _danbooruIndexError && _danbooruIndexStatus.isNotEmpty
-                      ? AppStatusBanner(
+                        child: AppStatusBanner(
                           isSuccess: false,
                           message: _danbooruIndexStatus,
-                        )
-                      : null,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -703,27 +737,46 @@ class _SemanticSearchSettingsSectionState
                         fillColor: colors.cardBackground,
                       ),
                     ),
-                    AppSettingTile(
-                      title: l10n.settingsSemanticRerankModelTitle,
-                      control: AppInputActionRow(
-                        controller: _draft.rerankModelController,
-                        hintText: 'BAAI/bge-reranker-v2-m3',
-                        fillColor: colors.cardBackground,
-                        actionIcon: _rerankTestOk && _rerankTestMsg.isNotEmpty
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.network_check_rounded,
-                        actionLabel: _testingRerank
-                            ? l10n.settingsSemanticTesting
-                            : l10n.settingsSemanticTestButton,
-                        actionLoading: _testingRerank,
-                        onActionPressed: _testingRerank ? null : _testRerank,
-                      ),
-                      bottomChild: _rerankTestMsg.isNotEmpty
-                          ? AppStatusBanner(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppSettingTile(
+                          title: l10n.settingsSemanticRerankModelTitle,
+                          control: AppInputActionRow(
+                            controller: _draft.rerankModelController,
+                            hintText: 'BAAI/bge-reranker-v2-m3',
+                            fillColor: colors.cardBackground,
+                            actionIcon:
+                                _rerankTestOk && _rerankTestMsg.isNotEmpty
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.network_check_rounded,
+                            actionLabel: _testingRerank
+                                ? l10n.settingsSemanticTesting
+                                : l10n.settingsSemanticTestButton,
+                            actionLoading: _testingRerank,
+                            onActionPressed: _testingRerank
+                                ? null
+                                : _testRerank,
+                          ),
+                        ),
+                        AppPanelReveal(
+                          visible: _rerankTestMsg.isNotEmpty,
+                          enableBlur: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              0,
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                            ),
+                            child: AppStatusBanner(
                               isSuccess: _rerankTestOk,
                               message: _rerankTestMsg,
-                            )
-                          : null,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
@@ -110,6 +111,8 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
       SmoothWheelScrollController();
   late final SmoothWheelScrollController _dockScrollController =
       SmoothWheelScrollController();
+  late final ValueNotifier<AppThemeModePreference> _themeModeNotifier =
+      ValueNotifier<AppThemeModePreference>(widget.draft.themeMode);
 
   @override
   AppearanceSettingsSegment get initialSegment => widget.initialSegment;
@@ -119,7 +122,17 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
       widget.segmentNotifier;
 
   @override
+  void didUpdateWidget(covariant AppearanceSettingsTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.draft, widget.draft) ||
+        _themeModeNotifier.value != widget.draft.themeMode) {
+      _themeModeNotifier.value = widget.draft.themeMode;
+    }
+  }
+
+  @override
   void dispose() {
+    _themeModeNotifier.dispose();
     _generalScrollController.dispose();
     _dockScrollController.dispose();
     super.dispose();
@@ -149,11 +162,18 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SettingsResponsiveTwoColumn(
-                    left: _ThemeAndSurfaceSection(draft: draft),
+                    left: _ThemeAndSurfaceSection(
+                      draft: draft,
+                      onThemeModeChanged: (mode) =>
+                          _themeModeNotifier.value = mode,
+                    ),
                     right: _DisplayAndLanguageSection(draft: draft),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _ColorAndBackgroundSection(draft: draft),
+                  _ColorAndBackgroundSection(
+                    draft: draft,
+                    themeModeListenable: _themeModeNotifier,
+                  ),
                 ],
               ),
             ),
@@ -181,8 +201,12 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
 /// 1A. 外观基础分组（主题模式 + 界面阴影，宽屏与显示语言双列对称）
 class _ThemeAndSurfaceSection extends StatefulWidget {
   final AppearanceSettingsDraft draft;
+  final ValueChanged<AppThemeModePreference> onThemeModeChanged;
 
-  const _ThemeAndSurfaceSection({required this.draft});
+  const _ThemeAndSurfaceSection({
+    required this.draft,
+    required this.onThemeModeChanged,
+  });
 
   @override
   State<_ThemeAndSurfaceSection> createState() =>
@@ -220,8 +244,10 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
                 label: l10n.themeModeDark,
               ),
             ],
-            onValueChanged: (mode) =>
-                mutateDraft(() => _draft.themeMode = mode),
+            onValueChanged: (mode) {
+              mutateDraft(() => _draft.themeMode = mode);
+              widget.onThemeModeChanged(mode);
+            },
           ),
         ),
         AppSettingTile(
@@ -265,8 +291,12 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
 /// 2. 配色与背景分组（强调色 + 背景色及其按需展开子项）
 class _ColorAndBackgroundSection extends StatefulWidget {
   final AppearanceSettingsDraft draft;
+  final ValueListenable<AppThemeModePreference> themeModeListenable;
 
-  const _ColorAndBackgroundSection({required this.draft});
+  const _ColorAndBackgroundSection({
+    required this.draft,
+    required this.themeModeListenable,
+  });
 
   @override
   State<_ColorAndBackgroundSection> createState() =>
@@ -395,100 +425,109 @@ class _ColorAndBackgroundSectionState extends State<_ColorAndBackgroundSection>
           visible: _draft.backgroundMode == AppBackgroundMode.custom,
           enableBlur: false,
           child: AppNestedGroup(
-            child: Column(
-              spacing: AppSpacing.xs,
-              children: [
-                AppPanelReveal(
-                  visible: _draft.themeMode != AppThemeModePreference.dark,
-                  enableBlur: false,
-                  child: AppSettingTile(
-                    title: _draft.themeMode == AppThemeModePreference.system
-                        ? l10n.settingsBackgroundLightColor
-                        : l10n.settingsBackgroundColor,
-                    control: _BackgroundColorRow(
-                      currentColor:
-                          _seedColorOf(_draft.customLightBackgroundColor) ??
-                          kLightBackgroundPresets.first,
-                      defaultColor: kLightBackgroundPresets.first,
-                      presets: kLightBackgroundPresets,
-                      hasCustomValue: _draft.customLightBackgroundColor != null,
-                      tooltip: l10n.settingsBackgroundLightColor,
-                      resetTooltip: l10n.commonReset,
-                      onSelectPreset: (color) => mutateDraft(() {
-                        _draft.customLightBackgroundColor =
-                            color.toARGB32() ==
-                                kLightBackgroundPresets.first.toARGB32()
-                            ? null
-                            : seedColorText(color.toARGB32());
-                      }),
-                      onPickCustom: () async {
-                        final picked = await AppColorPickerDialog.show(
-                          context,
-                          title: l10n.settingsBackgroundLightColor,
-                          initialColor:
-                              _seedColorOf(_draft.customLightBackgroundColor) ??
-                              kLightBackgroundPresets.first,
-                          presets: kLightBackgroundPresets,
-                        );
-                        if (picked == null) return;
-                        mutateDraft(() {
-                          _draft.customLightBackgroundColor = seedColorText(
-                            picked.toARGB32(),
+            child: ValueListenableBuilder<AppThemeModePreference>(
+              valueListenable: widget.themeModeListenable,
+              builder: (context, themeMode, _) => Column(
+                spacing: AppSpacing.xs,
+                children: [
+                  AppPanelReveal(
+                    visible: themeMode != AppThemeModePreference.dark,
+                    enableBlur: false,
+                    child: AppSettingTile(
+                      title: themeMode == AppThemeModePreference.system
+                          ? l10n.settingsBackgroundLightColor
+                          : l10n.settingsBackgroundColor,
+                      control: _BackgroundColorRow(
+                        currentColor:
+                            _seedColorOf(_draft.customLightBackgroundColor) ??
+                            kLightBackgroundPresets.first,
+                        defaultColor: kLightBackgroundPresets.first,
+                        presets: kLightBackgroundPresets,
+                        hasCustomValue:
+                            _draft.customLightBackgroundColor != null,
+                        tooltip: l10n.settingsBackgroundLightColor,
+                        resetTooltip: l10n.commonReset,
+                        onSelectPreset: (color) => mutateDraft(() {
+                          _draft.customLightBackgroundColor =
+                              color.toARGB32() ==
+                                  kLightBackgroundPresets.first.toARGB32()
+                              ? null
+                              : seedColorText(color.toARGB32());
+                        }),
+                        onPickCustom: () async {
+                          final picked = await AppColorPickerDialog.show(
+                            context,
+                            title: l10n.settingsBackgroundLightColor,
+                            initialColor:
+                                _seedColorOf(
+                                  _draft.customLightBackgroundColor,
+                                ) ??
+                                kLightBackgroundPresets.first,
+                            presets: kLightBackgroundPresets,
                           );
-                        });
-                      },
-                      onReset: () => mutateDraft(
-                        () => _draft.customLightBackgroundColor = null,
+                          if (picked == null) return;
+                          mutateDraft(() {
+                            _draft.customLightBackgroundColor = seedColorText(
+                              picked.toARGB32(),
+                            );
+                          });
+                        },
+                        onReset: () => mutateDraft(
+                          () => _draft.customLightBackgroundColor = null,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                AppPanelReveal(
-                  visible: _draft.themeMode != AppThemeModePreference.light,
-                  enableBlur: false,
-                  child: AppSettingTile(
-                    title: _draft.themeMode == AppThemeModePreference.system
-                        ? l10n.settingsBackgroundDarkColor
-                        : l10n.settingsBackgroundColor,
-                    control: _BackgroundColorRow(
-                      currentColor:
-                          _seedColorOf(_draft.customDarkBackgroundColor) ??
-                          kDarkBackgroundPresets.first,
-                      defaultColor: kDarkBackgroundPresets.first,
-                      presets: kDarkBackgroundPresets,
-                      hasCustomValue: _draft.customDarkBackgroundColor != null,
-                      tooltip: l10n.settingsBackgroundDarkColor,
-                      resetTooltip: l10n.commonReset,
-                      onSelectPreset: (color) => mutateDraft(() {
-                        _draft.customDarkBackgroundColor =
-                            color.toARGB32() ==
-                                kDarkBackgroundPresets.first.toARGB32()
-                            ? null
-                            : seedColorText(color.toARGB32());
-                      }),
-                      onPickCustom: () async {
-                        final picked = await AppColorPickerDialog.show(
-                          context,
-                          title: l10n.settingsBackgroundDarkColor,
-                          initialColor:
-                              _seedColorOf(_draft.customDarkBackgroundColor) ??
-                              kDarkBackgroundPresets.first,
-                          presets: kDarkBackgroundPresets,
-                        );
-                        if (picked == null) return;
-                        mutateDraft(() {
-                          _draft.customDarkBackgroundColor = seedColorText(
-                            picked.toARGB32(),
+                  AppPanelReveal(
+                    visible: themeMode != AppThemeModePreference.light,
+                    enableBlur: false,
+                    child: AppSettingTile(
+                      title: themeMode == AppThemeModePreference.system
+                          ? l10n.settingsBackgroundDarkColor
+                          : l10n.settingsBackgroundColor,
+                      control: _BackgroundColorRow(
+                        currentColor:
+                            _seedColorOf(_draft.customDarkBackgroundColor) ??
+                            kDarkBackgroundPresets.first,
+                        defaultColor: kDarkBackgroundPresets.first,
+                        presets: kDarkBackgroundPresets,
+                        hasCustomValue:
+                            _draft.customDarkBackgroundColor != null,
+                        tooltip: l10n.settingsBackgroundDarkColor,
+                        resetTooltip: l10n.commonReset,
+                        onSelectPreset: (color) => mutateDraft(() {
+                          _draft.customDarkBackgroundColor =
+                              color.toARGB32() ==
+                                  kDarkBackgroundPresets.first.toARGB32()
+                              ? null
+                              : seedColorText(color.toARGB32());
+                        }),
+                        onPickCustom: () async {
+                          final picked = await AppColorPickerDialog.show(
+                            context,
+                            title: l10n.settingsBackgroundDarkColor,
+                            initialColor:
+                                _seedColorOf(
+                                  _draft.customDarkBackgroundColor,
+                                ) ??
+                                kDarkBackgroundPresets.first,
+                            presets: kDarkBackgroundPresets,
                           );
-                        });
-                      },
-                      onReset: () => mutateDraft(
-                        () => _draft.customDarkBackgroundColor = null,
+                          if (picked == null) return;
+                          mutateDraft(() {
+                            _draft.customDarkBackgroundColor = seedColorText(
+                              picked.toARGB32(),
+                            );
+                          });
+                        },
+                        onReset: () => mutateDraft(
+                          () => _draft.customDarkBackgroundColor = null,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

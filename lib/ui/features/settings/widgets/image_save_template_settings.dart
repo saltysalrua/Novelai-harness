@@ -134,21 +134,36 @@ class _ImageSaveTemplateSettingsState extends State<ImageSaveTemplateSettings> {
               fillColor: context.colors.cardBackground,
             ),
           ),
-          if (widget.error == null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.settingsImageSaveTemplatePreview,
-              style: TextStyle(fontSize: 11, color: context.colors.textMuted),
-            ),
-            SelectableText(
-              widget.preview,
-              key: const ValueKey('image-save-preview'),
-              style: AppTheme.monoStyle(
-                fontSize: 12,
-                color: context.colors.textSecondary,
+          AppPanelReveal(
+            visible: widget.error == null,
+            enableBlur: false,
+            maintainState: false,
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.settingsImageSaveTemplatePreview,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.colors.textMuted,
+                    ),
+                  ),
+                  SelectableText(
+                    widget.preview,
+                    key: widget.error == null
+                        ? const ValueKey('image-save-preview')
+                        : null,
+                    style: AppTheme.monoStyle(
+                      fontSize: 12,
+                      color: context.colors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
