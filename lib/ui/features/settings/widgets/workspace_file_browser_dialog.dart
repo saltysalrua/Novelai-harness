@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -64,16 +65,45 @@ class _WorkspaceFileBrowserDialogState
 
   Future<void> _loadEntries() async {
     setState(() => _loading = true);
-    final entries = await widget.controller.listWorkspaceProjectEntries(
-      workspaceDirectory: widget.workspaceDirectory,
-      projectName: widget.projectName,
-      relativeDir: _currentRelDir,
-    );
-    if (!mounted) return;
-    setState(() {
-      _entries = entries;
-      _loading = false;
-    });
+    try {
+      final entries = await widget.controller.listWorkspaceProjectEntries(
+        workspaceDirectory: widget.workspaceDirectory,
+        projectName: widget.projectName,
+        relativeDir: _currentRelDir,
+      );
+      if (!mounted) return;
+      setState(() {
+        _entries = entries;
+        _loading = false;
+      });
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceFileBrowserDialog',
+        operation: 'loadEntries',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      setState(() => _loading = false);
+      showAppToast(context, message: '$error', tone: AppToastTone.error);
+    }
+  }
+
+  Future<void> _recoverCurrentDirIfMissing() async {
+    var candidate = _currentRelDir;
+    while (candidate != '.' && candidate.isNotEmpty) {
+      final exists = await widget.controller.workspaceProjectDirExists(
+        workspaceDirectory: widget.workspaceDirectory,
+        projectName: widget.projectName,
+        relativeDir: candidate,
+      );
+      if (exists) break;
+      final parts = candidate.split('/')..removeLast();
+      candidate = parts.isEmpty ? '.' : parts.join('/');
+    }
+    if (candidate != _currentRelDir) {
+      _currentRelDir = candidate;
+    }
   }
 
   void _navigateUp() {
@@ -95,39 +125,63 @@ class _WorkspaceFileBrowserDialogState
       ),
     );
     if (confirmed != true || !mounted) return;
-    await widget.controller.deleteWorkspaceProjectEntry(
-      workspaceDirectory: widget.workspaceDirectory,
-      projectName: widget.projectName,
-      relativePath: entry.relativePath,
-    );
-    _mutated = true;
-    await _loadEntries();
+    try {
+      await widget.controller.deleteWorkspaceProjectEntry(
+        workspaceDirectory: widget.workspaceDirectory,
+        projectName: widget.projectName,
+        relativePath: entry.relativePath,
+      );
+      _mutated = true;
+      await _loadEntries();
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceFileBrowserDialog',
+        operation: 'deleteEntry',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return;
+      showAppToast(context, message: '$error', tone: AppToastTone.error);
+    }
   }
 
   Future<void> _cleanTemp() async {
     final l10n = context.l10n;
-    final result = await widget.controller.cleanWorkspaceProjectTemp(
-      workspaceDirectory: widget.workspaceDirectory,
-      name: widget.projectName,
-    );
-    if (!mounted) return;
-    if (result.removedCount > 0) {
-      _mutated = true;
-      showAppToast(
-        context,
-        message: l10n.settingsWorkspaceCleanedToast(
-          result.removedCount,
-          _formatSize(result.freedBytes),
-        ),
-        tone: AppToastTone.success,
+    try {
+      final result = await widget.controller.cleanWorkspaceProjectTemp(
+        workspaceDirectory: widget.workspaceDirectory,
+        name: widget.projectName,
       );
-      await _loadEntries();
-    } else {
-      showAppToast(
-        context,
-        message: l10n.settingsWorkspaceCleanedNothingToast,
-        tone: AppToastTone.info,
+      if (!mounted) return;
+      if (result.removedCount > 0) {
+        _mutated = true;
+        showAppToast(
+          context,
+          message: l10n.settingsWorkspaceCleanedToast(
+            result.removedCount,
+            _formatSize(result.freedBytes),
+          ),
+          tone: AppToastTone.success,
+        );
+        await _recoverCurrentDirIfMissing();
+        if (!mounted) return;
+        await _loadEntries();
+      } else {
+        showAppToast(
+          context,
+          message: l10n.settingsWorkspaceCleanedNothingToast,
+          tone: AppToastTone.info,
+        );
+      }
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceFileBrowserDialog',
+        operation: 'cleanTemp',
+        error: error,
+        stackTrace: stackTrace,
       );
+      if (!mounted) return;
+      showAppToast(context, message: '$error', tone: AppToastTone.error);
     }
   }
 

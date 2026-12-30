@@ -212,6 +212,7 @@ class WorkspaceFileService {
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: workspaceRoot,
       relativePath: relativePath,
+      followLeafSymlink: false,
     );
     final entityType = FileSystemEntity.typeSync(
       targetPath,

@@ -336,6 +336,16 @@ class SettingsController {
     name: name,
   );
 
+  Future<bool> workspaceProjectDirExists({
+    required String workspaceDirectory,
+    required String projectName,
+    String relativeDir = '.',
+  }) => WorkspaceProjectService.instance.projectDirExists(
+    workspaceDirectory: workspaceDirectory,
+    projectName: projectName,
+    relativeDir: relativeDir,
+  );
+
   Future<List<WorkspaceEntryInfo>> listWorkspaceProjectEntries({
     required String workspaceDirectory,
     required String projectName,

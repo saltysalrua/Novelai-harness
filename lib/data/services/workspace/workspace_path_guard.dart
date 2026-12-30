@@ -38,10 +38,14 @@ abstract final class WorkspacePathGuard {
   }
 
   /// 将相对路径安全解析为工作区内的绝对路径，越界或符号链接逃逸时抛出 [FormatException]。
+  ///
+  /// 当 [followLeafSymlink] 为 `false` 时，仍会严格校验所有父级目录段防止符号链接逃逸，
+  /// 但对末端路径本身为符号链接（含断裂或指向外部的软链）时不追踪其目标，以便安全执行删除/解链。
   static String resolveContainedPath({
     required String workspaceRoot,
     required String relativePath,
     bool allowRoot = false,
+    bool followLeafSymlink = true,
   }) {
     final rootDir = Directory(workspaceRoot);
     if (!rootDir.existsSync()) {
@@ -82,10 +86,17 @@ abstract final class WorkspacePathGuard {
 
     // 沿已存在的父目录逐级校验真实符号链接目标，防止通过软链逃逸
     var probe = canonicalRoot;
-    for (final segment in segments) {
+    for (var i = 0; i < segments.length; i++) {
+      final segment = segments[i];
+      final isLeaf = i == segments.length - 1;
       probe = p.join(probe, segment);
       final entityType = FileSystemEntity.typeSync(probe, followLinks: false);
       if (entityType == FileSystemEntityType.notFound) {
+        break;
+      }
+      if (isLeaf &&
+          !followLeafSymlink &&
+          entityType == FileSystemEntityType.link) {
         break;
       }
       final resolved = switch (entityType) {

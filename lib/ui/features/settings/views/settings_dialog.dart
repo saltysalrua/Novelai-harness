@@ -506,6 +506,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
         key: ValueKey<int>(_syncedDraftGeneration),
         draft: _workspaceDraft,
         controller: _settingsController,
+        onPersistActiveProject: widget.viewModel.persistWorkspaceActiveProject,
       ),
       () => ExtensionsSettingsTab(
         key: ValueKey<int>(_syncedDraftGeneration),

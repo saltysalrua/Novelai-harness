@@ -98,6 +98,18 @@ mixin _StudioHarnessMixin on _StudioCore {
     notifyListeners();
   }
 
+  /// 立即持久化当前激活的工作区项目名（设置页创建/删除项目后立即落盘，避免取消设置后与磁盘脱节）
+  Future<void> persistWorkspaceActiveProject(String projectName) async {
+    final normalized = WorkspaceProjectService.normalizeProjectName(
+      projectName,
+    );
+    if (_config.workspaceActiveProject == normalized) return;
+    _config = _config.copyWith(workspaceActiveProject: normalized);
+    await _configService.saveConfig(_config);
+    _syncChangeBus.markDirty(SyncChangeSource.config);
+    notifyListeners();
+  }
+
   /// 立即持久化 LLM 供应商列表 (设置对话框在线拉取后写盘，避免忘记点保存丢失)
   Future<void> persistLlmProviders(
     List<LlmProviderConfig> providers,

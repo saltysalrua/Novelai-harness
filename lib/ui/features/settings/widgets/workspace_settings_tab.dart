@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -62,11 +63,13 @@ class WorkspaceSettingsDraft implements NotifiableSettingsDraft {
 class WorkspaceSettingsTab extends StatefulWidget {
   final WorkspaceSettingsDraft draft;
   final SettingsController controller;
+  final Future<void> Function(String activeProject)? onPersistActiveProject;
 
   const WorkspaceSettingsTab({
     super.key,
     required this.draft,
     required this.controller,
+    this.onPersistActiveProject,
   });
 
   @override
@@ -92,10 +95,14 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
   AndroidLinuxStatus? _androidStatus;
   bool _busy = false;
   String? _statusError;
+  Timer? _dirDebounceTimer;
+  String _lastObservedDir = '';
 
   @override
   void initState() {
     super.initState();
+    _lastObservedDir = _configuredDir;
+    _draft.workspaceDirController.addListener(_onWorkspaceDirChanged);
     unawaited(_loadDefaultDirectory());
     unawaited(_refreshProjects());
     if (_isAndroid) {
@@ -105,8 +112,21 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
 
   @override
   void dispose() {
+    _dirDebounceTimer?.cancel();
+    _draft.workspaceDirController.removeListener(_onWorkspaceDirChanged);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onWorkspaceDirChanged() {
+    final current = _configuredDir;
+    if (current == _lastObservedDir) return;
+    _lastObservedDir = current;
+    _dirDebounceTimer?.cancel();
+    _dirDebounceTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      unawaited(_refreshProjects());
+    });
   }
 
   String get _configuredDir => _draft.workspaceDirController.text.trim();
@@ -129,7 +149,13 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
         _projects = list;
         _loadingProjects = false;
       });
-    } catch (_) {
+    } catch (error, stackTrace) {
+      DiagnosticLogger.logError(
+        scope: 'WorkspaceSettingsTab',
+        operation: 'refreshProjects',
+        error: error,
+        stackTrace: stackTrace,
+      );
       if (!mounted) return;
       setState(() => _loadingProjects = false);
     }
@@ -140,6 +166,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       dialogTitle: context.l10n.settingsWorkspaceDirTitle,
     );
     if (selected != null && selected.isNotEmpty && mounted) {
+      _dirDebounceTimer?.cancel();
+      _lastObservedDir = selected.trim();
       _draft.workspaceDirController.text = selected;
       await _refreshProjects();
     }
@@ -176,6 +204,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
       name: trimmed,
     );
     mutateDraft(() => _draft.activeProject = trimmed);
+    await widget.onPersistActiveProject?.call(trimmed);
+    if (!mounted) return;
     await _refreshProjects();
   }
 
@@ -268,6 +298,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
           ? remaining.first.name
           : 'default';
       mutateDraft(() => _draft.activeProject = nextActive);
+      await widget.onPersistActiveProject?.call(nextActive);
+      if (!mounted) return;
     }
     await _refreshProjects();
   }
@@ -407,6 +439,8 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                                 icon: Icons.restart_alt_rounded,
                                 height: AppFormMetrics.controlHeight,
                                 onPressed: () {
+                                  _dirDebounceTimer?.cancel();
+                                  _lastObservedDir = '';
                                   _draft.workspaceDirController.clear();
                                   unawaited(_refreshProjects());
                                 },

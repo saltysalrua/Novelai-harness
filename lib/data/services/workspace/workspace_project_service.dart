@@ -39,11 +39,12 @@ class WorkspaceProjectService {
 
   static const List<String> tempFileExtensions = ['.tmp', '.pyc', '.pyo'];
 
-  /// 校验项目名称是否合法（防路径穿越、非法字符与 Windows 保留设备名）
+  /// 校验项目名称是否合法（防路径穿越、隐藏目录、非法字符与 Windows 保留设备名）
   static bool isValidProjectName(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty ||
         trimmed.length > 48 ||
+        trimmed.startsWith('.') ||
         trimmed == '.' ||
         trimmed == '..' ||
         trimmed.endsWith('.') ||
@@ -168,16 +169,36 @@ class WorkspaceProjectService {
     }
   }
 
+  Future<String> _resolveStrictProjectRoot({
+    required String workspaceDirectory,
+    required String name,
+  }) async {
+    final trimmed = name.trim();
+    if (!isValidProjectName(trimmed)) {
+      throw FormatException('项目名称不合法: $name');
+    }
+    final baseRoot = await WorkspacePathGuard.resolveWorkspaceRoot(
+      configuredDirectory: workspaceDirectory,
+    );
+    return WorkspacePathGuard.resolveContainedPath(
+      workspaceRoot: baseRoot,
+      relativePath: trimmed,
+    );
+  }
+
   /// 清空指定项目内全部文件与子目录（保留项目根目录本身）
   Future<WorkspaceCleanupResult> clearProjectContents({
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveStrictProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: name,
+      name: name,
     );
     final dir = Directory(projectRoot);
+    if (!await dir.exists()) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
     var removedCount = 0;
     var freedBytes = 0;
 
@@ -199,11 +220,34 @@ class WorkspaceProjectService {
     required String workspaceDirectory,
     required String name,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveStrictProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: name,
+      name: name,
     );
-    return _cleanTempJunkInDir(Directory(projectRoot));
+    final dir = Directory(projectRoot);
+    if (!await dir.exists()) {
+      return const WorkspaceCleanupResult(removedCount: 0, freedBytes: 0);
+    }
+    return _cleanTempJunkInDir(dir);
+  }
+
+  /// 检查指定项目内的相对子目录是否存在
+  Future<bool> projectDirExists({
+    required String workspaceDirectory,
+    required String projectName,
+    String relativeDir = '.',
+  }) async {
+    final projectRoot = await _resolveStrictProjectRoot(
+      workspaceDirectory: workspaceDirectory,
+      name: projectName,
+    );
+    if (!await Directory(projectRoot).exists()) return false;
+    final targetPath = WorkspacePathGuard.resolveContainedPath(
+      workspaceRoot: projectRoot,
+      relativePath: relativeDir,
+      allowRoot: true,
+    );
+    return Directory(targetPath).exists();
   }
 
   /// 列出指定项目内某层目录的子项（文件夹排前，同类按大小降序再按名称排序）
@@ -212,10 +256,11 @@ class WorkspaceProjectService {
     required String projectName,
     String relativeDir = '.',
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveStrictProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: projectName,
+      name: projectName,
     );
+    if (!await Directory(projectRoot).exists()) return const [];
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativeDir,
@@ -259,13 +304,15 @@ class WorkspaceProjectService {
     required String projectName,
     required String relativePath,
   }) async {
-    final projectRoot = await resolveActiveProjectRoot(
+    final projectRoot = await _resolveStrictProjectRoot(
       workspaceDirectory: workspaceDirectory,
-      activeProject: projectName,
+      name: projectName,
     );
+    if (!await Directory(projectRoot).exists()) return;
     final targetPath = WorkspacePathGuard.resolveContainedPath(
       workspaceRoot: projectRoot,
       relativePath: relativePath,
+      followLeafSymlink: false,
     );
     final type = FileSystemEntity.typeSync(targetPath, followLinks: false);
     if (type == FileSystemEntityType.notFound) return;
