@@ -192,42 +192,28 @@ class _AppBadgeState extends State<AppBadge>
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    final (Color bg, Color fg, Color? border) = switch (widget.variant) {
-      AppBadgeVariant.primary => (
-        colors.primaryTint,
-        colors.primary,
-        colors.primary.withValues(alpha: AppOpacity.borderSubtle),
-      ),
+    final (Color bg, Color fg) = switch (widget.variant) {
+      AppBadgeVariant.primary => (colors.primaryTint, colors.primary),
       AppBadgeVariant.success => (
         colors.success.withValues(alpha: AppOpacity.tintMedium),
         colors.success,
-        colors.success.withValues(alpha: AppOpacity.borderSubtle),
       ),
       AppBadgeVariant.warning => (
         colors.warning.withValues(alpha: AppOpacity.tintMedium),
         colors.warning,
-        colors.warning.withValues(alpha: AppOpacity.borderSubtle),
       ),
-      AppBadgeVariant.error => (
-        colors.errorSurface,
-        colors.error,
-        colors.error.withValues(alpha: AppOpacity.borderSubtle),
-      ),
-      AppBadgeVariant.neutral => (
-        colors.mutedBackground,
-        colors.textSecondary,
-        colors.borderSubtle,
-      ),
+      AppBadgeVariant.error => (colors.errorSurface, colors.error),
+      AppBadgeVariant.neutral => (colors.mutedBackground, colors.textSecondary),
       AppBadgeVariant.dark => (
         AppChromeColors.overlayBadgeBackdrop,
         AppChromeColors.white,
-        null,
       ),
     };
 
     final effectiveBg = widget.customBackgroundColor ?? bg;
     final effectiveFg = widget.customForegroundColor ?? fg;
-    final effectiveBorder = widget.customBorderColor ?? border;
+    // 默认无多余硬边框，纯靠柔和语义色块承载层级；仅调用方显式指定 customBorderColor 时描边。
+    final effectiveBorder = widget.customBorderColor;
 
     final double borderRadiusVal = switch (widget.shape) {
       AppBadgeShape.rounded => AppRadius.sm,

@@ -20,24 +20,29 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
   final ValueChanged<T>? onValueChanged;
   final EdgeInsetsGeometry? itemPadding;
 
+  /// 是否强制均分满宽排布；为 null 时仅在窄屏堆叠表单 (`AppFormStackedScope`) 且选项 <= 3 时均分铺满，
+  /// 其余场景自动贴合选项内容宽度，不在右侧残留空轨道。
+  final bool? expand;
+
   const AppFormSegmentedControl({
     super.key,
     required this.selectedValue,
     required this.items,
     required this.onValueChanged,
     this.itemPadding,
+    this.expand,
   });
 
   @override
   Widget build(BuildContext context) {
-    final expandInStacked =
-        AppFormStackedScope.isStacked(context) && items.length <= 3;
+    final shouldExpand =
+        expand ?? (AppFormStackedScope.isStacked(context) && items.length <= 3);
     return AppSegmentedCardBar<T>(
       items: items,
       selectedValue: selectedValue,
       onValueChanged: onValueChanged,
-      expand: expandInStacked,
-      scrollable: !expandInStacked,
+      expand: shouldExpand,
+      scrollable: !shouldExpand,
       radius: AppRadius.md,
       fontSize: 12,
       iconSize: 13.5,
@@ -46,7 +51,7 @@ class AppFormSegmentedControl<T> extends StatelessWidget {
       itemPadding:
           itemPadding ??
           EdgeInsets.symmetric(
-            horizontal: expandInStacked ? AppSpacing.xs : AppSpacing.md,
+            horizontal: shouldExpand ? AppSpacing.xs : AppSpacing.md,
             vertical: AppSpacing.xs,
           ),
     );

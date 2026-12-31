@@ -112,7 +112,11 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
               : null;
           final accent = item?.activeColor ?? colors.primary;
           final selectedBg = item?.activeColor != null
-              ? accent.withValues(alpha: AppOpacity.selectedHoverTint)
+              ? context.tintSurface(
+                  accent,
+                  alpha: AppOpacity.selectedHoverTint,
+                  surface: colors.mutedBackground,
+                )
               : (isDark
                     ? context.flattenOn(
                         AppChromeColors.overlayGlassHighlight,
@@ -123,11 +127,9 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
           return BoxDecoration(
             color: selectedBg,
             borderRadius: BorderRadius.circular(innerRadius),
-            border: item?.activeColor != null
-                ? Border.all(
-                    color: accent.withValues(alpha: AppOpacity.borderActive),
-                  )
-                : context.flatFallbackBorder,
+            border: item?.activeColor == null
+                ? context.flatFallbackBorder
+                : null,
             boxShadow: item?.activeColor == null
                 ? context.shadowSegmentedThumb
                 : null,
@@ -157,8 +159,18 @@ class AppSegmentedCardBar<T> extends StatelessWidget {
       ),
     );
 
-    if (_isInteractive) return bar;
-    return Opacity(opacity: 0.58, child: bar);
+    // 非 expand 模式下用 Align 放松父级紧宽度约束 (如 Column(crossAxisAlignment: stretch))，
+    // 防止浅底轨道被拉满整行而在选项右侧露出大片空白轨道。
+    final Widget fittedBar = expand
+        ? bar
+        : Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: 1.0,
+            child: bar,
+          );
+
+    if (_isInteractive) return fittedBar;
+    return Opacity(opacity: 0.58, child: fittedBar);
   }
 }
 
@@ -418,14 +430,28 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
       context,
       AppMotionDurations.quick,
     );
+    final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
+    final controlBase = AppSurfaceToneScope.controlFillOf(context);
+    final fallbackBorder = context.flatFallbackBorderColor;
+    final cardRadius = BorderRadius.circular(widget.radius);
 
     final bgColor = widget.isSelected
-        ? colors.primaryTint
-        : colors.cardBackground;
-    final borderColor = widget.isSelected
-        ? colors.primary.withValues(alpha: AppOpacity.mutedHover)
-        : (_isHovered ? colors.borderHover : colors.borderDefault);
-    final borderWidth = widget.isSelected ? 1.5 : 1.0;
+        ? (_isHovered
+              ? context.tintSurface(
+                  colors.primary,
+                  alpha: AppOpacity.tintStrong,
+                  surface: surfaceBase,
+                )
+              : context.flattenOn(colors.primaryTint, surfaceBase))
+        : (_isHovered ? context.controlHoverOver(controlBase) : controlBase);
+    // 遵循全站「默认靠阴影，关闭阴影用描边」：
+    // - 开启阴影时：未选态无框色阶 + 轻阴影，选中态为纯净品牌淡彩色块 (无粗硬框)
+    // - 关闭阴影时：未选态回落 1px 中性描边，选中态回落 1px 柔和主色描边
+    final Color? borderColor = fallbackBorder != null
+        ? (widget.isSelected
+              ? colors.primary.withValues(alpha: AppOpacity.borderActive)
+              : (_isHovered ? colors.borderHover : fallbackBorder))
+        : null;
     final titleColor = widget.isSelected ? colors.primary : colors.textPrimary;
     final subtitleColor = widget.isSelected
         ? colors.primary.withValues(alpha: 0.75)
@@ -440,7 +466,7 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
         pressScale: 0.95,
         maxTiltDeg: 8.0,
         hapticTier: AppHapticTier.light,
-        focusBorderRadius: BorderRadius.circular(widget.radius),
+        focusBorderRadius: cardRadius,
         semanticContainer: true,
         semanticButton: true,
         semanticSelected: widget.isSelected,
@@ -454,16 +480,17 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
           padding: widget.padding,
           decoration: BoxDecoration(
             color: bgColor,
-            borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(color: Colors.transparent, width: 1.0),
-            boxShadow: _isHovered && !widget.isSelected
-                ? context.shadowSubtle
-                : null,
+            borderRadius: cardRadius,
+            boxShadow: widget.isSelected
+                ? const <BoxShadow>[]
+                : (_isHovered ? context.shadowSubtle : context.shadowControl),
           ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.radius),
-            border: Border.all(color: borderColor, width: borderWidth),
-          ),
+          foregroundDecoration: borderColor != null
+              ? BoxDecoration(
+                  borderRadius: cardRadius,
+                  border: Border.all(color: borderColor),
+                )
+              : null,
           child: TweenAnimationBuilder<Color?>(
             tween: ColorTween(end: titleColor),
             duration: duration,

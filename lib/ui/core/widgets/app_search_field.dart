@@ -275,17 +275,13 @@ class _AppSearchFieldState extends State<AppSearchField>
           borderRadius: BorderRadius.circular(widget.radius),
           borderSide: widget.outlined
               ? BorderSide(color: colors.borderDefault)
-              : BorderSide(
-                  color: context.flatFallbackBorderColor ?? colors.borderSubtle,
-                ),
+              : context.flatFallbackBorderSide,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),
           borderSide: widget.outlined
               ? BorderSide(color: colors.borderDefault)
-              : BorderSide(
-                  color: context.flatFallbackBorderColor ?? colors.borderSubtle,
-                ),
+              : context.flatFallbackBorderSide,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(widget.radius),

@@ -864,15 +864,16 @@ class _DeveloperNavigationShowcaseState
         Container(
           padding: const EdgeInsets.all(AppSpacing.xxs),
           decoration: BoxDecoration(
-            color: colors.elevatedBackground,
+            color: colors.mutedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: colors.borderSubtle),
+            border: context.flatFallbackBorder,
+            boxShadow: context.shadowControl,
           ),
           child: AppSlidingSelectionBar(
             selectedIndex: _slidingIndex,
             expand: true,
             indicatorDecorationBuilder: (ctx, _) => BoxDecoration(
-              color: ctx.colors.primaryTint,
+              color: ctx.colors.primary,
               borderRadius: BorderRadius.circular(AppRadius.smMd),
             ),
             children: [
@@ -893,7 +894,7 @@ class _DeveloperNavigationShowcaseState
                               ? FontWeight.w600
                               : FontWeight.w500,
                           color: _slidingIndex == i
-                              ? colors.primary
+                              ? colors.onPrimary
                               : colors.textSecondary,
                         ),
                       ),
@@ -943,11 +944,19 @@ class _DeveloperNavigationShowcaseState
               return Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: AppOpacity.tintSubtle),
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(
-                    color: accent.withValues(alpha: AppOpacity.borderSubtle),
+                  color: context.tintSurface(
+                    accent,
+                    alpha: AppOpacity.tintSubtle,
+                    surface: colors.cardBackground,
                   ),
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: context.isFlatShadowMode
+                      ? Border.all(
+                          color: accent.withValues(
+                            alpha: AppOpacity.borderSubtle,
+                          ),
+                        )
+                      : null,
                 ),
                 child: Row(
                   children: [
