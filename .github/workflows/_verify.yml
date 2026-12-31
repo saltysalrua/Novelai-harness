@@ -29,7 +29,7 @@ jobs:
   changes:
     name: Detect Changed Paths
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       docs_only: ${{ steps.filter.outputs.docs_only }}
       run_flutter: ${{ steps.filter.outputs.run_flutter }}
@@ -184,7 +184,7 @@ jobs:
   workflow-lint:
     name: Workflow & Shell Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -274,7 +274,7 @@ jobs:
 
       - name: Install Linux desktop build dependencies
         uses: ./.github/actions/install-linux-deps
-        timeout-minutes: 5
+        timeout-minutes: 15
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -350,7 +350,7 @@ jobs:
     needs: [changes, workflow-lint, static-checks, flutter-test, build-linux-smoke, build-android-smoke, cloudflare-worker, secret-scan]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Verify upstream status
         env:
