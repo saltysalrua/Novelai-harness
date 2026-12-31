@@ -34,11 +34,11 @@ class AboutSettingsTab extends StatefulWidget {
   static const String appName = 'SaltToast';
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',
-    defaultValue: '0.9.3',
+    defaultValue: '0.9.4',
   );
   static const String buildNumber = String.fromEnvironment(
     'APP_BUILD_NUMBER',
-    defaultValue: '65',
+    defaultValue: '66',
   );
 
   /// 会话级开发者工具解锁状态（关闭设置弹窗后保持，重启应用重置）。
