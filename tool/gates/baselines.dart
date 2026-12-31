@@ -120,7 +120,7 @@ const Map<String, int> kRawSpacingBaseline = {
   'lib/ui/core/widgets/app_prompt_dialog.dart': 1,
   'lib/ui/core/widgets/app_resize_divider.dart': 1,
   'lib/ui/core/widgets/app_search_field.dart': 2,
-  'lib/ui/core/widgets/app_segmented_cards.dart': 5,
+  'lib/ui/core/widgets/app_segmented_cards.dart': 4,
   'lib/ui/core/widgets/app_segmented_controls.dart': 3,
   'lib/ui/core/widgets/app_text_fields.dart': 3,
   'lib/ui/core/widgets/app_thumbnail_card.dart': 2,

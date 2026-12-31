@@ -275,10 +275,17 @@ extension _ApplyPlanCoreScopesExt on _ApplyPlanRunner {
       existingIds.add(local.id);
       final pulled = pulledById[local.id];
       if (pulled != null) {
+        final effectivePulled =
+            pl.preserveLocalStyleParamsWhenRemoteEmpty &&
+                local.hasStyleParams &&
+                pulled.isStyle &&
+                pulled.styleParams == null
+            ? pulled.withStyleParams(local.styleParams)
+            : pulled;
         merged.add(
-          pulled.toLocalEntry(
-            previewImagePath: pulled.previewHash != null
-                ? pathMap[pulled.previewHash!]
+          effectivePulled.toLocalEntry(
+            previewImagePath: effectivePulled.previewHash != null
+                ? pathMap[effectivePulled.previewHash!]
                 : null,
             resolveImagePath: (h) => pathMap[h],
           ),

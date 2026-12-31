@@ -56,6 +56,9 @@ class CloudSyncHealth {
   bool get supportsV2Batch =>
       protocolVersion >= 2 && capabilities.contains('batch_v2');
 
+  bool get supportsPromptStyleParams =>
+      capabilities.contains('prompt_style_params');
+
   factory CloudSyncHealth.fromJson(Map<String, dynamic> json) {
     final protocolVersion = readJsonInt(json, 'protocolVersion', 1);
     final workerVersion = (json['workerVersion'] as String?)?.trim() ?? '1.x';

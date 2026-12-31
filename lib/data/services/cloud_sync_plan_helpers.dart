@@ -304,6 +304,7 @@ class _PreparedPromptLibraryScope {
   final List<_PreparedPromptItem> items;
   final List<RemotePromptEntryRecord> repairPreviews;
   final Map<String, DateTime> passiveRemoteTombstones;
+  final bool preserveLocalStyleParamsWhenRemoteEmpty;
 
   const _PreparedPromptLibraryScope({
     required this.remoteRev,
@@ -318,6 +319,7 @@ class _PreparedPromptLibraryScope {
     required this.items,
     required this.repairPreviews,
     required this.passiveRemoteTombstones,
+    this.preserveLocalStyleParamsWhenRemoteEmpty = false,
   });
 }
 

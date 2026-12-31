@@ -1,4 +1,8 @@
-import { DOCUMENT_SCOPES, PROTOCOL_VERSION } from './constants.js';
+import {
+  DOCUMENT_SCOPES,
+  PROTOCOL_VERSION,
+  WORKER_CAPABILITIES,
+} from './constants.js';
 import {
   ensureSchema,
   executeBatches,
@@ -540,6 +544,7 @@ export async function handleV2Push(request, env) {
   return jsonResponse({
     ok: true,
     protocolVersion: PROTOCOL_VERSION,
+    capabilities: WORKER_CAPABILITIES,
     namespace,
     mode,
     scopes: scopeResults,

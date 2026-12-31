@@ -613,6 +613,32 @@ const ENTRY_UPSERT_CONFLICT = `ON CONFLICT(namespace, id) DO UPDATE SET
          deleted_at = excluded.deleted_at,
          revision = excluded.revision`;
 
+const ENTRY_UPSERT_CONFLICT_PRESERVE_STYLE_PARAMS = `ON CONFLICT(namespace, id) DO UPDATE SET
+         title = excluded.title,
+         category = excluded.category,
+         series = excluded.series,
+         prompt = excluded.prompt,
+         negative_prompt = excluded.negative_prompt,
+         prefix_prompt = excluded.prefix_prompt,
+         suffix_prompt = excluded.suffix_prompt,
+         style_params_json = CASE
+           WHEN sync_entries.deleted_at IS NULL THEN sync_entries.style_params_json
+           ELSE excluded.style_params_json
+         END,
+         tags_json = excluded.tags_json,
+         is_favorite = excluded.is_favorite,
+         is_builtin = excluded.is_builtin,
+         preview_hash = excluded.preview_hash,
+         preview_ext = excluded.preview_ext,
+         characters_json = excluded.characters_json,
+         linked_ids_json = excluded.linked_ids_json,
+         references_json = excluded.references_json,
+         vibes_json = excluded.vibes_json,
+         created_at = excluded.created_at,
+         updated_at = excluded.updated_at,
+         deleted_at = excluded.deleted_at,
+         revision = excluded.revision`;
+
 const utf8Encoder = new TextEncoder();
 
 /**
@@ -703,21 +729,45 @@ export function prepareUpsertEntriesMultiRow(
   entries,
   nextRevision,
 ) {
-  return prepareMultiRowUpsert(db, entries, {
-    maxBatchSize: MULTI_ROW_ENTRY_BATCH_SIZE,
-    maxPayloadBytes: MAX_DOC_PAYLOAD_BYTES,
-    estimateBytes: estimateEntryBytes,
-    rowPlaceholders: ENTRY_ROW_PLACEHOLDERS,
-    appendBindParams: (params, entry) =>
-      appendEntryBindParams(params, namespace, entry, nextRevision),
-    buildSql: (placeholders) =>
-      `INSERT INTO sync_entries (
-         namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, style_params_json, tags_json,
-         is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
-         created_at, updated_at, deleted_at, revision
-       ) VALUES ${placeholders}
-       ${ENTRY_UPSERT_CONFLICT}`,
-  });
+  /** @type {NormalizedPromptEntry[]} */
+  const overwriteEntries = [];
+  /** @type {NormalizedPromptEntry[]} */
+  const preserveEntries = [];
+  for (const entry of entries || []) {
+    if (entry.preserveExistingStyleParams) {
+      preserveEntries.push(entry);
+    } else {
+      overwriteEntries.push(entry);
+    }
+  }
+
+  /** @param {readonly NormalizedPromptEntry[]} batch @param {string} conflictClause */
+  const buildPlan = (batch, conflictClause) =>
+    prepareMultiRowUpsert(db, batch, {
+      maxBatchSize: MULTI_ROW_ENTRY_BATCH_SIZE,
+      maxPayloadBytes: MAX_DOC_PAYLOAD_BYTES,
+      estimateBytes: estimateEntryBytes,
+      rowPlaceholders: ENTRY_ROW_PLACEHOLDERS,
+      appendBindParams: (params, entry) =>
+        appendEntryBindParams(params, namespace, entry, nextRevision),
+      buildSql: (placeholders) =>
+        `INSERT INTO sync_entries (
+           namespace, id, title, category, series, prompt, negative_prompt, prefix_prompt, suffix_prompt, style_params_json, tags_json,
+           is_favorite, is_builtin, preview_hash, preview_ext, characters_json, linked_ids_json, references_json, vibes_json,
+           created_at, updated_at, deleted_at, revision
+         ) VALUES ${placeholders}
+         ${conflictClause}`,
+    });
+
+  const overwritePlan = buildPlan(overwriteEntries, ENTRY_UPSERT_CONFLICT);
+  const preservePlan = buildPlan(
+    preserveEntries,
+    ENTRY_UPSERT_CONFLICT_PRESERVE_STYLE_PARAMS,
+  );
+  return {
+    statements: [...overwritePlan.statements, ...preservePlan.statements],
+    byteSizes: [...overwritePlan.byteSizes, ...preservePlan.byteSizes],
+  };
 }
 
 const DOC_ROW_PLACEHOLDERS = '(?, ?, ?, ?, ?, ?, ?, ?)';

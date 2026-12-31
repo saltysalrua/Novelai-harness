@@ -171,10 +171,18 @@ class AppFloatingDock extends StatelessWidget {
   /// 可选 BackdropFilter 分组键；未指定时在启用实时模糊时自动通过 [BackdropFilter.grouped] 共享最近的 [BackdropGroup]
   final BackdropKey? backdropKey;
 
+  /// 未指定 [backdropKey] 时是否加入外层 [BackdropGroup] 共享背景快照。
+  /// 动画频繁缩放/显现的浮层（如画布历史浮岛）建议设为 `false`，避免污染同组静态毛玻璃胶囊。
+  final bool groupedBackdrop;
+
   /// 玻璃/浮层表面连续显现强度（`0.0` 完全通透消融 → `1.0` 全强度材质），
   /// 用于在展开/收起过渡时直接驱动模糊半径、底色、光学高光与阴影渐显，
   /// 避免在 [BackdropFilter] 外层包裹 `Opacity`/`FadeTransition` 触发 `saveLayer` 隔断背景采样。
   final double glassStrength;
+
+  /// 可选玻璃显现动画；在开启实时模糊时直接由内部硬件合成层驱动外阴影、底色、高光与内容淡入，
+  /// 保持 `BackdropFilter` 模糊半径恒定且零逐帧重建/重绘，消除移动端展开掉帧与结束闪烁。
+  final Animation<double>? revealOpacity;
 
   const AppFloatingDock({
     super.key,
@@ -189,7 +197,9 @@ class AppFloatingDock extends StatelessWidget {
     this.enableBlur,
     this.blurSigma,
     this.backdropKey,
+    this.groupedBackdrop = true,
     this.glassStrength = 1.0,
+    this.revealOpacity,
   });
 
   @override
@@ -351,7 +361,95 @@ class AppFloatingDock extends StatelessWidget {
       child: dockChild,
     );
 
-    if (useGlass) {
+    if (useGlass && revealOpacity != null) {
+      final reveal = revealOpacity!;
+      final filter = ui.ImageFilter.blur(
+        sigmaX: effectiveSigma,
+        sigmaY: effectiveSigma,
+        tileMode: ui.TileMode.clamp,
+      );
+      final border = !useTonalChrome && rawBorder != null
+          ? Border.all(color: rawBorder)
+          : null;
+      final effectivePadding = border != null
+          ? padding.add(border.dimensions)
+          : padding;
+      final glassBody = Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: reveal,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: rawBg,
+                    borderRadius: borderRadius,
+                    border: border,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          FadeTransition(
+            opacity: reveal,
+            child: RepaintBoundary(
+              child: Padding(padding: effectivePadding, child: dockChild),
+            ),
+          ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: FadeTransition(
+                opacity: reveal,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _GlassRimPainter(
+                      radius: radius,
+                      brightness: brightness,
+                      strength: 1.0,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      final Widget blurred = backdropKey != null
+          ? BackdropFilter(
+              filter: filter,
+              backdropGroupKey: backdropKey,
+              child: glassBody,
+            )
+          : (groupedBackdrop
+                ? BackdropFilter.grouped(filter: filter, child: glassBody)
+                : BackdropFilter(filter: filter, child: glassBody));
+      // 外阴影与光学高光各缓存于独立 RepaintBoundary，由 FadeTransition 在合成层渐显：
+      // 整个展开/收起动画期间阴影与高光仅光栅化 1 次，且不包裹 BackdropFilter 隔断背景采样。
+      content = Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          if (rawShadows.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: FadeTransition(
+                  opacity: reveal,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _HollowGlassShadowPainter(
+                        radius: radius,
+                        shadows: rawShadows,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ClipRRect(borderRadius: borderRadius, child: blurred),
+        ],
+      );
+    } else if (useGlass) {
       final animatedSigma = (effectiveSigma * clampedStrength).clamp(0.0, 48.0);
       final filter = ui.ImageFilter.blur(
         sigmaX: animatedSigma,
@@ -375,11 +473,17 @@ class AppFloatingDock extends StatelessWidget {
               enabled: animatedSigma > 0.05,
               child: rimmedContent,
             )
-          : BackdropFilter.grouped(
-              filter: filter,
-              enabled: animatedSigma > 0.05,
-              child: rimmedContent,
-            );
+          : (groupedBackdrop
+                ? BackdropFilter.grouped(
+                    filter: filter,
+                    enabled: animatedSigma > 0.05,
+                    child: rimmedContent,
+                  )
+                : BackdropFilter(
+                    filter: filter,
+                    enabled: animatedSigma > 0.05,
+                    child: rimmedContent,
+                  ));
       // 玻璃表面必须使用挖空内部的外阴影绘制器：
       // Flutter 默认 BoxShadow 会填满整个圆角矩形内部，导致 BackdropFilter 把自己的黑阴影
       // 采进玻璃里变脏灰发黑；挖空后阴影只落在胶囊外部，玻璃内部保持纯净通透。

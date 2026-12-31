@@ -203,6 +203,7 @@ class PromptLibraryMergeApplier {
     required List<PromptComboEntry> localEntries,
     required PromptLibraryMergePlan plan,
     required Map<String, String> hashToLocalPath,
+    bool preserveLocalStyleParamsWhenRemoteEmpty = false,
   }) {
     final pulledById = <String, RemotePromptEntryRecord>{
       for (final record in plan.pulledActive) record.id: record,
@@ -220,7 +221,14 @@ class PromptLibraryMergeApplier {
 
       final pulled = pulledById[local.id];
       if (pulled != null) {
-        mergedEntries.add(_materializeRemote(pulled, hashToLocalPath));
+        final effectivePulled =
+            preserveLocalStyleParamsWhenRemoteEmpty &&
+                local.hasStyleParams &&
+                pulled.isStyle &&
+                pulled.styleParams == null
+            ? pulled.withStyleParams(local.styleParams)
+            : pulled;
+        mergedEntries.add(_materializeRemote(effectivePulled, hashToLocalPath));
         continue;
       }
 
@@ -252,9 +260,28 @@ class PromptLibraryMergeApplier {
   List<PromptComboEntry> applyForcePull({
     required List<RemotePromptEntryRecord> activeRemote,
     required Map<String, String> hashToLocalPath,
+    List<PromptComboEntry> previousLocalEntries = const [],
+    bool preserveLocalStyleParamsWhenRemoteEmpty = false,
   }) {
+    final localStyleParamsById = preserveLocalStyleParamsWhenRemoteEmpty
+        ? <String, PromptLibraryStyleParams>{
+            for (final entry in previousLocalEntries)
+              if (entry.hasStyleParams) entry.id: entry.styleParams!,
+          }
+        : const <String, PromptLibraryStyleParams>{};
     return activeRemote
-        .map((record) => _materializeRemote(record, hashToLocalPath))
+        .map((record) {
+          final fallbackStyleParams =
+              preserveLocalStyleParamsWhenRemoteEmpty &&
+                  record.isStyle &&
+                  record.styleParams == null
+              ? localStyleParamsById[record.id]
+              : null;
+          final effectiveRecord = fallbackStyleParams != null
+              ? record.withStyleParams(fallbackStyleParams)
+              : record;
+          return _materializeRemote(effectiveRecord, hashToLocalPath);
+        })
         .toList(growable: false);
   }
 

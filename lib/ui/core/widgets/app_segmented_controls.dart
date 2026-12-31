@@ -109,6 +109,9 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
   /// 是否启用轨道内横向拖拽切换档位；当外层容器自带全区域滑动切页手势时应关闭以免竞技场冲突。
   final bool enableDragSwitch;
 
+  /// 横向滚动模式 (`scrollable: true`) 下的内容内边距；传入左右边距可实现全出血贴边滚动并完整保留首尾胶囊阴影。
+  final EdgeInsetsGeometry? scrollPadding;
+
   const AppSegmentedPillBar({
     super.key,
     required this.items,
@@ -125,6 +128,7 @@ class AppSegmentedPillBar<T> extends StatefulWidget {
     this.radius = AppRadius.pill,
     this.minHeight = 0,
     this.enableDragSwitch = true,
+    this.scrollPadding,
   });
 
   @override
@@ -431,7 +435,10 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         widget.items.length > 1;
     Widget result = stack;
     if (widget.scrollable) {
-      result = _DesktopHorizontalScroller(child: result);
+      result = _DesktopHorizontalScroller(
+        padding: widget.scrollPadding,
+        child: result,
+      );
     } else if (canHorizontalDrag) {
       result = GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -812,6 +819,9 @@ class AppSlidingSelectionBar extends StatefulWidget {
   /// 水平拖拽跨档位回调 (仅非滚动模式启用方案 E 拖拽切换)
   final ValueChanged<int>? onDragIndexChanged;
 
+  /// 横向滚动模式 (`scrollable: true`) 下的内容内边距
+  final EdgeInsetsGeometry? scrollPadding;
+
   const AppSlidingSelectionBar({
     super.key,
     required this.selectedIndex,
@@ -823,6 +833,7 @@ class AppSlidingSelectionBar extends StatefulWidget {
     this.duration = AppMotionDurations.segmentGlide,
     this.curve = AppMotionCurves.segmentSnap,
     this.onDragIndexChanged,
+    this.scrollPadding,
   });
 
   @override
@@ -1044,7 +1055,10 @@ class _AppSlidingSelectionBarState extends State<AppSlidingSelectionBar>
     );
 
     if (widget.scrollable && !widget.expand) {
-      return _DesktopHorizontalScroller(child: stack);
+      return _DesktopHorizontalScroller(
+        padding: widget.scrollPadding,
+        child: stack,
+      );
     }
     if (widget.onDragIndexChanged != null && widget.children.length > 1) {
       return GestureDetector(

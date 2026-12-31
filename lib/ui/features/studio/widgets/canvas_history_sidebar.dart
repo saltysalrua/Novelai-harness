@@ -34,7 +34,10 @@ class CanvasHistorySidebar extends StatefulWidget {
   /// 浮岛最大可用高度 (由画布视口动态传入，内容少时自适应贴合，内容多时内部滚动)
   final double maxHeight;
 
-  /// 可选展开/收起渐显动画；开启玻璃效果时在内部驱动玻璃强度与前景淡入，
+  /// 是否处于窄屏移动端紧凑模式（收紧虚拟化缓冲并降低实时模糊半径以保证满帧展开）
+  final bool compact;
+
+  /// 可选展开/收起渐显动画；开启玻璃效果时在内部驱动合成层渐显，
   /// 避免外层 `FadeTransition` 创建离屏 `saveLayer` 隔断 `BackdropFilter` 背景采样导致动画结束闪烁。
   final Animation<double>? revealOpacity;
 
@@ -45,6 +48,7 @@ class CanvasHistorySidebar extends StatefulWidget {
     required this.stream,
     required this.onClose,
     this.maxHeight = 520.0,
+    this.compact = false,
     this.revealOpacity,
   });
 
@@ -70,8 +74,11 @@ class _HistoryMasonrySlot {
 
 class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   static const int _crossAxisCount = 2;
-  static const int _virtualizeThreshold = 30;
-  static const double _scrollBucketExtent = 240.0;
+  static const int _virtualizeThreshold = 8;
+  static const double _scrollBucketExtent = 200.0;
+  static const double _compactPreloadExtent = 180.0;
+  static const double _desktopPreloadExtent = 320.0;
+  static const double _compactGlassBlurSigma = 10.0;
   static const double _headerHeight = 36.0;
   static const double _gridHorizontalPadding = 10.0;
   static const double _gridTopPadding = 4.0;
@@ -87,6 +94,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   bool _didAutoScrollToSelected = false;
   double? _pendingSelectedTopY;
   bool _isVirtualizationActive = false;
+  bool _deferThumbDecode = false;
 
   // 瀑布流布局缓存：仅当画廊内容、选中项、生成态或列宽变化时才重算两列几何
   ({
@@ -109,6 +117,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScrollChanged);
+    _attachRevealStatusListener(widget.revealOpacity);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _scrollToSelectedIfNeeded();
@@ -116,12 +125,34 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
   }
 
   @override
+  void didUpdateWidget(covariant CanvasHistorySidebar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.revealOpacity, widget.revealOpacity)) {
+      oldWidget.revealOpacity?.removeStatusListener(_onRevealStatusChanged);
+      _attachRevealStatusListener(widget.revealOpacity);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.revealOpacity?.removeStatusListener(_onRevealStatusChanged);
     _scrollController.removeListener(_onScrollChanged);
     _scrollController.dispose();
     _hasScrolledNotifier.dispose();
     _scrollBucket.dispose();
     super.dispose();
+  }
+
+  void _attachRevealStatusListener(Animation<double>? anim) {
+    _deferThumbDecode = anim != null && anim.status == AnimationStatus.forward;
+    anim?.addStatusListener(_onRevealStatusChanged);
+  }
+
+  void _onRevealStatusChanged(AnimationStatus status) {
+    final nextDefer = status == AnimationStatus.forward;
+    if (_deferThumbDecode != nextDefer && mounted) {
+      setState(() => _deferThumbDecode = nextDefer);
+    }
   }
 
   void _onScrollChanged() {
@@ -311,6 +342,7 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
       aspectRatio: slot.aspectRatio,
       isSelected: isSelected,
       radius: _thumbRadius,
+      deferLoad: _deferThumbDecode,
       // 单图且未生成时已在画板居中，无需滚动定位
       scrollToStream: isGenerating || galleryLength > 1,
     );
@@ -450,9 +482,12 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
                             : bucket;
                         final approxOffset =
                             effectiveBucket * _scrollBucketExtent;
-                        final renderTop = approxOffset - 480.0;
+                        final preloadExtent = widget.compact
+                            ? _compactPreloadExtent
+                            : _desktopPreloadExtent;
+                        final renderTop = approxOffset - preloadExtent;
                         final renderBottom =
-                            approxOffset + viewportHeight + 480.0;
+                            approxOffset + viewportHeight + preloadExtent;
                         return buildGridRow(
                           renderTop: renderTop,
                           renderBottom: renderBottom,
@@ -493,24 +528,13 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
     );
 
     final revealOpacity = widget.revealOpacity;
-    if (revealOpacity != null && context.isGlassEffectEnabled) {
-      return AnimatedBuilder(
-        animation: revealOpacity,
-        child: FadeTransition(opacity: revealOpacity, child: innerContent),
-        builder: (context, cachedChild) => AppFloatingDock(
-          surface: AppFloatingDockSurface.glassDock,
-          radius: AppRadius.xl,
-          padding: EdgeInsets.zero,
-          glassStrength: revealOpacity.value.clamp(0.0, 1.0),
-          child: cachedChild!,
-        ),
-      );
-    }
-
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
       radius: AppRadius.xl,
       padding: EdgeInsets.zero,
+      blurSigma: widget.compact ? _compactGlassBlurSigma : null,
+      groupedBackdrop: false,
+      revealOpacity: context.isGlassEffectEnabled ? revealOpacity : null,
       child: innerContent,
     );
   }
@@ -613,6 +637,7 @@ class _ImageHistoryThumb extends StatelessWidget {
   final double aspectRatio;
   final bool isSelected;
   final double radius;
+  final bool deferLoad;
   final bool scrollToStream;
 
   const _ImageHistoryThumb({
@@ -624,6 +649,7 @@ class _ImageHistoryThumb extends StatelessWidget {
     required this.aspectRatio,
     required this.isSelected,
     required this.radius,
+    this.deferLoad = false,
     required this.scrollToStream,
   });
 
@@ -632,6 +658,7 @@ class _ImageHistoryThumb extends StatelessWidget {
     return HistoryThumbnailSlot(
       viewModel: viewModel,
       item: item,
+      deferLoad: deferLoad,
       builder: (context, thumb) {
         return AppThumbnailCard(
           isSelected: isSelected,

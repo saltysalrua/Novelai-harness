@@ -10,6 +10,7 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
     required CloudSyncState initialState,
     required CloudSyncState updatedStateAfterPull,
     required int workerProtocolVersion,
+    required Set<String> workerCapabilities,
     required Map<String, int> cursors,
     required Map<String, dynamic> remoteScopesRaw,
     required DateTime nowUtc,
@@ -53,8 +54,10 @@ extension _CloudSyncPreviewScopes on CloudSyncService {
                 usedCursor: cursors.containsKey(scope.id),
                 prevCursor: initialState.scopeRevisions[scope.id],
                 remoteScope: CloudSyncService._mapOf(remoteScopesRaw[scope.id]),
+                workerCapabilities: workerCapabilities,
                 state: initialState,
                 clockOffsetMs: clockOffsetMs,
+                warnings: scopeWarnings,
               );
               preparedPromptLib = prepared;
               for (final item in prepared.items) {

@@ -240,22 +240,14 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth < 600;
+        final hPad = isNarrow ? AppSpacing.smMd : AppSpacing.xl;
         return Padding(
-          padding: isNarrow
-              ? const EdgeInsets.fromLTRB(
-                  AppSpacing.smMd,
-                  0,
-                  AppSpacing.smMd,
-                  AppSpacing.xsSm,
-                )
-              : const EdgeInsets.fromLTRB(
-                  AppSpacing.xl,
-                  0,
-                  AppSpacing.xl,
-                  AppSpacing.sm,
-                ),
+          // 横向留白移入 scrollPadding 以实现全出血滚动并完整展现首尾阴影；
+          // 底部预留 10px 容纳立体档阴影，避免被下方画廊顶缘渐隐遮罩覆盖。
+          padding: const EdgeInsets.only(bottom: AppSpacing.smMd),
           child: AppSegmentedPillBar<String>(
             scrollable: true,
+            scrollPadding: EdgeInsets.symmetric(horizontal: hPad),
             variant: AppPillVariant.soft,
             spacing: isNarrow ? 4.0 : 6.0,
             itemPadding: isNarrow

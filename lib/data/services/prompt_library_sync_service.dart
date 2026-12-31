@@ -134,6 +134,9 @@ class PromptLibrarySyncService {
 
     status('正在拉取云端词库索引...');
     final remoteSnap = await _fetchRemoteSync(client, config);
+    final workerSupportsStyleParams =
+        remoteSnap.capabilities.contains('prompt_style_params') ||
+        remoteSnap.entries.any((r) => !r.isDeleted && r.styleParams != null);
 
     final plan = planPromptLibraryMerge(
       localEntries: localEntries,
@@ -206,6 +209,7 @@ class PromptLibrarySyncService {
           localEntries: currentEntries,
           plan: effectivePlan,
           hashToLocalPath: hashToLocalPath,
+          preserveLocalStyleParamsWhenRemoteEmpty: !workerSupportsStyleParams,
         );
         final activeIds = <String>{for (final e in finalEntries) e.id};
         final mergedTombstones = Map<String, DateTime>.from(
@@ -449,6 +453,9 @@ class PromptLibrarySyncService {
     );
 
     final remoteSnap = await _fetchRemoteSync(client, config);
+    final workerSupportsStyleParams =
+        remoteSnap.capabilities.contains('prompt_style_params') ||
+        remoteSnap.entries.any((r) => !r.isDeleted && r.styleParams != null);
     final activeRemote = remoteSnap.entries
         .where((r) => !r.isDeleted)
         .toList(growable: false);
@@ -469,6 +476,8 @@ class PromptLibrarySyncService {
     final finalEntries = _mergeApplier.applyForcePull(
       activeRemote: activeRemote,
       hashToLocalPath: hashToLocalPath,
+      previousLocalEntries: localEntries,
+      preserveLocalStyleParamsWhenRemoteEmpty: !workerSupportsStyleParams,
     );
 
     final syncedAt = DateTime.now().toUtc();
@@ -522,7 +531,13 @@ class PromptLibrarySyncService {
   Map<String, dynamic> _decodeJsonResponse(http.Response resp) =>
       CloudSyncTransport.decodeJsonResponse(resp);
 
-  Future<({int revision, List<RemotePromptEntryRecord> entries})>
+  Future<
+    ({
+      int revision,
+      List<RemotePromptEntryRecord> entries,
+      Set<String> capabilities,
+    })
+  >
   _fetchRemoteSync(http.Client client, PromptLibrarySyncConfig config) async {
     final uri = config.resolveApiUri('/api/sync', {
       'namespace': config.normalizedNamespace,
@@ -532,6 +547,10 @@ class PromptLibrarySyncService {
         .timeout(_requestTimeout);
     final data = _decodeJsonResponse(resp);
     final revision = readJsonInt(data, 'revision');
+    final rawCaps = data['capabilities'];
+    final capabilities = rawCaps is List
+        ? rawCaps.map((e) => e.toString()).toSet()
+        : const <String>{};
     final rawEntries = data['entries'];
     final entries = <RemotePromptEntryRecord>[];
     if (rawEntries is List) {
@@ -544,7 +563,7 @@ class PromptLibrarySyncService {
         }
       }
     }
-    return (revision: revision, entries: entries);
+    return (revision: revision, entries: entries, capabilities: capabilities);
   }
 
   Never _rethrowPushError(
@@ -596,7 +615,9 @@ class PromptLibrarySyncService {
             body: jsonEncode({
               'namespace': config.normalizedNamespace,
               'mode': mode,
-              'entries': records.map((e) => e.toJson()).toList(),
+              'entries': records
+                  .map((e) => e.toJson(includeEmptyStyleParams: true))
+                  .toList(),
             }),
           )
           .timeout(const Duration(seconds: 60));
@@ -631,7 +652,9 @@ class PromptLibrarySyncService {
               body: jsonEncode({
                 'namespace': config.normalizedNamespace,
                 'mode': mode,
-                'entries': slice.map((e) => e.toJson()).toList(),
+                'entries': slice
+                    .map((e) => e.toJson(includeEmptyStyleParams: true))
+                    .toList(),
               }),
             )
             .timeout(const Duration(seconds: 60));

@@ -472,7 +472,44 @@ class RemotePromptEntryRecord {
 
   bool get isDeleted => deletedAt != null;
 
+  bool get isStyle => PromptComboEntry.isStyleCategory(category);
+
   DateTime get effectiveTimestamp => (deletedAt ?? updatedAt).toUtc();
+
+  RemotePromptEntryRecord withStyleParams(
+    PromptLibraryStyleParams? nextStyleParams,
+  ) {
+    return RemotePromptEntryRecord(
+      id: id,
+      title: title,
+      category: category,
+      series: series,
+      prompt: prompt,
+      negativePrompt: negativePrompt,
+      prefixPrompt: prefixPrompt,
+      suffixPrompt: suffixPrompt,
+      styleParams: isStyle ? nextStyleParams?.normalizedOrNull() : null,
+      tags: tags,
+      isFavorite: isFavorite,
+      isBuiltin: isBuiltin,
+      previewHash: previewHash,
+      previewExt: previewExt,
+      characterPrompts: characterPrompts,
+      linkedEntryIds: linkedEntryIds,
+      preciseReferences: preciseReferences,
+      vibeReferences: vibeReferences,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      deletedAt: deletedAt,
+      revision: revision,
+    );
+  }
+
+  static String _toUtcMillisecondIso(DateTime dt) =>
+      DateTime.fromMillisecondsSinceEpoch(
+        dt.toUtc().millisecondsSinceEpoch,
+        isUtc: true,
+      ).toIso8601String();
 
   /// 该远端条目引用的全部图片 SHA-256 哈希（预览图 + 精准参考图 + Vibe 原图/缩略图）
   Iterable<String> get allReferencedImageHashes sync* {
@@ -640,7 +677,7 @@ class RemotePromptEntryRecord {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeEmptyStyleParams = false}) => {
     ...PromptLibraryCodecHelpers.buildEntrySharedJson(
       id: id,
       title: title,
@@ -657,15 +694,20 @@ class RemotePromptEntryRecord {
       isBuiltin: isBuiltin,
       tags: tags,
     ),
+    if (includeEmptyStyleParams &&
+        !isDeleted &&
+        isStyle &&
+        (styleParams == null || styleParams!.isEmpty))
+      'styleParams': const <String, dynamic>{},
     'previewHash': previewHash,
     'previewExt': previewExt,
     if (preciseReferences.isNotEmpty)
       'preciseReferences': preciseReferences.map((r) => r.toJson()).toList(),
     if (vibeReferences.isNotEmpty)
       'vibeReferences': vibeReferences.map((v) => v.toJson()).toList(),
-    'createdAt': createdAt.toUtc().toIso8601String(),
-    'updatedAt': updatedAt.toUtc().toIso8601String(),
-    'deletedAt': deletedAt?.toUtc().toIso8601String(),
+    'createdAt': _toUtcMillisecondIso(createdAt),
+    'updatedAt': _toUtcMillisecondIso(updatedAt),
+    'deletedAt': deletedAt != null ? _toUtcMillisecondIso(deletedAt!) : null,
   };
 
   factory RemotePromptEntryRecord.fromJson(Map<String, dynamic> json) {

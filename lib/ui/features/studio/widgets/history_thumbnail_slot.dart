@@ -11,12 +11,14 @@ import 'package:novelai_harness/ui/features/studio/view_models/studio_view_model
 class HistoryThumbnailSlot extends StatefulWidget {
   final StudioViewModel viewModel;
   final NaiGeneratedImage item;
+  final bool deferLoad;
   final Widget Function(BuildContext context, Uint8List? bytes) builder;
 
   const HistoryThumbnailSlot({
     super.key,
     required this.viewModel,
     required this.item,
+    this.deferLoad = false,
     required this.builder,
   });
 
@@ -42,6 +44,7 @@ class _HistoryThumbnailSlotState extends State<HistoryThumbnailSlot> {
   }
 
   void _ensureLoadedIfNeeded() {
+    if (widget.deferLoad) return;
     final displayPath = widget.item.displayFilePath;
     if (_cachedBytes == null && displayPath != null && displayPath.isNotEmpty) {
       unawaited(widget.viewModel.canvas.ensureThumbnailLoaded(widget.item));

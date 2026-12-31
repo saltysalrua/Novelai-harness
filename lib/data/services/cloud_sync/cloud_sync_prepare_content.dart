@@ -15,8 +15,10 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
     required bool usedCursor,
     required int? prevCursor,
     required Map<String, dynamic> remoteScope,
+    required Set<String> workerCapabilities,
     required CloudSyncState state,
     required int clockOffsetMs,
+    required List<String> warnings,
   }) async {
     final scopeId = CloudSyncScope.promptLibrary.id;
     final remoteRev = readJsonInt(remoteScope, 'revision');
@@ -68,9 +70,32 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       localJsonById,
     );
 
-    final remoteById = {for (final r in remoteRecords) r.id: r};
+    final workerSupportsStyleParams =
+        workerCapabilities.contains('prompt_style_params') ||
+        remoteRecords.any((r) => !r.isDeleted && r.styleParams != null);
+    final preserveLocalStyleParamsWhenRemoteEmpty = !workerSupportsStyleParams;
+    if (preserveLocalStyleParamsWhenRemoteEmpty &&
+        localEntries.any((e) => e.hasStyleParams)) {
+      warnings.add(
+        '当前云端 Worker 版本尚未支持画风参数同步，已自动保留本地画风参数设置；请在 cloudflare/prompt-library-sync 目录重新执行 npm run deploy 升级 Worker',
+      );
+    }
+
+    final remoteById = <String, RemotePromptEntryRecord>{};
+    for (final r in remoteRecords) {
+      final localRec = localRecById[r.id];
+      final effectiveRemote =
+          preserveLocalStyleParamsWhenRemoteEmpty &&
+              !r.isDeleted &&
+              r.isStyle &&
+              r.styleParams == null &&
+              localRec?.styleParams != null
+          ? r.withStyleParams(localRec!.styleParams)
+          : r;
+      remoteById[effectiveRemote.id] = effectiveRemote;
+    }
     final remoteJsonById = <String, Object?>{
-      for (final r in remoteRecords)
+      for (final r in remoteById.values)
         if (!r.isDeleted) r.id: r.toJson(),
     };
     final remoteDigests = await CloudSyncCodecs.stableJsonDigestBatchAsync(
@@ -227,6 +252,8 @@ extension _CloudSyncPrepareContentExt on CloudSyncService {
       items: items,
       repairPreviews: repairPreviews,
       passiveRemoteTombstones: passiveRemoteTombstones,
+      preserveLocalStyleParamsWhenRemoteEmpty:
+          preserveLocalStyleParamsWhenRemoteEmpty,
     );
   }
 

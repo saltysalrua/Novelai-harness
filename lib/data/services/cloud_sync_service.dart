@@ -398,6 +398,10 @@ class CloudSyncService {
 
       final pullJson = await _decodeJsonResponseAsync(pullResp);
       final workerProto = readJsonInt(pullJson, 'protocolVersion', 2);
+      final rawCapabilities = pullJson['capabilities'];
+      final workerCapabilities = rawCapabilities is List
+          ? rawCapabilities.map((e) => e.toString()).toSet()
+          : const <String>{};
       final serverTimeUtc = pullJson['serverTime'] is String
           ? DateTime.tryParse(pullJson['serverTime'] as String)?.toUtc()
           : null;
@@ -565,6 +569,7 @@ class CloudSyncService {
         initialState: state,
         updatedStateAfterPull: updatedStateAfterPull,
         workerProtocolVersion: workerProto,
+        workerCapabilities: workerCapabilities,
         cursors: pullRequest.cursors,
         remoteScopesRaw: remoteScopesRaw,
         nowUtc: nowUtc,
@@ -831,7 +836,10 @@ class CloudSyncService {
       'mode': mode,
       if (promptEntries != null)
         'prompt_library': {
-          'entries': [for (final e in promptEntries) e.toJson()],
+          'entries': [
+            for (final e in promptEntries)
+              e.toJson(includeEmptyStyleParams: true),
+          ],
         },
       if (documentsByScope.isNotEmpty)
         'documents': {
@@ -849,7 +857,32 @@ class CloudSyncService {
       body: encodedBody,
       timeout: const Duration(seconds: 60),
     );
-    final data = await _decodeJsonResponseAsync(resp);
+    final Map<String, dynamic> data;
+    try {
+      data = await _decodeJsonResponseAsync(resp);
+    } on PromptLibrarySyncException catch (e) {
+      final hasStyleParamsOnly =
+          promptEntries != null &&
+          promptEntries.any(
+            (r) =>
+                !r.isDeleted &&
+                r.isStyle &&
+                r.prompt.trim().isEmpty &&
+                r.prefixPrompt.trim().isEmpty &&
+                r.suffixPrompt.trim().isEmpty &&
+                r.negativePrompt.trim().isEmpty &&
+                r.styleParams != null,
+          );
+      if (e.statusCode == 400 &&
+          hasStyleParamsOnly &&
+          e.message.contains('缺少 title 或 prompt')) {
+        throw PromptLibrarySyncException(
+          '云端 Worker 版本过旧，不支持仅含画风参数的词条同步，请在 cloudflare/prompt-library-sync 目录重新执行 npm run deploy 升级后重试 (${e.message})',
+          statusCode: e.statusCode,
+        );
+      }
+      rethrow;
+    }
     final out = <String, int>{};
     final scopes = data['scopes'];
     if (scopes is Map<Object?, Object?>) {

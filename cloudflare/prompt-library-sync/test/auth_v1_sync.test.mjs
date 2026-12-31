@@ -486,4 +486,78 @@ test('syncs styleParams across v1/v2 and auto-migrates legacy sync_entries witho
   const v1Style = pullV1.entries.find((e) => e.id === 'style_params_only');
   assert.equal(v1Style.styleParams.ucPresetKey, 'Light');
   assert.equal(v1Style.styleParams.steps, 28);
+  assert.ok(pullV2.capabilities.includes('prompt_style_params'));
+  assert.ok(pullV1.capabilities.includes('prompt_style_params'));
+
+  // Legacy client omitting `styleParams` key must NOT wipe existing cloud styleParams
+  const legacyEditRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'style_params_only',
+              title: '纯参数画风 v2',
+              category: '风格',
+              prompt: '',
+              prefixPrompt: 'artist:test',
+              tags: [],
+              createdAt: '2026-12-30T10:00:00.000Z',
+              updatedAt: '2026-12-30T10:05:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(legacyEditRes.status, 200);
+  const afterLegacy = await (
+    await handleRequest(authedRequest('/api/sync'), env)
+  ).json();
+  const preserved = afterLegacy.entries.find(
+    (e) => e.id === 'style_params_only',
+  );
+  assert.equal(preserved.title, '纯参数画风 v2');
+  assert.equal(preserved.styleParams.ucPresetKey, 'Light');
+  assert.equal(preserved.styleParams.steps, 28);
+
+  // Modern client explicitly sending empty `styleParams: {}` clears stored styleParams
+  const explicitClearRes = await handleRequest(
+    authedRequest('/api/v2/sync/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'default',
+        mode: 'merge',
+        prompt_library: {
+          entries: [
+            {
+              id: 'style_params_only',
+              title: '纯参数画风 v3',
+              category: '风格',
+              prompt: '',
+              prefixPrompt: 'artist:test',
+              styleParams: {},
+              tags: [],
+              createdAt: '2026-12-30T10:00:00.000Z',
+              updatedAt: '2026-12-30T10:10:00.000Z',
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(explicitClearRes.status, 200);
+  const afterClear = await (
+    await handleRequest(authedRequest('/api/sync'), env)
+  ).json();
+  const cleared = afterClear.entries.find((e) => e.id === 'style_params_only');
+  assert.equal(cleared.title, '纯参数画风 v3');
+  assert.equal(cleared.styleParams, undefined);
 });

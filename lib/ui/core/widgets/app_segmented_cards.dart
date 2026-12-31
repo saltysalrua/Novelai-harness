@@ -562,11 +562,13 @@ class _AppOptionCardState<T> extends State<AppOptionCard<T>> {
 }
 
 /// 跨平台横向滚动包装：在桌面端同时支持鼠标左键拖拽与垂直滚轮横向滑动，
-/// 在移动端保留原生触控惯性滚动，解决水平胶囊条超出宽度后桌面端无法拖动的问题。
+/// 在移动端保留原生触控惯性滚动，并在垂直方向与未溢出首尾端放开阴影裁剪区，
+/// 防止胶囊多层投影被横向滚动视口边缘硬切。
 class _DesktopHorizontalScroller extends StatefulWidget {
   final Widget child;
+  final EdgeInsetsGeometry? padding;
 
-  const _DesktopHorizontalScroller({required this.child});
+  const _DesktopHorizontalScroller({required this.child, this.padding});
 
   @override
   State<_DesktopHorizontalScroller> createState() =>
@@ -583,13 +585,36 @@ class _DesktopHorizontalScrollerState
     PointerDeviceKind.invertedStylus,
     PointerDeviceKind.unknown,
   };
+  static const double _verticalShadowBleed = 16.0;
+  static const double _horizontalEdgeShadowBleed = 10.0;
 
   final ScrollController _controller = ScrollController();
+  final ValueNotifier<int> _edgeBleedMask = ValueNotifier<int>(3);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_updateEdgeBleedMask);
+  }
 
   @override
   void dispose() {
+    _controller.removeListener(_updateEdgeBleedMask);
     _controller.dispose();
+    _edgeBleedMask.dispose();
     super.dispose();
+  }
+
+  void _updateEdgeBleedMask() {
+    if (!_controller.hasClients) return;
+    final pos = _controller.position;
+    final atStart = pos.pixels <= 0.5;
+    final atEnd =
+        pos.maxScrollExtent <= 0.0 || pos.pixels >= pos.maxScrollExtent - 0.5;
+    final nextMask = (atStart ? 1 : 0) | (atEnd ? 2 : 0);
+    if (_edgeBleedMask.value != nextMask) {
+      _edgeBleedMask.value = nextMask;
+    }
   }
 
   void _handlePointerSignal(PointerSignalEvent event) {
@@ -617,17 +642,80 @@ class _DesktopHorizontalScrollerState
     final behavior = ScrollConfiguration.of(
       context,
     ).copyWith(scrollbars: false, dragDevices: _allDragDevices);
+    final resolvedPadding = widget.padding?.resolve(Directionality.of(context));
+    final hasHorizontalInset =
+        resolvedPadding != null &&
+        (resolvedPadding.left > 0 || resolvedPadding.right > 0);
+    final scroller = NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _updateEdgeBleedMask();
+        return false;
+      },
+      child: SingleChildScrollView(
+        controller: _controller,
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: widget.padding ?? EdgeInsets.zero,
+        child: widget.child,
+      ),
+    );
     return Listener(
       onPointerSignal: _handlePointerSignal,
       child: ScrollConfiguration(
         behavior: behavior,
-        child: SingleChildScrollView(
-          controller: _controller,
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(vertical: 1),
-          child: widget.child,
-        ),
+        child: hasHorizontalInset
+            ? ClipRect(
+                clipper: const _HorizontalScrollShadowClipper(
+                  verticalBleed: _verticalShadowBleed,
+                  leftBleed: 0.0,
+                  rightBleed: 0.0,
+                ),
+                child: scroller,
+              )
+            : ValueListenableBuilder<int>(
+                valueListenable: _edgeBleedMask,
+                child: scroller,
+                builder: (context, mask, cachedScroller) => ClipRect(
+                  clipper: _HorizontalScrollShadowClipper(
+                    verticalBleed: _verticalShadowBleed,
+                    leftBleed: (mask & 1) != 0
+                        ? _horizontalEdgeShadowBleed
+                        : 0.0,
+                    rightBleed: (mask & 2) != 0
+                        ? _horizontalEdgeShadowBleed
+                        : 0.0,
+                  ),
+                  child: cachedScroller,
+                ),
+              ),
       ),
     );
   }
+}
+
+/// 仅裁剪横向滚动视口左右溢出内容，上下方向（及未溢出首尾端）保留阴影扩散空间。
+class _HorizontalScrollShadowClipper extends CustomClipper<Rect> {
+  final double verticalBleed;
+  final double leftBleed;
+  final double rightBleed;
+
+  const _HorizontalScrollShadowClipper({
+    required this.verticalBleed,
+    required this.leftBleed,
+    required this.rightBleed,
+  });
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -leftBleed,
+    -verticalBleed,
+    size.width + rightBleed,
+    size.height + verticalBleed,
+  );
+
+  @override
+  bool shouldReclip(covariant _HorizontalScrollShadowClipper oldClipper) =>
+      oldClipper.verticalBleed != verticalBleed ||
+      oldClipper.leftBleed != leftBleed ||
+      oldClipper.rightBleed != rightBleed;
 }

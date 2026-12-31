@@ -81,6 +81,7 @@ export const ALL_SCOPES = new Set(['prompt_library', ...DOCUMENT_SCOPES]);
 /** @type {readonly string[]} */
 export const WORKER_CAPABILITIES = [
   'prompt_library',
+  'prompt_style_params',
   'prompt_inbox',
   'agent_bundle',
   'preferences',

@@ -5,6 +5,7 @@ import {
   MAX_PULL_PAGE_LIMIT,
   MAX_PULL_RESPONSE_BYTES,
   PROTOCOL_VERSION,
+  WORKER_CAPABILITIES,
 } from './constants.js';
 import {
   ensureSchema,
@@ -666,7 +667,7 @@ export async function handleV2Pull(request, env) {
 
   const serverTime = new Date().toISOString();
   const envelopePrefix =
-    `{"ok":true,"protocolVersion":${PROTOCOL_VERSION},"namespace":${JSON.stringify(namespace)}` +
+    `{"ok":true,"protocolVersion":${PROTOCOL_VERSION},"capabilities":${JSON.stringify(WORKER_CAPABILITIES)},"namespace":${JSON.stringify(namespace)}` +
     `,"scopes":{`;
   const envelopeSuffix = `},"serverTime":${JSON.stringify(serverTime)}}`;
 

@@ -6,14 +6,14 @@ import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart'
 
 /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
 class CanvasTopOverlayWrapper extends StatelessWidget {
-  final CurvedAnimation historyOpacityCurve;
+  final bool targetShowSidebar;
   final Animation<double> opacityAnimation;
   final bool compact;
   final Widget child;
 
   const CanvasTopOverlayWrapper({
     super.key,
-    required this.historyOpacityCurve,
+    required this.targetShowSidebar,
     required this.opacityAnimation,
     required this.compact,
     required this.child,
@@ -22,12 +22,8 @@ class CanvasTopOverlayWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!compact) return child;
-    return AnimatedBuilder(
-      animation: historyOpacityCurve,
-      builder: (context, innerChild) => IgnorePointer(
-        ignoring: historyOpacityCurve.value > 0.05,
-        child: innerChild,
-      ),
+    return IgnorePointer(
+      ignoring: targetShowSidebar,
       child: FadeTransition(opacity: opacityAnimation, child: child),
     );
   }
@@ -93,31 +89,42 @@ class CanvasHistoryButtonOverlay extends StatelessWidget {
   }
 }
 
-/// 移动端历史浮岛展开时的轻暗遮罩 (点击外部任意空白一键收起)
+/// 移动端历史浮岛展开时的轻暗遮罩 (点击外部任意空白一键收起，纯合成层渐显零逐帧重建)
 class CanvasHistoryScrimOverlay extends StatelessWidget {
+  final AnimationController historyController;
   final CurvedAnimation historyOpacityCurve;
+  final bool targetShowSidebar;
   final VoidCallback onDismiss;
 
   const CanvasHistoryScrimOverlay({
     super.key,
+    required this.historyController,
     required this.historyOpacityCurve,
+    required this.targetShowSidebar,
     required this.onDismiss,
   });
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: historyOpacityCurve,
-      builder: (context, _) {
-        final t = historyOpacityCurve.value.clamp(0.0, 1.0);
-        if (t <= 0.001) return const SizedBox.shrink();
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onDismiss,
+      animation: historyController,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onDismiss,
+        child: FadeTransition(
+          opacity: historyOpacityCurve,
           child: ColoredBox(
-            color: AppChromeColors.black.withValues(alpha: 0.18 * t),
+            color: AppChromeColors.black.withValues(
+              alpha: AppOpacity.tintStrong,
+            ),
           ),
-        );
+        ),
+      ),
+      builder: (context, cachedScrim) {
+        if (historyController.value <= 0.001 && !targetShowSidebar) {
+          return const SizedBox.shrink();
+        }
+        return IgnorePointer(ignoring: !targetShowSidebar, child: cachedScrim!);
       },
     );
   }

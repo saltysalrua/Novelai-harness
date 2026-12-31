@@ -22,6 +22,7 @@ import { isValidSha256, normalizeIsoString } from './http.js';
  * @property {string} prefixPrompt
  * @property {string} suffixPrompt
  * @property {string} styleParamsJson
+ * @property {boolean} preserveExistingStyleParams
  * @property {string} tagsJson
  * @property {number} isFavorite
  * @property {number} isBuiltin
@@ -733,8 +734,11 @@ function validatePushEntry(raw, fallbackIso) {
     isStyle && typeof raw.prefixPrompt === 'string' ? raw.prefixPrompt : '';
   const suffixPrompt =
     isStyle && typeof raw.suffixPrompt === 'string' ? raw.suffixPrompt : '';
+  const hasStyleParamsField = Object.hasOwn(raw, 'styleParams');
   const styleParams =
     isStyle && deletedAt === null ? sanitizeStyleParams(raw.styleParams) : {};
+  const preserveExistingStyleParams =
+    isStyle && deletedAt === null && !hasStyleParamsField;
 
   const characterPrompts =
     deletedAt === null ? sanitizeCharacterPrompts(raw.characterPrompts) : [];
@@ -784,6 +788,7 @@ function validatePushEntry(raw, fallbackIso) {
       prefixPrompt,
       suffixPrompt,
       styleParamsJson: JSON.stringify(styleParams),
+      preserveExistingStyleParams,
       tagsJson: JSON.stringify(tags),
       isFavorite: raw.isFavorite ? 1 : 0,
       isBuiltin: raw.isBuiltin ? 1 : 0,

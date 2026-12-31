@@ -167,6 +167,7 @@ export async function handleGetSync(url, env) {
   ) {
     return jsonResponse({
       ok: true,
+      capabilities: WORKER_CAPABILITIES,
       namespace,
       revision: currentRev,
       unchanged: true,
@@ -187,6 +188,7 @@ export async function handleGetSync(url, env) {
   const { results } = await query.all();
   return jsonResponse({
     ok: true,
+    capabilities: WORKER_CAPABILITIES,
     namespace,
     revision: currentRev,
     unchanged: false,
@@ -299,6 +301,7 @@ export async function handlePushSync(request, env) {
 
   return jsonResponse({
     ok: true,
+    capabilities: WORKER_CAPABILITIES,
     namespace,
     mode,
     revision: result.revision,

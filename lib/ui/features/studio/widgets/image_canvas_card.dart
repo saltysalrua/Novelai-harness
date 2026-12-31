@@ -492,6 +492,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
               selectedImage: selectedImage,
               stream: _stream,
               maxHeight: trayMaxHeight,
+              compact: widget.compact,
               revealOpacity: _historyOpacityCurve,
               onClose: () => _setHistoryOpen(false),
             ),
@@ -588,7 +589,7 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                       left: 0,
                       right: 0,
                       child: CanvasTopOverlayWrapper(
-                        historyOpacityCurve: _historyOpacityCurve,
+                        targetShowSidebar: _targetShowSidebar,
                         opacityAnimation: _topOverlayOpacityAnimation,
                         compact: widget.compact,
                         child: widget.topOverlay!,
@@ -612,7 +613,9 @@ class _ImageCanvasCardState extends State<ImageCanvasCard>
                   if (widget.compact)
                     Positioned.fill(
                       child: CanvasHistoryScrimOverlay(
+                        historyController: _historyController,
                         historyOpacityCurve: _historyOpacityCurve,
+                        targetShowSidebar: _targetShowSidebar,
                         onDismiss: () => _setHistoryOpen(false),
                       ),
                     ),

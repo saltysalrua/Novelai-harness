@@ -4463,9 +4463,17 @@ class _TestCloudSyncAdapter implements CloudSyncHost {
 }
 
 class _FakeV2CloudSyncServer {
-  _FakeV2CloudSyncServer({required this.expectedToken});
+  _FakeV2CloudSyncServer({
+    required this.expectedToken,
+    this.stripStyleParams = false,
+    this.truncateTimestampsToMs = false,
+    this.capabilities,
+  });
 
   final String expectedToken;
+  final bool stripStyleParams;
+  final bool truncateTimestampsToMs;
+  final List<String>? capabilities;
   final Map<String, int> scopeRevs = {};
   final Map<String, Map<String, Map<String, dynamic>>> entriesByNs = {};
   final Map<String, Map<String, Map<String, dynamic>>> docsByNsScope = {};
@@ -4528,6 +4536,7 @@ class _FakeV2CloudSyncServer {
       return _json({
         'ok': true,
         'protocolVersion': 2,
+        if (capabilities != null) 'capabilities': capabilities,
         'namespace': ns,
         'scopes': outScopes,
         'serverTime': DateTime.now().toUtc().toIso8601String(),
@@ -4548,6 +4557,23 @@ class _FakeV2CloudSyncServer {
         final nsMap = entriesByNs.putIfAbsent(ns, () => {});
         for (final item in entries) {
           final m = Map<String, dynamic>.from(item as Map);
+          if (stripStyleParams) {
+            m.remove('styleParams');
+          }
+          if (truncateTimestampsToMs) {
+            for (final tsKey in const ['createdAt', 'updatedAt', 'deletedAt']) {
+              final rawTs = m[tsKey];
+              if (rawTs is String) {
+                final parsed = DateTime.tryParse(rawTs)?.toUtc();
+                if (parsed != null) {
+                  m[tsKey] = DateTime.fromMillisecondsSinceEpoch(
+                    parsed.millisecondsSinceEpoch,
+                    isUtc: true,
+                  ).toIso8601String();
+                }
+              }
+            }
+          }
           m['revision'] = nextRev;
           nsMap[m['id'] as String] = m;
         }
@@ -4583,6 +4609,7 @@ class _FakeV2CloudSyncServer {
       return _json({
         'ok': true,
         'protocolVersion': 2,
+        if (capabilities != null) 'capabilities': capabilities,
         'namespace': ns,
         'scopes': resScopes,
         'serverTime': DateTime.now().toUtc().toIso8601String(),
@@ -6596,6 +6623,201 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
         );
         final diffs = CloudSyncCodecs.diffPromptEntry(localRec, remoteRec);
         expect(diffs.any((d) => d.field == '画风参数'), isTrue);
+      },
+    );
+
+    test(
+      'preserves local styleParams and warns when outdated Worker strips styleParams on v2 sync',
+      () async {
+        // Simulates a pre-styleParams Cloudflare Worker: no prompt_style_params
+        // capability, strips styleParams on push, and truncates timestamps to ms.
+        final legacyServer = _FakeV2CloudSyncServer(
+          expectedToken: 'tok-legacy-style',
+          stripStyleParams: true,
+          truncateTimestampsToMs: true,
+        );
+        final dirA = await Directory.systemTemp.createTemp('legacy_style_a_');
+        final dirB = await Directory.systemTemp.createTemp('legacy_style_b_');
+        addTearDown(() async {
+          await dirA.delete(recursive: true);
+          await dirB.delete(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirB.path);
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: legacyServer.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: legacyServer.client,
+        );
+        final adapterA = _TestCloudSyncAdapter(config: const AppConfig());
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-legacy-style',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.promptLibrary},
+        );
+
+        const styleParams = PromptLibraryStyleParams(
+          ucPresetKey: 'Light',
+          qualityPreset: 'Light',
+          model: NaiModel.v5Full,
+          effort: NaiEffort.high,
+          sampler: NaiSampler.kEulerAncestral,
+          noiseSchedule: NoiseSchedule.karras,
+          steps: 28,
+          scale: 6.5,
+          cfgRescale: 0.2,
+        );
+        // Microsecond precision matches DateTime.now() on Windows/Android.
+        final t1 = DateTime.utc(2026, 12, 31, 10, 0, 0, 123, 456);
+        await libA.addEntry(
+          PromptComboEntry(
+            id: 'style_legacy_1',
+            title: '水彩画风',
+            category: PromptComboCategories.style,
+            prefixPrompt: 'watercolor',
+            styleParams: styleParams,
+            createdAt: t1,
+            updatedAt: t1,
+          ),
+        );
+
+        // Step 1: Device A pushes to outdated Worker -> Worker strips styleParams.
+        final pushRes = await svcA.sync(cfg, adapter: adapterA);
+        expect(
+          pushRes.warnings.any((w) => w.contains('npm run deploy')),
+          isTrue,
+        );
+
+        // Step 2: Device A resets cursor (or receives echo) and pulls same-ms entry ->
+        // MUST NOT wipe local styleParams!
+        final stateA = await libA.loadCloudSyncState();
+        await libA.saveCloudSyncState(
+          stateA.copyWith(scopeRevisions: const {'prompt_library': 0}),
+        );
+        final echoRes = await svcA.sync(cfg, adapter: adapterA);
+        expect(
+          echoRes.warnings.any((w) => w.contains('npm run deploy')),
+          isTrue,
+        );
+        final afterEcho = await libA.loadEntries();
+        expect(afterEcho.single.styleParams, equals(styleParams));
+
+        // Step 3: Device B pulls (missing styleParams from old Worker), edits title later,
+        // and pushes back. When Device A merges, Device A must adopt the new title
+        // WITHOUT wiping its local styleParams!
+        await svcB.sync(cfg, adapter: adapterB);
+        final bEntry = (await libB.loadEntries()).single;
+        final t2 = t1.add(const Duration(minutes: 2));
+        await libB.updateEntry(
+          bEntry.copyWith(title: '水彩画风 v2', updatedAt: t2),
+        );
+        await svcB.sync(cfg, adapter: adapterB);
+
+        final mergeRes = await svcA.sync(cfg, adapter: adapterA);
+        expect(
+          mergeRes.warnings.any((w) => w.contains('npm run deploy')),
+          isTrue,
+        );
+        final afterMerge = await libA.loadEntries();
+        expect(afterMerge.single.title, '水彩画风 v2');
+        expect(afterMerge.single.styleParams, equals(styleParams));
+      },
+    );
+
+    test(
+      'syncs intentional styleParams clear and avoids microsecond drift when Worker advertises prompt_style_params',
+      () async {
+        final modernServer = _FakeV2CloudSyncServer(
+          expectedToken: 'tok-modern-style',
+          stripStyleParams: false,
+          truncateTimestampsToMs: true,
+          capabilities: const [
+            'prompt_library',
+            'batch_v2',
+            'prompt_style_params',
+          ],
+        );
+        final dirA = await Directory.systemTemp.createTemp('modern_style_a_');
+        final dirB = await Directory.systemTemp.createTemp('modern_style_b_');
+        addTearDown(() async {
+          await dirA.delete(recursive: true);
+          await dirB.delete(recursive: true);
+        });
+
+        final libA = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirA.path);
+        final libB = PromptLibraryService.forTesting()
+          ..setCustomStorageDirectory(dirB.path);
+        final svcA = CloudSyncService(
+          libraryService: libA,
+          httpClient: modernServer.client,
+        );
+        final svcB = CloudSyncService(
+          libraryService: libB,
+          httpClient: modernServer.client,
+        );
+        final adapterA = _TestCloudSyncAdapter(config: const AppConfig());
+        final adapterB = _TestCloudSyncAdapter(config: const AppConfig());
+        const cfg = CloudSyncConfig(
+          endpoint: 'https://sync.example.com',
+          token: 'tok-modern-style',
+          namespace: 'default',
+          enabledScopes: {CloudSyncScope.promptLibrary},
+        );
+
+        const styleParams = PromptLibraryStyleParams(
+          model: NaiModel.v5Full,
+          steps: 24,
+          scale: 5.5,
+        );
+        final t1 = DateTime.utc(2026, 12, 31, 11, 0, 0, 321, 654);
+        await libA.addEntry(
+          PromptComboEntry(
+            id: 'style_modern_1',
+            title: '厚涂画风',
+            category: PromptComboCategories.style,
+            prefixPrompt: 'impasto',
+            styleParams: styleParams,
+            createdAt: t1,
+            updatedAt: t1,
+          ),
+        );
+
+        final resA1 = await svcA.sync(cfg, adapter: adapterA);
+        expect(resA1.warnings, isEmpty);
+
+        // Full re-pull on Device A must be a clean noop despite microsecond local DateTime.
+        final stateA = await libA.loadCloudSyncState();
+        await libA.saveCloudSyncState(
+          stateA.copyWith(scopeRevisions: const {'prompt_library': 0}),
+        );
+        final noopPlan = await svcA.previewSync(cfg, adapter: adapterA);
+        expect(noopPlan.items, isEmpty);
+
+        // Device B pulls styleParams intact, intentionally clears it, and pushes.
+        await svcB.sync(cfg, adapter: adapterB);
+        final bEntry = (await libB.loadEntries()).single;
+        expect(bEntry.styleParams, equals(styleParams));
+        await libB.updateEntry(
+          bEntry.copyWith(
+            clearStyleParams: true,
+            updatedAt: t1.add(const Duration(minutes: 1)),
+          ),
+        );
+        await svcB.sync(cfg, adapter: adapterB);
+
+        // Device A pulls the intentional clear from the modern Worker.
+        await svcA.sync(cfg, adapter: adapterA);
+        final afterClear = await libA.loadEntries();
+        expect(afterClear.single.styleParams, isNull);
       },
     );
   });
