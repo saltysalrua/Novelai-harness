@@ -551,6 +551,10 @@ class _SemanticSearchSettingsSectionState
                             actionLabel: _testingEmbed
                                 ? l10n.settingsSemanticTesting
                                 : l10n.settingsSemanticTestButton,
+                            actionStableLabels: <String>[
+                              l10n.settingsSemanticTestButton,
+                              l10n.settingsSemanticTesting,
+                            ],
                             actionLoading: _testingEmbed,
                             onActionPressed: _testingEmbed
                                 ? null
@@ -614,6 +618,10 @@ class _SemanticSearchSettingsSectionState
                       label: _syncingVectors
                           ? l10n.settingsSemanticSyncing
                           : l10n.cloudSyncQuickSyncNow,
+                      stableLabels: <String>[
+                        l10n.cloudSyncQuickSyncNow,
+                        l10n.settingsSemanticSyncing,
+                      ],
                       height: AppFormMetrics.controlHeight,
                       isLoading: _syncingVectors,
                       onPressed: _syncingVectors ? null : _syncLibraryVectors,
@@ -754,6 +762,10 @@ class _SemanticSearchSettingsSectionState
                             actionLabel: _testingRerank
                                 ? l10n.settingsSemanticTesting
                                 : l10n.settingsSemanticTestButton,
+                            actionStableLabels: <String>[
+                              l10n.settingsSemanticTestButton,
+                              l10n.settingsSemanticTesting,
+                            ],
                             actionLoading: _testingRerank,
                             onActionPressed: _testingRerank
                                 ? null

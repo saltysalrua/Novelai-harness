@@ -338,6 +338,10 @@ class _VibeReferenceCard extends StatelessWidget {
             children: [
               AppActionButton(
                 label: isEncoding ? l10n.vibeEncodingNow : l10n.vibeEncodeNow,
+                stableLabels: <String>[
+                  l10n.vibeEncodeNow,
+                  l10n.vibeEncodingNow,
+                ],
                 icon: Icons.memory_rounded,
                 variant: AppActionButtonVariant.tonal,
                 isLoading: isEncoding,

@@ -70,6 +70,10 @@ class AppToolChip extends StatefulWidget {
   /// 悬浮提示文案
   final String? tooltip;
 
+  /// 按钮在不同切换态下可能展示的候选文案列表；
+  /// 传入后按最宽候选文案与加粗字重锁定文本槽位宽，防止点击切换态宽度抖动。
+  final List<String>? stableLabels;
+
   /// 可选移动端触感反馈档位，默认 [AppHapticTier.selection]
   final AppHapticTier hapticTier;
 
@@ -92,6 +96,7 @@ class AppToolChip extends StatefulWidget {
     this.unselectedForegroundColor,
     this.borderColor,
     this.tooltip,
+    this.stableLabels,
     this.hapticTier = AppHapticTier.selection,
   });
 
@@ -188,6 +193,21 @@ class _AppToolChipState extends State<AppToolChip> {
       AppMotionDurations.quick,
     );
 
+    final labelCandidates = <String>[
+      if (widget.label.isNotEmpty) widget.label,
+      ...?widget.stableLabels,
+    ];
+    // 始终按选中态 FontWeight.w600 及候选文案锁定文本槽位宽，
+    // 避免点击选中/取消选中或切换文案时按钮实际宽度抖动。
+    final double? lockedLabelWidth = labelCandidates.isNotEmpty
+        ? AppIconLabel.measureMaxTextWidth(
+            context,
+            labels: labelCandidates,
+            style: TextStyle(fontSize: widget.fontSize, height: 1.2),
+            maxFontWeight: FontWeight.w600,
+          )
+        : null;
+
     final labelChild = TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: fgColor),
       duration: animDuration,
@@ -207,6 +227,7 @@ class _AppToolChipState extends State<AppToolChip> {
                 )
               : null,
           label: widget.label,
+          minLabelWidth: lockedLabelWidth,
           gap: AppSpacing.xs,
           style: TextStyle(
             fontSize: widget.fontSize,

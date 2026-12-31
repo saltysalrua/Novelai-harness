@@ -443,6 +443,8 @@ class AppInputActionRow extends StatelessWidget {
   final String? actionLabel;
   final IconData? actionIcon;
   final AppActionButtonVariant actionVariant;
+  final List<String>? actionStableLabels;
+  final double? actionWidth;
   final bool actionLoading;
   final VoidCallback? onActionPressed;
   final bool showAction;
@@ -459,6 +461,8 @@ class AppInputActionRow extends StatelessWidget {
     this.actionLabel,
     this.actionIcon,
     this.actionVariant = AppActionButtonVariant.outlined,
+    this.actionStableLabels,
+    this.actionWidth,
     this.actionLoading = false,
     this.onActionPressed,
     this.showAction = true,
@@ -485,7 +489,9 @@ class AppInputActionRow extends StatelessWidget {
             icon: actionIcon,
             label: actionLabel!,
             variant: actionVariant,
+            width: actionWidth,
             height: AppFormMetrics.controlHeight,
+            stableLabels: actionStableLabels,
             isLoading: actionLoading,
             onPressed: onActionPressed,
           ),

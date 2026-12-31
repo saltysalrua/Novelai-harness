@@ -83,6 +83,10 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                       label: _showOrganizerLogs
                           ? l10n.libraryInboxHideLogs
                           : l10n.libraryInboxViewLogs,
+                      stableLabels: <String>[
+                        l10n.libraryInboxViewLogs,
+                        l10n.libraryInboxHideLogs,
+                      ],
                       variant: AppActionButtonVariant.outlined,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.smMd,
@@ -166,6 +170,10 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
                   : Icons.terminal_rounded,
               iconSize: 15,
               label: label,
+              stableLabels: <String>[
+                l10n.libraryInboxViewLogs,
+                l10n.libraryInboxHideLogs,
+              ],
               variant: AppActionButtonVariant.outlined,
               isLoading: running && !_showOrganizerLogs,
               padding: const EdgeInsets.symmetric(
@@ -221,6 +229,10 @@ extension _PromptLibraryToolbarControls on _PromptLibraryViewState {
           icon: Icons.cloud_sync_outlined,
           iconSize: 15,
           label: syncing ? l10n.librarySyncingLabel : l10n.librarySyncButton,
+          stableLabels: <String>[
+            l10n.librarySyncButton,
+            l10n.librarySyncingLabel,
+          ],
           variant: AppActionButtonVariant.outlined,
           isLoading: syncing,
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 0),

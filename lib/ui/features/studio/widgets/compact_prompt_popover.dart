@@ -612,6 +612,10 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
                         label: character.enabled
                             ? l10n.charPromptEnable
                             : l10n.charPromptDisable,
+                        stableLabels: <String>[
+                          l10n.charPromptEnable,
+                          l10n.charPromptDisable,
+                        ],
                         fontSize: 11,
                         iconSize: 12,
                         height: 24,

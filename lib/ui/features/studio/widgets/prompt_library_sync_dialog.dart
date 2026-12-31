@@ -537,6 +537,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                   label: syncing
                       ? l10n.librarySyncingLabel
                       : l10n.librarySyncMergeMenu,
+                  stableLabels: <String>[
+                    l10n.librarySyncMergeMenu,
+                    l10n.librarySyncingLabel,
+                  ],
                   height: AppFormMetrics.controlHeight,
                   variant: AppActionButtonVariant.primary,
                   isLoading: syncing,
@@ -595,6 +599,10 @@ class _PromptLibrarySyncDialogState extends State<PromptLibrarySyncDialog> {
                 label: _testing
                     ? l10n.librarySyncTesting
                     : l10n.librarySyncTestConnection,
+                stableLabels: <String>[
+                  l10n.librarySyncTestConnection,
+                  l10n.librarySyncTesting,
+                ],
                 variant: AppActionButtonVariant.outlined,
                 isLoading: _testing,
                 padding: const EdgeInsets.symmetric(

@@ -61,8 +61,15 @@ class AppActionButton extends StatefulWidget {
   /// 自定义内边距，未指定时使用紧凑默认内边距
   final EdgeInsetsGeometry? padding;
 
+  /// 可选固定宽度 (传入时直接锁定按钮外框宽)
+  final double? width;
+
   /// 可选固定高度 (传入时覆写默认最小高度，便于与同排胶囊按钮等高对齐)
   final double? height;
+
+  /// 按钮在不同交互/加载态下可能展示的候选文案列表；
+  /// 传入后自动按最宽候选文案与加粗字重锁定文本槽位宽，防止点击或动画期按钮伸缩。
+  final List<String>? stableLabels;
 
   /// 是否显示加载态旋转指示器 (同时禁用点击)
   final bool isLoading;
@@ -82,7 +89,9 @@ class AppActionButton extends StatefulWidget {
     this.iconSize = 15,
     this.radius = AppRadius.md,
     this.padding,
+    this.width,
     this.height,
+    this.stableLabels,
     this.isLoading = false,
     this.hapticTier,
     this.autofocus = false,
@@ -231,31 +240,50 @@ class _AppActionButtonState extends State<AppActionButton> {
 
     final text = AppTextSwap(
       text: widget.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      alignment: Alignment.center,
       enableBlur: false,
       style: textStyle,
     );
 
+    final double? lockedLabelWidth =
+        widget.width == null &&
+            widget.stableLabels != null &&
+            widget.stableLabels!.isNotEmpty
+        ? AppIconLabel.measureMaxTextWidth(
+            context,
+            labels: <String>[widget.label, ...widget.stableLabels!],
+            style: textStyle,
+            maxFontWeight: FontWeight.w600,
+          )
+        : null;
+
+    Widget buildLoader() {
+      final dotSize = (widget.iconSize * 0.15).clamp(1.2, 3.0);
+      final gap = (widget.iconSize * 0.10).clamp(0.8, 2.0);
+      return SizedBox(
+        key: const ValueKey('loading'),
+        width: widget.iconSize,
+        height: widget.iconSize,
+        child: Center(
+          child: AppMatrixDotLoader(
+            variant: AppMatrixDotVariant.orbit,
+            rounded: true,
+            dotSize: dotSize,
+            gap: gap,
+            activeColor: foreground,
+            baseColor: foreground.withValues(alpha: 0.28),
+          ),
+        ),
+      );
+    }
+
     Widget? leading;
-    if (widget.isLoading || widget.icon != null) {
+    if (widget.icon != null) {
       final Widget rawIcon;
       if (widget.isLoading) {
-        final dotSize = (widget.iconSize * 0.15).clamp(1.2, 3.0);
-        final gap = (widget.iconSize * 0.10).clamp(0.8, 2.0);
-        rawIcon = SizedBox(
-          key: const ValueKey('loading'),
-          width: widget.iconSize,
-          height: widget.iconSize,
-          child: Center(
-            child: AppMatrixDotLoader(
-              variant: AppMatrixDotVariant.orbit,
-              rounded: true,
-              dotSize: dotSize,
-              gap: gap,
-              activeColor: foreground,
-              baseColor: foreground.withValues(alpha: 0.28),
-            ),
-          ),
-        );
+        rawIcon = buildLoader();
       } else if (_isDoneIcon(widget.icon)) {
         rawIcon = AppSuccessCheck(
           key: ValueKey<IconData>(widget.icon!),
@@ -311,15 +339,50 @@ class _AppActionButtonState extends State<AppActionButton> {
                 vertical: AppSpacing.sm,
               ));
 
-    final innerContent = leading != null
+    final Widget textSlot = lockedLabelWidth != null && lockedLabelWidth > 0
+        ? ConstrainedBox(
+            constraints: BoxConstraints(minWidth: lockedLabelWidth),
+            child: text,
+          )
+        : text;
+
+    // 无图标按钮进入加载态时原地覆盖居中指示器，不动态插入前导槽位以免按钮突然变宽
+    final Widget innerContent = leading != null
         ? AppIconLabel(
             leading: leading,
             label: widget.label,
             labelWidget: text,
+            minLabelWidth: lockedLabelWidth,
             gap: AppSpacing.xs,
             style: textStyle,
           )
-        : text;
+        : Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedOpacity(
+                opacity: widget.isLoading ? 0.0 : 1.0,
+                duration: AppMotion.resolveDuration(
+                  context,
+                  AppMotionDurations.quick,
+                ),
+                curve: AppMotionCurves.smoothOut,
+                child: textSlot,
+              ),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Center(
+                    child: AppIconSwap(
+                      swapKey: widget.isLoading,
+                      enableBlur: false,
+                      child: widget.isLoading
+                          ? buildLoader()
+                          : const SizedBox.shrink(key: ValueKey('idle')),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
 
     final List<BoxShadow> boxShadow = switch (widget.variant) {
       AppActionButtonVariant.outlined when visuallyActive =>
@@ -331,6 +394,7 @@ class _AppActionButtonState extends State<AppActionButton> {
     final surface = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
       curve: AppMotionCurves.smoothOut,
+      width: widget.width,
       height: widget.height,
       constraints: widget.height != null
           ? BoxConstraints(minHeight: widget.height!, maxHeight: widget.height!)

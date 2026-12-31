@@ -835,6 +835,10 @@ class _ModelsSettingsTabState extends State<ModelsSettingsTab> {
                     label: _draft.isFetchingModels
                         ? l10n.settingsFetchingModels
                         : l10n.settingsFetchModelsOnline,
+                    stableLabels: <String>[
+                      l10n.settingsFetchModelsOnline,
+                      l10n.settingsFetchingModels,
+                    ],
                     iconSize: 14,
                     height: AppFormMetrics.toolbarHeight,
                     isLoading: _draft.isFetchingModels,

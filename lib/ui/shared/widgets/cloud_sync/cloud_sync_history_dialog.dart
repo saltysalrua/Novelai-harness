@@ -774,6 +774,10 @@ class _CloudSyncHistoryViewState extends State<CloudSyncHistoryView> {
                         label: allExpanded
                             ? l10n.cloudSyncDiffCollapseAll
                             : l10n.cloudSyncDiffExpandAll,
+                        stableLabels: <String>[
+                          l10n.cloudSyncDiffExpandAll,
+                          l10n.cloudSyncDiffCollapseAll,
+                        ],
                         variant: AppActionButtonVariant.ghost,
                         height: 28,
                         iconSize: 14,

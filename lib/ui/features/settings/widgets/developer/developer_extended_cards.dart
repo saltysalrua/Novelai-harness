@@ -96,6 +96,7 @@ class _DeveloperLayoutChromeShowcaseState
           title: 'ResizableThreeSplitView & AppResizeDivider',
           trailing: AppActionButton(
             label: _leftCollapsed ? 'Expand L' : 'Collapse L',
+            stableLabels: const <String>['Expand L', 'Collapse L'],
             variant: AppActionButtonVariant.ghost,
             onPressed: () => setState(() => _leftCollapsed = !_leftCollapsed),
           ),
@@ -544,6 +545,7 @@ class _DeveloperMediaDialogsShowcaseState
             ),
             AppActionButton(
               label: _overlayVisible ? 'Hide Shell' : 'Show Shell',
+              stableLabels: const <String>['Show Shell', 'Hide Shell'],
               variant: AppActionButtonVariant.tonal,
               onPressed: () =>
                   setState(() => _overlayVisible = !_overlayVisible),
@@ -1348,6 +1350,7 @@ class _DeveloperViewportHudShowcaseState
             ),
             AppActionButton(
               label: _collapsed ? l10n.hudExpand : l10n.hudCollapse,
+              stableLabels: <String>[l10n.hudExpand, l10n.hudCollapse],
               icon: _collapsed
                   ? Icons.unfold_more_rounded
                   : Icons.unfold_less_rounded,

@@ -160,6 +160,7 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
             ),
             AppActionButton(
               label: _buttonLoading ? 'Loading' : 'Toggle Load',
+              stableLabels: const <String>['Toggle Load', 'Loading'],
               icon: Icons.cloud_upload_outlined,
               variant: AppActionButtonVariant.primary,
               isLoading: _buttonLoading,

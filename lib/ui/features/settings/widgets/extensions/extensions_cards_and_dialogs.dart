@@ -462,6 +462,9 @@ class _BatchSkillImportDialogState extends State<_BatchSkillImportDialog> {
         ),
         AppActionButton(
           label: l10n.skillBatchImportButton(_selectedIndices.length),
+          stableLabels: <String>[
+            l10n.skillBatchImportButton(widget.packages.length),
+          ],
           height: AppFormMetrics.controlHeight,
           variant: AppActionButtonVariant.primary,
           onPressed: _selectedIndices.isEmpty

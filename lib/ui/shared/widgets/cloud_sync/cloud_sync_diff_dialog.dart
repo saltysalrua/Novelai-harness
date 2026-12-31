@@ -472,6 +472,10 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
                             label: allExpanded
                                 ? l10n.cloudSyncDiffCollapseAll
                                 : l10n.cloudSyncDiffExpandAll,
+                            stableLabels: <String>[
+                              l10n.cloudSyncDiffExpandAll,
+                              l10n.cloudSyncDiffCollapseAll,
+                            ],
                             variant: AppActionButtonVariant.ghost,
                             height: 28,
                             iconSize: 14,
@@ -591,6 +595,10 @@ class _CloudSyncDiffDialogState extends State<CloudSyncDiffDialog> {
           label: activeCount > 0
               ? l10n.cloudSyncDiffConfirmWithCount(activeCount)
               : l10n.cloudSyncDiffConfirmButton,
+          stableLabels: <String>[
+            l10n.cloudSyncDiffConfirmButton,
+            l10n.cloudSyncDiffConfirmWithCount(items.length),
+          ],
           variant: AppActionButtonVariant.primary,
           onPressed: activeCount == 0
               ? null

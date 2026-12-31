@@ -236,6 +236,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                   builder: (context, progress, _) => AppActionButton(
                     icon: Icons.cloud_download_rounded,
                     label: progress.text,
+                    stableLabels: <String>[
+                      l10n.commonDownload,
+                      l10n.settingsDanbooruVectorIndexDownloading,
+                      '999.9 / 999.9 MB',
+                    ],
                     height: AppFormMetrics.toolbarHeight,
                     variant: installed
                         ? AppActionButtonVariant.outlined
@@ -248,6 +253,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                 AppActionButton(
                   icon: Icons.cloud_download_rounded,
                   label: l10n.commonDownload,
+                  stableLabels: <String>[
+                    l10n.commonDownload,
+                    l10n.settingsDanbooruVectorIndexDownloading,
+                    '999.9 / 999.9 MB',
+                  ],
                   height: AppFormMetrics.toolbarHeight,
                   variant: installed
                       ? AppActionButtonVariant.outlined
@@ -322,6 +332,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                     fillColor: colors.cardBackground,
                     actionIcon: Icons.link_rounded,
                     actionLabel: progress.text,
+                    actionStableLabels: <String>[
+                      l10n.commonDownload,
+                      l10n.settingsDanbooruVectorIndexDownloading,
+                      '999.9 / 999.9 MB',
+                    ],
                     actionLoading: true,
                     onActionPressed: null,
                   ),
@@ -335,6 +350,11 @@ class _DanbooruVectorPackDialogState extends State<DanbooruVectorPackDialog> {
                   fillColor: colors.cardBackground,
                   actionIcon: Icons.link_rounded,
                   actionLabel: l10n.commonDownload,
+                  actionStableLabels: <String>[
+                    l10n.commonDownload,
+                    l10n.settingsDanbooruVectorIndexDownloading,
+                    '999.9 / 999.9 MB',
+                  ],
                   actionLoading: false,
                   onActionPressed: _isBusy
                       ? null

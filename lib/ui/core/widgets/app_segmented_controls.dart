@@ -554,6 +554,20 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
                           ? Icon(item.icon, size: 13, color: currentFg)
                           : null,
                       label: item.label,
+                      minLabelWidth: widget.expand
+                          ? null
+                          : AppIconLabel.measureMaxTextWidth(
+                              context,
+                              labels: <String>[item.label],
+                              style: TextStyle(
+                                fontSize:
+                                    widget.variant == AppPillVariant.underline
+                                    ? 14
+                                    : 12,
+                                height: 1.2,
+                              ),
+                              maxFontWeight: FontWeight.w600,
+                            ),
                       gap: 4,
                       style: TextStyle(
                         fontSize: widget.variant == AppPillVariant.underline

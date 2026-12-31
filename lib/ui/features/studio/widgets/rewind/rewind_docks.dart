@@ -156,6 +156,11 @@ class RewindDesktopActionBar extends StatelessWidget {
               AppActionButton(
                 key: const ValueKey('rewind_confirm_button'),
                 label: actions.primaryLabel,
+                stableLabels: <String>[
+                  l10n.rewindContinueHereAction,
+                  l10n.rewindSwitchHereAction,
+                  l10n.rewindEditPromptAction,
+                ],
                 variant: AppActionButtonVariant.primary,
                 height: 32,
                 radius: AppRadius.pill,
@@ -223,6 +228,10 @@ class RewindCompactFloatingDock extends StatelessWidget {
                 label: actions.showSecondaryEdit
                     ? l10n.rewindEditPromptAction
                     : l10n.cancel,
+                stableLabels: <String>[
+                  l10n.rewindEditPromptAction,
+                  l10n.cancel,
+                ],
                 variant: AppActionButtonVariant.outlined,
                 height: 38,
                 radius: AppRadius.pill,

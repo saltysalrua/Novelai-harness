@@ -5,6 +5,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_copy_feedback_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -266,18 +267,34 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
                               ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
-                      AppTextSwap(
-                        text: isCopied
-                            ? (context.maybeL10n?.commonCopied ?? '已复制')
-                            : (widget.copyLabel ??
-                                  context.maybeL10n?.copy ??
-                                  '复制'),
-                        enableBlur: false,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: isCopied ? colors.success : colors.primary,
-                        ),
+                      Builder(
+                        builder: (context) {
+                          final idleLabel =
+                              widget.copyLabel ??
+                              context.maybeL10n?.copy ??
+                              '复制';
+                          final copiedLabel =
+                              context.maybeL10n?.commonCopied ?? '已复制';
+                          final labelStyle = TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isCopied ? colors.success : colors.primary,
+                          );
+                          final lockedWidth = AppIconLabel.measureMaxTextWidth(
+                            context,
+                            labels: <String>[idleLabel, copiedLabel],
+                            style: labelStyle,
+                          );
+                          return ConstrainedBox(
+                            constraints: BoxConstraints(minWidth: lockedWidth),
+                            child: AppTextSwap(
+                              text: isCopied ? copiedLabel : idleLabel,
+                              alignment: Alignment.center,
+                              enableBlur: false,
+                              style: labelStyle,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

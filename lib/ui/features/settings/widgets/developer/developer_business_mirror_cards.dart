@@ -192,6 +192,7 @@ class _DeveloperSharedBusinessShowcaseState
           title: 'CloudSyncStatusCard',
           trailing: AppActionButton(
             label: _isSyncing ? 'Syncing' : 'Simulate',
+            stableLabels: const <String>['Simulate', 'Syncing'],
             variant: AppActionButtonVariant.ghost,
             onPressed: _runSyncDemo,
           ),
@@ -1080,6 +1081,7 @@ class _DeveloperStudioMirrorShowcaseState
               ),
               AppActionButton(
                 label: _retryCountdown > 0 ? '${_retryCountdown}s' : 'Retry',
+                stableLabels: const <String>['Retry', '3s'],
                 variant: AppActionButtonVariant.danger,
                 onPressed: _retryCountdown > 0 ? null : _triggerRetryCountdown,
               ),
@@ -1524,6 +1526,10 @@ class _DeveloperStudioControlsLibraryShowcaseState
                     label: _comboApplied
                         ? l10n.devBoardMirrorApplied
                         : l10n.devBoardMirrorApplyCombo,
+                    stableLabels: <String>[
+                      l10n.devBoardMirrorApplyCombo,
+                      l10n.devBoardMirrorApplied,
+                    ],
                     icon: _comboApplied
                         ? Icons.check_rounded
                         : Icons.auto_awesome_outlined,
@@ -2007,6 +2013,7 @@ class _DeveloperStudioChatMediaMirrorShowcaseState
                 AppToolChip(
                   icon: Icons.zoom_in_rounded,
                   label: '$_lightboxZoom%',
+                  stableLabels: const <String>['100%', '200%'],
                   isSelected: _lightboxZoom > 100,
                   onTap: () => setState(
                     () => _lightboxZoom = _lightboxZoom == 100 ? 200 : 100,

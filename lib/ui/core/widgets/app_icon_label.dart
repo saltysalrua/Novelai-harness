@@ -20,6 +20,9 @@ class AppIconLabel extends StatelessWidget {
   final MainAxisSize mainAxisSize;
   final MainAxisAlignment mainAxisAlignment;
 
+  /// 可选最小文本槽位宽度（用于动态切换文案或字重的按钮，锁定宽距避免抖动）
+  final double? minLabelWidth;
+
   const AppIconLabel({
     super.key,
     this.leading,
@@ -34,7 +37,42 @@ class AppIconLabel extends StatelessWidget {
     this.textAlign = TextAlign.start,
     this.mainAxisSize = MainAxisSize.min,
     this.mainAxisAlignment = MainAxisAlignment.start,
+    this.minLabelWidth,
   });
+
+  /// 测量单行候选文案在当前字体与缩放环境下的最大渲染宽度。
+  ///
+  /// 用于在点击或状态动画切换文案/字重时锁定按钮文本槽位宽度，防止实际尺寸跳动。
+  static double measureMaxTextWidth(
+    BuildContext context, {
+    required Iterable<String> labels,
+    required TextStyle style,
+    FontWeight? maxFontWeight,
+  }) {
+    final effectiveStyle = DefaultTextStyle.of(context).style
+        .merge(style)
+        .copyWith(
+          fontWeight: maxFontWeight ?? style.fontWeight,
+          leadingDistribution: TextLeadingDistribution.even,
+        );
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    var maxWidth = 0.0;
+    for (final text in labels) {
+      if (text.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: effectiveStyle),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      if (painter.width > maxWidth) {
+        maxWidth = painter.width;
+      }
+      painter.dispose();
+    }
+    return maxWidth.ceilToDouble();
+  }
 
   static final Map<_OpticalMetricKey, double> _offsetCache =
       <_OpticalMetricKey, double>{};
@@ -116,7 +154,7 @@ class AppIconLabel extends StatelessWidget {
         .merge(style)
         .copyWith(leadingDistribution: TextLeadingDistribution.even);
 
-    final Widget? textNode =
+    Widget? textNode =
         labelWidget ??
         (label.isNotEmpty
             ? Text(
@@ -127,6 +165,15 @@ class AppIconLabel extends StatelessWidget {
                 style: effectiveStyle,
               )
             : null);
+
+    if (textNode != null && minLabelWidth != null && minLabelWidth! > 0) {
+      textNode = ConstrainedBox(
+        constraints: BoxConstraints(minWidth: minLabelWidth!),
+        child: labelWidget != null
+            ? textNode
+            : Center(widthFactor: 1.0, child: textNode),
+      );
+    }
 
     if (leading == null && trailing == null) {
       return textNode ?? const SizedBox.shrink();

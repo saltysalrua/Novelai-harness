@@ -471,6 +471,10 @@ class _PromptComboApplyDialogState extends State<PromptComboApplyDialog> {
           label: allSelected
               ? l10n.librarySelectiveApplyUnselectAll
               : l10n.librarySelectiveApplySelectAll,
+          stableLabels: <String>[
+            l10n.librarySelectiveApplySelectAll,
+            l10n.librarySelectiveApplyUnselectAll,
+          ],
           variant: AppActionButtonVariant.ghost,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,

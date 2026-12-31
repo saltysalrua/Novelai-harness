@@ -10,6 +10,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_async_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -445,6 +446,18 @@ class InpaintCompactBottomStack extends StatelessWidget {
     final ctaEnabled = hasImage && !isExecuting && !isGenerating;
     final ctaBg = ctaEnabled ? colors.primary : colors.mutedBackground;
     final ctaFg = ctaEnabled ? colors.onPrimary : colors.textMuted;
+    final ctaTextStyle = TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      color: ctaFg,
+    );
+    final ctaLockedLabelWidth = AppIconLabel.measureMaxTextWidth(
+      context,
+      labels: isAiEdit
+          ? <String>[l10n.startAiEdit, l10n.dockAiEditing]
+          : <String>[l10n.startInpaint, l10n.dockInpainting, l10n.inpaintRetry],
+      style: ctaTextStyle,
+    );
 
     return Positioned(
       bottom: bottomSafeInset + 12,
@@ -633,40 +646,43 @@ class InpaintCompactBottomStack extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (isExecuting)
-                                    SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: Center(
-                                        child: AppMatrixDotLoader(
-                                          variant: AppMatrixDotVariant.orbit,
-                                          rounded: true,
-                                          dotSize: 2.0,
-                                          gap: 1.5,
-                                          baseColor: ctaFg.withValues(
-                                            alpha: 0.28,
-                                          ),
-                                          activeColor: ctaFg,
-                                        ),
-                                      ),
-                                    )
-                                  else
-                                    Icon(
-                                      isAiEdit
-                                          ? Icons.edit_outlined
-                                          : (hasResults
-                                                ? Icons.refresh_rounded
-                                                : Icons.auto_fix_high_outlined),
-                                      size: 15.5,
-                                      color: ctaFg,
+                                  SizedBox.square(
+                                    dimension: 15.5,
+                                    child: Center(
+                                      child: isExecuting
+                                          ? AppMatrixDotLoader(
+                                              variant:
+                                                  AppMatrixDotVariant.orbit,
+                                              rounded: true,
+                                              dotSize: 2.0,
+                                              gap: 1.5,
+                                              baseColor: ctaFg.withValues(
+                                                alpha: 0.28,
+                                              ),
+                                              activeColor: ctaFg,
+                                            )
+                                          : Icon(
+                                              isAiEdit
+                                                  ? Icons.edit_outlined
+                                                  : (hasResults
+                                                        ? Icons.refresh_rounded
+                                                        : Icons
+                                                              .auto_fix_high_outlined),
+                                              size: 15.5,
+                                              color: ctaFg,
+                                            ),
                                     ),
+                                  ),
                                   const SizedBox(width: 5),
-                                  Text(
-                                    ctaLabel,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: ctaFg,
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minWidth: ctaLockedLabelWidth,
+                                    ),
+                                    child: Text(
+                                      ctaLabel,
+                                      maxLines: 1,
+                                      textAlign: TextAlign.center,
+                                      style: ctaTextStyle,
                                     ),
                                   ),
                                 ],

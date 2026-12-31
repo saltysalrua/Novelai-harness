@@ -151,25 +151,30 @@ class _AppKeyValueRowState extends State<AppKeyValueRow>
                 ),
                 if (widget.copyable || isCopied) ...[
                   const SizedBox(width: AppSpacing.xs),
-                  AppIconSwap(
-                    swapKey: isCopied,
-                    enableBlur: false,
-                    child: isCopied
-                        ? AppSuccessCheck(
-                            key: const ValueKey('copied'),
-                            size: widget.fontSize,
-                            strokeWidth: 1.8,
-                            color: colors.success,
-                            bobDistance: 3.0,
-                          )
-                        : Icon(
-                            Icons.copy_rounded,
-                            key: const ValueKey('copy'),
-                            size: widget.fontSize - 1,
-                            color: colors.textMuted.withValues(
-                              alpha: AppOpacity.mutedHover,
-                            ),
-                          ),
+                  SizedBox.square(
+                    dimension: widget.fontSize,
+                    child: Center(
+                      child: AppIconSwap(
+                        swapKey: isCopied,
+                        enableBlur: false,
+                        child: isCopied
+                            ? AppSuccessCheck(
+                                key: const ValueKey('copied'),
+                                size: widget.fontSize,
+                                strokeWidth: 1.8,
+                                color: colors.success,
+                                bobDistance: 3.0,
+                              )
+                            : Icon(
+                                Icons.copy_rounded,
+                                key: const ValueKey('copy'),
+                                size: widget.fontSize - 1,
+                                color: colors.textMuted.withValues(
+                                  alpha: AppOpacity.mutedHover,
+                                ),
+                              ),
+                      ),
+                    ),
                   ),
                 ],
                 if (widget.trailing != null) ...[

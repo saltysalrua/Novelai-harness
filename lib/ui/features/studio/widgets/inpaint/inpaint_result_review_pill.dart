@@ -8,6 +8,7 @@ import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
@@ -105,6 +106,17 @@ class InpaintResultReviewPill extends StatelessWidget {
       required String label,
     }) {
       final selected = compareViewMode == mode;
+      final labelStyle = TextStyle(
+        fontSize: 11.5,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        color: selected ? colors.primary : colors.textSecondary,
+      );
+      final lockedLabelWidth = AppIconLabel.measureMaxTextWidth(
+        context,
+        labels: <String>[label],
+        style: labelStyle,
+        maxFontWeight: FontWeight.w700,
+      );
       return AppTactileSurface(
         key: key,
         tier: AppTactileTier.micro,
@@ -131,12 +143,13 @@ class InpaintResultReviewPill extends StatelessWidget {
                       : colors.primaryTint.withValues(alpha: 0)),
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? colors.primary : colors.textSecondary,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: lockedLabelWidth),
+            child: Text(
+              label,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: labelStyle,
             ),
           ),
         ),

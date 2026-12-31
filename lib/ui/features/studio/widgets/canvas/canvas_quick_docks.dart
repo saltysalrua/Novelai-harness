@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
@@ -96,6 +97,38 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
         final fgColor = (!isGenerating && estimatedCost == 0)
             ? context.colors.onPrimary
             : AppChromeColors.white;
+        final labelStyle = TextStyle(
+          fontSize: compact ? 12.5 : 13,
+          fontWeight: FontWeight.w600,
+          color: fgColor,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
+        final l10n = context.l10n;
+        final stableTotalSteps = viewModel.liveTotalSteps > 0
+            ? viewModel.liveTotalSteps
+            : 28;
+        final double? lockedLabelWidth = iconOnly
+            ? null
+            : AppIconLabel.measureMaxTextWidth(
+                context,
+                labels: compact
+                    ? <String>[
+                        label,
+                        l10n.canvasQuickGenerate,
+                        l10n.canvasQuickAbort,
+                        '$stableTotalSteps/$stableTotalSteps',
+                      ]
+                    : <String>[
+                        label,
+                        l10n.generateImage,
+                        l10n.abortGeneration,
+                        l10n.dockAbortWithSteps(
+                          stableTotalSteps,
+                          stableTotalSteps,
+                        ),
+                      ],
+                style: labelStyle,
+              );
 
         return AppTooltip(
           triggerMode: TooltipTriggerMode.longPress,
@@ -169,16 +202,15 @@ class _CanvasQuickGenerateButtonState extends State<CanvasQuickGenerateButton> {
                           ),
                           const SizedBox(width: 5),
                           ExcludeSemantics(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontSize: compact ? 12.5 : 13,
-                                fontWeight: FontWeight.w600,
-                                color: fgColor,
-                                fontFeatures: isGenerating
-                                    ? const [FontFeature.tabularFigures()]
-                                    : null,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minWidth: lockedLabelWidth ?? 0.0,
+                              ),
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                textAlign: TextAlign.center,
+                                style: labelStyle,
                               ),
                             ),
                           ),

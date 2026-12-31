@@ -140,8 +140,8 @@ class _BoardRectAnnotationOverlayState
 
           // 左上角编号图钉 (仅点击选中，不提供拉线)
           Positioned(
-            left: -11,
-            top: -11,
+            left: -12,
+            top: -12,
             child: _PinPortBadge(
               number: widget.index + 1,
               color: color,
@@ -413,7 +413,7 @@ class _BoardPointAnnotationOverlayState
         children: [
           Positioned(
             left: 0,
-            top: 0,
+            top: 1,
             child: GestureDetector(
               onPanStart: (_) {
                 widget.viewModel.board.selectAnnotationId(ann.id);
@@ -526,14 +526,14 @@ class _PinPortBadge extends StatelessWidget {
             AppMotionDurations.compactState,
           ),
           curve: AppMotion.resolveCurve(context, AppMotionCurves.out),
-          width: isActive ? 26 : 22,
-          height: isActive ? 26 : 22,
+          width: 24,
+          height: 24,
           decoration: BoxDecoration(
             color: isActive ? AppChromeColors.white : color,
             shape: BoxShape.circle,
             border: Border.all(
               color: isActive ? color : AppChromeColors.white,
-              width: isActive ? 2.5 : 1.8,
+              width: 2.0,
             ),
             boxShadow: AppShadows.overlayHandle,
           ),
@@ -541,7 +541,7 @@ class _PinPortBadge extends StatelessWidget {
           child: Text(
             '$number',
             style: TextStyle(
-              fontSize: isActive ? 12 : 11,
+              fontSize: 11.5,
               fontWeight: FontWeight.w800,
               color: isActive ? color : AppChromeColors.white,
             ),

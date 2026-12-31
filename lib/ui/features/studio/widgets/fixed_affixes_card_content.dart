@@ -216,6 +216,10 @@ class _BannedWordsCardState extends State<BannedWordsCard> {
                 label: enabled
                     ? l10n.charPromptEnabled
                     : l10n.charPromptDisabled,
+                stableLabels: <String>[
+                  l10n.charPromptEnabled,
+                  l10n.charPromptDisabled,
+                ],
                 isSelected: enabled,
                 height: 28,
                 radius: AppRadius.pill,

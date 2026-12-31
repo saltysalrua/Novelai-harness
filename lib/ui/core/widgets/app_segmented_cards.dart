@@ -285,6 +285,17 @@ class _SegmentedCardItemState<T> extends State<_SegmentedCardItem<T>> {
                             )
                           : null,
                       label: item.label,
+                      minLabelWidth: widget.expand
+                          ? null
+                          : AppIconLabel.measureMaxTextWidth(
+                              context,
+                              labels: <String>[item.label],
+                              style: TextStyle(
+                                fontSize: widget.fontSize,
+                                height: 1.2,
+                              ),
+                              maxFontWeight: FontWeight.w600,
+                            ),
                       gap: 5,
                       style: TextStyle(
                         fontSize: widget.fontSize,

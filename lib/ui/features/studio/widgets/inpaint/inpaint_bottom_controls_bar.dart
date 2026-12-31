@@ -445,6 +445,13 @@ class InpaintBottomActionCard extends StatelessWidget {
                           : (hasResults
                                 ? l10n.inpaintRetry
                                 : l10n.startInpaint)),
+                stableLabels: isAiEdit
+                    ? <String>[l10n.startAiEdit, l10n.dockAiEditing]
+                    : <String>[
+                        l10n.startInpaint,
+                        l10n.dockInpainting,
+                        l10n.inpaintRetry,
+                      ],
                 variant: AppActionButtonVariant.primary,
                 isLoading: isExecuting,
                 iconSize: 14,

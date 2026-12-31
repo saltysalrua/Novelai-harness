@@ -360,6 +360,10 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                               label: testing
                                   ? l10n.librarySyncTesting
                                   : l10n.librarySyncTestConnection,
+                              stableLabels: <String>[
+                                l10n.librarySyncTestConnection,
+                                l10n.librarySyncTesting,
+                              ],
                               height: AppFormMetrics.toolbarHeight,
                               isLoading: testing,
                               onPressed: (!isReady || busy)
@@ -370,8 +374,12 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                               key: const Key('cloud_sync_now_button'),
                               icon: Icons.cloud_sync_outlined,
                               label: syncing
-                                  ? (ctrl.syncStage ?? l10n.librarySyncingLabel)
+                                  ? l10n.librarySyncingLabel
                                   : l10n.cloudSyncQuickSyncNow,
+                              stableLabels: <String>[
+                                l10n.cloudSyncQuickSyncNow,
+                                l10n.librarySyncingLabel,
+                              ],
                               variant: AppActionButtonVariant.primary,
                               height: AppFormMetrics.toolbarHeight,
                               isLoading: syncing,

@@ -398,6 +398,10 @@ class _PromptExtensionDeckState extends State<PromptExtensionDeck> {
                   : Icons.close_rounded,
               label:
                   '${l10n.charPromptDeckTabAffixes}: ${isAffixesEnabled ? l10n.charPromptEnabled : l10n.charPromptDisabled}',
+              stableLabels: <String>[
+                '${l10n.charPromptDeckTabAffixes}: ${l10n.charPromptEnabled}',
+                '${l10n.charPromptDeckTabAffixes}: ${l10n.charPromptDisabled}',
+              ],
               isSelected: isAffixesEnabled,
               height: 36,
               radius: AppRadius.md,
@@ -593,6 +597,10 @@ class _CanvasEditDeckButton extends StatelessWidget {
         label: isCanvasEditing
             ? l10n.charPromptCanvasEditing
             : l10n.charPromptCanvasEdit,
+        stableLabels: <String>[
+          l10n.charPromptCanvasEdit,
+          l10n.charPromptCanvasEditing,
+        ],
         isSelected: isCanvasEditing,
         height: 36,
         radius: AppRadius.md,

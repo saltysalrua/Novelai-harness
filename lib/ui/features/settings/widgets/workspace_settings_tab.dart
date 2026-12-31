@@ -688,6 +688,11 @@ class _WorkspaceSettingsTabState extends State<WorkspaceSettingsTab>
                                   : (status.installed
                                         ? l10n.settingsWorkspaceResetAction
                                         : l10n.settingsWorkspaceInitAction),
+                              stableLabels: <String>[
+                                l10n.settingsWorkspaceWorking,
+                                l10n.settingsWorkspaceResetAction,
+                                l10n.settingsWorkspaceInitAction,
+                              ],
                               icon: status.installed
                                   ? Icons.restart_alt_rounded
                                   : Icons.download_rounded,
