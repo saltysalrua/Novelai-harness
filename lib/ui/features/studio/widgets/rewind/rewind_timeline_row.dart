@@ -292,12 +292,15 @@ class _RewindGraphRowTileState extends State<RewindGraphRowTile>
             builder: (context, child) {
               final t = _expandCurve.value.clamp(0.0, 1.0);
               final isAnimating = _renderExpandedLines && t < 1.0;
+              // 仅插值透明度而非与 Colors.transparent (0x00000000) 混色，
+              // 避免收起淡出中段因 RGB 向纯黑偏移而插入发灰过渡帧；
+              // 同时保留 1px 透明占位边框，避免动画起止瞬间发生 1px 布局抖动。
               final bgColor = t > 0.0
-                  ? Color.lerp(Colors.transparent, selectedBg, t)
+                  ? selectedBg.withValues(alpha: selectedBg.a * t)
                   : null;
-              final borderColor = t > 0.0
-                  ? Color.lerp(Colors.transparent, selectedBorder, t)
-                  : null;
+              final borderColor = selectedBorder.withValues(
+                alpha: selectedBorder.a * t,
+              );
               return AppTactileSurface(
                 key: ValueKey('rewind_graph_node_${node.id}'),
                 tier: AppTactileTier.row,
