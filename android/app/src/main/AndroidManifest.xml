@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Android 13+ (API 33+) 访问图库/图片并在系统设置中显示「照片和视频」权限入口 -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <!-- Android 12 及以下 (API <= 32) 读取外部存储并在系统设置中显示「存储/文件和媒体」权限入口 -->

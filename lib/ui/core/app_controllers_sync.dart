@@ -1,5 +1,6 @@
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
+import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -18,4 +19,5 @@ void syncAppControllersFromConfig(AppConfig config) {
   AppLocaleController.instance.syncFromConfig(config);
   AppUiZoomController.instance.syncFromConfig(config);
   AppFrameRateController.instance.syncFromConfig(config);
+  AppNetworkProxyController.instance.syncFromConfig(config);
 }

@@ -127,7 +127,10 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
         _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||
         _appearanceDraft.maxFrameRate != base.maxFrameRate ||
         _appearanceDraft.reduceMotion != base.reduceMotion ||
-        _appearanceDraft.disableHaptics != base.disableHaptics;
+        _appearanceDraft.disableHaptics != base.disableHaptics ||
+        _appearanceDraft.proxyMode != base.proxyMode ||
+        _appearanceDraft.customProxyController.text.trim() !=
+            base.customProxyUrl.trim();
   }
 
   bool _isModelsDirty(AppConfig base) {

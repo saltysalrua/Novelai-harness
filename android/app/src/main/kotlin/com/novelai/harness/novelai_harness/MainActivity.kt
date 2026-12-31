@@ -1,11 +1,16 @@
 package com.novelai.harness.novelai_harness
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Proxy
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -13,6 +18,7 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.TypedValue
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -37,8 +43,11 @@ import java.io.FileOutputStream
 class MainActivity : FlutterActivity() {
     private val channelName = "novelai_harness/media_store"
     private val systemAccentChannelName = "novelai_harness/system_accent"
+    private val systemProxyChannelName = "novelai_harness/system_proxy"
     private val clipboardDirName = "clipboard"
     private var prootSandboxManager: ProotSandboxManager? = null
+    private var systemProxyChannel: MethodChannel? = null
+    private var proxyChangeReceiver: BroadcastReceiver? = null
 
     private fun getOrCreateProotSandboxManager(): ProotSandboxManager =
         prootSandboxManager ?: ProotSandboxManager(applicationContext).also {
@@ -85,6 +94,16 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        val proxyChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, systemProxyChannelName)
+        proxyChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getSystemProxy" -> result.success(readSystemProxyMap())
+                else -> result.notImplemented()
+            }
+        }
+        systemProxyChannel = proxyChannel
+        registerProxyChangeReceiver()
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             ProotSandboxManager.CHANNEL_NAME,
@@ -94,9 +113,119 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        unregisterProxyChangeReceiver()
+        systemProxyChannel = null
         prootSandboxManager?.shutdown()
         prootSandboxManager = null
         super.onDestroy()
+    }
+
+    private fun registerProxyChangeReceiver() {
+        unregisterProxyChangeReceiver()
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    systemProxyChannel?.invokeMethod("onSystemProxyChanged", readSystemProxyMap())
+                }
+            }
+        proxyChangeReceiver = receiver
+        val filter = IntentFilter(Proxy.PROXY_CHANGE_ACTION)
+        try {
+            ContextCompat.registerReceiver(
+                applicationContext,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        } catch (_: Exception) {
+            proxyChangeReceiver = null
+        }
+    }
+
+    private fun unregisterProxyChangeReceiver() {
+        val receiver = proxyChangeReceiver ?: return
+        proxyChangeReceiver = null
+        try {
+            applicationContext.unregisterReceiver(receiver)
+        } catch (_: Exception) {
+            // Receiver may already be unregistered during teardown.
+        }
+    }
+
+    private fun formatHostPort(host: String?, port: Int): String? {
+        val trimmed = host?.trim() ?: return null
+        if (trimmed.isEmpty() || port <= 0 || port > 65535) return null
+        return if (trimmed.contains(':') && !trimmed.startsWith('[')) {
+            "[$trimmed]:$port"
+        } else {
+            "$trimmed:$port"
+        }
+    }
+
+    private fun readSystemProxyMap(): Map<String, Any> {
+        val payload = HashMap<String, Any>()
+        var httpProxy: String? = null
+        var httpsProxy: String? = null
+        var pacUrl: String? = null
+        val bypassList = ArrayList<String>()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                val cm = applicationContext.getSystemService(ConnectivityManager::class.java)
+                val info = cm?.defaultProxy
+                if (info != null) {
+                    val endpoint = formatHostPort(info.host, info.port)
+                    if (endpoint != null) {
+                        httpProxy = endpoint
+                        httpsProxy = endpoint
+                    }
+                    val pacUri = info.pacFileUrl
+                    if (pacUri != Uri.EMPTY) {
+                        val rawPac = pacUri.toString().trim()
+                        if (rawPac.isNotEmpty()) {
+                            pacUrl = rawPac
+                        }
+                    }
+                    for (entry in info.exclusionList) {
+                        val cleaned = entry.trim()
+                        if (cleaned.isNotEmpty()) {
+                            bypassList.add(cleaned)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Fall back to JVM system proxy properties below.
+            }
+        }
+
+        if (httpProxy == null) {
+            val host = System.getProperty("http.proxyHost")
+            val port = System.getProperty("http.proxyPort")?.toIntOrNull() ?: -1
+            httpProxy = formatHostPort(host, port)
+        }
+        if (httpsProxy == null) {
+            val host = System.getProperty("https.proxyHost")
+            val port = System.getProperty("https.proxyPort")?.toIntOrNull() ?: -1
+            httpsProxy = formatHostPort(host, port) ?: httpProxy
+        }
+        if (bypassList.isEmpty()) {
+            val nonProxy = System.getProperty("http.nonProxyHosts")?.trim()
+            if (!nonProxy.isNullOrEmpty()) {
+                nonProxy.split('|').forEach { entry ->
+                    val cleaned = entry.trim()
+                    if (cleaned.isNotEmpty()) {
+                        bypassList.add(cleaned)
+                    }
+                }
+            }
+        }
+
+        if (httpProxy != null) payload["httpProxy"] = httpProxy
+        if (httpsProxy != null) payload["httpsProxy"] = httpsProxy
+        if (pacUrl != null) payload["pacUrl"] = pacUrl
+        if (bypassList.isNotEmpty()) payload["bypassList"] = bypassList
+        payload["enabled"] = (httpProxy != null || httpsProxy != null || pacUrl != null)
+        return payload
     }
 
     private fun readSystemAccentColorArgb(): Int? {

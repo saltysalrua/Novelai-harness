@@ -315,6 +315,8 @@ abstract final class ConfigSectionCodecs {
       ),
       ConfigStorageKeys.reduceMotion: config.reduceMotion,
       ConfigStorageKeys.disableHaptics: config.disableHaptics,
+      ConfigStorageKeys.proxyMode: proxyModeStorage(config.proxyMode),
+      ConfigStorageKeys.customProxyUrl: config.customProxyUrl.trim(),
       ConfigStorageKeys.enableStreamPreview: config.enableStreamPreview,
       ConfigStorageKeys.enableTagAutocomplete: config.enableTagAutocomplete,
       ConfigStorageKeys.showTagTranslations: config.showTagTranslations,

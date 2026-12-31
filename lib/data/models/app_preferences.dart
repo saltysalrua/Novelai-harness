@@ -177,3 +177,23 @@ String shadowIntensityStorage(AppShadowIntensity intensity) =>
       AppShadowIntensity.subtle => 'subtle',
       AppShadowIntensity.elevated => 'elevated',
     };
+
+/// 网络代理模式 (跟随系统 / 直连 / 自定义 HTTP 代理)
+///
+/// 出厂默认跟随系统代理，兼容 Clash / Mihomo / v2rayN 等系统代理模式而无需手动开启 TUN。
+/// 属于本机专属网络配置，不纳入云同步。
+enum AppProxyMode { system, direct, custom }
+
+/// 存储字符串 → 网络代理模式枚举 (未知/缺失值默认跟随系统代理)
+AppProxyMode parseProxyMode(String? raw) => switch (raw) {
+  'direct' => AppProxyMode.direct,
+  'custom' => AppProxyMode.custom,
+  _ => AppProxyMode.system,
+};
+
+/// 网络代理模式枚举 → 存储字符串
+String proxyModeStorage(AppProxyMode mode) => switch (mode) {
+  AppProxyMode.system => 'system',
+  AppProxyMode.direct => 'direct',
+  AppProxyMode.custom => 'custom',
+};

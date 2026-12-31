@@ -28,6 +28,8 @@ class FlutterWindow : public Win32Window {
  private:
   void SetupSystemAccentChannel();
   void NotifySystemAccentColorChanged();
+  void SetupSystemProxyChannel();
+  void NotifySystemProxyChanged();
 
   // The project to run.
   flutter::DartProject project_;
@@ -38,6 +40,10 @@ class FlutterWindow : public Win32Window {
   // Channel exposing Windows DWM system accent color to Flutter.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       system_accent_channel_;
+
+  // Channel exposing Windows Internet Settings system proxy to Flutter.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      system_proxy_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

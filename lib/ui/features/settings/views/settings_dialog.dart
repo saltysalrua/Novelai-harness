@@ -541,6 +541,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     _presetsDraft.dispose();
     _assistantRuntimeDraft.dispose();
     _workspaceDraft.dispose();
+    _appearanceDraft.dispose();
     _cloudSyncDraft.dispose();
     for (final fn in _deferredDisposers) {
       fn();
@@ -662,6 +663,23 @@ class _SettingsDialogState extends State<SettingsDialog> {
       showAppToast(context, message: templateError, tone: AppToastTone.error);
       return;
     }
+    final customProxyError = AppearanceSettingsDraft.proxyErrorTextOf(
+      context,
+      _appearanceDraft.customProxyError,
+    );
+    if (customProxyError != null) {
+      _appearanceSegmentNotifier.value = AppearanceSettingsSegment.general;
+      setState(() {
+        _activeTabIndex = SettingsDialog.appearanceTabIndex;
+        _narrowShowingDetail = true;
+      });
+      showAppToast(
+        context,
+        message: customProxyError,
+        tone: AppToastTone.error,
+      );
+      return;
+    }
     _modelsDraft.syncFromForm();
     _presetsDraft.syncFromForm();
 
@@ -697,6 +715,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       maxFrameRate: _appearanceDraft.maxFrameRate,
       reduceMotion: _appearanceDraft.reduceMotion,
       disableHaptics: _appearanceDraft.disableHaptics,
+      proxyMode: _appearanceDraft.proxyMode,
+      customProxyUrl: _appearanceDraft.customProxyController.text.trim(),
       enableStreamPreview: _drawingDraft.enableStreamPreview,
       enableTagAutocomplete: _librarySearchDraft.enableTagAutocomplete,
       showTagTranslations: _librarySearchDraft.showTagTranslations,

@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/locale/app_locale_controller.dart';
 import 'package:novelai_harness/ui/core/locale/web_document_lang.dart';
+import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_accent_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_frame_rate_controller.dart';
@@ -65,6 +66,7 @@ void _registerBundledThirdPartyLicenses() {
 
 Future<void> main() async {
   AppWidgetsFlutterBinding.ensureInitialized();
+  AppNetworkProxyController.instance.installHttpOverrides();
   _registerBundledThirdPartyLicenses();
   DiagnosticLogger.setSink((
     message, {
@@ -180,7 +182,10 @@ Future<({AppConfig? config, Object? error})> _loadAndSyncBootConfig({
         ? await ConfigService.instance.loadConfigTolerant()
         : await ConfigService.instance.loadConfig();
     syncAppControllersFromConfig(bootConfig);
-    await AppAccentController.instance.initializeSystemAccent();
+    await Future.wait<void>([
+      AppAccentController.instance.initializeSystemAccent(),
+      AppNetworkProxyController.instance.initialize(),
+    ]);
     return (config: bootConfig, error: null);
   } catch (error, stackTrace) {
     DiagnosticLogger.logError(

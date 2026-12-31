@@ -96,6 +96,12 @@ class AppConfig {
 
   /// 关闭振动：开启后全局禁用移动端触感反馈
   final bool disableHaptics;
+
+  /// 本机网络代理模式 (跟随系统 / 直连 / 自定义 HTTP 代理)，不随云同步跨设备覆盖
+  final AppProxyMode proxyMode;
+
+  /// 自定义 HTTP 代理地址 (如 `http://127.0.0.1:7897` 或 `127.0.0.1:7897`)
+  final String customProxyUrl;
   final bool enableStreamPreview;
   final bool enableTagAutocomplete;
   final bool showTagTranslations;
@@ -343,6 +349,8 @@ class AppConfig {
     this.maxFrameRate = 0,
     this.reduceMotion = false,
     this.disableHaptics = false,
+    this.proxyMode = AppProxyMode.system,
+    this.customProxyUrl = '',
     this.enableStreamPreview = true,
     this.enableTagAutocomplete = true,
     this.showTagTranslations = true,
@@ -457,6 +465,8 @@ class AppConfig {
     int? maxFrameRate,
     bool? reduceMotion,
     bool? disableHaptics,
+    AppProxyMode? proxyMode,
+    String? customProxyUrl,
     bool? enableStreamPreview,
     bool? enableTagAutocomplete,
     bool? showTagTranslations,
@@ -599,6 +609,8 @@ class AppConfig {
       maxFrameRate: maxFrameRate ?? this.maxFrameRate,
       reduceMotion: reduceMotion ?? this.reduceMotion,
       disableHaptics: disableHaptics ?? this.disableHaptics,
+      proxyMode: proxyMode ?? this.proxyMode,
+      customProxyUrl: customProxyUrl ?? this.customProxyUrl,
       enableStreamPreview: enableStreamPreview ?? this.enableStreamPreview,
       enableTagAutocomplete:
           enableTagAutocomplete ?? this.enableTagAutocomplete,
@@ -750,6 +762,8 @@ class AppConfig {
           maxFrameRate == other.maxFrameRate &&
           reduceMotion == other.reduceMotion &&
           disableHaptics == other.disableHaptics &&
+          proxyMode == other.proxyMode &&
+          customProxyUrl == other.customProxyUrl &&
           enableStreamPreview == other.enableStreamPreview &&
           enableTagAutocomplete == other.enableTagAutocomplete &&
           showTagTranslations == other.showTagTranslations &&
@@ -862,6 +876,8 @@ class AppConfig {
     maxFrameRate,
     reduceMotion,
     disableHaptics,
+    proxyMode,
+    customProxyUrl,
     enableStreamPreview,
     enableTagAutocomplete,
     showTagTranslations,

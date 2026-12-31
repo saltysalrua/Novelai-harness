@@ -1,9 +1,14 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 import 'package:novelai_harness/data/models/app_config.dart';
 import 'package:novelai_harness/l10n/app_localizations.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
+import 'package:novelai_harness/ui/core/network/app_network_proxy_controller.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
+import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 import 'package:novelai_harness/ui/core/theme/m3_accent_tokens.dart';
@@ -44,7 +49,13 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
       mobileDockConfig = config.mobileDockConfig,
       maxFrameRate = config.maxFrameRate,
       reduceMotion = config.reduceMotion,
-      disableHaptics = config.disableHaptics;
+      disableHaptics = config.disableHaptics,
+      proxyMode = config.proxyMode,
+      customProxyController = TextEditingController(
+        text: config.customProxyUrl,
+      ) {
+    customProxyController.addListener(notifyChanged);
+  }
 
   final VoidCallback? onChanged;
 
@@ -67,6 +78,34 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
   int maxFrameRate;
   bool reduceMotion;
   bool disableHaptics;
+  AppProxyMode proxyMode;
+  final TextEditingController customProxyController;
+
+  ProxyEndpointError? get customProxyError {
+    if (proxyMode != AppProxyMode.custom) return null;
+    final parsed = parseHttpProxyEndpoint(customProxyController.text);
+    return parsed.error;
+  }
+
+  void dispose() {
+    customProxyController.removeListener(notifyChanged);
+    customProxyController.dispose();
+  }
+
+  static String? proxyErrorTextOf(
+    BuildContext context,
+    ProxyEndpointError? error,
+  ) {
+    if (error == null) return null;
+    final l10n = context.l10n;
+    return switch (error) {
+      ProxyEndpointError.empty => l10n.settingsProxyErrorEmpty,
+      ProxyEndpointError.unsupportedScheme =>
+        l10n.settingsProxyErrorUnsupportedScheme,
+      ProxyEndpointError.invalidPort => l10n.settingsProxyErrorInvalidPort,
+      ProxyEndpointError.invalidFormat => l10n.settingsProxyErrorInvalidFormat,
+    };
+  }
 }
 
 /// 外观与界面设置页：
@@ -171,7 +210,14 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
                       onThemeModeChanged: (mode) =>
                           _themeModeNotifier.value = mode,
                     ),
-                    right: _DisplayAndLanguageSection(draft: draft),
+                    right: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _DisplayAndLanguageSection(draft: draft),
+                        const SizedBox(height: AppSpacing.lg),
+                        _NetworkProxySection(draft: draft),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   _ColorAndBackgroundSection(
@@ -635,6 +681,176 @@ class _DisplayAndLanguageSectionState extends State<_DisplayAndLanguageSection>
           labelOf: (fps) =>
               fps <= 0 ? l10n.frameRateUnlimited : l10n.frameRateFpsOption(fps),
           onChanged: (fps) => mutateDraft(() => _draft.maxFrameRate = fps),
+        ),
+      ],
+    );
+  }
+}
+
+/// 3. 网络代理分组（默认跟随系统代理，兼容 Clash / Mihomo / v2rayN 等系统代理模式）
+class _NetworkProxySection extends StatefulWidget {
+  final AppearanceSettingsDraft draft;
+
+  const _NetworkProxySection({required this.draft});
+
+  @override
+  State<_NetworkProxySection> createState() => _NetworkProxySectionState();
+}
+
+class _NetworkProxySectionState extends State<_NetworkProxySection>
+    with SettingsDraftMutateMixin<_NetworkProxySection> {
+  AppearanceSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(AppNetworkProxyController.instance.refreshSystemProxy());
+  }
+
+  Future<void> _handleRefreshSystemProxy() async {
+    if (_refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await AppNetworkProxyController.instance.refreshSystemProxy(force: true);
+    } finally {
+      if (mounted) {
+        setState(() => _refreshing = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.colors;
+    return AppSettingGroup(
+      title: l10n.settingsSectionNetworkProxy,
+      children: [
+        AppSettingTile(
+          title: l10n.settingsProxyMode,
+          control: AppFormSegmentedControl<AppProxyMode>(
+            selectedValue: _draft.proxyMode,
+            items: [
+              AppSegmentedItem(
+                value: AppProxyMode.system,
+                label: l10n.themeModeSystem,
+              ),
+              AppSegmentedItem(
+                value: AppProxyMode.direct,
+                label: l10n.proxyModeDirect,
+              ),
+              AppSegmentedItem(
+                value: AppProxyMode.custom,
+                label: l10n.commonCustom,
+              ),
+            ],
+            onValueChanged: (mode) =>
+                mutateDraft(() => _draft.proxyMode = mode),
+          ),
+        ),
+        AppPanelReveal(
+          visible: _draft.proxyMode == AppProxyMode.system,
+          enableBlur: false,
+          child: AppNestedGroup(
+            child: ValueListenableBuilder<NetworkProxyStatus>(
+              valueListenable: AppNetworkProxyController.instance.status,
+              builder: (context, proxyStatus, _) {
+                final activeAddress = proxyStatus.activeSystemAddress;
+                final socksOnlyAddress = proxyStatus.socksOnlyAddress;
+                final String statusText;
+                final Color statusColor;
+                final bool useMonospace;
+                if (activeAddress != null) {
+                  statusText = activeAddress;
+                  statusColor = colors.textPrimary;
+                  useMonospace = true;
+                } else if (proxyStatus.hasOnlySocksProxy &&
+                    socksOnlyAddress != null) {
+                  statusText = l10n.settingsProxySystemSocksOnly(
+                    socksOnlyAddress,
+                  );
+                  statusColor = colors.warning;
+                  useMonospace = false;
+                } else {
+                  statusText = l10n.settingsProxySystemNotDetected;
+                  statusColor = colors.textMuted;
+                  useMonospace = false;
+                }
+                return AppSettingTile(
+                  title: l10n.settingsProxySystemStatus,
+                  keepInline: true,
+                  control: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          statusText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontFamily: useMonospace
+                                ? AppTheme.monoFontFamily
+                                : null,
+                            fontFamilyFallback: useMonospace
+                                ? AppTheme.monoFontFamilyFallback
+                                : null,
+                            color: statusColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      AppIconButton(
+                        icon: Icons.refresh_rounded,
+                        size: AppFormMetrics.controlHeight,
+                        iconSize: 16,
+                        radius: AppRadius.md,
+                        variant: AppIconButtonVariant.ghost,
+                        tooltip: l10n.settingsProxyRefreshTooltip,
+                        onPressed: _refreshing
+                            ? null
+                            : _handleRefreshSystemProxy,
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        AppPanelReveal(
+          visible: _draft.proxyMode == AppProxyMode.custom,
+          enableBlur: false,
+          child: AppNestedGroup(
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _draft.customProxyController,
+              builder: (context, value, _) {
+                final rawText = value.text.trim();
+                final inlineError = rawText.isEmpty
+                    ? null
+                    : AppearanceSettingsDraft.proxyErrorTextOf(
+                        context,
+                        parseHttpProxyEndpoint(rawText).error,
+                      );
+                return AppSettingTile(
+                  title: l10n.settingsProxyCustomAddress,
+                  control: AppTextField(
+                    controller: _draft.customProxyController,
+                    hintText: 'http://127.0.0.1:7897',
+                    monospace: true,
+                    width: AppFormMetrics.fieldWidth,
+                    errorText: inlineError,
+                    errorMaxLines: 2,
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ],
     );

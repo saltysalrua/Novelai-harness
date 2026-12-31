@@ -4425,5 +4425,24 @@
   "cloudSyncWorkerStagePreparingDatabase": "Preparing D1 database...",
   "cloudSyncWorkerStageUploadingScript": "Uploading Worker modules...",
   "cloudSyncWorkerStageEnablingSubdomain": "Enabling workers.dev route...",
-  "cloudSyncWorkerStageVerifyingHealth": "Verifying health & bootstrapping schema..."
+  "cloudSyncWorkerStageVerifyingHealth": "Verifying health & bootstrapping schema...",
+  "settingsSectionNetworkProxy": "Network Proxy",
+  "settingsProxyMode": "Proxy Mode",
+  "proxyModeDirect": "Direct",
+  "settingsProxySystemStatus": "System Proxy",
+  "settingsProxySystemNotDetected": "Not detected (Direct)",
+  "settingsProxySystemSocksOnly": "SOCKS only ({address}); enable HTTP proxy",
+  "@settingsProxySystemSocksOnly": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsProxyRefreshTooltip": "Refresh system proxy",
+  "settingsProxyCustomAddress": "Proxy Address",
+  "settingsProxyErrorEmpty": "Enter an HTTP proxy address, e.g. http://127.0.0.1:7897",
+  "settingsProxyErrorUnsupportedScheme": "SOCKS is not supported; use an HTTP/mixed port",
+  "settingsProxyErrorInvalidPort": "Include a valid port number (1-65535)",
+  "settingsProxyErrorInvalidFormat": "Invalid proxy format, e.g. http://127.0.0.1:7897"
 }

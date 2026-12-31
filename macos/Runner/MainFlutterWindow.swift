@@ -1,8 +1,10 @@
+import CFNetwork
 import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
   private var systemAccentChannel: FlutterMethodChannel?
+  private var systemProxyChannel: FlutterMethodChannel?
   private var systemColorsObserver: NSObjectProtocol?
 
   override func awakeFromNib() {
@@ -13,6 +15,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     setupSystemAccentChannel(controller: flutterViewController)
+    setupSystemProxyChannel(controller: flutterViewController)
 
     super.awakeFromNib()
   }
@@ -57,5 +60,97 @@ class MainFlutterWindow: NSWindow {
       return (0xFF << 24) | (r << 16) | (g << 8) | b
     }
     return nil
+  }
+
+  private func setupSystemProxyChannel(controller: FlutterViewController) {
+    let channel = FlutterMethodChannel(
+      name: "novelai_harness/system_proxy",
+      binaryMessenger: controller.engine.binaryMessenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "getSystemProxy" {
+        result(self?.readSystemProxySettings())
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.systemProxyChannel = channel
+  }
+
+  private func formatHostPort(_ host: String?, _ port: Int?) -> String? {
+    guard let rawHost = host?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !rawHost.isEmpty,
+          let port = port,
+          port > 0,
+          port <= 65535 else {
+      return nil
+    }
+    if rawHost.contains(":") && !rawHost.hasPrefix("[") {
+      return "[\(rawHost)]:\(port)"
+    }
+    return "\(rawHost):\(port)"
+  }
+
+  private func readSystemProxySettings() -> [String: Any] {
+    guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
+      return ["enabled": false]
+    }
+    var payload: [String: Any] = [:]
+
+    let httpEnabled = (settings["HTTPEnable"] as? NSNumber)?.boolValue ?? false
+    let httpsEnabled = (settings["HTTPSEnable"] as? NSNumber)?.boolValue ?? false
+    let socksEnabled = (settings["SOCKSEnable"] as? NSNumber)?.boolValue ?? false
+    let pacEnabled = (settings["ProxyAutoConfigEnable"] as? NSNumber)?.boolValue ?? false
+
+    var httpProxy: String?
+    if httpEnabled {
+      httpProxy = formatHostPort(
+        settings["HTTPProxy"] as? String,
+        (settings["HTTPPort"] as? NSNumber)?.intValue
+      )
+      if let httpProxy = httpProxy {
+        payload["httpProxy"] = httpProxy
+      }
+    }
+
+    var httpsProxy: String?
+    if httpsEnabled {
+      httpsProxy = formatHostPort(
+        settings["HTTPSProxy"] as? String,
+        (settings["HTTPSPort"] as? NSNumber)?.intValue
+      )
+      if let httpsProxy = httpsProxy {
+        payload["httpsProxy"] = httpsProxy
+      }
+    }
+
+    var socksProxy: String?
+    if socksEnabled {
+      socksProxy = formatHostPort(
+        settings["SOCKSProxy"] as? String,
+        (settings["SOCKSPort"] as? NSNumber)?.intValue
+      )
+      if let socksProxy = socksProxy {
+        payload["socksProxy"] = socksProxy
+      }
+    }
+
+    var pacUrl: String?
+    if pacEnabled,
+       let rawPac = (settings["ProxyAutoConfigURLString"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+       !rawPac.isEmpty {
+      pacUrl = rawPac
+      payload["pacUrl"] = rawPac
+    }
+
+    if let exceptions = settings["ExceptionsList"] as? [String], !exceptions.isEmpty {
+      payload["bypassList"] = exceptions
+    }
+    if let excludeSimple = (settings["ExcludeSimpleHostnames"] as? NSNumber)?.boolValue, excludeSimple {
+      payload["excludeSimpleHostnames"] = true
+    }
+
+    payload["enabled"] = (httpProxy != nil) || (httpsProxy != nil) || (socksProxy != nil) || (pacUrl != nil)
+    return payload
   }
 }

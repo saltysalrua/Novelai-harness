@@ -1,5 +1,6 @@
 #include "my_application.h"
 
+#include <cstring>
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
@@ -11,6 +12,7 @@ struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* system_accent_channel;
+  FlMethodChannel* system_proxy_channel;
 };
 
 static FlMethodResponse* handle_system_accent_call(GtkWidget* widget,
@@ -42,6 +44,99 @@ static void system_accent_method_call_cb(FlMethodChannel* channel,
   GtkWidget* widget = GTK_WIDGET(user_data);
   g_autoptr(FlMethodResponse) response =
       handle_system_accent_call(widget, method_call);
+  fl_method_call_respond(method_call, response, nullptr);
+}
+
+static gchar* read_gnome_proxy_endpoint(GSettingsSchemaSource* source,
+                                        const gchar* schema_id) {
+  g_autoptr(GSettingsSchema) schema =
+      g_settings_schema_source_lookup(source, schema_id, TRUE);
+  if (schema == nullptr) return nullptr;
+  g_autoptr(GSettings) settings = g_settings_new(schema_id);
+  g_autofree gchar* host = g_settings_get_string(settings, "host");
+  gint port = g_settings_get_int(settings, "port");
+  if (host == nullptr || host[0] == '\0' || port <= 0 || port > 65535) {
+    return nullptr;
+  }
+  if (strchr(host, ':') != nullptr && host[0] != '[') {
+    return g_strdup_printf("[%s]:%d", host, port);
+  }
+  return g_strdup_printf("%s:%d", host, port);
+}
+
+static FlMethodResponse* handle_system_proxy_call(FlMethodCall* method_call) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  if (g_strcmp0(method, "getSystemProxy") != 0) {
+    return FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  g_autoptr(FlValue) map = fl_value_new_map();
+  GSettingsSchemaSource* source = g_settings_schema_source_get_default();
+  g_autoptr(GSettingsSchema) proxy_schema =
+      source != nullptr
+          ? g_settings_schema_source_lookup(source, "org.gnome.system.proxy",
+                                            TRUE)
+          : nullptr;
+
+  if (proxy_schema == nullptr) {
+    fl_value_set_string_take(map, "enabled", fl_value_new_bool(FALSE));
+    return FL_METHOD_RESPONSE(fl_method_success_response_new(map));
+  }
+
+  g_autoptr(GSettings) proxy_settings = g_settings_new("org.gnome.system.proxy");
+  g_autofree gchar* mode = g_settings_get_string(proxy_settings, "mode");
+  gboolean enabled = FALSE;
+
+  if (g_strcmp0(mode, "manual") == 0) {
+    g_autofree gchar* http_proxy =
+        read_gnome_proxy_endpoint(source, "org.gnome.system.proxy.http");
+    g_autofree gchar* https_proxy =
+        read_gnome_proxy_endpoint(source, "org.gnome.system.proxy.https");
+    g_autofree gchar* socks_proxy =
+        read_gnome_proxy_endpoint(source, "org.gnome.system.proxy.socks");
+    if (http_proxy != nullptr) {
+      fl_value_set_string_take(map, "httpProxy",
+                               fl_value_new_string(http_proxy));
+      enabled = TRUE;
+    }
+    if (https_proxy != nullptr) {
+      fl_value_set_string_take(map, "httpsProxy",
+                               fl_value_new_string(https_proxy));
+      enabled = TRUE;
+    }
+    if (socks_proxy != nullptr) {
+      fl_value_set_string_take(map, "socksProxy",
+                               fl_value_new_string(socks_proxy));
+      enabled = TRUE;
+    }
+    g_auto(GStrv) ignore_hosts =
+        g_settings_get_strv(proxy_settings, "ignore-hosts");
+    if (ignore_hosts != nullptr && ignore_hosts[0] != nullptr) {
+      g_autoptr(FlValue) bypass_list = fl_value_new_list();
+      for (gchar** p = ignore_hosts; *p != nullptr; ++p) {
+        if ((*p)[0] != '\0') {
+          fl_value_append_take(bypass_list, fl_value_new_string(*p));
+        }
+      }
+      fl_value_set_string(map, "bypassList", bypass_list);
+    }
+  } else if (g_strcmp0(mode, "auto") == 0) {
+    g_autofree gchar* pac_url =
+        g_settings_get_string(proxy_settings, "autoconfig-url");
+    if (pac_url != nullptr && pac_url[0] != '\0') {
+      fl_value_set_string_take(map, "pacUrl", fl_value_new_string(pac_url));
+      enabled = TRUE;
+    }
+  }
+
+  fl_value_set_string_take(map, "enabled", fl_value_new_bool(enabled));
+  return FL_METHOD_RESPONSE(fl_method_success_response_new(map));
+}
+
+static void system_proxy_method_call_cb(FlMethodChannel* channel,
+                                        FlMethodCall* method_call,
+                                        gpointer user_data) {
+  g_autoptr(FlMethodResponse) response = handle_system_proxy_call(method_call);
   fl_method_call_respond(method_call, response, nullptr);
 }
 
@@ -116,6 +211,13 @@ static void my_application_activate(GApplication* application) {
       self->system_accent_channel, system_accent_method_call_cb, window,
       nullptr);
 
+  self->system_proxy_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "novelai_harness/system_proxy", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->system_proxy_channel, system_proxy_method_call_cb, nullptr,
+      nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -161,6 +263,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->system_proxy_channel);
   g_clear_object(&self->system_accent_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);

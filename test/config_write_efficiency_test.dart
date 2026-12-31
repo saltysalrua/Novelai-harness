@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/core/harness/mcp/mcp_models.dart';
+import 'package:novelai_harness/core/network/http_proxy_resolver.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/data/services/app_diagnostics_service.dart';
 import 'package:novelai_harness/data/services/config/config_secret_coordinator.dart';
@@ -1112,6 +1113,193 @@ void main() {
         expect(rawSecrets[ConfigStorageKeys.novelAiKey], 'pst-main-11111111');
       },
     );
+
+    test('网络代理模式默认跟随系统并支持持久化往返', () async {
+      final initial = await service.loadConfigTolerant();
+      expect(initial.proxyMode, AppProxyMode.system);
+      expect(initial.customProxyUrl, isEmpty);
+
+      final custom = initial.copyWith(
+        proxyMode: AppProxyMode.custom,
+        customProxyUrl: ' http://127.0.0.1:7897 ',
+      );
+      await service.saveConfig(custom);
+      final reloaded = await service.loadConfigTolerant();
+      expect(reloaded.proxyMode, AppProxyMode.custom);
+      expect(reloaded.customProxyUrl, 'http://127.0.0.1:7897');
+
+      final direct = reloaded.copyWith(proxyMode: AppProxyMode.direct);
+      await service.saveConfig(direct);
+      final reloadedDirect = await service.loadConfigTolerant();
+      expect(reloadedDirect.proxyMode, AppProxyMode.direct);
+    });
+  });
+
+  group('http_proxy_resolver', () {
+    test('解析常见代理格式并显式拦截 SOCKS 与非法端口', () {
+      final bare = parseHttpProxyEndpoint('127.0.0.1:7897');
+      expect(bare.isValid, isTrue);
+      expect(bare.endpoint!.pacDirective, 'PROXY 127.0.0.1:7897');
+
+      final withAuth = parseHttpProxyEndpoint(
+        'http://alice:p%40ss@127.0.0.1:8080',
+      );
+      expect(withAuth.isValid, isTrue);
+      expect(withAuth.endpoint!.username, 'alice');
+      expect(withAuth.endpoint!.password, 'p@ss');
+      expect(withAuth.endpoint!.displayAddress, '127.0.0.1:8080');
+
+      final ipv6 = parseHttpProxyEndpoint('http://[::1]:7897');
+      expect(ipv6.isValid, isTrue);
+      expect(ipv6.endpoint!.pacDirective, 'PROXY [::1]:7897');
+
+      expect(
+        parseHttpProxyEndpoint('socks5://127.0.0.1:7898').error,
+        ProxyEndpointError.unsupportedScheme,
+      );
+      expect(
+        parseHttpProxyEndpoint('http://127.0.0.1').error,
+        ProxyEndpointError.invalidPort,
+      );
+      expect(parseHttpProxyEndpoint('').error, ProxyEndpointError.empty);
+    });
+
+    test('解析 Windows Clash 裸端口、v2rayN 分协议与 ProxyOverride 绕过规则', () {
+      final clashSnap = SystemProxySnapshot.fromPlatformMap(<Object?, Object?>{
+        'enabled': true,
+        'proxyServer': '127.0.0.1:7897',
+        'bypass': 'localhost;127.*;10.*;192.168.*;*.local;<local>',
+      });
+      expect(clashSnap.hasUsableHttpProxy, isTrue);
+      expect(clashSnap.displayAddress, '127.0.0.1:7897');
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('https://image.novelai.net/ai/generate-image'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: clashSnap,
+          envSnapshot: SystemProxySnapshot.none,
+        ).directive,
+        'PROXY 127.0.0.1:7897',
+      );
+      // 本地 ComfyUI 与局域网地址必须绕过代理直连
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('http://127.0.0.1:8188/pt/ai/prompt'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: clashSnap,
+          envSnapshot: SystemProxySnapshot.none,
+        ).directive,
+        'DIRECT',
+      );
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('http://192.168.1.20:8188/pt/ai/prompt'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: clashSnap,
+          envSnapshot: SystemProxySnapshot.none,
+        ).directive,
+        'DIRECT',
+      );
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('http://intranet:8080/api'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: clashSnap,
+          envSnapshot: SystemProxySnapshot.none,
+        ).directive,
+        'DIRECT',
+      );
+
+      final v2raySnap = SystemProxySnapshot.fromPlatformMap(<Object?, Object?>{
+        'enabled': true,
+        'proxyServer':
+            'http=127.0.0.1:10809;https=127.0.0.1:10810;socks=127.0.0.1:10808',
+      });
+      expect(
+        v2raySnap.selectForUri(Uri.parse('http://example.com'))?.pacDirective,
+        'PROXY 127.0.0.1:10809',
+      );
+      expect(
+        v2raySnap.selectForUri(Uri.parse('https://example.com'))?.pacDirective,
+        'PROXY 127.0.0.1:10810',
+      );
+      expect(v2raySnap.socksProxy, '127.0.0.1:10808');
+    });
+
+    test('支持 macOS CIDR 排除、环境变量兜底与 PAC 脚本提取', () {
+      final macSnap = SystemProxySnapshot.fromPlatformMap(<Object?, Object?>{
+        'enabled': true,
+        'httpProxy': '127.0.0.1:7890',
+        'httpsProxy': '127.0.0.1:7890',
+        'bypassList': <String>['192.168.0.0/16', '172.16.0.0/12', '*.lan'],
+        'excludeSimpleHostnames': true,
+      });
+      expect(macSnap.selectForUri(Uri.parse('http://172.20.1.5:8188')), isNull);
+      expect(macSnap.selectForUri(Uri.parse('http://nas.lan:8188')), isNull);
+      expect(
+        macSnap
+            .selectForUri(Uri.parse('https://api.openai.com/v1/models'))
+            ?.pacDirective,
+        'PROXY 127.0.0.1:7890',
+      );
+
+      final pacExtracted = extractProxyFromPacScript('''
+        function FindProxyForURL(url, host) {
+          if (isPlainHostName(host)) return "DIRECT";
+          return "PROXY 127.0.0.1:7897; DIRECT";
+        }
+      ''');
+      expect(pacExtracted.httpProxy?.pacDirective, 'PROXY 127.0.0.1:7897');
+
+      final envSnap = SystemProxySnapshot.fromEnvironment(<String, String>{
+        'HTTPS_PROXY': 'http://127.0.0.1:8888',
+        'NO_PROXY': 'example.internal,10.0.0.0/8',
+      });
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('https://image.novelai.net'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: SystemProxySnapshot.none,
+          envSnapshot: envSnap,
+        ).directive,
+        'PROXY 127.0.0.1:8888',
+      );
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('https://sub.example.internal/v1'),
+          modeName: 'system',
+          customProxyUrl: '',
+          systemSnapshot: SystemProxySnapshot.none,
+          envSnapshot: envSnap,
+        ).directive,
+        'DIRECT',
+      );
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('https://image.novelai.net'),
+          modeName: 'direct',
+          customProxyUrl: '127.0.0.1:7897',
+          systemSnapshot: macSnap,
+          envSnapshot: envSnap,
+        ).directive,
+        'DIRECT',
+      );
+      expect(
+        resolveHttpProxy(
+          uri: Uri.parse('https://image.novelai.net'),
+          modeName: 'custom',
+          customProxyUrl: '127.0.0.1:9999',
+          systemSnapshot: SystemProxySnapshot.none,
+          envSnapshot: SystemProxySnapshot.none,
+        ).directive,
+        'PROXY 127.0.0.1:9999',
+      );
+    });
   });
 }
 

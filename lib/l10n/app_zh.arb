@@ -4425,5 +4425,24 @@
   "cloudSyncWorkerStagePreparingDatabase": "正在准备 D1 数据库…",
   "cloudSyncWorkerStageUploadingScript": "正在上传 Worker 模块代码…",
   "cloudSyncWorkerStageEnablingSubdomain": "正在启用 workers.dev 路由…",
-  "cloudSyncWorkerStageVerifyingHealth": "正在验证线上服务并初始化表结构…"
+  "cloudSyncWorkerStageVerifyingHealth": "正在验证线上服务并初始化表结构…",
+  "settingsSectionNetworkProxy": "网络代理",
+  "settingsProxyMode": "代理模式",
+  "proxyModeDirect": "直连",
+  "settingsProxySystemStatus": "系统代理",
+  "settingsProxySystemNotDetected": "未检测到（直连）",
+  "settingsProxySystemSocksOnly": "仅检测到 SOCKS ({address})，请开启 HTTP 代理",
+  "@settingsProxySystemSocksOnly": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsProxyRefreshTooltip": "刷新系统代理",
+  "settingsProxyCustomAddress": "代理地址",
+  "settingsProxyErrorEmpty": "请输入 HTTP 代理地址，例如 http://127.0.0.1:7897",
+  "settingsProxyErrorUnsupportedScheme": "暂不支持 SOCKS 协议，请填写 HTTP/混合端口",
+  "settingsProxyErrorInvalidPort": "请包含有效端口号（1-65535）",
+  "settingsProxyErrorInvalidFormat": "代理地址格式无效，例如 http://127.0.0.1:7897"
 }

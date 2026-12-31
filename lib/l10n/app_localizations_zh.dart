@@ -7016,4 +7016,45 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudSyncWorkerStageVerifyingHealth => '正在验证线上服务并初始化表结构…';
+
+  @override
+  String get settingsSectionNetworkProxy => '网络代理';
+
+  @override
+  String get settingsProxyMode => '代理模式';
+
+  @override
+  String get proxyModeDirect => '直连';
+
+  @override
+  String get settingsProxySystemStatus => '系统代理';
+
+  @override
+  String get settingsProxySystemNotDetected => '未检测到（直连）';
+
+  @override
+  String settingsProxySystemSocksOnly(String address) {
+    return '仅检测到 SOCKS ($address)，请开启 HTTP 代理';
+  }
+
+  @override
+  String get settingsProxyRefreshTooltip => '刷新系统代理';
+
+  @override
+  String get settingsProxyCustomAddress => '代理地址';
+
+  @override
+  String get settingsProxyErrorEmpty =>
+      '请输入 HTTP 代理地址，例如 http://127.0.0.1:7897';
+
+  @override
+  String get settingsProxyErrorUnsupportedScheme =>
+      '暂不支持 SOCKS 协议，请填写 HTTP/混合端口';
+
+  @override
+  String get settingsProxyErrorInvalidPort => '请包含有效端口号（1-65535）';
+
+  @override
+  String get settingsProxyErrorInvalidFormat =>
+      '代理地址格式无效，例如 http://127.0.0.1:7897';
 }

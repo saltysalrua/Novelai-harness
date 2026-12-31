@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cwchar>
 #include <optional>
+#include <string>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -36,6 +38,81 @@ std::optional<int64_t> ReadWindowsAccentColorArgb() {
   return std::nullopt;
 }
 
+std::string WideToUtf8(const std::wstring& wide) {
+  if (wide.empty()) return std::string();
+  const int size_needed = WideCharToMultiByte(
+      CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0,
+      nullptr, nullptr);
+  if (size_needed <= 0) return std::string();
+  std::string utf8(static_cast<size_t>(size_needed), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                      utf8.data(), size_needed, nullptr, nullptr);
+  return utf8;
+}
+
+std::optional<std::string> ReadRegistryStringUtf8(HKEY root,
+                                                  const wchar_t* subkey,
+                                                  const wchar_t* value_name) {
+  DWORD size = 0;
+  const LONG probe = RegGetValueW(root, subkey, value_name, RRF_RT_REG_SZ,
+                                  nullptr, nullptr, &size);
+  if (probe != ERROR_SUCCESS || size < sizeof(wchar_t)) {
+    return std::nullopt;
+  }
+  std::vector<wchar_t> buffer((size / sizeof(wchar_t)) + 1, L'\0');
+  DWORD actual_size = size;
+  const LONG status = RegGetValueW(root, subkey, value_name, RRF_RT_REG_SZ,
+                                   nullptr, buffer.data(), &actual_size);
+  if (status != ERROR_SUCCESS) {
+    return std::nullopt;
+  }
+  // Ensure null termination and strip trailing NULs.
+  buffer.back() = L'\0';
+  std::wstring wide(buffer.data());
+  if (wide.empty()) return std::nullopt;
+  return WideToUtf8(wide);
+}
+
+flutter::EncodableMap ReadWindowsSystemProxyMap() {
+  constexpr const wchar_t* kInternetSettingsKey =
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings";
+
+  DWORD proxy_enable = 0;
+  DWORD enable_size = sizeof(DWORD);
+  const bool has_enable =
+      RegGetValueW(HKEY_CURRENT_USER, kInternetSettingsKey, L"ProxyEnable",
+                   RRF_RT_REG_DWORD, nullptr, &proxy_enable,
+                   &enable_size) == ERROR_SUCCESS;
+  const bool manual_enabled = has_enable && proxy_enable != 0;
+
+  const auto proxy_server =
+      ReadRegistryStringUtf8(HKEY_CURRENT_USER, kInternetSettingsKey,
+                             L"ProxyServer");
+  const auto proxy_override =
+      ReadRegistryStringUtf8(HKEY_CURRENT_USER, kInternetSettingsKey,
+                             L"ProxyOverride");
+  const auto pac_url = ReadRegistryStringUtf8(
+      HKEY_CURRENT_USER, kInternetSettingsKey, L"AutoConfigURL");
+
+  flutter::EncodableMap result;
+  const bool enabled =
+      (manual_enabled && proxy_server.has_value()) || pac_url.has_value();
+  result[flutter::EncodableValue("enabled")] = flutter::EncodableValue(enabled);
+  if (manual_enabled && proxy_server.has_value()) {
+    result[flutter::EncodableValue("proxyServer")] =
+        flutter::EncodableValue(*proxy_server);
+  }
+  if (proxy_override.has_value()) {
+    result[flutter::EncodableValue("bypass")] =
+        flutter::EncodableValue(*proxy_override);
+  }
+  if (pac_url.has_value()) {
+    result[flutter::EncodableValue("pacUrl")] =
+        flutter::EncodableValue(*pac_url);
+  }
+  return result;
+}
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -60,6 +137,7 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   SetupSystemAccentChannel();
+  SetupSystemProxyChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -110,7 +188,38 @@ void FlutterWindow::NotifySystemAccentColorChanged() {
   }
 }
 
+void FlutterWindow::SetupSystemProxyChannel() {
+  system_proxy_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "novelai_harness/system_proxy",
+          &flutter::StandardMethodCodec::GetInstance());
+  system_proxy_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() == "getSystemProxy") {
+          result->Success(
+              flutter::EncodableValue(ReadWindowsSystemProxyMap()));
+          return;
+        }
+        result->NotImplemented();
+      });
+}
+
+void FlutterWindow::NotifySystemProxyChanged() {
+  if (!system_proxy_channel_) return;
+  try {
+    system_proxy_channel_->InvokeMethod(
+        "onSystemProxyChanged",
+        std::make_unique<flutter::EncodableValue>(
+            ReadWindowsSystemProxyMap()));
+  } catch (...) {
+  }
+}
+
 void FlutterWindow::OnDestroy() {
+  system_proxy_channel_ = nullptr;
   system_accent_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -141,10 +250,15 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       NotifySystemAccentColorChanged();
       break;
     case WM_SETTINGCHANGE:
-      if (lparam != 0 &&
-          wcscmp(reinterpret_cast<LPCWSTR>(lparam), L"ImmersiveColorSet") ==
-              0) {
-        NotifySystemAccentColorChanged();
+      if (lparam == 0) {
+        NotifySystemProxyChanged();
+      } else {
+        const LPCWSTR area = reinterpret_cast<LPCWSTR>(lparam);
+        if (wcscmp(area, L"ImmersiveColorSet") == 0) {
+          NotifySystemAccentColorChanged();
+        } else if (_wcsicmp(area, L"Internet Settings") == 0) {
+          NotifySystemProxyChanged();
+        }
       }
       break;
   }

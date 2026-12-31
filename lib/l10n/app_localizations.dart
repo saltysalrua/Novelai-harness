@@ -12817,6 +12817,78 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在验证线上服务并初始化表结构…'**
   String get cloudSyncWorkerStageVerifyingHealth;
+
+  /// No description provided for @settingsSectionNetworkProxy.
+  ///
+  /// In zh, this message translates to:
+  /// **'网络代理'**
+  String get settingsSectionNetworkProxy;
+
+  /// No description provided for @settingsProxyMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理模式'**
+  String get settingsProxyMode;
+
+  /// No description provided for @proxyModeDirect.
+  ///
+  /// In zh, this message translates to:
+  /// **'直连'**
+  String get proxyModeDirect;
+
+  /// No description provided for @settingsProxySystemStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统代理'**
+  String get settingsProxySystemStatus;
+
+  /// No description provided for @settingsProxySystemNotDetected.
+  ///
+  /// In zh, this message translates to:
+  /// **'未检测到（直连）'**
+  String get settingsProxySystemNotDetected;
+
+  /// No description provided for @settingsProxySystemSocksOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅检测到 SOCKS ({address})，请开启 HTTP 代理'**
+  String settingsProxySystemSocksOnly(String address);
+
+  /// No description provided for @settingsProxyRefreshTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新系统代理'**
+  String get settingsProxyRefreshTooltip;
+
+  /// No description provided for @settingsProxyCustomAddress.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理地址'**
+  String get settingsProxyCustomAddress;
+
+  /// No description provided for @settingsProxyErrorEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请输入 HTTP 代理地址，例如 http://127.0.0.1:7897'**
+  String get settingsProxyErrorEmpty;
+
+  /// No description provided for @settingsProxyErrorUnsupportedScheme.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂不支持 SOCKS 协议，请填写 HTTP/混合端口'**
+  String get settingsProxyErrorUnsupportedScheme;
+
+  /// No description provided for @settingsProxyErrorInvalidPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'请包含有效端口号（1-65535）'**
+  String get settingsProxyErrorInvalidPort;
+
+  /// No description provided for @settingsProxyErrorInvalidFormat.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理地址格式无效，例如 http://127.0.0.1:7897'**
+  String get settingsProxyErrorInvalidFormat;
 }
 
 class _AppLocalizationsDelegate

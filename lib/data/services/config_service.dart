@@ -193,6 +193,9 @@ abstract class _ConfigServiceCore {
       ),
       reduceMotion: prefs.getBool(ConfigStorageKeys.reduceMotion) ?? false,
       disableHaptics: prefs.getBool(ConfigStorageKeys.disableHaptics) ?? false,
+      proxyMode: parseProxyMode(prefs.getString(ConfigStorageKeys.proxyMode)),
+      customProxyUrl:
+          prefs.getString(ConfigStorageKeys.customProxyUrl)?.trim() ?? '',
       enableStreamPreview:
           prefs.getBool(ConfigStorageKeys.enableStreamPreview) ?? true,
       enableTagAutocomplete:

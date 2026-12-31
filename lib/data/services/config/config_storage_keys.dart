@@ -32,6 +32,8 @@ abstract final class ConfigStorageKeys {
   static const String maxFrameRate = 'novelai_max_frame_rate';
   static const String reduceMotion = 'novelai_reduce_motion';
   static const String disableHaptics = 'novelai_disable_haptics';
+  static const String proxyMode = 'novelai_proxy_mode';
+  static const String customProxyUrl = 'novelai_custom_proxy_url';
   static const String enableStreamPreview = 'novelai_enable_stream_preview';
   static const String enableTagAutocomplete = 'novelai_enable_tag_autocomplete';
   static const String showTagTranslations = 'novelai_show_tag_translations';

@@ -7405,4 +7405,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloudSyncWorkerStageVerifyingHealth =>
       'Verifying health & bootstrapping schema...';
+
+  @override
+  String get settingsSectionNetworkProxy => 'Network Proxy';
+
+  @override
+  String get settingsProxyMode => 'Proxy Mode';
+
+  @override
+  String get proxyModeDirect => 'Direct';
+
+  @override
+  String get settingsProxySystemStatus => 'System Proxy';
+
+  @override
+  String get settingsProxySystemNotDetected => 'Not detected (Direct)';
+
+  @override
+  String settingsProxySystemSocksOnly(String address) {
+    return 'SOCKS only ($address); enable HTTP proxy';
+  }
+
+  @override
+  String get settingsProxyRefreshTooltip => 'Refresh system proxy';
+
+  @override
+  String get settingsProxyCustomAddress => 'Proxy Address';
+
+  @override
+  String get settingsProxyErrorEmpty =>
+      'Enter an HTTP proxy address, e.g. http://127.0.0.1:7897';
+
+  @override
+  String get settingsProxyErrorUnsupportedScheme =>
+      'SOCKS is not supported; use an HTTP/mixed port';
+
+  @override
+  String get settingsProxyErrorInvalidPort =>
+      'Include a valid port number (1-65535)';
+
+  @override
+  String get settingsProxyErrorInvalidFormat =>
+      'Invalid proxy format, e.g. http://127.0.0.1:7897';
 }
