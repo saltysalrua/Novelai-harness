@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
+import 'package:novelai_harness/ui/core/widgets/app_logo.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_setting_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -589,22 +590,13 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                       hapticTier: AppHapticTier.none,
                       focusBorderRadius: BorderRadius.circular(AppRadius.xl),
                       onTap: _handleSecretTap,
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: colors.primaryTint,
-                          borderRadius: BorderRadius.circular(AppRadius.xl),
-                        ),
+                      child: SizedBox.square(
+                        dimension: 56,
                         child: Center(
                           child: AppTactileIconMotion(
                             semantic: AppTactileIconSemantic.star,
                             triggerCount: _logoMotionTrigger,
-                            child: Icon(
-                              Icons.draw_rounded,
-                              size: 28,
-                              color: colors.primary,
-                            ),
+                            child: const AppLogo(size: 56),
                           ),
                         ),
                       ),

@@ -3,12 +3,14 @@
 // ignore_for_file: avoid_print — 本文件为独立 CLI 工具，print 即标准输出。
 //
 // 用法: dart run tool/gen_app_icon.dart [源图路径]
-// 源图默认取项目根目录 icon03.png (建议 1024x1024 正方形 PNG)。
+// 源图默认取 assets/images/app_icon.png (建议 1024x1024 正方形 PNG)。
 //
 // 覆盖目标:
 // - windows/runner/resources/app_icon.ico  (16/24/32/48/64/128/256 多尺寸 ICO)
 // - android  mipmap-{mdpi..xxxhdpi}/ic_launcher.png (48~192)
 // - macos    AppIcon.appiconset/app_icon_{16..1024}.png (Contents.json 声明的全部档位)
+// - ios      AppIcon.appiconset/Icon-App-*.png (白底不透明 RGB，符合 App Store 规范)
+// - web      favicon.png 与 icons/Icon-{192,512}.png + maskable 变体
 //
 // Linux 端未接入应用图标 (无 .desktop/icon 资源)，无需生成。
 
@@ -18,7 +20,9 @@ import 'dart:typed_data';
 import 'package:image/image.dart';
 
 void main(List<String> args) {
-  final sourcePath = args.isNotEmpty ? args.first : 'icon03.png';
+  final sourcePath = args.isNotEmpty
+      ? args.first
+      : 'assets/images/app_icon.png';
   final sourceFile = File(sourcePath);
   if (!sourceFile.existsSync()) {
     stderr.writeln('源图不存在: $sourcePath');
@@ -53,6 +57,18 @@ void main(List<String> args) {
     height: size,
     interpolation: Interpolation.average,
   );
+
+  // 将带透明通道的源图合成到不透明纯白画布 (供 iOS AppIcon 与 Web maskable 使用)
+  Image flattenedOnWhite(int size, {double contentScale = 1.0}) {
+    final canvas = Image(width: size, height: size, numChannels: 3);
+    fill(canvas, color: ColorRgb8(255, 255, 255));
+    final innerSize = (size * contentScale).round().clamp(1, size);
+    final inner = scaled(innerSize);
+    final offset = (size - innerSize) ~/ 2;
+    compositeImage(canvas, inner, dstX: offset, dstY: offset);
+    return canvas;
+  }
+
   void writePng(String path, Image image) {
     File(path)
       ..parent.createSync(recursive: true)
@@ -90,6 +106,44 @@ void main(List<String> args) {
       scaled(size),
     );
   }
+
+  // 4. iOS AppIcon.appiconset (Contents.json 声明的 15 档，去透明白底 RGB)
+  const iosIcons = {
+    'Icon-App-20x20@1x.png': 20,
+    'Icon-App-20x20@2x.png': 40,
+    'Icon-App-20x20@3x.png': 60,
+    'Icon-App-29x29@1x.png': 29,
+    'Icon-App-29x29@2x.png': 58,
+    'Icon-App-29x29@3x.png': 87,
+    'Icon-App-40x40@1x.png': 40,
+    'Icon-App-40x40@2x.png': 80,
+    'Icon-App-40x40@3x.png': 120,
+    'Icon-App-60x60@2x.png': 120,
+    'Icon-App-60x60@3x.png': 180,
+    'Icon-App-76x76@1x.png': 76,
+    'Icon-App-76x76@2x.png': 152,
+    'Icon-App-83.5x83.5@2x.png': 167,
+    'Icon-App-1024x1024@1x.png': 1024,
+  };
+  for (final entry in iosIcons.entries) {
+    writePng(
+      'ios/Runner/Assets.xcassets/AppIcon.appiconset/${entry.key}',
+      flattenedOnWhite(entry.value),
+    );
+  }
+
+  // 5. Web favicon 与 PWA 图标 (maskable 留出安全区以防系统裁切)
+  writePng('web/favicon.png', scaled(32));
+  writePng('web/icons/Icon-192.png', scaled(192));
+  writePng('web/icons/Icon-512.png', scaled(512));
+  writePng(
+    'web/icons/Icon-maskable-192.png',
+    flattenedOnWhite(192, contentScale: 0.8),
+  );
+  writePng(
+    'web/icons/Icon-maskable-512.png',
+    flattenedOnWhite(512, contentScale: 0.8),
+  );
 
   print('全部平台图标已重生成。');
 }

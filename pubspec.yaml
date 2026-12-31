@@ -83,6 +83,7 @@ flutter:
 
   assets:
     - assets/danbooru.tsv.gz
+    - assets/images/app_icon.png
     - assets/tokenizers/
 
   fonts:

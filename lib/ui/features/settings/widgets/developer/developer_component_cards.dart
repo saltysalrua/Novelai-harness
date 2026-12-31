@@ -17,6 +17,7 @@ import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
 import 'package:novelai_harness/ui/core/widgets/app_key_value_row.dart';
+import 'package:novelai_harness/ui/core/widgets/app_logo.dart';
 import 'package:novelai_harness/ui/core/widgets/app_nav_tile.dart';
 import 'package:novelai_harness/ui/core/widgets/app_number_slider.dart';
 import 'package:novelai_harness/ui/core/widgets/app_page_stack.dart';
@@ -412,6 +413,7 @@ class DeveloperBadgesShowcase extends StatefulWidget {
 class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
   int _badgeCount = 7;
   int _selectedNavIndex = 0;
+  int _logoTapCount = 0;
 
   @override
   void didUpdateWidget(covariant DeveloperBadgesShowcase oldWidget) {
@@ -420,6 +422,7 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
       setState(() {
         _badgeCount++;
         _selectedNavIndex = (_selectedNavIndex + 1) % 2;
+        _logoTapCount++;
       });
     }
   }
@@ -472,6 +475,65 @@ class _DeveloperBadgesShowcaseState extends State<DeveloperBadgesShowcase> {
               variant: AppBadgeVariant.primary,
             ),
           ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const DeveloperSectionLabel(
+          title: 'AppLogo (TitleBar & About Identity)',
+        ),
+        AppSoftContainer(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          elevation: AppSurfaceElevation.surface,
+          child: Row(
+            children: [
+              AppTactilePressable(
+                tier: AppTactileTier.button,
+                focusBorderRadius: BorderRadius.circular(AppRadius.xl),
+                onTap: () => setState(() => _logoTapCount++),
+                child: SizedBox.square(
+                  dimension: 56,
+                  child: Center(
+                    child: AppTactileIconMotion(
+                      semantic: AppTactileIconSemantic.star,
+                      triggerCount: _logoTapCount,
+                      child: const AppLogo(size: 56),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const AppLogo(size: 24),
+                        const SizedBox(width: AppSpacing.xsSm),
+                        Text(
+                          'NovelAI Harness',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      '24px TitleBar · 56px About',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         const DeveloperSectionLabel(title: 'AppIconLabel & AppTooltip'),

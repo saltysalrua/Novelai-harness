@@ -6,6 +6,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_logo.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/window_controls_state.dart';
@@ -73,8 +74,8 @@ class _CustomTitleBarState extends WindowControlsState<CustomTitleBar> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.draw_rounded, size: 16, color: colors.primary),
-                    const SizedBox(width: AppSpacing.sm),
+                    AppLogo(size: usesNativeWindowControls ? 22 : 24),
+                    const SizedBox(width: AppSpacing.xsSm),
                     Text(
                       'NovelAI Harness',
                       style: TextStyle(
