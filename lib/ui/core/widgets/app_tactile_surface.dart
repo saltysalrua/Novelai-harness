@@ -27,6 +27,12 @@ class AppTactileSurface extends StatefulWidget {
   /// 触感层级预设，缺省为 [AppTactileTier.button]
   final AppTactileTier tier;
 
+  /// 覆盖层级的按压缩放比例
+  final double? pressScale;
+
+  /// 覆盖层级的最大 3D 倾斜角度（度）；传 `0.0` 可禁用倾斜
+  final double? maxTiltDeg;
+
   /// 覆盖层级的触感反馈档位
   final AppHapticTier? hapticTier;
 
@@ -112,6 +118,8 @@ class AppTactileSurface extends StatefulWidget {
     this.onLongPress,
     this.onHoverChanged,
     this.tier = AppTactileTier.button,
+    this.pressScale,
+    this.maxTiltDeg,
     this.hapticTier,
     this.enabled = true,
     this.borderRadius,
@@ -251,6 +259,8 @@ class _AppTactileSurfaceState extends State<AppTactileSurface> {
       onExit: _isHovered ? (_) => _setHovered(false) : null,
       child: AppTactilePressable(
         tier: widget.tier,
+        pressScale: widget.pressScale,
+        maxTiltDeg: widget.maxTiltDeg,
         hapticTier: widget.hapticTier,
         enabled: widget.enabled,
         onTap: widget.onTap,

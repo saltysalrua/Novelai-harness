@@ -94,7 +94,7 @@ class _InpaintMaskHistory {
 
 /// 修复候选结果与对比视图内部协作者（封装候选环形窗口、选中索引与对比态）
 class _InpaintResultReviewStore {
-  static const int _maxCandidates = 12;
+  static const int _maxCandidates = 20;
 
   final List<NaiGeneratedImage> _candidates = [];
   int _activeIndex = -1;
@@ -119,6 +119,23 @@ class _InpaintResultReviewStore {
       _candidates.removeAt(0);
     }
     _activeIndex = _candidates.length - 1;
+    _isReviewing = true;
+    _compareViewMode = InpaintCompareViewMode.result;
+  }
+
+  /// 批量收入图层拆分等单次多图产物：保留全部图层（最多 [_maxCandidates] 张）并默认聚焦首层。
+  void recordBatch(List<NaiGeneratedImage> results) {
+    if (results.isEmpty) return;
+    final firstAddedIndex = _candidates.length;
+    for (final item in results) {
+      _candidates.add(item);
+    }
+    var trimmed = 0;
+    while (_candidates.length > _maxCandidates) {
+      _candidates.removeAt(0);
+      trimmed++;
+    }
+    _activeIndex = (firstAddedIndex - trimmed).clamp(0, _candidates.length - 1);
     _isReviewing = true;
     _compareViewMode = InpaintCompareViewMode.result;
   }
@@ -324,6 +341,9 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
 
   void _recordResultCandidate(NaiGeneratedImage result) =>
       _results.record(_stripDiskBackedBytes(result));
+
+  void _recordResultCandidatesBatch(List<NaiGeneratedImage> results) => _results
+      .recordBatch([for (final item in results) _stripDiskBackedBytes(item)]);
 
   /// 在「结果检视/对比」与「原图蒙版编辑」之间切换 (保留本轮候选结果)
   void setReviewingResult(bool reviewing) {
@@ -991,7 +1011,11 @@ class InpaintController extends ChangeNotifier with SafeChangeNotifierMixin {
         } else {
           _clearAiEditSession();
           if (_sourceImage?.id == target.id) {
-            _recordResultCandidate(primary);
+            if (outcome.images.length > 1) {
+              _recordResultCandidatesBatch(outcome.images);
+            } else {
+              _recordResultCandidate(primary);
+            }
           }
         }
       } else {

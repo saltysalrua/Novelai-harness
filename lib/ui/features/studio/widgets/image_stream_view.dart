@@ -395,6 +395,12 @@ class _ImageStreamViewState extends State<ImageStreamView> {
   String? _lastFirstImageId;
   bool _lastIsGenerating = false;
   bool _selectionScheduled = false;
+  double _lastViewportHeight = 0;
+  double _lastMaxCardWidth = 0;
+  double _lastMaxCardHeight = 0;
+  bool _resizeReanchorScheduled = false;
+  bool _pendingReanchorToTop = false;
+  String? _pendingReanchorImageId;
 
   @override
   Widget build(BuildContext context) {
@@ -445,6 +451,22 @@ class _ImageStreamViewState extends State<ImageStreamView> {
           compactBottomReserve: compactBottomReserve,
         );
 
+        final totalItemCount =
+            (isGenerating ? 1 : 0) +
+            (showPositionPlaceholder ? 1 : 0) +
+            gallery.length;
+        _handleLayoutResizeReanchor(
+          controller: controller,
+          viewportHeight: constraints.maxHeight,
+          maxCardWidth: maxCardWidth,
+          maxCardHeight: maxCardHeight,
+          totalItemCount: totalItemCount,
+          anchorToTop:
+              (isGenerating && viewModel.canvas.isViewingGeneratingPreview) ||
+              showPositionPlaceholder,
+          selectedImageId: selectedImage?.id,
+        );
+
         final firstCardParams = (isGenerating || showPositionPlaceholder)
             ? viewModel.params
             : (gallery.isNotEmpty ? gallery.first.params : viewModel.params);
@@ -472,12 +494,6 @@ class _ImageStreamViewState extends State<ImageStreamView> {
         final bottomPadding = widget.compact
             ? math.max(compactBottomReserve, calculatedBottomPadding)
             : calculatedBottomPadding;
-
-        // 占位符与历史图总数 (生成中或比例不匹配的位置编辑模式下头部多一个占位符)
-        final totalItemCount =
-            (isGenerating ? 1 : 0) +
-            (showPositionPlaceholder ? 1 : 0) +
-            gallery.length;
 
         // 单元素 (首张生成占位符 / 临时位置占位卡片 / 仅一张历史图)：整体居中展示
         if (totalItemCount == 1) {
@@ -636,6 +652,61 @@ class _ImageStreamViewState extends State<ImageStreamView> {
         );
       },
     );
+  }
+
+  /// 画板宽度或高度变化（如展开/收起侧边栏、拖动分栏条、缩放窗口）时，
+  /// 所有卡片高度按新宽度等比变化；若保持原滚动像素偏移不变，视野会被挤到其他图片。
+  /// 此处立即锁住锚定标志并在帧末静默把当前选中图重锚回视口中心。
+  void _handleLayoutResizeReanchor({
+    required CanvasStreamController controller,
+    required double viewportHeight,
+    required double maxCardWidth,
+    required double maxCardHeight,
+    required int totalItemCount,
+    required bool anchorToTop,
+    required String? selectedImageId,
+  }) {
+    final hasPrev = _lastMaxCardWidth > 0 && _lastViewportHeight > 0;
+    final layoutChanged =
+        hasPrev &&
+        ((maxCardWidth - _lastMaxCardWidth).abs() > 0.5 ||
+            (maxCardHeight - _lastMaxCardHeight).abs() > 0.5 ||
+            (viewportHeight - _lastViewportHeight).abs() > 0.5);
+
+    _lastViewportHeight = viewportHeight;
+    _lastMaxCardWidth = maxCardWidth;
+    _lastMaxCardHeight = maxCardHeight;
+
+    if (!layoutChanged || totalItemCount <= 1) return;
+    if (!anchorToTop && selectedImageId == null) return;
+
+    _pendingReanchorToTop = anchorToTop;
+    _pendingReanchorImageId = selectedImageId;
+    controller.isAdjustingAnchor = true;
+    if (_resizeReanchorScheduled) return;
+    _resizeReanchorScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _resizeReanchorScheduled = false;
+      final reanchorTop = _pendingReanchorToTop;
+      final targetId = _pendingReanchorImageId;
+      _pendingReanchorToTop = false;
+      _pendingReanchorImageId = null;
+      if (!mounted) {
+        controller.isAdjustingAnchor = false;
+        return;
+      }
+      try {
+        if (!controller.scrollController.hasClients) return;
+        if (reanchorTop) {
+          controller.scrollController.jumpTo(0.0);
+        } else if (targetId != null) {
+          controller.anchorToItemSilently(targetId);
+        }
+      } finally {
+        controller.isAdjustingAnchor = false;
+      }
+    });
   }
 
   void _scheduleActiveImageSelection() {
