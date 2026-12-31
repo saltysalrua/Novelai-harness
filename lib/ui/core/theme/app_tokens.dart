@@ -138,24 +138,24 @@ abstract final class AppOpacity {
 /// 严格遵循暗色模式零彩色外发光原则 (spreadRadius = 0)。
 abstract final class AppGlass {
   /// 次级悬浮药丸胶囊的毛玻璃模糊半径
-  static const double pillBlurSigma = 18.0;
+  static const double pillBlurSigma = 12.0;
 
   /// 主悬浮操作坞的毛玻璃模糊半径
-  static const double dockBlurSigma = 22.0;
+  static const double dockBlurSigma = 15.0;
 
   /// 兼容卡片浮层启用毛玻璃时的背景不透明度
-  static const double cardBlurAlpha = 0.88;
+  static const double cardBlurAlpha = 0.72;
 
-  /// 次级悬浮毛玻璃胶囊的背景不透明度
+  /// 次级悬浮毛玻璃胶囊的背景不透明度（配合挖空外阴影，清透不发灰）
   static double pillAlpha(Brightness brightness) => switch (brightness) {
-    Brightness.light => 0.86,
-    Brightness.dark => 0.80,
+    Brightness.light => 0.62,
+    Brightness.dark => 0.54,
   };
 
-  /// 主悬浮毛玻璃操作坞的背景不透明度
+  /// 主悬浮毛玻璃操作坞的背景不透明度（配合挖空外阴影，透而不脏且文字稳稳可读）
   static double dockAlpha(Brightness brightness) => switch (brightness) {
-    Brightness.light => 0.93,
-    Brightness.dark => 0.90,
+    Brightness.light => 0.68,
+    Brightness.dark => 0.60,
   };
 
   static Color border(Brightness brightness) => switch (brightness) {

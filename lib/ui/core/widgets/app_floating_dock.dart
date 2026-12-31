@@ -1,5 +1,6 @@
 import 'dart:async' show Timer;
-import 'dart:ui';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
@@ -198,37 +199,16 @@ class AppFloatingDock extends StatelessWidget {
     final shouldBlur =
         !isTonalSurface && glassEffectEnabled && (enableBlur ?? isGlassSurface);
     final useGlass = shouldBlur;
-    final scope = useGlass ? AppFloatingDockBlurScope.maybeOf(context) : null;
-    final blurEnabled =
-        useGlass &&
-        (surface != AppFloatingDockSurface.glassPill ||
-            (scope?.blurPills ?? true));
-    final suspendBlur = blurEnabled ? scope?.suspendBlur : null;
 
     final dockChild = Material(type: MaterialType.transparency, child: child);
 
-    if (suspendBlur == null) {
-      return _buildDock(
-        context,
-        brightness: theme.brightness,
-        shouldBlur: shouldBlur,
-        useGlass: useGlass,
-        useRealBlur: blurEnabled,
-        dockChild: dockChild,
-      );
-    }
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: suspendBlur,
-      child: dockChild,
-      builder: (context, isSuspended, cachedChild) => _buildDock(
-        context,
-        brightness: theme.brightness,
-        shouldBlur: shouldBlur,
-        useGlass: true,
-        useRealBlur: !isSuspended,
-        dockChild: cachedChild!,
-      ),
+    // 硬件多级高斯模糊在滚动/交互期间保持连续开启，避免历史侧栏与画布滚动时玻璃闪灭。
+    return _buildDock(
+      context,
+      brightness: theme.brightness,
+      shouldBlur: shouldBlur,
+      useGlass: useGlass,
+      dockChild: dockChild,
     );
   }
 
@@ -237,7 +217,6 @@ class AppFloatingDock extends StatelessWidget {
     required Brightness brightness,
     required bool shouldBlur,
     required bool useGlass,
-    required bool useRealBlur,
     required Widget dockChild,
   }) {
     final colors = context.colors;
@@ -338,28 +317,36 @@ class AppFloatingDock extends StatelessWidget {
     );
 
     if (useGlass) {
-      final filter = ImageFilter.blur(
+      final filter = ui.ImageFilter.blur(
         sigmaX: effectiveSigma,
         sigmaY: effectiveSigma,
+        tileMode: ui.TileMode.clamp,
+      );
+      final rimmedContent = CustomPaint(
+        foregroundPainter: _GlassRimPainter(
+          radius: radius,
+          brightness: brightness,
+        ),
+        child: content,
       );
       final Widget blurred = backdropKey != null
           ? BackdropFilter(
               filter: filter,
               backdropGroupKey: backdropKey,
-              enabled: useRealBlur,
-              child: content,
+              child: rimmedContent,
             )
-          : BackdropFilter.grouped(
-              filter: filter,
-              enabled: useRealBlur,
-              child: content,
-            );
+          : BackdropFilter.grouped(filter: filter, child: rimmedContent);
+      // 玻璃表面必须使用挖空内部的外阴影绘制器：
+      // Flutter 默认 BoxShadow 会填满整个圆角矩形内部，导致 BackdropFilter 把自己的黑阴影
+      // 采进玻璃里变脏灰发黑；挖空后阴影只落在胶囊外部，玻璃内部保持纯净通透。
       content = RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            boxShadow: effectiveShadows,
-          ),
+        child: CustomPaint(
+          painter: effectiveShadows.isNotEmpty
+              ? _HollowGlassShadowPainter(
+                  radius: radius,
+                  shadows: effectiveShadows,
+                )
+              : null,
           child: ClipRRect(borderRadius: borderRadius, child: blurred),
         ),
       );
@@ -371,4 +358,191 @@ class AppFloatingDock extends StatelessWidget {
 
     return content;
   }
+}
+
+/// 挖空胶囊内部的外阴影绘制器（零 saveLayer，防止玻璃 BackdropFilter 采进自身黑阴影变脏灰）
+class _HollowGlassShadowPainter extends CustomPainter {
+  final double radius;
+  final List<BoxShadow> shadows;
+
+  const _HollowGlassShadowPainter({
+    required this.radius,
+    required this.shadows,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || shadows.isEmpty) return;
+    final clampedRadius = math.min(radius, size.shortestSide * 0.5);
+    final rect = Offset.zero & size;
+    final innerRRect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(clampedRadius),
+    );
+
+    var maxReach = 0.0;
+    for (final s in shadows) {
+      final reach =
+          s.blurRadius * 2.5 +
+          s.spreadRadius.abs() +
+          math.max(s.offset.dx.abs(), s.offset.dy.abs());
+      if (reach > maxReach) maxReach = reach;
+    }
+
+    final outerRect = rect.inflate(maxReach + 8.0);
+    final hollowClip = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(outerRect)
+      ..addRRect(innerRRect);
+
+    canvas.save();
+    canvas.clipPath(hollowClip);
+    for (final s in shadows) {
+      final shadowRRect = innerRRect.shift(s.offset).inflate(s.spreadRadius);
+      canvas.drawRRect(shadowRRect, s.toPaint());
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HollowGlassShadowPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.shadows != shadows;
+}
+
+/// 玻璃表面多层光学倒角高光绘制器（内聚于 AppFloatingDock）：
+/// 1. 35° 斜向体表曲面透光光泽；
+/// 2. 柔焦内倒角折射宽带（中段归零断开，非生硬白框）；
+/// 3. 极克制底侧暗切面建立明暗厚度感；
+/// 4. 0.75px 局域化镜面掠射弧（仅在左上/右下转角微亮，暗色模式零彩色外发光）。
+class _GlassRimPainter extends CustomPainter {
+  final double radius;
+  final Brightness brightness;
+
+  const _GlassRimPainter({required this.radius, required this.brightness});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final isDark = brightness == Brightness.dark;
+    final rimStrength = isDark ? 0.36 : 0.58;
+    const rimFloor = 0.16;
+    const specularColor = AppChromeColors.white;
+    const shadowColor = AppChromeColors.black;
+    final opticalGain = math.pow(rimStrength, 0.85).toDouble();
+
+    final bounds = Offset.zero & size;
+    final clampedRadius = math.min(radius, size.shortestSide * 0.5);
+    final insetRect = bounds.deflate(0.55);
+    final rrect = RRect.fromRectAndRadius(
+      insetRect,
+      Radius.circular(math.max(0.0, clampedRadius - 0.55)),
+    );
+    final outlinePath = Path()..addRRect(rrect);
+
+    canvas.save();
+    canvas.clipPath(outlinePath);
+
+    // 1. 35° 斜向曲面体表光泽
+    final topSheenAlpha = (opticalGain * (isDark ? 0.075 : 0.20)).clamp(
+      0.0,
+      isDark ? 0.095 : 0.24,
+    );
+    final bounceSheenAlpha = (opticalGain * (isDark ? 0.032 : 0.085)).clamp(
+      0.0,
+      isDark ? 0.045 : 0.11,
+    );
+    final sheenPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = ui.Gradient.linear(
+        Offset(bounds.left + bounds.width * 0.12, bounds.top),
+        Offset(bounds.left + bounds.width * 0.88, bounds.bottom),
+        <Color>[
+          specularColor.withValues(alpha: topSheenAlpha),
+          specularColor.withValues(alpha: topSheenAlpha * 0.24),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: bounceSheenAlpha),
+        ],
+        const <double>[0.0, 0.22, 0.48, 0.78, 1.0],
+      );
+    canvas.drawRect(bounds, sheenPaint);
+
+    // 2. 柔焦内倒角折射宽带
+    final bevelWidth = (bounds.shortestSide * 0.11).clamp(3.2, 6.5);
+    final bevelBlur = (bevelWidth * 0.62).clamp(2.0, 4.2);
+    final bevelAlpha = (opticalGain * (isDark ? 0.14 : 0.30)).clamp(
+      0.0,
+      isDark ? 0.18 : 0.34,
+    );
+    final bevelMidAlpha = (bevelAlpha * rimFloor * 0.28).clamp(0.0, 0.04);
+    final innerBevelPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = bevelWidth
+      ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, bevelBlur)
+      ..shader = ui.Gradient.linear(
+        bounds.topLeft,
+        bounds.bottomRight,
+        <Color>[
+          specularColor.withValues(alpha: bevelAlpha),
+          specularColor.withValues(alpha: bevelAlpha * 0.38),
+          specularColor.withValues(alpha: bevelMidAlpha),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: bevelMidAlpha),
+          specularColor.withValues(alpha: bevelAlpha * 0.32),
+          specularColor.withValues(alpha: bevelAlpha * 0.78),
+        ],
+        const <double>[0.0, 0.14, 0.30, 0.50, 0.70, 0.86, 1.0],
+      );
+    canvas.drawPath(outlinePath, innerBevelPaint);
+
+    // 3. 极微暗色物理切面折射沟
+    final edgeDepthAlpha = (opticalGain * (isDark ? 0.18 : 0.065)).clamp(
+      0.0,
+      isDark ? 0.22 : 0.08,
+    );
+    final edgeDepthPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 1.2)
+      ..shader = ui.Gradient.linear(
+        bounds.topCenter,
+        bounds.bottomCenter,
+        <Color>[
+          shadowColor.withValues(alpha: 0.0),
+          shadowColor.withValues(alpha: 0.0),
+          shadowColor.withValues(alpha: edgeDepthAlpha),
+        ],
+        const <double>[0.0, 0.55, 1.0],
+      );
+    canvas.drawPath(outlinePath, edgeDepthPaint);
+
+    // 4. 局域化极细镜面掠射弧（0.75px）
+    final glintPeakAlpha = (opticalGain * (isDark ? 0.32 : 0.54)).clamp(
+      0.0,
+      isDark ? 0.36 : 0.58,
+    );
+    final glintPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.75
+      ..shader = ui.Gradient.linear(
+        bounds.topLeft,
+        bounds.bottomRight,
+        <Color>[
+          specularColor.withValues(alpha: glintPeakAlpha),
+          specularColor.withValues(alpha: glintPeakAlpha * 0.28),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: 0.0),
+          specularColor.withValues(alpha: glintPeakAlpha * 0.20),
+          specularColor.withValues(alpha: glintPeakAlpha * 0.70),
+        ],
+        const <double>[0.0, 0.11, 0.24, 0.76, 0.89, 1.0],
+      );
+    canvas.drawPath(outlinePath, glintPaint);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlassRimPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.brightness != brightness;
 }
