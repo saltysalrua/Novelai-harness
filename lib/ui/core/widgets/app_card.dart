@@ -199,7 +199,7 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
     // 半透明背景色先与承载面合成为实色，避免 BoxShadow 透过卡片本体显露成灰黑残影
     final baseBgColor = context.flattenOn(rawBgColor, surfaceBase);
 
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final double resolvedBorderWidth = widget.isSelected
         ? (widget.selectedBorderWidth ??
               (isBorderlessBase ? (fallbackBorder != null ? 1.0 : 0.0) : 1.5))
@@ -229,7 +229,7 @@ class _AppCardState extends State<AppCard> with WidgetsBindingObserver {
           resolvedBorderWidth <= 0 &&
           !widget.elevated &&
           widget.selectedBackgroundColor == null) {
-        shadows = const <BoxShadow>[];
+        shadows = context.shadowControl;
       } else {
         shadows = widget.elevated
             ? context.shadowElevated

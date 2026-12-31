@@ -264,6 +264,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shadowIntensityElevated => 'Elevated';
 
   @override
+  String get settingsSurfaceBorders => 'Surface Borders';
+
+  @override
+  String get settingsGlassEffect => 'Glass Effect';
+
+  @override
   String get settingsReduceMotion => 'Reduce Motion';
 
   @override
@@ -6473,6 +6479,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutRuntimeShadowScaleOverride => 'Shadow Scale Override';
 
   @override
+  String get aboutRuntimeSurfaceBordersOverride => 'Surface Borders Override';
+
+  @override
+  String get aboutRuntimeGlassEffectOverride => 'Glass Effect Override';
+
+  @override
   String get aboutRuntimeUiZoomPresets => 'UI Zoom Presets';
 
   @override
@@ -6974,7 +6986,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tokenInspectorSectionShadowScale =>
-      'Shadow Scale & Flat Fallback Border';
+      'Shadow Scale & Surface Borders';
 
   @override
   String get tokenInspectorSectionTypography => 'Typography & Monospace';

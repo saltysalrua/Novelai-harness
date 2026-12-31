@@ -117,6 +117,8 @@ class AppTheme {
           ? accent?.customDarkBackground
           : accent?.customLightBackground,
       shadowIntensity: accent?.shadowIntensity ?? AppShadowIntensity.subtle,
+      showSurfaceBorders: accent?.showSurfaceBorders ?? false,
+      enableGlassEffect: accent?.enableGlassEffect ?? true,
     );
   }
 
@@ -129,6 +131,8 @@ class AppTheme {
     AppBackgroundMode backgroundMode = AppBackgroundMode.followAccent,
     Color? customBackground,
     AppShadowIntensity shadowIntensity = AppShadowIntensity.subtle,
+    bool showSurfaceBorders = false,
+    bool enableGlassEffect = true,
   }) {
     final isDark = brightness == Brightness.dark;
     final AppSurfaceTokens? surfaceTokens = buildSurfaceTokens(
@@ -165,7 +169,11 @@ class AppTheme {
               tokens,
               harmonizeDefaultTint: surfaceTokens != null,
               isDarkSurface: effectiveDark,
-            ).copyWith(shadowScale: shadowScale)
+            ).copyWith(
+              shadowScale: shadowScale,
+              showSurfaceBorders: showSurfaceBorders,
+              enableGlassEffect: enableGlassEffect,
+            )
             as AppColorsExtension;
 
     final Color darkContainerMid =
@@ -228,7 +236,9 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.borderDefault, width: 1),
+          side: showSurfaceBorders
+              ? BorderSide(color: colors.borderDefault, width: 1)
+              : BorderSide.none,
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
@@ -249,11 +259,15 @@ class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: showSurfaceBorders
+              ? BorderSide(color: colors.borderDefault)
+              : BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: BorderSide(color: colors.borderDefault),
+          borderSide: showSurfaceBorders
+              ? BorderSide(color: colors.borderDefault)
+              : BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
@@ -328,6 +342,7 @@ class AppTheme {
           boxShadow: AppShadows.elevated(
             effectiveDark ? Colors.black : colors.textPrimary,
             brightness: effectiveBrightness,
+            scale: shadowScale,
           ),
         ),
       ),

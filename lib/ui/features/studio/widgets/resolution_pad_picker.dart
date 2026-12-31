@@ -542,7 +542,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                   decoration: BoxDecoration(
                     color: colors.mutedBackground,
                     borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: context.flatFallbackBorder,
+                    border: context.surfaceBorder,
                     boxShadow: context.shadowControl,
                   ),
                   child: Row(
@@ -625,7 +625,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                 decoration: BoxDecoration(
                   color: colors.mutedBackground,
                   borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: context.flatFallbackBorder,
+                  border: context.surfaceBorder,
                   boxShadow: context.shadowControl,
                 ),
                 child: Row(
@@ -715,7 +715,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                   hoverColor: isFav
                       ? colors.primaryTint
                       : context.mutedHoverColor,
-                  borderColor: context.flatFallbackBorderColor,
+                  borderColor: context.surfaceBorderColor,
                   boxShadow: context.shadowControl,
                   semanticButton: true,
                   semanticSelected: isFav,
@@ -815,7 +815,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
               decoration: BoxDecoration(
                 color: colors.mutedBackground,
                 borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: context.flatFallbackBorder,
+                border: context.surfaceBorder,
                 boxShadow: context.shadowSurface,
               ),
               child: ClipRRect(

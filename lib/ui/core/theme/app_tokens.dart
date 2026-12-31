@@ -143,80 +143,111 @@ abstract final class AppGlass {
   /// 主悬浮操作坞的毛玻璃模糊半径
   static const double dockBlurSigma = 22.0;
 
+  /// 兼容卡片浮层启用毛玻璃时的背景不透明度
+  static const double cardBlurAlpha = 0.88;
+
+  /// 次级悬浮毛玻璃胶囊的背景不透明度
+  static double pillAlpha(Brightness brightness) => switch (brightness) {
+    Brightness.light => 0.86,
+    Brightness.dark => 0.80,
+  };
+
+  /// 主悬浮毛玻璃操作坞的背景不透明度
+  static double dockAlpha(Brightness brightness) => switch (brightness) {
+    Brightness.light => 0.93,
+    Brightness.dark => 0.90,
+  };
+
   static Color border(Brightness brightness) => switch (brightness) {
     Brightness.light => const Color(0x12000000), // 7% black
     Brightness.dark => const Color(0x1CFFFFFF), // 11% white
   };
 
-  static List<BoxShadow> _scaleGlassShadows(
-    List<({double alpha, double blur, double dy})> specs, {
-    required double scale,
-  }) {
-    if (scale <= 0.01) return const <BoxShadow>[];
-    final blurFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.45;
-    final offsetFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.35;
-    return [
-      for (final s in specs)
-        BoxShadow(
-          color: Colors.black.withValues(
-            alpha: (s.alpha * scale).clamp(0.0, 0.72),
-          ),
-          blurRadius: s.blur * blurFactor,
-          offset: Offset(0, s.dy * offsetFactor),
-        ),
-    ];
-  }
-
   static List<BoxShadow> pillShadows(
     Brightness brightness, {
     double scale = 1.0,
-  }) => _scaleGlassShadows(switch (brightness) {
-    Brightness.light => const [
-      (alpha: 0.055, blur: 10.0, dy: 3.0),
-      (alpha: 0.035, blur: 2.0, dy: 1.0),
-    ],
-    Brightness.dark => const [(alpha: 0.34, blur: 12.0, dy: 3.0)],
-  }, scale: scale);
+  }) => AppShadows._scaleLayers(
+    switch (brightness) {
+      Brightness.light => const [
+        (alpha: 0.085, blur: 1.5, dy: 0.0),
+        (alpha: 0.055, blur: 5.0, dy: 2.0),
+        (alpha: 0.048, blur: 12.0, dy: 4.0),
+      ],
+      Brightness.dark => const [
+        (alpha: 0.44, blur: 2.0, dy: 0.0),
+        (alpha: 0.30, blur: 8.0, dy: 2.5),
+        (alpha: 0.22, blur: 16.0, dy: 5.0),
+      ],
+    },
+    shadowColor: Colors.black,
+    brightness: brightness,
+    scale: scale,
+  );
 
   static List<BoxShadow> dockShadows(
     Brightness brightness, {
     double scale = 1.0,
-  }) => _scaleGlassShadows(switch (brightness) {
-    Brightness.light => const [
-      (alpha: 0.09, blur: 20.0, dy: 6.0),
-      (alpha: 0.045, blur: 3.0, dy: 1.0),
-    ],
-    Brightness.dark => const [(alpha: 0.45, blur: 24.0, dy: 6.0)],
-  }, scale: scale);
+  }) => AppShadows._scaleLayers(
+    switch (brightness) {
+      Brightness.light => const [
+        (alpha: 0.09, blur: 2.0, dy: 0.0),
+        (alpha: 0.065, blur: 8.0, dy: 3.0),
+        (alpha: 0.060, blur: 18.0, dy: 6.0),
+      ],
+      Brightness.dark => const [
+        (alpha: 0.48, blur: 2.5, dy: 0.0),
+        (alpha: 0.34, blur: 10.0, dy: 3.5),
+        (alpha: 0.28, blur: 22.0, dy: 7.0),
+      ],
+    },
+    shadowColor: Colors.black,
+    brightness: brightness,
+    scale: scale,
+  );
 }
 
-/// 统一阴影层级 (亮暗自适应轻盈多层阴影)
+/// 统一阴影层级 (亮暗自适应三层光学阴影)
 ///
-/// 采用克制的贴地接触影 (Contact Shadow) + 轻柔环境影 (Ambient) 保留扁平轻纸感，
-/// 同时经 [scale] 响应外观设置中的「界面阴影」强度（`0.0` 关闭 / `1.0` 轻柔 / `1.75` 立体）；
+/// 每级阴影由三层构成：
+/// 1. 全向贴边接触影 (`dy = 0`)：无描边时稳定勾勒四边轮廓，避免顶部与左右融入相近底色；
+/// 2. 短偏移定向影：建立清晰紧致的表面分离感；
+/// 3. 柔和环境影：平滑拉开 L1 控件 -> L2 卡片 -> L3 主面板 -> L4 浮层的高度阶梯。
+///
+/// 经 [scale] 响应外观设置中的「界面阴影」强度（`0.0` 关闭 / `1.0` 轻柔 / `1.75` 立体）；
 /// 暗色模式严格保持 `spreadRadius = 0` 且零彩色外发光。
 abstract final class AppShadows {
   static List<BoxShadow> _scaleLayers(
     List<({double alpha, double blur, double dy})> specs, {
     required Color shadowColor,
     required double scale,
+    Brightness brightness = Brightness.light,
   }) {
     if (scale <= 0.01) return const <BoxShadow>[];
-    final blurFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.45;
-    final offsetFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.35;
+    final clampedDelta = (scale - 1.0).clamp(-0.5, 1.0);
+    // 接触层 (dy == 0) 负责边界可读性，随 scale 温和缩放防止 1.75× 档糊成黑框；
+    // 定向/环境层 (dy > 0) 承担立体高度感，随 scale 充分舒展。
+    final contactAlphaScale = 1.0 + clampedDelta * 0.42;
+    final contactBlurFactor = 1.0 + clampedDelta * 0.15;
+    final depthAlphaScale = 1.0 + clampedDelta * 0.72;
+    final depthBlurFactor = 1.0 + clampedDelta * 0.42;
+    final offsetFactor = 1.0 + clampedDelta * 0.35;
+    final maxAlpha = brightness == Brightness.dark ? 0.84 : 0.36;
     return [
       for (final s in specs)
         BoxShadow(
           color: shadowColor.withValues(
-            alpha: (s.alpha * scale).clamp(0.0, 0.72),
+            alpha:
+                (s.alpha * (s.dy == 0.0 ? contactAlphaScale : depthAlphaScale))
+                    .clamp(0.0, maxAlpha),
           ),
-          blurRadius: s.blur * blurFactor,
+          blurRadius:
+              s.blur * (s.dy == 0.0 ? contactBlurFactor : depthBlurFactor),
           offset: Offset(0, s.dy * offsetFactor),
         ),
     ];
   }
 
-  /// L1 控件层轻量双层阴影 (无边框输入框、搜索框、下拉框、柔和按钮、小卡片)
+  /// L1 控件层清晰贴地阴影 (无边框输入框、搜索框、下拉框、柔和按钮、小卡片)
   static List<BoxShadow> control(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -225,20 +256,23 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.045, blur: 1.0, dy: 0.5),
-          (alpha: 0.028, blur: 3.0, dy: 1.0),
+          (alpha: 0.095, blur: 1.0, dy: 0.0),
+          (alpha: 0.065, blur: 2.5, dy: 1.0),
+          (alpha: 0.030, blur: 5.0, dy: 2.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.22, blur: 1.5, dy: 0.5),
-          (alpha: 0.14, blur: 4.0, dy: 1.5),
+          (alpha: 0.44, blur: 1.5, dy: 0.0),
+          (alpha: 0.28, blur: 3.5, dy: 1.0),
+          (alpha: 0.16, blur: 6.0, dy: 2.0),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
 
-  /// L2 分组/卡片层贴地双层阴影 (设置分组大卡、无框内容卡、折叠面板、供应商侧栏)
+  /// L2 分组/卡片层贴地三层阴影 (设置分组大卡、无框内容卡、折叠面板、供应商侧栏)
   static List<BoxShadow> surface(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -247,20 +281,23 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.042, blur: 1.5, dy: 0.5),
-          (alpha: 0.032, blur: 5.0, dy: 1.5),
+          (alpha: 0.085, blur: 1.25, dy: 0.0),
+          (alpha: 0.060, blur: 3.5, dy: 1.5),
+          (alpha: 0.042, blur: 9.0, dy: 3.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.28, blur: 2.0, dy: 1.0),
-          (alpha: 0.18, blur: 6.0, dy: 2.0),
+          (alpha: 0.46, blur: 2.0, dy: 0.0),
+          (alpha: 0.30, blur: 5.0, dy: 1.5),
+          (alpha: 0.20, blur: 10.0, dy: 3.5),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
 
-  /// L3 主面板层轻柔三层阴影 (设置整页主白卡、窄屏主容器)
+  /// L3 主面板层稳重三层阴影 (设置整页主白卡、窄屏主容器)
   static List<BoxShadow> panel(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -269,22 +306,23 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.04, blur: 2.0, dy: 1.0),
-          (alpha: 0.042, blur: 8.0, dy: 2.5),
-          (alpha: 0.03, blur: 18.0, dy: 6.0),
+          (alpha: 0.080, blur: 1.5, dy: 0.0),
+          (alpha: 0.062, blur: 6.5, dy: 2.5),
+          (alpha: 0.052, blur: 16.0, dy: 6.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.34, blur: 2.0, dy: 1.0),
-          (alpha: 0.24, blur: 10.0, dy: 3.0),
-          (alpha: 0.18, blur: 20.0, dy: 6.0),
+          (alpha: 0.48, blur: 2.0, dy: 0.0),
+          (alpha: 0.32, blur: 8.5, dy: 3.0),
+          (alpha: 0.24, blur: 18.0, dy: 6.0),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
 
-  /// 分段选择器滑块自适应轻量双层投影 (亮暗双端均有克制的滑块边界)
+  /// 分段选择器滑块自适应三层投影 (在静音凹槽内清晰浮出滑块轮廓)
   static List<BoxShadow> segmentedThumb(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -293,20 +331,23 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.055, blur: 1.5, dy: 0.5),
-          (alpha: 0.038, blur: 4.0, dy: 1.0),
+          (alpha: 0.11, blur: 1.0, dy: 0.0),
+          (alpha: 0.075, blur: 3.0, dy: 1.0),
+          (alpha: 0.035, blur: 6.0, dy: 2.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.26, blur: 1.5, dy: 0.5),
-          (alpha: 0.16, blur: 4.0, dy: 1.5),
+          (alpha: 0.48, blur: 1.5, dy: 0.0),
+          (alpha: 0.32, blur: 4.0, dy: 1.5),
+          (alpha: 0.18, blur: 7.0, dy: 2.5),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
 
-  /// 卡片微弱浮起 (双层微质感，适合工作台悬浮操作坞与卡片悬停)
+  /// 卡片微弱浮起 (三层微质感，适合工作台次级浮层与卡片悬停)
   static List<BoxShadow> subtle(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -315,20 +356,23 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.045, blur: 1.5, dy: 0.5),
-          (alpha: 0.04, blur: 6.0, dy: 2.0),
+          (alpha: 0.085, blur: 1.5, dy: 0.0),
+          (alpha: 0.065, blur: 5.0, dy: 2.0),
+          (alpha: 0.048, blur: 12.0, dy: 4.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.26, blur: 2.0, dy: 1.0),
-          (alpha: 0.18, blur: 7.0, dy: 2.0),
+          (alpha: 0.46, blur: 2.0, dy: 0.0),
+          (alpha: 0.32, blur: 6.5, dy: 2.0),
+          (alpha: 0.22, blur: 13.0, dy: 4.5),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
 
-  /// 下拉菜单与浮动弹出层 (三层阴影)
+  /// 下拉菜单与浮动弹出层 (三层清晰浮空阴影)
   static List<BoxShadow> elevated(
     Color shadowColor, {
     Brightness brightness = Brightness.light,
@@ -337,17 +381,18 @@ abstract final class AppShadows {
     return _scaleLayers(
       switch (brightness) {
         Brightness.light => const [
-          (alpha: 0.055, blur: 2.5, dy: 1.0),
-          (alpha: 0.075, blur: 10.0, dy: 3.5),
-          (alpha: 0.055, blur: 20.0, dy: 7.0),
+          (alpha: 0.085, blur: 2.0, dy: 0.0),
+          (alpha: 0.075, blur: 9.0, dy: 3.5),
+          (alpha: 0.068, blur: 22.0, dy: 8.0),
         ],
         Brightness.dark => const [
-          (alpha: 0.42, blur: 3.0, dy: 1.0),
-          (alpha: 0.34, blur: 12.0, dy: 4.0),
-          (alpha: 0.24, blur: 22.0, dy: 7.0),
+          (alpha: 0.52, blur: 2.5, dy: 0.0),
+          (alpha: 0.36, blur: 11.0, dy: 4.0),
+          (alpha: 0.28, blur: 24.0, dy: 8.0),
         ],
       },
       shadowColor: shadowColor,
+      brightness: brightness,
       scale: scale,
     );
   }
@@ -360,35 +405,35 @@ abstract final class AppShadows {
     return switch (brightness) {
       Brightness.light => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.07),
-          blurRadius: 3.5,
-          offset: const Offset(0, 1),
+          color: shadowColor.withValues(alpha: 0.085),
+          blurRadius: 2.5,
+          offset: Offset.zero,
         ),
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.10),
-          blurRadius: 16,
+          color: shadowColor.withValues(alpha: 0.095),
+          blurRadius: 14,
           offset: const Offset(0, 5),
         ),
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.12),
-          blurRadius: 32,
+          color: shadowColor.withValues(alpha: 0.11),
+          blurRadius: 30,
           offset: const Offset(0, 10),
         ),
       ],
       Brightness.dark => [
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.50),
-          blurRadius: 4,
-          offset: const Offset(0, 1),
+          color: shadowColor.withValues(alpha: 0.52),
+          blurRadius: 3,
+          offset: Offset.zero,
         ),
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.40),
-          blurRadius: 18,
+          color: shadowColor.withValues(alpha: 0.38),
+          blurRadius: 16,
           offset: const Offset(0, 6),
         ),
         BoxShadow(
-          color: shadowColor.withValues(alpha: 0.32),
-          blurRadius: 34,
+          color: shadowColor.withValues(alpha: 0.30),
+          blurRadius: 32,
           offset: const Offset(0, 10),
         ),
       ],

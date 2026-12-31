@@ -256,7 +256,7 @@ Widget? buildPositivePromptToolbar(
         unselectedBackgroundColor: isOnElevated
             ? colors.cardBackground
             : colors.elevatedBackground,
-        borderColor: toolbarContext.flatFallbackBorderColor,
+        borderColor: toolbarContext.surfaceBorderColor,
         onTap: () => togglePromptTransparentBg(viewModel, promptController),
       );
       return Wrap(

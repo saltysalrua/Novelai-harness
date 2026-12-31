@@ -52,6 +52,14 @@ class AppDeveloperDebugController {
     null,
   );
 
+  /// `null` = follow app setting; `true`/`false` = ephemeral surface border override.
+  final ValueNotifier<bool?> surfaceBordersOverride = ValueNotifier<bool?>(
+    null,
+  );
+
+  /// `null` = follow app setting; `true`/`false` = ephemeral glass effect override.
+  final ValueNotifier<bool?> glassEffectOverride = ValueNotifier<bool?>(null);
+
   // 调试缩放不写全局缩放通知器，避免设置草稿跟随预览落盘。
   final ValueNotifier<double?> uiZoomOverride = ValueNotifier<double?>(null);
 
@@ -110,6 +118,8 @@ class AppDeveloperDebugController {
     reduceMotionOverride,
     boardReduceMotionPreview,
     shadowScaleOverride,
+    surfaceBordersOverride,
+    glassEffectOverride,
     uiZoomOverride,
     themeModeOverride,
     localeOverride,
@@ -123,6 +133,8 @@ class AppDeveloperDebugController {
       debugPaintSize.value ||
       reduceMotionOverride.value != null ||
       shadowScaleOverride.value != null ||
+      surfaceBordersOverride.value != null ||
+      glassEffectOverride.value != null ||
       uiZoomOverride.value != null ||
       themeModeOverride.value != null ||
       localeOverride.value != null ||
@@ -158,6 +170,8 @@ class AppDeveloperDebugController {
     reduceMotionOverride.value = null;
     boardReduceMotionPreview.value = false;
     shadowScaleOverride.value = null;
+    surfaceBordersOverride.value = null;
+    glassEffectOverride.value = null;
     uiZoomOverride.value = null;
     themeModeOverride.value = null;
     localeOverride.value = null;

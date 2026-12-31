@@ -45,6 +45,7 @@ class BoardAnnotationToolbar extends StatelessWidget {
     final l10n = context.l10n;
 
     return AppFloatingDock(
+      surface: AppFloatingDockSurface.glassDock,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: 5,

@@ -827,7 +827,7 @@ class _OverwriteActionRow extends StatelessWidget {
       border: isSelected
           ? Border.all(
               color: colors.error.withValues(
-                alpha: context.isFlatShadowMode ? 0.5 : 0.4,
+                alpha: context.showSurfaceBorders ? 0.5 : 0.4,
               ),
             )
           : null,
@@ -925,7 +925,7 @@ class _InlineOverwriteConfirmBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(
           color: colors.error.withValues(
-            alpha: context.isFlatShadowMode ? 0.5 : 0.35,
+            alpha: context.showSurfaceBorders ? 0.5 : 0.35,
           ),
         ),
         boxShadow: context.shadowControl,

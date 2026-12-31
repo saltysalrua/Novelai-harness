@@ -214,7 +214,7 @@ class _AppActionButtonState extends State<AppActionButton> {
                   : context.flattenOn(colors.primaryTint, tonalSurface))
             : colors.mutedBackground,
     };
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     // 次级表面按钮遵循全站「默认靠阴影，关闭阴影用描边」规范；
     // 纯语义色块 (primary/danger/tonal) 与透明 ghost 均不画冗余描边。
     final Color? borderColor = switch (widget.variant) {

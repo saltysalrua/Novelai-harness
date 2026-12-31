@@ -560,6 +560,18 @@ abstract class AppLocalizations {
   /// **'立体'**
   String get shadowIntensityElevated;
 
+  /// No description provided for @settingsSurfaceBorders.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面描边'**
+  String get settingsSurfaceBorders;
+
+  /// No description provided for @settingsGlassEffect.
+  ///
+  /// In zh, this message translates to:
+  /// **'玻璃效果'**
+  String get settingsGlassEffect;
+
   /// No description provided for @settingsReduceMotion.
   ///
   /// In zh, this message translates to:
@@ -11164,6 +11176,18 @@ abstract class AppLocalizations {
   /// **'阴影强度临时覆盖'**
   String get aboutRuntimeShadowScaleOverride;
 
+  /// No description provided for @aboutRuntimeSurfaceBordersOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'界面描边临时覆盖'**
+  String get aboutRuntimeSurfaceBordersOverride;
+
+  /// No description provided for @aboutRuntimeGlassEffectOverride.
+  ///
+  /// In zh, this message translates to:
+  /// **'玻璃效果临时覆盖'**
+  String get aboutRuntimeGlassEffectOverride;
+
   /// No description provided for @aboutRuntimeUiZoomPresets.
   ///
   /// In zh, this message translates to:
@@ -12059,7 +12083,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenInspectorSectionShadowScale.
   ///
   /// In zh, this message translates to:
-  /// **'阴影层级与扁平降级边框'**
+  /// **'阴影层级与界面描边'**
   String get tokenInspectorSectionShadowScale;
 
   /// No description provided for @tokenInspectorSectionTypography.

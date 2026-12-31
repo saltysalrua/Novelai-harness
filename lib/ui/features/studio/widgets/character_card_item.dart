@@ -196,7 +196,7 @@ class _CharacterCardItemState extends State<CharacterCardItem> {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: isSelectedInCanvas
             ? Border.all(color: colors.primary, width: 1.8)
-            : context.flatFallbackBorder,
+            : context.surfaceBorder,
         boxShadow: context.shadowSurface,
       ),
       child: AppSurfaceToneScope(

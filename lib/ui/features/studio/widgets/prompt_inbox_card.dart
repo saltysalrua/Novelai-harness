@@ -189,7 +189,7 @@ class PromptInboxCard extends StatelessWidget {
                           ? colors.elevatedBackground
                           : colors.cardBackground,
                       borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: context.flatFallbackBorder,
+                      border: context.surfaceBorder,
                       boxShadow: context.shadowControl,
                     ),
                     child: Column(

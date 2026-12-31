@@ -24,6 +24,8 @@ abstract final class ConfigStorageKeys {
   static const String customLightBackground = 'novelai_custom_light_background';
   static const String customDarkBackground = 'novelai_custom_dark_background';
   static const String shadowIntensity = 'novelai_shadow_intensity';
+  static const String showSurfaceBorders = 'novelai_show_surface_borders';
+  static const String enableGlassEffect = 'novelai_enable_glass_effect';
   static const String localePreference = 'novelai_locale_preference';
   static const String uiZoom = 'novelai_ui_zoom';
   static const String mobileDockConfig = 'novelai_mobile_dock_config_json';

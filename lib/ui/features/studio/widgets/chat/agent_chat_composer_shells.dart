@@ -278,7 +278,7 @@ class AgentChatCompactFloatingComposer extends StatelessWidget {
           valueListenable: hasFocusListenable,
           child: dockContent,
           builder: (context, hasFocus, child) {
-            final flatBorderColor = context.flatFallbackBorderColor;
+            final flatBorderColor = context.surfaceBorderColor;
             final resolvedFlatBorder = flatBorderColor != null
                 ? Border.all(
                     color: hasFocus ? colors.borderHover : flatBorderColor,
@@ -402,7 +402,7 @@ class AgentChatDesktopComposer extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: hasFocusListenable,
       builder: (context, hasFocus, child) {
-        final flatBorderColor = context.flatFallbackBorderColor;
+        final flatBorderColor = context.surfaceBorderColor;
         final resolvedFlatBorder = flatBorderColor != null
             ? Border.all(color: hasFocus ? colors.borderHover : flatBorderColor)
             : null;

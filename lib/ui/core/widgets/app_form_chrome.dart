@@ -229,7 +229,7 @@ class AppSelectableItemCard extends StatelessWidget {
     final selectedBorder = colors.primary.withValues(
       alpha: isMuted ? AppOpacity.borderSubtle : AppOpacity.borderActive,
     );
-    final selectedBorderWidth = (outlined || context.isFlatShadowMode)
+    final selectedBorderWidth = (outlined || context.showSurfaceBorders)
         ? 1.0
         : 0.0;
     final checkboxBorderColor = isSelected

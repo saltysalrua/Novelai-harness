@@ -286,6 +286,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         final currentZoom = debug.uiZoomOverride.value;
         final reduceOverride = debug.reduceMotionOverride.value;
         final shadowOverride = debug.shadowScaleOverride.value;
+        final bordersOverride = debug.surfaceBordersOverride.value;
+        final glassOverride = debug.glassEffectOverride.value;
         final themeModeOverride = debug.themeModeOverride.value;
         final localeOverride = debug.localeOverride.value;
         final textScaleOverride = debug.textScaleOverride.value;
@@ -376,6 +378,50 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                 ],
                 onChanged: (v) {
                   debug.shadowScaleOverride.value = v < 0 ? null : v;
+                },
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeSurfaceBordersOverride,
+              control: AppSegmentedCardBar<int>(
+                selectedValue: switch (bordersOverride) {
+                  null => 0,
+                  false => 1,
+                  true => 2,
+                },
+                items: [
+                  AppSegmentedItem(value: 0, label: l10n.aboutRuntimeFollowApp),
+                  AppSegmentedItem(value: 1, label: l10n.commonOff),
+                  AppSegmentedItem(value: 2, label: l10n.aboutDebugOn),
+                ],
+                onValueChanged: (v) {
+                  debug.surfaceBordersOverride.value = switch (v) {
+                    1 => false,
+                    2 => true,
+                    _ => null,
+                  };
+                },
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeGlassEffectOverride,
+              control: AppSegmentedCardBar<int>(
+                selectedValue: switch (glassOverride) {
+                  null => 0,
+                  false => 1,
+                  true => 2,
+                },
+                items: [
+                  AppSegmentedItem(value: 0, label: l10n.aboutRuntimeFollowApp),
+                  AppSegmentedItem(value: 1, label: l10n.commonOff),
+                  AppSegmentedItem(value: 2, label: l10n.aboutDebugOn),
+                ],
+                onValueChanged: (v) {
+                  debug.glassEffectOverride.value = switch (v) {
+                    1 => false,
+                    2 => true,
+                    _ => null,
+                  };
                 },
               ),
             ),

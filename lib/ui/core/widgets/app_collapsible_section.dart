@@ -322,7 +322,7 @@ class _AppCollapsibleSectionState extends State<AppCollapsibleSection>
           : AppSurfaceTone.elevated;
       final cardBorder = widget.outlined
           ? Border.all(color: colors.borderDefault)
-          : context.flatFallbackBorder;
+          : context.surfaceBorder;
       Widget cardChild = ClipRRect(
         borderRadius: cardRadius,
         clipBehavior: Clip.antiAlias,

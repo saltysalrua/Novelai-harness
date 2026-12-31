@@ -867,7 +867,7 @@ class _DeveloperNavigationShowcaseState
           decoration: BoxDecoration(
             color: colors.mutedBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
-            border: context.flatFallbackBorder,
+            border: context.surfaceBorder,
             boxShadow: context.shadowControl,
           ),
           child: AppSlidingSelectionBar(
@@ -951,7 +951,7 @@ class _DeveloperNavigationShowcaseState
                     surface: colors.cardBackground,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: context.isFlatShadowMode
+                  border: context.showSurfaceBorders
                       ? Border.all(
                           color: accent.withValues(
                             alpha: AppOpacity.borderSubtle,

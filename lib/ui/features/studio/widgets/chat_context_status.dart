@@ -484,7 +484,7 @@ class _ContextWindowSection extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(AppRadius.sm),
                 border:
-                    context.flatFallbackBorder ??
+                    context.surfaceBorder ??
                     Border.all(
                       color: colors.error.withValues(
                         alpha: AppOpacity.borderSubtle,

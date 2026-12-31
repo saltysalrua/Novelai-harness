@@ -301,6 +301,8 @@ abstract final class ConfigSectionCodecs {
       ConfigStorageKeys.shadowIntensity: shadowIntensityStorage(
         config.shadowIntensity,
       ),
+      ConfigStorageKeys.showSurfaceBorders: config.showSurfaceBorders,
+      ConfigStorageKeys.enableGlassEffect: config.enableGlassEffect,
       ConfigStorageKeys.localePreference: localePreferenceStorage(
         config.localePreference,
       ),

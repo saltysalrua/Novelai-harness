@@ -398,15 +398,27 @@ class NovelAiHarnessApp extends StatelessWidget {
 
   final AppConfig? initialConfig;
 
-  static ThemeData _applyShadowScaleOverride(
-    ThemeData base,
+  static ThemeData _applyDebugThemeOverrides(
+    ThemeData base, {
     double? shadowScaleOverride,
-  ) {
-    if (shadowScaleOverride == null) return base;
+    bool? surfaceBordersOverride,
+    bool? glassEffectOverride,
+  }) {
+    if (shadowScaleOverride == null &&
+        surfaceBordersOverride == null &&
+        glassEffectOverride == null) {
+      return base;
+    }
     final colors = base.extension<AppColorsExtension>();
     if (colors == null) return base;
     return base.copyWith(
-      extensions: [colors.copyWith(shadowScale: shadowScaleOverride)],
+      extensions: [
+        colors.copyWith(
+          shadowScale: shadowScaleOverride,
+          showSurfaceBorders: surfaceBordersOverride,
+          enableGlassEffect: glassEffectOverride,
+        ),
+      ],
     );
   }
 
@@ -443,13 +455,21 @@ class NovelAiHarnessApp extends StatelessWidget {
                         AppMotion.reduceMotionOverride = effectiveReduceMotion;
                         final shadowScaleOverride =
                             debugController.shadowScaleOverride.value;
-                        final lightTheme = _applyShadowScaleOverride(
+                        final surfaceBordersOverride =
+                            debugController.surfaceBordersOverride.value;
+                        final glassEffectOverride =
+                            debugController.glassEffectOverride.value;
+                        final lightTheme = _applyDebugThemeOverrides(
                           AppTheme.lightThemeFor(accent),
-                          shadowScaleOverride,
+                          shadowScaleOverride: shadowScaleOverride,
+                          surfaceBordersOverride: surfaceBordersOverride,
+                          glassEffectOverride: glassEffectOverride,
                         );
-                        final darkTheme = _applyShadowScaleOverride(
+                        final darkTheme = _applyDebugThemeOverrides(
                           AppTheme.darkThemeFor(accent),
-                          shadowScaleOverride,
+                          shadowScaleOverride: shadowScaleOverride,
+                          surfaceBordersOverride: surfaceBordersOverride,
+                          glassEffectOverride: glassEffectOverride,
                         );
                         final effectiveThemeMode =
                             debugController.themeModeOverride.value ??

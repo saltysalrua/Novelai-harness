@@ -37,6 +37,8 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
       customLightBackgroundColor = config.customLightBackgroundColor,
       customDarkBackgroundColor = config.customDarkBackgroundColor,
       shadowIntensity = config.shadowIntensity,
+      showSurfaceBorders = config.showSurfaceBorders,
+      enableGlassEffect = config.enableGlassEffect,
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
       mobileDockConfig = config.mobileDockConfig,
@@ -57,6 +59,8 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
   String? customLightBackgroundColor;
   String? customDarkBackgroundColor;
   AppShadowIntensity shadowIntensity;
+  bool showSurfaceBorders;
+  bool enableGlassEffect;
   AppLocalePreference localePreference;
   double uiZoom;
   MobileDockConfig mobileDockConfig;
@@ -271,6 +275,18 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
             onValueChanged: (intensity) =>
                 mutateDraft(() => _draft.shadowIntensity = intensity),
           ),
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsSurfaceBorders,
+          value: _draft.showSurfaceBorders,
+          onChanged: (value) =>
+              mutateDraft(() => _draft.showSurfaceBorders = value),
+        ),
+        AppSettingTile.switchTile(
+          title: l10n.settingsGlassEffect,
+          value: _draft.enableGlassEffect,
+          onChanged: (value) =>
+              mutateDraft(() => _draft.enableGlassEffect = value),
         ),
         AppSettingTile.switchTile(
           title: l10n.settingsReduceMotion,

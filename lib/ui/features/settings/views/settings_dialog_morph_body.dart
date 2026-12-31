@@ -255,7 +255,7 @@ class _SettingsDialogMorphBodyState extends State<SettingsDialogMorphBody> {
                 color: s.color.withValues(alpha: s.color.a * cardOpacity),
               ),
           ];
-    final flatBorderColor = context.flatFallbackBorderColor;
+    final flatBorderColor = context.surfaceBorderColor;
     final flatBorder = cardOpacity <= 0.01 || flatBorderColor == null
         ? null
         : Border.all(

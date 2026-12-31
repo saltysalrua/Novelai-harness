@@ -35,22 +35,30 @@ extension ThemeContextX on BuildContext {
   bool get isMacPlatform => platform == TargetPlatform.macOS;
 
   /// 当前是否处于「关闭阴影 (纯扁平)」模式 (`shadowScale <= 0.01`)
+  ///
+  /// 仅控制投影本身的显隐，不再隐式触发描边兜底。
   bool get isFlatShadowMode => colors.shadowScale <= 0.01;
 
-  /// 纯扁平模式下为无框色阶表面兜底的 1px 极细边界色；开启阴影时返回 null 保持无框低噪
-  Color? get flatFallbackBorderColor => isFlatShadowMode
+  /// 是否开启「界面描边」(独立于阴影强度，可与阴影叠加或单独开启)
+  bool get showSurfaceBorders => colors.showSurfaceBorders;
+
+  /// 是否开启悬浮工具条与操作坞的实时「玻璃效果」
+  bool get isGlassEffectEnabled => colors.enableGlassEffect;
+
+  /// 开启「界面描边」时为界面表面提供的 1px 极细边界色；关闭描边时返回 null
+  Color? get surfaceBorderColor => showSurfaceBorders
       ? (isDarkMode ? colors.borderSubtle : colors.borderDefault)
       : null;
 
-  /// 纯扁平模式下为无框色阶容器兜底的 1px 细边框；开启阴影时返回 null
-  Border? get flatFallbackBorder {
-    final color = flatFallbackBorderColor;
+  /// 开启「界面描边」时为界面表面提供的 1px 细边框；关闭描边时返回 null
+  Border? get surfaceBorder {
+    final color = surfaceBorderColor;
     return color != null ? Border.all(color: color) : null;
   }
 
-  /// 纯扁平模式下用于 InputBorder 等需要 [BorderSide] 的 1px 极细描边
-  BorderSide get flatFallbackBorderSide {
-    final color = flatFallbackBorderColor;
+  /// 开启「界面描边」时用于 InputBorder 等需要 [BorderSide] 的 1px 极细描边
+  BorderSide get surfaceBorderSide {
+    final color = surfaceBorderColor;
     return color != null ? BorderSide(color: color, width: 1) : BorderSide.none;
   }
 
@@ -140,38 +148,38 @@ extension ThemeContextX on BuildContext {
     scale: colors.shadowScale,
   );
 
-  /// L2 无框卡片悬停时的轻柔微浮起阴影 (自动响应「界面阴影」强度，扁平模式下返回空)
+  /// L2 无框卡片悬停时的轻柔微浮起阴影 (自动响应「界面阴影」强度，关闭阴影时返回空)
   List<BoxShadow> get shadowSurfaceHover => isFlatShadowMode
       ? const <BoxShadow>[]
       : AppShadows.surface(
           _shadowTint,
           brightness: themeBrightness,
-          scale: (colors.shadowScale * 1.4).clamp(0.0, 2.2),
+          scale: (colors.shadowScale * 1.25).clamp(0.0, 2.0),
         );
 
-  /// L3 主面板层轻柔三层阴影 (自动响应外观设置中的「界面阴影」强度)
+  /// L3 主面板层稳重三层阴影 (自动响应外观设置中的「界面阴影」强度)
   List<BoxShadow> get shadowPanel => AppShadows.panel(
     _shadowTint,
     brightness: themeBrightness,
     scale: colors.shadowScale,
   );
 
-  /// 桌面端对话悬浮输入框静息态强化三层阴影 (高于普通 L2 卡片，突出悬浮层次，扁平模式下返回空)
+  /// 桌面端对话悬浮输入框静息态三层阴影 (略高于普通 L2 卡片，突出悬浮层次，关闭阴影时返回空)
   List<BoxShadow> get shadowComposer => isFlatShadowMode
       ? const <BoxShadow>[]
       : AppShadows.panel(
           _shadowTint,
           brightness: themeBrightness,
-          scale: (colors.shadowScale * 1.35).clamp(0.0, 2.2),
+          scale: (colors.shadowScale * 1.15).clamp(0.0, 2.0),
         );
 
-  /// 桌面端对话悬浮输入框聚焦态微抬升三层阴影 (无描边聚焦反馈，扁平模式下返回空)
+  /// 桌面端对话悬浮输入框聚焦态微抬升三层阴影 (无描边聚焦反馈，关闭阴影时返回空)
   List<BoxShadow> get shadowComposerFocused => isFlatShadowMode
       ? const <BoxShadow>[]
       : AppShadows.panel(
           _shadowTint,
           brightness: themeBrightness,
-          scale: (colors.shadowScale * 1.9).clamp(0.0, 2.5),
+          scale: (colors.shadowScale * 1.45).clamp(0.0, 2.2),
         );
 
   /// 分段选择器滑块自适应轻量双层阴影 (自动响应「界面阴影」强度)

@@ -426,7 +426,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                     },
                     child: AppFloatingDock(
                       key: _popupKey,
-                      surface: AppFloatingDockSurface.tonalDock,
+                      surface: AppFloatingDockSurface.glassDock,
                       radius: AppRadius.pill,
                       padding: const EdgeInsets.all(AppSpacing.xs),
                       child: AppSlidingSelectionBar(

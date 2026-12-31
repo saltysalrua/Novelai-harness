@@ -114,7 +114,7 @@ class StudioWorkspacePanel extends StatelessWidget {
       left: leftRadius,
       right: rightRadius,
     );
-    final flatBorderColor = context.flatFallbackBorderColor;
+    final flatBorderColor = context.surfaceBorderColor;
 
     return Container(
       decoration: BoxDecoration(

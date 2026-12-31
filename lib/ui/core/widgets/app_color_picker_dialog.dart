@@ -363,7 +363,7 @@ class _HexField extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadius.md),
             borderSide: errorText != null
                 ? BorderSide(color: colors.error, width: 1.2)
-                : context.flatFallbackBorderSide,
+                : context.surfaceBorderSide,
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),

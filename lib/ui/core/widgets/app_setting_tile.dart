@@ -100,7 +100,7 @@ class AppSettingGroup extends StatelessWidget {
           decoration: BoxDecoration(
             color: backgroundColor ?? colors.elevatedBackground,
             borderRadius: BorderRadius.circular(radius),
-            border: context.flatFallbackBorder,
+            border: context.surfaceBorder,
             boxShadow: context.shadowSurface,
           ),
           child: AppSurfaceToneScope(
@@ -315,7 +315,7 @@ class _AppSettingTileState extends State<AppSettingTile> {
       decoration: BoxDecoration(
         color: resolvedBg,
         borderRadius: BorderRadius.circular(resolvedRadius),
-        border: inGroup ? null : context.flatFallbackBorder,
+        border: inGroup ? null : context.surfaceBorder,
         boxShadow: inGroup ? null : context.shadowSurface,
       ),
       child: inGroup

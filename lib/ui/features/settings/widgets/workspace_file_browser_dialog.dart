@@ -394,7 +394,7 @@ class _WorkspaceFileBrowserDialogState
             borderRadius: BorderRadius.circular(AppRadius.md),
             backgroundColor: colors.mutedBackground,
             hoverColor: context.controlHoverOver(colors.mutedBackground),
-            borderColor: context.flatFallbackBorderColor,
+            borderColor: context.surfaceBorderColor,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.smMd,
               vertical: AppSpacing.sm,

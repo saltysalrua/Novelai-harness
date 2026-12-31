@@ -121,7 +121,7 @@ class _AppCopyableBoxState extends State<AppCopyableBox>
         widget.backgroundColor ?? AppSurfaceToneScope.controlFillOf(context);
     final Color? effectiveBorder = widget.borderColor != null
         ? (widget.borderColor!.a > 0 ? widget.borderColor : null)
-        : context.flatFallbackBorderColor;
+        : context.surfaceBorderColor;
     final effectiveShadows =
         widget.boxShadow ??
         (widget.borderColor == null ? context.shadowControl : null);

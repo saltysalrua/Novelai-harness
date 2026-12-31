@@ -211,10 +211,10 @@ class _PromptInboxOrganizerLogPanelState
         final panelBorder = running
             ? Border.all(
                 color: colors.primary.withValues(
-                  alpha: context.isFlatShadowMode ? 0.5 : 0.35,
+                  alpha: context.showSurfaceBorders ? 0.5 : 0.35,
                 ),
               )
-            : context.flatFallbackBorder;
+            : context.surfaceBorder;
         return AppSoftContainer(
           margin: const EdgeInsets.fromLTRB(
             AppSpacing.xl,

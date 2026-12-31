@@ -380,7 +380,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                   vertical: AppSpacing.sm,
                 ),
                 backgroundColor: colors.elevatedBackground,
-                borderColor: context.flatFallbackBorderColor,
+                borderColor: context.surfaceBorderColor,
                 boxShadow: context.shadowControl,
                 semanticButton: true,
                 child: Row(

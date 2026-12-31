@@ -190,7 +190,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           focusBorderRadius: BorderRadius.circular(AppRadius.md),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           backgroundColor: colors.elevatedBackground,
-          borderColor: context.flatFallbackBorderColor,
+          borderColor: context.surfaceBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,
           child: Row(

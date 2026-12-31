@@ -40,6 +40,12 @@ class AccentThemeState {
   /// 界面表面阴影强度 (关闭 / 轻柔 / 立体)
   final AppShadowIntensity shadowIntensity;
 
+  /// 界面表面 1px 描边开关 (独立于阴影)
+  final bool showSurfaceBorders;
+
+  /// 悬浮工具条与操作坞毛玻璃效果开关
+  final bool enableGlassEffect;
+
   const AccentThemeState({
     required this.mode,
     required this.variant,
@@ -48,6 +54,8 @@ class AccentThemeState {
     this.customLightBackground,
     this.customDarkBackground,
     this.shadowIntensity = AppShadowIntensity.subtle,
+    this.showSurfaceBorders = false,
+    this.enableGlassEffect = true,
   });
 
   bool get isAdaptive => mode == AppAccentMode.adaptive;
@@ -61,6 +69,8 @@ class AccentThemeState {
     Color? customLightBackground,
     Color? customDarkBackground,
     AppShadowIntensity? shadowIntensity,
+    bool? showSurfaceBorders,
+    bool? enableGlassEffect,
   }) => AccentThemeState(
     mode: mode,
     variant: variant ?? this.variant,
@@ -69,6 +79,8 @@ class AccentThemeState {
     customLightBackground: customLightBackground ?? this.customLightBackground,
     customDarkBackground: customDarkBackground ?? this.customDarkBackground,
     shadowIntensity: shadowIntensity ?? this.shadowIntensity,
+    showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
+    enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
   );
 
   @override
@@ -82,7 +94,9 @@ class AccentThemeState {
           customLightBackground?.toARGB32() &&
       other.customDarkBackground?.toARGB32() ==
           customDarkBackground?.toARGB32() &&
-      other.shadowIntensity == shadowIntensity;
+      other.shadowIntensity == shadowIntensity &&
+      other.showSurfaceBorders == showSurfaceBorders &&
+      other.enableGlassEffect == enableGlassEffect;
 
   @override
   int get hashCode => Object.hash(
@@ -93,6 +107,8 @@ class AccentThemeState {
     customLightBackground?.toARGB32(),
     customDarkBackground?.toARGB32(),
     shadowIntensity,
+    showSurfaceBorders,
+    enableGlassEffect,
   );
 }
 
@@ -149,6 +165,8 @@ class AppAccentController {
       customLightBackground: current.customLightBackground,
       customDarkBackground: current.customDarkBackground,
       shadowIntensity: current.shadowIntensity,
+      showSurfaceBorders: current.showSurfaceBorders,
+      enableGlassEffect: current.enableGlassEffect,
     );
   }
 
@@ -170,6 +188,8 @@ class AppAccentController {
         customLightBackground: lightBg,
         customDarkBackground: darkBg,
         shadowIntensity: config.shadowIntensity,
+        showSurfaceBorders: config.showSurfaceBorders,
+        enableGlassEffect: config.enableGlassEffect,
       );
       if (state.value != target) {
         state.value = target;
@@ -192,6 +212,8 @@ class AppAccentController {
         customLightBackground: lightBg,
         customDarkBackground: darkBg,
         shadowIntensity: config.shadowIntensity,
+        showSurfaceBorders: config.showSurfaceBorders,
+        enableGlassEffect: config.enableGlassEffect,
       );
       if (current != target) {
         state.value = target;
@@ -211,6 +233,8 @@ class AppAccentController {
       customLightBackground: lightBg,
       customDarkBackground: darkBg,
       shadowIntensity: config.shadowIntensity,
+      showSurfaceBorders: config.showSurfaceBorders,
+      enableGlassEffect: config.enableGlassEffect,
     );
     if (state.value != target) {
       state.value = target;
@@ -230,6 +254,8 @@ class AppAccentController {
       customLightBackground: current.customLightBackground,
       customDarkBackground: current.customDarkBackground,
       shadowIntensity: current.shadowIntensity,
+      showSurfaceBorders: current.showSurfaceBorders,
+      enableGlassEffect: current.enableGlassEffect,
     );
   }
 

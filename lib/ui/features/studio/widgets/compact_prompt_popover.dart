@@ -557,7 +557,7 @@ class _CompactCharacterItemState extends State<_CompactCharacterItem> {
     );
 
     final borderRadius = BorderRadius.circular(AppRadius.md);
-    final flatBorder = context.flatFallbackBorder;
+    final flatBorder = context.surfaceBorder;
 
     return Container(
       decoration: BoxDecoration(

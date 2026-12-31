@@ -23,7 +23,7 @@ import 'package:novelai_harness/ui/core/widgets/custom_title_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/smooth_wheel_scroll_controller.dart';
 
 /// Live Design Token & Theme Inspector page showing all 27 `AppColorsExtension`
-/// tokens, WCAG 2.1 contrast ratios, live `shadowScale` / `flatFallbackBorder`
+/// tokens, WCAG 2.1 contrast ratios, live `shadowScale` / `surfaceBorder`
 /// previews, typography samples, and visual `AppSpacing` / `AppRadius` /
 /// `AppOpacity` rulers.
 class DesignTokenInspectorPage extends StatefulWidget {
@@ -609,7 +609,7 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                               ],
 
                               if (showShadowsGlass) ...[
-                                // 3. Live shadowScale & flatFallbackBorder previews (all 10 ThemeContextX tiers)
+                                // 3. Live shadowScale & surfaceBorder previews (all 10 ThemeContextX tiers)
                                 _InspectorSection(
                                   title: l10n.tokenInspectorSectionShadowScale,
                                   child: Wrap(
@@ -1133,7 +1133,7 @@ class _ShadowScalePreviewColumn extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: c.cardBackground,
                       borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: scopedContext.flatFallbackBorder,
+                      border: scopedContext.surfaceBorder,
                       boxShadow: item.shadow,
                     ),
                     child: Text(
@@ -1264,6 +1264,8 @@ class _GlassPreviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final brightness = context.themeBrightness;
+    final glassEnabled = context.isGlassEffectEnabled;
+    final showBorders = context.showSurfaceBorders;
 
     Widget buildCard({
       required String title,
@@ -1272,6 +1274,49 @@ class _GlassPreviewRow extends StatelessWidget {
       required List<BoxShadow> shadows,
       required double radius,
     }) {
+      final surfaceChild = Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: glassEnabled
+              ? colors.cardBackground.withValues(
+                  alpha: AppOpacity.mutedHoverStrong,
+                )
+              : (context.isDarkMode
+                    ? colors.elevatedBackground
+                    : colors.cardBackground),
+          borderRadius: BorderRadius.circular(radius),
+          border: showBorders
+              ? Border.all(
+                  color: glassEnabled
+                      ? AppGlass.border(brightness)
+                      : (context.surfaceBorderColor ?? colors.borderDefault),
+                )
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: AppTheme.monoStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+            Text(
+              spec,
+              style: AppTheme.monoStyle(
+                fontSize: 10,
+                color: colors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
       return Container(
         width: 280,
         height: 92,
@@ -1295,42 +1340,15 @@ class _GlassPreviewRow extends StatelessWidget {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.md,
-                  vertical: AppSpacing.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.cardBackground.withValues(
-                    alpha: AppOpacity.mutedHoverStrong,
-                  ),
-                  borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(color: AppGlass.border(brightness)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTheme.monoStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
+            child: glassEnabled
+                ? BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: blurSigma,
+                      sigmaY: blurSigma,
                     ),
-                    Text(
-                      spec,
-                      style: AppTheme.monoStyle(
-                        fontSize: 10,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                    child: surfaceChild,
+                  )
+                : surfaceChild,
           ),
         ),
       );

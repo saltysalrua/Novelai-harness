@@ -446,7 +446,7 @@ class _CloudSyncPopoverState extends State<CloudSyncPopover> {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   border: Border.all(
                     color: colors.error.withValues(
-                      alpha: context.isFlatShadowMode ? 0.42 : 0.22,
+                      alpha: context.showSurfaceBorders ? 0.42 : 0.22,
                     ),
                   ),
                   boxShadow: context.shadowSurface,

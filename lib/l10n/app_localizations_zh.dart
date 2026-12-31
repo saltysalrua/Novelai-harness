@@ -256,6 +256,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shadowIntensityElevated => '立体';
 
   @override
+  String get settingsSurfaceBorders => '界面描边';
+
+  @override
+  String get settingsGlassEffect => '玻璃效果';
+
+  @override
   String get settingsReduceMotion => '减少动画';
 
   @override
@@ -6118,6 +6124,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutRuntimeShadowScaleOverride => '阴影强度临时覆盖';
 
   @override
+  String get aboutRuntimeSurfaceBordersOverride => '界面描边临时覆盖';
+
+  @override
+  String get aboutRuntimeGlassEffectOverride => '玻璃效果临时覆盖';
+
+  @override
   String get aboutRuntimeUiZoomPresets => '界面缩放快捷档';
 
   @override
@@ -6601,7 +6613,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tokenInspectorSectionWcag => 'WCAG 2.1 对比度检查';
 
   @override
-  String get tokenInspectorSectionShadowScale => '阴影层级与扁平降级边框';
+  String get tokenInspectorSectionShadowScale => '阴影层级与界面描边';
 
   @override
   String get tokenInspectorSectionTypography => '字体与等宽排版';

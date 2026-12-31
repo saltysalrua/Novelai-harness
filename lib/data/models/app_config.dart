@@ -71,6 +71,12 @@ class AppConfig {
   /// 界面表面阴影强度 (关闭 / 轻柔 / 立体)，由 AppAccentController 映射到主题
   final AppShadowIntensity shadowIntensity;
 
+  /// 界面表面 1px 描边开关 (独立于阴影强度，默认关闭)，由 AppAccentController 映射到主题
+  final bool showSurfaceBorders;
+
+  /// 悬浮工具条与操作坞毛玻璃效果开关 (关闭时统一回落纯实底色阶，默认开启)
+  final bool enableGlassEffect;
+
   /// 语言偏好 (跟随系统/中文/English)，由 AppLocaleController 映射到 MaterialApp
   final AppLocalePreference localePreference;
 
@@ -329,6 +335,8 @@ class AppConfig {
     this.customLightBackgroundColor,
     this.customDarkBackgroundColor,
     this.shadowIntensity = AppShadowIntensity.subtle,
+    this.showSurfaceBorders = false,
+    this.enableGlassEffect = true,
     this.localePreference = AppLocalePreference.system,
     this.uiZoom = 1.0,
     this.mobileDockConfig = const MobileDockConfig(),
@@ -441,6 +449,8 @@ class AppConfig {
     String? customDarkBackgroundColor,
     bool clearCustomDarkBackgroundColor = false,
     AppShadowIntensity? shadowIntensity,
+    bool? showSurfaceBorders,
+    bool? enableGlassEffect,
     AppLocalePreference? localePreference,
     double? uiZoom,
     MobileDockConfig? mobileDockConfig,
@@ -581,6 +591,8 @@ class AppConfig {
           ? null
           : (customDarkBackgroundColor ?? this.customDarkBackgroundColor),
       shadowIntensity: shadowIntensity ?? this.shadowIntensity,
+      showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
+      enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
       localePreference: localePreference ?? this.localePreference,
       uiZoom: uiZoom ?? this.uiZoom,
       mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,
@@ -730,6 +742,8 @@ class AppConfig {
           customLightBackgroundColor == other.customLightBackgroundColor &&
           customDarkBackgroundColor == other.customDarkBackgroundColor &&
           shadowIntensity == other.shadowIntensity &&
+          showSurfaceBorders == other.showSurfaceBorders &&
+          enableGlassEffect == other.enableGlassEffect &&
           localePreference == other.localePreference &&
           uiZoom == other.uiZoom &&
           mobileDockConfig == other.mobileDockConfig &&
@@ -840,6 +854,8 @@ class AppConfig {
     customLightBackgroundColor,
     customDarkBackgroundColor,
     shadowIntensity,
+    showSurfaceBorders,
+    enableGlassEffect,
     localePreference,
     uiZoom,
     mobileDockConfig,

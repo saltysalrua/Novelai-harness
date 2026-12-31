@@ -381,7 +381,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           icon: Icons.text_fields_rounded,
           content: meta.prompt,
           backgroundColor: colors.elevatedBackground,
-          borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
+          borderColor: context.surfaceBorderColor ?? Colors.transparent,
           boxShadow: context.shadowSurface,
           onCopy: () => _copyText(meta.prompt, l10n.metadataCopiedPrompt),
         ),
@@ -396,7 +396,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           icon: Icons.remove_circle_outline_rounded,
           content: meta.negativePrompt,
           backgroundColor: colors.elevatedBackground,
-          borderColor: context.flatFallbackBorderColor ?? Colors.transparent,
+          borderColor: context.surfaceBorderColor ?? Colors.transparent,
           boxShadow: context.shadowSurface,
           onCopy: () =>
               _copyText(meta.negativePrompt, l10n.metadataCopiedNegativePrompt),
@@ -460,7 +460,7 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           decoration: BoxDecoration(
             color: colors.elevatedBackground,
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: context.flatFallbackBorder,
+            border: context.surfaceBorder,
           ),
           child: Text(
             l10n.metadataDimensions(widthStr, heightStr),
@@ -719,14 +719,14 @@ class _MetadataReaderDialogState extends State<MetadataReaderDialog> {
           ? context.flattenOnCard(colors.primaryTint)
           : colors.elevatedBackground,
       border: hasWatermark
-          ? (context.isFlatShadowMode
+          ? (context.showSurfaceBorders
                 ? Border.all(
                     color: colors.primary.withValues(
                       alpha: AppOpacity.borderActive,
                     ),
                   )
                 : null)
-          : context.flatFallbackBorder,
+          : context.surfaceBorder,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

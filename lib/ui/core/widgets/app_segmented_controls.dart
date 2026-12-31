@@ -257,7 +257,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
         : null;
     final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
     final slotBase = AppSurfaceToneScope.controlFillOf(context);
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final accent = selectedItem?.activeColor ?? colors.primary;
     final activeBackground = selectedItem?.activeColor == null
         ? context.flattenOn(colors.primaryTint, surfaceBase)
@@ -436,7 +436,7 @@ class _AppSegmentedPillBarState<T> extends State<AppSegmentedPillBar<T>>
     final isHovered = isEnabled && !isSelected && _hoveredIndex == index;
     final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
     final slotBase = AppSurfaceToneScope.controlFillOf(context);
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final accent = item.activeColor ?? colors.primary;
     final activeBackground = item.activeColor == null
         ? context.flattenOn(colors.primaryTint, surfaceBase)

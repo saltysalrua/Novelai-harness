@@ -209,7 +209,7 @@ class CanvasPositionFloatingControls extends StatelessWidget {
               child: CharacterWheelCycleListener(
                 viewModel: viewModel,
                 child: AppFloatingDock(
-                  surface: AppFloatingDockSurface.tonalPill,
+                  surface: AppFloatingDockSurface.glassPill,
                   radius: AppRadius.pill,
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.xsSm,

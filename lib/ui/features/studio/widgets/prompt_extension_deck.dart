@@ -746,7 +746,7 @@ class _AddCharacterMenuButtonState extends State<_AddCharacterMenuButton> {
           focusBorderRadius: BorderRadius.circular(AppRadius.md),
           backgroundColor: colors.primaryTint,
           hoverColor: colors.primary.withValues(alpha: AppOpacity.tintStrong),
-          borderColor: context.flatFallbackBorderColor,
+          borderColor: context.surfaceBorderColor,
           boxShadow: context.shadowControl,
           semanticButton: true,
           child: Row(
@@ -804,7 +804,7 @@ class _AddCharacterLimitChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.mutedBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: context.flatFallbackBorder,
+        border: context.surfaceBorder,
         boxShadow: context.shadowControl,
       ),
       child: Row(

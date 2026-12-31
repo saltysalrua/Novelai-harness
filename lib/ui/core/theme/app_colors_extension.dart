@@ -54,6 +54,12 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   /// 界面表面阴影强度系数 (`0.0` = 关闭纯扁平，`1.0` = 轻柔默认，`1.75` = 立体)
   final double shadowScale;
 
+  /// 是否显示界面表面 1px 细描边 (独立于阴影开关，默认关闭)
+  final bool showSurfaceBorders;
+
+  /// 是否启用悬浮工具条与操作坞的实时毛玻璃效果 (默认开启)
+  final bool enableGlassEffect;
+
   const AppColorsExtension({
     required this.canvasBackground,
     required this.cardBackground,
@@ -83,6 +89,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     required this.tagCopyright,
     required this.tagMeta,
     this.shadowScale = 1.0,
+    this.showSurfaceBorders = false,
+    this.enableGlassEffect = true,
   });
 
   /// 亮色调色板 (Notion 暖纸本工作台)
@@ -179,6 +187,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     Color? tagCopyright,
     Color? tagMeta,
     double? shadowScale,
+    bool? showSurfaceBorders,
+    bool? enableGlassEffect,
   }) {
     return AppColorsExtension(
       canvasBackground: canvasBackground ?? this.canvasBackground,
@@ -209,6 +219,8 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       tagCopyright: tagCopyright ?? this.tagCopyright,
       tagMeta: tagMeta ?? this.tagMeta,
       shadowScale: shadowScale ?? this.shadowScale,
+      showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
+      enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
     );
   }
 
@@ -255,6 +267,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       tagCopyright: Color.lerp(tagCopyright, other.tagCopyright, t)!,
       tagMeta: Color.lerp(tagMeta, other.tagMeta, t)!,
       shadowScale: lerpDouble(shadowScale, other.shadowScale, t) ?? shadowScale,
+      showSurfaceBorders: t < 0.5
+          ? showSurfaceBorders
+          : other.showSurfaceBorders,
+      enableGlassEffect: t < 0.5 ? enableGlassEffect : other.enableGlassEffect,
     );
   }
 }

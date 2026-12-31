@@ -81,7 +81,7 @@ class _ChatModelErrorCardState extends State<ChatModelErrorCard> {
         ),
         border: Border.all(
           color: colors.error.withValues(
-            alpha: context.isFlatShadowMode ? 0.38 : 0.20,
+            alpha: context.showSurfaceBorders ? 0.38 : 0.20,
           ),
         ),
         child: Column(

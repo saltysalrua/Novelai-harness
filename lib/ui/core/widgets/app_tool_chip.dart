@@ -250,7 +250,7 @@ class _AppToolChipState extends State<AppToolChip> {
         : bgColor;
 
     final borderRadius = BorderRadius.circular(widget.radius);
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final BoxBorder? foregroundBorder = effectiveBorderColor != null
         ? Border.all(color: effectiveBorderColor)
         : (hasSurfaceShadow && fallbackBorder != null

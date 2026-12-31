@@ -83,7 +83,7 @@ InputDecoration appSoftInputDecoration(
           color: readOnly ? colors.borderSubtle : colors.borderDefault,
           width: 1,
         )
-      : context.flatFallbackBorderSide;
+      : context.surfaceBorderSide;
   return InputDecoration(
     isDense: true,
     hintText: hintText != null && hintText.isNotEmpty ? hintText : null,

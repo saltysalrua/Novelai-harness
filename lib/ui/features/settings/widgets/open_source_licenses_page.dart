@@ -992,8 +992,7 @@ class _VirtualizedLicenseDetailItem extends StatelessWidget {
   const _VirtualizedLicenseDetailItem({required this.row});
 
   BorderSide _cardBorderSide(BuildContext context) {
-    final color =
-        context.flatFallbackBorderColor ?? context.colors.borderSubtle;
+    final color = context.surfaceBorderColor ?? context.colors.borderSubtle;
     return BorderSide(color: color, width: 1);
   }
 

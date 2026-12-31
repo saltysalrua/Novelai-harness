@@ -122,7 +122,7 @@ extension _AgentChatCardViews on AgentChatCardState {
           ] else
             const Spacer(),
           AppFloatingDock(
-            surface: AppFloatingDockSurface.tonalPill,
+            surface: AppFloatingDockSurface.glassPill,
             backgroundColor: colors.elevatedBackground,
             radius: AppRadius.pill,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),

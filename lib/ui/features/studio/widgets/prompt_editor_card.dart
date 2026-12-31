@@ -383,8 +383,10 @@ class _QuickActionButton extends StatelessWidget {
         hoverColor: context.isDarkMode
             ? colors.mutedBackground
             : colors.primaryTint,
-        borderColor: context.flatFallbackBorderColor,
-        hoverBorderColor: context.isFlatShadowMode ? colors.borderHover : null,
+        borderColor: context.surfaceBorderColor,
+        hoverBorderColor: context.showSurfaceBorders
+            ? colors.borderHover
+            : null,
         boxShadow: context.shadowControl,
         borderRadius: BorderRadius.circular(AppRadius.smMd),
         semanticLabel: tooltip,

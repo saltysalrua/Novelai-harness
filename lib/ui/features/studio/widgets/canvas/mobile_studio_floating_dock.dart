@@ -98,7 +98,7 @@ class _MobileStudioFloatingDockState extends State<MobileStudioFloatingDock> {
 
         return AppFloatingDock(
           key: const Key('mobile_studio_floating_dock'),
-          surface: AppFloatingDockSurface.tonalDock,
+          surface: AppFloatingDockSurface.glassDock,
           radius: AppRadius.pill,
           padding: const EdgeInsets.fromLTRB(AppSpacing.xsSm, 5, 5, 5),
           child: SizedBox(

@@ -153,7 +153,7 @@ class _AppDropTargetOverlayState extends State<AppDropTargetOverlay>
         decoration: BoxDecoration(
           color: colors.cardBackground,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: context.flatFallbackBorder,
+          border: context.surfaceBorder,
           boxShadow: context.shadowElevated,
         ),
         child: Row(

@@ -258,6 +258,8 @@ class CloudSyncCodecs {
       'customLightBackgroundColor': config.customLightBackgroundColor,
       'customDarkBackgroundColor': config.customDarkBackgroundColor,
       'shadowIntensity': shadowIntensityStorage(config.shadowIntensity),
+      'showSurfaceBorders': config.showSurfaceBorders,
+      'enableGlassEffect': config.enableGlassEffect,
       'reduceMotion': config.reduceMotion,
       'disableHaptics': config.disableHaptics,
       'localePreference': localePreferenceStorage(config.localePreference),
@@ -414,6 +416,12 @@ class CloudSyncCodecs {
       shadowIntensity: payload['shadowIntensity'] is String
           ? parseShadowIntensity(payload['shadowIntensity'] as String)
           : base.shadowIntensity,
+      showSurfaceBorders: payload['showSurfaceBorders'] is bool
+          ? payload['showSurfaceBorders'] as bool
+          : base.showSurfaceBorders,
+      enableGlassEffect: payload['enableGlassEffect'] is bool
+          ? payload['enableGlassEffect'] as bool
+          : base.enableGlassEffect,
       reduceMotion: payload['reduceMotion'] is bool
           ? payload['reduceMotion'] as bool
           : base.reduceMotion,

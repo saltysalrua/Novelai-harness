@@ -416,7 +416,7 @@ class _AppDropdownState<T> extends State<AppDropdown<T>> {
         widget.enabled &&
         !hasStaticBorder &&
         widget.variant != AppDropdownVariant.inline;
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final BoxBorder? staticDecorationBorder = hasStaticBorder
         ? Border.all(color: triggerBorderColor)
         : null;

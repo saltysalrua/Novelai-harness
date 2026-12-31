@@ -374,8 +374,8 @@ class WatermarkPadPicker extends StatelessWidget {
       ),
       backgroundColor: colors.cardBackground,
       hoverColor: context.groupedRowHoverColor,
-      borderColor: context.flatFallbackBorderColor,
-      hoverBorderColor: context.isFlatShadowMode ? colors.borderHover : null,
+      borderColor: context.surfaceBorderColor,
+      hoverBorderColor: context.showSurfaceBorders ? colors.borderHover : null,
       boxShadow: context.shadowControl,
       borderRadius: BorderRadius.circular(AppRadius.md),
       focusBorderRadius: BorderRadius.circular(AppRadius.md),
@@ -502,8 +502,8 @@ class _WatermarkPositionPill extends StatelessWidget {
                 surface: colors.primary,
               )
             : context.groupedRowHoverColor,
-        borderColor: isSelected ? null : context.flatFallbackBorderColor,
-        hoverBorderColor: !isSelected && context.isFlatShadowMode
+        borderColor: isSelected ? null : context.surfaceBorderColor,
+        hoverBorderColor: !isSelected && context.showSurfaceBorders
             ? colors.borderHover
             : null,
         boxShadow: isSelected ? null : context.shadowControl,

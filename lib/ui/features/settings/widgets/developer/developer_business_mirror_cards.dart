@@ -1063,7 +1063,7 @@ class _DeveloperStudioMirrorShowcaseState
           padding: const EdgeInsets.all(AppSpacing.smMd),
           borderRadius: BorderRadius.circular(AppRadius.md),
           border: Border.all(
-            color: context.isFlatShadowMode
+            color: context.showSurfaceBorders
                 ? colors.error
                 : colors.error.withValues(alpha: AppOpacity.borderActive),
           ),

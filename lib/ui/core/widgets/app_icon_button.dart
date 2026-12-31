@@ -164,7 +164,7 @@ class _AppIconButtonState extends State<AppIconButton> {
     final double effectiveIconSize =
         widget.iconSize ?? (widget.size * 0.54).clamp(12.0, 24.0);
 
-    final fallbackBorder = context.flatFallbackBorderColor;
+    final fallbackBorder = context.surfaceBorderColor;
     final controlBase = AppSurfaceToneScope.controlFillOf(context);
     final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
     final outlinedBase = widget.backgroundColor ?? controlBase;

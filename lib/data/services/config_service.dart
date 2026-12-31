@@ -177,6 +177,10 @@ abstract class _ConfigServiceCore {
       shadowIntensity: parseShadowIntensity(
         prefs.getString(ConfigStorageKeys.shadowIntensity),
       ),
+      showSurfaceBorders:
+          prefs.getBool(ConfigStorageKeys.showSurfaceBorders) ?? false,
+      enableGlassEffect:
+          prefs.getBool(ConfigStorageKeys.enableGlassEffect) ?? true,
       localePreference: parseLocalePreference(
         prefs.getString(ConfigStorageKeys.localePreference),
       ),
