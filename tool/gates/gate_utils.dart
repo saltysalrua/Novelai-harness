@@ -190,3 +190,30 @@ bool isAllowlistedFlutterDeprecation({
   }
   return kAllowlistedFlutterDeprecationSymbols.any(message.contains);
 }
+
+/// 逐字节比对两个文件是否均存在且内容完全一致。
+bool filesHaveIdenticalBytes(File a, File b) {
+  if (!a.existsSync() || !b.existsSync()) return false;
+  final bytesA = a.readAsBytesSync();
+  final bytesB = b.readAsBytesSync();
+  if (bytesA.length != bytesB.length) return false;
+  for (var i = 0; i < bytesA.length; i++) {
+    if (bytesA[i] != bytesB[i]) return false;
+  }
+  return true;
+}
+
+/// 解析 pre-commit 暂存区快照中的 `.gitleaks.toml` 路径；
+/// 若暂存区快照中不存在该文件，则回退到 [fallbackConfigPath]（fail-closed 避免绕过扫描）。
+String resolveStagedGitleaksConfigPath({
+  required String snapshotRoot,
+  String fallbackConfigPath = '.gitleaks.toml',
+}) {
+  final stagedConfig = File(
+    '$snapshotRoot${Platform.pathSeparator}.gitleaks.toml',
+  );
+  if (stagedConfig.existsSync()) {
+    return stagedConfig.path;
+  }
+  return fallbackConfigPath;
+}

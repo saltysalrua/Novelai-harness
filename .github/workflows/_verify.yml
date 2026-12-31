@@ -36,6 +36,7 @@ jobs:
       run_cloudflare: ${{ steps.filter.outputs.run_cloudflare }}
       run_linux_smoke: ${{ steps.filter.outputs.run_linux_smoke }}
       run_android_smoke: ${{ steps.filter.outputs.run_android_smoke }}
+      refresh_android_cache: ${{ steps.filter.outputs.refresh_android_cache }}
     steps:
       - if: inputs.skip_heavy_on_docs_only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,23 +60,26 @@ jobs:
             local run_cloudflare="$3"
             local run_linux_smoke="$4"
             local run_android_smoke="$5"
+            local refresh_android_cache="$6"
             echo "docs_only=${docs_only}"
             echo "run_flutter=${run_flutter}"
             echo "run_cloudflare=${run_cloudflare}"
             echo "run_linux_smoke=${run_linux_smoke}"
             echo "run_android_smoke=${run_android_smoke}"
+            echo "refresh_android_cache=${refresh_android_cache}"
             {
               echo "docs_only=${docs_only}"
               echo "run_flutter=${run_flutter}"
               echo "run_cloudflare=${run_cloudflare}"
               echo "run_linux_smoke=${run_linux_smoke}"
               echo "run_android_smoke=${run_android_smoke}"
+              echo "refresh_android_cache=${refresh_android_cache}"
             } >> "$GITHUB_OUTPUT"
           }
 
           fail_open() {
             echo "$1"
-            emit_outputs "false" "true" "true" "true" "true"
+            emit_outputs "false" "true" "true" "true" "true" "true"
             exit 0
           }
 
@@ -113,6 +117,7 @@ jobs:
           RUN_CLOUDFLARE="false"
           RUN_LINUX_SMOKE="false"
           RUN_ANDROID_SMOKE="false"
+          REFRESH_ANDROID_CACHE="false"
 
           while IFS= read -r file; do
             [ -n "$file" ] || continue
@@ -123,7 +128,14 @@ jobs:
                 DOCS_ONLY="false"
                 RUN_CLOUDFLARE="true"
                 ;;
-              lib/*|pubspec.yaml|pubspec.lock|l10n.yaml|assets/*)
+              pubspec.yaml|pubspec.lock)
+                DOCS_ONLY="false"
+                RUN_FLUTTER="true"
+                RUN_LINUX_SMOKE="true"
+                RUN_ANDROID_SMOKE="true"
+                REFRESH_ANDROID_CACHE="true"
+                ;;
+              lib/*|l10n.yaml|assets/*)
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
                 RUN_LINUX_SMOKE="true"
@@ -137,6 +149,7 @@ jobs:
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
                 RUN_ANDROID_SMOKE="true"
+                REFRESH_ANDROID_CACHE="true"
                 ;;
               linux/*)
                 DOCS_ONLY="false"
@@ -147,19 +160,26 @@ jobs:
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
                 ;;
-              .github/workflows/*|*)
+              windows/*|macos/*|ios/*|web/*)
+                DOCS_ONLY="false"
+                ;;
+              .githooks/*|.github/dependabot.yml|.gitignore|.gitattributes|.git-blame-ignore-revs|icon03.png)
+                DOCS_ONLY="false"
+                ;;
+              .github/workflows/*|.github/actions/*|*)
                 echo "Unmatched or cross-cutting file (${file}); failing open."
                 DOCS_ONLY="false"
                 RUN_FLUTTER="true"
                 RUN_CLOUDFLARE="true"
                 RUN_LINUX_SMOKE="true"
                 RUN_ANDROID_SMOKE="true"
+                REFRESH_ANDROID_CACHE="true"
                 break
                 ;;
             esac
           done <<< "${CHANGED_FILES}"
 
-          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}"
+          emit_outputs "${DOCS_ONLY}" "${RUN_FLUTTER}" "${RUN_CLOUDFLARE}" "${RUN_LINUX_SMOKE}" "${RUN_ANDROID_SMOKE}" "${REFRESH_ANDROID_CACHE}"
 
   workflow-lint:
     name: Workflow & Shell Lint
@@ -180,6 +200,8 @@ jobs:
           rm -f "$ARCHIVE"
           /tmp/actionlint
           shellcheck .githooks/pre-commit .githooks/pre-push
+          python3 -m py_compile tool/*.py
+          python3 -m unittest discover -s tool -p 'test_*.py'
           python3 tool/workflow_lint.py
 
   static-checks:
@@ -251,11 +273,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Linux desktop build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+        uses: ./.github/actions/install-linux-deps
+        timeout-minutes: 5
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -285,6 +304,11 @@ jobs:
           java-version: "17"
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: "9.9.4"
+          cache-cleanup: on-success
+          gradle-home-cache-excludes: caches/build-cache-1
+          cache-read-only: ${{ github.ref != 'refs/heads/master' || needs.changes.outputs.refresh_android_cache != 'true' }}
 
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
@@ -292,13 +316,33 @@ jobs:
           channel: ${{ env.FLUTTER_CHANNEL }}
           cache: true
 
+      - name: Resolve Flutter dependencies
+        run: |
+          set -euo pipefail
+          flutter config --no-analytics
+          flutter pub get
+
+      - name: Run Android Lint (release)
+        env:
+          ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
+        run: |
+          set -euo pipefail
+          if ! gradle -p android :app:lintRelease; then
+            for report in build/app/reports/lint-results-release.txt android/app/build/reports/lint-results-release.txt; do
+              if [ -f "$report" ]; then
+                echo "::group::Android Lint report (${report})"
+                cat "$report"
+                echo "::endgroup::"
+              fi
+            done
+            exit 1
+          fi
+
       - name: Build Android release APK (arm64 smoke)
         env:
           ORG_GRADLE_PROJECT_requireReleaseSigning: "false"
         run: |
           set -euo pipefail
-          flutter config --no-analytics
-          flutter pub get
           flutter build apk --release --target-platform android-arm64
 
   analyze-and-test:
