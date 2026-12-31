@@ -666,7 +666,7 @@ class _SemanticSearchSettingsSectionState
                               size: AppFormMetrics.controlHeight,
                               iconSize: 16,
                               radius: AppRadius.md,
-                              variant: AppIconButtonVariant.tonal,
+                              variant: AppIconButtonVariant.outlined,
                               iconColor: colors.error,
                               tooltip: l10n.settingsDanbooruVectorIndexRemove,
                               onPressed: _danbooruIndexBusy

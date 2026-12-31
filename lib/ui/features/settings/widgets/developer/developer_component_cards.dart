@@ -47,7 +47,8 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
   bool _buttonLoading = false;
   bool _asyncLoading = false;
   bool _asyncSuccess = false;
-  int _selectedChipIndex = 0;
+  int _selectedFilledChipIndex = 0;
+  int _selectedTintedChipIndex = 0;
   final Map<AppTactileIconSemantic, int> _iconTriggers = {
     AppTactileIconSemantic.settings: 0,
     AppTactileIconSemantic.refresh: 0,
@@ -176,23 +177,23 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             AppIconButton(
-              icon: Icons.tune_rounded,
-              tooltip: 'outlined',
-              variant: AppIconButtonVariant.outlined,
-              size: 34,
-              onPressed: () {},
-            ),
-            AppIconButton(
-              icon: Icons.layers_outlined,
-              tooltip: 'elevated',
-              variant: AppIconButtonVariant.elevated,
-              size: 34,
-              onPressed: () {},
-            ),
-            AppIconButton(
               icon: Icons.send_rounded,
               tooltip: 'primary',
               variant: AppIconButtonVariant.primary,
+              size: 34,
+              onPressed: () {},
+            ),
+            AppIconButton(
+              icon: Icons.add_rounded,
+              tooltip: 'tonal',
+              variant: AppIconButtonVariant.tonal,
+              size: 34,
+              onPressed: () {},
+            ),
+            AppIconButton(
+              icon: Icons.tune_rounded,
+              tooltip: 'outlined',
+              variant: AppIconButtonVariant.outlined,
               size: 34,
               onPressed: () {},
             ),
@@ -203,10 +204,26 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
               size: 34,
               onPressed: () {},
             ),
+            AppAsyncIconButton(
+              isLoading: _asyncLoading,
+              isSuccess: _asyncSuccess,
+              icon: Icons.sync_rounded,
+              tooltip: 'AppAsyncIconButton',
+              size: 34,
+              onPressed: _runAsyncButtonDemo,
+            ),
+            SizedBox(
+              height: 20,
+              child: VerticalDivider(
+                width: AppSpacing.sm,
+                thickness: 1,
+                color: colors.borderDefault,
+              ),
+            ),
             AppIconButton(
-              icon: Icons.arrow_back_rounded,
-              tooltip: 'tonal',
-              variant: AppIconButtonVariant.tonal,
+              icon: Icons.history_rounded,
+              tooltip: 'floating',
+              variant: AppIconButtonVariant.floating,
               radius: AppRadius.pill,
               size: 34,
               onPressed: () {},
@@ -219,22 +236,6 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
               size: 34,
               onPressed: () {},
             ),
-            AppIconButton(
-              icon: Icons.history_rounded,
-              tooltip: 'floating',
-              variant: AppIconButtonVariant.floating,
-              radius: AppRadius.pill,
-              size: 34,
-              onPressed: () {},
-            ),
-            AppAsyncIconButton(
-              isLoading: _asyncLoading,
-              isSuccess: _asyncSuccess,
-              icon: Icons.sync_rounded,
-              tooltip: 'AppAsyncIconButton',
-              size: 34,
-              onPressed: _runAsyncButtonDemo,
-            ),
           ],
         ),
         const SizedBox(height: AppSpacing.lg),
@@ -242,32 +243,41 @@ class _DeveloperButtonsShowcaseState extends State<DeveloperButtonsShowcase> {
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             AppToolChip(
               icon: Icons.crop_square_rounded,
               label: 'Filled A',
-              isSelected: _selectedChipIndex == 0,
-              onTap: () => setState(() => _selectedChipIndex = 0),
+              isSelected: _selectedFilledChipIndex == 0,
+              onTap: () => setState(() => _selectedFilledChipIndex = 0),
             ),
             AppToolChip(
               icon: Icons.push_pin_outlined,
               label: 'Filled B',
-              isSelected: _selectedChipIndex == 1,
-              onTap: () => setState(() => _selectedChipIndex = 1),
+              isSelected: _selectedFilledChipIndex == 1,
+              onTap: () => setState(() => _selectedFilledChipIndex = 1),
+            ),
+            SizedBox(
+              height: 20,
+              child: VerticalDivider(
+                width: AppSpacing.sm,
+                thickness: 1,
+                color: colors.borderDefault,
+              ),
             ),
             AppToolChip(
               icon: Icons.brush_outlined,
               label: 'Tinted A',
               variant: AppToolChipVariant.tinted,
-              isSelected: _selectedChipIndex == 2,
-              onTap: () => setState(() => _selectedChipIndex = 2),
+              isSelected: _selectedTintedChipIndex == 0,
+              onTap: () => setState(() => _selectedTintedChipIndex = 0),
             ),
             AppToolChip(
               icon: Icons.auto_fix_high_rounded,
               label: 'Tinted B',
               variant: AppToolChipVariant.tinted,
-              isSelected: _selectedChipIndex == 3,
-              onTap: () => setState(() => _selectedChipIndex = 3),
+              isSelected: _selectedTintedChipIndex == 1,
+              onTap: () => setState(() => _selectedTintedChipIndex = 1),
             ),
           ],
         ),
@@ -903,7 +913,7 @@ class _DeveloperNavigationShowcaseState
                 icon: Icons.chevron_left_rounded,
                 tooltip: '上一页',
                 size: 24,
-                variant: AppIconButtonVariant.tonal,
+                variant: AppIconButtonVariant.outlined,
                 onPressed: () =>
                     setState(() => _stackIndex = (_stackIndex + 2) % 3),
               ),
@@ -912,7 +922,7 @@ class _DeveloperNavigationShowcaseState
                 icon: Icons.chevron_right_rounded,
                 tooltip: '下一页',
                 size: 24,
-                variant: AppIconButtonVariant.tonal,
+                variant: AppIconButtonVariant.outlined,
                 onPressed: () =>
                     setState(() => _stackIndex = (_stackIndex + 1) % 3),
               ),

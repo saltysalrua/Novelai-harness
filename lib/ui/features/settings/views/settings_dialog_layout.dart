@@ -30,7 +30,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                   size: 32,
                   iconSize: 18,
                   radius: AppRadius.pill,
-                  variant: AppIconButtonVariant.tonal,
+                  variant: AppIconButtonVariant.outlined,
                   tooltip: l10n.close,
                   onPressed: () {
                     AppTooltipCoordinator.dismissAll();
@@ -158,7 +158,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                       size: 32,
                       iconSize: 18,
                       radius: AppRadius.pill,
-                      variant: AppIconButtonVariant.tonal,
+                      variant: AppIconButtonVariant.outlined,
                       tooltip: inProvidersSubpage
                           ? l10n.settingsTabModels
                           : l10n.settings,
@@ -475,7 +475,7 @@ extension _SettingsDialogLayout on _SettingsDialogState {
                                 size: 32,
                                 iconSize: 18,
                                 radius: AppRadius.pill,
-                                variant: AppIconButtonVariant.tonal,
+                                variant: AppIconButtonVariant.outlined,
                                 tooltip: l10n.settingsTabModels,
                                 onPressed: () {
                                   AppTooltipCoordinator.dismissAll();

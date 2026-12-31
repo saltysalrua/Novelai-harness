@@ -148,29 +148,46 @@ abstract final class AppGlass {
     Brightness.dark => const Color(0x1CFFFFFF), // 11% white
   };
 
+  static List<BoxShadow> _scaleGlassShadows(
+    List<({double alpha, double blur, double dy})> specs, {
+    required double scale,
+  }) {
+    if (scale <= 0.01) return const <BoxShadow>[];
+    final blurFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.45;
+    final offsetFactor = 1.0 + (scale - 1.0).clamp(-0.5, 1.0) * 0.35;
+    return [
+      for (final s in specs)
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: (s.alpha * scale).clamp(0.0, 0.72),
+          ),
+          blurRadius: s.blur * blurFactor,
+          offset: Offset(0, s.dy * offsetFactor),
+        ),
+    ];
+  }
+
   static List<BoxShadow> pillShadows(
-    Brightness brightness,
-  ) => switch (brightness) {
+    Brightness brightness, {
+    double scale = 1.0,
+  }) => _scaleGlassShadows(switch (brightness) {
     Brightness.light => const [
-      BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, 4)),
-      BoxShadow(color: Color(0x0A000000), blurRadius: 2, offset: Offset(0, 1)),
+      (alpha: 0.055, blur: 10.0, dy: 3.0),
+      (alpha: 0.035, blur: 2.0, dy: 1.0),
     ],
-    Brightness.dark => const [
-      BoxShadow(color: Color(0x5C000000), blurRadius: 16, offset: Offset(0, 4)),
-    ],
-  };
+    Brightness.dark => const [(alpha: 0.34, blur: 12.0, dy: 3.0)],
+  }, scale: scale);
 
   static List<BoxShadow> dockShadows(
-    Brightness brightness,
-  ) => switch (brightness) {
+    Brightness brightness, {
+    double scale = 1.0,
+  }) => _scaleGlassShadows(switch (brightness) {
     Brightness.light => const [
-      BoxShadow(color: Color(0x1C000000), blurRadius: 26, offset: Offset(0, 8)),
-      BoxShadow(color: Color(0x0D000000), blurRadius: 3, offset: Offset(0, 1)),
+      (alpha: 0.09, blur: 20.0, dy: 6.0),
+      (alpha: 0.045, blur: 3.0, dy: 1.0),
     ],
-    Brightness.dark => const [
-      BoxShadow(color: Color(0x7A000000), blurRadius: 28, offset: Offset(0, 8)),
-    ],
-  };
+    Brightness.dark => const [(alpha: 0.45, blur: 24.0, dy: 6.0)],
+  }, scale: scale);
 }
 
 /// 统一阴影层级 (亮暗自适应轻盈多层阴影)

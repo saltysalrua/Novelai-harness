@@ -495,7 +495,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
               iconSize: 18,
               variant: current != PromptLibrarySortMode.newest
                   ? AppIconButtonVariant.primary
-                  : AppIconButtonVariant.tonal,
+                  : AppIconButtonVariant.outlined,
               tooltip:
                   '${l10n.librarySortTooltip}：${_sortModeLabel(context, current)}',
               onPressed: () {
@@ -570,7 +570,7 @@ extension _PromptLibraryToolbar on _PromptLibraryViewState {
         iconSize: 17,
         variant: active
             ? AppIconButtonVariant.primary
-            : AppIconButtonVariant.tonal,
+            : AppIconButtonVariant.outlined,
         tooltip: l10n.libraryGroupBySeriesTooltip,
         onPressed: () {
           _mutateState(() {

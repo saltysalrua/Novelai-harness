@@ -11,7 +11,7 @@ import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// [AppActionButton] 的视觉变体
 enum AppActionButtonVariant {
-  /// 白底/卡片底轻描边 (标准次级行动，如 选择 / 导入 / 立即更新)
+  /// 标准次级表面按钮 (开启阴影时无框色阶 + L1 阴影，关闭阴影时自动回落 1px 描边)
   outlined,
 
   /// 品牌主色高亮 (强行动，如 新建 / 保存)
@@ -23,7 +23,7 @@ enum AppActionButtonVariant {
   /// 无边框轻量行动 (如 取消 / 退出批注)
   ghost,
 
-  /// 无边框柔和主色淡底 (如 新建 / 添加模型，克制突出又不刺眼)
+  /// 柔和品牌淡彩色块 (无框无影，如 新建 / 添加模型，克制突出又不刺眼)
   tonal,
 }
 
@@ -206,21 +206,14 @@ class _AppActionButtonState extends State<AppActionButton> {
             : colors.mutedBackground,
     };
     final fallbackBorder = context.flatFallbackBorderColor;
-    final borderColor = switch (widget.variant) {
-      AppActionButtonVariant.outlined =>
+    // 次级表面按钮遵循全站「默认靠阴影，关闭阴影用描边」规范；
+    // 纯语义色块 (primary/danger/tonal) 与透明 ghost 均不画冗余描边。
+    final Color? borderColor = switch (widget.variant) {
+      AppActionButtonVariant.outlined when fallbackBorder != null =>
         visuallyActive
-            ? (_isHovered && enabled
-                  ? colors.borderHover
-                  : (fallbackBorder ?? colors.borderSubtle))
+            ? (_isHovered && enabled ? colors.borderHover : fallbackBorder)
             : colors.borderSubtle,
-      AppActionButtonVariant.primary => colors.primary.withValues(
-        alpha: visuallyActive ? 1.0 : 0.5,
-      ),
-      AppActionButtonVariant.danger => colors.error.withValues(
-        alpha: visuallyActive ? 1.0 : 0.5,
-      ),
-      AppActionButtonVariant.ghost => Colors.transparent,
-      AppActionButtonVariant.tonal => Colors.transparent,
+      _ => null,
     };
 
     final textStyle = TextStyle(
@@ -329,10 +322,11 @@ class _AppActionButtonState extends State<AppActionButton> {
         : text;
 
     final List<BoxShadow> boxShadow = switch (widget.variant) {
-      AppActionButtonVariant.outlined ||
-      AppActionButtonVariant.tonal when visuallyActive => context.shadowControl,
+      AppActionButtonVariant.outlined when visuallyActive =>
+        context.shadowControl,
       _ => const <BoxShadow>[],
     };
+    final borderRadius = BorderRadius.circular(widget.radius);
 
     final surface = AnimatedContainer(
       duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
@@ -344,12 +338,15 @@ class _AppActionButtonState extends State<AppActionButton> {
       padding: effectivePadding,
       decoration: BoxDecoration(
         color: background.a == 0 ? null : background,
-        borderRadius: BorderRadius.circular(widget.radius),
-        border: widget.variant == AppActionButtonVariant.ghost
-            ? null
-            : Border.all(color: borderColor),
+        borderRadius: borderRadius,
         boxShadow: boxShadow,
       ),
+      foregroundDecoration: borderColor != null
+          ? BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(color: borderColor),
+            )
+          : null,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,

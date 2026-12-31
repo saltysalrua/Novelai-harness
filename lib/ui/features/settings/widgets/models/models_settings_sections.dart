@@ -563,7 +563,7 @@ extension _ModelsImageEditSectionExt on _ModelsSettingsTabState {
                     size: 30,
                     iconSize: 16,
                     radius: AppRadius.pill,
-                    variant: AppIconButtonVariant.tonal,
+                    variant: AppIconButtonVariant.outlined,
                     tooltip: l10n.settingsTabModels,
                     onPressed: () => _setShowingProviders(false),
                   ),

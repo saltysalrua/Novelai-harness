@@ -605,7 +605,7 @@ class AgentChatSendOrStopButton extends StatelessWidget {
             radius: AppRadius.pill,
             tooltip: compact ? l10n.chatStopOutputMobile : l10n.chatStopOutput,
             iconColor: colors.error,
-            variant: AppIconButtonVariant.tonal,
+            variant: AppIconButtonVariant.outlined,
             onPressed: onStop,
           )
         : AppAsyncIconButton(

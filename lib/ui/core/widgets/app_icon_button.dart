@@ -10,27 +10,27 @@ import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 
 /// [AppIconButton] 的视觉变体
+///
+/// 前 4 项核心语义变体 (`outlined` / `primary` / `tonal` / `ghost`) 与
+/// [AppActionButtonVariant] 严格同义同材质；`floating` 与 `glass` 专用于画布/滚动浮层。
 enum AppIconButtonVariant {
-  /// 白底/卡片底轻描边 (标准操作按钮，如卡片右侧快捷操作)
+  /// 标准次级表面按钮 (默认无框色阶 + L1 阴影，关闭阴影时自动回落 1px 描边)
   outlined,
 
-  /// 浮层轻阴影 (悬浮于画布或半透明背景上的操作按钮)
-  elevated,
-
-  /// 品牌主色高亮 (主行动按钮，如发送或确定键)
+  /// 品牌主色高亮 (强行动，如发送或确定键，无影无框)
   primary,
 
-  /// 幽灵按钮/中性纯图标 (无外框无底色，仅 Hover 时显现背景)
-  ghost,
-
-  /// 无框浅底色阶按钮 (柔和浅底 `mutedBackground`，零描边，适合窄屏工具图标与弹窗关闭/返回圆钮)
+  /// 柔和品牌淡彩色块 (无框无影，主色淡底 + 主色图标，与 `AppActionButtonVariant.tonal` 同源)
   tonal,
 
-  /// 独立毛玻璃悬浮圆钮 (整颗毛玻璃底盘/边框/阴影纳入按压缩放与 3D 倾斜)
-  glass,
+  /// 幽灵按钮/中性纯图标 (无外框无底色，静息次级灰，仅悬停显现微底与主色)
+  ghost,
 
-  /// 新款无框色阶悬浮圆钮 (实底色阶 + L2 自适应阴影，纯扁平模式自动回落 1px 细描边)
+  /// 独立无框色阶悬浮钮 (亮色白底 / 暗色抬升底 + L2 浮层阴影，纯扁平模式回落 1px 描边)
   floating,
+
+  /// 独立毛玻璃悬浮钮 (桌面实时模糊 + 轻阴影，关闭阴影/移动端自动回落无框色阶或 1px 描边)
+  glass,
 }
 
 /// 统一紧凑型方形操作按钮 (AppIconButton)
@@ -168,12 +168,17 @@ class _AppIconButtonState extends State<AppIconButton> {
     final controlBase = AppSurfaceToneScope.controlFillOf(context);
     final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
     final outlinedBase = widget.backgroundColor ?? controlBase;
-    final elevatedBase = widget.backgroundColor ?? colors.cardBackground;
-    final tonalBase = widget.backgroundColor ?? controlBase;
-    // 计算各变体下的默认背景、边框、前景色与阴影
+    final tonalBase =
+        widget.backgroundColor ??
+        context.flattenOn(colors.primaryTint, surfaceBase);
+    // 与 AppActionButton 严格对齐的默认背景、边框、前景色与阴影规则：
+    // - outlined: 开启阴影时无框色阶 + shadowControl，关闭阴影时回落 1px 细描边
+    // - primary / tonal: 纯语义色块，无影无框
+    // - ghost: 透明底 + textSecondary，悬停 ghostHoverColor + textPrimary
+    // - floating / glass: 经 AppFloatingDock 统一渲染独立浮层
     final (
       Color bg,
-      Color border,
+      Color? border,
       Color fg,
       List<BoxShadow>? shadow,
     ) = switch (widget.variant) {
@@ -182,68 +187,53 @@ class _AppIconButtonState extends State<AppIconButton> {
             ? context.controlHoverOver(outlinedBase)
             : outlinedBase,
         widget.borderColor ??
-            (_isHovered && isInteractive
-                ? colors.borderHover
-                : colors.borderDefault),
-        widget.iconColor ??
-            (_isHovered && isInteractive
-                ? colors.textPrimary
-                : colors.textSecondary),
-        isInteractive && _isHovered ? context.shadowSubtle : null,
-      ),
-      AppIconButtonVariant.elevated => (
-        _isHovered && isInteractive
-            ? context.controlHoverOver(elevatedBase)
-            : elevatedBase,
-        widget.borderColor ?? colors.borderSubtle,
-        widget.iconColor ??
-            (_isHovered && isInteractive ? colors.primary : colors.textPrimary),
-        isInteractive ? context.shadowSubtle : null,
+            (fallbackBorder != null
+                ? (_isHovered && isInteractive
+                      ? colors.borderHover
+                      : fallbackBorder)
+                : null),
+        widget.iconColor ?? colors.textPrimary,
+        showActiveSurface ? context.shadowControl : null,
       ),
       AppIconButtonVariant.primary => (
         widget.backgroundColor ??
             (_isHovered && isInteractive ? colors.primaryDark : colors.primary),
-        widget.borderColor ?? Colors.transparent,
+        widget.borderColor,
         widget.iconColor ?? colors.onPrimary,
-        isInteractive && _isHovered && !context.isDarkMode
-            ? context.shadowSubtle
-            : null,
+        null,
+      ),
+      AppIconButtonVariant.tonal => (
+        widget.backgroundColor != null
+            ? (_isHovered && isInteractive
+                  ? context.controlHoverOver(tonalBase)
+                  : tonalBase)
+            : (_isHovered && isInteractive
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.tintStrong,
+                      surface: surfaceBase,
+                    )
+                  : tonalBase),
+        widget.borderColor,
+        widget.iconColor ?? colors.primary,
+        null,
       ),
       AppIconButtonVariant.ghost => (
         widget.backgroundColor ??
             (_isHovered && isInteractive
                 ? context.ghostHoverColor
                 : Colors.transparent),
-        widget.borderColor ?? Colors.transparent,
+        widget.borderColor,
         widget.iconColor ??
             (_isHovered && isInteractive
                 ? colors.textPrimary
                 : colors.textSecondary),
         null,
       ),
-      AppIconButtonVariant.tonal => (
-        _isHovered && isInteractive
-            ? context.controlHoverOver(tonalBase)
-            : tonalBase,
-        widget.borderColor ??
-            (fallbackBorder != null
-                ? (_isHovered && isInteractive
-                      ? colors.borderHover
-                      : fallbackBorder)
-                : colors.borderSubtle),
-        widget.iconColor ??
-            (_isHovered && isInteractive
-                ? colors.textPrimary
-                : colors.textSecondary),
-        showActiveSurface ? context.shadowControl : null,
-      ),
       AppIconButtonVariant.glass || AppIconButtonVariant.floating => (
         widget.backgroundColor ?? Colors.transparent,
-        widget.borderColor ?? Colors.transparent,
-        widget.iconColor ??
-            (_isHovered && isInteractive
-                ? colors.textPrimary
-                : colors.textSecondary),
+        widget.borderColor,
+        widget.iconColor ?? colors.textPrimary,
         null,
       ),
     };
@@ -251,15 +241,20 @@ class _AppIconButtonState extends State<AppIconButton> {
     final isGhost = widget.variant == AppIconButtonVariant.ghost;
     final isGlass = widget.variant == AppIconButtonVariant.glass;
     final isFloating = widget.variant == AppIconButtonVariant.floating;
+    final isColorBlock =
+        widget.variant == AppIconButtonVariant.primary ||
+        widget.variant == AppIconButtonVariant.tonal;
     final Color? rawBg = showActiveSurface
         ? (bg.a == 0 ? null : bg)
         : (isGhost || isGlass || isFloating
               ? null
-              : context.tintSurface(
-                  colors.mutedBackground,
-                  alpha: AppOpacity.half,
-                  surface: surfaceBase,
-                ));
+              : (isColorBlock
+                    ? colors.mutedBackground
+                    : context.tintSurface(
+                        colors.mutedBackground,
+                        alpha: AppOpacity.mutedFill,
+                        surface: surfaceBase,
+                      )));
     final bool hasShadow = rawBg != null && shadow != null && shadow.isNotEmpty;
     final Color? effectiveBg = hasShadow
         ? context.flattenOn(rawBg, surfaceBase)
@@ -267,11 +262,12 @@ class _AppIconButtonState extends State<AppIconButton> {
     final effectiveFg = showActiveSurface
         ? fg
         : colors.textMuted.withValues(alpha: AppOpacity.disabled);
-    final effectiveBorder = showActiveSurface
-        ? border
-        : (isGhost || isGlass || isFloating
-              ? Colors.transparent
-              : colors.borderSubtle);
+    final Color? effectiveBorder = showActiveSurface
+        ? (border != null && border.a > 0 ? border : null)
+        : (widget.variant == AppIconButtonVariant.outlined &&
+                  fallbackBorder != null
+              ? colors.borderSubtle
+              : null);
 
     final Widget iconChild = widget.contentBuilder != null
         ? widget.contentBuilder!(context, effectiveFg, effectiveIconSize)
@@ -335,6 +331,7 @@ class _AppIconButtonState extends State<AppIconButton> {
         ),
       );
     } else {
+      final borderRadius = BorderRadius.circular(widget.radius);
       surface = AnimatedContainer(
         duration: AppMotion.resolveDuration(context, AppMotionDurations.quick),
         curve: AppMotionCurves.smoothOut,
@@ -342,12 +339,15 @@ class _AppIconButtonState extends State<AppIconButton> {
         height: widget.size,
         decoration: BoxDecoration(
           color: effectiveBg,
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: effectiveBorder.a > 0
-              ? Border.all(color: effectiveBorder)
-              : null,
+          borderRadius: borderRadius,
           boxShadow: hasShadow ? shadow : null,
         ),
+        foregroundDecoration: effectiveBorder != null
+            ? BoxDecoration(
+                borderRadius: borderRadius,
+                border: Border.all(color: effectiveBorder),
+              )
+            : null,
         alignment: Alignment.center,
         child: innerIcon,
       );

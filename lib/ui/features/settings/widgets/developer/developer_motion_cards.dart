@@ -617,7 +617,7 @@ class _DeveloperMotionRevealShowcaseState
                 icon: Icons.remove_rounded,
                 tooltip: '减少进度',
                 size: 22,
-                variant: AppIconButtonVariant.tonal,
+                variant: AppIconButtonVariant.outlined,
                 onPressed: () => setState(
                   () => _progress = (_progress - 0.25).clamp(0.05, 1.0),
                 ),
@@ -627,7 +627,7 @@ class _DeveloperMotionRevealShowcaseState
                 icon: Icons.add_rounded,
                 tooltip: '增加进度',
                 size: 22,
-                variant: AppIconButtonVariant.tonal,
+                variant: AppIconButtonVariant.outlined,
                 onPressed: () => setState(
                   () => _progress = (_progress + 0.25).clamp(0.05, 1.0),
                 ),

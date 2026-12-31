@@ -248,7 +248,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
           size: 38,
           iconSize: 18,
           radius: AppRadius.md,
-          variant: AppIconButtonVariant.tonal,
+          variant: AppIconButtonVariant.outlined,
           tooltip: l10n.commonNew,
           onPressed: _addNewPreset,
         ),
@@ -259,7 +259,7 @@ extension _PresetsProfileSections on _PresetsSettingsTabState {
             size: 38,
             iconSize: 18,
             radius: AppRadius.md,
-            variant: AppIconButtonVariant.tonal,
+            variant: AppIconButtonVariant.outlined,
             tooltip: l10n.sessionMoreActions,
             onPressed: () =>
                 _openNarrowPresetActionsMenu(buttonContext, currentPreset),

@@ -274,7 +274,7 @@ extension _AgentChatCardViews on AgentChatCardState {
                           icon: Icons.arrow_downward_rounded,
                           size: 34,
                           radius: AppRadius.pill,
-                          variant: AppIconButtonVariant.elevated,
+                          variant: AppIconButtonVariant.floating,
                           tooltip:
                               context.maybeL10n?.chatScrollToBottomTooltip ??
                               '回到底部',

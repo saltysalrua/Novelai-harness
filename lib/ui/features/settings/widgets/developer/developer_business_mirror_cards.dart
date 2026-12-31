@@ -611,8 +611,6 @@ class _DeveloperSettingsBusinessShowcaseState
                     variant: _skillPinned
                         ? AppIconButtonVariant.tonal
                         : AppIconButtonVariant.ghost,
-                    backgroundColor: _skillPinned ? colors.primaryTint : null,
-                    iconColor: _skillPinned ? colors.primary : null,
                     tooltip: 'Pin skill',
                     onPressed: () =>
                         setState(() => _skillPinned = !_skillPinned),
@@ -1571,7 +1569,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                   AppIconButton(
                     icon: Icons.inbox_outlined,
                     size: 32,
-                    variant: AppIconButtonVariant.tonal,
+                    variant: AppIconButtonVariant.outlined,
                     tooltip: l10n.devBoardMirrorOrganizeInbox,
                     onPressed: () => setState(
                       () => _inboxPending = _inboxPending > 0 ? 0 : 3,
@@ -1609,7 +1607,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                         ? Icons.arrow_upward_rounded
                         : Icons.arrow_downward_rounded,
                     size: 28,
-                    variant: AppIconButtonVariant.tonal,
+                    variant: AppIconButtonVariant.outlined,
                     tooltip: _sortAscending
                         ? l10n.devBoardMirrorSortAsc
                         : l10n.devBoardMirrorSortDesc,
@@ -2022,7 +2020,7 @@ class _DeveloperStudioChatMediaMirrorShowcaseState
                   size: 28,
                   iconSize: 16,
                   variant: _isFavorite
-                      ? AppIconButtonVariant.tonal
+                      ? AppIconButtonVariant.outlined
                       : AppIconButtonVariant.ghost,
                   iconColor: _isFavorite ? colors.warning : null,
                   tooltip: 'Favorite',

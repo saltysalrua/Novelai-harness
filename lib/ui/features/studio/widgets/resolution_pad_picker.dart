@@ -651,7 +651,7 @@ class _ResolutionPadPickerState extends State<ResolutionPadPicker> {
                         size: 30,
                         iconSize: 16,
                         radius: AppRadius.pill,
-                        variant: AppIconButtonVariant.elevated,
+                        variant: AppIconButtonVariant.outlined,
                         iconColor: colors.primary,
                         onPressed: _swapDimensions,
                       ),

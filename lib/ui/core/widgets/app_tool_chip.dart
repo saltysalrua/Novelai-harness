@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tooltip.dart';
 
@@ -51,7 +52,7 @@ class AppToolChip extends StatefulWidget {
   /// 内部内边距，默认 [horizontal: 8, vertical: 6]
   final EdgeInsetsGeometry padding;
 
-  /// 圆角大小，默认 [AppRadius.sm] (4px) 或 6px
+  /// 圆角大小，默认 [AppRadius.md] (8.0)，与 [AppActionButton] / [AppIconButton] 保持同一标尺
   final double radius;
 
   /// 可选固定高度 (传入时垂直居中内容，便于与同排按钮等高对齐)
@@ -85,7 +86,7 @@ class AppToolChip extends StatefulWidget {
       horizontal: AppSpacing.sm,
       vertical: AppSpacing.xsSm,
     ),
-    this.radius = 6.0,
+    this.radius = AppRadius.md,
     this.height,
     this.unselectedBackgroundColor,
     this.unselectedForegroundColor,
@@ -125,24 +126,32 @@ class _AppToolChipState extends State<AppToolChip> {
     final colors = context.colors;
     final isSelected = widget.isSelected;
     final isEnabled = widget.onTap != null;
+    final surfaceBase = AppSurfaceToneScope.surfaceColorOf(context);
+    final hasSurfaceFill = widget.unselectedBackgroundColor != null;
 
     final Color baseUnselectedBg =
         widget.unselectedBackgroundColor ??
-        colors.borderSubtle.withValues(alpha: 0);
-    final Color hoveredUnselectedBg = widget.unselectedBackgroundColor == null
-        ? colors.borderSubtle
-        : context.hoverOver(baseUnselectedBg);
+        colors.textPrimary.withValues(alpha: 0);
+    final Color hoveredUnselectedBg = hasSurfaceFill
+        ? context.controlHoverOver(baseUnselectedBg)
+        : context.ghostHoverColor;
 
     final Color bgColor = switch (widget.variant) {
       AppToolChipVariant.filled =>
         isSelected
-            ? colors.primary
+            ? (_isHovered && isEnabled ? colors.primaryDark : colors.primary)
             : (_isHovered && isEnabled
                   ? hoveredUnselectedBg
                   : baseUnselectedBg),
       AppToolChipVariant.tinted =>
         isSelected
-            ? colors.primaryTint
+            ? (_isHovered && isEnabled
+                  ? context.tintSurface(
+                      colors.primary,
+                      alpha: AppOpacity.tintStrong,
+                      surface: surfaceBase,
+                    )
+                  : context.flattenOn(colors.primaryTint, surfaceBase))
             : (_isHovered && isEnabled
                   ? hoveredUnselectedBg
                   : baseUnselectedBg),
@@ -157,7 +166,12 @@ class _AppToolChipState extends State<AppToolChip> {
               : widget.borderColor);
 
     final Color enabledUnselectedFg =
-        widget.unselectedForegroundColor ?? colors.textPrimary;
+        widget.unselectedForegroundColor ??
+        (hasSurfaceFill
+            ? colors.textPrimary
+            : (_isHovered && isEnabled
+                  ? colors.textPrimary
+                  : colors.textSecondary));
     final Color fgColor = switch (widget.variant) {
       AppToolChipVariant.filled =>
         isSelected
@@ -193,7 +207,7 @@ class _AppToolChipState extends State<AppToolChip> {
                 )
               : null,
           label: widget.label,
-          gap: 4,
+          gap: AppSpacing.xs,
           style: TextStyle(
             fontSize: widget.fontSize,
             height: 1.2,
@@ -206,20 +220,25 @@ class _AppToolChipState extends State<AppToolChip> {
 
     final hasVisibleBorder =
         effectiveBorderColor != null && effectiveBorderColor.a > 0;
-    // 仅明确设置了实色未选底的无框芯片才附轻量阴影；透明工具栏芯片悬停绝不挂阴影，
-    // 防止阴影透过半透明悬停底显露灰闪。
+    // 仅明确设置了实色未选底且处于未选态的无框芯片才附 L1 表面阴影（关闭阴影自动回落 1px 描边）；
+    // 选中态为纯语义色块，透明工具栏芯片悬停也不挂阴影，防止透底灰闪。
     final hasSurfaceShadow =
-        !hasVisibleBorder &&
-        widget.unselectedBackgroundColor != null &&
-        bgColor.a > 0;
+        !hasVisibleBorder && !isSelected && hasSurfaceFill && bgColor.a > 0;
     final resolvedBg = hasSurfaceShadow
-        ? context.flattenOnCard(bgColor)
+        ? context.flattenOn(bgColor, surfaceBase)
         : bgColor;
 
     final borderRadius = BorderRadius.circular(widget.radius);
+    final fallbackBorder = context.flatFallbackBorderColor;
     final BoxBorder? foregroundBorder = effectiveBorderColor != null
         ? Border.all(color: effectiveBorderColor)
-        : (hasSurfaceShadow ? context.flatFallbackBorder : null);
+        : (hasSurfaceShadow && fallbackBorder != null
+              ? Border.all(
+                  color: _isHovered && isEnabled
+                      ? colors.borderHover
+                      : fallbackBorder,
+                )
+              : null);
 
     Widget content = AnimatedContainer(
       duration: animDuration,

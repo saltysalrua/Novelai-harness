@@ -94,8 +94,6 @@ class SkillCard extends StatelessWidget {
           variant: isPinned
               ? AppIconButtonVariant.tonal
               : AppIconButtonVariant.ghost,
-          backgroundColor: isPinned ? colors.primaryTint : null,
-          iconColor: isPinned ? colors.primary : null,
           tooltip: isPinned
               ? l10n.skillTooltipUnpinPrefix
               : l10n.skillTooltipPinPrefix,

@@ -293,11 +293,11 @@ class AppFloatingDock extends StatelessWidget {
           AppFloatingDockSurface.tonalDock => context.shadowComposer,
           AppFloatingDockSurface.glassPill =>
             useDesktopGlass
-                ? AppGlass.pillShadows(brightness)
+                ? AppGlass.pillShadows(brightness, scale: colors.shadowScale)
                 : context.shadowSurface,
           AppFloatingDockSurface.glassDock =>
             useDesktopGlass
-                ? AppGlass.dockShadows(brightness)
+                ? AppGlass.dockShadows(brightness, scale: colors.shadowScale)
                 : context.shadowPanel,
           AppFloatingDockSurface.card => context.shadowElevated,
         };
@@ -310,7 +310,9 @@ class AppFloatingDock extends StatelessWidget {
         : (borderColor ??
               switch (surface) {
                 AppFloatingDockSurface.glassPill ||
-                AppFloatingDockSurface.glassDock => AppGlass.border(brightness),
+                AppFloatingDockSurface.glassDock =>
+                  context.flatFallbackBorderColor ??
+                      AppGlass.border(brightness),
                 AppFloatingDockSurface.card => colors.borderDefault,
                 AppFloatingDockSurface.tonalPill ||
                 AppFloatingDockSurface.tonalDock =>

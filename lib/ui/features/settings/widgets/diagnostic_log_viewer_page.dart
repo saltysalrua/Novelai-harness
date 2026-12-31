@@ -342,7 +342,7 @@ class _DiagnosticLogViewerPageState extends State<DiagnosticLogViewerPage> {
                                 size: 32,
                                 iconSize: 18,
                                 radius: AppRadius.pill,
-                                variant: AppIconButtonVariant.tonal,
+                                variant: AppIconButtonVariant.outlined,
                                 tooltip: l10n.close,
                                 onPressed: () => Navigator.of(context).pop(),
                               ),
