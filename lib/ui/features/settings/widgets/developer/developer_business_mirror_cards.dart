@@ -1881,7 +1881,7 @@ class _DeveloperWorkspaceProotMirrorShowcaseState
                   Expanded(
                     child: Text(
                       _workspaceGuardStrict
-                          ? '~/NovelAI-Harness/workspace'
+                          ? '~/SaltToast/workspace'
                           : '~/Projects/novelai-sandbox',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

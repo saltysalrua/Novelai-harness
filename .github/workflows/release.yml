@@ -187,19 +187,19 @@ jobs:
 
           dist = Path('dist')
           rows = []
-          for p in sorted(dist.glob('NovelAI-Harness-*-windows-x64.zip')):
+          for p in sorted(dist.glob('SaltToast-*-windows-x64.zip')):
               rows.append(f'| Windows x64 | `{p.name}` |')
-          for p in sorted(dist.glob('NovelAI-Harness-*-macos-arm64.zip')):
+          for p in sorted(dist.glob('SaltToast-*-macos-arm64.zip')):
               rows.append(f'| macOS (Apple Silicon / arm64) | `{p.name}` |')
-          for p in sorted(dist.glob('NovelAI-Harness-*-linux-x64.tar.gz')):
+          for p in sorted(dist.glob('SaltToast-*-linux-x64.tar.gz')):
               rows.append(f'| Linux x64 | `{p.name}` |')
-          for p in sorted(dist.glob('NovelAI-Harness-*-android-*.apk')):
+          for p in sorted(dist.glob('SaltToast-*-android-*.apk')):
               abi = p.name.split('-android-', 1)[1].removesuffix('.apk')
               rows.append(f'| Android ({abi}) | `{p.name}` |')
           rows.append('| 校验和 | `SHA256SUMS.txt` |')
 
           notes = '\n'.join([
-              f'## NovelAI Harness v{version}',
+              f'## SaltToast v{version}',
               '',
               body,
               '',
@@ -259,7 +259,7 @@ jobs:
           fi
 
           TAG="v${VERSION}"
-          TITLE="NovelAI Harness ${TAG}"
+          TITLE="SaltToast ${TAG}"
 
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \

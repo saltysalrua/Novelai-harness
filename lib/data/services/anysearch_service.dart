@@ -47,7 +47,7 @@ class AnySearchService {
   static const Duration _timeout = Duration(seconds: 35);
 
   /// 客户端标识 (官方 skill 用 "skill/3.1.1"，桌面端标识自己的来源)
-  static const String _clientHeader = 'novelai-harness/1.0';
+  static const String _clientHeader = 'salttoast/1.0';
 
   Map<String, String> _buildHeaders(String? apiKey) => {
     'Content-Type': 'application/json',

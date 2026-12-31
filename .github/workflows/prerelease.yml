@@ -207,7 +207,7 @@ jobs:
 
           NOTES="release_notes.md"
           {
-            echo "## NovelAI Harness Pre-release (v${VERSION} · \`${SHORT_SHA}\`)"
+            echo "## SaltToast Pre-release (v${VERSION} · \`${SHORT_SHA}\`)"
             echo ""
             echo "滚动预发布构建（不含 macOS，macOS 仅随正式 Release 构建）。${RANGE_DESC}："
             echo ""
@@ -247,13 +247,13 @@ jobs:
             echo ""
             echo "| 平台 | 文件 |"
             echo "| --- | --- |"
-            for F in dist/NovelAI-Harness-*-windows-x64.zip; do
+            for F in dist/SaltToast-*-windows-x64.zip; do
               echo "| Windows x64 | \`$(basename "$F")\` |"
             done
-            for F in dist/NovelAI-Harness-*-linux-x64.tar.gz; do
+            for F in dist/SaltToast-*-linux-x64.tar.gz; do
               echo "| Linux x64 | \`$(basename "$F")\` |"
             done
-            for APK in dist/NovelAI-Harness-*-android-*.apk; do
+            for APK in dist/SaltToast-*-android-*.apk; do
               APK_NAME=$(basename "$APK")
               ABI="${APK_NAME##*-android-}"
               ABI="${ABI%.apk}"
@@ -323,7 +323,7 @@ jobs:
           }
 
           ALL_FILES=("${BINARIES[@]}" dist/SHA256SUMS.txt)
-          TITLE="NovelAI Harness Pre-release (v${VERSION})"
+          TITLE="SaltToast Pre-release (v${VERSION})"
 
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" \

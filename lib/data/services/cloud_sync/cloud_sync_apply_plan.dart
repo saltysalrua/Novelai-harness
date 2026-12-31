@@ -619,9 +619,15 @@ class _ApplyPlanRunner {
     final nextDailyCount =
         (state.dailyRequestDate == today ? state.dailyRequestCount : 0) +
         client.requestCount;
+    final keepCachedWorkerMeta =
+        ctx.workerProtocolVersion == state.lastWorkerProtocolVersion;
     final nextState = CloudSyncState(
       lastSyncAt: nowUtc,
       lastWorkerProtocolVersion: ctx.workerProtocolVersion,
+      lastWorkerVersion: keepCachedWorkerMeta ? state.lastWorkerVersion : '',
+      lastWorkerBuildHash: keepCachedWorkerMeta
+          ? state.lastWorkerBuildHash
+          : '',
       scopeRevisions: nextRevisions,
       scopeTombstones: nextTombstones,
       pushedDocDigests: nextDigests,

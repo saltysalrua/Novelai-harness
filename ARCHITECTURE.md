@@ -1,6 +1,6 @@
-# NovelAI Harness — 系统架构设计
+# SaltToast — 系统架构设计
 
-本文档作为 **NovelAI Harness** 的架构单一事实源，记录系统分层、模块边界、核心子系统数据流与工程不变量（Invariants）。LLM Prompt Cache 细则见独立文档 [LLM_CACHING.md](./LLM_CACHING.md)。
+本文档作为 **SaltToast** 的架构单一事实源，记录系统分层、模块边界、核心子系统数据流与工程不变量（Invariants）。LLM Prompt Cache 细则见独立文档 [LLM_CACHING.md](./LLM_CACHING.md)。
 
 ---
 

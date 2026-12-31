@@ -1,4 +1,4 @@
-# NovelAI Harness 云同步后端（Cloudflare Workers + D1，v2）
+# SaltToast 云同步后端（Cloudflare Workers + D1，v2）
 
 基于 Cloudflare 免费套餐（无需绑卡）即可部署：
 - **Workers Free**：每天 100,000 次请求

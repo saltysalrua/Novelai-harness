@@ -71,7 +71,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           $releaseDir = "build/windows/x64/runner/Release"
-          $zip = "NovelAI-Harness-v${env:VERSION}-windows-x64.zip"
+          $zip = "SaltToast-v${env:VERSION}-windows-x64.zip"
           Compress-Archive -Path "$releaseDir/*" -DestinationPath "$zip" -Force
           Get-Item "$zip" | Select-Object Name, Length
 
@@ -79,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64
-          path: NovelAI-Harness-*-windows-x64.zip
+          path: SaltToast-*-windows-x64.zip
           if-no-files-found: error
           retention-days: 1
 
@@ -118,7 +118,7 @@ jobs:
           set -euo pipefail
           bundle="build/linux/x64/release/bundle"
           test -x "$bundle/novelai_harness"
-          pkg_dir="NovelAI-Harness-v${VERSION}-linux-x64"
+          pkg_dir="SaltToast-v${VERSION}-linux-x64"
           archive="${pkg_dir}.tar.gz"
           rm -rf "${RUNNER_TEMP:?}/$pkg_dir"
           cp -a "$bundle" "$RUNNER_TEMP/$pkg_dir"
@@ -129,7 +129,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-x64
-          path: NovelAI-Harness-*-linux-x64.tar.gz
+          path: SaltToast-*-linux-x64.tar.gz
           if-no-files-found: error
           retention-days: 1
 
@@ -217,10 +217,10 @@ jobs:
           fi
           for apk in "${APKS[@]}"; do
             abi=$(basename "$apk" | sed -E 's/^app-(.*)-release\.apk$/\1/')
-            out="NovelAI-Harness-v${VERSION}-android-${abi}.apk"
+            out="SaltToast-v${VERSION}-android-${abi}.apk"
             cp "$apk" "$out"
           done
-          ls -lh NovelAI-Harness-*-android-*.apk
+          ls -lh SaltToast-*-android-*.apk
 
       - name: Verify Android APK signatures
         if: ${{ inputs.require_android_signing }}
@@ -238,9 +238,9 @@ jobs:
             echo "::error::apksigner not found or not executable at: $APKSIGNER"
             exit 1
           fi
-          APKS=(NovelAI-Harness-*-android-*.apk)
+          APKS=(SaltToast-*-android-*.apk)
           if [ "${#APKS[@]}" -eq 0 ]; then
-            echo "::error::No NovelAI-Harness-*-android-*.apk files found to verify."
+            echo "::error::No SaltToast-*-android-*.apk files found to verify."
             exit 1
           fi
           for apk in "${APKS[@]}"; do
@@ -257,7 +257,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android-apk
-          path: NovelAI-Harness-*-android-*.apk
+          path: SaltToast-*-android-*.apk
           if-no-files-found: error
           retention-days: 1
 
@@ -317,7 +317,7 @@ jobs:
               print(f'{key}: verified')
           PY
 
-          zip="NovelAI-Harness-v${VERSION}-macos-arm64.zip"
+          zip="SaltToast-v${VERSION}-macos-arm64.zip"
           ditto -c -k --sequesterRsrc --keepParent "$app" "$zip"
           ls -lh "$zip"
 
@@ -325,6 +325,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macos-arm64
-          path: NovelAI-Harness-*-macos-arm64.zip
+          path: SaltToast-*-macos-arm64.zip
           if-no-files-found: error
           retention-days: 1

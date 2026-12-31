@@ -62,11 +62,11 @@
 
 ### 下载预构建版本
 
-前往 [GitHub Releases](https://github.com/saltysalrua/Novelai-harness/releases) 下载对应平台产物：
-- **Windows (x64)**：`NovelAI-Harness-v*-windows-x64.zip`
-- **macOS (Apple Silicon / arm64)**：`NovelAI-Harness-v*-macos-arm64.zip`
-- **Linux (x64)**：`NovelAI-Harness-v*-linux-x64.tar.gz`
-- **Android**：按设备架构选择对应 `NovelAI-Harness-v*-android-*.apk`
+前往 [GitHub Releases](https://github.com/saltysalrua/SaltToast/releases) 下载对应平台产物：
+- **Windows (x64)**：`SaltToast-v*-windows-x64.zip`
+- **macOS (Apple Silicon / arm64)**：`SaltToast-v*-macos-arm64.zip`
+- **Linux (x64)**：`SaltToast-v*-linux-x64.tar.gz`
+- **Android**：按设备架构选择对应 `SaltToast-v*-android-*.apk`
 
 每次正式版与预发布均附带 `SHA256SUMS.txt` 与 GitHub Artifact Attestations 构建溯源证明，下载后可校验文件完整性与来源：
 

@@ -6867,6 +6867,23 @@ void _registerCloudSyncOriginBindingAndPerfTests() {
       );
       expect(remoteNewer.status, CloudSyncWorkerVersionStatus.remoteNewer);
       expect(remoteNewer.isRemoteNewer, isTrue);
+
+      // 历史状态仅记录协议版本 v2、尚未检测具体 Worker 版本/指纹时必须保持 unknown，
+      // 不可误报为「不是最新版本」。
+      final uncheckedV2 = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: CloudflareWorkerBundle.protocolVersion,
+        remoteVersion: '',
+        remoteBuildHash: '',
+      );
+      expect(uncheckedV2.status, CloudSyncWorkerVersionStatus.unknown);
+      expect(uncheckedV2.needsUpgrade, isFalse);
+
+      final neverChecked = CloudSyncWorkerVersionCheck.evaluate(
+        remoteProtocolVersion: 0,
+        remoteVersion: '',
+        remoteBuildHash: '',
+      );
+      expect(neverChecked.status, CloudSyncWorkerVersionStatus.unknown);
     });
 
     test('infers script name from workers.dev URL and builds multipart body', () {

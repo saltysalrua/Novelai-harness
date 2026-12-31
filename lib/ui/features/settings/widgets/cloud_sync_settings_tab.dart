@@ -531,7 +531,9 @@ class _CloudSyncSettingsTabState extends State<CloudSyncSettingsTab>
                                   statusMessage: _statusMessage,
                                   statusIsSuccess: _statusIsSuccess,
                                   lastSyncError: ctrl.lastSyncError,
-                                  workerVersionCheck: ctrl.workerVersionCheck,
+                                  workerVersionCheck: isReady
+                                      ? ctrl.workerVersionCheck
+                                      : null,
                                   onManageWorker: () =>
                                       _handleOpenWorkerManager(
                                         initialMode:

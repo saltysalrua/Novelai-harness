@@ -278,7 +278,7 @@ class SettingsController {
             logs: logs,
           );
     return saveLocalFileBytes(
-      fileName: 'novelai-harness-diagnostics-$timestamp.$ext',
+      fileName: 'salttoast-diagnostics-$timestamp.$ext',
       bytes: Uint8List.fromList(utf8.encode(content)),
       allowedExtensions: [ext],
       dialogTitle: dialogTitle,

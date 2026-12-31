@@ -111,7 +111,7 @@ class DanbooruVectorPackCatalog {
 
   static const String releaseTag = 'danbooru-vectors-v1';
   static const String defaultReleaseBaseUrl =
-      'https://github.com/saltysalrua/Novelai-harness/releases/download/$releaseTag';
+      'https://github.com/saltysalrua/SaltToast/releases/download/$releaseTag';
   static const String defaultManifestUrl =
       '$defaultReleaseBaseUrl/manifest.json';
 

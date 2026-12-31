@@ -168,7 +168,7 @@ class HttpMcpClient implements McpClient {
     await _sendRpc('initialize', {
       'protocolVersion': _protocolVersion,
       'capabilities': const <String, Object?>{},
-      'clientInfo': const {'name': 'novelai-harness', 'version': '1.0.0'},
+      'clientInfo': const {'name': 'salttoast', 'version': '1.0.0'},
     });
     _initialized = true;
     // 发送标准 initialized 通知（忽略 202/204 无响应体）
@@ -387,7 +387,7 @@ class StdioMcpClient implements McpClient {
     await _sendRpc('initialize', {
       'protocolVersion': _protocolVersion,
       'capabilities': const <String, Object?>{},
-      'clientInfo': const {'name': 'novelai-harness', 'version': '1.0.0'},
+      'clientInfo': const {'name': 'salttoast', 'version': '1.0.0'},
     });
     _initialized = true;
     _writeJsonLine({

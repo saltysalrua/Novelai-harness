@@ -87,6 +87,9 @@ class CloudSyncWorkerVersionCheck {
       status = CloudSyncWorkerVersionStatus.updateAvailable;
     } else if (remoteProtocolVersion > bundledProtocolVersion) {
       status = CloudSyncWorkerVersionStatus.remoteNewer;
+    } else if (normalizedVersion.isEmpty && normalizedHash.isEmpty) {
+      // 仅记录了历史协议版本（如旧版同步状态），尚未通过 /api/health 探测过 Worker 版本与指纹。
+      status = CloudSyncWorkerVersionStatus.unknown;
     } else {
       final cmp = compareSemver(normalizedVersion, bundledVersion);
       if (cmp == null) {
