@@ -4249,5 +4249,49 @@
   "devBoardMirrorSampleEntrySunset": "日落天台",
   "devBoardMirrorSampleEntryPortrait": "棚拍人像",
   "devBoardMirrorSampleEntryRimLight": "轮廓光练习",
-  "devBoardMirrorEmptyMatches": "没有匹配的演示条目"
+  "devBoardMirrorEmptyMatches": "没有匹配的演示条目",
+  "aboutLogsStorageDirCodingWorkspace": "编程工作区",
+  "aboutLogsStorageDirAndroidProotRootfs": "Android PRoot 根目录",
+  "diagnosticsStorageLoadFailed": "存储快照加载失败",
+  "devBoardMirrorFilesCount": "{count} 个文件",
+  "@devBoardMirrorFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devBoardGroupBusinessWorkspaceProot": "业务镜像 · 工作区与 PRoot",
+  "devBoardGroupBusinessStudioChatMedia": "业务镜像 · 对话、媒体与画风",
+  "devBoardGroupViewportHud": "视口与渲染 HUD",
+  "hudCycleCorner": "切换角落",
+  "hudCollapse": "折叠 HUD",
+  "hudExpand": "展开 HUD",
+  "aboutRuntimeThemeModeOverride": "主题模式覆写",
+  "aboutRuntimeLocaleOverride": "语言覆写",
+  "aboutRuntimeTextScaleOverride": "字体缩放覆写",
+  "tokenInspectorTabAll": "全部",
+  "tokenInspectorTabColors": "色彩",
+  "tokenInspectorTabShadowsGlass": "阴影与毛玻璃",
+  "tokenInspectorTabTypographyScales": "排版与标尺",
+  "tokenInspectorTabMotion": "动效",
+  "tokenInspectorSectionGlass": "AppGlass 毛玻璃、描边与阴影",
+  "tokenInspectorSectionMotionDurations": "AppMotionDurations ({count})",
+  "@tokenInspectorSectionMotionDurations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionMotionCurves": "AppMotionCurves ({count})",
+  "@tokenInspectorSectionMotionCurves": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenInspectorSectionMotionGeometry": "AppMotion 位移、缩放、倾角与模糊",
+  "tokenInspectorCurveOvershootTag": "过冲 · 仅限几何"
 }

@@ -223,8 +223,12 @@ class SettingsController {
 
   Future<AppDiagnosticsSnapshot> loadDiagnosticsSnapshot({
     String configuredImageDir = '',
+    String configuredWorkspaceDir = '',
+    AndroidLinuxDistro androidLinuxDistro = AndroidLinuxDistro.ubuntu,
   }) => _diagnosticsService.captureSnapshot(
     configuredImageDir: configuredImageDir,
+    configuredWorkspaceDir: configuredWorkspaceDir,
+    androidLinuxDistro: androidLinuxDistro,
   );
 
   String formatDiagnosticsText({

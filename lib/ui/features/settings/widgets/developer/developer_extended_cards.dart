@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
@@ -31,6 +32,8 @@ import 'package:novelai_harness/ui/core/widgets/app_surface_tone_scope.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
 import 'package:novelai_harness/ui/core/widgets/app_thumbnail_card.dart';
+import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_viewport_hud.dart';
 import 'package:novelai_harness/ui/core/widgets/resizable_three_split_view.dart';
 import 'package:novelai_harness/ui/core/widgets/stable_scrollbar.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
@@ -342,7 +345,7 @@ class _DeveloperMediaDialogsShowcaseState
   }
 
   Future<void> _openDialogScaffoldDemo() {
-    return showDialog<void>(
+    return showAppModalDialog<void>(
       context: context,
       builder: (ctx) => AppDialogScaffold(
         title: 'AppDialogScaffold',
@@ -369,7 +372,7 @@ class _DeveloperMediaDialogsShowcaseState
   }
 
   Future<void> _openSplitPreviewDemo() {
-    return showDialog<void>(
+    return showAppModalDialog<void>(
       context: context,
       builder: (ctx) => AppSplitPreviewDialog(
         width: 680,
@@ -1270,6 +1273,118 @@ class _DeveloperPanGesturesShowcaseState
         Text(
           'Handles onTapUp, onPanDown/Start/Update/End/Cancel with scroll-equal touch slop.',
           style: TextStyle(fontSize: 11, color: colors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// 扩展原子节点 6：AppViewportHud 嵌入式实时预览（支持四角轮换、折叠药丸与缩放预设）
+class DeveloperViewportHudShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperViewportHudShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperViewportHudShowcase> createState() =>
+      _DeveloperViewportHudShowcaseState();
+}
+
+class _DeveloperViewportHudShowcaseState
+    extends State<DeveloperViewportHudShowcase> {
+  AppViewportHudCorner _corner = AppViewportHudCorner.bottomLeft;
+  bool _collapsed = false;
+  double _zoom = 1.0;
+
+  void _cycleCorner() {
+    const values = AppViewportHudCorner.values;
+    setState(() {
+      _corner = values[(_corner.index + 1) % values.length];
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant DeveloperViewportHudShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      const values = AppViewportHudCorner.values;
+      setState(() {
+        _corner = values[(_corner.index + 1) % values.length];
+        _collapsed = !_collapsed;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'AppViewportHud (Embedded Preview)',
+          trailing: AppBadge(
+            label: _corner.name,
+            variant: AppBadgeVariant.primary,
+            shape: AppBadgeShape.pill,
+            animate: false,
+          ),
+        ),
+        Wrap(
+          spacing: AppSpacing.xsSm,
+          runSpacing: AppSpacing.xsSm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            AppActionButton(
+              label: l10n.hudCycleCorner,
+              icon: Icons.open_with_rounded,
+              variant: AppActionButtonVariant.outlined,
+              onPressed: _cycleCorner,
+            ),
+            AppActionButton(
+              label: _collapsed ? l10n.hudExpand : l10n.hudCollapse,
+              icon: _collapsed
+                  ? Icons.unfold_more_rounded
+                  : Icons.unfold_less_rounded,
+              variant: AppActionButtonVariant.tonal,
+              onPressed: () => setState(() => _collapsed = !_collapsed),
+            ),
+            AppSegmentedPillBar<double>(
+              selectedValue: _zoom,
+              variant: AppPillVariant.soft,
+              items: const [
+                AppSegmentedItem(value: 0.85, label: '85%'),
+                AppSegmentedItem(value: 1.0, label: '100%'),
+                AppSegmentedItem(value: 1.25, label: '125%'),
+              ],
+              onValueChanged: (v) => setState(() => _zoom = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Container(
+          height: 268,
+          decoration: BoxDecoration(
+            color: colors.canvasBackground,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            border: Border.all(color: colors.borderSubtle),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: AppViewportHud(
+            zoom: _zoom,
+            wideLayoutMinWidth: 900,
+            embedded: true,
+            corner: _corner,
+            collapsed: _collapsed,
+            onCycleCorner: _cycleCorner,
+            onToggleCollapsed: () => setState(() => _collapsed = !_collapsed),
+            onClose: () => setState(() => _collapsed = true),
+          ),
         ),
       ],
     );

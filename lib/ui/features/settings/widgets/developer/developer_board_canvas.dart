@@ -15,7 +15,7 @@ const double kDevBoardMaxScale = 2.4;
 /// 开发者画板可拖拽展示节点外壳（对齐批注画板卡片交互与质感）
 ///
 /// 顶部把手支持按住拖拽自由排布；内容区保持完整组件交互（点击、输入、滑块、滚动）。
-/// 位移增量按当前画板缩放比例换算，经由外部 [ValueNotifier] 局部驱动重排，不重建整棵画板。
+/// `GestureDetector` 处于画板局部坐标系内，拖拽增量本身即画板逻辑位移，经由外部 [ValueNotifier] 局部驱动重排，不重建整棵画板。
 class DeveloperBoardCard extends StatefulWidget {
   final String nodeId;
   final String title;
@@ -25,7 +25,6 @@ class DeveloperBoardCard extends StatefulWidget {
   final Widget? headerTrailing;
   final Widget child;
   final ValueListenable<bool> isPanActiveListenable;
-  final ValueListenable<Matrix4> transformListenable;
   final void Function(String nodeId, Offset boardDelta) onDragDelta;
   final ValueChanged<String> onBringToFront;
   final void Function(String nodeId, Size size)? onSizeChanged;
@@ -40,7 +39,6 @@ class DeveloperBoardCard extends StatefulWidget {
     this.headerTrailing,
     required this.child,
     required this.isPanActiveListenable,
-    required this.transformListenable,
     required this.onDragDelta,
     required this.onBringToFront,
     this.onSizeChanged,
@@ -93,9 +91,7 @@ class _DeveloperBoardCardState extends State<DeveloperBoardCard> {
 
   void _handleDragUpdate(DragUpdateDetails details) {
     if (_isPanActive || !_isDragging) return;
-    final scale = widget.transformListenable.value.storage[0];
-    final safeScale = (scale.isFinite && scale > 0.05) ? scale : 1.0;
-    widget.onDragDelta(widget.nodeId, details.delta / safeScale);
+    widget.onDragDelta(widget.nodeId, details.delta);
   }
 
   void _handleDragEnd([DragEndDetails? _]) {

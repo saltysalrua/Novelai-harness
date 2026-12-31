@@ -6712,4 +6712,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get devBoardMirrorEmptyMatches => '没有匹配的演示条目';
+
+  @override
+  String get aboutLogsStorageDirCodingWorkspace => '编程工作区';
+
+  @override
+  String get aboutLogsStorageDirAndroidProotRootfs => 'Android PRoot 根目录';
+
+  @override
+  String get diagnosticsStorageLoadFailed => '存储快照加载失败';
+
+  @override
+  String devBoardMirrorFilesCount(int count) {
+    return '$count 个文件';
+  }
+
+  @override
+  String get devBoardGroupBusinessWorkspaceProot => '业务镜像 · 工作区与 PRoot';
+
+  @override
+  String get devBoardGroupBusinessStudioChatMedia => '业务镜像 · 对话、媒体与画风';
+
+  @override
+  String get devBoardGroupViewportHud => '视口与渲染 HUD';
+
+  @override
+  String get hudCycleCorner => '切换角落';
+
+  @override
+  String get hudCollapse => '折叠 HUD';
+
+  @override
+  String get hudExpand => '展开 HUD';
+
+  @override
+  String get aboutRuntimeThemeModeOverride => '主题模式覆写';
+
+  @override
+  String get aboutRuntimeLocaleOverride => '语言覆写';
+
+  @override
+  String get aboutRuntimeTextScaleOverride => '字体缩放覆写';
+
+  @override
+  String get tokenInspectorTabAll => '全部';
+
+  @override
+  String get tokenInspectorTabColors => '色彩';
+
+  @override
+  String get tokenInspectorTabShadowsGlass => '阴影与毛玻璃';
+
+  @override
+  String get tokenInspectorTabTypographyScales => '排版与标尺';
+
+  @override
+  String get tokenInspectorTabMotion => '动效';
+
+  @override
+  String get tokenInspectorSectionGlass => 'AppGlass 毛玻璃、描边与阴影';
+
+  @override
+  String tokenInspectorSectionMotionDurations(int count) {
+    return 'AppMotionDurations ($count)';
+  }
+
+  @override
+  String tokenInspectorSectionMotionCurves(int count) {
+    return 'AppMotionCurves ($count)';
+  }
+
+  @override
+  String get tokenInspectorSectionMotionGeometry => 'AppMotion 位移、缩放、倾角与模糊';
+
+  @override
+  String get tokenInspectorCurveOvershootTag => '过冲 · 仅限几何';
 }

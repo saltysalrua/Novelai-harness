@@ -526,6 +526,8 @@ class _SettingsDialogState extends State<SettingsDialog> {
       ),
       () => AboutSettingsTab(
         configuredImageDir: widget.viewModel.config.saveDirectory,
+        configuredWorkspaceDir: widget.viewModel.config.workspaceDirectory,
+        androidLinuxDistro: widget.viewModel.config.androidLinuxDistro,
         onCloseWindow: widget.viewModel.closeWindow,
         controller: _settingsController,
       ),

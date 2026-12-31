@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
+import 'package:novelai_harness/data/models/workspace_models.dart';
 import 'package:novelai_harness/ui/core/app_developer_debug_controller.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
@@ -46,12 +47,16 @@ class AboutSettingsTab extends StatefulWidget {
   final Future<void> Function()? onCloseWindow;
   final SettingsController? controller;
   final String configuredImageDir;
+  final String configuredWorkspaceDir;
+  final AndroidLinuxDistro androidLinuxDistro;
 
   const AboutSettingsTab({
     super.key,
     this.onCloseWindow,
     this.controller,
     this.configuredImageDir = '',
+    this.configuredWorkspaceDir = '',
+    this.androidLinuxDistro = AndroidLinuxDistro.ubuntu,
   });
 
   @override
@@ -67,6 +72,13 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
     1.0,
     1.1,
     1.25,
+    1.5,
+  ];
+  static const List<double> _textScalePresets = <double>[
+    0.85,
+    1.0,
+    1.15,
+    1.3,
     1.5,
   ];
 
@@ -189,6 +201,8 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
       context,
       controller: widget.controller,
       configuredImageDir: widget.configuredImageDir,
+      configuredWorkspaceDir: widget.configuredWorkspaceDir,
+      androidLinuxDistro: widget.androidLinuxDistro,
       runtimeMetadata: _buildRuntimeMetadata(context),
       runtimeMetadataBuilder: _buildRuntimeMetadata,
       onCloseWindow: widget.onCloseWindow,
@@ -204,21 +218,24 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
       if (controller != null) {
         final snapshot = await controller.loadDiagnosticsSnapshot(
           configuredImageDir: widget.configuredImageDir,
+          configuredWorkspaceDir: widget.configuredWorkspaceDir,
+          androidLinuxDistro: widget.androidLinuxDistro,
         );
         payload = controller.formatDiagnosticsText(
           runtimeMetadata: runtimeMetadata,
           snapshot: snapshot,
         );
       } else {
-        final recentLogs = DiagnosticLogger.entries;
+        final allLogs = DiagnosticLogger.entries;
+        final recentLogs = allLogs.length > 20
+            ? allLogs.sublist(allLogs.length - 20)
+            : allLogs;
         final lines = <String>[
           for (final entry in runtimeMetadata.entries)
-            '${entry.key}: ${entry.value}',
-          'Buffered Logs: ${recentLogs.length}',
-          for (final entry in recentLogs.take(20))
-            '[${entry.timestamp.toUtc().toIso8601String()}] '
-                '${entry.level.name.toUpperCase()} '
-                '${entry.scope}: ${entry.message}',
+            '${entry.key}: ${DiagnosticLogger.sanitize(entry.value)}',
+          'Buffered Logs: ${allLogs.length}',
+          for (final entry in recentLogs)
+            DiagnosticLogger.sanitize(entry.formattedLine),
         ];
         payload = lines.join('\n');
       }
@@ -269,6 +286,9 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
         final currentZoom = debug.uiZoomOverride.value;
         final reduceOverride = debug.reduceMotionOverride.value;
         final shadowOverride = debug.shadowScaleOverride.value;
+        final themeModeOverride = debug.themeModeOverride.value;
+        final localeOverride = debug.localeOverride.value;
+        final textScaleOverride = debug.textScaleOverride.value;
         double? matchedZoomPreset;
         if (currentZoom != null) {
           for (final preset in _uiZoomPresets) {
@@ -279,6 +299,17 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
           }
         }
         final dropdownZoomValue = matchedZoomPreset ?? currentZoom ?? 0.0;
+        double? matchedTextScalePreset;
+        if (textScaleOverride != null) {
+          for (final preset in _textScalePresets) {
+            if ((preset - textScaleOverride).abs() < 0.001) {
+              matchedTextScalePreset = preset;
+              break;
+            }
+          }
+        }
+        final dropdownTextScaleValue =
+            matchedTextScalePreset ?? textScaleOverride ?? 0.0;
 
         return AppSettingGroup(
           title: l10n.aboutRuntimeDebugSectionTitle,
@@ -373,6 +404,80 @@ class _AboutSettingsTabState extends State<AboutSettingsTab> {
                 onChanged: (v) {
                   AppHaptics.selection();
                   debug.uiZoomOverride.value = v <= 0 ? null : v;
+                },
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeThemeModeOverride,
+              control: AppDropdown<int>(
+                value: switch (themeModeOverride) {
+                  null => 0,
+                  ThemeMode.system => 1,
+                  ThemeMode.light => 2,
+                  ThemeMode.dark => 3,
+                },
+                variant: AppDropdownVariant.compact,
+                width: 136,
+                items: [
+                  AppDropdownItem(value: 0, label: l10n.aboutRuntimeFollowApp),
+                  AppDropdownItem(value: 1, label: l10n.themeModeSystem),
+                  AppDropdownItem(value: 2, label: l10n.themeModeLight),
+                  AppDropdownItem(value: 3, label: l10n.themeModeDark),
+                ],
+                onChanged: (v) {
+                  AppHaptics.selection();
+                  debug.themeModeOverride.value = switch (v) {
+                    1 => ThemeMode.system,
+                    2 => ThemeMode.light,
+                    3 => ThemeMode.dark,
+                    _ => null,
+                  };
+                },
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeLocaleOverride,
+              control: AppDropdown<String>(
+                value: localeOverride?.languageCode ?? '',
+                variant: AppDropdownVariant.compact,
+                width: 136,
+                items: [
+                  AppDropdownItem(value: '', label: l10n.aboutRuntimeFollowApp),
+                  const AppDropdownItem(value: 'zh', label: '中文'),
+                  const AppDropdownItem(value: 'en', label: 'English'),
+                ],
+                onChanged: (v) {
+                  AppHaptics.selection();
+                  debug.localeOverride.value = v.isEmpty ? null : Locale(v);
+                },
+              ),
+            ),
+            AppSettingTile(
+              title: l10n.aboutRuntimeTextScaleOverride,
+              control: AppDropdown<double>(
+                value: dropdownTextScaleValue,
+                variant: AppDropdownVariant.compact,
+                width: 136,
+                items: [
+                  AppDropdownItem(
+                    value: 0.0,
+                    label: l10n.aboutRuntimeFollowApp,
+                  ),
+                  if (textScaleOverride != null &&
+                      matchedTextScalePreset == null)
+                    AppDropdownItem(
+                      value: textScaleOverride,
+                      label: '${textScaleOverride.toStringAsFixed(2)}×',
+                    ),
+                  for (final preset in _textScalePresets)
+                    AppDropdownItem(
+                      value: preset,
+                      label: '${preset.toStringAsFixed(2)}×',
+                    ),
+                ],
+                onChanged: (v) {
+                  AppHaptics.selection();
+                  debug.textScaleOverride.value = v <= 0 ? null : v;
                 },
               ),
             ),

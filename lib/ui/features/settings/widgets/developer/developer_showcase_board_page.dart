@@ -239,6 +239,36 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       width: 416,
       estimatedHeight: 760,
     ),
+    _DevBoardNodeMeta(
+      id: 'viewport_hud',
+      icon: Icons.monitor_heart_outlined,
+      labelOf: (l10n) => l10n.devBoardGroupViewportHud,
+      initialOffset: const Offset(kDevBoardOrigin + _colGap, kDevBoardOrigin),
+      width: 416,
+      estimatedHeight: 400,
+    ),
+    _DevBoardNodeMeta(
+      id: 'business_workspace_proot',
+      icon: Icons.terminal_rounded,
+      labelOf: (l10n) => l10n.devBoardGroupBusinessWorkspaceProot,
+      initialOffset: const Offset(
+        kDevBoardOrigin + _colGap * 2,
+        kDevBoardOrigin,
+      ),
+      width: 416,
+      estimatedHeight: 440,
+    ),
+    _DevBoardNodeMeta(
+      id: 'business_studio_chat_media',
+      icon: Icons.auto_awesome_mosaic_outlined,
+      labelOf: (l10n) => l10n.devBoardGroupBusinessStudioChatMedia,
+      initialOffset: const Offset(
+        kDevBoardOrigin + _colGap * 3,
+        kDevBoardOrigin,
+      ),
+      width: 416,
+      estimatedHeight: 440,
+    ),
   ];
 
   static final Map<String, _DevBoardNodeMeta> _metaById = {
@@ -266,12 +296,13 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _isSpacePressedNotifier,
     _isBoardDraggingNotifier,
   ]);
+  final GlobalKey _canvasListenerKey = GlobalKey();
   final Map<String, double> _measuredHeights = <String, double>{};
   final Set<String> _manuallyMovedNodeIds = <String>{};
-  late final ValueNotifier<Map<String, Offset>> _nodeOffsetsNotifier =
-      ValueNotifier<Map<String, Offset>>(_buildDefaultOffsets());
+  late final Map<String, ValueNotifier<Offset>> _nodeOffsetNotifiers =
+      _createOffsetNotifiers(_buildDefaultOffsets());
   late final ValueNotifier<double> _boardCanvasExtentNotifier =
-      ValueNotifier<double>(_computeCanvasExtent(_nodeOffsetsNotifier.value));
+      ValueNotifier<double>(_computeCanvasExtent(_currentOffsetsSnapshot()));
   late final ValueNotifier<List<String>> _nodeOrderNotifier =
       ValueNotifier<List<String>>([for (final m in _nodeMetas) m.id]);
 
@@ -279,6 +310,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   int _triggerAllEpoch = 0;
   bool _hasInitialCentered = false;
   bool _hasInitialMeasuredFit = false;
+  bool _initialLayoutSettled = false;
   bool _hasUserInteractedWithCamera = false;
   bool _layoutSyncScheduled = false;
   Size _viewportSize = Size.zero;
@@ -287,6 +319,24 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   Offset _lastViewportFocal = Offset.zero;
   double _lastGestureScale = 1.0;
   int _gesturePointerCount = 0;
+
+  Map<String, ValueNotifier<Offset>> _createOffsetNotifiers(
+    Map<String, Offset> initialOffsets,
+  ) {
+    return <String, ValueNotifier<Offset>>{
+      for (final meta in _nodeMetas)
+        meta.id: ValueNotifier<Offset>(
+          initialOffsets[meta.id] ?? meta.initialOffset,
+        ),
+    };
+  }
+
+  Map<String, Offset> _currentOffsetsSnapshot() {
+    return <String, Offset>{
+      for (final entry in _nodeOffsetNotifiers.entries)
+        entry.key: entry.value.value,
+    };
+  }
 
   double _heightOf(_DevBoardNodeMeta meta) =>
       _measuredHeights[meta.id] ?? meta.estimatedHeight;
@@ -381,21 +431,24 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   }
 
   void _syncMeasuredLayout() {
+    if (_initialLayoutSettled) {
+      final nextExtent = _computeCanvasExtent(_currentOffsetsSnapshot());
+      if (nextExtent > _boardCanvasExtentNotifier.value + 0.5) {
+        _boardCanvasExtentNotifier.value = nextExtent;
+      }
+      return;
+    }
+
     final defaults = _buildDefaultOffsets();
-    final current = _nodeOffsetsNotifier.value;
     final nextOffsets = <String, Offset>{};
-    var offsetsChanged = false;
 
     for (final meta in _nodeMetas) {
       final id = meta.id;
-      final existing = current[id];
+      final existing = _nodeOffsetNotifiers[id]?.value;
       final desired = _manuallyMovedNodeIds.contains(id) && existing != null
           ? existing
           : (defaults[id] ?? meta.initialOffset);
       nextOffsets[id] = desired;
-      if (existing == null || (existing - desired).distance > 0.5) {
-        offsetsChanged = true;
-      }
     }
 
     final nextExtent = _computeCanvasExtent(nextOffsets);
@@ -406,22 +459,26 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       final clamped = _clampNodeOffset(pos, meta, nextExtent);
       if ((clamped - pos).distance > 0.5) {
         nextOffsets[id] = clamped;
-        offsetsChanged = true;
       }
     }
 
     if ((_boardCanvasExtentNotifier.value - nextExtent).abs() > 0.5) {
       _boardCanvasExtentNotifier.value = nextExtent;
     }
-    if (offsetsChanged) {
-      _nodeOffsetsNotifier.value = nextOffsets;
+    for (final entry in nextOffsets.entries) {
+      final notifier = _nodeOffsetNotifiers[entry.key];
+      if (notifier != null && (notifier.value - entry.value).distance > 0.5) {
+        notifier.value = entry.value;
+      }
     }
-    if (!_hasInitialMeasuredFit &&
-        !_hasUserInteractedWithCamera &&
-        !_viewportSize.isEmpty &&
-        _measuredHeights.length >= _nodeMetas.length) {
-      _hasInitialMeasuredFit = true;
-      _fitAll(animate: false);
+    if (_measuredHeights.length >= _nodeMetas.length) {
+      _initialLayoutSettled = true;
+      if (!_hasInitialMeasuredFit &&
+          !_hasUserInteractedWithCamera &&
+          !_viewportSize.isEmpty) {
+        _hasInitialMeasuredFit = true;
+        _fitAll(animate: false);
+      }
     }
   }
 
@@ -447,7 +504,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _isSpacePressedNotifier.dispose();
     _isPanActiveNotifier.dispose();
     _isBoardDraggingNotifier.dispose();
-    _nodeOffsetsNotifier.dispose();
+    for (final notifier in _nodeOffsetNotifiers.values) {
+      notifier.dispose();
+    }
     _boardCanvasExtentNotifier.dispose();
     _nodeOrderNotifier.dispose();
     _transformController.dispose();
@@ -490,15 +549,13 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
     if (event.logicalKey == LogicalKeyboardKey.escape &&
         event is KeyDownEvent) {
+      if (!isCurrentRoute) return false;
       if (isEditingTextFocus()) {
         FocusManager.instance.primaryFocus?.unfocus();
         return true;
       }
-      if (isCurrentRoute) {
-        Navigator.of(context).pop();
-        return true;
-      }
-      return false;
+      Navigator.of(context).pop();
+      return true;
     }
 
     if (event.logicalKey == LogicalKeyboardKey.space) {
@@ -607,7 +664,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   }
 
   Offset _viewportFocalOf(Offset globalPos) {
-    final box = context.findRenderObject() as RenderBox?;
+    final box =
+        _canvasListenerKey.currentContext?.findRenderObject() as RenderBox? ??
+        context.findRenderObject() as RenderBox?;
     return box != null ? box.globalToLocal(globalPos) : globalPos;
   }
 
@@ -631,8 +690,8 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   void _handlePointerMove(PointerMoveEvent event) {
     if (!_isBoardDraggingNotifier.value) return;
     final m = _transformController.value.clone();
-    m.storage[12] += event.delta.dx;
-    m.storage[13] += event.delta.dy;
+    m.storage[12] += event.localDelta.dx;
+    m.storage[13] += event.localDelta.dy;
     _transformController.value = m;
   }
 
@@ -677,7 +736,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
 
   Matrix4 _computeFitAllMatrix(Size viewSize) {
     if (viewSize.isEmpty) return Matrix4.identity();
-    final offsets = _nodeOffsetsNotifier.value;
+    final offsets = _currentOffsetsSnapshot();
     var minX = double.infinity;
     var minY = double.infinity;
     var maxX = double.negativeInfinity;
@@ -736,7 +795,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _hasUserInteractedWithCamera = true;
     AppHaptics.selection();
     _bringToFront(meta.id);
-    final pos = _nodeOffsetsNotifier.value[meta.id] ?? meta.initialOffset;
+    final pos = _nodeOffsetNotifiers[meta.id]?.value ?? meta.initialOffset;
     final nodeHeight = _heightOf(meta);
     final availWidth = (_viewportSize.width - 64).clamp(160.0, double.infinity);
     final availHeight =
@@ -785,18 +844,17 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
   }
 
   void _handleNodeDragDelta(String nodeId, Offset delta) {
-    final current = _nodeOffsetsNotifier.value;
-    final prev = current[nodeId];
+    final notifier = _nodeOffsetNotifiers[nodeId];
     final meta = _metaById[nodeId];
-    if (prev == null || meta == null) return;
+    if (notifier == null || meta == null) return;
     _hasUserInteractedWithCamera = true;
     _manuallyMovedNodeIds.add(nodeId);
     final clamped = _clampNodeOffset(
-      prev + delta,
+      notifier.value + delta,
       meta,
       _boardCanvasExtentNotifier.value,
     );
-    _nodeOffsetsNotifier.value = {...current, nodeId: clamped};
+    notifier.value = clamped;
   }
 
   void _bringToFront(String nodeId) {
@@ -814,7 +872,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
     _manuallyMovedNodeIds.clear();
     final defaults = _buildDefaultOffsets();
     _boardCanvasExtentNotifier.value = _computeCanvasExtent(defaults);
-    _nodeOffsetsNotifier.value = defaults;
+    for (final entry in defaults.entries) {
+      _nodeOffsetNotifiers[entry.key]?.value = entry.value;
+    }
     _nodeOrderNotifier.value = [for (final m in _nodeMetas) m.id];
     _fitAll();
   }
@@ -844,6 +904,9 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
       'business_settings' => colors.primary,
       'business_studio' => colors.coral,
       'business_studio_controls' => colors.info,
+      'viewport_hud' => colors.success,
+      'business_workspace_proot' => colors.warning,
+      'business_studio_chat_media' => colors.tagCharacter,
       _ => colors.primary,
     };
   }
@@ -893,6 +956,15 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
         triggerAllEpoch: _triggerAllEpoch,
       ),
       'business_studio_controls' => DeveloperStudioControlsLibraryShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
+      'viewport_hud' => DeveloperViewportHudShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
+      'business_workspace_proot' => DeveloperWorkspaceProotMirrorShowcase(
+        triggerAllEpoch: _triggerAllEpoch,
+      ),
+      'business_studio_chat_media' => DeveloperStudioChatMediaMirrorShowcase(
         triggerAllEpoch: _triggerAllEpoch,
       ),
       _ => const SizedBox.shrink(),
@@ -949,6 +1021,7 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                           return MouseRegion(cursor: cursor, child: child);
                         },
                         child: Listener(
+                          key: _canvasListenerKey,
                           onPointerSignal: _handlePointerSignal,
                           onPointerDown: _handlePointerDown,
                           onPointerMove: _handlePointerMove,
@@ -1018,62 +1091,61 @@ class _DeveloperShowcaseBoardPageState extends State<DeveloperShowcaseBoardPage>
                                               child: const SizedBox.expand(),
                                             ),
                                           ),
-                                          ListenableBuilder(
-                                            listenable: Listenable.merge([
-                                              _nodeOffsetsNotifier,
-                                              _nodeOrderNotifier,
-                                            ]),
-                                            builder: (context, _) {
-                                              final offsets =
-                                                  _nodeOffsetsNotifier.value;
-                                              final order =
-                                                  _nodeOrderNotifier.value;
+                                          ValueListenableBuilder<List<String>>(
+                                            valueListenable: _nodeOrderNotifier,
+                                            builder: (context, order, _) {
                                               return Stack(
                                                 clipBehavior: Clip.none,
                                                 children: [
                                                   for (final id in order)
                                                     if (_metaById[id]
                                                         case final meta?)
-                                                      Positioned(
-                                                        key: ValueKey<String>(
-                                                          'dev_node_$id',
-                                                        ),
-                                                        left:
-                                                            (offsets[id] ??
-                                                                    meta.initialOffset)
-                                                                .dx,
-                                                        top:
-                                                            (offsets[id] ??
-                                                                    meta.initialOffset)
-                                                                .dy,
-                                                        child: DeveloperBoardCard(
-                                                          nodeId: id,
-                                                          title: meta.labelOf(
-                                                            l10n,
+                                                      if (_nodeOffsetNotifiers[id]
+                                                          case final offsetNotifier?)
+                                                        ValueListenableBuilder<
+                                                          Offset
+                                                        >(
+                                                          key: ValueKey<String>(
+                                                            'dev_node_$id',
                                                           ),
-                                                          icon: meta.icon,
-                                                          width: meta.width,
-                                                          accentColor:
-                                                              _accentForNode(
+                                                          valueListenable:
+                                                              offsetNotifier,
+                                                          child: DeveloperBoardCard(
+                                                            nodeId: id,
+                                                            title: meta.labelOf(
+                                                              l10n,
+                                                            ),
+                                                            icon: meta.icon,
+                                                            width: meta.width,
+                                                            accentColor:
+                                                                _accentForNode(
+                                                                  context,
+                                                                  id,
+                                                                ),
+                                                            isPanActiveListenable:
+                                                                _isPanActiveNotifier,
+                                                            onDragDelta:
+                                                                _handleNodeDragDelta,
+                                                            onBringToFront:
+                                                                _bringToFront,
+                                                            onSizeChanged:
+                                                                _handleNodeSizeChanged,
+                                                            child:
+                                                                _buildNodeContent(
+                                                                  id,
+                                                                ),
+                                                          ),
+                                                          builder:
+                                                              (
                                                                 context,
-                                                                id,
-                                                              ),
-                                                          isPanActiveListenable:
-                                                              _isPanActiveNotifier,
-                                                          transformListenable:
-                                                              _transformController,
-                                                          onDragDelta:
-                                                              _handleNodeDragDelta,
-                                                          onBringToFront:
-                                                              _bringToFront,
-                                                          onSizeChanged:
-                                                              _handleNodeSizeChanged,
-                                                          child:
-                                                              _buildNodeContent(
-                                                                id,
+                                                                pos,
+                                                                card,
+                                                              ) => Positioned(
+                                                                left: pos.dx,
+                                                                top: pos.dy,
+                                                                child: card!,
                                                               ),
                                                         ),
-                                                      ),
                                                 ],
                                               );
                                             },

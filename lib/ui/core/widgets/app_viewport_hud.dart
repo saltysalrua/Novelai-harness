@@ -14,14 +14,27 @@ import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 
 /// Floating developer Viewport & Render Metrics HUD mounted inside
 /// `MaterialApp.builder` when [AppDeveloperDebugController.showViewportHud] is
-/// enabled.
+/// enabled. Also supports embedded preview mode on the Developer Showcase Board.
 class AppViewportHud extends StatefulWidget {
   final double zoom;
   final double wideLayoutMinWidth;
+  final bool embedded;
+  final AppViewportHudCorner? corner;
+  final bool? collapsed;
+  final VoidCallback? onCycleCorner;
+  final VoidCallback? onToggleCollapsed;
+  final VoidCallback? onClose;
+
   const AppViewportHud({
     super.key,
     required this.zoom,
     required this.wideLayoutMinWidth,
+    this.embedded = false,
+    this.corner,
+    this.collapsed,
+    this.onCycleCorner,
+    this.onToggleCollapsed,
+    this.onClose,
   });
 
   @override
@@ -53,8 +66,16 @@ class _AppViewportHudState extends State<AppViewportHud> {
     setState(() {});
   }
 
+  Alignment _alignmentFor(AppViewportHudCorner corner) => switch (corner) {
+    AppViewportHudCorner.topLeft => Alignment.topLeft,
+    AppViewportHudCorner.topRight => Alignment.topRight,
+    AppViewportHudCorner.bottomRight => Alignment.bottomRight,
+    AppViewportHudCorner.bottomLeft => Alignment.bottomLeft,
+  };
+
   @override
   Widget build(BuildContext context) {
+    final debug = AppDeveloperDebugController.instance;
     final colors = context.colors;
     final mq = MediaQuery.of(context);
     final logical = mq.size;
@@ -69,6 +90,7 @@ class _AppViewportHudState extends State<AppViewportHud> {
     final maxFps = AppFrameRateController.instance.maxFps.value;
     final fpsCapLabel = maxFps <= 0 ? l10n.hudAuto : '$maxFps FPS';
     final displayHz =
+        View.maybeOf(context)?.display.refreshRate ??
         WidgetsBinding
             .instance
             .platformDispatcher
@@ -92,107 +114,199 @@ class _AppViewportHudState extends State<AppViewportHud> {
       fontWeight: FontWeight.w500,
     );
 
-    return SafeArea(
-      child: Align(
-        alignment: Alignment.bottomLeft,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Material(
-            type: MaterialType.transparency,
-            child: AppFloatingDock(
-              surface: AppFloatingDockSurface.glassDock,
-              padding: const EdgeInsets.all(AppSpacing.smMd),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 276),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    final activeCorner = widget.corner ?? debug.viewportHudCorner.value;
+    final isCollapsed = widget.collapsed ?? debug.viewportHudCollapsed.value;
+    final handleCycleCorner =
+        widget.onCycleCorner ??
+        () {
+          AppHaptics.selection();
+          debug.cycleViewportHudCorner();
+        };
+    final handleToggleCollapsed =
+        widget.onToggleCollapsed ??
+        () {
+          AppHaptics.selection();
+          debug.toggleViewportHudCollapsed();
+        };
+    final handleClose =
+        widget.onClose ??
+        () {
+          debug.showViewportHud.value = false;
+        };
+
+    final Widget dockContent = isCollapsed
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.monitor_heart_outlined,
+                size: 14,
+                color: colors.primary,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                '${logical.width.toStringAsFixed(0)}×${logical.height.toStringAsFixed(0)} · $zoomPct% · $refreshLabel',
+                style: mono,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              AppIconButton(
+                icon: Icons.open_with_rounded,
+                tooltip: l10n.hudCycleCorner,
+                size: 22,
+                iconSize: 13,
+                variant: AppIconButtonVariant.ghost,
+                onPressed: handleCycleCorner,
+              ),
+              AppIconButton(
+                icon: Icons.unfold_more_rounded,
+                tooltip: l10n.hudExpand,
+                size: 22,
+                iconSize: 14,
+                variant: AppIconButtonVariant.ghost,
+                onPressed: handleToggleCollapsed,
+              ),
+              AppIconButton(
+                icon: Icons.close_rounded,
+                semanticsLabel: l10n.close,
+                size: 22,
+                iconSize: 14,
+                variant: AppIconButtonVariant.ghost,
+                onPressed: handleClose,
+              ),
+            ],
+          )
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 276),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.monitor_heart_outlined,
-                          size: 14,
-                          color: colors.primary,
+                    Icon(
+                      Icons.monitor_heart_outlined,
+                      size: 14,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.xsSm),
+                    Expanded(
+                      child: Text(
+                        l10n.hudTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.textPrimary,
                         ),
-                        const SizedBox(width: AppSpacing.xsSm),
-                        Expanded(
-                          child: Text(
-                            l10n.hudTitle,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        AppIconButton(
-                          icon: Icons.close_rounded,
-                          semanticsLabel: l10n.close,
-                          size: 22,
-                          iconSize: 14,
-                          variant: AppIconButtonVariant.ghost,
-                          onPressed: () {
-                            AppDeveloperDebugController
-                                    .instance
-                                    .showViewportHud
-                                    .value =
-                                false;
-                          },
-                        ),
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    _HudRow(
-                      label: l10n.hudLogical,
-                      value:
-                          '${logical.width.toStringAsFixed(0)} × ${logical.height.toStringAsFixed(0)} dp',
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
+                    AppIconButton(
+                      icon: Icons.open_with_rounded,
+                      tooltip: l10n.hudCycleCorner,
+                      size: 22,
+                      iconSize: 13,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: handleCycleCorner,
                     ),
-                    _HudRow(
-                      label: l10n.hudPhysical,
-                      value: '$physW × $physH px (${dpr.toStringAsFixed(2)}x)',
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
+                    AppIconButton(
+                      icon: Icons.unfold_less_rounded,
+                      tooltip: l10n.hudCollapse,
+                      size: 22,
+                      iconSize: 14,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: handleToggleCollapsed,
                     ),
-                    _HudRow(
-                      label: l10n.hudTier,
-                      value: tier,
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
-                    ),
-                    _HudRow(
-                      label: l10n.settingsUiZoom,
-                      value: '$zoomPct%',
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
-                    ),
-                    _HudRow(
-                      label: l10n.hudFps,
-                      value: '$fpsCapLabel · $refreshLabel',
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
-                    ),
-                    _HudRow(
-                      label: l10n.hudImages,
-                      value:
-                          '$cacheCount/$cacheMaxCount · ${cacheMb}MB/${cacheMaxMb}MB',
-                      labelStyle: labelStyle,
-                      valueStyle: mono,
-                    ),
-                    const SizedBox(height: AppSpacing.xsSm),
-                    AppActionButton(
-                      label: l10n.hudClearImages,
-                      icon: Icons.cleaning_services_outlined,
-                      variant: AppActionButtonVariant.tonal,
-                      onPressed: _clearImageCache,
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      semanticsLabel: l10n.close,
+                      size: 22,
+                      iconSize: 14,
+                      variant: AppIconButtonVariant.ghost,
+                      onPressed: handleClose,
                     ),
                   ],
                 ),
-              ),
+                const SizedBox(height: AppSpacing.xs),
+                _HudRow(
+                  label: l10n.hudLogical,
+                  value:
+                      '${logical.width.toStringAsFixed(0)} × ${logical.height.toStringAsFixed(0)} dp',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudPhysical,
+                  value: '$physW × $physH px (${dpr.toStringAsFixed(2)}x)',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudTier,
+                  value: tier,
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.settingsUiZoom,
+                  value: '$zoomPct%',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudFps,
+                  value: '$fpsCapLabel · $refreshLabel',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                _HudRow(
+                  label: l10n.hudImages,
+                  value:
+                      '$cacheCount/$cacheMaxCount · ${cacheMb}MB/${cacheMaxMb}MB',
+                  labelStyle: labelStyle,
+                  valueStyle: mono,
+                ),
+                const SizedBox(height: AppSpacing.xsSm),
+                AppActionButton(
+                  label: l10n.hudClearImages,
+                  icon: Icons.cleaning_services_outlined,
+                  variant: AppActionButtonVariant.tonal,
+                  onPressed: _clearImageCache,
+                ),
+              ],
             ),
-          ),
+          );
+
+    final hudSurface = Material(
+      type: MaterialType.transparency,
+      child: AppFloatingDock(
+        surface: AppFloatingDockSurface.glassDock,
+        padding: isCollapsed
+            ? const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xs,
+              )
+            : const EdgeInsets.all(AppSpacing.smMd),
+        child: dockContent,
+      ),
+    );
+
+    if (widget.embedded) {
+      return Align(
+        alignment: _alignmentFor(activeCorner),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: hudSurface,
+        ),
+      );
+    }
+
+    return SafeArea(
+      child: Align(
+        alignment: _alignmentFor(activeCorner),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: hudSurface,
         ),
       ),
     );

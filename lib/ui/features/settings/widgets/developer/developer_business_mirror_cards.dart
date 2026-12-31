@@ -13,6 +13,7 @@ import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_action_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_collapsible_section.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dialog_scaffold.dart';
 import 'package:novelai_harness/ui/core/widgets/app_dropdown.dart';
@@ -26,6 +27,7 @@ import 'package:novelai_harness/ui/core/widgets/app_search_field.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_text_fields.dart';
+import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_cache_hit_value.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_image_card_list.dart';
@@ -34,6 +36,7 @@ import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_model_car
 import 'package:novelai_harness/ui/features/settings/widgets/bill/bill_usage_table_shell.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/developer/developer_board_canvas.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/model_card.dart';
+import 'package:novelai_harness/ui/features/settings/widgets/model_profile_dialog.dart';
 import 'package:novelai_harness/ui/features/settings/widgets/shared/settings_master_rail.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_diff_dialog.dart';
 import 'package:novelai_harness/ui/shared/widgets/cloud_sync/cloud_sync_shared.dart';
@@ -296,8 +299,9 @@ class _DeveloperSettingsBusinessShowcaseState
   bool _toolEnabled = false;
   bool _billMobileMode = false;
   String _selectedRailId = 'anthropic';
+  int _addedProviderSeq = 0;
 
-  static const List<String> _railProviders = <String>[
+  List<String> _railProviders = <String>[
     'anthropic',
     'openai',
     'google',
@@ -349,21 +353,62 @@ class _DeveloperSettingsBusinessShowcaseState
     ),
   ];
 
-  static const List<LlmModelConfig> _demoModels = <LlmModelConfig>[
-    LlmModelConfig(
+  List<LlmModelConfig> _demoModels = <LlmModelConfig>[
+    const LlmModelConfig(
       id: 'claude-sonnet-4',
       name: 'Claude Sonnet 4',
       reasoning: true,
       input: <String>['text', 'image'],
       contextWindow: 200000,
     ),
-    LlmModelConfig(
+    const LlmModelConfig(
       id: 'gpt-4o-mini',
       name: 'GPT-4o Mini',
       input: <String>['text', 'image'],
       contextWindow: 128000,
     ),
   ];
+
+  void _addDemoProvider() {
+    setState(() {
+      _addedProviderSeq++;
+      final nextId = 'custom-provider-$_addedProviderSeq';
+      _railProviders = <String>[..._railProviders, nextId];
+      _selectedRailId = nextId;
+    });
+  }
+
+  Future<void> _editDemoModel(int index) async {
+    if (index < 0 || index >= _demoModels.length) return;
+    final current = _demoModels[index];
+    final result = await ModelProfileDialog.show(
+      context,
+      model: current,
+      canDelete: _demoModels.length > 1,
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      final updated = List<LlmModelConfig>.of(_demoModels);
+      if (result.delete) {
+        if (updated.length > 1) {
+          updated.removeAt(index);
+          if (_selectedModelId == current.id) {
+            _selectedModelId = updated.first.id;
+          }
+        }
+      } else if (result.model != null) {
+        updated[index] = result.model!;
+        if (_selectedModelId == current.id) {
+          _selectedModelId = result.model!.id;
+        }
+      }
+      _demoModels = updated;
+    });
+  }
+
+  void _showMirrorActionToast(String action) {
+    showAppToast(context, message: action, tone: AppToastTone.info);
+  }
 
   static const List<BillKpiItem> _kpiItems = <BillKpiItem>[
     BillKpiItem(
@@ -521,7 +566,7 @@ class _DeveloperSettingsBusinessShowcaseState
             model: _demoModels[i],
             isSelected: _selectedModelId == _demoModels[i].id,
             onSelect: (m) => setState(() => _selectedModelId = m.id),
-            onEdit: (_) {},
+            onEdit: (_) => unawaited(_editDemoModel(i)),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -546,7 +591,7 @@ class _DeveloperSettingsBusinessShowcaseState
                     size: 12,
                     color: colors.textMuted,
                   ),
-                  label: '4 个文件',
+                  label: context.l10n.devBoardMirrorFilesCount(4),
                   gap: AppSpacing.xxs,
                   style: TextStyle(
                     fontSize: 11,
@@ -578,7 +623,8 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 16,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Export skill',
-                  onPressed: () {},
+                  onPressed: () =>
+                      _showMirrorActionToast('Exported nai5-art-direction'),
                 ),
                 AppIconButton(
                   icon: Icons.edit_outlined,
@@ -586,7 +632,8 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 16,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Edit skill',
-                  onPressed: () {},
+                  onPressed: () =>
+                      _showMirrorActionToast('Editing nai5-art-direction'),
                 ),
                 AppIconButton(
                   icon: Icons.delete_outline_rounded,
@@ -594,7 +641,10 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 16,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Delete skill',
-                  onPressed: () {},
+                  onPressed: () {
+                    setState(() => _skillEnabled = false);
+                    _showMirrorActionToast('Disabled nai5-art-direction');
+                  },
                 ),
               ],
             ),
@@ -620,7 +670,8 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Inspect schema',
-                  onPressed: () {},
+                  onPressed: () =>
+                      _showMirrorActionToast('Schema: tool.mcp (2 params)'),
                 ),
                 AppIconButton(
                   icon: Icons.edit_outlined,
@@ -628,7 +679,8 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Edit tool',
-                  onPressed: () {},
+                  onPressed: () =>
+                      _showMirrorActionToast('Editing Danbooru Lookup'),
                 ),
                 AppIconButton(
                   icon: Icons.delete_outline_rounded,
@@ -636,7 +688,10 @@ class _DeveloperSettingsBusinessShowcaseState
                   iconSize: 14,
                   variant: AppIconButtonVariant.ghost,
                   tooltip: 'Delete tool',
-                  onPressed: () {},
+                  onPressed: () {
+                    setState(() => _toolEnabled = false);
+                    _showMirrorActionToast('Disabled Danbooru Lookup');
+                  },
                 ),
               ],
             ),
@@ -647,9 +702,8 @@ class _DeveloperSettingsBusinessShowcaseState
                 label: 'Sheet',
                 variant: AppActionButtonVariant.outlined,
                 onPressed: () => unawaited(
-                  showModalBottomSheet<void>(
+                  showAppBottomSheet<void>(
                     context: context,
-                    backgroundColor: colors.cardBackground,
                     builder: (ctx) => Padding(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       child: SettingsSwitchBottomSheet<String>(
@@ -663,7 +717,10 @@ class _DeveloperSettingsBusinessShowcaseState
                           setState(() => _selectedRailId = p);
                           Navigator.of(ctx).pop();
                         },
-                        onAddNew: () => Navigator.of(ctx).pop(),
+                        onAddNew: () {
+                          _addDemoProvider();
+                          Navigator.of(ctx).pop();
+                        },
                       ),
                     ),
                   ),
@@ -677,8 +734,8 @@ class _DeveloperSettingsBusinessShowcaseState
                 topMargin: 0,
                 title: 'Providers',
                 newButtonLabel: 'Add',
-                onAddNew: () {},
-                itemCount: 3,
+                onAddNew: _addDemoProvider,
+                itemCount: _railProviders.length,
                 itemBuilder: (ctx, i) {
                   final id = _railProviders[i];
                   return SettingsMasterRailRow(
@@ -722,6 +779,7 @@ class _DeveloperStudioMirrorShowcaseState
   int _heightPx = 1216;
   int _steps = 28;
   bool _isStreaming = false;
+  int _retryCountdown = 0;
   int _questionChoice = 0;
   int _mobileDockTab = 0;
   List<String> _queuedMessages = <String>[
@@ -729,6 +787,7 @@ class _DeveloperStudioMirrorShowcaseState
     'Increase background bokeh',
   ];
   Timer? _streamTimer;
+  Timer? _retryCountdownTimer;
 
   bool get _isOpusFree => NaiGenerationParams(
     prompt: '',
@@ -748,8 +807,34 @@ class _DeveloperStudioMirrorShowcaseState
   @override
   void dispose() {
     _streamTimer?.cancel();
+    _retryCountdownTimer?.cancel();
     _composerController.dispose();
     super.dispose();
+  }
+
+  void _stopStreaming() {
+    _streamTimer?.cancel();
+    if (_isStreaming) {
+      setState(() => _isStreaming = false);
+    }
+  }
+
+  void _triggerRetryCountdown() {
+    _retryCountdownTimer?.cancel();
+    setState(() => _retryCountdown = 3);
+    _retryCountdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_retryCountdown <= 1) {
+        timer.cancel();
+        setState(() => _retryCountdown = 0);
+        _simulateSend();
+      } else {
+        setState(() => _retryCountdown--);
+      }
+    });
   }
 
   void _simulateSend() {
@@ -858,7 +943,7 @@ class _DeveloperStudioMirrorShowcaseState
                     tooltip: _isStreaming ? 'Stop' : 'Send',
                     size: 34,
                     variant: AppIconButtonVariant.primary,
-                    onPressed: _simulateSend,
+                    onPressed: _isStreaming ? _stopStreaming : _simulateSend,
                   ),
                 ],
               ),
@@ -974,14 +1059,14 @@ class _DeveloperStudioMirrorShowcaseState
           ),
         ),
         const SizedBox(height: AppSpacing.xsSm),
-        Container(
+        AppSoftContainer(
+          backgroundColor: colors.errorSurface,
           padding: const EdgeInsets.all(AppSpacing.smMd),
-          decoration: BoxDecoration(
-            color: colors.errorSurface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: colors.error.withValues(alpha: AppOpacity.borderActive),
-            ),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: context.isFlatShadowMode
+                ? colors.error
+                : colors.error.withValues(alpha: AppOpacity.borderActive),
           ),
           child: Row(
             children: [
@@ -989,14 +1074,16 @@ class _DeveloperStudioMirrorShowcaseState
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  '429 Rate Limited · Retry in 3s',
+                  _retryCountdown > 0
+                      ? '429 Rate Limited · Retrying in ${_retryCountdown}s…'
+                      : '429 Rate Limited · Ready to retry',
                   style: TextStyle(fontSize: 11.5, color: colors.error),
                 ),
               ),
               AppActionButton(
-                label: 'Retry',
+                label: _retryCountdown > 0 ? '${_retryCountdown}s' : 'Retry',
                 variant: AppActionButtonVariant.danger,
-                onPressed: _simulateSend,
+                onPressed: _retryCountdown > 0 ? null : _triggerRetryCountdown,
               ),
             ],
           ),
@@ -1276,6 +1363,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                     }),
                     child: Container(
                       height: h,
+                      clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: colors.elevatedBackground,
                         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -1334,6 +1422,7 @@ class _DeveloperStudioControlsLibraryShowcaseState
                     }),
                     child: Container(
                       height: h,
+                      clipBehavior: Clip.antiAlias,
                       decoration: BoxDecoration(
                         color: colors.elevatedBackground,
                         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -1562,6 +1651,398 @@ class _DeveloperStudioControlsLibraryShowcaseState
                   ],
                 ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 业务镜像节点 5：代码工作区与 Android PRoot 容器镜像（纯本地状态，零 Service / IO 依赖）
+class DeveloperWorkspaceProotMirrorShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperWorkspaceProotMirrorShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperWorkspaceProotMirrorShowcase> createState() =>
+      _DeveloperWorkspaceProotMirrorShowcaseState();
+}
+
+class _DeveloperWorkspaceProotMirrorShowcaseState
+    extends State<DeveloperWorkspaceProotMirrorShowcase> {
+  String _distro = 'ubuntu';
+  int _stageIndex = 2; // 0: Idle, 1: Bootstrapping, 2: Ready
+  bool _workspaceGuardStrict = true;
+
+  static const List<String> _distros = <String>['ubuntu', 'debian', 'alpine'];
+  static const List<String> _stages = <String>[
+    'Idle',
+    'Bootstrapping',
+    'Ready',
+  ];
+
+  @override
+  void didUpdateWidget(
+    covariant DeveloperWorkspaceProotMirrorShowcase oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() {
+        final nextDistroIdx = (_distros.indexOf(_distro) + 1) % _distros.length;
+        _distro = _distros[nextDistroIdx];
+        _stageIndex = (_stageIndex + 1) % _stages.length;
+        _workspaceGuardStrict = !_workspaceGuardStrict;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final stageLabel = _stages[_stageIndex];
+    final stageVariant = switch (_stageIndex) {
+      2 => AppBadgeVariant.success,
+      1 => AppBadgeVariant.warning,
+      _ => AppBadgeVariant.neutral,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'Coding Workspace Path Guard (Mirror)',
+          trailing: AppBadge(
+            label: _workspaceGuardStrict ? 'Sandboxed' : 'Custom Root',
+            variant: _workspaceGuardStrict
+                ? AppBadgeVariant.success
+                : AppBadgeVariant.primary,
+            shape: AppBadgeShape.pill,
+            animate: false,
+          ),
+        ),
+        AppSoftContainer(
+          padding: const EdgeInsets.all(AppSpacing.smMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    size: 16,
+                    color: colors.textSecondary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      _workspaceGuardStrict
+                          ? '~/NovelAI-Harness/workspace'
+                          : '~/Projects/novelai-sandbox',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle(
+                        fontSize: 11.5,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  AppActionButton(
+                    label: 'Toggle',
+                    variant: AppActionButtonVariant.ghost,
+                    onPressed: () => setState(
+                      () => _workspaceGuardStrict = !_workspaceGuardStrict,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Read-only diagnostics preview · no filesystem mutation or credential access.',
+                style: TextStyle(fontSize: 11, color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DeveloperSectionLabel(
+          title: 'Android PRoot Rootfs & Distro (Mirror)',
+          trailing: AppBadge(
+            label: stageLabel,
+            variant: stageVariant,
+            shape: AppBadgeShape.pill,
+            animate: false,
+          ),
+        ),
+        AppSegmentedPillBar<String>(
+          selectedValue: _distro,
+          variant: AppPillVariant.soft,
+          items: const [
+            AppSegmentedItem(value: 'ubuntu', label: 'Ubuntu'),
+            AppSegmentedItem(value: 'debian', label: 'Debian'),
+            AppSegmentedItem(value: 'alpine', label: 'Alpine'),
+          ],
+          onValueChanged: (v) => setState(() => _distro = v),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppSoftContainer(
+          padding: const EdgeInsets.all(AppSpacing.smMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.terminal_rounded, size: 15, color: colors.primary),
+                  const SizedBox(width: AppSpacing.xsSm),
+                  Expanded(
+                    child: Text(
+                      'proot -r rootfs/$_distro /bin/sh',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoStyle(
+                        fontSize: 11,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xsSm),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'rootfs/$_distro · GPL-2.0 PRoot runtime',
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ),
+                  AppActionButton(
+                    label: 'Cycle Stage',
+                    variant: AppActionButtonVariant.tonal,
+                    onPressed: () => setState(
+                      () => _stageIndex = (_stageIndex + 1) % _stages.length,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 业务镜像节点 6：Studio 工具调用时间线、附件条与媒体灯箱控制条镜像（纯本地状态）
+class DeveloperStudioChatMediaMirrorShowcase extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const DeveloperStudioChatMediaMirrorShowcase({
+    super.key,
+    required this.triggerAllEpoch,
+  });
+
+  @override
+  State<DeveloperStudioChatMediaMirrorShowcase> createState() =>
+      _DeveloperStudioChatMediaMirrorShowcaseState();
+}
+
+class _DeveloperStudioChatMediaMirrorShowcaseState
+    extends State<DeveloperStudioChatMediaMirrorShowcase> {
+  bool _toolExpanded = true;
+  int _toolStatusIndex = 1; // 0: Running, 1: Done, 2: Error
+  bool _isFavorite = true;
+  int _lightboxZoom = 100;
+  List<String> _attachments = <String>[
+    'reference_pose.png',
+    'palette_notes.txt',
+  ];
+
+  static const List<String> _toolStatuses = <String>[
+    'Running',
+    'Done',
+    'Error',
+  ];
+
+  @override
+  void didUpdateWidget(
+    covariant DeveloperStudioChatMediaMirrorShowcase oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() {
+        _toolStatusIndex = (_toolStatusIndex + 1) % _toolStatuses.length;
+        _isFavorite = !_isFavorite;
+        _lightboxZoom = _lightboxZoom == 100 ? 200 : 100;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final statusLabel = _toolStatuses[_toolStatusIndex];
+    final statusVariant = switch (_toolStatusIndex) {
+      1 => AppBadgeVariant.success,
+      2 => AppBadgeVariant.error,
+      _ => AppBadgeVariant.primary,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'Agent Tool Call Timeline (Mirror)',
+          trailing: AppBadge(
+            label: statusLabel,
+            variant: statusVariant,
+            shape: AppBadgeShape.pill,
+            animate: false,
+          ),
+        ),
+        AppCollapsibleSection(
+          title: 'generate_image · 832×1216 · 28 steps',
+          isExpanded: _toolExpanded,
+          onExpansionChanged: (v) => setState(() => _toolExpanded = v),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '{"sampler":"k_euler_ancestral","cfg":5.5,"seed":420198}',
+                style: AppTheme.monoStyle(
+                  fontSize: 10.5,
+                  color: colors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xsSm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AppActionButton(
+                  label: 'Cycle Status',
+                  variant: AppActionButtonVariant.ghost,
+                  onPressed: () => setState(
+                    () => _toolStatusIndex =
+                        (_toolStatusIndex + 1) % _toolStatuses.length,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        const DeveloperSectionLabel(
+          title: 'Attachment Strip & Media Lightbox Chrome (Mirror)',
+        ),
+        if (_attachments.isNotEmpty)
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (var i = 0; i < _attachments.length; i++)
+                AppSoftContainer(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.attach_file_rounded,
+                        size: 13,
+                        color: colors.textSecondary,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      Text(
+                        _attachments[i],
+                        style: AppTheme.monoStyle(
+                          fontSize: 10.5,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      AppIconButton(
+                        icon: Icons.close_rounded,
+                        size: 18,
+                        iconSize: 11,
+                        variant: AppIconButtonVariant.ghost,
+                        tooltip: 'Remove attachment',
+                        onPressed: () => setState(() {
+                          _attachments = List<String>.of(_attachments)
+                            ..removeAt(i);
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppActionButton(
+              label: 'Restore Attachments',
+              variant: AppActionButtonVariant.ghost,
+              onPressed: () => setState(
+                () => _attachments = <String>[
+                  'reference_pose.png',
+                  'palette_notes.txt',
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: AppSpacing.sm),
+        Center(
+          child: AppFloatingDock(
+            surface: AppFloatingDockSurface.glassDock,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppToolChip(
+                  icon: Icons.zoom_in_rounded,
+                  label: '$_lightboxZoom%',
+                  isSelected: _lightboxZoom > 100,
+                  onTap: () => setState(
+                    () => _lightboxZoom = _lightboxZoom == 100 ? 200 : 100,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                AppIconButton(
+                  icon: _isFavorite
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: 28,
+                  iconSize: 16,
+                  variant: _isFavorite
+                      ? AppIconButtonVariant.tonal
+                      : AppIconButtonVariant.ghost,
+                  iconColor: _isFavorite ? colors.warning : null,
+                  tooltip: 'Favorite',
+                  onPressed: () => setState(() => _isFavorite = !_isFavorite),
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                AppIconButton(
+                  icon: Icons.content_copy_rounded,
+                  size: 28,
+                  iconSize: 15,
+                  variant: AppIconButtonVariant.ghost,
+                  tooltip: 'Copy Seed',
+                  onPressed: () => showAppToast(
+                    context,
+                    message: 'Seed 420198 copied',
+                    tone: AppToastTone.success,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ],

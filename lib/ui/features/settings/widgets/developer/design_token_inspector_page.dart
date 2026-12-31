@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,11 +8,13 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/core/diagnostics/diagnostic_logger.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
+import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
@@ -43,9 +46,12 @@ class DesignTokenInspectorPage extends StatefulWidget {
       _DesignTokenInspectorPageState();
 }
 
+enum _InspectorTab { all, colors, shadowsGlass, typographyScales, motion }
+
 class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
   late final SmoothWheelScrollController _scrollController =
       SmoothWheelScrollController();
+  _InspectorTab _activeTab = _InspectorTab.all;
 
   @override
   void initState() {
@@ -247,6 +253,201 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
       (name: 'mutedHoverStrong', value: AppOpacity.mutedHoverStrong),
     ];
 
+    const motionDurationTokens = <({String name, Duration value})>[
+      (name: 'stagger', value: AppMotionDurations.stagger),
+      (name: 'tactilePress', value: AppMotionDurations.tactilePress),
+      (name: 'gap', value: AppMotionDurations.gap),
+      (name: 'shakeLegB', value: AppMotionDurations.shakeLegB),
+      (name: 'numberStagger', value: AppMotionDurations.numberStagger),
+      (name: 'micro', value: AppMotionDurations.micro),
+      (name: 'compactButtonHide', value: AppMotionDurations.compactButtonHide),
+      (
+        name: 'mobileDockPressScale',
+        value: AppMotionDurations.mobileDockPressScale,
+      ),
+      (name: 'compactState', value: AppMotionDurations.compactState),
+      (name: 'quick', value: AppMotionDurations.quick),
+      (name: 'scrollGlide', value: AppMotionDurations.scrollGlide),
+      (
+        name: 'questionAutoAdvance',
+        value: AppMotionDurations.questionAutoAdvance,
+      ),
+      (name: 'staggerExit', value: AppMotionDurations.staggerExit),
+      (
+        name: 'scrollbarTrackJump',
+        value: AppMotionDurations.scrollbarTrackJump,
+      ),
+      (name: 'checkboxDraw', value: AppMotionDurations.checkboxDraw),
+      (name: 'fast', value: AppMotionDurations.fast),
+      (name: 'morphVisibility', value: AppMotionDurations.morphVisibility),
+      (name: 'cardResize', value: AppMotionDurations.cardResize),
+      (name: 'avatarHover', value: AppMotionDurations.avatarHover),
+      (name: 'iconMicro', value: AppMotionDurations.iconMicro),
+      (name: 'segmentGlide', value: AppMotionDurations.segmentGlide),
+      (name: 'medium', value: AppMotionDurations.medium),
+      (name: 'tactileRelease', value: AppMotionDurations.tactileRelease),
+      (name: 'slow', value: AppMotionDurations.slow),
+      (
+        name: 'iconSemanticRefresh',
+        value: AppMotionDurations.iconSemanticRefresh,
+      ),
+      (name: 'verySlow', value: AppMotionDurations.verySlow),
+      (
+        name: 'tooltipChromeDelay',
+        value: AppMotionDurations.tooltipChromeDelay,
+      ),
+      (
+        name: 'searchClearDissolve',
+        value: AppMotionDurations.searchClearDissolve,
+      ),
+      (name: 'hoverTiltReturn', value: AppMotionDurations.hoverTiltReturn),
+      (name: 'matrixCycle', value: AppMotionDurations.matrixCycle),
+      (name: 'shimmer', value: AppMotionDurations.shimmer),
+    ];
+
+    const motionCurveTokens = <({String name, bool overshoot})>[
+      (name: 'smoothOut', overshoot: false),
+      (name: 'inOut', overshoot: false),
+      (name: 'out', overshoot: false),
+      (name: 'inEase', overshoot: false),
+      (name: 'decelerate', overshoot: false),
+      (name: 'linear', overshoot: false),
+      (name: 'bounce', overshoot: true),
+      (name: 'bounceStrong', overshoot: true),
+      (name: 'digitPop', overshoot: true),
+      (name: 'toggleBounce', overshoot: true),
+      (name: 'closeEase', overshoot: false),
+      (name: 'tactilePress', overshoot: false),
+      (name: 'tactileBounce', overshoot: true),
+      (name: 'segmentSnap', overshoot: true),
+      (name: 'morphOut', overshoot: false),
+      (name: 'desktopMorph', overshoot: false),
+      (name: 'routeMorph', overshoot: false),
+      (name: 'smoothOutReverse', overshoot: false),
+      (name: 'closeEaseReverse', overshoot: false),
+      (name: 'morphOutReverse', overshoot: false),
+      (name: 'desktopMorphReverse', overshoot: false),
+      (name: 'routeMorphReverse', overshoot: false),
+    ];
+
+    const motionGeometryTokens = <({String family, String name, String value})>[
+      (
+        family: 'Distances',
+        name: 'micro',
+        value: '${AppMotionDistances.micro}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'small',
+        value: '${AppMotionDistances.small}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'base',
+        value: '${AppMotionDistances.base}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'medium',
+        value: '${AppMotionDistances.medium}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'toast',
+        value: '${AppMotionDistances.toast}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'narrowSlide',
+        value: '${AppMotionDistances.narrowSlide}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'large',
+        value: '${AppMotionDistances.large}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'panel',
+        value: '${AppMotionDistances.panel}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'shakeOvershoot',
+        value: '${AppMotionDistances.shakeOvershoot}dp',
+      ),
+      (
+        family: 'Distances',
+        name: 'avatarLift',
+        value: '${AppMotionDistances.avatarLift}dp',
+      ),
+      (family: 'Scales', name: 'modal', value: '${AppMotionScales.modal}×'),
+      (
+        family: 'Scales',
+        name: 'dropdown',
+        value: '${AppMotionScales.dropdown}×',
+      ),
+      (family: 'Scales', name: 'tooltip', value: '${AppMotionScales.tooltip}×'),
+      (
+        family: 'Scales',
+        name: 'dropdownClose',
+        value: '${AppMotionScales.dropdownClose}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'iconSwapStart',
+        value: '${AppMotionScales.iconSwapStart}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'avatarHover',
+        value: '${AppMotionScales.avatarHover}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'tactileL1',
+        value: '${AppMotionScales.tactileL1}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'tactileL2',
+        value: '${AppMotionScales.tactileL2}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'tactileL3',
+        value: '${AppMotionScales.tactileL3}×',
+      ),
+      (
+        family: 'Scales',
+        name: 'tactileL4',
+        value: '${AppMotionScales.tactileL4}×',
+      ),
+      (
+        family: 'Tilts',
+        name: 'perspective',
+        value: '${AppMotionTilts.perspective}',
+      ),
+      (family: 'Tilts', name: 'l1', value: '${AppMotionTilts.l1}°'),
+      (family: 'Tilts', name: 'l2', value: '${AppMotionTilts.l2}°'),
+      (family: 'Tilts', name: 'l3', value: '${AppMotionTilts.l3}°'),
+      (family: 'Tilts', name: 'l4', value: '${AppMotionTilts.l4}°'),
+      (family: 'Blurs', name: 'small', value: 'σ ${AppMotionBlurs.small}'),
+      (family: 'Blurs', name: 'medium', value: 'σ ${AppMotionBlurs.medium}'),
+      (family: 'Blurs', name: 'large', value: 'σ ${AppMotionBlurs.large}'),
+    ];
+
+    final showColors =
+        _activeTab == _InspectorTab.all || _activeTab == _InspectorTab.colors;
+    final showShadowsGlass =
+        _activeTab == _InspectorTab.all ||
+        _activeTab == _InspectorTab.shadowsGlass;
+    final showTypographyScales =
+        _activeTab == _InspectorTab.all ||
+        _activeTab == _InspectorTab.typographyScales;
+    final showMotion =
+        _activeTab == _InspectorTab.all || _activeTab == _InspectorTab.motion;
+
     return Scaffold(
       backgroundColor: colors.canvasBackground,
       body: Column(
@@ -303,6 +504,46 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                       ],
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.lg,
+                      AppSpacing.sm,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppSegmentedPillBar<_InspectorTab>(
+                        selectedValue: _activeTab,
+                        variant: AppPillVariant.soft,
+                        scrollable: true,
+                        items: [
+                          AppSegmentedItem(
+                            value: _InspectorTab.all,
+                            label: l10n.tokenInspectorTabAll,
+                          ),
+                          AppSegmentedItem(
+                            value: _InspectorTab.colors,
+                            label: l10n.tokenInspectorTabColors,
+                          ),
+                          AppSegmentedItem(
+                            value: _InspectorTab.shadowsGlass,
+                            label: l10n.tokenInspectorTabShadowsGlass,
+                          ),
+                          AppSegmentedItem(
+                            value: _InspectorTab.typographyScales,
+                            label: l10n.tokenInspectorTabTypographyScales,
+                          ),
+                          AppSegmentedItem(
+                            value: _InspectorTab.motion,
+                            label: l10n.tokenInspectorTabMotion,
+                          ),
+                        ],
+                        onValueChanged: (tab) =>
+                            setState(() => _activeTab = tab),
+                      ),
+                    ),
+                  ),
                   Expanded(
                     child: SingleChildScrollView(
                       controller: _scrollController,
@@ -318,22 +559,243 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              // 1. All 27 AppColorsExtension tokens
-                              for (final group in colorGroups.entries) ...[
+                              if (showColors) ...[
+                                // 1. All 27 AppColorsExtension tokens
+                                for (final group in colorGroups.entries) ...[
+                                  _InspectorSection(
+                                    title: group.key,
+                                    child: Wrap(
+                                      spacing: AppSpacing.sm,
+                                      runSpacing: AppSpacing.sm,
+                                      children: [
+                                        for (final token in group.value)
+                                          _ColorSwatchTile(
+                                            name: token.name,
+                                            color: token.color,
+                                            hex: _hexOf(token.color),
+                                            onTap: () => unawaited(
+                                              _copyTokenValue(
+                                                _hexOf(token.color),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                ],
+
+                                // 2. Live WCAG 2.1 Contrast Ratios
                                 _InspectorSection(
-                                  title: group.key,
+                                  title: l10n.tokenInspectorSectionWcag,
+                                  child: Column(
+                                    children: [
+                                      for (final pair in contrastPairs) ...[
+                                        _ContrastRow(
+                                          label: pair.label,
+                                          fg: pair.fg,
+                                          bg: pair.bg,
+                                          ratio: _contrastRatio(
+                                            pair.fg,
+                                            pair.bg,
+                                          ),
+                                        ),
+                                        const SizedBox(height: AppSpacing.xsSm),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                              ],
+
+                              if (showShadowsGlass) ...[
+                                // 3. Live shadowScale & flatFallbackBorder previews (all 10 ThemeContextX tiers)
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionShadowScale,
+                                  child: Wrap(
+                                    spacing: AppSpacing.md,
+                                    runSpacing: AppSpacing.md,
+                                    children: [
+                                      _ShadowScalePreviewColumn(
+                                        label: l10n.tokenInspectorShadowFlat,
+                                        scale: 0.0,
+                                      ),
+                                      _ShadowScalePreviewColumn(
+                                        label:
+                                            '${l10n.shadowIntensitySubtle} (1.0)',
+                                        scale: 1.0,
+                                      ),
+                                      _ShadowScalePreviewColumn(
+                                        label:
+                                            '${l10n.shadowIntensityElevated} (1.75)',
+                                        scale: 1.75,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                // 3b. Live AppGlass frosted previews
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionGlass,
+                                  child: const _GlassPreviewRow(),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+                              ],
+
+                              if (showTypographyScales) ...[
+                                // 4. Typography samples
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionTypography,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _TypographySample(
+                                        label: 'headlineMedium',
+                                        style: typography.headlineMedium,
+                                      ),
+                                      _TypographySample(
+                                        label: 'titleMedium',
+                                        style: typography.titleMedium,
+                                      ),
+                                      _TypographySample(
+                                        label: 'bodyMedium',
+                                        style: typography.bodyMedium,
+                                      ),
+                                      _TypographySample(
+                                        label: 'bodySmall',
+                                        style: typography.bodySmall,
+                                      ),
+                                      _TypographySample(
+                                        label: 'AppTheme.monoStyle',
+                                        style: AppTheme.monoStyle(
+                                          fontSize: 12.5,
+                                          color: colors.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                // 5. AppSpacing, AppRadius & AppOpacity
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionSpacing(
+                                    spacingSteps.length,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      for (final step in spacingSteps)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: AppSpacing.xsSm,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              SizedBox(
+                                                width: 64,
+                                                child: Text(
+                                                  step.name,
+                                                  style: AppTheme.monoStyle(
+                                                    fontSize: 11.5,
+                                                    color: colors.textPrimary,
+                                                  ),
+                                                ),
+                                              ),
+                                              Container(
+                                                width: step.value * 4,
+                                                height: 12,
+                                                decoration: BoxDecoration(
+                                                  color: colors.primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppRadius.xs,
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.sm,
+                                              ),
+                                              Text(
+                                                '${step.value.toStringAsFixed(0)} dp',
+                                                style: AppTheme.monoStyle(
+                                                  fontSize: 11,
+                                                  color: colors.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionRadius(
+                                    radiusSteps.length,
+                                  ),
+                                  child: Wrap(
+                                    spacing: AppSpacing.smMd,
+                                    runSpacing: AppSpacing.smMd,
+                                    children: [
+                                      for (final step in radiusSteps)
+                                        Container(
+                                          width: 84,
+                                          padding: const EdgeInsets.all(
+                                            AppSpacing.sm,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colors.elevatedBackground,
+                                            borderRadius: BorderRadius.circular(
+                                              step.value,
+                                            ),
+                                            border: Border.all(
+                                              color: colors.borderDefault,
+                                            ),
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                step.name,
+                                                style: AppTheme.monoStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                              Text(
+                                                _formatDp(step.value),
+                                                style: AppTheme.monoStyle(
+                                                  fontSize: 10,
+                                                  color: colors.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.lg),
+
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionOpacity(
+                                    opacityTokens.length,
+                                  ),
                                   child: Wrap(
                                     spacing: AppSpacing.sm,
                                     runSpacing: AppSpacing.sm,
                                     children: [
-                                      for (final token in group.value)
-                                        _ColorSwatchTile(
+                                      for (final token in opacityTokens)
+                                        _OpacitySwatchTile(
                                           name: token.name,
-                                          color: token.color,
-                                          hex: _hexOf(token.color),
+                                          value: token.value,
                                           onTap: () => unawaited(
                                             _copyTokenValue(
-                                              _hexOf(token.color),
+                                              'AppOpacity.${token.name} (${token.value.toStringAsFixed(2)})',
                                             ),
                                           ),
                                         ),
@@ -343,208 +805,79 @@ class _DesignTokenInspectorPageState extends State<DesignTokenInspectorPage> {
                                 const SizedBox(height: AppSpacing.lg),
                               ],
 
-                              // 2. Live WCAG 2.1 Contrast Ratios
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionWcag,
-                                child: Column(
-                                  children: [
-                                    for (final pair in contrastPairs) ...[
-                                      _ContrastRow(
-                                        label: pair.label,
-                                        fg: pair.fg,
-                                        bg: pair.bg,
-                                        ratio: _contrastRatio(pair.fg, pair.bg),
+                              if (showMotion) ...[
+                                _InspectorSection(
+                                  title: l10n
+                                      .tokenInspectorSectionMotionDurations(
+                                        motionDurationTokens.length,
                                       ),
-                                      const SizedBox(height: AppSpacing.xsSm),
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      for (final item in motionDurationTokens)
+                                        _TokenChipTile(
+                                          name: item.name,
+                                          value:
+                                              '${item.value.inMilliseconds}ms',
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(
+                                              'AppMotionDurations.${item.name} (${item.value.inMilliseconds}ms)',
+                                            ),
+                                          ),
+                                        ),
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
+                                const SizedBox(height: AppSpacing.lg),
 
-                              // 3. Live shadowScale & flatFallbackBorder previews
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionShadowScale,
-                                child: Wrap(
-                                  spacing: AppSpacing.md,
-                                  runSpacing: AppSpacing.md,
-                                  children: [
-                                    _ShadowScalePreviewColumn(
-                                      label: l10n.tokenInspectorShadowFlat,
-                                      scale: 0.0,
-                                    ),
-                                    _ShadowScalePreviewColumn(
-                                      label:
-                                          '${l10n.shadowIntensitySubtle} (1.0)',
-                                      scale: 1.0,
-                                    ),
-                                    _ShadowScalePreviewColumn(
-                                      label:
-                                          '${l10n.shadowIntensityElevated} (1.75)',
-                                      scale: 1.75,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-
-                              // 4. Typography samples
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionTypography,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _TypographySample(
-                                      label: 'headlineMedium',
-                                      style: typography.headlineMedium,
-                                    ),
-                                    _TypographySample(
-                                      label: 'titleMedium',
-                                      style: typography.titleMedium,
-                                    ),
-                                    _TypographySample(
-                                      label: 'bodyMedium',
-                                      style: typography.bodyMedium,
-                                    ),
-                                    _TypographySample(
-                                      label: 'bodySmall',
-                                      style: typography.bodySmall,
-                                    ),
-                                    _TypographySample(
-                                      label: 'AppTheme.monoStyle',
-                                      style: AppTheme.monoStyle(
-                                        fontSize: 12.5,
-                                        color: colors.textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-
-                              // 5. AppSpacing, AppRadius & AppOpacity
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionSpacing(
-                                  spacingSteps.length,
-                                ),
-                                child: Column(
-                                  children: [
-                                    for (final step in spacingSteps)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: AppSpacing.xsSm,
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            SizedBox(
-                                              width: 64,
-                                              child: Text(
-                                                step.name,
-                                                style: AppTheme.monoStyle(
-                                                  fontSize: 11.5,
-                                                  color: colors.textPrimary,
-                                                ),
-                                              ),
+                                _InspectorSection(
+                                  title: l10n.tokenInspectorSectionMotionCurves(
+                                    motionCurveTokens.length,
+                                  ),
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      for (final item in motionCurveTokens)
+                                        _TokenChipTile(
+                                          name: item.name,
+                                          value: item.overshoot
+                                              ? l10n.tokenInspectorCurveOvershootTag
+                                              : 'standard',
+                                          highlightWarning: item.overshoot,
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(
+                                              'AppMotionCurves.${item.name}',
                                             ),
-                                            Container(
-                                              width: step.value * 4,
-                                              height: 12,
-                                              decoration: BoxDecoration(
-                                                color: colors.primary,
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.xs,
-                                                    ),
-                                              ),
-                                            ),
-                                            const SizedBox(
-                                              width: AppSpacing.sm,
-                                            ),
-                                            Text(
-                                              '${step.value.toStringAsFixed(0)} dp',
-                                              style: AppTheme.monoStyle(
-                                                fontSize: 11,
-                                                color: colors.textMuted,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionRadius(
-                                  radiusSteps.length,
-                                ),
-                                child: Wrap(
-                                  spacing: AppSpacing.smMd,
-                                  runSpacing: AppSpacing.smMd,
-                                  children: [
-                                    for (final step in radiusSteps)
-                                      Container(
-                                        width: 84,
-                                        padding: const EdgeInsets.all(
-                                          AppSpacing.sm,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: colors.elevatedBackground,
-                                          borderRadius: BorderRadius.circular(
-                                            step.value,
-                                          ),
-                                          border: Border.all(
-                                            color: colors.borderDefault,
                                           ),
                                         ),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              step.name,
-                                              style: AppTheme.monoStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: colors.textPrimary,
-                                              ),
-                                            ),
-                                            Text(
-                                              _formatDp(step.value),
-                                              style: AppTheme.monoStyle(
-                                                fontSize: 10,
-                                                color: colors.textMuted,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
+                                const SizedBox(height: AppSpacing.lg),
 
-                              _InspectorSection(
-                                title: l10n.tokenInspectorSectionOpacity(
-                                  opacityTokens.length,
-                                ),
-                                child: Wrap(
-                                  spacing: AppSpacing.sm,
-                                  runSpacing: AppSpacing.sm,
-                                  children: [
-                                    for (final token in opacityTokens)
-                                      _OpacitySwatchTile(
-                                        name: token.name,
-                                        value: token.value,
-                                        onTap: () => unawaited(
-                                          _copyTokenValue(
-                                            'AppOpacity.${token.name} (${token.value.toStringAsFixed(2)})',
+                                _InspectorSection(
+                                  title:
+                                      l10n.tokenInspectorSectionMotionGeometry,
+                                  child: Wrap(
+                                    spacing: AppSpacing.sm,
+                                    runSpacing: AppSpacing.sm,
+                                    children: [
+                                      for (final item in motionGeometryTokens)
+                                        _TokenChipTile(
+                                          name: '${item.family}.${item.name}',
+                                          value: item.value,
+                                          onTap: () => unawaited(
+                                            _copyTokenValue(
+                                              'AppMotion${item.family}.${item.name} (${item.value})',
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -754,9 +1087,23 @@ class _ShadowScalePreviewColumn extends StatelessWidget {
         builder: (scopedContext) {
           final c = scopedContext.colors;
           final items = <({String name, List<BoxShadow> shadow})>[
+            (name: 'shadowSubtle', shadow: scopedContext.shadowSubtle),
             (name: 'shadowControl', shadow: scopedContext.shadowControl),
+            (
+              name: 'shadowSegmentedThumb',
+              shadow: scopedContext.shadowSegmentedThumb,
+            ),
             (name: 'shadowSurface', shadow: scopedContext.shadowSurface),
+            (
+              name: 'shadowSurfaceHover',
+              shadow: scopedContext.shadowSurfaceHover,
+            ),
             (name: 'shadowPanel', shadow: scopedContext.shadowPanel),
+            (name: 'shadowComposer', shadow: scopedContext.shadowComposer),
+            (
+              name: 'shadowComposerFocused',
+              shadow: scopedContext.shadowComposerFocused,
+            ),
             (name: 'shadowElevated', shadow: scopedContext.shadowElevated),
             (
               name: scopedContext.l10n.tokenInspectorShadowDialogUnscaled,
@@ -903,6 +1250,177 @@ class _OpacitySwatchTile extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassPreviewRow extends StatelessWidget {
+  const _GlassPreviewRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final brightness = context.themeBrightness;
+
+    Widget buildCard({
+      required String title,
+      required String spec,
+      required double blurSigma,
+      required List<BoxShadow> shadows,
+      required double radius,
+    }) {
+      return Container(
+        width: 280,
+        height: 92,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          gradient: LinearGradient(
+            colors: [
+              colors.primaryTint,
+              colors.elevatedBackground,
+              colors.accent.withValues(alpha: AppOpacity.tintMedium),
+            ],
+          ),
+          border: Border.all(color: colors.borderSubtle),
+        ),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: shadows,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.cardBackground.withValues(
+                    alpha: AppOpacity.mutedHoverStrong,
+                  ),
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(color: AppGlass.border(brightness)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      style: AppTheme.monoStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      spec,
+                      style: AppTheme.monoStyle(
+                        fontSize: 10,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.md,
+      children: [
+        buildCard(
+          title: 'AppGlass.pill',
+          spec: 'σ=${AppGlass.pillBlurSigma} · pillShadows',
+          blurSigma: AppGlass.pillBlurSigma,
+          shadows: AppGlass.pillShadows(brightness),
+          radius: AppRadius.pill,
+        ),
+        buildCard(
+          title: 'AppGlass.dock',
+          spec: 'σ=${AppGlass.dockBlurSigma} · dockShadows',
+          blurSigma: AppGlass.dockBlurSigma,
+          shadows: AppGlass.dockShadows(brightness),
+          radius: AppRadius.xl,
+        ),
+      ],
+    );
+  }
+}
+
+class _TokenChipTile extends StatelessWidget {
+  final String name;
+  final String value;
+  final bool highlightWarning;
+  final VoidCallback onTap;
+
+  const _TokenChipTile({
+    required this.name,
+    required this.value,
+    this.highlightWarning = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AppTactilePressable(
+      tier: AppTactileTier.row,
+      focusBorderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.smMd,
+          vertical: AppSpacing.xsSm,
+        ),
+        decoration: BoxDecoration(
+          color: colors.elevatedBackground,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: highlightWarning
+                ? colors.warning.withValues(alpha: AppOpacity.borderActive)
+                : colors.borderSubtle,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              name,
+              style: AppTheme.monoStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            if (highlightWarning)
+              AppBadge(
+                label: value,
+                variant: AppBadgeVariant.warning,
+                shape: AppBadgeShape.pill,
+                fontSize: 10,
+                animate: false,
+              )
+            else
+              Text(
+                value,
+                style: AppTheme.monoStyle(
+                  fontSize: 10.5,
+                  color: colors.textMuted,
+                ),
+              ),
           ],
         ),
       ),

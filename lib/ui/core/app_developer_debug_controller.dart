@@ -1,14 +1,27 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Locale, ThemeMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:novelai_harness/ui/core/theme/app_ui_zoom_controller.dart';
 
+/// Corner anchor options for the floating developer [AppViewportHud].
+enum AppViewportHudCorner {
+  topLeft,
+  topRight,
+  bottomRight,
+  bottomLeft;
+
+  AppViewportHudCorner get next =>
+      AppViewportHudCorner.values[(index + 1) %
+          AppViewportHudCorner.values.length];
+}
+
 /// Ephemeral runtime developer debug controller (never persisted to AppConfig).
 ///
 /// Holds in-memory toggles for performance overlay, floating viewport HUD,
-/// `kDebugMode`-guarded rendering debug flags, and ephemeral motion / shadow
-/// overrides so engineers can inspect live screens without mutating
-/// `SettingsDialog._appearanceDraft` or saved user preferences.
+/// `kDebugMode`-guarded rendering debug flags, and ephemeral motion / shadow /
+/// theme / locale / text-scale overrides so engineers can inspect live screens
+/// without mutating `SettingsDialog._appearanceDraft` or saved user preferences.
 class AppDeveloperDebugController {
   AppDeveloperDebugController._() {
     debugRepaintRainbow.addListener(_syncRenderingDebugFlags);
@@ -20,6 +33,9 @@ class AppDeveloperDebugController {
 
   final ValueNotifier<bool> showPerformanceOverlay = ValueNotifier<bool>(false);
   final ValueNotifier<bool> showViewportHud = ValueNotifier<bool>(false);
+  final ValueNotifier<AppViewportHudCorner> viewportHudCorner =
+      ValueNotifier<AppViewportHudCorner>(AppViewportHudCorner.bottomLeft);
+  final ValueNotifier<bool> viewportHudCollapsed = ValueNotifier<bool>(false);
   final ValueNotifier<bool> debugRepaintRainbow = ValueNotifier<bool>(false);
   final ValueNotifier<bool> debugPaintSize = ValueNotifier<bool>(false);
 
@@ -38,6 +54,14 @@ class AppDeveloperDebugController {
 
   // 调试缩放不写全局缩放通知器，避免设置草稿跟随预览落盘。
   final ValueNotifier<double?> uiZoomOverride = ValueNotifier<double?>(null);
+
+  /// Ephemeral ThemeMode / Locale / TextScaler overrides (isolated from AppConfig).
+  final ValueNotifier<ThemeMode?> themeModeOverride = ValueNotifier<ThemeMode?>(
+    null,
+  );
+  final ValueNotifier<Locale?> localeOverride = ValueNotifier<Locale?>(null);
+  final ValueNotifier<double?> textScaleOverride = ValueNotifier<double?>(null);
+
   double get effectiveUiZoom =>
       uiZoomOverride.value ?? AppUiZoomController.instance.zoom.value;
 
@@ -68,15 +92,28 @@ class AppDeveloperDebugController {
     }
   }
 
+  void cycleViewportHudCorner() {
+    viewportHudCorner.value = viewportHudCorner.value.next;
+  }
+
+  void toggleViewportHudCollapsed() {
+    viewportHudCollapsed.value = !viewportHudCollapsed.value;
+  }
+
   late final Listenable listenable = Listenable.merge([
     showPerformanceOverlay,
     showViewportHud,
+    viewportHudCorner,
+    viewportHudCollapsed,
     debugRepaintRainbow,
     debugPaintSize,
     reduceMotionOverride,
     boardReduceMotionPreview,
     shadowScaleOverride,
     uiZoomOverride,
+    themeModeOverride,
+    localeOverride,
+    textScaleOverride,
   ]);
 
   bool get hasAnyOverride =>
@@ -86,24 +123,45 @@ class AppDeveloperDebugController {
       debugPaintSize.value ||
       reduceMotionOverride.value != null ||
       shadowScaleOverride.value != null ||
-      uiZoomOverride.value != null;
+      uiZoomOverride.value != null ||
+      themeModeOverride.value != null ||
+      localeOverride.value != null ||
+      textScaleOverride.value != null;
 
   void _syncRenderingDebugFlags() {
     if (!kDebugMode) return;
     debugRepaintRainbowEnabled = debugRepaintRainbow.value;
     debugPaintSizeEnabled = debugPaintSize.value;
+    _markAllRenderObjectsNeedsPaint();
+  }
+
+  void _markAllRenderObjectsNeedsPaint() {
+    void visit(RenderObject object) {
+      object.markNeedsPaint();
+      object.visitChildren(visit);
+    }
+
+    for (final view in RendererBinding.instance.renderViews) {
+      visit(view);
+    }
+    SchedulerBinding.instance.ensureVisualUpdate();
   }
 
   /// Restores all ephemeral debug flags and overrides to default values.
   void resetAll() {
     showPerformanceOverlay.value = false;
     showViewportHud.value = false;
+    viewportHudCorner.value = AppViewportHudCorner.bottomLeft;
+    viewportHudCollapsed.value = false;
     debugRepaintRainbow.value = false;
     debugPaintSize.value = false;
     reduceMotionOverride.value = null;
     boardReduceMotionPreview.value = false;
     shadowScaleOverride.value = null;
     uiZoomOverride.value = null;
+    themeModeOverride.value = null;
+    localeOverride.value = null;
+    textScaleOverride.value = null;
     _syncRenderingDebugFlags();
   }
 }
