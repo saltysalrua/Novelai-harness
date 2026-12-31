@@ -400,7 +400,6 @@ class SessionListCompactLayout extends StatelessWidget {
 
     return AppFloatingDockBlurScope(
       suspendBlur: _neverSuspendBlur,
-      blurPills: false,
       child: ColoredBox(
         color: colors.cardBackground,
         child: TweenAnimationBuilder<double>(

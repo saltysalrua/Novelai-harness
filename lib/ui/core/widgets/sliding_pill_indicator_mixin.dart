@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/widgets.dart';
 
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
@@ -21,11 +24,31 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
   bool _pillPendingAnimate = false;
   Rect? _pillPendingFromOverride;
 
+  /// 物理双弹簧果冻拉伸模拟：前沿更硬更快率先冲出，后沿更软稍慢追击收拢。
+  static final SpringSimulation _leadingSpring = SpringSimulation(
+    AppExpressiveSprings.pillLeading,
+    0.0,
+    1.0,
+    0.0,
+  );
+  static final SpringSimulation _trailingSpring = SpringSimulation(
+    AppExpressiveSprings.pillTrailing,
+    0.0,
+    1.0,
+    0.0,
+  );
+
+  /// 弹簧采样物理时长窗口（秒）：在 0.42s 内完成前沿拉伸与后沿落位
+  static const double _springSampleSeconds = 0.42;
+
   /// 初始滑移时长，子类可覆写。
-  Duration get pillSlideDuration => AppMotionDurations.segmentGlide;
+  Duration get pillSlideDuration => AppMotionDurations.elasticPillGlide;
 
   /// 初始滑移曲线，子类可覆写。
-  Curve get pillSlideCurve => AppMotionCurves.segmentSnap;
+  Curve get pillSlideCurve => AppMotionCurves.linear;
+
+  /// 是否启用前沿/后沿双弹簧果冻拉伸（默认开启，子类可覆写关闭回落统一矩形插值）。
+  bool get useElasticPillStretch => true;
 
   /// 测量目标指示器矩形返回 `null` 时是否清空既有指示器矩形。
   bool get clearPillOnNullTarget => true;
@@ -73,12 +96,48 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
     }
   }
 
+  Rect _evaluatePillRect(Rect from, Rect to, double rawProgress) {
+    if (!useElasticPillStretch) {
+      return Rect.lerp(from, to, _pillCurvedAnimation.value) ?? to;
+    }
+    if (rawProgress <= 0.0) return from;
+    if (rawProgress >= 1.0) return to;
+
+    final seconds = rawProgress * _springSampleSeconds;
+    final leadT = _leadingSpring.x(seconds);
+    final trailT = _trailingSpring.x(seconds);
+
+    final movingRight = to.center.dx >= from.center.dx;
+    final movingDown = to.center.dy >= from.center.dy;
+
+    final leftT = movingRight ? trailT : leadT;
+    final rightT = movingRight ? leadT : trailT;
+    final topT = movingDown ? trailT : leadT;
+    final bottomT = movingDown ? leadT : trailT;
+
+    final l = from.left + (to.left - from.left) * leftT;
+    final r = from.right + (to.right - from.right) * rightT;
+    final t = from.top + (to.top - from.top) * topT;
+    final b = from.bottom + (to.bottom - from.bottom) * bottomT;
+
+    return Rect.fromLTRB(
+      math.min(l, r),
+      math.min(t, b),
+      math.max(l, r),
+      math.max(t, b),
+    );
+  }
+
   /// 捕获当前帧视觉矩形；仅在动画进行中做插值，静止时直接返回目标矩形。
   Rect? currentPillVisualRect() {
     if (_pillFromRect != null &&
         _pillToRect != null &&
         _pillSlideController.isAnimating) {
-      return Rect.lerp(_pillFromRect, _pillToRect, _pillCurvedAnimation.value);
+      return _evaluatePillRect(
+        _pillFromRect!,
+        _pillToRect!,
+        _pillSlideController.value,
+      );
     }
     return _pillToRect;
   }
@@ -86,7 +145,11 @@ mixin SlidingPillIndicatorMixin<T extends StatefulWidget>
   /// 供 `AnimatedBuilder` 渲染当前插值矩形使用。
   Rect? get renderedPillRect {
     if (_pillFromRect != null && _pillToRect != null) {
-      return Rect.lerp(_pillFromRect, _pillToRect, _pillCurvedAnimation.value);
+      return _evaluatePillRect(
+        _pillFromRect!,
+        _pillToRect!,
+        _pillSlideController.value,
+      );
     }
     return _pillToRect;
   }

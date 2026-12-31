@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 
 /// 把窗口全局坐标换算成指定 [overlay] 布局坐标系下的位置。
 ///
@@ -186,22 +187,26 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
           forwardCurve: AppMotionCurves.segmentSnap,
           exitCurve: AppMotionCurves.closeEaseReverse,
         );
-        final startScale = isClosing ? 0.96 : 0.94;
+        final isGlass = context.isGlassEffectEnabled;
+        final startScale = isGlass
+            ? (isClosing ? 0.90 : 0.86)
+            : (isClosing ? 0.96 : 0.94);
         final scale = startScale + (1.0 - startScale) * geoT;
         final dy = isClosing
             ? 0.0
             : (originAlignment.y >= 0 ? 6.0 : -6.0) * (1.0 - geoT);
-        return Opacity(
-          opacity: opacity,
-          child: Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: scale,
-              alignment: originAlignment,
-              child: innerChild,
-            ),
+        final transformed = Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.scale(
+            scale: scale,
+            alignment: originAlignment,
+            child: innerChild,
           ),
         );
+        // 玻璃模式不套外层 Opacity < 1.0 SaveLayer，避免展开完瞬间 BackdropFilter 闪一下
+        return isGlass
+            ? transformed
+            : Opacity(opacity: opacity, child: transformed);
       },
       child: child,
     );
@@ -262,30 +267,23 @@ class _AnchoredPopoverRoute<T> extends PopupRoute<T> {
             Navigator.of(layoutContext).maybePop();
             return KeyEventResult.handled;
           },
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              decoration: BoxDecoration(
-                color: colors.cardBackground,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                boxShadow: layoutContext.shadowElevated,
-              ),
-              // 描边置于 foregroundDecoration 顶层，避免内部全出血渐隐遮罩/子卡片在圆角弧段吃掉描边。
-              foregroundDecoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                border: Border.all(color: colors.borderDefault),
-              ),
-              clipBehavior: Clip.antiAlias,
-              // 浮层已由 Positioned 限定在安全区内，剥离外层屏幕 SafeArea padding，
-              // 防止内部的 ListView 在安卓/iOS 上额外注入状态栏高度的顶部空白。
-              child: MediaQuery.removePadding(
-                context: layoutContext,
-                removeTop: true,
-                removeBottom: true,
-                removeLeft: true,
-                removeRight: true,
-                child: Builder(builder: builder),
-              ),
+          child: AppFloatingDock(
+            surface: AppFloatingDockSurface.glassDock,
+            radius: AppRadius.lg,
+            padding: EdgeInsets.zero,
+            borderColor: layoutContext.isGlassEffectEnabled
+                ? null
+                : colors.borderDefault,
+            shadows: layoutContext.shadowElevated,
+            // 浮层已由 Positioned 限定在安全区内，剥离外层屏幕 SafeArea padding，
+            // 防止内部的 ListView 在安卓/iOS 上额外注入状态栏高度的顶部空白。
+            child: MediaQuery.removePadding(
+              context: layoutContext,
+              removeTop: true,
+              removeBottom: true,
+              removeLeft: true,
+              removeRight: true,
+              child: Builder(builder: builder),
             ),
           ),
         );

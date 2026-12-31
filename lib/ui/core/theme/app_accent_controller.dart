@@ -46,6 +46,15 @@ class AccentThemeState {
   /// 悬浮工具条与操作坞毛玻璃效果开关
   final bool enableGlassEffect;
 
+  /// 玻璃表面主题微染开关
+  final bool enableGlassTint;
+
+  /// 玻璃模糊程度
+  final AppGlassBlurIntensity glassBlurIntensity;
+
+  /// 玻璃边缘折射与高光强度
+  final AppGlassRefractionIntensity glassRefractionIntensity;
+
   const AccentThemeState({
     required this.mode,
     required this.variant,
@@ -56,6 +65,9 @@ class AccentThemeState {
     this.shadowIntensity = AppShadowIntensity.subtle,
     this.showSurfaceBorders = false,
     this.enableGlassEffect = true,
+    this.enableGlassTint = true,
+    this.glassBlurIntensity = AppGlassBlurIntensity.balanced,
+    this.glassRefractionIntensity = AppGlassRefractionIntensity.standard,
   });
 
   bool get isAdaptive => mode == AppAccentMode.adaptive;
@@ -71,6 +83,9 @@ class AccentThemeState {
     AppShadowIntensity? shadowIntensity,
     bool? showSurfaceBorders,
     bool? enableGlassEffect,
+    bool? enableGlassTint,
+    AppGlassBlurIntensity? glassBlurIntensity,
+    AppGlassRefractionIntensity? glassRefractionIntensity,
   }) => AccentThemeState(
     mode: mode,
     variant: variant ?? this.variant,
@@ -81,6 +96,10 @@ class AccentThemeState {
     shadowIntensity: shadowIntensity ?? this.shadowIntensity,
     showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
     enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
+    enableGlassTint: enableGlassTint ?? this.enableGlassTint,
+    glassBlurIntensity: glassBlurIntensity ?? this.glassBlurIntensity,
+    glassRefractionIntensity:
+        glassRefractionIntensity ?? this.glassRefractionIntensity,
   );
 
   @override
@@ -96,7 +115,10 @@ class AccentThemeState {
           customDarkBackground?.toARGB32() &&
       other.shadowIntensity == shadowIntensity &&
       other.showSurfaceBorders == showSurfaceBorders &&
-      other.enableGlassEffect == enableGlassEffect;
+      other.enableGlassEffect == enableGlassEffect &&
+      other.enableGlassTint == enableGlassTint &&
+      other.glassBlurIntensity == glassBlurIntensity &&
+      other.glassRefractionIntensity == glassRefractionIntensity;
 
   @override
   int get hashCode => Object.hash(
@@ -109,6 +131,9 @@ class AccentThemeState {
     shadowIntensity,
     showSurfaceBorders,
     enableGlassEffect,
+    enableGlassTint,
+    glassBlurIntensity,
+    glassRefractionIntensity,
   );
 }
 
@@ -167,6 +192,9 @@ class AppAccentController {
       shadowIntensity: current.shadowIntensity,
       showSurfaceBorders: current.showSurfaceBorders,
       enableGlassEffect: current.enableGlassEffect,
+      enableGlassTint: current.enableGlassTint,
+      glassBlurIntensity: current.glassBlurIntensity,
+      glassRefractionIntensity: current.glassRefractionIntensity,
     );
   }
 
@@ -190,6 +218,9 @@ class AppAccentController {
         shadowIntensity: config.shadowIntensity,
         showSurfaceBorders: config.showSurfaceBorders,
         enableGlassEffect: config.enableGlassEffect,
+        enableGlassTint: config.enableGlassTint,
+        glassBlurIntensity: config.glassBlurIntensity,
+        glassRefractionIntensity: config.glassRefractionIntensity,
       );
       if (state.value != target) {
         state.value = target;
@@ -214,6 +245,9 @@ class AppAccentController {
         shadowIntensity: config.shadowIntensity,
         showSurfaceBorders: config.showSurfaceBorders,
         enableGlassEffect: config.enableGlassEffect,
+        enableGlassTint: config.enableGlassTint,
+        glassBlurIntensity: config.glassBlurIntensity,
+        glassRefractionIntensity: config.glassRefractionIntensity,
       );
       if (current != target) {
         state.value = target;
@@ -235,6 +269,9 @@ class AppAccentController {
       shadowIntensity: config.shadowIntensity,
       showSurfaceBorders: config.showSurfaceBorders,
       enableGlassEffect: config.enableGlassEffect,
+      enableGlassTint: config.enableGlassTint,
+      glassBlurIntensity: config.glassBlurIntensity,
+      glassRefractionIntensity: config.glassRefractionIntensity,
     );
     if (state.value != target) {
       state.value = target;
@@ -256,6 +293,9 @@ class AppAccentController {
       shadowIntensity: current.shadowIntensity,
       showSurfaceBorders: current.showSurfaceBorders,
       enableGlassEffect: current.enableGlassEffect,
+      enableGlassTint: current.enableGlassTint,
+      glassBlurIntensity: current.glassBlurIntensity,
+      glassRefractionIntensity: current.glassRefractionIntensity,
     );
   }
 

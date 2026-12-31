@@ -77,6 +77,15 @@ class AppConfig {
   /// 悬浮工具条与操作坞毛玻璃效果开关 (关闭时统一回落纯实底色阶，默认开启)
   final bool enableGlassEffect;
 
+  /// 玻璃效果主题染色开关 (开启时按当前 MD3 强调色施加柔和容器微染，默认开启；仅在玻璃效果开启时生效)
+  final bool enableGlassTint;
+
+  /// 玻璃效果模糊程度 (清透 / 平衡 / 磨砂，默认平衡；仅在玻璃效果开启时生效)
+  final AppGlassBlurIntensity glassBlurIntensity;
+
+  /// 玻璃效果边缘折射与高光强度 (关闭 / 轻柔 / 标准 / 鲜明，默认标准；仅在玻璃效果开启时生效)
+  final AppGlassRefractionIntensity glassRefractionIntensity;
+
   /// 语言偏好 (跟随系统/中文/English)，由 AppLocaleController 映射到 MaterialApp
   final AppLocalePreference localePreference;
 
@@ -337,6 +346,9 @@ class AppConfig {
     this.shadowIntensity = AppShadowIntensity.subtle,
     this.showSurfaceBorders = false,
     this.enableGlassEffect = true,
+    this.enableGlassTint = true,
+    this.glassBlurIntensity = AppGlassBlurIntensity.balanced,
+    this.glassRefractionIntensity = AppGlassRefractionIntensity.standard,
     this.localePreference = AppLocalePreference.system,
     this.uiZoom = 1.0,
     this.mobileDockConfig = const MobileDockConfig(),
@@ -451,6 +463,9 @@ class AppConfig {
     AppShadowIntensity? shadowIntensity,
     bool? showSurfaceBorders,
     bool? enableGlassEffect,
+    bool? enableGlassTint,
+    AppGlassBlurIntensity? glassBlurIntensity,
+    AppGlassRefractionIntensity? glassRefractionIntensity,
     AppLocalePreference? localePreference,
     double? uiZoom,
     MobileDockConfig? mobileDockConfig,
@@ -593,6 +608,10 @@ class AppConfig {
       shadowIntensity: shadowIntensity ?? this.shadowIntensity,
       showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
       enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
+      enableGlassTint: enableGlassTint ?? this.enableGlassTint,
+      glassBlurIntensity: glassBlurIntensity ?? this.glassBlurIntensity,
+      glassRefractionIntensity:
+          glassRefractionIntensity ?? this.glassRefractionIntensity,
       localePreference: localePreference ?? this.localePreference,
       uiZoom: uiZoom ?? this.uiZoom,
       mobileDockConfig: mobileDockConfig ?? this.mobileDockConfig,
@@ -744,6 +763,9 @@ class AppConfig {
           shadowIntensity == other.shadowIntensity &&
           showSurfaceBorders == other.showSurfaceBorders &&
           enableGlassEffect == other.enableGlassEffect &&
+          enableGlassTint == other.enableGlassTint &&
+          glassBlurIntensity == other.glassBlurIntensity &&
+          glassRefractionIntensity == other.glassRefractionIntensity &&
           localePreference == other.localePreference &&
           uiZoom == other.uiZoom &&
           mobileDockConfig == other.mobileDockConfig &&
@@ -856,6 +878,9 @@ class AppConfig {
     shadowIntensity,
     showSurfaceBorders,
     enableGlassEffect,
+    enableGlassTint,
+    glassBlurIntensity,
+    glassRefractionIntensity,
     localePreference,
     uiZoom,
     mobileDockConfig,

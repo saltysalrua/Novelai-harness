@@ -1,6 +1,7 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/app_preferences.dart';
 
 /// 应用语义色彩设计令牌 (ThemeExtension 体系)
 ///
@@ -60,6 +61,15 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
   /// 是否启用悬浮工具条与操作坞的实时毛玻璃效果 (默认开启)
   final bool enableGlassEffect;
 
+  /// 是否对玻璃表面施加当前 MD3 强调色柔和染色 (仅在玻璃效果开启时生效)
+  final bool enableGlassTint;
+
+  /// 玻璃效果模糊程度 (清透 / 平衡 / 磨砂)
+  final AppGlassBlurIntensity glassBlurIntensity;
+
+  /// 玻璃效果边缘折射与定向高光强度 (关闭 / 轻柔 / 标准 / 鲜明)
+  final AppGlassRefractionIntensity glassRefractionIntensity;
+
   const AppColorsExtension({
     required this.canvasBackground,
     required this.cardBackground,
@@ -91,6 +101,9 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     this.shadowScale = 1.0,
     this.showSurfaceBorders = false,
     this.enableGlassEffect = true,
+    this.enableGlassTint = true,
+    this.glassBlurIntensity = AppGlassBlurIntensity.balanced,
+    this.glassRefractionIntensity = AppGlassRefractionIntensity.standard,
   });
 
   /// 亮色调色板 (Notion 暖纸本工作台)
@@ -189,6 +202,9 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
     double? shadowScale,
     bool? showSurfaceBorders,
     bool? enableGlassEffect,
+    bool? enableGlassTint,
+    AppGlassBlurIntensity? glassBlurIntensity,
+    AppGlassRefractionIntensity? glassRefractionIntensity,
   }) {
     return AppColorsExtension(
       canvasBackground: canvasBackground ?? this.canvasBackground,
@@ -221,6 +237,10 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
       shadowScale: shadowScale ?? this.shadowScale,
       showSurfaceBorders: showSurfaceBorders ?? this.showSurfaceBorders,
       enableGlassEffect: enableGlassEffect ?? this.enableGlassEffect,
+      enableGlassTint: enableGlassTint ?? this.enableGlassTint,
+      glassBlurIntensity: glassBlurIntensity ?? this.glassBlurIntensity,
+      glassRefractionIntensity:
+          glassRefractionIntensity ?? this.glassRefractionIntensity,
     );
   }
 
@@ -271,6 +291,13 @@ class AppColorsExtension extends ThemeExtension<AppColorsExtension> {
           ? showSurfaceBorders
           : other.showSurfaceBorders,
       enableGlassEffect: t < 0.5 ? enableGlassEffect : other.enableGlassEffect,
+      enableGlassTint: t < 0.5 ? enableGlassTint : other.enableGlassTint,
+      glassBlurIntensity: t < 0.5
+          ? glassBlurIntensity
+          : other.glassBlurIntensity,
+      glassRefractionIntensity: t < 0.5
+          ? glassRefractionIntensity
+          : other.glassRefractionIntensity,
     );
   }
 }

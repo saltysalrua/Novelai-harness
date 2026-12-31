@@ -16,6 +16,7 @@ class InpaintBrushSizePill extends StatelessWidget {
   final double maxRadius;
   final int minSide;
   final bool glass;
+  final bool embedded;
   final ValueListenable<double?> previewListenable;
   final ValueChanged<double?> onPreviewChanged;
   final ValueChanged<double> onCommit;
@@ -28,6 +29,7 @@ class InpaintBrushSizePill extends StatelessWidget {
     required this.maxRadius,
     required this.minSide,
     required this.glass,
+    this.embedded = false,
     required this.previewListenable,
     required this.onPreviewChanged,
     required this.onCommit,
@@ -36,6 +38,47 @@ class InpaintBrushSizePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final row = Row(
+      key: embedded ? const ValueKey('inpaint-brush-size-dock') : null,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isEraser ? Icons.layers_clear_rounded : Icons.circle,
+          size: isEraser ? 12 : 9,
+          color: isEraser ? colors.textSecondary : colors.coral,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        InpaintBrushSizeSlider(
+          value: brushRadius,
+          min: minRadius,
+          max: maxRadius,
+          onPreviewChanged: onPreviewChanged,
+          onCommit: onCommit,
+        ),
+        const SizedBox(width: AppSpacing.xs),
+        ValueListenableBuilder<double?>(
+          valueListenable: previewListenable,
+          builder: (context, preview, _) {
+            final r = preview ?? brushRadius;
+            final px = (r * minSide * 2).round();
+            return SizedBox(
+              width: 34,
+              child: Text(
+                '${px}px',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: colors.textSecondary,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+    if (embedded) return row;
     return AppFloatingDock(
       key: const ValueKey('inpaint-brush-size-dock'),
       surface: glass
@@ -46,46 +89,7 @@ class InpaintBrushSizePill extends StatelessWidget {
         horizontal: AppSpacing.smMd,
         vertical: AppSpacing.xxs,
       ),
-      enableBlur: false,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isEraser ? Icons.layers_clear_rounded : Icons.circle,
-            size: isEraser ? 12 : 9,
-            color: isEraser ? colors.textSecondary : colors.coral,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          InpaintBrushSizeSlider(
-            value: brushRadius,
-            min: minRadius,
-            max: maxRadius,
-            onPreviewChanged: onPreviewChanged,
-            onCommit: onCommit,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          ValueListenableBuilder<double?>(
-            valueListenable: previewListenable,
-            builder: (context, preview, _) {
-              final r = preview ?? brushRadius;
-              final px = (r * minSide * 2).round();
-              return SizedBox(
-                width: 34,
-                child: Text(
-                  '${px}px',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: colors.textSecondary,
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+      child: row,
     );
   }
 }

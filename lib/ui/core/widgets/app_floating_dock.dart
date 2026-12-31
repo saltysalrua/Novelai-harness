@@ -1,10 +1,11 @@
 import 'dart:async' show Timer;
-import 'dart:ui';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/safe_change_notifier_mixin.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_glass_shader.dart';
 
 /// 轻量级悬浮毛玻璃动态暂停控制器 (仅驱动局部 ValueListenableBuilder，零全局重建)。
 ///
@@ -170,6 +171,10 @@ class AppFloatingDock extends StatelessWidget {
   /// 可选 BackdropFilter 分组键；未指定时在启用实时模糊时自动通过 [BackdropFilter.grouped] 共享最近的 [BackdropGroup]
   final BackdropKey? backdropKey;
 
+  /// 可选光学倒角参考高度（逻辑像素 dp）；缺省按 [surface] 自动选取，
+  /// 用于对齐 MaterialGlass `sizedFor(height)` 倒角缩放。
+  final double? opticalHeight;
+
   const AppFloatingDock({
     super.key,
     required this.child,
@@ -183,6 +188,7 @@ class AppFloatingDock extends StatelessWidget {
     this.enableBlur,
     this.blurSigma,
     this.backdropKey,
+    this.opticalHeight,
   });
 
   @override
@@ -198,37 +204,17 @@ class AppFloatingDock extends StatelessWidget {
     final shouldBlur =
         !isTonalSurface && glassEffectEnabled && (enableBlur ?? isGlassSurface);
     final useGlass = shouldBlur;
-    final scope = useGlass ? AppFloatingDockBlurScope.maybeOf(context) : null;
-    final blurEnabled =
-        useGlass &&
-        (surface != AppFloatingDockSurface.glassPill ||
-            (scope?.blurPills ?? true));
-    final suspendBlur = blurEnabled ? scope?.suspendBlur : null;
 
     final dockChild = Material(type: MaterialType.transparency, child: child);
 
-    if (suspendBlur == null) {
-      return _buildDock(
-        context,
-        brightness: theme.brightness,
-        shouldBlur: shouldBlur,
-        useGlass: useGlass,
-        useRealBlur: blurEnabled,
-        dockChild: dockChild,
-      );
-    }
-
-    return ValueListenableBuilder<bool>(
-      valueListenable: suspendBlur,
-      child: dockChild,
-      builder: (context, isSuspended, cachedChild) => _buildDock(
-        context,
-        brightness: theme.brightness,
-        shouldBlur: shouldBlur,
-        useGlass: true,
-        useRealBlur: !isSuspended,
-        dockChild: cachedChild!,
-      ),
+    // 单 Pass Impeller 液态玻璃不再在滚动期间启停 BackdropFilter，
+    // 彻底消除历史侧栏与画布滚动时玻璃闪灭/卡没的问题。
+    return _buildDock(
+      context,
+      brightness: theme.brightness,
+      shouldBlur: shouldBlur,
+      useGlass: useGlass,
+      dockChild: dockChild,
     );
   }
 
@@ -237,18 +223,29 @@ class AppFloatingDock extends StatelessWidget {
     required Brightness brightness,
     required bool shouldBlur,
     required bool useGlass,
-    required bool useRealBlur,
     required Widget dockChild,
   }) {
     final colors = context.colors;
+    final blurIntensity = context.glassBlurIntensity;
+    final refractionIntensity = context.glassRefractionIntensity;
+    final tintEnabled = context.isGlassTintEnabled;
     final effectiveSigma =
         blurSigma ??
         switch (surface) {
-          AppFloatingDockSurface.glassPill => AppGlass.pillBlurSigma,
-          AppFloatingDockSurface.glassDock => AppGlass.dockBlurSigma,
+          AppFloatingDockSurface.glassPill => AppGlass.resolveBlurSigma(
+            blurIntensity,
+            isDock: false,
+          ),
+          AppFloatingDockSurface.glassDock => AppGlass.resolveBlurSigma(
+            blurIntensity,
+            isDock: true,
+          ),
           AppFloatingDockSurface.tonalPill ||
           AppFloatingDockSurface.tonalDock ||
-          AppFloatingDockSurface.card => 12.0,
+          AppFloatingDockSurface.card => AppGlass.resolveBlurSigma(
+            blurIntensity,
+            isDock: false,
+          ),
         };
     final isDark = brightness == Brightness.dark;
     final useTonalChrome =
@@ -257,8 +254,33 @@ class AppFloatingDock extends StatelessWidget {
         (!useGlass &&
             (surface == AppFloatingDockSurface.glassPill ||
                 surface == AppFloatingDockSurface.glassDock));
-    // 开启玻璃效果时保持半透明背景采样；关闭或纯色阶预设时切回实底色阶 + 自适应多层阴影，
-    // 描边完全由独立的「界面描边」开关控制。
+
+    // 开启玻璃效果时支持 MD3 强调色柔和染色 + 模糊程度自适应不透明度；
+    // 关闭玻璃效果或纯色阶预设时切回实底色阶 + 自适应多层阴影。
+    final glassBaseColor = AppGlass.resolveTintColor(
+      baseColor: backgroundColor ?? colors.cardBackground,
+      primaryColor: colors.primary,
+      brightness: brightness,
+      tintEnabled: tintEnabled && backgroundColor == null,
+    );
+    final glassAlpha = backgroundColor != null
+        ? backgroundColor!.a
+        : switch (surface) {
+            AppFloatingDockSurface.glassPill => AppGlass.resolveSurfaceAlpha(
+              brightness,
+              blurIntensity,
+              isDock: false,
+            ),
+            AppFloatingDockSurface.glassDock => AppGlass.resolveSurfaceAlpha(
+              brightness,
+              blurIntensity,
+              isDock: true,
+            ),
+            AppFloatingDockSurface.card => AppGlass.cardBlurAlpha,
+            AppFloatingDockSurface.tonalPill ||
+            AppFloatingDockSurface.tonalDock => 1.0,
+          };
+
     final rawBg =
         backgroundColor ??
         switch (surface) {
@@ -267,21 +289,15 @@ class AppFloatingDock extends StatelessWidget {
             isDark ? colors.elevatedBackground : colors.cardBackground,
           AppFloatingDockSurface.glassPill =>
             useGlass
-                ? colors.cardBackground.withValues(
-                    alpha: AppGlass.pillAlpha(brightness),
-                  )
+                ? glassBaseColor.withValues(alpha: glassAlpha)
                 : (isDark ? colors.elevatedBackground : colors.cardBackground),
           AppFloatingDockSurface.glassDock =>
             useGlass
-                ? colors.cardBackground.withValues(
-                    alpha: AppGlass.dockAlpha(brightness),
-                  )
+                ? glassBaseColor.withValues(alpha: glassAlpha)
                 : (isDark ? colors.elevatedBackground : colors.cardBackground),
           AppFloatingDockSurface.card =>
             shouldBlur
-                ? colors.cardBackground.withValues(
-                    alpha: AppGlass.cardBlurAlpha,
-                  )
+                ? glassBaseColor.withValues(alpha: glassAlpha)
                 : colors.cardBackground,
         };
     final effectiveShadows =
@@ -321,7 +337,8 @@ class AppFloatingDock extends StatelessWidget {
     Widget content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: effectiveBg,
+        // 启用玻璃管线时由 AppGlassBackdrop 统一承担染色背景与折射着色器混合，避免双重叠色。
+        color: useGlass ? null : effectiveBg,
         borderRadius: borderRadius,
         border: !useTonalChrome && effectiveBorder != null
             ? Border.all(color: effectiveBorder)
@@ -338,28 +355,27 @@ class AppFloatingDock extends StatelessWidget {
     );
 
     if (useGlass) {
-      final filter = ImageFilter.blur(
-        sigmaX: effectiveSigma,
-        sigmaY: effectiveSigma,
+      final blurred = AppGlassBackdrop(
+        radius: radius,
+        blurSigma: effectiveSigma,
+        tintColor: glassBaseColor,
+        tintAlpha: glassAlpha,
+        refractionIntensity: refractionIntensity,
+        brightness: brightness,
+        opticalHeight: opticalHeight,
+        child: content,
       );
-      final Widget blurred = backdropKey != null
-          ? BackdropFilter(
-              filter: filter,
-              backdropGroupKey: backdropKey,
-              enabled: useRealBlur,
-              child: content,
-            )
-          : BackdropFilter.grouped(
-              filter: filter,
-              enabled: useRealBlur,
-              child: content,
-            );
+      // 玻璃表面必须使用挖空内部的外阴影绘制器：
+      // Flutter 默认 BoxShadow 会填满整个圆角矩形内部，导致 BackdropFilter 把自己的黑阴影
+      // 采进玻璃里变脏灰发黑；挖空后阴影只落在胶囊外部，玻璃内部保持纯净通透。
       content = RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: borderRadius,
-            boxShadow: effectiveShadows,
-          ),
+        child: CustomPaint(
+          painter: effectiveShadows.isNotEmpty
+              ? _HollowGlassShadowPainter(
+                  radius: radius,
+                  shadows: effectiveShadows,
+                )
+              : null,
           child: ClipRRect(borderRadius: borderRadius, child: blurred),
         ),
       );
@@ -371,4 +387,53 @@ class AppFloatingDock extends StatelessWidget {
 
     return content;
   }
+}
+
+/// 挖空胶囊内部的外阴影绘制器（零 saveLayer，防止玻璃 BackdropFilter 采进自身黑阴影变脏灰）
+class _HollowGlassShadowPainter extends CustomPainter {
+  final double radius;
+  final List<BoxShadow> shadows;
+
+  const _HollowGlassShadowPainter({
+    required this.radius,
+    required this.shadows,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || shadows.isEmpty) return;
+    final clampedRadius = math.min(radius, size.shortestSide * 0.5);
+    final rect = Offset.zero & size;
+    final innerRRect = RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(clampedRadius),
+    );
+
+    var maxReach = 0.0;
+    for (final s in shadows) {
+      final reach =
+          s.blurRadius * 2.5 +
+          s.spreadRadius.abs() +
+          math.max(s.offset.dx.abs(), s.offset.dy.abs());
+      if (reach > maxReach) maxReach = reach;
+    }
+
+    final outerRect = rect.inflate(maxReach + 8.0);
+    final hollowClip = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(outerRect)
+      ..addRRect(innerRRect);
+
+    canvas.save();
+    canvas.clipPath(hollowClip);
+    for (final s in shadows) {
+      final shadowRRect = innerRRect.shift(s.offset).inflate(s.spreadRadius);
+      canvas.drawRRect(shadowRRect, s.toPaint());
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _HollowGlassShadowPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.shadows != shadows;
 }

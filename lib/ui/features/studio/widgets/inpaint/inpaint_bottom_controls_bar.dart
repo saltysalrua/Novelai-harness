@@ -213,12 +213,12 @@ class InpaintBottomControlsBar extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         AppFloatingDock(
+          surface: AppFloatingDockSurface.glassPill,
           radius: dockRadius,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.xs,
             vertical: 3,
           ),
-          enableBlur: false,
           child: ValueListenableBuilder<Matrix4>(
             valueListenable: transformListenable,
             builder: (context, matrix, _) {
@@ -320,12 +320,12 @@ class InpaintBottomControlsBar extends StatelessWidget {
           SizedBox(width: compact ? 6 : 8),
           AppFloatingDock(
             key: const ValueKey('inpaint-history-dock'),
+            surface: AppFloatingDockSurface.glassPill,
             radius: dockRadius,
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xs,
               vertical: 3,
             ),
-            enableBlur: false,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -407,12 +407,12 @@ class InpaintBottomActionCard extends StatelessWidget {
     final dockRadius = (btnSize + 8.0) / 2;
 
     return AppFloatingDock(
+      surface: AppFloatingDockSurface.glassDock,
       radius: dockRadius,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xs,
         vertical: 3,
       ),
-      enableBlur: false,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

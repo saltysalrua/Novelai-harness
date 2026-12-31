@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/app_preferences.dart';
 
 /// 全局设计系统度量令牌 (Design Tokens)
 ///
@@ -133,30 +134,172 @@ abstract final class AppOpacity {
   static const double mutedHoverStrong = 0.72;
 }
 
+/// 液态玻璃边缘倒角、折射、色散与 45° 菲涅尔高光光学参数（逻辑像素 dp）
+@immutable
+class AppGlassOpticalSpec {
+  final double bevelWidth;
+  final double extrusion;
+  final double refractionStrength;
+  final double aberration;
+  final double rimStrength;
+  final double rimFloor;
+
+  const AppGlassOpticalSpec({
+    required this.bevelWidth,
+    required this.extrusion,
+    required this.refractionStrength,
+    required this.aberration,
+    required this.rimStrength,
+    required this.rimFloor,
+  });
+
+  static const AppGlassOpticalSpec none = AppGlassOpticalSpec(
+    bevelWidth: 0.0,
+    extrusion: 0.0,
+    refractionStrength: 0.0,
+    aberration: 0.0,
+    rimStrength: 0.0,
+    rimFloor: 0.0,
+  );
+
+  bool get hasOpticalEffect => refractionStrength > 0.0 || rimStrength > 0.0;
+}
+
 /// 悬浮毛玻璃胶囊规范 (桌面画布悬浮控制条 + 移动端顶/底悬浮栏共用)
 ///
+/// 融合 MaterialGlass 倒角折射光学模型与实用高可读性平衡调校，
 /// 严格遵循暗色模式零彩色外发光原则 (spreadRadius = 0)。
 abstract final class AppGlass {
-  /// 次级悬浮药丸胶囊的毛玻璃模糊半径
-  static const double pillBlurSigma = 18.0;
+  /// 次级悬浮药丸胶囊的默认毛玻璃模糊半径（原生多级高斯模糊平衡档基准）
+  static const double pillBlurSigma = 12.0;
 
-  /// 主悬浮操作坞的毛玻璃模糊半径
-  static const double dockBlurSigma = 22.0;
+  /// 主悬浮操作坞的默认毛玻璃模糊半径（原生多级高斯模糊平衡档基准）
+  static const double dockBlurSigma = 15.0;
 
   /// 兼容卡片浮层启用毛玻璃时的背景不透明度
-  static const double cardBlurAlpha = 0.88;
+  static const double cardBlurAlpha = 0.72;
 
-  /// 次级悬浮毛玻璃胶囊的背景不透明度
-  static double pillAlpha(Brightness brightness) => switch (brightness) {
-    Brightness.light => 0.86,
-    Brightness.dark => 0.80,
+  /// 按模糊强度档位解析原生高斯模糊半径
+  static double resolveBlurSigma(
+    AppGlassBlurIntensity intensity, {
+    required bool isDock,
+  }) => switch (intensity) {
+    AppGlassBlurIntensity.clear => isDock ? 6.5 : 5.0,
+    AppGlassBlurIntensity.balanced => isDock ? dockBlurSigma : pillBlurSigma,
+    AppGlassBlurIntensity.frosted => isDock ? 26.0 : 22.0,
   };
 
-  /// 主悬浮毛玻璃操作坞的背景不透明度
-  static double dockAlpha(Brightness brightness) => switch (brightness) {
-    Brightness.light => 0.93,
-    Brightness.dark => 0.90,
+  /// 按亮度与模糊强度解析明亮清透的玻璃底色不透明度：
+  /// 借鉴 MaterialGlass 明亮容器色思路（配合挖空外阴影，透而不脏、文字稳稳可读）。
+  static double resolveSurfaceAlpha(
+    Brightness brightness,
+    AppGlassBlurIntensity blurIntensity, {
+    required bool isDock,
+  }) => switch ((brightness, blurIntensity)) {
+    (Brightness.light, AppGlassBlurIntensity.clear) => isDock ? 0.50 : 0.44,
+    (Brightness.dark, AppGlassBlurIntensity.clear) => isDock ? 0.44 : 0.38,
+    (Brightness.light, AppGlassBlurIntensity.balanced) => isDock ? 0.68 : 0.62,
+    (Brightness.dark, AppGlassBlurIntensity.balanced) => isDock ? 0.60 : 0.54,
+    (Brightness.light, AppGlassBlurIntensity.frosted) => isDock ? 0.82 : 0.76,
+    (Brightness.dark, AppGlassBlurIntensity.frosted) => isDock ? 0.76 : 0.70,
   };
+
+  /// 按是否开启「玻璃染色」调和玻璃基础色（开启时柔和融入当前 MD3 强调色）
+  static Color resolveTintColor({
+    required Color baseColor,
+    required Color primaryColor,
+    required Brightness brightness,
+    required bool tintEnabled,
+  }) {
+    if (!tintEnabled) return baseColor;
+    final mixRatio = brightness == Brightness.dark ? 0.18 : 0.14;
+    return Color.lerp(baseColor, primaryColor, mixRatio) ?? baseColor;
+  }
+
+  /// 对齐 MaterialGlass `GlassAppearance.sizedFor(height)` 的高度锚点插值：
+  /// (height, bevelWidth, extrusion)，用于控制边缘高光倒角厚度与液态融桥比例。
+  static const List<(double height, double bevel, double extrusion)>
+  _bevelAnchors = [
+    (32.0, 5.5, 2.0),
+    (40.0, 7.0, 2.5),
+    (56.0, 10.0, 3.2),
+    (96.0, 15.0, 4.5),
+  ];
+
+  /// 解析指定高度与边缘高光档位下的光学参数（纯镜面高光与倒角层次，零物理折射穿帮）
+  static AppGlassOpticalSpec resolveOpticalSpec({
+    required double height,
+    required AppGlassRefractionIntensity intensity,
+    required Brightness brightness,
+  }) {
+    if (intensity == AppGlassRefractionIntensity.off) {
+      return AppGlassOpticalSpec.none;
+    }
+    final (bevel, extrusion) = _interpolateBevel(height);
+    final isDark = brightness == Brightness.dark;
+    return switch (intensity) {
+      AppGlassRefractionIntensity.off => AppGlassOpticalSpec.none,
+      AppGlassRefractionIntensity.subtle => AppGlassOpticalSpec(
+        bevelWidth: bevel * 0.80,
+        extrusion: extrusion * 0.75,
+        refractionStrength: 0.0,
+        aberration: 0.0,
+        rimStrength: isDark ? 0.28 : 0.42,
+        rimFloor: 0.14,
+      ),
+      AppGlassRefractionIntensity.standard => AppGlassOpticalSpec(
+        bevelWidth: bevel * 0.95,
+        extrusion: extrusion * 0.95,
+        refractionStrength: 0.0,
+        aberration: 0.0,
+        rimStrength: isDark ? 0.46 : 0.68,
+        rimFloor: 0.18,
+      ),
+      AppGlassRefractionIntensity.vivid => AppGlassOpticalSpec(
+        bevelWidth: bevel * 1.12,
+        extrusion: extrusion * 1.15,
+        refractionStrength: 0.0,
+        aberration: 0.0,
+        rimStrength: isDark ? 0.66 : 0.92,
+        rimFloor: 0.24,
+      ),
+    };
+  }
+
+  static (double bevel, double extrusion) _interpolateBevel(double height) {
+    final safeHeight = height.isFinite && height > 0 ? height : 48.0;
+    if (safeHeight <= _bevelAnchors.first.$1) {
+      return (_bevelAnchors.first.$2, _bevelAnchors.first.$3);
+    }
+    for (var i = 1; i < _bevelAnchors.length; i++) {
+      final (h1, b1, e1) = _bevelAnchors[i];
+      if (safeHeight <= h1) {
+        final (h0, b0, e0) = _bevelAnchors[i - 1];
+        final t = (safeHeight - h0) / (h1 - h0);
+        return (b0 + (b1 - b0) * t, e0 + (e1 - e0) * t);
+      }
+    }
+    final (hLast, bLast, eLast) = _bevelAnchors.last;
+    final (hPrev, bPrev, ePrev) = _bevelAnchors[_bevelAnchors.length - 2];
+    final slopeB = (bLast - bPrev) / (hLast - hPrev);
+    final slopeE = (eLast - ePrev) / (hLast - hPrev);
+    final extra = (safeHeight - hLast).clamp(0.0, 80.0);
+    return (bLast + slopeB * extra, eLast + slopeE * extra);
+  }
+
+  /// 次级悬浮毛玻璃胶囊的背景不透明度（默认平衡档）
+  static double pillAlpha(Brightness brightness) => resolveSurfaceAlpha(
+    brightness,
+    AppGlassBlurIntensity.balanced,
+    isDock: false,
+  );
+
+  /// 主悬浮毛玻璃操作坞的背景不透明度（默认平衡档）
+  static double dockAlpha(Brightness brightness) => resolveSurfaceAlpha(
+    brightness,
+    AppGlassBlurIntensity.balanced,
+    isDock: true,
+  );
 
   static Color border(Brightness brightness) => switch (brightness) {
     Brightness.light => const Color(0x12000000), // 7% black

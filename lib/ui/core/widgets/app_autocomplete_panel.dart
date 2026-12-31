@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_autocomplete_hover_mixin.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 
 /// 统一浮动自动补全面板容器 (AppAutocompletePanel)
@@ -133,19 +134,20 @@ class _AppAutocompletePanelState<T> extends State<AppAutocompletePanel<T>>
       },
     );
 
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        width: widget.width,
+    return SizedBox(
+      width: widget.width,
+      child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: widget.maxHeight),
-        decoration: BoxDecoration(
-          color: colors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          border: Border.all(color: colors.borderDefault),
-          boxShadow: context.shadowElevated,
+        child: AppFloatingDock(
+          surface: AppFloatingDockSurface.glassDock,
+          radius: AppRadius.lg,
+          padding: EdgeInsets.zero,
+          borderColor: context.isGlassEffectEnabled
+              ? null
+              : colors.borderDefault,
+          shadows: context.shadowElevated,
+          child: list,
         ),
-        clipBehavior: Clip.antiAlias,
-        child: list,
       ),
     );
   }

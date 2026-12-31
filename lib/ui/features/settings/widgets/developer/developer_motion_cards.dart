@@ -13,11 +13,15 @@ import 'package:novelai_harness/ui/core/widgets/app_bottom_sheet.dart';
 import 'package:novelai_harness/ui/core/widgets/app_color_picker_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_confirm_dialog.dart';
 import 'package:novelai_harness/ui/core/widgets/app_context_menu_region.dart';
+import 'package:novelai_harness/ui/core/widgets/app_expressive_button_group.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_form_chrome.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
+import 'package:novelai_harness/ui/core/widgets/app_liquid_merge_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_morph_visibility.dart';
 import 'package:novelai_harness/ui/core/widgets/app_progress_bar.dart';
 import 'package:novelai_harness/ui/core/widgets/app_prompt_dialog.dart';
+import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_skeleton.dart';
 import 'package:novelai_harness/ui/core/widgets/app_toast.dart';
 import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
@@ -638,9 +642,166 @@ class _DeveloperMotionRevealShowcaseState
         AppProgressBar(value: _progress, height: 6, useThresholdColors: true),
         const SizedBox(height: AppSpacing.sm),
         const AppProgressBar(height: 4),
+        const SizedBox(height: AppSpacing.md),
+        _ExpressiveGlassLab(triggerAllEpoch: widget.triggerAllEpoch),
       ],
     );
   }
+}
+
+/// 液态玻璃折射 + M3E 推挤按钮组 + 果冻双弹簧滑块一体化交互演示卡
+class _ExpressiveGlassLab extends StatefulWidget {
+  final int triggerAllEpoch;
+
+  const _ExpressiveGlassLab({required this.triggerAllEpoch});
+
+  @override
+  State<_ExpressiveGlassLab> createState() => _ExpressiveGlassLabState();
+}
+
+class _ExpressiveGlassLabState extends State<_ExpressiveGlassLab> {
+  int _selectedToolIndex = 0;
+  int _selectedPillIndex = 0;
+  bool _mergeExpanded = true;
+
+  @override
+  void didUpdateWidget(covariant _ExpressiveGlassLab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.triggerAllEpoch != oldWidget.triggerAllEpoch) {
+      setState(() {
+        _selectedToolIndex = (_selectedToolIndex + 1) % 4;
+        _selectedPillIndex = (_selectedPillIndex + 1) % 3;
+        _mergeExpanded = !_mergeExpanded;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DeveloperSectionLabel(
+          title: 'MaterialGlass · LiquidMerge & ExpressiveGroup',
+          trailing: AppInlineLink(
+            label: _mergeExpanded ? '融回' : '吐出',
+            onTap: () => setState(() => _mergeExpanded = !_mergeExpanded),
+          ),
+        ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Container(
+            height: 112,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  colors.primaryTint,
+                  colors.elevatedBackground,
+                  colors.primary.withValues(alpha: AppOpacity.tintStrong),
+                ],
+              ),
+              border: Border.all(color: colors.borderSubtle),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _ExpressiveLabDotPainter(
+                      dotColor: colors.primary.withValues(
+                        alpha: AppOpacity.borderActive,
+                      ),
+                    ),
+                  ),
+                ),
+                AppLiquidMergeDock(
+                  expanded: _mergeExpanded,
+                  direction: AxisDirection.right,
+                  gap: AppSpacing.sm,
+                  surface: AppFloatingDockSurface.glassDock,
+                  primaryPadding: const EdgeInsets.all(AppSpacing.xsSm),
+                  secondaryPadding: const EdgeInsets.all(AppSpacing.xsSm),
+                  primary: AppExpressiveButtonGroup(
+                    height: 38.0,
+                    gap: AppSpacing.xs,
+                    restingRadius: AppRadius.pill,
+                    items: [
+                      for (final (idx, icon, label) in const [
+                        (0, Icons.auto_awesome_rounded, '创作'),
+                        (1, Icons.tune_rounded, '参数'),
+                        (2, Icons.brush_rounded, '修复'),
+                        (3, Icons.collections_outlined, '画廊'),
+                      ])
+                        AppExpressiveGroupItem(
+                          width: 44.0,
+                          isSelected: _selectedToolIndex == idx,
+                          tooltip: label,
+                          onTap: () => setState(() => _selectedToolIndex = idx),
+                          child: Icon(
+                            icon,
+                            size: 18,
+                            color: _selectedToolIndex == idx
+                                ? colors.primary
+                                : colors.textPrimary,
+                          ),
+                        ),
+                    ],
+                  ),
+                  secondary: AppIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: '快捷生成',
+                    size: 38,
+                    iconSize: 20,
+                    radius: AppRadius.pill,
+                    variant: AppIconButtonVariant.primary,
+                    onPressed: () =>
+                        setState(() => _mergeExpanded = !_mergeExpanded),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AppSegmentedPillBar<int>(
+          selectedValue: _selectedPillIndex,
+          variant: AppPillVariant.soft,
+          expand: true,
+          items: const [
+            AppSegmentedItem(value: 0, label: '清透'),
+            AppSegmentedItem(value: 1, label: '平衡'),
+            AppSegmentedItem(value: 2, label: '磨砂'),
+          ],
+          onValueChanged: (v) => setState(() => _selectedPillIndex = v),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExpressiveLabDotPainter extends CustomPainter {
+  final Color dotColor;
+
+  const _ExpressiveLabDotPainter({required this.dotColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = dotColor;
+    const step = 18.0;
+    for (var y = step * 0.5; y < size.height; y += step) {
+      for (var x = step * 0.5; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 2.4, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ExpressiveLabDotPainter oldDelegate) =>
+      oldDelegate.dotColor != dotColor;
 }
 
 /// 节点 8：全局浮层、弹窗、堆叠横幅、触感分级与设计令牌色卡

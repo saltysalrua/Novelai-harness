@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_expressive_button_group.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 
@@ -43,9 +44,44 @@ class BoardAnnotationToolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
+    final isRect = !isPanMode && toolMode == AnnotationToolMode.rect;
+    final isPoint = !isPanMode && toolMode == AnnotationToolMode.point;
+
+    AppExpressiveGroupItem modeItem({
+      required IconData icon,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) => AppExpressiveGroupItem(
+      width: 32.0,
+      isSelected: selected,
+      selectedBackgroundColor: colors.primary,
+      tooltip: label,
+      onTap: onTap,
+      child: Icon(
+        icon,
+        size: 16,
+        color: selected ? colors.onPrimary : colors.textPrimary,
+      ),
+    );
+
+    AppExpressiveGroupItem actionItem({
+      Key? key,
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+    }) => AppExpressiveGroupItem(
+      key: key,
+      width: 32.0,
+      tooltip: label,
+      onTap: onTap,
+      child: Icon(icon, size: 16, color: colors.textPrimary),
+    );
 
     return AppFloatingDock(
       surface: AppFloatingDockSurface.glassDock,
+      radius: AppRadius.pill,
+      opticalHeight: 42.0,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: 5,
@@ -55,60 +91,64 @@ class BoardAnnotationToolbar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BoardToolbarItem(
-              icon: Icons.pan_tool_outlined,
-              label: l10n.boardToolPan,
-              isSelected: isPanMode,
-              onTap: onPanModeToggled,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            BoardToolbarItem(
-              icon: Icons.crop_square_rounded,
-              label: l10n.boardToolRect,
-              isSelected: !isPanMode && toolMode == AnnotationToolMode.rect,
-              onTap: () => onToolModeChanged(AnnotationToolMode.rect),
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            BoardToolbarItem(
-              icon: Icons.push_pin_outlined,
-              label: l10n.boardToolPoint,
-              isSelected: !isPanMode && toolMode == AnnotationToolMode.point,
-              onTap: () => onToolModeChanged(AnnotationToolMode.point),
+            AppExpressiveButtonGroup(
+              height: 32.0,
+              gap: AppSpacing.xs,
+              restingRadius: AppRadius.pill,
+              items: [
+                modeItem(
+                  icon: Icons.pan_tool_outlined,
+                  label: l10n.boardToolPan,
+                  selected: isPanMode,
+                  onTap: onPanModeToggled,
+                ),
+                modeItem(
+                  icon: Icons.crop_square_rounded,
+                  label: l10n.boardToolRect,
+                  selected: isRect,
+                  onTap: () => onToolModeChanged(AnnotationToolMode.rect),
+                ),
+                modeItem(
+                  icon: Icons.push_pin_outlined,
+                  label: l10n.boardToolPoint,
+                  selected: isPoint,
+                  onTap: () => onToolModeChanged(AnnotationToolMode.point),
+                ),
+              ],
             ),
             const SizedBox(width: AppSpacing.xsSm),
             Container(width: 1, height: 16, color: colors.borderDefault),
             const SizedBox(width: AppSpacing.xsSm),
-            BoardToolbarItem(
-              icon: Icons.note_add_outlined,
-              label: l10n.boardToolAddNote,
-              isSelected: false,
-              onTap: onAddNote,
-            ),
-            const SizedBox(width: AppSpacing.xs),
-            BoardToolbarItem(
-              icon: Icons.add_photo_alternate_outlined,
-              label: l10n.boardToolAddImage,
-              isSelected: false,
-              onTap: onImportImage,
-            ),
-            if (onPickHistoryReference != null) ...[
-              const SizedBox(width: AppSpacing.xs),
-              BoardToolbarItem(
-                key: const Key('board_pick_history_ref_button'),
-                icon: Icons.collections_outlined,
-                label: l10n.history,
-                isSelected: false,
-                onTap: onPickHistoryReference!,
-              ),
-            ],
-            const SizedBox(width: AppSpacing.xs),
-            BoardToolbarItem(
-              icon: Icons.content_paste_rounded,
-              label: l10n.boardToolPasteImage(
-                context.platform == TargetPlatform.macOS ? '⌘V' : 'Ctrl+V',
-              ),
-              isSelected: false,
-              onTap: onPasteImage,
+            AppExpressiveButtonGroup(
+              height: 32.0,
+              gap: AppSpacing.xs,
+              restingRadius: AppRadius.pill,
+              items: [
+                actionItem(
+                  icon: Icons.note_add_outlined,
+                  label: l10n.boardToolAddNote,
+                  onTap: onAddNote,
+                ),
+                actionItem(
+                  icon: Icons.add_photo_alternate_outlined,
+                  label: l10n.boardToolAddImage,
+                  onTap: onImportImage,
+                ),
+                if (onPickHistoryReference != null)
+                  actionItem(
+                    key: const Key('board_pick_history_ref_button'),
+                    icon: Icons.collections_outlined,
+                    label: l10n.history,
+                    onTap: onPickHistoryReference!,
+                  ),
+                actionItem(
+                  icon: Icons.content_paste_rounded,
+                  label: l10n.boardToolPasteImage(
+                    context.platform == TargetPlatform.macOS ? '⌘V' : 'Ctrl+V',
+                  ),
+                  onTap: onPasteImage,
+                ),
+              ],
             ),
             const SizedBox(width: AppSpacing.xsSm),
             Container(width: 1, height: 16, color: colors.borderDefault),

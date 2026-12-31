@@ -1256,7 +1256,9 @@ class _AppDropdownPopoverSheetState<T>
                       ),
                     )
                   : AppScrollFadeEdge(
-                      scrimColor: colors.cardBackground,
+                      scrimColor: context.isGlassEffectEnabled
+                          ? Colors.transparent
+                          : colors.cardBackground,
                       child: AppPopoverListView(
                         controller: _scrollController,
                         padding: EdgeInsets.zero,

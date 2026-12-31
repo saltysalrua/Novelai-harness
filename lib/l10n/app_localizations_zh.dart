@@ -262,6 +262,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGlassEffect => '玻璃效果';
 
   @override
+  String get settingsGlassTint => '玻璃染色';
+
+  @override
+  String get settingsGlassBlur => '模糊程度';
+
+  @override
+  String get glassBlurClear => '清透';
+
+  @override
+  String get glassBlurBalanced => '平衡';
+
+  @override
+  String get glassBlurFrosted => '磨砂';
+
+  @override
+  String get settingsGlassRefraction => '边缘高光';
+
+  @override
+  String get glassRefractionSubtle => '轻柔';
+
+  @override
+  String get glassRefractionStandard => '标准';
+
+  @override
+  String get glassRefractionVivid => '鲜明';
+
+  @override
   String get settingsReduceMotion => '减少动画';
 
   @override

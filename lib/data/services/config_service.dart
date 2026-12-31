@@ -181,6 +181,13 @@ abstract class _ConfigServiceCore {
           prefs.getBool(ConfigStorageKeys.showSurfaceBorders) ?? false,
       enableGlassEffect:
           prefs.getBool(ConfigStorageKeys.enableGlassEffect) ?? true,
+      enableGlassTint: prefs.getBool(ConfigStorageKeys.enableGlassTint) ?? true,
+      glassBlurIntensity: parseGlassBlurIntensity(
+        prefs.getString(ConfigStorageKeys.glassBlurIntensity),
+      ),
+      glassRefractionIntensity: parseGlassRefractionIntensity(
+        prefs.getString(ConfigStorageKeys.glassRefractionIntensity),
+      ),
       localePreference: parseLocalePreference(
         prefs.getString(ConfigStorageKeys.localePreference),
       ),

@@ -39,6 +39,9 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
       shadowIntensity = config.shadowIntensity,
       showSurfaceBorders = config.showSurfaceBorders,
       enableGlassEffect = config.enableGlassEffect,
+      enableGlassTint = config.enableGlassTint,
+      glassBlurIntensity = config.glassBlurIntensity,
+      glassRefractionIntensity = config.glassRefractionIntensity,
       localePreference = config.localePreference,
       uiZoom = config.uiZoom,
       mobileDockConfig = config.mobileDockConfig,
@@ -61,6 +64,9 @@ class AppearanceSettingsDraft implements NotifiableSettingsDraft {
   AppShadowIntensity shadowIntensity;
   bool showSurfaceBorders;
   bool enableGlassEffect;
+  bool enableGlassTint;
+  AppGlassBlurIntensity glassBlurIntensity;
+  AppGlassRefractionIntensity glassRefractionIntensity;
   AppLocalePreference localePreference;
   double uiZoom;
   MobileDockConfig mobileDockConfig;
@@ -174,6 +180,8 @@ class _AppearanceSettingsTabState extends State<AppearanceSettingsTab>
                     right: _DisplayAndLanguageSection(draft: draft),
                   ),
                   const SizedBox(height: AppSpacing.lg),
+                  _GlassEffectSection(draft: draft),
+                  const SizedBox(height: AppSpacing.lg),
                   _ColorAndBackgroundSection(
                     draft: draft,
                     themeModeListenable: _themeModeNotifier,
@@ -283,12 +291,6 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
               mutateDraft(() => _draft.showSurfaceBorders = value),
         ),
         AppSettingTile.switchTile(
-          title: l10n.settingsGlassEffect,
-          value: _draft.enableGlassEffect,
-          onChanged: (value) =>
-              mutateDraft(() => _draft.enableGlassEffect = value),
-        ),
-        AppSettingTile.switchTile(
           title: l10n.settingsReduceMotion,
           value: _draft.reduceMotion,
           onChanged: (value) => mutateDraft(() => _draft.reduceMotion = value),
@@ -298,6 +300,107 @@ class _ThemeAndSurfaceSectionState extends State<_ThemeAndSurfaceSection>
           value: _draft.disableHaptics,
           onChanged: (value) =>
               mutateDraft(() => _draft.disableHaptics = value),
+        ),
+      ],
+    );
+  }
+}
+
+/// 1B. 玻璃效果独立分组（总开关 + 玻璃染色 + 模糊程度 + 折射与高光）
+class _GlassEffectSection extends StatefulWidget {
+  final AppearanceSettingsDraft draft;
+
+  const _GlassEffectSection({required this.draft});
+
+  @override
+  State<_GlassEffectSection> createState() => _GlassEffectSectionState();
+}
+
+class _GlassEffectSectionState extends State<_GlassEffectSection>
+    with SettingsDraftMutateMixin<_GlassEffectSection> {
+  AppearanceSettingsDraft get _draft => widget.draft;
+
+  @override
+  NotifiableSettingsDraft get settingsDraft => _draft;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AppSettingGroup(
+      title: l10n.settingsGlassEffect,
+      children: [
+        AppSettingTile.switchTile(
+          title: l10n.settingsGlassEffect,
+          value: _draft.enableGlassEffect,
+          onChanged: (value) =>
+              mutateDraft(() => _draft.enableGlassEffect = value),
+        ),
+        AppPanelReveal(
+          visible: _draft.enableGlassEffect,
+          enableBlur: false,
+          child: AppNestedGroup(
+            child: Column(
+              spacing: AppSpacing.xs,
+              children: [
+                AppSettingTile.switchTile(
+                  title: l10n.settingsGlassTint,
+                  value: _draft.enableGlassTint,
+                  onChanged: (value) =>
+                      mutateDraft(() => _draft.enableGlassTint = value),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsGlassBlur,
+                  control: AppFormSegmentedControl<AppGlassBlurIntensity>(
+                    selectedValue: _draft.glassBlurIntensity,
+                    items: [
+                      AppSegmentedItem(
+                        value: AppGlassBlurIntensity.clear,
+                        label: l10n.glassBlurClear,
+                      ),
+                      AppSegmentedItem(
+                        value: AppGlassBlurIntensity.balanced,
+                        label: l10n.glassBlurBalanced,
+                      ),
+                      AppSegmentedItem(
+                        value: AppGlassBlurIntensity.frosted,
+                        label: l10n.glassBlurFrosted,
+                      ),
+                    ],
+                    onValueChanged: (intensity) => mutateDraft(
+                      () => _draft.glassBlurIntensity = intensity,
+                    ),
+                  ),
+                ),
+                AppSettingTile(
+                  title: l10n.settingsGlassRefraction,
+                  control: AppFormSegmentedControl<AppGlassRefractionIntensity>(
+                    selectedValue: _draft.glassRefractionIntensity,
+                    items: [
+                      AppSegmentedItem(
+                        value: AppGlassRefractionIntensity.off,
+                        label: l10n.commonOff,
+                      ),
+                      AppSegmentedItem(
+                        value: AppGlassRefractionIntensity.subtle,
+                        label: l10n.glassRefractionSubtle,
+                      ),
+                      AppSegmentedItem(
+                        value: AppGlassRefractionIntensity.standard,
+                        label: l10n.glassRefractionStandard,
+                      ),
+                      AppSegmentedItem(
+                        value: AppGlassRefractionIntensity.vivid,
+                        label: l10n.glassRefractionVivid,
+                      ),
+                    ],
+                    onValueChanged: (intensity) => mutateDraft(
+                      () => _draft.glassRefractionIntensity = intensity,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );

@@ -260,6 +260,13 @@ class CloudSyncCodecs {
       'shadowIntensity': shadowIntensityStorage(config.shadowIntensity),
       'showSurfaceBorders': config.showSurfaceBorders,
       'enableGlassEffect': config.enableGlassEffect,
+      'enableGlassTint': config.enableGlassTint,
+      'glassBlurIntensity': glassBlurIntensityStorage(
+        config.glassBlurIntensity,
+      ),
+      'glassRefractionIntensity': glassRefractionIntensityStorage(
+        config.glassRefractionIntensity,
+      ),
       'reduceMotion': config.reduceMotion,
       'disableHaptics': config.disableHaptics,
       'localePreference': localePreferenceStorage(config.localePreference),
@@ -422,6 +429,17 @@ class CloudSyncCodecs {
       enableGlassEffect: payload['enableGlassEffect'] is bool
           ? payload['enableGlassEffect'] as bool
           : base.enableGlassEffect,
+      enableGlassTint: payload['enableGlassTint'] is bool
+          ? payload['enableGlassTint'] as bool
+          : base.enableGlassTint,
+      glassBlurIntensity: payload['glassBlurIntensity'] is String
+          ? parseGlassBlurIntensity(payload['glassBlurIntensity'] as String)
+          : base.glassBlurIntensity,
+      glassRefractionIntensity: payload['glassRefractionIntensity'] is String
+          ? parseGlassRefractionIntensity(
+              payload['glassRefractionIntensity'] as String,
+            )
+          : base.glassRefractionIntensity,
       reduceMotion: payload['reduceMotion'] is bool
           ? payload['reduceMotion'] as bool
           : base.reduceMotion,

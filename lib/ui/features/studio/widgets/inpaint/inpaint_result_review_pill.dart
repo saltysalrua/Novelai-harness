@@ -67,7 +67,6 @@ class InpaintResultReviewPill extends StatelessWidget {
         surface: surface,
         radius: AppRadius.pill,
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        enableBlur: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -171,7 +170,6 @@ class InpaintResultReviewPill extends StatelessWidget {
           horizontal: 5,
           vertical: AppSpacing.xs,
         ),
-        enableBlur: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -303,6 +303,12 @@ abstract final class ConfigSectionCodecs {
       ),
       ConfigStorageKeys.showSurfaceBorders: config.showSurfaceBorders,
       ConfigStorageKeys.enableGlassEffect: config.enableGlassEffect,
+      ConfigStorageKeys.enableGlassTint: config.enableGlassTint,
+      ConfigStorageKeys.glassBlurIntensity: glassBlurIntensityStorage(
+        config.glassBlurIntensity,
+      ),
+      ConfigStorageKeys.glassRefractionIntensity:
+          glassRefractionIntensityStorage(config.glassRefractionIntensity),
       ConfigStorageKeys.localePreference: localePreferenceStorage(
         config.localePreference,
       ),

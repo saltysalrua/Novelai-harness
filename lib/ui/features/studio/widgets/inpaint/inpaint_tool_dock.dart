@@ -2,14 +2,13 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/data/models/novelai_models.dart';
 import 'package:novelai_harness/ui/core/context_l10n.dart';
-import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_label.dart';
+import 'package:novelai_harness/ui/core/widgets/app_liquid_merge_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tool_chip.dart';
-import 'package:novelai_harness/ui/core/widgets/app_transitions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/inpaint/inpaint_brush_slider.dart';
 
 /// 局部修复顶部工具坞（纯参数驱动，通过 ValueListenable 隔离抓手模式与笔刷预览）
@@ -61,12 +60,12 @@ class InpaintToolDock extends StatelessWidget {
 
     if (mode == InpaintMode.aiEdit) {
       return AppFloatingDock(
+        surface: AppFloatingDockSurface.glassPill,
         radius: dockRadius,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: 7,
         ),
-        enableBlur: false,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: AppIconLabel(
@@ -121,100 +120,94 @@ class InpaintToolDock extends StatelessWidget {
           );
         }
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppFloatingDock(
-              radius: dockRadius,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xs,
-                vertical: 3,
-              ),
-              enableBlur: false,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIconButton(
-                      key: const Key('inpaint_pan_toggle_button'),
-                      icon: Icons.pan_tool_outlined,
-                      tooltip: isDesktop ? l10n.inpaintToolPan : null,
-                      semanticsLabel: isDesktop
-                          ? l10n.inpaintToolPan
-                          : l10n.inpaintToolPanLabel,
-                      size: btnSize,
-                      iconSize: 15,
-                      radius: iconBtnRadius,
-                      variant: isPanMode
-                          ? AppIconButtonVariant.primary
-                          : AppIconButtonVariant.ghost,
-                      onPressed: onTogglePanMode,
-                    ),
-                    divider(),
-                    toolChip(
-                      InpaintTool.rect,
-                      Icons.crop_free_rounded,
-                      l10n.inpaintToolRect,
-                      tooltip: isDesktop ? l10n.inpaintToolRectTooltip : null,
-                    ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    toolChip(
-                      InpaintTool.brush,
-                      Icons.brush_rounded,
-                      l10n.inpaintToolBrush,
-                      tooltip: isDesktop ? l10n.inpaintToolBrushTooltip : null,
-                    ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    toolChip(
-                      InpaintTool.eraser,
-                      Icons.layers_clear_rounded,
-                      l10n.inpaintToolEraser,
-                      tooltip: isDesktop ? l10n.inpaintToolEraserTooltip : null,
-                    ),
-                    divider(),
-                    AppToolChip(
-                      key: const Key('inpaint_clear_mask_button'),
-                      icon: Icons.delete_sweep_outlined,
-                      label: l10n.inpaintClearMask,
-                      variant: AppToolChipVariant.tinted,
-                      unselectedBackgroundColor: hasMask
-                          ? colors.errorSurface
-                          : Colors.transparent,
-                      unselectedForegroundColor: colors.error,
-                      fontSize: 11.5,
-                      iconSize: 13.5,
-                      height: btnSize,
-                      padding: const EdgeInsets.symmetric(horizontal: 9),
-                      radius: iconBtnRadius,
-                      onTap: hasMask ? onClearMask : null,
-                    ),
-                  ],
+        return AppLiquidMergeDock(
+          expanded: showBrushSize && !isPanMode && !isReviewingResult,
+          direction: AxisDirection.down,
+          gap: AppSpacing.xsSm,
+          surface: AppFloatingDockSurface.glassDock,
+          primaryRadius: dockRadius,
+          secondaryRadius: AppRadius.pill,
+          primaryPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: 3,
+          ),
+          secondaryPadding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.smMd,
+            vertical: AppSpacing.xxs,
+          ),
+          primary: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIconButton(
+                  key: const Key('inpaint_pan_toggle_button'),
+                  icon: Icons.pan_tool_outlined,
+                  tooltip: isDesktop ? l10n.inpaintToolPan : null,
+                  semanticsLabel: isDesktop
+                      ? l10n.inpaintToolPan
+                      : l10n.inpaintToolPanLabel,
+                  size: btnSize,
+                  iconSize: 15,
+                  radius: iconBtnRadius,
+                  variant: isPanMode
+                      ? AppIconButtonVariant.primary
+                      : AppIconButtonVariant.ghost,
+                  onPressed: onTogglePanMode,
                 ),
-              ),
-            ),
-            AppPanelReveal(
-              visible: showBrushSize && !isPanMode && !isReviewingResult,
-              openDuration: AppMotionDurations.fast,
-              closeDuration: AppMotionDurations.quick,
-              slideOffset: AppMotionDistances.micro,
-              enableBlur: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xsSm),
-                child: InpaintBrushSizePill(
-                  isEraser: activeTool == InpaintTool.eraser,
-                  brushRadius: brushRadius,
-                  minRadius: minBrushRadius,
-                  maxRadius: maxBrushRadius,
-                  minSide: minSide,
-                  glass: false,
-                  previewListenable: brushPreviewListenable,
-                  onPreviewChanged: onBrushPreviewChanged,
-                  onCommit: onBrushCommit,
+                divider(),
+                toolChip(
+                  InpaintTool.rect,
+                  Icons.crop_free_rounded,
+                  l10n.inpaintToolRect,
+                  tooltip: isDesktop ? l10n.inpaintToolRectTooltip : null,
                 ),
-              ),
+                const SizedBox(width: AppSpacing.xxs),
+                toolChip(
+                  InpaintTool.brush,
+                  Icons.brush_rounded,
+                  l10n.inpaintToolBrush,
+                  tooltip: isDesktop ? l10n.inpaintToolBrushTooltip : null,
+                ),
+                const SizedBox(width: AppSpacing.xxs),
+                toolChip(
+                  InpaintTool.eraser,
+                  Icons.layers_clear_rounded,
+                  l10n.inpaintToolEraser,
+                  tooltip: isDesktop ? l10n.inpaintToolEraserTooltip : null,
+                ),
+                divider(),
+                AppToolChip(
+                  key: const Key('inpaint_clear_mask_button'),
+                  icon: Icons.delete_sweep_outlined,
+                  label: l10n.inpaintClearMask,
+                  variant: AppToolChipVariant.tinted,
+                  unselectedBackgroundColor: hasMask
+                      ? colors.errorSurface
+                      : Colors.transparent,
+                  unselectedForegroundColor: colors.error,
+                  fontSize: 11.5,
+                  iconSize: 13.5,
+                  height: btnSize,
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  radius: iconBtnRadius,
+                  onTap: hasMask ? onClearMask : null,
+                ),
+              ],
             ),
-          ],
+          ),
+          secondary: InpaintBrushSizePill(
+            isEraser: activeTool == InpaintTool.eraser,
+            brushRadius: brushRadius,
+            minRadius: minBrushRadius,
+            maxRadius: maxBrushRadius,
+            minSide: minSide,
+            glass: true,
+            embedded: true,
+            previewListenable: brushPreviewListenable,
+            onPreviewChanged: onBrushPreviewChanged,
+            onCommit: onBrushCommit,
+          ),
         );
       },
     );

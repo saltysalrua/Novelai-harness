@@ -4,6 +4,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_menu_navigation.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/overlay_anchor.dart';
@@ -273,31 +274,31 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
     final originAlignment = Alignment(originX, originY);
     final reduceMotion = AppMotion.shouldReduceMotion(context);
 
-    final menuCard = Material(
-      color: Colors.transparent,
-      child: Container(
-        width: menuWidth,
+    final menuCard = SizedBox(
+      width: menuWidth,
+      child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: menuHeight),
-        padding: const EdgeInsets.all(_menuPadding),
-        decoration: BoxDecoration(
-          color: context.colors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md + 2),
-          border: Border.all(
-            color: context.colors.borderDefault,
-            width: _borderWidth,
-          ),
-          boxShadow: context.shadowElevated,
-        ),
-        child: ScrollConfiguration(
-          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < widget.actions.length; i++)
-                  _buildAction(context, widget.actions[i], i),
-              ],
+        child: AppFloatingDock(
+          surface: AppFloatingDockSurface.glassDock,
+          radius: AppRadius.mdLg,
+          padding: const EdgeInsets.all(_menuPadding),
+          borderColor: context.isGlassEffectEnabled
+              ? null
+              : context.colors.borderDefault,
+          shadows: context.shadowElevated,
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(
+              context,
+            ).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < widget.actions.length; i++)
+                    _buildAction(context, widget.actions[i], i),
+                ],
+              ),
             ),
           ),
         ),
@@ -347,20 +348,23 @@ class _ContextMenuOverlayState extends State<_ContextMenuOverlay> {
                           forwardCurve: AppMotionCurves.segmentSnap,
                           exitCurve: AppMotionCurves.closeEaseReverse,
                         );
-                        final startScale = isClosing ? 0.96 : 0.94;
+                        final isGlass = context.isGlassEffectEnabled;
+                        final startScale = isGlass
+                            ? (isClosing ? 0.90 : 0.86)
+                            : (isClosing ? 0.96 : 0.94);
                         final scale = startScale + (1.0 - startScale) * geoT;
                         final dy = isClosing ? 0.0 : -6.0 * (1.0 - geoT);
-                        return Opacity(
-                          opacity: opacity,
-                          child: Transform.translate(
-                            offset: Offset(0, dy),
-                            child: Transform.scale(
-                              scale: scale,
-                              alignment: originAlignment,
-                              child: child,
-                            ),
+                        final transformed = Transform.translate(
+                          offset: Offset(0, dy),
+                          child: Transform.scale(
+                            scale: scale,
+                            alignment: originAlignment,
+                            child: child,
                           ),
                         );
+                        return isGlass
+                            ? transformed
+                            : Opacity(opacity: opacity, child: transformed);
                       },
                       child: menuCard,
                     ),

@@ -119,6 +119,12 @@ class AppTheme {
       shadowIntensity: accent?.shadowIntensity ?? AppShadowIntensity.subtle,
       showSurfaceBorders: accent?.showSurfaceBorders ?? false,
       enableGlassEffect: accent?.enableGlassEffect ?? true,
+      enableGlassTint: accent?.enableGlassTint ?? true,
+      glassBlurIntensity:
+          accent?.glassBlurIntensity ?? AppGlassBlurIntensity.balanced,
+      glassRefractionIntensity:
+          accent?.glassRefractionIntensity ??
+          AppGlassRefractionIntensity.standard,
     );
   }
 
@@ -133,6 +139,10 @@ class AppTheme {
     AppShadowIntensity shadowIntensity = AppShadowIntensity.subtle,
     bool showSurfaceBorders = false,
     bool enableGlassEffect = true,
+    bool enableGlassTint = true,
+    AppGlassBlurIntensity glassBlurIntensity = AppGlassBlurIntensity.balanced,
+    AppGlassRefractionIntensity glassRefractionIntensity =
+        AppGlassRefractionIntensity.standard,
   }) {
     final isDark = brightness == Brightness.dark;
     final AppSurfaceTokens? surfaceTokens = buildSurfaceTokens(
@@ -173,6 +183,9 @@ class AppTheme {
               shadowScale: shadowScale,
               showSurfaceBorders: showSurfaceBorders,
               enableGlassEffect: enableGlassEffect,
+              enableGlassTint: enableGlassTint,
+              glassBlurIntensity: glassBlurIntensity,
+              glassRefractionIntensity: glassRefractionIntensity,
             )
             as AppColorsExtension;
 

@@ -12,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/app_haptics.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_pressable.dart';
 import 'package:novelai_harness/ui/core/widgets/app_tactile_surface.dart';
@@ -53,6 +54,9 @@ class AppToastCard extends StatelessWidget {
   /// 可选底部 2px 线性倒计时动画驱动器（独立重绘，避免每帧重建整张卡片）
   final Animation<double>? countdownListenable;
 
+  /// 是否允许应用玻璃效果（堆叠后排半透明陪衬卡片应关闭，避免 SaveLayer 阻断采样与文字互叠）
+  final bool enableGlass;
+
   const AppToastCard({
     super.key,
     required this.message,
@@ -66,6 +70,7 @@ class AppToastCard extends StatelessWidget {
     this.maxWidth = 420,
     this.countdownProgress,
     this.countdownListenable,
+    this.enableGlass = true,
   });
 
   @override
@@ -186,76 +191,72 @@ class AppToastCard extends StatelessWidget {
       ),
     );
 
+    final useGlass = enableGlass && context.isGlassEffectEnabled;
     return Semantics(
       liveRegion: true,
       container: true,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: colors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: colors.borderDefault),
-              boxShadow: context.shadowElevated,
-            ),
-            child: !hasCountdown
-                ? rowContent
-                : Stack(
-                    children: [
-                      rowContent,
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 2,
-                        child: IgnorePointer(
-                          child: RepaintBoundary(
-                            child: countdownListenable != null
-                                ? AnimatedBuilder(
-                                    animation: countdownListenable!,
-                                    builder: (context, child) {
-                                      final progress = countdownListenable!
-                                          .value
-                                          .clamp(0.0, 1.0);
-                                      return Transform(
-                                        alignment: Alignment.centerLeft,
-                                        transform: Matrix4.diagonal3Values(
-                                          progress,
-                                          1.0,
-                                          1.0,
-                                        ),
-                                        child: child,
-                                      );
-                                    },
+        child: AppFloatingDock(
+          surface: useGlass
+              ? AppFloatingDockSurface.glassDock
+              : AppFloatingDockSurface.card,
+          enableBlur: useGlass,
+          radius: AppRadius.lg,
+          padding: EdgeInsets.zero,
+          borderColor: useGlass ? null : colors.borderDefault,
+          shadows: context.shadowElevated,
+          child: !hasCountdown
+              ? rowContent
+              : Stack(
+                  children: [
+                    rowContent,
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: 2,
+                      child: IgnorePointer(
+                        child: RepaintBoundary(
+                          child: countdownListenable != null
+                              ? AnimatedBuilder(
+                                  animation: countdownListenable!,
+                                  builder: (context, child) {
+                                    final progress = countdownListenable!.value
+                                        .clamp(0.0, 1.0);
+                                    return Transform(
+                                      alignment: Alignment.centerLeft,
+                                      transform: Matrix4.diagonal3Values(
+                                        progress,
+                                        1.0,
+                                        1.0,
+                                      ),
+                                      child: child,
+                                    );
+                                  },
+                                  child: ColoredBox(
+                                    color: accentColor.withValues(alpha: 0.75),
+                                  ),
+                                )
+                              : Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: FractionallySizedBox(
+                                    widthFactor: countdownProgress!.clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
                                     child: ColoredBox(
                                       color: accentColor.withValues(
                                         alpha: 0.75,
                                       ),
                                     ),
-                                  )
-                                : Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: FractionallySizedBox(
-                                      widthFactor: countdownProgress!.clamp(
-                                        0.0,
-                                        1.0,
-                                      ),
-                                      child: ColoredBox(
-                                        color: accentColor.withValues(
-                                          alpha: 0.75,
-                                        ),
-                                      ),
-                                    ),
                                   ),
-                          ),
+                                ),
                         ),
                       ),
-                    ],
-                  ),
-          ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -1061,6 +1062,7 @@ class _AppToastStackHostState extends State<AppToastStackHost> {
             paused: _isSpread,
             reduceMotion: reduceMotion,
             exiting: isExiting,
+            useGlass: !isExiting && (_isSpread || depth == 0),
             enterFromTop: stackFromTop,
             cardAlignment: layerAlignment,
             onAction: () => widget.manager.triggerAction(entry.id),
@@ -1105,6 +1107,7 @@ class _ToastAnimatedItem extends StatefulWidget {
   final bool paused;
   final bool reduceMotion;
   final bool exiting;
+  final bool useGlass;
   final bool enterFromTop;
   final Alignment cardAlignment;
   final VoidCallback onAction;
@@ -1118,6 +1121,7 @@ class _ToastAnimatedItem extends StatefulWidget {
     required this.paused,
     required this.reduceMotion,
     required this.exiting,
+    this.useGlass = true,
     this.enterFromTop = false,
     required this.cardAlignment,
     required this.onAction,
@@ -1252,12 +1256,14 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
       onDismiss: widget.onDismiss,
       maxWidth: widget.maxWidth,
       countdownListenable: countdown,
+      enableGlass: widget.useGlass,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final Widget card = _buildCard(context, _countdownController);
+    final isGlassCard = widget.useGlass && context.isGlassEffectEnabled;
 
     if (widget.reduceMotion) return card;
 
@@ -1270,8 +1276,22 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
                 ? -AppMotionDistances.toast
                 : AppMotionDistances.toast) *
             (1.0 - t);
-        final scale =
-            AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t;
+        final scale = isGlassCard
+            ? (0.90 + 0.10 * t)
+            : (AppMotionScales.dropdown + (1.0 - AppMotionScales.dropdown) * t);
+        final transformed = Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.scale(
+            scale: scale,
+            alignment: widget.cardAlignment,
+            child: child,
+          ),
+        );
+        // 玻璃卡片入场不套外层 Opacity / ImageFiltered SaveLayer，防止 BackdropFilter
+        // 在动画帧内采样失效、落地瞬间闪变。
+        if (isGlassCard) {
+          return transformed;
+        }
         final sigma = AppMotionBlurs.small * (1.0 - t);
         final clampedSigma = sigma.clamp(0.0, 24.0);
         return ImageFiltered(
@@ -1280,17 +1300,7 @@ class _ToastAnimatedItemState extends State<_ToastAnimatedItem>
             sigmaX: clampedSigma,
             sigmaY: clampedSigma,
           ),
-          child: Opacity(
-            opacity: t,
-            child: Transform.translate(
-              offset: Offset(0, dy),
-              child: Transform.scale(
-                scale: scale,
-                alignment: widget.cardAlignment,
-                child: child,
-              ),
-            ),
-          ),
+          child: Opacity(opacity: t, child: transformed),
         );
       },
       child: card,

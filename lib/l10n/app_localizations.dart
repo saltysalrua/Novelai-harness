@@ -572,6 +572,60 @@ abstract class AppLocalizations {
   /// **'玻璃效果'**
   String get settingsGlassEffect;
 
+  /// No description provided for @settingsGlassTint.
+  ///
+  /// In zh, this message translates to:
+  /// **'玻璃染色'**
+  String get settingsGlassTint;
+
+  /// No description provided for @settingsGlassBlur.
+  ///
+  /// In zh, this message translates to:
+  /// **'模糊程度'**
+  String get settingsGlassBlur;
+
+  /// No description provided for @glassBlurClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清透'**
+  String get glassBlurClear;
+
+  /// No description provided for @glassBlurBalanced.
+  ///
+  /// In zh, this message translates to:
+  /// **'平衡'**
+  String get glassBlurBalanced;
+
+  /// No description provided for @glassBlurFrosted.
+  ///
+  /// In zh, this message translates to:
+  /// **'磨砂'**
+  String get glassBlurFrosted;
+
+  /// No description provided for @settingsGlassRefraction.
+  ///
+  /// In zh, this message translates to:
+  /// **'边缘高光'**
+  String get settingsGlassRefraction;
+
+  /// No description provided for @glassRefractionSubtle.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻柔'**
+  String get glassRefractionSubtle;
+
+  /// No description provided for @glassRefractionStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准'**
+  String get glassRefractionStandard;
+
+  /// No description provided for @glassRefractionVivid.
+  ///
+  /// In zh, this message translates to:
+  /// **'鲜明'**
+  String get glassRefractionVivid;
+
   /// No description provided for @settingsReduceMotion.
   ///
   /// In zh, this message translates to:

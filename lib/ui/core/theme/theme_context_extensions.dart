@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:novelai_harness/data/models/app_preferences.dart';
 import 'package:novelai_harness/data/models/tag_models.dart';
 import 'package:novelai_harness/ui/core/theme/app_colors_extension.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
@@ -44,6 +45,17 @@ extension ThemeContextX on BuildContext {
 
   /// 是否开启悬浮工具条与操作坞的实时「玻璃效果」
   bool get isGlassEffectEnabled => colors.enableGlassEffect;
+
+  /// 是否在玻璃效果中叠加当前 MD3 强调色微染（仅在开启玻璃效果时生效）
+  bool get isGlassTintEnabled =>
+      colors.enableGlassEffect && colors.enableGlassTint;
+
+  /// 玻璃效果模糊程度档位
+  AppGlassBlurIntensity get glassBlurIntensity => colors.glassBlurIntensity;
+
+  /// 玻璃效果边缘折射与定向高光强度档位
+  AppGlassRefractionIntensity get glassRefractionIntensity =>
+      colors.glassRefractionIntensity;
 
   /// 开启「界面描边」时为界面表面提供的 1px 极细边界色；关闭描边时返回 null
   Color? get surfaceBorderColor => showSurfaceBorders

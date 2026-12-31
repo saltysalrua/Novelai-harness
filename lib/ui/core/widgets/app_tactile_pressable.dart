@@ -178,6 +178,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   late final Listenable _paintListenable;
 
   _PressPhase _phase = _PressPhase.idle;
+  bool _pendingRelease = false;
   int? _activePointer;
   Offset _downGlobalPosition = Offset.zero;
   bool _insideScrollable = false;
@@ -218,10 +219,13 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: AppMotionDurations.tactilePress,
-    )..addStatusListener(_handleStatus);
+    _controller =
+        AnimationController(
+            vsync: this,
+            duration: AppMotionDurations.tactilePress,
+          )
+          ..addListener(_handleTick)
+          ..addStatusListener(_handleStatus);
     _paintListenable = Listenable.merge(<Listenable>[_controller, _tiltTick]);
   }
 
@@ -249,21 +253,36 @@ class _AppTactilePressableState extends State<AppTactilePressable>
   @override
   void dispose() {
     _releaseClaimedPointer();
+    _controller.removeListener(_handleTick);
     _controller.removeStatusListener(_handleStatus);
     _controller.dispose();
     _tiltTick.dispose();
     super.dispose();
   }
 
+  void _handleTick() {
+    if (_pendingRelease &&
+        _phase == _PressPhase.pressing &&
+        _controller.value >= AppExpressiveSprings.pressReleaseThreshold) {
+      _pendingRelease = false;
+      _beginReleaseAnimation();
+    }
+  }
+
   void _handleStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed &&
-        _phase == _PressPhase.releasing) {
-      _phase = _PressPhase.idle;
-      _fromScale = 1.0;
-      _fromRotX = 0.0;
-      _fromRotY = 0.0;
-      _targetRotX = 0.0;
-      _targetRotY = 0.0;
+    if (status == AnimationStatus.completed) {
+      if (_phase == _PressPhase.pressing && _pendingRelease) {
+        _pendingRelease = false;
+        _beginReleaseAnimation();
+      } else if (_phase == _PressPhase.releasing) {
+        _phase = _PressPhase.idle;
+        _pendingRelease = false;
+        _fromScale = 1.0;
+        _fromRotX = 0.0;
+        _fromRotY = 0.0;
+        _targetRotX = 0.0;
+        _targetRotY = 0.0;
+      }
     }
   }
 
@@ -280,6 +299,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     _controller.stop();
     _controller.value = 0.0;
     _phase = _PressPhase.idle;
+    _pendingRelease = false;
     _fromScale = 1.0;
     _fromRotX = 0.0;
     _fromRotY = 0.0;
@@ -364,6 +384,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     _fromRotY = curRotY;
     _targetRotX = nextRotX;
     _targetRotY = nextRotY;
+    _pendingRelease = false;
     _phase = _PressPhase.pressing;
 
     _controller.duration = AppMotionDurations.tactilePress;
@@ -409,6 +430,7 @@ class _AppTactilePressableState extends State<AppTactilePressable>
     widget.onPressedChanged?.call(false);
 
     if (!animate || _phase == _PressPhase.idle) {
+      _pendingRelease = false;
       _phase = _PressPhase.idle;
       _controller.stop();
       _controller.value = 0.0;
@@ -416,6 +438,20 @@ class _AppTactilePressableState extends State<AppTactilePressable>
       return;
     }
 
+    // 融合 MaterialGlass PressReleaseThreshold (0.75)：
+    // 轻触快点若按压尚未推进到 75%，先让按压完整到达阈值再弹性回正，避免手感被截断。
+    if (_phase == _PressPhase.pressing &&
+        _controller.isAnimating &&
+        _controller.value < AppExpressiveSprings.pressReleaseThreshold) {
+      _pendingRelease = true;
+      return;
+    }
+
+    _pendingRelease = false;
+    _beginReleaseAnimation();
+  }
+
+  void _beginReleaseAnimation() {
     final (curScale, curRotX, curRotY) = _sampleCurrentTransform();
     _fromScale = curScale;
     _fromRotX = curRotX;

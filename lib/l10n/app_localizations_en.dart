@@ -270,6 +270,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGlassEffect => 'Glass Effect';
 
   @override
+  String get settingsGlassTint => 'Glass Tint';
+
+  @override
+  String get settingsGlassBlur => 'Blur Intensity';
+
+  @override
+  String get glassBlurClear => 'Clear';
+
+  @override
+  String get glassBlurBalanced => 'Balanced';
+
+  @override
+  String get glassBlurFrosted => 'Frosted';
+
+  @override
+  String get settingsGlassRefraction => 'Edge Highlight';
+
+  @override
+  String get glassRefractionSubtle => 'Subtle';
+
+  @override
+  String get glassRefractionStandard => 'Standard';
+
+  @override
+  String get glassRefractionVivid => 'Vivid';
+
+  @override
   String get settingsReduceMotion => 'Reduce Motion';
 
   @override

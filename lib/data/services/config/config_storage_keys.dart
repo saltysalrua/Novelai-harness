@@ -26,6 +26,10 @@ abstract final class ConfigStorageKeys {
   static const String shadowIntensity = 'novelai_shadow_intensity';
   static const String showSurfaceBorders = 'novelai_show_surface_borders';
   static const String enableGlassEffect = 'novelai_enable_glass_effect';
+  static const String enableGlassTint = 'novelai_enable_glass_tint';
+  static const String glassBlurIntensity = 'novelai_glass_blur_intensity';
+  static const String glassRefractionIntensity =
+      'novelai_glass_refraction_intensity';
   static const String localePreference = 'novelai_locale_preference';
   static const String uiZoom = 'novelai_ui_zoom';
   static const String mobileDockConfig = 'novelai_mobile_dock_config_json';

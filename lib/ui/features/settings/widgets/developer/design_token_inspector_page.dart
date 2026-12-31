@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import 'package:novelai_harness/ui/core/theme/app_theme.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
 import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/core/widgets/app_badge.dart';
+import 'package:novelai_harness/ui/core/widgets/app_floating_dock.dart';
 import 'package:novelai_harness/ui/core/widgets/app_icon_button.dart';
 import 'package:novelai_harness/ui/core/widgets/app_segmented_controls.dart';
 import 'package:novelai_harness/ui/core/widgets/app_surface_containers.dart';
@@ -1263,96 +1263,89 @@ class _GlassPreviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final brightness = context.themeBrightness;
     final glassEnabled = context.isGlassEffectEnabled;
-    final showBorders = context.showSurfaceBorders;
+    final tintEnabled = context.isGlassTintEnabled;
+    final blurIntensity = context.glassBlurIntensity;
+    final refractionIntensity = context.glassRefractionIntensity;
+    final pillSigma = AppGlass.resolveBlurSigma(blurIntensity, isDock: false);
+    final dockSigma = AppGlass.resolveBlurSigma(blurIntensity, isDock: true);
 
     Widget buildCard({
       required String title,
       required String spec,
-      required double blurSigma,
-      required List<BoxShadow> shadows,
+      required AppFloatingDockSurface surface,
       required double radius,
+      required double opticalHeight,
     }) {
-      final surfaceChild = Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: glassEnabled
-              ? colors.cardBackground.withValues(
-                  alpha: AppOpacity.mutedHoverStrong,
-                )
-              : (context.isDarkMode
-                    ? colors.elevatedBackground
-                    : colors.cardBackground),
-          borderRadius: BorderRadius.circular(radius),
-          border: showBorders
-              ? Border.all(
-                  color: glassEnabled
-                      ? AppGlass.border(brightness)
-                      : (context.surfaceBorderColor ?? colors.borderDefault),
-                )
-              : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              title,
-              style: AppTheme.monoStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: colors.textPrimary,
-              ),
-            ),
-            Text(
-              spec,
-              style: AppTheme.monoStyle(
-                fontSize: 10,
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      );
-      return Container(
-        width: 280,
-        height: 92,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          gradient: LinearGradient(
-            colors: [
-              colors.primaryTint,
-              colors.elevatedBackground,
-              colors.accent.withValues(alpha: AppOpacity.tintMedium),
-            ],
-          ),
-          border: Border.all(color: colors.borderSubtle),
-        ),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: DecoratedBox(
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        child: Container(
+          width: 280,
+          height: 100,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            boxShadow: shadows,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            gradient: LinearGradient(
+              colors: [
+                colors.primaryTint,
+                colors.elevatedBackground,
+                colors.accent.withValues(alpha: AppOpacity.tintStrong),
+              ],
+            ),
+            border: Border.all(color: colors.borderSubtle),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: glassEnabled
-                ? BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: blurSigma,
-                      sigmaY: blurSigma,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _GlassBackdropDotPainter(
+                    dotColor: colors.primary.withValues(
+                      alpha: AppOpacity.borderActive,
                     ),
-                    child: surfaceChild,
-                  )
-                : surfaceChild,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: AppFloatingDock(
+                  surface: surface,
+                  radius: radius,
+                  opticalHeight: opticalHeight,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: AppTheme.monoStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        spec,
+                        style: AppTheme.monoStyle(
+                          fontSize: 10,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
+
+    final statusSuffix = glassEnabled
+        ? '${tintEnabled ? 'tint' : 'neutral'} · ${refractionIntensity.name}'
+        : 'off';
 
     return Wrap(
       spacing: AppSpacing.md,
@@ -1360,21 +1353,42 @@ class _GlassPreviewRow extends StatelessWidget {
       children: [
         buildCard(
           title: 'AppGlass.pill',
-          spec: 'σ=${AppGlass.pillBlurSigma} · pillShadows',
-          blurSigma: AppGlass.pillBlurSigma,
-          shadows: AppGlass.pillShadows(brightness, scale: colors.shadowScale),
+          spec: 'σ=${pillSigma.toStringAsFixed(1)} · $statusSuffix',
+          surface: AppFloatingDockSurface.glassPill,
           radius: AppRadius.pill,
+          opticalHeight: 42.0,
         ),
         buildCard(
           title: 'AppGlass.dock',
-          spec: 'σ=${AppGlass.dockBlurSigma} · dockShadows',
-          blurSigma: AppGlass.dockBlurSigma,
-          shadows: AppGlass.dockShadows(brightness, scale: colors.shadowScale),
+          spec: 'σ=${dockSigma.toStringAsFixed(1)} · $statusSuffix',
+          surface: AppFloatingDockSurface.glassDock,
           radius: AppRadius.xl,
+          opticalHeight: 54.0,
         ),
       ],
     );
   }
+}
+
+class _GlassBackdropDotPainter extends CustomPainter {
+  final Color dotColor;
+
+  const _GlassBackdropDotPainter({required this.dotColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = dotColor;
+    const spacing = 16.0;
+    for (var y = spacing * 0.5; y < size.height; y += spacing) {
+      for (var x = spacing * 0.5; x < size.width; x += spacing) {
+        canvas.drawCircle(Offset(x, y), 2.2, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlassBackdropDotPainter oldDelegate) =>
+      oldDelegate.dotColor != dotColor;
 }
 
 class _TokenChipTile extends StatelessWidget {

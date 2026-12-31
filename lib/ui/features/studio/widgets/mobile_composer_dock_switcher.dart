@@ -338,6 +338,16 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
       if (pos.dx < minX || pos.dx > maxX) {
         return null;
       }
+      // 粘滞命中（对齐 MaterialGlass motion.md §8）：当前悬停项优先保留半个间隙容差，
+      // 防止手指停在相邻按钮接缝附近时滑块与触感来回抖动。
+      final stickyIdx = _hoveredIndex;
+      if (stickyIdx != null && stickyIdx >= 0 && stickyIdx < rects.length) {
+        final stickyRect = rects[stickyIdx];
+        if (pos.dx >= stickyRect.left - 6.0 &&
+            pos.dx <= stickyRect.right + 6.0) {
+          return stickyIdx;
+        }
+      }
       var nearestIdx = 0;
       var nearestDist = double.infinity;
       for (var i = 0; i < rects.length; i++) {
@@ -428,6 +438,7 @@ class _MobileComposerDockSwitcherState extends State<MobileComposerDockSwitcher>
                       key: _popupKey,
                       surface: AppFloatingDockSurface.glassDock,
                       radius: AppRadius.pill,
+                      opticalHeight: _popupHeight,
                       padding: const EdgeInsets.all(AppSpacing.xs),
                       child: AppSlidingSelectionBar(
                         selectedIndex: activeSliderIndex,

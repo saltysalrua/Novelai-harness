@@ -265,6 +265,7 @@ class _CanvasCollapsedQuickDockState extends State<CanvasCollapsedQuickDock> {
       key: const Key('canvas_collapsed_quick_dock'),
       surface: AppFloatingDockSurface.glassPill,
       radius: AppRadius.pill,
+      opticalHeight: 36.0,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.xsSm,
         vertical: 3,

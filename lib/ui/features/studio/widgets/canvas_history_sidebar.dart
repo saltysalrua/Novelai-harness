@@ -443,7 +443,8 @@ class _CanvasHistorySidebarState extends State<CanvasHistorySidebar> {
                     ? ValueListenableBuilder<int>(
                         valueListenable: _scrollBucket,
                         builder: (context, bucket, _) {
-                          final effectiveBucket = _scrollController.hasClients
+                          final effectiveBucket =
+                              _scrollController.positions.length == 1
                               ? (_scrollController.offset / _scrollBucketExtent)
                                     .floor()
                               : bucket;

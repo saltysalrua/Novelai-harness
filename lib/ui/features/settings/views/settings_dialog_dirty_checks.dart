@@ -122,6 +122,10 @@ extension _SettingsDialogDirtyChecks on _SettingsDialogState {
         _appearanceDraft.shadowIntensity != base.shadowIntensity ||
         _appearanceDraft.showSurfaceBorders != base.showSurfaceBorders ||
         _appearanceDraft.enableGlassEffect != base.enableGlassEffect ||
+        _appearanceDraft.enableGlassTint != base.enableGlassTint ||
+        _appearanceDraft.glassBlurIntensity != base.glassBlurIntensity ||
+        _appearanceDraft.glassRefractionIntensity !=
+            base.glassRefractionIntensity ||
         _appearanceDraft.localePreference != base.localePreference ||
         (_appearanceDraft.uiZoom - base.uiZoom).abs() >= 0.001 ||
         _appearanceDraft.mobileDockConfig != base.mobileDockConfig ||

@@ -177,3 +177,42 @@ String shadowIntensityStorage(AppShadowIntensity intensity) =>
       AppShadowIntensity.subtle => 'subtle',
       AppShadowIntensity.elevated => 'elevated',
     };
+
+/// 玻璃效果模糊程度 (清透 / 平衡 / 磨砂)
+enum AppGlassBlurIntensity { clear, balanced, frosted }
+
+/// 存储字符串 → 玻璃模糊程度枚举 (未知/缺失值默认平衡档)
+AppGlassBlurIntensity parseGlassBlurIntensity(String? raw) => switch (raw) {
+  'clear' => AppGlassBlurIntensity.clear,
+  'frosted' => AppGlassBlurIntensity.frosted,
+  _ => AppGlassBlurIntensity.balanced,
+};
+
+/// 玻璃模糊程度枚举 → 存储字符串
+String glassBlurIntensityStorage(AppGlassBlurIntensity intensity) =>
+    switch (intensity) {
+      AppGlassBlurIntensity.clear => 'clear',
+      AppGlassBlurIntensity.balanced => 'balanced',
+      AppGlassBlurIntensity.frosted => 'frosted',
+    };
+
+/// 玻璃效果边缘折射与定向高光强度 (关闭 / 轻柔 / 标准 / 鲜明)
+enum AppGlassRefractionIntensity { off, subtle, standard, vivid }
+
+/// 存储字符串 → 玻璃折射与高光强度枚举 (未知/缺失值默认标准档)
+AppGlassRefractionIntensity parseGlassRefractionIntensity(String? raw) =>
+    switch (raw) {
+      'off' => AppGlassRefractionIntensity.off,
+      'subtle' => AppGlassRefractionIntensity.subtle,
+      'vivid' => AppGlassRefractionIntensity.vivid,
+      _ => AppGlassRefractionIntensity.standard,
+    };
+
+/// 玻璃折射与高光强度枚举 → 存储字符串
+String glassRefractionIntensityStorage(AppGlassRefractionIntensity intensity) =>
+    switch (intensity) {
+      AppGlassRefractionIntensity.off => 'off',
+      AppGlassRefractionIntensity.subtle => 'subtle',
+      AppGlassRefractionIntensity.standard => 'standard',
+      AppGlassRefractionIntensity.vivid => 'vivid',
+    };

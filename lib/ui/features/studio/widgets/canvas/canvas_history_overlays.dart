@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:novelai_harness/ui/core/theme/app_motion.dart';
 import 'package:novelai_harness/ui/core/theme/app_tokens.dart';
+import 'package:novelai_harness/ui/core/theme/theme_context_extensions.dart';
 import 'package:novelai_harness/ui/features/studio/widgets/canvas_overlays.dart';
 
 /// 可选顶部悬浮控制栏 (如移动端 Stage A 顶部毛玻璃胶囊，位于历史浮岛层之下)
@@ -163,19 +164,25 @@ class CanvasHistoryTrayOverlay extends StatelessWidget {
           forwardCurve: AppMotionCurves.segmentSnap,
           exitCurve: AppMotionCurves.closeEaseReverse,
         );
-        final startScale = isClosing ? 0.95 : 0.92;
+        final isGlass = context.isGlassEffectEnabled;
+        // 玻璃模式下跳过外层 FadeTransition：Opacity < 1.0 会创建隔离 SaveLayer 阻断
+        // BackdropFilter 采样外部画布，导致展开完成瞬间撤销 SaveLayer 时出现闪烁。
+        // 改用从右上锚点顺滑缩放绽放（0.82 -> 1.0），全程零闪变。
+        final startScale = isGlass
+            ? (isClosing ? 0.86 : 0.82)
+            : (isClosing ? 0.95 : 0.92);
         final scale = startScale + (1.0 - startScale) * geoT;
+        final scaled = Transform.scale(
+          scale: scale,
+          alignment: Alignment.topRight,
+          child: innerChild!,
+        );
 
         return IgnorePointer(
           ignoring: !targetShowSidebar,
-          child: FadeTransition(
-            opacity: historyOpacityCurve,
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.topRight,
-              child: innerChild!,
-            ),
-          ),
+          child: isGlass
+              ? scaled
+              : FadeTransition(opacity: historyOpacityCurve, child: scaled),
         );
       },
       child: RepaintBoundary(child: sidebarChild),
