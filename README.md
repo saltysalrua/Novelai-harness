@@ -62,7 +62,7 @@
 
 ### 下载预构建版本
 
-前往 [GitHub Releases](https://github.com/saltysalrua/SaltToast/releases) 下载对应平台产物：
+前往 [GitHub Releases](https://github.com/SaltyFishClub/SaltToast/releases) 下载对应平台产物：
 - **Windows (x64)**：`SaltToast-v*-windows-x64.zip`
 - **macOS (Apple Silicon / arm64)**：`SaltToast-v*-macos-arm64.zip`
 - **Linux (x64)**：`SaltToast-v*-linux-x64.tar.gz`
@@ -75,7 +75,7 @@
 sha256sum -c --ignore-missing SHA256SUMS.txt
 
 # 验证 GitHub Artifact Attestation 构建溯源（需要 GitHub CLI）
-gh attestation verify <file> --owner saltysalrua
+gh attestation verify <file> --owner SaltyFishClub
 ```
 
 ### 从源码运行

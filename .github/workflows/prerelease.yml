@@ -268,7 +268,7 @@ jobs:
             echo "sha256sum -c --ignore-missing SHA256SUMS.txt"
             echo ""
             echo "# 验证 GitHub Artifact Attestation 构建溯源"
-            echo "gh attestation verify <file> --owner saltysalrua"
+            echo "gh attestation verify <file> --owner ${GITHUB_REPOSITORY_OWNER}"
             echo '```'
             echo ""
           } > "$NOTES"

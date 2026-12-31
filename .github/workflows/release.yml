@@ -179,6 +179,7 @@ jobs:
           from pathlib import Path
 
           version = os.environ['VERSION']
+          owner = os.environ['GITHUB_REPOSITORY_OWNER']
           raw = os.environ['RAW_NOTES'].strip()
           if '\n' not in raw and raw.endswith('.md') and Path(raw).is_file():
               body = Path(raw).read_text(encoding='utf-8').strip()
@@ -216,7 +217,7 @@ jobs:
               'sha256sum -c --ignore-missing SHA256SUMS.txt',
               '',
               '# 验证 GitHub Artifact Attestation 构建溯源',
-              'gh attestation verify <file> --owner saltysalrua',
+              f'gh attestation verify <file> --owner {owner}',
               '```',
               '',
           ])
