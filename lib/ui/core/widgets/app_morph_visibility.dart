@@ -130,6 +130,9 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
         }
         final raw = _controller.value;
         final isClosing = _controller.status == AnimationStatus.reverse;
+        // 单驱动子阶段编排：
+        // - 展开：空间先舒展、主体轻微弹性外冲，内容在后 85% 平滑浮现；
+        // - 收起：内容在前 25% 率先利落淡出，随后空间无回弹地平滑缩回，避免内容被挤扁。
         final sizeT = AppMotion.evaluateDirectionalCurve(
           raw,
           isClosing: isClosing,
@@ -143,12 +146,15 @@ class _AppMorphVisibilityState extends State<AppMorphVisibility>
           exitCurve: AppMotionCurves.morphOutReverse,
         );
         final scale = widget.hiddenScale + (1.0 - widget.hiddenScale) * scaleT;
-        final opacity = AppMotion.evaluateDirectionalCurve(
-          raw,
-          isClosing: isClosing,
-          forwardCurve: AppMotionCurves.smoothOut,
-          exitCurve: AppMotionCurves.smoothOutReverse,
-        ).clamp(0.0, 1.0);
+        final double opacity;
+        if (isClosing) {
+          // collapse = 1 - raw；前 25% 收起阶段快速淡出至 0
+          final collapse = (1.0 - raw).clamp(0.0, 1.0);
+          opacity = (1.0 - collapse / 0.25).clamp(0.0, 1.0);
+        } else {
+          // 展开过 15% 后内容快速显现，避免极窄裁切帧透出变形图标
+          opacity = ((raw - 0.15) / 0.55).clamp(0.0, 1.0);
+        }
         final alignment = widget.axis == Axis.horizontal
             ? Alignment(widget.axisAlignment, 0.0)
             : Alignment(0.0, widget.axisAlignment);

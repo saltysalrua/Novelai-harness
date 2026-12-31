@@ -48,6 +48,9 @@ abstract final class AppMotionDurations {
   /// 340ms - 方案 E 滑块 / 二维选中框滑移时长
   static const Duration segmentGlide = Duration(milliseconds: 340);
 
+  /// 400ms - 双弹簧果冻滑块物理模拟采样窗口（前沿快追 + 后沿收拢）
+  static const Duration elasticPillGlide = Duration(milliseconds: 400);
+
   /// 350ms - 中等过渡 (面板关闭、Toast 打开、流式淡入) (`--duration-medium`)
   static const Duration medium = Duration(milliseconds: 350);
 
@@ -303,6 +306,9 @@ abstract final class AppMotionScales {
   /// 0.99 - 下拉菜单退场缩放 (`--scale-tiny` / `--dropdown-closing-scale`)
   static const double dropdownClose = 0.99;
 
+  /// 0.94 - 分段滑块按住拖拽时的向内压缩系数（贴合按压手感且绝不溢出轨道）
+  static const double pillDragCompress = 0.94;
+
   /// 0.25 - 图标切换起始缩微比例 (`--icon-swap-start-scale`)
   static const double iconSwapStart = 0.25;
 
@@ -338,6 +344,28 @@ abstract final class AppMotionTilts {
 
   /// L4 整行列表/标题栏最大倾角 (度)
   static const double l4 = 3.5;
+}
+
+/// 通用交互物理弹簧预设（全部独立于玻璃材质开关，仅受「减少动画」偏好控制）
+abstract final class AppExpressiveSprings {
+  /// 短点按最小完成进度阈值（松手前至少完成 75% 按压，避免快点被半路截断）
+  static const double pressReleaseThreshold = 0.75;
+
+  /// 选中胶囊滑块前沿弹簧（更硬更快，带动胶囊向前拉伸）
+  static final SpringDescription pillLeading =
+      SpringDescription.withDampingRatio(
+        mass: 1.0,
+        stiffness: 700.0,
+        ratio: 0.70,
+      );
+
+  /// 选中胶囊滑块后沿弹簧（更软稍慢，随后沿追击收拢）
+  static final SpringDescription pillTrailing =
+      SpringDescription.withDampingRatio(
+        mass: 1.0,
+        stiffness: 300.0,
+        ratio: 0.80,
+      );
 }
 
 /// 全局动效高斯模糊半径令牌 (Motion Blur Sigma Tokens)
